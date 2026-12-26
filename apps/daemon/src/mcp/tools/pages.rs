@@ -1,4 +1,4 @@
-//! The tools with which a session that faces the user, a console session or a project session that
+//! The tools with which a session that faces the user, a hub session or a project session that
 //! is unbound or a coordinator with a parent, reads up on the pages of its report panel,
 //! `page_guide`, pushes them, `show_page`, reads them, `list_pages`, and
 //! withdraws them, `delete_pages`. A session manages only its own pages. A session that
@@ -188,9 +188,9 @@ mod tests {
         json!({ "body": [{ "type": "markdown", "text": text }] })
     }
 
-    /// A console session lists, and reads in full, the pages it pushed, and no other session's.
+    /// A hub session lists, and reads in full, the pages it pushed, and no other session's.
     #[tokio::test]
-    async fn a_console_session_lists_only_its_own_pages() {
+    async fn a_hub_session_lists_only_its_own_pages() {
         let (state, _dir) = peer_state("peer-list-pages");
         let push = |caller: &'static str, args: Value| {
             let state = state.clone();
@@ -624,7 +624,7 @@ mod tests {
         assert_eq!(seen[2], seen[0]);
     }
 
-    /// A project session that faces the user pushes, lists and deletes pages like a console
+    /// A project session that faces the user pushes, lists and deletes pages like a hub
     /// session does, a coordinator with a parent included, and a session bound to another has none
     /// of the three tools.
     #[tokio::test]

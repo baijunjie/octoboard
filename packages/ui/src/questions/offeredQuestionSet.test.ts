@@ -13,8 +13,8 @@ describe("offeredQuestionSet", () => {
     for (const status of ["starting", "working", "idle", "dormant"] as const) expect(offeredQuestionSet(asking(status))).toBe("q1");
   });
 
-  it("offers it for a console session too", () => {
-    expect(offeredQuestionSet(asking("waiting_user", { kind: "console", project_id: undefined }))).toBe("q1");
+  it("offers it for a hub session too", () => {
+    expect(offeredQuestionSet(asking("waiting_user", { kind: "hub", project_id: undefined }))).toBe("q1");
   });
 
   it("offers nothing for no session, a session with no pending set, or a record from a daemon that does not send the field", () => {

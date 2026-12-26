@@ -37,8 +37,8 @@ content. Once search results arrive, the running count and any incomplete-result
   centred dialog leaves the stack there when it fits below the footer. Space for the stack fully expanded is reserved
   even while it is collapsed, so hovering to expand it does not shift its position. A toast slides in from the edge it
   sits at, and the newest is at the front.
-- A toast about a particular session is titled with where that session is — the project it runs in, or the console whose
-  console session it is — with the message under it; any other toast is just the message.
+- A toast about a particular session is titled with where that session is — the project it runs in, or the workspace whose
+  hub session it is — with the message under it; any other toast is just the message.
 - **A toast dismisses itself**: after about 5 seconds. The countdown pauses while the pointer is over the toasts or
   keyboard focus is inside them. Each toast also has a close button.
 - **An identical toast** — the same kind, message and session — arriving while one is still shown does not stack a

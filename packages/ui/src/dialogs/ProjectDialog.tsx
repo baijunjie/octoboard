@@ -4,9 +4,9 @@ import { settingText } from "../settings/accounts/providerSettingCopy";
 import { applyCompatibility } from "../agents/launchCompatibility";
 import { orderedAccounts } from "../accounts/accountOrder";
 import { accountDisabled } from "../accounts/choiceEntries";
-import { consoleAccount, resolveProjectAccount, settledProjectAccount } from "../accounts/accountInheritance";
+import { workspaceAccount, resolveProjectAccount, settledProjectAccount } from "../accounts/accountInheritance";
 import { changedLaunch, changedProjectAccounts, readLaunch, readProjectAccounts, withAgent, restoreLaunchField, launchFieldValue } from "../agents/agentFields";
-import { consoleProjectLaunch, defaultAccountName, projectSessionAgent, servedAgents } from "../agents/agents";
+import { workspaceProjectLaunch, defaultAccountName, projectSessionAgent, servedAgents } from "../agents/agents";
 import { detectionMarkers, providerLabel } from "../agents/providers";
 import { agentIconPickerOptions, AgentIcon } from "../components/icons/AgentIcon";
 import { DaemonErrorMessage } from "../components/alerts/DaemonErrorMessage";
@@ -56,7 +56,7 @@ const SOURCE_OPTIONS: { value: ProjectSource; label: PlainMessageKey }[] = [
   { value: "git", label: "dialog.project.source.git" },
 ];
 
-/** The account picker's option values: `""` inherits the console's, which the picker opens on;
+/** The account picker's option values: `""` inherits the workspace's, which the picker opens on;
  * `"default"` and `"account:<id>"` cannot be taken for one another or for an id. */
 const accountValue = (account: ProjectAccount): string =>
   account.kind === "account" ? `account:${account.id}` : account.kind === "default" ? "default" : "";
@@ -73,11 +73,11 @@ export const DETECT_DELAY_MS = { local: 400, git: 800 };
 const LOCATION_PROBLEMS: ReadonlySet<string> = new Set(["path_not_found", "path_not_a_directory"]);
 
 export function ProjectDialog({
-  consoleId,
+  workspaceId,
   project: editing,
   onClose,
 }: {
-  consoleId: string;
+  workspaceId: string;
   /** Editing an existing project when set; association details (source, directory, remote) are
    * immutable once added. */
   project?: Project;
@@ -87,10 +87,10 @@ export function ProjectDialog({
   const language = useCurrentLanguage();
   const providers = useProviders();
   const { request } = useDaemon();
-  const owner = useDaemonStore((s) => s.consoles.get(consoleId));
-  // The agent "Same as console" resolves to: what a project session of the console is of when
+  const owner = useDaemonStore((s) => s.workspaces.get(workspaceId));
+  // The agent "Same as workspace" resolves to: what a project session of the workspace is of when
   // its project names none.
-  const consoleAgent = owner && projectSessionAgent(owner);
+  const workspaceAgent = owner && projectSessionAgent(owner);
   const agentAvailability = useDaemonStore((s) => s.agentAvailability);
   const served = servedAgents(providers);
   const addedAgents = useDaemonStore((s) => s.settings.added_agents);
@@ -127,7 +127,7 @@ export function ProjectDialog({
   };
   // What the project holds for each agent when the dialog opens, and the edits since: the model and
   // effort, `null` being unset (the agent's own), and the account, which may be inheriting the
-  // console's. Kept per agent as the values are the agent's own, so a value set for one says nothing
+  // workspace's. Kept per agent as the values are the agent's own, so a value set for one says nothing
   // about another.
   const [initialLaunch, setInitialLaunch] = useState(() => readLaunch(editing?.launch, served));
   const [launch, setLaunch] = useState(initialLaunch);
@@ -230,11 +230,11 @@ export function ProjectDialog({
     setInitialGitWorkflow(nextInitialGitWorkflow);
     setGitWorkflow(nextGitWorkflow);
   };
-  // The tags to offer are the ones this console's projects carry now; there is no registry of them.
+  // The tags to offer are the ones this workspace's projects carry now; there is no registry of them.
   const projects = useDaemonStore((s) => s.projects);
   const knownTags = useMemo(
-    () => tagVocabulary([...projects.values()].filter((p) => p.console_id === consoleId).map((p) => p.tags)),
-    [projects, consoleId],
+    () => tagVocabulary([...projects.values()].filter((p) => p.workspace_id === workspaceId).map((p) => p.tags)),
+    [projects, workspaceId],
   );
   const directoryBrowse = useDirectoryBrowse(path, setPath);
   const { busy, run } = useDialogAction(undefined, t(editing ? "dialog.project.saveFailedTitle" : "dialog.project.addFailedTitle"));
@@ -304,19 +304,19 @@ export function ProjectDialog({
     ? t("daemon.field_too_long.description", { limit: PROJECT_DESCRIPTION_LIMIT }) : undefined;
   const { shown, attempt } = useSubmitValidation();
 
-  // The agent the account picker belongs to: the one picked, else the console's
-  // project session agent for "Same as console", and none for "Detect from files", which
+  // The agent the account picker belongs to: the one picked, else the workspace's
+  // project session agent for "Same as workspace", and none for "Detect from files", which
   // stands for a different agent per repository.
-  const agent = defaultAgent === "detect" ? undefined : defaultAgent === "" ? consoleAgent : defaultAgent;
+  const agent = defaultAgent === "detect" ? undefined : defaultAgent === "" ? workspaceAgent : defaultAgent;
   // Offered only where there is something to choose between: an agent with no account of its own
-  // has the console's reference to inherit and nothing else.
+  // has the workspace's reference to inherit and nothing else.
   const ownAccounts = agent ? accounts.filter((account) => account.agent === agent) : [];
-  const consoleAccountId = owner && agent ? consoleAccount(owner, agent, accounts) : null;
+  const workspaceAccountId = owner && agent ? workspaceAccount(owner, agent, accounts) : null;
   const picked = agent ? settledProjectAccount(accountFields[agent], agent, accounts) : INHERIT;
   const saved = agent ? settledProjectAccount(initialAccounts[agent], agent, accounts) : INHERIT;
   const accountFor = (tab: Agent) => resolveProjectAccount(
     settledProjectAccount(accountFields[tab], tab, accounts),
-    owner ? consoleAccount(owner, tab, accounts) : null,
+    owner ? workspaceAccount(owner, tab, accounts) : null,
   );
 
   const submit = () => {
@@ -333,7 +333,7 @@ export function ProjectDialog({
         const chosenAgent = defaultAgent === "" || defaultAgent === "detect" ? null : defaultAgent;
         const scalars = {
           ...(name !== read.name && { name }),
-          // "" ("Same as console") means following the console's default, which on the wire
+          // "" ("Same as workspace") means following the workspace's default, which on the wire
           // is an explicit `null` (clear), never an omitted field — omitting it means "leave
           // whatever was there alone" instead.
           ...(chosenAgent !== read.default_agent && { default_agent: chosenAgent }),
@@ -367,13 +367,13 @@ export function ProjectDialog({
       } else {
         await request({
           type: "add_project",
-          console_id: consoleId,
+          workspace_id: workspaceId,
           source,
           path: path || undefined,
           remote_url: source === "git" ? remoteUrl : undefined,
           name: addsParent ? undefined : name || undefined,
           default_agent: defaultAgent === "" || defaultAgent === "detect" ? undefined : defaultAgent,
-          // What the form shows is what is stored: "Same as console" is not detected again,
+          // What the form shows is what is stored: "Same as workspace" is not detected again,
           // whether it was preselected after a pre-read or chosen; only "Detect from files" is.
           detect_default_agent: defaultAgent === "detect" ? undefined : false,
           launch: changedLaunch("create", sent, initialLaunch),
@@ -388,17 +388,17 @@ export function ProjectDialog({
     });
   };
 
-  // `""` is "Same as console": the project sets none and follows its console's project session
+  // `""` is "Same as workspace": the project sets none and follows its workspace's project session
   // agent (the "Which agent a session uses" section of docs/product/opening-sessions.md); the option names
   // that agent in a badge, its icon faded, so it says what it resolves to.
   const defaultAgentOptions: Option<Agent | "" | "detect">[] = [
     ...(addsParent ? [{ value: "detect" as const, label: t("dialog.project.agentDetect") }] : []),
     {
       value: "",
-      label: t("dialog.agentSettings.sameAsConsole"),
-      badge: consoleAgent && providerLabel(t, providers, consoleAgent),
+      label: t("dialog.agentSettings.sameAsWorkspace"),
+      badge: workspaceAgent && providerLabel(t, providers, workspaceAgent),
       badgeInLabel: true,
-      icon: consoleAgent && <AgentIcon agent={consoleAgent} className="size-4 opacity-50" />,
+      icon: workspaceAgent && <AgentIcon agent={workspaceAgent} className="size-4 opacity-50" />,
     },
     ...agentIconPickerOptions(t, agentAvailability, addedAgents, providers, defaultAgent === "" || defaultAgent === "detect" ? undefined : defaultAgent),
   ];
@@ -516,8 +516,8 @@ export function ProjectDialog({
                 options: [
                   {
                     value: accountValue(INHERIT),
-                    label: t("dialog.agentSettings.sameAsConsole"),
-                    badge: ownAccounts.find((account) => account.id === consoleAccountId)?.name ?? defaultAccountName(t, defaultNames, agent),
+                    label: t("dialog.agentSettings.sameAsWorkspace"),
+                    badge: ownAccounts.find((account) => account.id === workspaceAccountId)?.name ?? defaultAccountName(t, defaultNames, agent),
                     badgeInLabel: true,
                   },
                   // A turned-off account is hidden, but for the one the project pinned when the dialog opened (or
@@ -556,12 +556,12 @@ export function ProjectDialog({
                     effort={launch[tab].effort}
                     onModelChange={(model) => setLaunch({ ...launch, [tab]: { ...launch[tab], model } })}
                     onEffortChange={(effort) => setLaunch({ ...launch, [tab]: { ...launch[tab], effort } })}
-                    inherit={owner ? consoleProjectLaunch(owner, tab) : undefined}
+                    inherit={owner ? workspaceProjectLaunch(owner, tab) : undefined}
                     isDisabled={locked}
                     compatibility={{ value: launch[tab].compatibility,
                       onChange: (changes) => setLaunch({ ...launch, [tab]: { ...launch[tab], compatibility: applyCompatibility(launch[tab].compatibility, changes) } }),
-                      inherit: owner ? consoleProjectLaunch(owner, tab).compatibility : undefined,
-                      followLabel: "dialog.agentSettings.sameAsConsole",
+                      inherit: owner ? workspaceProjectLaunch(owner, tab).compatibility : undefined,
+                      followLabel: "dialog.agentSettings.sameAsWorkspace",
                     }}
                   />
                 </div>

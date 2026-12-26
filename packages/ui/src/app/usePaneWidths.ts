@@ -35,7 +35,7 @@ export function usePaneWidths({
   asidePeek,
   floatingKind,
 }: {
-  /** There is no sidebar to give room to: no console, and no devices page standing in for its sessions. */
+  /** There is no sidebar to give room to: no workspace, and no devices page standing in for its sessions. */
   noSidebar: boolean;
   isNarrow: boolean;
   sidebarDocked: boolean;

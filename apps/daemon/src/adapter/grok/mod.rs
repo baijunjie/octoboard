@@ -6,7 +6,7 @@
 //! sync at runtime; `grok mcp add` only writes persistently to user or project scope.
 //!
 //! What works is a per-session `GROK_HOME` built as a symlink farm over the source home: the
-//! console's pinned directory when set, else the shell's `GROK_HOME`, else `~/.grok`. Every entry is
+//! workspace's pinned directory when set, else the shell's `GROK_HOME`, else `~/.grok`. Every entry is
 //! a symlink to the source's except the ones Octoboard has to own. A link leads straight to the
 //! entry's fully resolved target, so a source entry that is itself a link (an account sharing the
 //! default configuration) is reached through one link, the same way that account's own link leads
@@ -44,9 +44,9 @@
 //!   or the person answers in the terminal. The entry Grok then writes lands only in this copy, so
 //!   once the confirmation is accepted, by Octoboard's press or in the terminal, it is carried
 //!   over, unchanged, to the user's own store (`LaunchPlan::carried_trust`, `trust`), and a later
-//!   launch is trusted from the start. For a console session the copy is given an entry for the
-//!   console's directory (`trust::trust_for_this_launch`), so Grok does not ask, and nothing is
-//!   carried: the entry goes with the session's home and the user's store never names a console.
+//!   launch is trusted from the start. For a hub session the copy is given an entry for the
+//!   workspace's directory (`trust::trust_for_this_launch`), so Grok does not ask, and nothing is
+//!   carried: the entry goes with the session's home and the user's store never names a workspace.
 //!   Until a folder is trusted Grok silently loads none of the project's own
 //!   `AGENTS.md`, hooks or MCP servers. Folder trust, not a git repository, is what gates the
 //!   instruction files: outside one Grok reads only the working directory's own.
@@ -92,9 +92,9 @@
 //! rejects both plain HTTP and private addresses. That same SSRF protection is why the injected
 //! MCP server is a child process here too.
 //!
-//! A console's working directory is not a repository, but Grok still reads the instruction file
-//! written there once the folder is trusted, which a console session's launch does in the
-//! session's own copy of the trust store. So a Grok console session gets the same short pointer
+//! A workspace's working directory is not a repository, but Grok still reads the instruction file
+//! written there once the folder is trusted, which a hub session's launch does in the
+//! session's own copy of the trust store. So a Grok hub session gets the same short pointer
 //! in `--rules` as the other agents, and the role itself from that file. Grok freezes both
 //! `--rules` and the instruction files for a session, replaying them on a resume or a fork, so a
 //! change never reaches a session already begun.
@@ -221,7 +221,7 @@ impl AgentProvider for GrokProvider {
     fn rebuild_launch(&self, launch: super::AdoptedLaunch<'_>) -> super::RebuiltLaunch {
         launch
             .adoption
-            .map(|record| adoption::rebuild(record, &crate::paths::consoles_dir()))
+            .map(|record| adoption::rebuild(record, &crate::paths::workspaces_dir()))
             .unwrap_or_default()
     }
 
@@ -498,20 +498,20 @@ fn plan_with(
 
     let session_store = grok_home.join(grok::GROK_TRUST_STORE);
     let folder = canonical_cwd(spec.cwd);
-    // A console's directory is Octoboard's own, so it is trusted without asking, and nothing
-    // about it may reach the user's trust store: no entry is carried for a console session. What
-    // the provider declares (`Capabilities::console_trust`) is done here: the directory is trusted
+    // A workspace's directory is Octoboard's own, so it is trusted without asking, and nothing
+    // about it may reach the user's trust store: no entry is carried for a hub session. What
+    // the provider declares (`Capabilities::workspace_trust`) is done here: the directory is trusted
     // in the session's copy of the store, for this launch alone. Where that fails Grok asks, and
-    // the confirmation is answered as any console's is (`crate::session::trust`). A project's
+    // the confirmation is answered as any workspace's is (`crate::session::trust`). A project's
     // trust is the user's decision, so the entry Grok writes for it is carried to their store.
-    let carried_trust = if spec.kind == SessionKind::Console {
-        let declared = AgentId::GROK.descriptor().capabilities.console_trust;
-        if declared == crate::providers::ConsoleTrust::PerLaunch {
+    let carried_trust = if spec.kind == SessionKind::Hub {
+        let declared = AgentId::GROK.descriptor().capabilities.workspace_trust;
+        if declared == crate::providers::HubDirectoryTrust::PerLaunch {
             if let Err(err) = trust::trust_for_this_launch(&session_store, &folder) {
                 tracing::warn!(
                     session = %spec.session_id,
                     %err,
-                    "the console's directory could not be trusted for this launch"
+                    "the workspace's directory could not be trusted for this launch"
                 );
             }
         }

@@ -240,7 +240,7 @@ export interface Ui {
    * `Intl`, which a step has no message to name). */
   language: Language;
   /** The sidebar row of the session titled exactly `title` (so "Hub" is not "Hub 2"), not its
-   * actions menu — a console session's row included, since it is an ordinary session row. */
+   * actions menu — a hub session's row included, since it is an ordinary session row. */
   session: (title: string) => Matcher;
   /** The row of the change to the file `name` in the Git mode's change list, whatever else it says
    * after its status (where a rename came from, that it is selected). `name` is the file's display
@@ -597,7 +597,7 @@ export interface Ui {
    * then not installed. */
   setAgents: (change: { added?: Agent[]; installed?: Agent[] }) => Promise<void>;
   /** Archives the session `id` while the window shows something, for what only a session that ends under an open
-   * dialog reaches (a console session archived from a second window while a new session was being set up to report
+   * dialog reaches (a hub session archived from a second window while a new session was being set up to report
    * to it). Fails if the window has no such session. */
   archiveSession: (id: string) => Promise<void>;
   /** Applies daemon events to the store, in order, as the connection does for those the daemon broadcasts, so a

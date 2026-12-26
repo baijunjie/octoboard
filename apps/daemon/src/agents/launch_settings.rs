@@ -1,8 +1,8 @@
-//! The model and reasoning effort a console, a project or a session is given, checked against what
+//! The model and reasoning effort a workspace, a project or a session is given, checked against what
 //! the agent offers.
 //!
 //! The list is the one the `list_agent_models` request answers with, so a value the dialogs would
-//! not offer is refused wherever it comes from: the control socket, the console session's tools, a
+//! not offer is refused wherever it comes from: the control socket, the hub session's tools, a
 //! session opened with an override. Only what a request newly *gives* is checked — a stored value
 //! the agent has since dropped must not stop an unrelated edit — and a list that could not be read
 //! checks nothing, since the dialogs stay usable without one and so does this.

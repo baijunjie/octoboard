@@ -89,7 +89,7 @@ private func chip(_ attachment: ComposerAttachment) -> String {
     store.apply(
       try event(
         F.snapshot(
-          sessions: [F.session(id: "s1", console: "c1", title: "A")],
+          sessions: [F.session(id: "s1", workspace: "c1", title: "A")],
           messageQueues: [
             F.messageQueue(session: "s1", messages: [F.queuedMessage(id: "q1", text: "one")]),
             F.messageQueue(session: "s2", messages: []),
@@ -157,7 +157,7 @@ private func chip(_ attachment: ComposerAttachment) -> String {
 
   private func sessionRecord(_ fields: F.Fields = [:]) throws -> ControlOutput.Session {
     try JSONDecoder().decode(
-      ControlOutput.Session.self, from: Data(F.frame(F.session(id: "s1", console: "c1", title: "A", fields)).utf8))
+      ControlOutput.Session.self, from: Data(F.frame(F.session(id: "s1", workspace: "c1", title: "A", fields)).utf8))
   }
 
   @Test func theSendModeReadsAModeThisBuildDoesNotKnowAsNoneChosen() throws {
@@ -1195,7 +1195,7 @@ private func chip(_ attachment: ComposerAttachment) -> String {
     client.store.apply(
       try event(
         F.snapshot(
-          sessions: [F.session(id: "s1", console: "c1", title: "A", status: status)],
+          sessions: [F.session(id: "s1", workspace: "c1", title: "A", status: status)],
           messageQueues: queue ? [] : nil)))
     return (DeviceTerminals(client: client, codeRecords: Self.records), errors)
   }

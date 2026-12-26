@@ -9,10 +9,10 @@ import { isolate } from "../i18n/isolate";
 import type { MessageKey } from "../i18n/catalog";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { sessionChoiceTitle, sessionDisplayTitle, sessionNamePrefix, sessionTitleForPrefix } from "../sessions/sessionLabel";
 import { BindingBadge } from "../components/status/BindingBadge";
-import { liveConsoleSessions } from "../sessions/order";
+import { liveHubSessions } from "../sessions/order";
 import { useDaemon, useDaemonStore } from "../store";
 import { useOctoboardTheme } from "../preferences/theme";
 import { AgentAccountField } from "./AgentAccountField";
@@ -61,12 +61,12 @@ const PANEL_CLASS = "mt-0 flex flex-col gap-4 p-0";
 const NO_OWNER = "none";
 
 /**
- * Opens a console session or a session manually under a project. Joined pickers settle the agent and its account
+ * Opens a hub session or a session manually under a project. Joined pickers settle the agent and its account
  * together. They open on the agent per the "Which agent a session uses" section of docs/product/opening-sessions.md
- * (for a project session: the project's default, then the console's project session default, then its `default_agent`;
- * a console session uses only `default_agent`). When automatic account selection is on, the account is the one whose
+ * (for a project session: the project's default, then the workspace's project session default, then its `default_agent`;
+ * a hub session uses only `default_agent`). When automatic account selection is on, the account is the one whose
  * quota is to be spent first (mostly the soonest weekly reset); without it, the one that agent resolves to (the
- * project's reference, else the console's), or another usable one of the agent. The dialog never moves to another agent
+ * project's reference, else the workspace's), or another usable one of the agent. The dialog never moves to another agent
  * by itself: with no usable account it stays on that agent. A resumed record keeps its agent and account. The user can
  * pick another agent or one of its accounts for this session; the choice goes out as `open_session`'s `agent` and `account` fields.
  *
@@ -75,11 +75,11 @@ const NO_OWNER = "none";
  * the sessions appearing there is ours to select.
  *
  * Where the dialog was opened from settles the session's binding (`binding`). From the project
- * list it is a choice: the console's console sessions that are not archived, each beside its colour
+ * list it is a choice: the workspace's hub sessions that are not archived, each beside its colour
  * (the binding badge's own dot), and "none", which is the default, since a session the user starts
- * stays outside the orchestration unless they say otherwise; with no console session to offer there
+ * stays outside the orchestration unless they say otherwise; with no hub session to offer there
  * is no choice at all and the session goes out unbound. From a project's focus mode it is never
- * offered and the session is always unbound. From a console session's focus mode the session is
+ * offered and the session is always unbound. From a hub session's focus mode the session is
  * bound to it, shown as a fixed line rather than a field. The binding is immutable once the session
  * opens, so this is the only place it is ever set; it goes out as `open_session`'s `bound_to`.
  *
@@ -100,7 +100,7 @@ const NO_OWNER = "none";
  * the conversation (the daemon tells the session, `conversation_record_not_found`).
  */
 export function SessionDialog({
-  console: parentConsole,
+  workspace: parentWorkspace,
   project,
   binding = { kind: "unbound" },
   sessions,
@@ -108,7 +108,7 @@ export function SessionDialog({
   onOpened,
   onResume,
 }: {
-  console: Console;
+  workspace: Workspace;
   project?: Project;
   binding?: NewSessionBinding;
   sessions: Session[];
@@ -151,12 +151,12 @@ export function SessionDialog({
   const opensNew = !resuming || record !== undefined || nowhere;
 
   // The user's own open, which the daemon lets onto an account last read as logged out, telling the session.
-  const { choice, blocked, unavailable, signInWarning, overrides, agentOptions, setPickedAgent, account: accountField, launch } = useLaunchChoice(parentConsole, project, undefined, record, undefined, undefined, { allowSignedOut: true });
+  const { choice, blocked, unavailable, signInWarning, overrides, agentOptions, setPickedAgent, account: accountField, launch } = useLaunchChoice(parentWorkspace, project, undefined, record, undefined, undefined, { allowSignedOut: true });
   // A used-up account or one changing its sharing only matters for a session about to be opened on it, not for resuming one that has its own.
   const accountUnavailable = opensNew ? unavailable : undefined;
   const accountWarning = opensNew && signInWarning !== undefined ? signedOutWarning(signInWarning) : undefined;
 
-  // The select is shown from the moment there is a console session to offer and stays mounted
+  // The select is shown from the moment there is a hub session to offer and stays mounted
   // for the rest of the dialog's life, even if the list later empties, leaving "none" alone: it is
   // a focusable control, and unmounting it under the user would drop focus to the body and take
   // Escape and Tab containment with it. Hiding the field when the dialog opens with nothing to
@@ -169,9 +169,9 @@ export function SessionDialog({
   // `owner` is only ever one still offered, never the picked id as it stands: the daemon refuses an
   // archived owner with `unknown_session`, so an archived pick falls back to none, visibly in the
   // select, rather than a submit that fails with that error. `pickedOwner` keeps the stale id, so reopening that
-  // console session while the dialog is still open restores the choice, which is harmless. A fixed
+  // hub session while the dialog is still open restores the choice, which is harmless. A fixed
   // owner that is no longer live cannot fall back to anything, so it stops the dialog instead.
-  const owners = liveConsoleSessions(sessions, parentConsole.id);
+  const owners = liveHubSessions(sessions, parentWorkspace.id);
   const storedFixedOwner = useDaemonStore((s) => sessionBinding.kind === "bound" ? s.sessions.get(sessionBinding.to.id) : undefined);
   const fixedOwner = sessionBinding.kind === "bound"
     ? storedFixedOwner ?? sessions.find((s) => s.id === sessionBinding.to.id) ?? sessionBinding.to
@@ -218,7 +218,7 @@ export function SessionDialog({
         return;
       }
       const reply = await request(openSessionRequest(t, {
-        console: parentConsole,
+        workspace: parentWorkspace,
         project,
         ownerId: owner?.id,
         resumeId: resuming ? resumeId : undefined,
@@ -267,7 +267,7 @@ export function SessionDialog({
   const launchSettings = (
     <LaunchSettingsFields
       {...launch}
-      note={t(project ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")}
+      note={t(project ? "dialog.session.launchInheritanceNote" : "dialog.hubSession.launchInheritanceNote")}
     />
   );
   // What a new conversation asks for: the New tab's panel and, where there are no tabs, the whole form.
@@ -300,7 +300,7 @@ export function SessionDialog({
 
   return (
     <Dialog
-      title={t(project ? "dialog.session.title" : "dialog.consoleSession.title")}
+      title={t(project ? "dialog.session.title" : "dialog.hubSession.title")}
       onClose={onClose}
       failure={failure}
       submitLabel={t(target ? SUBMIT_LABEL[target.kind] : "dialog.session.open")}
@@ -312,7 +312,7 @@ export function SessionDialog({
       <p className="text-sm">
         {project
           ? <Message id="dialog.session.subject" params={{ project: <InlineReference dir="auto" wrap>{project.name}</InlineReference> }} />
-          : <Message id="dialog.consoleSession.subject" params={{ console: <InlineReference dir="auto" wrap>{parentConsole.name}</InlineReference> }} />}
+          : <Message id="dialog.hubSession.subject" params={{ workspace: <InlineReference dir="auto" wrap>{parentWorkspace.name}</InlineReference> }} />}
       </p>
       {resumable && (
         <Tabs selectedKey={conversation} onSelectionChange={(key) => {

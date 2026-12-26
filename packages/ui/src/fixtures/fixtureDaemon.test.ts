@@ -21,7 +21,7 @@ import { RESTORE_FILES, RESTORE_GIT, RESTORED_PROJECT } from "./restoreSample";
 import type { FixtureFile } from "./sampleFiles";
 import { SAMPLE_GIT } from "./sampleGit";
 import { quotaFailure, quotaOf, quotaWindow, resetCreditOf, resetCreditsOf } from "./quotas";
-import { accountOf, accountSharingOf, branchItemOf, broadcastErrorNotification, CONSOLE_SHELL_CWD, consoleOf, consoleShellTerminalOf, effectiveProviderSettings, gitStatusOf, keptOf, leftoverOf, markdownContent, pageOf, processTreeOf, projectOf, questionSetContent, questionSetOf, sessionNoticeNotification, sessionOf, shellTerminalOf, snapshotState, worktreeItemOf } from "./builders";
+import { accountOf, accountSharingOf, branchItemOf, broadcastErrorNotification, WORKSPACE_SHELL_CWD, workspaceOf, workspaceShellTerminalOf, effectiveProviderSettings, gitStatusOf, keptOf, leftoverOf, markdownContent, pageOf, processTreeOf, projectOf, questionSetContent, questionSetOf, sessionNoticeNotification, sessionOf, shellTerminalOf, snapshotState, worktreeItemOf } from "./builders";
 import { heldQuestionDraft } from "../questions/questionDrafts";
 import { DEFAULT_GIT_WORKFLOW, FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 
@@ -227,7 +227,7 @@ describe("the fixture daemon's listings that the scenario refuses", () => {
     await expect(daemon.request({ type: "list_dir", path: "~" })).resolves.toMatchObject({ type: "dir_listing", path: "/Users/dev", entries: [] });
   });
 
-  it("refuses the page list of the console session named, and no other", async () => {
+  it("refuses the page list of the hub session named, and no other", async () => {
     const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
     const other = sessionOf("other", "c", undefined, "Other", "idle");
     const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [hub, other] }), pageListErrors: { [hub.id]: error } });
@@ -476,7 +476,7 @@ describe("the fixture daemon's session handoff", () => {
   const coordinator = sessionOf("coordinator", "c", "p", "Coordinator", "idle", { bound_to: hub.id, pinned: true });
   const child = sessionOf("child", "c", "p", "Child", "idle", { bound_to: coordinator.id });
   const archivedChild = sessionOf("old", "c", "p", "Old", "archived", { bound_to: coordinator.id });
-  const state = snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, coordinator, child, archivedChild] });
+  const state = snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, coordinator, child, archivedChild] });
   const scenario = { state };
 
   it("starts the receiving session in the original's place and archives the original", async () => {
@@ -492,17 +492,17 @@ describe("the fixture daemon's session handoff", () => {
 
   it("keeps the task with the custom name and the fixed suffix separate across a handoff", async () => {
     const named = { ...coordinator, title: "Review", terminal_title: "Check links", default_title: "Website session" };
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, named] }) });
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, named] }) });
     await expect(daemon.request({ type: "handoff_session", session: named.id, agent: "codex" })).resolves.toMatchObject({
       type: "session_opened", session: { title: "Review｜Check links", default_title: "Website session" },
     });
   });
 
-  it("gives a console session's receiving session the next ordinal and a colour no live session wears", async () => {
+  it("gives a hub session's receiving session the next ordinal and a colour no live session wears", async () => {
     const daemon = createFixtureDaemon(scenario);
     const reply = await daemon.request({ type: "handoff_session", session: hub.id, agent: "grok" });
     if (reply.type !== "session_opened") throw new Error("expected session_opened");
-    expect(reply.session).toMatchObject({ kind: "console", ordinal: 2, colour: "red" });
+    expect(reply.session).toMatchObject({ kind: "hub", ordinal: 2, colour: "red" });
   });
 
   it("fails a branch inspection the scenario stages, and answers the others", async () => {
@@ -511,10 +511,10 @@ describe("the fixture daemon's session handoff", () => {
     await expect(createFixtureDaemon(scenario).request({ type: "inspect_session_branches", sessions: [coordinator.id] })).resolves.toMatchObject({ items: [] });
   });
 
-  it("counts an interrupted console session's colour as in use but not an archived one's", async () => {
+  it("counts an interrupted hub session's colour as in use but not an archived one's", async () => {
     const interrupted = sessionOf("hub-2", "c", undefined, "Hub 2", "interrupted", { colour: "red", ordinal: 2 });
     const archived = sessionOf("hub-3", "c", undefined, "Hub 3", "archived", { colour: "orange", ordinal: 3 });
-    const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ consoles: [consoleOf("c", "Main")], sessions: [hub, interrupted, archived] }) });
+    const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ workspaces: [workspaceOf("c", "Main")], sessions: [hub, interrupted, archived] }) });
     const reply = await daemon.request({ type: "handoff_session", session: hub.id, agent: "codex" });
     if (reply.type !== "session_opened") throw new Error("expected session_opened");
     expect(reply.session.colour).toBe("orange");
@@ -525,7 +525,7 @@ describe("the fixture daemon's session handoff", () => {
     const archived = sessionOf("gone", "c", "p", "Gone", "archived");
     const locked = sessionOf("locked", "c", "p", "Locked", "idle", { locked: true });
     const staged = { code: "session_working", params: { session: coordinator.id }, message: "mid-turn" };
-    const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [coordinator, working, archived, locked] }), sessionHandoffs: { [coordinator.id]: staged } });
+    const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [coordinator, working, archived, locked] }), sessionHandoffs: { [coordinator.id]: staged } });
     await expect(daemon.request({ type: "handoff_session", session: coordinator.id, agent: "codex" })).rejects.toMatchObject({ code: "session_working" });
     await expect(daemon.request({ type: "handoff_session", session: working.id, agent: "codex" })).rejects.toMatchObject({ code: "session_working" });
     await expect(daemon.request({ type: "handoff_session", session: archived.id, agent: "codex" })).rejects.toMatchObject({ code: "session_archived" });
@@ -540,7 +540,7 @@ describe("the fixture daemon's session handoff", () => {
 describe("the fixture daemon's session handoff and what the session is doing", () => {
   const tasks = [{ id: "dev-server", type: "shell" }];
   const handoffOf = (sessions: Session[], id: string) =>
-    createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions }) })
+    createFixtureDaemon({ state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions }) })
       .request({ type: "handoff_session", session: id, agent: "codex" });
 
   it.each<[string, Partial<Session> & Pick<Session, "status">]>([
@@ -564,7 +564,7 @@ describe("the fixture daemon's session handoff and what the session is doing", (
   it("hands off a session whatever the sessions under it are doing, and they follow it", async () => {
     const owner = sessionOf("owner", "c", "p", "Owner", "idle");
     const children = (["starting", "working", "waiting_user", "dormant"] as const).map((status) => sessionOf(`child-${status}`, "c", "p", status, status, { bound_to: owner.id }));
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [owner, ...children] }) });
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [owner, ...children] }) });
     const reply = await daemon.request({ type: "handoff_session", session: owner.id, agent: "codex" });
     if (reply.type !== "session_opened") throw new Error("expected session_opened");
     for (const child of children) expect(daemon.store.getState().sessions.get(child.id)?.bound_to).toBe(reply.session.id);
@@ -616,9 +616,9 @@ describe("the fixture daemon's account order", () => {
 
 describe("the fixture daemon's added agents", () => {
   const coordinator = sessionOf("coordinator", "c", "p", "Coordinator", "idle");
-  const state = snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [coordinator] });
+  const state = snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [coordinator] });
   const withAdded = (added: Agent[] | null) => createFixtureDaemon({ state: { ...state, settings: { ...state.settings!, added_agents: added } } });
-  const open = (agent: Agent) => ({ type: "open_session", console_id: "c", project_id: "p", agent }) as const;
+  const open = (agent: Agent) => ({ type: "open_session", workspace_id: "c", project_id: "p", agent }) as const;
 
   it("refuses to open a session or hand one off to an agent that is not added", async () => {
     const daemon = withAdded(["claude"]);
@@ -753,9 +753,9 @@ describe("the fixture daemon's account removal", () => {
 });
 
 describe("the fixture daemon's session colour", () => {
-  const owner = consoleOf("c", "Main");
+  const owner = workspaceOf("c", "Main");
   const hub = sessionOf("hub", owner.id, undefined, "Hub", "idle", { colour: "lime" });
-  const scenario = { state: snapshotState({ consoles: [owner], sessions: [hub] }) };
+  const scenario = { state: snapshotState({ workspaces: [owner], sessions: [hub] }) };
 
   it("acknowledges a colour for a known session and refuses an unknown one", async () => {
     const daemon = createFixtureDaemon(scenario);
@@ -765,9 +765,9 @@ describe("the fixture daemon's session colour", () => {
 });
 
 describe("the fixture daemon's pasted images", () => {
-  const owner = consoleOf("c", "Main");
+  const owner = workspaceOf("c", "Main");
   const hub = sessionOf("hub", owner.id, undefined, "Hub", "idle");
-  const scenario = { state: snapshotState({ consoles: [owner], sessions: [hub] }) };
+  const scenario = { state: snapshotState({ workspaces: [owner], sessions: [hub] }) };
 
   it("answers an image pasted into a known session with a path under its scratch directory, and refuses an unknown session", async () => {
     const daemon = createFixtureDaemon(scenario);
@@ -904,50 +904,50 @@ describe("the fixture daemon's project file trees", () => {
 });
 
 describe("the fixture daemon's session creation", () => {
-  it("uses the console's current name while preserving existing session titles", async () => {
-    const owner = consoleOf("c", "Release");
+  it("uses the workspace's current name while preserving existing session titles", async () => {
+    const owner = workspaceOf("c", "Release");
     const sessions = [
       sessionOf("old", owner.id, undefined, "Hub 2", "idle", { ordinal: 2 }),
       sessionOf("custom", owner.id, undefined, "Coordinate release", "idle", { ordinal: 3 }),
     ];
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [owner], sessions }) });
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [owner], sessions }) });
     const renamed = { ...owner, name: "Release planning" };
-    daemon.store.setState({ consoles: new Map([[owner.id, renamed]]) });
-    await expect(daemon.request({ type: "open_session", console_id: owner.id })).resolves.toMatchObject({ type: "session_opened", session: { title: renamed.name, ordinal: 4 } });
+    daemon.store.setState({ workspaces: new Map([[owner.id, renamed]]) });
+    await expect(daemon.request({ type: "open_session", workspace_id: owner.id })).resolves.toMatchObject({ type: "session_opened", session: { title: renamed.name, ordinal: 4 } });
     for (const session of sessions) expect(daemon.store.getState().sessions.get(session.id)).toEqual(session);
   });
 
-  it("honors a console session's explicit agent, account, name and launch overrides", async () => {
-    const owner = consoleOf("c", "Release", { default_agent: "claude", accounts: { codex: "work" }, launch: { codex: { model: "inherited-model", effort: "high" } } });
+  it("honors a hub session's explicit agent, account, name and launch overrides", async () => {
+    const owner = workspaceOf("c", "Release", { default_agent: "claude", accounts: { codex: "work" }, launch: { codex: { model: "inherited-model", effort: "high" } } });
     const project = projectOf("p", owner.id, "Website");
     const existing = sessionOf("hub", owner.id, undefined, "Renamed release coordinator", "archived", { ordinal: 6 });
     const accounts = [accountOf("work", "codex", "Work", "/Users/dev/.codex-work")];
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [owner], projects: [project], sessions: [existing], settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"], default_clone_dir: "/Users/dev/Projects", accounts } }) });
-    await daemon.request({ type: "delete_archived_sessions", console: owner.id });
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [owner], projects: [project], sessions: [existing], settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"], default_clone_dir: "/Users/dev/Projects", accounts } }) });
+    await daemon.request({ type: "delete_archived_sessions", workspace: owner.id });
     expect(daemon.store.getState().sessions.size).toBe(0);
-    const reply = await daemon.request({ type: "open_session", console_id: owner.id, agent: "codex", title: "Coordinate release", model: "chosen-model", effort: "xhigh", bound_to: "ignored-console-binding" });
+    const reply = await daemon.request({ type: "open_session", workspace_id: owner.id, agent: "codex", title: "Coordinate release", model: "chosen-model", effort: "xhigh", bound_to: "ignored-workspace-binding" });
     expect(reply.type).toBe("session_opened");
     if (reply.type !== "session_opened") throw new Error("Missing opened session");
-    expect(reply.session).toMatchObject({ agent: "codex", kind: "console", origin: "user", status: "idle", title: "Coordinate release", account_id: "work", config_dir: accounts[0].config_dir, model: "chosen-model", effort: "xhigh", ordinal: 7 });
+    expect(reply.session).toMatchObject({ agent: "codex", kind: "hub", origin: "user", status: "idle", title: "Coordinate release", account_id: "work", config_dir: accounts[0].config_dir, model: "chosen-model", effort: "xhigh", ordinal: 7 });
     expect(reply.session.bound_to).toBeNull();
     expect(daemon.store.getState().sessions.get(reply.session.id)).toEqual(reply.session);
-    const defaults = await daemon.request({ type: "open_session", console_id: owner.id, agent: "codex", account: null, model: null, effort: null });
+    const defaults = await daemon.request({ type: "open_session", workspace_id: owner.id, agent: "codex", account: null, model: null, effort: null });
     expect(defaults).toMatchObject({ type: "session_opened", session: { title: owner.name, ordinal: 8, model: null, effort: null } });
     if (defaults.type !== "session_opened") throw new Error("Missing default session");
     expect(defaults.session.account_id).toBeNull();
-    const blank = await daemon.request({ type: "open_session", console_id: owner.id, title: "", task: "" });
+    const blank = await daemon.request({ type: "open_session", workspace_id: owner.id, title: "", task: "" });
     expect(blank).toMatchObject({ type: "session_opened", session: { origin: "user", status: "working", title: owner.name, ordinal: 9 } });
-    const projectReply = await daemon.request({ type: "open_session", console_id: owner.id, project_id: project.id });
+    const projectReply = await daemon.request({ type: "open_session", workspace_id: owner.id, project_id: project.id });
     expect(projectReply).toMatchObject({ type: "session_opened", session: { kind: "project", origin: "user", status: "idle", title: project.name } });
-    const repeated = await daemon.request({ type: "open_session", console_id: owner.id });
+    const repeated = await daemon.request({ type: "open_session", workspace_id: owner.id });
     expect(repeated).toMatchObject({ type: "session_opened", session: { title: owner.name, ordinal: 10 } });
-    expect(daemon.store.getState().consoles.get(owner.id)).toEqual(owner);
+    expect(daemon.store.getState().workspaces.get(owner.id)).toEqual(owner);
   });
 
   it("retains the supplied default while renaming a custom session", async () => {
-    const owner = consoleOf("c", "Release");
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [owner] }) });
-    const reply = await daemon.request({ type: "open_session", console_id: owner.id, title: "Plan", default_title: "Release session" });
+    const owner = workspaceOf("c", "Release");
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [owner] }) });
+    const reply = await daemon.request({ type: "open_session", workspace_id: owner.id, title: "Plan", default_title: "Release session" });
     if (reply.type !== "session_opened") throw new Error("expected session_opened");
     expect(reply.session).toMatchObject({ title: "Plan", default_title: "Release session" });
     await daemon.request({ type: "rename_session", session: reply.session.id, title: "Ship" });
@@ -955,12 +955,12 @@ describe("the fixture daemon's session creation", () => {
   });
 
   it("trims explicit names and falls back to owner names for whitespace-only names", async () => {
-    const owner = consoleOf("c", "Release");
+    const owner = workspaceOf("c", "Release");
     const project = projectOf("p", owner.id, "Website");
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [owner], projects: [project] }) });
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [owner], projects: [project] }) });
     for (const projectId of [undefined, project.id]) {
-      await expect(daemon.request({ type: "open_session", console_id: owner.id, project_id: projectId, title: " \t " })).resolves.toMatchObject({ type: "session_opened", session: { title: projectId ? project.name : owner.name, default_title: projectId ? project.name : owner.name } });
-      await expect(daemon.request({ type: "open_session", console_id: owner.id, project_id: projectId, title: "  Coordinate release  " })).resolves.toMatchObject({ type: "session_opened", session: { title: "Coordinate release" } });
+      await expect(daemon.request({ type: "open_session", workspace_id: owner.id, project_id: projectId, title: " \t " })).resolves.toMatchObject({ type: "session_opened", session: { title: projectId ? project.name : owner.name, default_title: projectId ? project.name : owner.name } });
+      await expect(daemon.request({ type: "open_session", workspace_id: owner.id, project_id: projectId, title: "  Coordinate release  " })).resolves.toMatchObject({ type: "session_opened", session: { title: "Coordinate release" } });
     }
   });
 });
@@ -1015,54 +1015,54 @@ describe("the fixture daemon's session locks", () => {
   });
 
   it("refuses single and bulk deletion before removing any archived family member", async () => {
-    const console_ = consoleOf("c", "Main");
-    const project = projectOf("p", console_.id, "Website");
-    const owner = sessionOf("owner", console_.id, undefined, "Hub", "archived");
-    const coordinator = sessionOf("coordinator", console_.id, project.id, "Coordinator", "archived", { bound_to: owner.id });
-    const child = sessionOf("child", console_.id, project.id, "Child", "archived", { bound_to: coordinator.id, locked: true });
-    const other = sessionOf("other", console_.id, project.id, "Other", "archived");
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [console_], projects: [project], sessions: [other, owner, coordinator, child] }) });
+    const workspace_ = workspaceOf("c", "Main");
+    const project = projectOf("p", workspace_.id, "Website");
+    const owner = sessionOf("owner", workspace_.id, undefined, "Hub", "archived");
+    const coordinator = sessionOf("coordinator", workspace_.id, project.id, "Coordinator", "archived", { bound_to: owner.id });
+    const child = sessionOf("child", workspace_.id, project.id, "Child", "archived", { bound_to: coordinator.id, locked: true });
+    const other = sessionOf("other", workspace_.id, project.id, "Other", "archived");
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [other, owner, coordinator, child] }) });
     const requests: ClientRequestBody[] = [
       { type: "delete_session", session: owner.id },
       { type: "delete_session", session: child.id },
-      { type: "delete_archived_sessions", console: console_.id },
-      { type: "delete_archived_sessions", console: console_.id, project: project.id },
-      { type: "delete_archived_sessions", console: console_.id, console_session: owner.id },
+      { type: "delete_archived_sessions", workspace: workspace_.id },
+      { type: "delete_archived_sessions", workspace: workspace_.id, project: project.id },
+      { type: "delete_archived_sessions", workspace: workspace_.id, hub_session: owner.id },
       { type: "delete_project", project: project.id },
-      { type: "delete_console", console: console_.id },
+      { type: "delete_workspace", workspace: workspace_.id },
     ];
     for (const request of requests) {
       await expect(daemon.request(request)).rejects.toMatchObject({ code: "session_locked", params: { session: child.id } });
       expect([...daemon.store.getState().sessions.values()]).toEqual([other, owner, coordinator, child]);
     }
     await daemon.request({ type: "set_session_locked", session: child.id, locked: false });
-    await daemon.request({ type: "delete_archived_sessions", console: console_.id, project: project.id });
+    await daemon.request({ type: "delete_archived_sessions", workspace: workspace_.id, project: project.id });
     expect([...daemon.store.getState().sessions.keys()]).toEqual([owner.id]);
   });
 });
 
 describe("the fixture daemon's deletion of archived sessions", () => {
-  const console_ = consoleOf("c-1", "Main");
-  const project = projectOf("p-1", console_.id, "Search API");
-  const other = projectOf("p-2", console_.id, "Website");
+  const workspace_ = workspaceOf("c-1", "Main");
+  const project = projectOf("p-1", workspace_.id, "Search API");
+  const other = projectOf("p-2", workspace_.id, "Website");
   const sessions = [
-    // An archived console session with an archived bound coordinator under it, which has its own
+    // An archived hub session with an archived bound coordinator under it, which has its own
     // archived session, and a live one that keeps its place in the project.
-    sessionOf("hub", console_.id, undefined, "Hub", "archived"),
-    sessionOf("coordinator", console_.id, project.id, "Coordinator", "archived", { bound_to: "hub" }),
-    sessionOf("under-coordinator", console_.id, project.id, "Under the coordinator", "archived", { bound_to: "coordinator" }),
-    sessionOf("bound-live", console_.id, project.id, "Bound and live", "idle", { bound_to: "hub" }),
+    sessionOf("hub", workspace_.id, undefined, "Hub", "archived"),
+    sessionOf("coordinator", workspace_.id, project.id, "Coordinator", "archived", { bound_to: "hub" }),
+    sessionOf("under-coordinator", workspace_.id, project.id, "Under the coordinator", "archived", { bound_to: "coordinator" }),
+    sessionOf("bound-live", workspace_.id, project.id, "Bound and live", "idle", { bound_to: "hub" }),
     // A live bound coordinator's archived session goes only with its project, not with an owner above.
-    sessionOf("live-coordinator", console_.id, project.id, "Live coordinator", "idle", { bound_to: "hub" }),
-    sessionOf("under-live-coordinator", console_.id, project.id, "Under the live coordinator", "archived", { bound_to: "live-coordinator" }),
-    sessionOf("elsewhere", console_.id, other.id, "In another project", "archived"),
-    sessionOf("loose", console_.id, project.id, "Loose", "archived"),
+    sessionOf("live-coordinator", workspace_.id, project.id, "Live coordinator", "idle", { bound_to: "hub" }),
+    sessionOf("under-live-coordinator", workspace_.id, project.id, "Under the live coordinator", "archived", { bound_to: "live-coordinator" }),
+    sessionOf("elsewhere", workspace_.id, other.id, "In another project", "archived"),
+    sessionOf("loose", workspace_.id, project.id, "Loose", "archived"),
   ];
-  const remaining = async (body: { console_session?: string; project?: string }) => {
+  const remaining = async (body: { hub_session?: string; project?: string }) => {
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [console_], projects: [project, other], sessions }),
+      state: snapshotState({ workspaces: [workspace_], projects: [project, other], sessions }),
     });
-    await daemon.request({ type: "delete_archived_sessions", console: console_.id, ...body });
+    await daemon.request({ type: "delete_archived_sessions", workspace: workspace_.id, ...body });
     return Array.from(daemon.store.getState().sessions.keys()).sort();
   };
 
@@ -1074,8 +1074,8 @@ describe("the fixture daemon's deletion of archived sessions", () => {
     expect(await remaining({ project: project.id })).toEqual(["bound-live", "elsewhere", "hub", "live-coordinator"]);
   });
 
-  it("takes the archived sessions under a console session, and those under its archived bound coordinators", async () => {
-    expect(await remaining({ console_session: "hub" })).toEqual(["bound-live", "elsewhere", "hub", "live-coordinator", "loose", "under-live-coordinator"]);
+  it("takes the archived sessions under a hub session, and those under its archived bound coordinators", async () => {
+    expect(await remaining({ hub_session: "hub" })).toEqual(["bound-live", "elsewhere", "hub", "live-coordinator", "loose", "under-live-coordinator"]);
   });
 });
 
@@ -1235,7 +1235,7 @@ describe("the fixture daemon's session release", () => {
   const child = sessionOf("child", "c", "p", "Child", "idle", { bound_to: coordinator.id });
   const archived = sessionOf("old", "c", "p", "Old", "archived", { bound_to: hub.id });
   const loner = sessionOf("loner", "c", "p", "Loner", "idle");
-  const state = snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, coordinator, child, archived, loner] });
+  const state = snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, coordinator, child, archived, loner] });
   const scenario = { state };
 
   it("unbinds the session in any state, leaving what it owns bound to it", async () => {
@@ -1248,10 +1248,10 @@ describe("the fixture daemon's session release", () => {
     expect(sessions.get(child.id)?.bound_to).toBe(coordinator.id);
   });
 
-  it("refuses an unknown, a console and an unbound session", async () => {
+  it("refuses an unknown, a workspace and an unbound session", async () => {
     const daemon = createFixtureDaemon(scenario);
     await expect(daemon.request({ type: "release_session", session: "missing" })).rejects.toMatchObject({ code: "unknown_session" });
-    await expect(daemon.request({ type: "release_session", session: hub.id })).rejects.toMatchObject({ code: "console_session_never_bound", params: { session: hub.id } });
+    await expect(daemon.request({ type: "release_session", session: hub.id })).rejects.toMatchObject({ code: "hub_session_never_bound", params: { session: hub.id } });
     await expect(daemon.request({ type: "release_session", session: loner.id })).rejects.toMatchObject({ code: "session_not_bound", params: { session: loner.id } });
     expect(daemon.store.getState().sessions.get(hub.id)).toEqual(hub);
   });
@@ -1292,7 +1292,7 @@ describe("the fixture daemon's session binding", () => {
   const startingHub = sessionOf("starting-hub", "c", undefined, "Starting hub", "starting", { colour: "teal", ordinal: 4 });
   const sessions = [hub, otherHub, coordinator, worker, loner, parent, parentChild, archivedParent, archivedChild, archived, archivedBound, foreignCoordinator, interrupted, starting, archivedOwner, interruptedHub, archivedHub, startingHub];
   const state = snapshotState({
-    consoles: [consoleOf("c", "Main"), consoleOf("c2", "Other")],
+    workspaces: [workspaceOf("c", "Main"), workspaceOf("c2", "Other")],
     projects: [projectOf("p", "c", "Website"), projectOf("q", "c", "Docs")],
     sessions,
   });
@@ -1300,7 +1300,7 @@ describe("the fixture daemon's session binding", () => {
   const bind = (daemon: ReturnType<typeof createFixtureDaemon>, session: string, owner: string) => daemon.request({ type: "bind_session", session, owner });
   const stored = (daemon: ReturnType<typeof createFixtureDaemon>) => [...daemon.store.getState().sessions.values()];
 
-  it("binds an independent session to a console session and it stays a coordinator", async () => {
+  it("binds an independent session to a hub session and it stays a coordinator", async () => {
     const daemon = createFixtureDaemon(scenario);
     await expect(bind(daemon, loner.id, hub.id)).resolves.toEqual({ type: "ack", id: null });
     expect(daemon.store.getState().sessions.get(loner.id)).toMatchObject({ bound_to: hub.id, role: "coordinator" });
@@ -1319,7 +1319,7 @@ describe("the fixture daemon's session binding", () => {
     expect(others(stored(daemon))).toEqual(others(sessions));
   });
 
-  it("accepts a console owner even when the session has sessions of its own", async () => {
+  it("accepts a hub session owner even when the session has sessions of its own", async () => {
     const daemon = createFixtureDaemon(scenario);
     await expect(bind(daemon, parent.id, hub.id)).resolves.toEqual({ type: "ack", id: null });
     expect(daemon.store.getState().sessions.get(parent.id)).toMatchObject({ bound_to: hub.id, role: "coordinator" });
@@ -1333,11 +1333,11 @@ describe("the fixture daemon's session binding", () => {
     expect(stored(daemon)).toEqual(sessions);
   });
 
-  it("refuses a console session, an archived session and an already bound session, in that order", async () => {
+  it("refuses a hub session, an archived session and an already bound session, in that order", async () => {
     const daemon = createFixtureDaemon(scenario);
-    await expect(bind(daemon, hub.id, coordinator.id)).rejects.toMatchObject({ code: "console_session_never_bound", params: { session: hub.id } });
-    await expect(bind(daemon, hub.id, "missing")).rejects.toMatchObject({ code: "console_session_never_bound", params: { session: hub.id } });
-    await expect(bind(daemon, archivedHub.id, hub.id)).rejects.toMatchObject({ code: "console_session_never_bound", params: { session: archivedHub.id } });
+    await expect(bind(daemon, hub.id, coordinator.id)).rejects.toMatchObject({ code: "hub_session_never_bound", params: { session: hub.id } });
+    await expect(bind(daemon, hub.id, "missing")).rejects.toMatchObject({ code: "hub_session_never_bound", params: { session: hub.id } });
+    await expect(bind(daemon, archivedHub.id, hub.id)).rejects.toMatchObject({ code: "hub_session_never_bound", params: { session: archivedHub.id } });
     await expect(bind(daemon, archived.id, hub.id)).rejects.toMatchObject({ code: "session_archived", params: { session: archived.id } });
     await expect(bind(daemon, archivedBound.id, hub.id)).rejects.toMatchObject({ code: "session_archived", params: { session: archivedBound.id } });
     await expect(bind(daemon, worker.id, hub.id)).rejects.toMatchObject({ code: "session_already_bound", params: { session: worker.id } });
@@ -1347,7 +1347,7 @@ describe("the fixture daemon's session binding", () => {
 
   it.each([
     ["is the session itself", loner.id, loner.id],
-    ["is a console session of another console", loner.id, otherHub.id],
+    ["is a hub session of another workspace", loner.id, otherHub.id],
     ["is a project coordinator of another project", loner.id, foreignCoordinator.id],
     ["is a worker", loner.id, worker.id],
     ["is a project session while the session has sessions of its own", parent.id, coordinator.id],
@@ -1355,9 +1355,9 @@ describe("the fixture daemon's session binding", () => {
     ["is an interrupted project coordinator", loner.id, interrupted.id],
     ["is an archived project coordinator", loner.id, archivedOwner.id],
     ["is a starting project coordinator", loner.id, starting.id],
-    ["is an interrupted console session", loner.id, interruptedHub.id],
-    ["is an archived console session", loner.id, archivedHub.id],
-    ["is a starting console session", loner.id, startingHub.id],
+    ["is an interrupted hub session", loner.id, interruptedHub.id],
+    ["is an archived hub session", loner.id, archivedHub.id],
+    ["is a starting hub session", loner.id, startingHub.id],
   ])("refuses an owner that %s", async (_reason, session, owner) => {
     const daemon = createFixtureDaemon(scenario);
     await expect(bind(daemon, session, owner)).rejects.toMatchObject({ code: "owner_cannot_own", params: { session, owner } });
@@ -1522,36 +1522,36 @@ describe("the fixture daemon's local branch switches", () => {
   });
 });
 
-describe("the fixture daemon's console saving", () => {
-  const owner = consoleOf("c", "Release", { console_session_prompt: "Be brief.", launch: { codex: { model: "gpt-x" } } });
-  const daemon = () => createFixtureDaemon({ state: snapshotState({ consoles: [owner] }) });
+describe("the fixture daemon's workspace saving", () => {
+  const owner = workspaceOf("c", "Release", { hub_session_prompt: "Be brief.", launch: { codex: { model: "gpt-x" } } });
+  const daemon = () => createFixtureDaemon({ state: snapshotState({ workspaces: [owner] }) });
 
-  it("keeps what a created console is given, the instructions trimmed and a blank one as none", async () => {
-    const created = async (body: Extract<ClientRequestBody, { type: "create_console" }>) => {
+  it("keeps what a created workspace is given, the instructions trimmed and a blank one as none", async () => {
+    const created = async (body: Extract<ClientRequestBody, { type: "create_workspace" }>) => {
       const d = daemon();
       await d.request(body);
-      return Array.from(d.store.getState().consoles.values()).find((c) => c.id !== owner.id);
+      return Array.from(d.store.getState().workspaces.values()).find((c) => c.id !== owner.id);
     };
-    expect(await created({ type: "create_console", name: " Ops ", default_agent: "codex", accounts: { codex: "work" }, launch: { codex: { effort: " high " } }, console_session_prompt: "  Answer in Japanese.  " })).toMatchObject({
+    expect(await created({ type: "create_workspace", name: " Ops ", default_agent: "codex", accounts: { codex: "work" }, launch: { codex: { effort: " high " } }, hub_session_prompt: "  Answer in Japanese.  " })).toMatchObject({
       name: "Ops",
       accounts: { claude: null, codex: "work", grok: null },
       launch: { claude: { model: null, effort: null }, codex: { model: null, effort: "high" }, grok: { model: null, effort: null } },
-      console_session_prompt: "Answer in Japanese.",
+      hub_session_prompt: "Answer in Japanese.",
     });
-    expect((await created({ type: "create_console", name: "Plain", default_agent: "claude", console_session_prompt: "   " }))?.console_session_prompt).toBeNull();
+    expect((await created({ type: "create_workspace", name: "Plain", default_agent: "claude", hub_session_prompt: "   " }))?.hub_session_prompt).toBeNull();
   });
 
   it("leaves the instructions alone when absent, clears them with null or blank and exports what is saved", async () => {
     const d = daemon();
-    await d.request({ type: "update_console", console: owner.id, name: "Renamed" });
-    expect(d.store.getState().consoles.get(owner.id)).toMatchObject({ name: "Renamed", console_session_prompt: "Be brief.", launch: { codex: { model: "gpt-x" } } });
-    await d.request({ type: "update_console", console: owner.id, console_session_prompt: " Use tables. " });
-    expect(exportedDocument(d.store.getState()).consoles[0]?.console_session_prompt).toBe("Use tables.");
-    await d.request({ type: "update_console", console: owner.id, console_session_prompt: null });
-    expect(d.store.getState().consoles.get(owner.id)?.console_session_prompt).toBeNull();
-    await d.request({ type: "update_console", console: owner.id, console_session_prompt: "x" });
-    await d.request({ type: "update_console", console: owner.id, console_session_prompt: "  ", launch: { codex: { model: null, compatibility: {} } } });
-    expect(d.store.getState().consoles.get(owner.id)).toMatchObject({ console_session_prompt: null, launch: { codex: { model: null, effort: null } } });
+    await d.request({ type: "update_workspace", workspace: owner.id, name: "Renamed" });
+    expect(d.store.getState().workspaces.get(owner.id)).toMatchObject({ name: "Renamed", hub_session_prompt: "Be brief.", launch: { codex: { model: "gpt-x" } } });
+    await d.request({ type: "update_workspace", workspace: owner.id, hub_session_prompt: " Use tables. " });
+    expect(exportedDocument(d.store.getState()).workspaces[0]?.hub_session_prompt).toBe("Use tables.");
+    await d.request({ type: "update_workspace", workspace: owner.id, hub_session_prompt: null });
+    expect(d.store.getState().workspaces.get(owner.id)?.hub_session_prompt).toBeNull();
+    await d.request({ type: "update_workspace", workspace: owner.id, hub_session_prompt: "x" });
+    await d.request({ type: "update_workspace", workspace: owner.id, hub_session_prompt: "  ", launch: { codex: { model: null, compatibility: {} } } });
+    expect(d.store.getState().workspaces.get(owner.id)).toMatchObject({ hub_session_prompt: null, launch: { codex: { model: null, effort: null } } });
   });
 });
 
@@ -1637,7 +1637,7 @@ describe("the fixture daemon's native session records", () => {
   });
 
   it("refuses guarded deletion for used, bound and owner sessions, and any deletion while starting", async () => {
-    const bound = { ...unused, id: "unused-bound", bound_to: owner.id, origin: "console" as const };
+    const bound = { ...unused, id: "unused-bound", bound_to: owner.id, origin: "session" as const };
     const unusedOwner = { ...unused, id: "unused-owner" };
     const boundChild = { ...unused, id: "unused-child", bound_to: unusedOwner.id };
     const starting = { ...unused, id: "starting", status: "starting" as const };
@@ -1651,7 +1651,7 @@ describe("the fixture daemon's native session records", () => {
 
   it("removes an unused session the user opened under an owner, and keeps one an agent started", async () => {
     const opened = { ...unused, id: "opened", bound_to: owner.id, origin: "user" as const };
-    const started = { ...unused, id: "started", bound_to: owner.id, origin: "console" as const };
+    const started = { ...unused, id: "started", bound_to: owner.id, origin: "session" as const };
     const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ sessions: [owner, opened, started] }) });
     await expect(daemon.request({ type: "delete_session", session: started.id, only_if_unused: true })).rejects.toMatchObject({ code: "session_not_deletable" });
     await daemon.request({ type: "delete_session", session: opened.id, only_if_unused: true });
@@ -1788,36 +1788,36 @@ describe("the fixture daemon's error titles", () => {
 describe("the fixture daemon's settings and rail removals", () => {
   it("clears deleted account references while preserving explicit defaults and existing session directories", async () => {
     const account = accountOf("a", "claude", "Work", "/Users/dev/.claude-work");
-    const console_ = consoleOf("c", "Main", { accounts: { claude: account.id } });
-    const project = projectOf("p", console_.id, "Website", { accounts: { claude: { kind: "account", id: account.id }, codex: { kind: "default" } } });
-    const session = sessionOf("s", console_.id, project.id, "Work", "idle", { account_id: account.id, config_dir: account.config_dir });
-    const daemon = createFixtureDaemon({ state: { ...snapshotState({ consoles: [console_], projects: [project], sessions: [session] }), settings: { ...DEFAULT_SETTINGS, added_agents: [], default_clone_dir: "", accounts: [account] } } });
+    const workspace_ = workspaceOf("c", "Main", { accounts: { claude: account.id } });
+    const project = projectOf("p", workspace_.id, "Website", { accounts: { claude: { kind: "account", id: account.id }, codex: { kind: "default" } } });
+    const session = sessionOf("s", workspace_.id, project.id, "Work", "idle", { account_id: account.id, config_dir: account.config_dir });
+    const daemon = createFixtureDaemon({ state: { ...snapshotState({ workspaces: [workspace_], projects: [project], sessions: [session] }), settings: { ...DEFAULT_SETTINGS, added_agents: [], default_clone_dir: "", accounts: [account] } } });
     await daemon.request({ type: "delete_account", account: account.id });
     const current = daemon.store.getState();
     expect(current.settings.accounts).toEqual([]);
-    expect(current.consoles.get(console_.id)?.accounts.claude).toBeNull();
+    expect(current.workspaces.get(workspace_.id)?.accounts.claude).toBeNull();
     expect(current.projects.get(project.id)?.accounts.claude).toEqual({ kind: "inherit" });
     expect(current.projects.get(project.id)?.accounts.codex).toEqual({ kind: "default" });
     expect(current.sessions.get(session.id)).toEqual(session);
     await expect(daemon.request({ type: "delete_account", account: account.id })).rejects.toMatchObject({ code: "unknown_account" });
   });
 
-  it("refuses console removal while sessions run, then removes its projects, archived sessions and pages", async () => {
-    const console_ = consoleOf("c", "Main");
-    const other = consoleOf("other", "Other");
-    const project = projectOf("p", console_.id, "Website");
-    const session = sessionOf("s", console_.id, project.id, "Work", "working");
-    const hub = sessionOf("hub", console_.id, undefined, "Hub", "archived");
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [console_, other], projects: [project], sessions: [session, hub], pages: { [hub.id]: [pageOf("report", hub.id, markdownContent("Report"), 1)] }, gitStatuses: [gitStatusOf(project.id)] }) });
-    await expect(daemon.request({ type: "delete_console", console: console_.id })).rejects.toMatchObject({ code: "console_has_running_sessions" });
+  it("refuses workspace removal while sessions run, then removes its projects, archived sessions and pages", async () => {
+    const workspace_ = workspaceOf("c", "Main");
+    const other = workspaceOf("other", "Other");
+    const project = projectOf("p", workspace_.id, "Website");
+    const session = sessionOf("s", workspace_.id, project.id, "Work", "working");
+    const hub = sessionOf("hub", workspace_.id, undefined, "Hub", "archived");
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [workspace_, other], projects: [project], sessions: [session, hub], pages: { [hub.id]: [pageOf("report", hub.id, markdownContent("Report"), 1)] }, gitStatuses: [gitStatusOf(project.id)] }) });
+    await expect(daemon.request({ type: "delete_workspace", workspace: workspace_.id })).rejects.toMatchObject({ code: "workspace_has_running_sessions" });
     daemon.store.setState({ sessions: new Map([[session.id, { ...session, status: "archived" }], [hub.id, hub]]) });
-    await daemon.request({ type: "delete_console", console: console_.id });
-    expect([...daemon.store.getState().consoles.keys()]).toEqual([other.id]);
+    await daemon.request({ type: "delete_workspace", workspace: workspace_.id });
+    expect([...daemon.store.getState().workspaces.keys()]).toEqual([other.id]);
     expect(daemon.store.getState().projects.size).toBe(0);
     expect(daemon.store.getState().sessions.size).toBe(0);
     expect(daemon.store.getState().pages.size).toBe(0);
     expect(daemon.store.getState().gitStatuses.size).toBe(0);
-    await expect(daemon.request({ type: "delete_console", console: "missing" })).rejects.toMatchObject({ code: "unknown_console" });
+    await expect(daemon.request({ type: "delete_workspace", workspace: "missing" })).rejects.toMatchObject({ code: "unknown_workspace" });
   });
 });
 
@@ -2002,7 +2002,7 @@ describe("the fixture daemon's account sharing", () => {
     const daemon = createFixtureDaemon({
       ...scenario,
       state: {
-        ...snapshotState({ consoles: [consoleOf("c", "Main")], sessions: [hub, stopped, other], settings: { ...scenario.state.settings!, added_agents: ["claude", "codex"] } }),
+        ...snapshotState({ workspaces: [workspaceOf("c", "Main")], sessions: [hub, stopped, other], settings: { ...scenario.state.settings!, added_agents: ["claude", "codex"] } }),
         agentAvailability: scenario.state.agentAvailability,
         accountSharing: accountSharingOf([
           { account: "claude", progress: { share: true, phase: "changing", done: 1, total: 9, item: "skills/" } },
@@ -2011,7 +2011,7 @@ describe("the fixture daemon's account sharing", () => {
       },
     });
     const refused = { code: "account_sharing_in_progress", params: { account: "claude", name: "Work" } };
-    await expect(daemon.request({ type: "open_session", console_id: "c", agent: "claude", account: "claude" })).rejects.toMatchObject(refused);
+    await expect(daemon.request({ type: "open_session", workspace_id: "c", agent: "claude", account: "claude" })).rejects.toMatchObject(refused);
     await expect(daemon.request({ type: "resume_session", session: "stopped" })).rejects.toMatchObject(refused);
     await expect(daemon.request({ type: "switch_session_account", session: "hub", account: null })).rejects.toMatchObject(refused);
     await expect(daemon.request({ type: "switch_session_account", session: "other", account: "claude" })).rejects.toMatchObject(refused);
@@ -2019,7 +2019,7 @@ describe("the fixture daemon's account sharing", () => {
     await expect(daemon.request({ type: "handoff_session", session: "other", agent: "codex", account: "codex" })).rejects.toMatchObject({
       code: "account_sharing_in_progress", params: { account: "codex", name: "Personal" },
     });
-    await expect(daemon.request({ type: "open_session", console_id: "c", agent: "claude", account: null })).resolves.toMatchObject({ type: "session_opened" });
+    await expect(daemon.request({ type: "open_session", workspace_id: "c", agent: "claude", account: null })).resolves.toMatchObject({ type: "session_opened" });
   });
 
   it("records the choice, keeps the failure and rejects when the change fails part-way", async () => {
@@ -2078,10 +2078,10 @@ describe("the fixture daemon's account sharing", () => {
 
 describe("the fixture daemon's path link probe", () => {
   it("finds the scenario's paths, in order, whether written absolute, home-relative or relative to the project", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: { [`${project.path}/src/a.ts`]: { view: { path: "src/a.ts" } }, [`${project.path}/docs`]: "directory", "/tmp/out.log": "file" },
     });
     const viewed = { kind: "file", view: { path: "src/a.ts" } };
@@ -2104,10 +2104,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("opens a project file from a link with an ack, and refuses a launchable one with path_link_refused and cause launchable, which the probe answers viewer-only", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: {
         [`${project.path}/src/a.ts`]: { view: { path: "src/a.ts" } },
         [`${project.path}/bin/helper`]: { kind: "file", refused: "launchable", view: { path: "bin/helper" } },
@@ -2124,10 +2124,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("reveals every path the probe found unless open refuses it for more than being viewer-only", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: {
         [`${project.path}/src/a.ts`]: { view: { path: "src/a.ts" } },
         [`${project.path}/docs`]: "directory",
@@ -2142,10 +2142,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("reveals and reads a launchable file of a temp root, which only opening refuses, but refuses a launchable folder in every request", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: {
         "/tmp/run.sh": { kind: "file", refused: "launchable", content: { text: "echo hello\n" } },
         [`${project.path}/docs`]: { kind: "directory", refused: "launchable" },
@@ -2161,10 +2161,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("refuses revealing a path gone since or refused for another cause, as it refuses opening it", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: {
         "/private/tmp/sheet.png": { kind: "file", gone: true },
         [`${project.path}/docs`]: { kind: "directory", gone: true },
@@ -2185,10 +2185,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("refuses a relative path asked with no project as path_link_refused with the cause other, as the daemon does", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: { "docs/a.md": { kind: "file", gone: true }, "/tmp/a.png": { kind: "file", gone: true } },
     });
     for (const type of ["open_path_link", "reveal_path_link", "read_path_link"] as const) {
@@ -2199,10 +2199,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("opens what the probe found, but refuses one gone since with file_not_found, the path as given and the kind of root it was in", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: { "/private/tmp/sheet.png": { kind: "file", gone: true }, [`${project.path}/docs`]: { kind: "directory", gone: true } },
     });
     await expect(daemon.request({ type: "probe_path_links", project: project.id, paths: ["/private/tmp/sheet.png", "docs"] })).resolves.toEqual({
@@ -2221,7 +2221,7 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("says a gone path was spelled in the project, a temporary folder or on the host, for opening, revealing and reading alike", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const spelled: [string, "project" | "temporary" | "host"][] = [
       // Relative paths are the project's, and so is an absolute one inside the project's folder.
@@ -2236,7 +2236,7 @@ describe("the fixture daemon's path link probe", () => {
       ["~/gone.txt", "host"],
     ];
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: Object.fromEntries(spelled.map(([path]) => [path.startsWith("/") || path.startsWith("~") ? path : `${project.path}/${path}`, { kind: "file" as const, gone: true }])),
     });
     for (const [path, root] of spelled) {
@@ -2250,10 +2250,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("answers the probe for a path the daemon will not open from a link, and refuses opening it with path_link_refused, the path as given, the cause and, for unreadable, the system's text", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       pathLinks: {
         [`${project.path}/docs`]: { kind: "directory", refused: "ambiguous" },
         [`${project.path}/bin/helper`]: { kind: "file", refused: "launchable", view: { path: "bin/helper" } },
@@ -2293,10 +2293,10 @@ describe("the fixture daemon's path link probe", () => {
   });
 
   it("sends where a file the viewer shows (or a folder's README) is read from, and reads a worktree's files from the worktree", async () => {
-    const owner = consoleOf("c", "Main");
+    const owner = workspaceOf("c", "Main");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       files: { "a.ts": { text: "const a = 1;\n" }, "bin/tool": { binary: { size: 2048 } } },
       worktreeFiles: { "wt-side": { "a.ts": { text: "const a = 2;\n" } } },
       pathLinks: {
@@ -2335,12 +2335,12 @@ describe("the fixture daemon's path link probe", () => {
 });
 
 describe("the fixture daemon's reads of a path link and in parts", () => {
-  const owner = consoleOf("c", "Main");
+  const owner = workspaceOf("c", "Main");
   const project = projectOf("p", owner.id, "Website");
   const png = { mediaType: "image/png", data: "iVBORw0KGgo=" };
   const daemonWith = (extra: Partial<Parameters<typeof createFixtureDaemon>[0]> = {}) =>
     createFixtureDaemon({
-      state: snapshotState({ consoles: [owner], projects: [project] }),
+      state: snapshotState({ workspaces: [owner], projects: [project] }),
       files: { "": { dir: true }, "notes.md": { text: "# Notes\n" }, "capture.mov": { binary: { size: 2_500_000, answeredParts: 1 } } },
       pathLinks: { "/tmp/sheet.png": { content: { image: png } }, "/tmp/bare.log": "file", [`${project.path}/notes.md`]: { view: { path: "notes.md" } } },
       ...extra,
@@ -2476,7 +2476,7 @@ describe("the fixture daemon's trust answers", () => {
 describe("the fixture daemon's session request answers", () => {
   const answer = { type: "answer_session_request", request_id: "r-1", approve: true } as const;
   const refusal = { code: "session_request_not_waiting", params: {}, message: "not waiting" };
-  const waiting = (requestId: string): SessionRequest => ({ requestId, session: "s-1", kind: "project", console: "c", project: "p", agent: "claude", branches: [], requestedAt: 1, action: "start" });
+  const waiting = (requestId: string): SessionRequest => ({ requestId, session: "s-1", kind: "project", workspace: "c", project: "p", agent: "claude", branches: [], requestedAt: 1, action: "start" });
   const pendingIds = (daemon: ReturnType<typeof createFixtureDaemon>) => daemon.store.getState().sessionRequests.map((r) => r.requestId);
   const daemonWaiting = (extra: Partial<Fixture> = {}) => createFixtureDaemon({ state: snapshotState({ sessionRequests: [waiting("r-1"), waiting("r-2")] }), ...extra });
 
@@ -2606,7 +2606,7 @@ describe("the fixture daemon's account login and default account name", () => {
 });
 
 describe("the fixture daemon's shell terminals", () => {
-  const daemonWithProject = (extra: Partial<Fixture> = {}) => createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c", "Work")], projects: [projectOf("p", "c", "Site")] }), ...extra });
+  const daemonWithProject = (extra: Partial<Fixture> = {}) => createFixtureDaemon({ state: snapshotState({ workspaces: [workspaceOf("c", "Work")], projects: [projectOf("p", "c", "Site")] }), ...extra });
 
   it("creates a running, idle terminal, renames it and closes it", async () => {
     const daemon = daemonWithProject();
@@ -2720,7 +2720,7 @@ describe("the fixture daemon's shell terminals", () => {
 
   it("leaves a start unanswered when the scenario says so", async () => {
     fakeTimers();
-    const daemon = createFixtureDaemon({ shellTerminalStart: "pending", state: snapshotState({ consoles: [consoleOf("c", "Work")], projects: [projectOf("p", "c", "Site")] }) });
+    const daemon = createFixtureDaemon({ shellTerminalStart: "pending", state: snapshotState({ workspaces: [workspaceOf("c", "Work")], projects: [projectOf("p", "c", "Site")] }) });
     const answered = vi.fn();
     void daemon.request({ type: "create_shell_terminal", project: "p" }).then(answered, answered);
     await vi.runAllTimersAsync();
@@ -2730,7 +2730,7 @@ describe("the fixture daemon's shell terminals", () => {
 
   it("leaves a close unanswered when the scenario says so", async () => {
     fakeTimers();
-    const daemon = createFixtureDaemon({ shellTerminalClose: "pending", state: snapshotState({ consoles: [consoleOf("c", "Work")], projects: [projectOf("p", "c", "Site")], shellTerminals: [shellTerminalOf("sh-1", projectOf("p", "c", "Site"), "zsh", 0)] }) });
+    const daemon = createFixtureDaemon({ shellTerminalClose: "pending", state: snapshotState({ workspaces: [workspaceOf("c", "Work")], projects: [projectOf("p", "c", "Site")], shellTerminals: [shellTerminalOf("sh-1", projectOf("p", "c", "Site"), "zsh", 0)] }) });
     const answered = vi.fn();
     void daemon.request({ type: "close_shell_terminal", shell_terminal: "sh-1" }).then(answered, answered);
     await vi.runAllTimersAsync();
@@ -2738,38 +2738,38 @@ describe("the fixture daemon's shell terminals", () => {
     expect(daemon.store.getState().shellTerminals.size).toBe(1);
   });
 
-  it("drops the terminals of a deleted console's projects with them", async () => {
+  it("drops the terminals of a deleted workspace's projects with them", async () => {
     const daemon = daemonWithProject();
     await daemon.request({ type: "create_shell_terminal", project: "p" });
-    await daemon.request({ type: "delete_console", console: "c" });
+    await daemon.request({ type: "delete_workspace", workspace: "c" });
     expect(daemon.store.getState().shellTerminals.size).toBe(0);
   });
 
-  it("starts a console's terminal in the home directory, owned by the console, and refuses a console it does not hold", async () => {
+  it("starts a workspace's terminal in the home directory, owned by the workspace, and refuses a workspace it does not hold", async () => {
     const daemon = daemonWithProject();
-    const created = await daemon.request({ type: "create_shell_terminal", console: "c" });
+    const created = await daemon.request({ type: "create_shell_terminal", workspace: "c" });
     if (created.type !== "shell_terminal_created") throw new Error("expected shell_terminal_created");
-    expect(created.shell_terminal).toMatchObject({ project_id: null, console_id: "c", worktree: null, cwd: CONSOLE_SHELL_CWD, title: "zsh", state: "running", busy: false });
+    expect(created.shell_terminal).toMatchObject({ project_id: null, workspace_id: "c", worktree: null, cwd: WORKSPACE_SHELL_CWD, title: "zsh", state: "running", busy: false });
     expect(daemon.store.getState().shellTerminals.get(created.shell_terminal.id)).toEqual(created.shell_terminal);
-    await expect(daemon.request({ type: "create_shell_terminal", console: "missing" })).rejects.toMatchObject({ code: "unknown_console" });
+    await expect(daemon.request({ type: "create_shell_terminal", workspace: "missing" })).rejects.toMatchObject({ code: "unknown_workspace" });
     await expect(daemon.request({ type: "create_shell_terminal" })).rejects.toMatchObject({ code: "field_required", params: { field: "project" } });
-    await expect(daemon.request({ type: "create_shell_terminal", project: "p", console: "c" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "project", second: "console" } });
-    await expect(daemon.request({ type: "create_shell_terminal", console: "c", worktree: "w" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "console", second: "worktree" } });
-    await expect(daemon.request({ type: "create_shell_terminal", console: "c", path: "src" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "console", second: "path" } });
+    await expect(daemon.request({ type: "create_shell_terminal", project: "p", workspace: "c" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "project", second: "workspace" } });
+    await expect(daemon.request({ type: "create_shell_terminal", workspace: "c", worktree: "w" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "workspace", second: "worktree" } });
+    await expect(daemon.request({ type: "create_shell_terminal", workspace: "c", path: "src" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "workspace", second: "path" } });
   });
 
-  it("drops a deleted console's own terminals and keeps another console's", async () => {
-    const work = consoleOf("c", "Work");
-    const other = consoleOf("c2", "Other");
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [work, other], shellTerminals: [consoleShellTerminalOf("sh-1", work, "zsh", 0), consoleShellTerminalOf("sh-2", other, "zsh", 1)] }) });
-    await daemon.request({ type: "delete_console", console: "c" });
+  it("drops a deleted workspace's own terminals and keeps another workspace's", async () => {
+    const work = workspaceOf("c", "Work");
+    const other = workspaceOf("c2", "Other");
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [work, other], shellTerminals: [workspaceShellTerminalOf("sh-1", work, "zsh", 0), workspaceShellTerminalOf("sh-2", other, "zsh", 1)] }) });
+    await daemon.request({ type: "delete_workspace", workspace: "c" });
     expect([...daemon.store.getState().shellTerminals.keys()]).toEqual(["sh-2"]);
   });
 
   it("points a shell terminal's socket at its own behaviour, an exited one at its last screen, and a session's at the scenario's", () => {
     const shell = (id: string, state: "running" | "exited") => shellTerminalOf(id, projectOf("p", "c", "Site"), "zsh", 0, { state });
     const daemon = createFixtureDaemon({ terminal: "paths", shellTerminal: "refuse",
-      state: snapshotState({ consoles: [consoleOf("c", "Work")], projects: [projectOf("p", "c", "Site")], shellTerminals: [shell("running", "running"), shell("done", "exited")] }),
+      state: snapshotState({ workspaces: [workspaceOf("c", "Work")], projects: [projectOf("p", "c", "Site")], shellTerminals: [shell("running", "running"), shell("done", "exited")] }),
     });
     expect(daemon.terminalUrl("running")).toBe(terminalFixtureUrl("refuse", "running"));
     expect(daemon.terminalUrl("done")).toBe(terminalFixtureUrl("exited", "done"));
@@ -2790,7 +2790,7 @@ describe("the fixture daemon's moves onto exhausted accounts", () => {
   ];
   const daemon = () => createFixtureDaemon({
     state: snapshotState({
-      consoles: [consoleOf("c", "Main")],
+      workspaces: [workspaceOf("c", "Main")],
       projects: [projectOf("p", "c", "Website")],
       sessions: [
         sessionOf("s", "c", "p", "Default", "idle"),
@@ -2809,7 +2809,7 @@ describe("the fixture daemon's moves onto exhausted accounts", () => {
   });
 
   it.each(["a-work", null])("opens a new session on an exhausted account (%s)", async (account) => {
-    await expect(daemon().request({ type: "open_session", console_id: "c", project_id: "p", account })).resolves.toMatchObject({
+    await expect(daemon().request({ type: "open_session", workspace_id: "c", project_id: "p", account })).resolves.toMatchObject({
       type: "session_opened", session: { account_id: account },
     });
   });
@@ -2831,7 +2831,7 @@ describe("the fixture daemon's disabled accounts", () => {
   ];
   const daemon = (disabledDefaults?: Agent[]) => createFixtureDaemon({
     state: snapshotState({
-      consoles: [consoleOf("c", "Main")],
+      workspaces: [workspaceOf("c", "Main")],
       projects: [projectOf("p", "c", "Website")],
       sessions: [sessionOf("s", "c", "p", "Work", "idle", { account_id: "a-off", config_dir: "/Users/dev/.claude-work" })],
       settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"], default_clone_dir: "/Users/dev/Projects", accounts, ...(disabledDefaults && { disabled_default_accounts: disabledDefaults }) },
@@ -2839,16 +2839,16 @@ describe("the fixture daemon's disabled accounts", () => {
   });
 
   it("refuses a session on an account that is off, and on the default account when it is, naming the account", async () => {
-    await expect(daemon().request({ type: "open_session", console_id: "c", project_id: "p", account: "a-off" })).rejects.toMatchObject({
+    await expect(daemon().request({ type: "open_session", workspace_id: "c", project_id: "p", account: "a-off" })).rejects.toMatchObject({
       code: "account_disabled",
       params: { agent: "Claude Code", account: "Work" },
     });
-    await expect(daemon().request({ type: "open_session", console_id: "c", project_id: "p", account: null })).resolves.toMatchObject({ type: "session_opened" });
-    await expect(daemon(["claude"]).request({ type: "open_session", console_id: "c", project_id: "p", account: null })).rejects.toMatchObject({
+    await expect(daemon().request({ type: "open_session", workspace_id: "c", project_id: "p", account: null })).resolves.toMatchObject({ type: "session_opened" });
+    await expect(daemon(["claude"]).request({ type: "open_session", workspace_id: "c", project_id: "p", account: null })).rejects.toMatchObject({
       code: "account_disabled",
       params: { agent: "Claude Code", account: "Default" },
     });
-    await expect(daemon().request({ type: "open_session", console_id: "c", project_id: "p", account: "a-on" })).resolves.toMatchObject({ type: "session_opened" });
+    await expect(daemon().request({ type: "open_session", workspace_id: "c", project_id: "p", account: "a-on" })).resolves.toMatchObject({ type: "session_opened" });
   });
 
   it("refuses a switch to an account that is off and a handoff onto one, and lets the running session's own account be left", async () => {
@@ -2881,7 +2881,7 @@ describe("the fixture daemon's quota readings of accounts turned off", () => {
   const windows = [quotaWindow("session", 20, 120)];
   const daemon = () => createFixtureDaemon({
     state: snapshotState({
-      consoles: [consoleOf("c", "Main")],
+      workspaces: [workspaceOf("c", "Main")],
       projects: [projectOf("p", "c", "Website")],
       sessions: [
         sessionOf("s", "c", "p", "Work", "idle", { account_id: "a-running" }),
@@ -2912,7 +2912,7 @@ describe("the fixture daemon's accounts that are not logged in", () => {
   ];
   const daemon = () => createFixtureDaemon({
     state: snapshotState({
-      consoles: [consoleOf("c", "Main")],
+      workspaces: [workspaceOf("c", "Main")],
       projects: [projectOf("p", "c", "Website")],
       sessions: [sessionOf("s", "c", "p", "Default", "idle")],
       settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"], default_clone_dir: "/Users/dev/Projects", accounts },
@@ -2929,7 +2929,7 @@ describe("the fixture daemon's accounts that are not logged in", () => {
     for (const account of ["a-out", "a-new"]) {
       const name = account === "a-out" ? "Work" : "Client";
       await expect(daemon().request({ type: "switch_session_account", session: "s", account })).rejects.toMatchObject({ code: "account_not_signed_in", params: { account: name } });
-      const opened = await daemon().request({ type: "open_session", console_id: "c", project_id: "p", account });
+      const opened = await daemon().request({ type: "open_session", workspace_id: "c", project_id: "p", account });
       expect(opened).toMatchObject({ type: "session_opened", session: { account_id: account } });
       const notices = opened?.type === "session_opened" ? opened.session.standing_notices : undefined;
       expect(notices).toEqual([expect.objectContaining({ code: "account_sign_in_unconfirmed", params: expect.objectContaining({ agent: "Claude Code", agent_id: "claude", account: name }) })]);
@@ -2941,7 +2941,7 @@ describe("the fixture daemon's accounts that are not logged in", () => {
   });
 
   it("lets a reading that failed for another reason through", async () => {
-    const opened = await daemon().request({ type: "open_session", console_id: "c", project_id: "p", account: "a-slow" });
+    const opened = await daemon().request({ type: "open_session", workspace_id: "c", project_id: "p", account: "a-slow" });
     expect(opened).toMatchObject({ type: "session_opened" });
     expect(opened?.type === "session_opened" && opened.session).not.toHaveProperty("standing_notices");
     await expect(daemon().request({ type: "switch_session_account", session: "s", account: "a-slow" })).resolves.toEqual({ type: "ack", id: null });
@@ -2988,7 +2988,7 @@ describe("the fixture daemon's configuration export", () => {
   const exportProjects = async (include_paths?: boolean) => {
     const daemon = createFixtureDaemon({
       state: snapshotState({
-        consoles: [consoleOf("c-1", "Work")],
+        workspaces: [workspaceOf("c-1", "Work")],
         projects: [
           projectOf("p-1", "c-1", "Website", { path: "/Users/ana/code/website", source: "git", remote_url: "git@github.com:acme/website.git" }),
           projectOf("p-2", "c-1", "Local", { path: "/Users/ana/code/local", source: "git", remote_url: "/Users/ana/origin.git" }),
@@ -2998,7 +2998,7 @@ describe("the fixture daemon's configuration export", () => {
       }),
     });
     const reply = (await daemon.request({ type: "export_configuration", include_paths })) as { document: ReturnType<typeof exportedDocument> };
-    return reply.document.consoles.flatMap((console) => console.projects.map((project) => ({ name: project.name, path: project.path, remote_url: project.remote_url })));
+    return reply.document.workspaces.flatMap((workspace) => workspace.projects.map((project) => ({ name: project.name, path: project.path, remote_url: project.remote_url })));
   };
 
   it("records a project's path and remote in full, unless asked to leave paths out", async () => {
@@ -3025,7 +3025,7 @@ describe("the fixture daemon's configuration export", () => {
     const account = accountOf;
     const daemon = createFixtureDaemon({
       state: snapshotState({
-        consoles: [consoleOf("c-1", "Work"), consoleOf("c-2", "Home")],
+        workspaces: [workspaceOf("c-1", "Work"), workspaceOf("c-2", "Home")],
         projects: [projectOf("p-1", "c-1", "Website")],
         settings: {
           ...DEFAULT_SETTINGS,
@@ -3046,64 +3046,64 @@ describe("the fixture daemon's configuration export", () => {
 
     it("settles the regions an absent field leaves open as the daemon does", async () => {
       const everything = await exported();
-      expect(everything.consoles.map((console) => console.name).sort()).toEqual(["Home", "Work"]);
+      expect(everything.workspaces.map((workspace) => workspace.name).sort()).toEqual(["Home", "Work"]);
       expect(everything.settings).toBeDefined();
       expect(everything).not.toHaveProperty("accounts");
-      const one = await exported({ console: "c-1" });
-      expect(one.consoles.map((console) => console.name)).toEqual(["Work"]);
+      const one = await exported({ workspace: "c-1" });
+      expect(one.workspaces.map((workspace) => workspace.name)).toEqual(["Work"]);
       expect(one.settings).toBeNull();
       expect(one).not.toHaveProperty("accounts");
     });
 
-    it("chooses the consoles, the settings and the accounts independently", async () => {
-      const none = await exported({ consoles: "none", settings_sections: ["git"] });
-      expect(none.consoles).toEqual([]);
+    it("chooses the workspaces, the settings and the accounts independently", async () => {
+      const none = await exported({ workspaces: "none", settings_sections: ["git"] });
+      expect(none.workspaces).toEqual([]);
       expect(none.settings).toBeDefined();
-      const oneWithSettings = await exported({ consoles: "one", console: "c-2", settings_sections: ["general", "git"], include_accounts: true });
-      expect(oneWithSettings.consoles.map((console) => console.name)).toEqual(["Home"]);
+      const oneWithSettings = await exported({ workspaces: "one", workspace: "c-2", settings_sections: ["general", "git"], include_accounts: true });
+      expect(oneWithSettings.workspaces.map((workspace) => workspace.name)).toEqual(["Home"]);
       expect(oneWithSettings.settings).toBeDefined();
       expect(oneWithSettings.accounts).toBeDefined();
-      const allWithoutSettings = await exported({ consoles: "all", settings_sections: [] });
-      expect(allWithoutSettings.consoles).toHaveLength(2);
+      const allWithoutSettings = await exported({ workspaces: "all", settings_sections: [] });
+      expect(allWithoutSettings.workspaces).toHaveLength(2);
       expect(allWithoutSettings.settings).toBeNull();
     });
 
     it("writes the daemon-held keys of the sections chosen only, and no settings region where none is chosen", async () => {
-      const keys = async (settings_sections: SettingsSection[]) => Object.keys((await exported({ consoles: "all", settings_sections })).settings ?? {}).sort();
+      const keys = async (settings_sections: SettingsSection[]) => Object.keys((await exported({ workspaces: "all", settings_sections })).settings ?? {}).sort();
       expect(await keys(["cleanup"])).toEqual(["auto_delete_unresumable_archives"]);
       expect(await keys(["git"])).toEqual(["auto_pull_repositories", "default_clone_dir", "git_workflow"]);
       expect(await keys(["keyboard_shortcuts"])).toEqual([]);
       expect(await keys(["general", "cleanup"])).not.toContain("auto_pull_repositories");
-      expect((await exported({ consoles: "all", settings_sections: [] })).settings).toBeNull();
+      expect((await exported({ workspaces: "all", settings_sections: [] })).settings).toBeNull();
     });
 
-    it("refuses an export of nothing, one of a console with none named, and one of a console it does not have", async () => {
-      await expect(exported({ consoles: "none" })).rejects.toMatchObject({ code: "export_empty" });
-      await expect(exported({ consoles: "none", settings_sections: [], include_accounts: false })).rejects.toMatchObject({ code: "export_empty" });
-      await expect(exported({ consoles: "one" })).rejects.toMatchObject({ code: "field_required" });
-      await expect(exported({ console: "c-9" })).rejects.toMatchObject({ code: "unknown_console" });
+    it("refuses an export of nothing, one of a workspace with none named, and one of a workspace it does not have", async () => {
+      await expect(exported({ workspaces: "none" })).rejects.toMatchObject({ code: "export_empty" });
+      await expect(exported({ workspaces: "none", settings_sections: [], include_accounts: false })).rejects.toMatchObject({ code: "export_empty" });
+      await expect(exported({ workspaces: "one" })).rejects.toMatchObject({ code: "field_required" });
+      await expect(exported({ workspace: "c-9" })).rejects.toMatchObject({ code: "unknown_workspace" });
     });
 
-    it("keeps only the listed projects of the one console exported, none for an empty list, and every project when none are listed", async () => {
+    it("keeps only the listed projects of the one workspace exported, none for an empty list, and every project when none are listed", async () => {
       const holding = createFixtureDaemon({
         state: snapshotState({
-          consoles: [consoleOf("c-1", "Work"), consoleOf("c-2", "Home")],
+          workspaces: [workspaceOf("c-1", "Work"), workspaceOf("c-2", "Home")],
           projects: [projectOf("p-1", "c-1", "Website"), projectOf("p-2", "c-1", "Api"), projectOf("p-3", "c-2", "Garden")],
         }),
       });
       const listed = async (request: Partial<Extract<ClientRequestBody, { type: "export_configuration" }>>) =>
-        ((await holding.request({ type: "export_configuration", ...request })) as { document: ReturnType<typeof exportedDocument> }).document.consoles.flatMap((console) => console.projects.map((project) => project.name));
-      expect(await listed({ console: "c-1" })).toEqual(["Api", "Website"]);
-      expect(await listed({ console: "c-1", projects: ["p-1"] })).toEqual(["Website"]);
-      expect(await listed({ consoles: "one", console: "c-1", projects: [] })).toEqual([]);
-      // Only the one console's export is narrowed.
-      expect(await listed({ consoles: "all", projects: ["p-1"] })).toEqual(await listed({ consoles: "all" }));
-      await expect(holding.request({ type: "export_configuration", console: "c-1", projects: ["p-1", "p-3"] })).rejects.toMatchObject({ code: "unknown_project", params: { project: "p-3" } });
-      await expect(holding.request({ type: "export_configuration", console: "c-1", projects: ["p-9"] })).rejects.toMatchObject({ code: "unknown_project" });
+        ((await holding.request({ type: "export_configuration", ...request })) as { document: ReturnType<typeof exportedDocument> }).document.workspaces.flatMap((workspace) => workspace.projects.map((project) => project.name));
+      expect(await listed({ workspace: "c-1" })).toEqual(["Api", "Website"]);
+      expect(await listed({ workspace: "c-1", projects: ["p-1"] })).toEqual(["Website"]);
+      expect(await listed({ workspaces: "one", workspace: "c-1", projects: [] })).toEqual([]);
+      // Only the one workspace's export is narrowed.
+      expect(await listed({ workspaces: "all", projects: ["p-1"] })).toEqual(await listed({ workspaces: "all" }));
+      await expect(holding.request({ type: "export_configuration", workspace: "c-1", projects: ["p-1", "p-3"] })).rejects.toMatchObject({ code: "unknown_project", params: { project: "p-3" } });
+      await expect(holding.request({ type: "export_configuration", workspace: "c-1", projects: ["p-9"] })).rejects.toMatchObject({ code: "unknown_project" });
     });
 
     it("exports the accounts in their display order with the default account's place, and no id", async () => {
-      const { accounts } = await exported({ consoles: "none", include_accounts: true });
+      const { accounts } = await exported({ workspaces: "none", include_accounts: true });
       expect(accounts).toEqual({
         added_agents: ["codex", "claude"],
         agents: [
@@ -3125,7 +3125,7 @@ describe("the fixture daemon's configuration export", () => {
     it("names an account in a reference only where the accounts are exported, and otherwise drops it", async () => {
       const referencing = createFixtureDaemon({
         state: snapshotState({
-          consoles: [consoleOf("c-1", "Work", { accounts: { claude: "a-1" } })],
+          workspaces: [workspaceOf("c-1", "Work", { accounts: { claude: "a-1" } })],
           projects: [
             projectOf("p-1", "c-1", "Named", { accounts: { claude: { kind: "account", id: "a-1" } } }),
             projectOf("p-2", "c-1", "Pinned", { accounts: { claude: { kind: "default" } } }),
@@ -3137,41 +3137,41 @@ describe("the fixture daemon's configuration export", () => {
       // Projects come by name: Following, Named, Pinned.
       const references = async (include_accounts: boolean) => {
         const { document } = (await referencing.request({ type: "export_configuration", include_accounts })) as { document: ReturnType<typeof exportedDocument> };
-        const [console] = document.consoles;
-        return { console: console.accounts.claude, projects: console.projects.map((project) => project.accounts.claude) };
+        const [workspace] = document.workspaces;
+        return { workspace: workspace.accounts.claude, projects: workspace.projects.map((project) => project.accounts.claude) };
       };
       expect(await references(true)).toEqual({
-        console: { name: "Work" },
+        workspace: { name: "Work" },
         projects: [{ kind: "inherit" }, { kind: "account", name: "Work" }, { kind: "default" }],
       });
       expect(await references(false)).toEqual({
-        console: null,
+        workspace: null,
         projects: [{ kind: "inherit" }, { kind: "inherit" }, { kind: "default" }],
       });
     });
 
     it("writes the default clone directory like an account directory, whatever the paths choice, and a turned-off default account", async () => {
-      expect((await exported({ consoles: "none", settings_sections: ["git"], include_paths: false })).settings?.default_clone_dir).toBe("~/Projects");
+      expect((await exported({ workspaces: "none", settings_sections: ["git"], include_paths: false })).settings?.default_clone_dir).toBe("~/Projects");
       const off = createFixtureDaemon({
         state: snapshotState({ settings: { ...DEFAULT_SETTINGS, added_agents: ["codex"], default_clone_dir: "/Users/dev/Code", accounts: [], disabled_default_accounts: ["codex"] } }),
       });
-      const { document } = (await off.request({ type: "export_configuration", consoles: "none", settings_sections: ["general", "git"], include_accounts: true })) as { document: ReturnType<typeof exportedDocument> };
+      const { document } = (await off.request({ type: "export_configuration", workspaces: "none", settings_sections: ["general", "git"], include_accounts: true })) as { document: ReturnType<typeof exportedDocument> };
       expect(document.settings?.default_clone_dir).toBe("~/Code");
       expect(document.accounts?.agents).toEqual([{ agent: "codex", default_account: { name: null, position: 0, disabled: true }, accounts: [] }]);
     });
 
     it("writes every account directory, home-relative or absolute, whatever the paths choice", async () => {
-      const { accounts } = await exported({ consoles: "none", include_accounts: true, include_paths: false });
+      const { accounts } = await exported({ workspaces: "none", include_accounts: true, include_paths: false });
       expect(accounts?.agents[0].accounts.map((account) => account.directory)).toEqual(["/Volumes/Shared/claude-studio", "~/.claude-work"]);
     });
   });
 });
 
 describe("the fixture daemon's git workflow settings", () => {
-  const console_ = consoleOf("c", "Main");
+  const workspace_ = workspaceOf("c", "Main");
   const daemonWith = (own = FOLLOWING_GIT_WORKFLOW) =>
     createFixtureDaemon({
-      state: snapshotState({ consoles: [console_], projects: [projectOf("p", console_.id, "Website", { git_workflow: own })] }),
+      state: snapshotState({ workspaces: [workspace_], projects: [projectOf("p", workspace_.id, "Website", { git_workflow: own })] }),
     });
 
   it("changes only the application-wide items a settings request names", async () => {
@@ -3194,14 +3194,14 @@ describe("the fixture daemon's git workflow settings", () => {
 
   it("gives an added project the items the request carries and lets the rest follow", async () => {
     const daemon = daemonWith();
-    await daemon.request({ type: "add_project", console_id: console_.id, source: "local", path: "/Users/dev/code/new", git_workflow: { development: "in_place", delivery: null } });
+    await daemon.request({ type: "add_project", workspace_id: workspace_.id, source: "local", path: "/Users/dev/code/new", git_workflow: { development: "in_place", delivery: null } });
     const added = [...daemon.store.getState().projects.values()].find((project) => project.path === "/Users/dev/code/new");
     expect(added?.git_workflow).toEqual({ ...FOLLOWING_GIT_WORKFLOW, development: "in_place" });
   });
 
   it("lets an added project follow every application-wide value when the request's git workflow is null", async () => {
     const daemon = daemonWith();
-    await daemon.request({ type: "add_project", console_id: console_.id, source: "local", path: "/Users/dev/code/new", git_workflow: null });
+    await daemon.request({ type: "add_project", workspace_id: workspace_.id, source: "local", path: "/Users/dev/code/new", git_workflow: null });
     const added = [...daemon.store.getState().projects.values()].find((project) => project.path === "/Users/dev/code/new");
     expect(added?.git_workflow).toEqual(FOLLOWING_GIT_WORKFLOW);
   });
@@ -3228,7 +3228,7 @@ describe("the fixture daemon's process ledger", () => {
   const stale = processTreeOf("5:1", interrupted, "tail -f log", 30);
   const left = leftoverOf("6:1", "vite --port 5180", 600);
   const scenario = {
-    state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project, other], sessions: [running, working, idleElsewhere, interrupted] }),
+    state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project, other], sessions: [running, working, idleElsewhere, interrupted] }),
     processes: { trees: [young, old, mine, away, stale], projectProcesses: { [project.id]: [left] } },
   };
   const list = (daemon: ReturnType<typeof createFixtureDaemon>, target: { session_id: string } | { project_id: string }) =>
@@ -3248,7 +3248,7 @@ describe("the fixture daemon's process ledger", () => {
     await expect(daemon.request({ type: "list_processes", project_id: "missing" })).rejects.toMatchObject({ code: "unknown_project" });
   });
 
-  it("counts every project's trees and their memory in the store's order, then each console session's, and leaves out a project that is gone", async () => {
+  it("counts every project's trees and their memory in the store's order, then each hub session's, and leaves out a project that is gone", async () => {
     const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
     const quiet = sessionOf("quiet", "c", undefined, "Quiet", "idle");
     const hubTree = processTreeOf("7:1", hub, "caddy run", 30, { memory_bytes: 5_000_000 });
@@ -3258,7 +3258,7 @@ describe("the fixture daemon's process ledger", () => {
     const light = { ...away, memory_bytes: 30_000_000 };
     const projectMemory = heavy.memory_bytes + young.memory_bytes + mine.memory_bytes + left.memory_bytes;
     const daemon = createFixtureDaemon({
-      state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project, other], sessions: [running, working, idleElsewhere, interrupted, hub, quiet] }),
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project, other], sessions: [running, working, idleElsewhere, interrupted, hub, quiet] }),
       processes: { trees: [young, heavy, mine, light, stale, hubTree], projectProcesses: { [project.id]: [left], gone: [kept] } },
     });
     const counts = async () => {
@@ -3298,10 +3298,10 @@ describe("the fixture daemon's process ledger", () => {
     expect(kept.type === "processes_listed" ? kept.trees.filter((tree) => tree.kept).map((tree) => [tree.id, tree.session_id]) : []).toEqual([["1:1", undefined]]);
   });
 
-  it("keeps nothing of a console session", async () => {
+  it("keeps nothing of a hub session", async () => {
     const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
     const own = processTreeOf("7:1", hub, "caddy run", 30);
-    const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project], sessions: [hub] }), processes: { trees: [own] } });
+    const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project], sessions: [hub] }), processes: { trees: [own] } });
     await expect(daemon.request({ type: "keep_processes", ids: ["7:1"] })).resolves.toEqual({ type: "processes_kept", id: null, ids: [] });
     await expect(list(daemon, { session_id: hub.id })).resolves.toEqual(["7:1"]);
   });
@@ -3339,7 +3339,7 @@ describe("the fixture daemon's process ledger", () => {
   describe("for an open in the agent's app, which archives the session it opens", () => {
     const opened = { ...running, agent_session_id: "a-1" };
     const openScenario = (extra: Partial<Parameters<typeof createFixtureDaemon>[0]> = {}, session = opened) =>
-      createFixtureDaemon({ ...scenario, state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project, other], sessions: [session, working, idleElsewhere, interrupted] }), ...extra });
+      createFixtureDaemon({ ...scenario, state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project, other], sessions: [session, working, idleElsewhere, interrupted] }), ...extra });
 
     it("keeps the trees named and ends the others with the session, whatever archive error the scenario stages for a user's archive", async () => {
       const staged = { code: "store_write_failed", params: { cause: "disk_full", detail: "database or disk is full" }, message: "The app could not read or write its own data: database or disk is full" };
@@ -3363,7 +3363,7 @@ describe("the fixture daemon's process ledger", () => {
 
     it("refuses a session with a locked one bound to it before keeping the trees named", async () => {
       const lockedChild = sessionOf("locked-child", "c", project.id, "Locked child", "interrupted", { bound_to: opened.id, locked: true });
-      const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project, other], sessions: [opened, lockedChild, working, idleElsewhere, interrupted] }) });
+      const daemon = createFixtureDaemon({ ...scenario, state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project, other], sessions: [opened, lockedChild, working, idleElsewhere, interrupted] }) });
 
       await expect(daemon.request({ type: "open_session_in_app", session: opened.id, keep_process_ids: ["1:1"] })).rejects.toMatchObject({ code: "session_locked", params: { session: lockedChild.id } });
 
@@ -3573,7 +3573,7 @@ describe("the fixture daemon's handover check", () => {
   const gone = sessionOf("gone", "c", "p", "Gone", "interrupted");
   const running = shellTerminalOf("running", project, "pnpm dev", 0, { busy: true });
   const exited = shellTerminalOf("exited", project, "zsh", 1, { state: "exited" });
-  const state = snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project], sessions: [working, gone], shellTerminals: [running, exited] });
+  const state = snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project], sessions: [working, gone], shellTerminals: [running, exited] });
   const ask = (handover?: Fixture["handover"]) => createFixtureDaemon({ state, handover }).request({ type: "handover_check", holder_floor: "0.2.0", target_version: "0.3.0" });
 
   it("lists what the scenario says would be interrupted, and nothing by default", async () => {
@@ -3607,7 +3607,7 @@ describe("the fixture daemon's handover check", () => {
 });
 
 describe("the fixture daemon's restart", () => {
-  const state = snapshotState({ consoles: [consoleOf("c", "Main")], projects: [], sessions: [] });
+  const state = snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [], sessions: [] });
 
   it("acknowledges a restart, and refuses it with the error the scenario names", async () => {
     await expect(createFixtureDaemon({ state }).request({ type: "restart_daemon" })).resolves.toEqual({ type: "ack", id: null });

@@ -59,7 +59,7 @@ describe("changedProjectAccounts", () => {
     expect(changedProjectAccounts("create", { ...initial, claude: { kind: "inherit" } }, initial)).toBeUndefined();
   });
 
-  it("sends the default account, pinned over what the console names, as its own kind", () => {
+  it("sends the default account, pinned over what the workspace names, as its own kind", () => {
     expect(changedProjectAccounts("update", { ...initial, claude: { kind: "default" } }, initial)).toEqual({ claude: { kind: "default" } });
     expect(changedProjectAccounts("create", { ...initial, codex: { kind: "default" } }, initial)).toEqual({ codex: { kind: "default" } });
   });

@@ -1,9 +1,9 @@
 import { effortLevels, shownModel, type LaunchOverrides } from "../agents/agentLaunchSettings";
 import { providerModelDisplay } from "../agents/providers";
-import { consoleProjectLaunch, inheritedSessionLaunch, launchWithOverrides } from "../agents/agents";
+import { workspaceProjectLaunch, inheritedSessionLaunch, launchWithOverrides } from "../agents/agents";
 import type { Translate } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
-import type { AgentModel, Console, Launch, ModelDisplay, Project, ProviderInfo, Session } from "../protocol";
+import type { AgentModel, Workspace, Launch, ModelDisplay, Project, ProviderInfo, Session } from "../protocol";
 
 /** The rest of a model id after its maker's prefix: the family, then the version parts, then optionally a release date. */
 const FAMILY_VERSION = /^([a-z]+)((?:-\d{1,2})+)(?:-\d{8})?$/;
@@ -35,12 +35,12 @@ export function modelDisplayName(model: string, display: ModelDisplay | undefine
 }
 
 /** What the session takes when its launch override is absent. A project session whose project is
- * not in the store yet still takes its console's project session pair. */
-export function inheritedLaunch(session: Session, consoles: Map<string, Console>, projects: Map<string, Project>, providers: readonly ProviderInfo[]): Launch {
-  const owner = consoles.get(session.console_id);
+ * not in the store yet still takes its workspace's project session pair. */
+export function inheritedLaunch(session: Session, workspaces: Map<string, Workspace>, projects: Map<string, Project>, providers: readonly ProviderInfo[]): Launch {
+  const owner = workspaces.get(session.workspace_id);
   if (!owner) return { model: null, effort: null, compatibility: {} };
   const project = session.project_id ? projects.get(session.project_id) : undefined;
-  if (session.project_id && !project) return consoleProjectLaunch(owner, session.agent);
+  if (session.project_id && !project) return workspaceProjectLaunch(owner, session.agent);
   return inheritedSessionLaunch(owner, project, session.agent, providerModelDisplay(providers, session.agent));
 }
 

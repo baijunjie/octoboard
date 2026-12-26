@@ -689,19 +689,19 @@ fn the_users_allow_rules_come_first_and_octoboards_rule_once_after_them() {
 }
 
 #[test]
-fn trusts_the_console_directory_for_one_launch() {
+fn trusts_the_workspace_directory_for_one_launch() {
     let mut fixture = isolated();
     let project = AntigravityProvider
         .plan(&fixture.spec())
         .expect("project plan");
     assert!(settings_of(&project).get("trustedWorkspaces").is_none());
 
-    fixture.kind = crate::protocol::SessionKind::Console;
-    let console = AntigravityProvider
+    fixture.kind = crate::protocol::SessionKind::Hub;
+    let workspace = AntigravityProvider
         .plan(&fixture.spec())
-        .expect("console plan");
+        .expect("workspace plan");
     assert_eq!(
-        settings_of(&console)["trustedWorkspaces"],
+        settings_of(&workspace)["trustedWorkspaces"],
         json!([fixture.cwd])
     );
 }

@@ -16,7 +16,7 @@ use crate::agents::availability;
 use crate::hostfs;
 use crate::hostfs::dir_key;
 use crate::protocol::{
-    error_code, Account, AgentId, Availability, CodedError, Console, Project, ProviderOperation,
+    error_code, Account, AgentId, Availability, CodedError, Project, ProviderOperation, Workspace,
 };
 use crate::state::{broadcast_settings, AppState, RecordKey};
 use crate::store::ReorderOutcome;
@@ -529,12 +529,12 @@ async fn forget_run_homes(agent: AgentId, config_dir: String, run_homes: std::pa
 /// library's listing carried, so that the caller announces the library.
 fn delete_account(state: &Arc<AppState>, id: &str) -> Result<bool> {
     let account = state.store.require_account(id)?;
-    let affected_consoles: Vec<String> = state
+    let affected_workspaces: Vec<String> = state
         .store
-        .list_consoles()?
+        .list_workspaces()?
         .into_iter()
-        .filter(|console| console_references_account(console, id))
-        .map(|console| console.id)
+        .filter(|workspace| workspace_references_account(workspace, id))
+        .map(|workspace| workspace.id)
         .collect();
     let affected_projects: Vec<String> = state
         .store
@@ -554,8 +554,8 @@ fn delete_account(state: &Arc<AppState>, id: &str) -> Result<bool> {
         .account_logins
         .cancel(account.agent, Some(id.to_string()));
     state.mcp_server_auths.cancel_account(account.agent, id);
-    for console_id in affected_consoles {
-        state.publish_console(&console_id)?;
+    for workspace_id in affected_workspaces {
+        state.publish_workspace(&workspace_id)?;
     }
     for project_id in affected_projects {
         state.publish_project(&project_id)?;
@@ -785,8 +785,8 @@ fn added_agents_undecided(what: &str) -> anyhow::Error {
     )
 }
 
-fn console_references_account(console: &Console, account_id: &str) -> bool {
-    console
+fn workspace_references_account(workspace: &Workspace, account_id: &str) -> bool {
+    workspace
         .accounts
         .iter()
         .any(|(_, referenced)| referenced.as_deref() == Some(account_id))

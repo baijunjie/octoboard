@@ -2,5 +2,5 @@
 
 /// The protocol generation these bindings were generated for: the `generation` a daemon's `hello` must state.
 public enum ProtocolGeneration {
-  public static let current = 8
+  public static let current = 9
 }

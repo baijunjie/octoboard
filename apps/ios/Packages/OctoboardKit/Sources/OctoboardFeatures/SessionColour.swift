@@ -7,13 +7,13 @@ import SwiftUI
   import AppKit
 #endif
 
-/// A console session's colour as the desktop window draws it: one value per `ConsoleSessionColour` for each appearance,
+/// A hub session's colour as the desktop window draws it: one value per `HubSessionColour` for each appearance,
 /// taken from the UI's `sessions/sessionColours.ts` (its OKLCH table fitted to sRGB), and a dot with the hairline ring
 /// the desktop gives it so a pale colour keeps an edge. The colour is decorative, so the dot is hidden from
 /// accessibility.
 public enum SessionColourSwatch {
   /// The colour in the light and the dark appearance, as `0xRRGGBB`. A value this build does not know has no entry.
-  static func values(_ colour: ControlOutput.ConsoleSessionColour) -> (light: UInt32, dark: UInt32)? {
+  static func values(_ colour: ControlOutput.HubSessionColour) -> (light: UInt32, dark: UInt32)? {
     switch colour {
     case .red: (0xFB2C38, 0xFF6661)
     case .orange: (0xF87500, 0xFF8A3F)
@@ -36,7 +36,7 @@ public enum SessionColourSwatch {
   }
 
   /// The colour for the current appearance; a value this build does not know is shown as gray.
-  public static func color(_ colour: ControlOutput.ConsoleSessionColour) -> Color {
+  public static func color(_ colour: ControlOutput.HubSessionColour) -> Color {
     let pair = values(colour) ?? values(.gray)!
     #if canImport(UIKit)
       return Color(
@@ -55,10 +55,10 @@ public enum SessionColourSwatch {
 
   /// The colour's dot.
   public struct Dot: View {
-    public var colour: ControlOutput.ConsoleSessionColour
+    public var colour: ControlOutput.HubSessionColour
     public var size: CGFloat
 
-    public init(_ colour: ControlOutput.ConsoleSessionColour, size: CGFloat = 10) {
+    public init(_ colour: ControlOutput.HubSessionColour, size: CGFloat = 10) {
       self.colour = colour
       self.size = size
     }

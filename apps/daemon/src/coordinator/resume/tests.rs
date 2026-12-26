@@ -14,7 +14,7 @@ use crate::session::term;
 use crate::state::AppState;
 use crate::test_support::code_of;
 use crate::test_support::{
-    console_session, console_with_project_and_accounts, idle_stand_in, project_session,
+    hub_session, idle_stand_in, project_session, workspace_with_project_and_accounts,
 };
 use anyhow::Result;
 use std::collections::HashMap;
@@ -26,7 +26,7 @@ use std::time::{Duration, SystemTime};
 /// settings and its place stay, so it fails here only for its own reason.
 #[tokio::test]
 async fn a_reopen_is_not_refused_for_an_agent_that_is_not_added() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-agent-removed");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-agent-removed");
     state
         .store
         .set_added_agents_if_undecided(&[AgentId::CODEX])
@@ -50,7 +50,7 @@ async fn a_reopen_is_not_refused_for_an_agent_that_is_not_added() {
 #[tokio::test]
 async fn a_conversation_to_resume_is_checked_before_a_session_is_opened() {
     const ID: &str = "11111111-2222-3333-4444-555555555555";
-    let (state, _dir) = console_with_project_and_accounts("coordinator-resume-id-checked");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-resume-id-checked");
     let mut holder = project_session("holder", AgentId::CLAUDE, SessionStatus::Archived);
     holder.agent_session_id = Some(ID.to_string());
     state.store.insert_session(&holder).unwrap();
@@ -61,9 +61,9 @@ async fn a_conversation_to_resume_is_checked_before_a_session_is_opened() {
     // (what is refused, the result, the code it is refused with)
     let cases = [
         (
-            "a console session",
-            check(SessionKind::Console, None, None, ID),
-            error_code::RESUME_FOR_CONSOLE_SESSION,
+            "a hub session",
+            check(SessionKind::Hub, None, None, ID),
+            error_code::RESUME_FOR_HUB_SESSION,
         ),
         (
             "a session that reports to another",
@@ -111,7 +111,7 @@ async fn a_conversation_to_resume_is_checked_before_a_session_is_opened() {
         .unwrap(),
         Some(free.to_string())
     );
-    assert_eq!(check(SessionKind::Console, None, None, "  ").unwrap(), None);
+    assert_eq!(check(SessionKind::Hub, None, None, "  ").unwrap(), None);
 
     // Through `open_session`, where the refusal leaves no record of the one to open.
     let err = open_session(
@@ -119,7 +119,7 @@ async fn a_conversation_to_resume_is_checked_before_a_session_is_opened() {
         OpenRequest {
             default_title: None,
             compatibility: Default::default(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             project_id: Some("project-1".to_string()),
             agent: None,
             account: None,
@@ -282,7 +282,7 @@ fn a_conversation_to_resume_is_located_in_the_account_written_to_last() {
 #[tokio::test]
 async fn locating_a_conversation_to_resume_names_the_session_that_holds_it() {
     const ID: &str = "11111111-2222-3333-4444-555555555555";
-    let (state, _dir) = console_with_project_and_accounts("coordinator-locate-held");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-locate-held");
     let locate = |project: &str, id: &str| {
         handle(
             &state,
@@ -366,7 +366,7 @@ async fn an_archive_during_resume_ends_a_late_process_and_survives_a_late_failur
 /// the archive and the time its row reports both stay where they were.
 #[tokio::test]
 async fn a_reopen_that_fails_to_launch_keeps_the_time_it_was_archived_at() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-launch-refused");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-launch-refused");
     state
         .store
         .insert_session(&Session {
@@ -389,7 +389,7 @@ async fn a_reopen_that_fails_to_launch_keeps_the_time_it_was_archived_at() {
 /// anything is launched or recorded, and puts the session's own back when the launch fails.
 #[tokio::test]
 async fn a_reopen_with_another_model_is_checked_and_put_back_when_it_fails() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-launch-edit");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-launch-edit");
     state
         .store
         .insert_session(&Session {
@@ -475,7 +475,7 @@ fn assert_still_archived_at_5(state: &Arc<AppState>, id: &str) {
 /// launch, leaving the session archived with its archive time.
 #[tokio::test]
 async fn a_reopen_is_refused_when_the_conversation_record_is_gone() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-unresumable");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-unresumable");
     // A record missing is proof only once the installed version was seen writing records.
     crate::records::fixtures::witness_every_agent(&state.record_witnesses);
     let account = dir.join("claude-a");
@@ -508,7 +508,7 @@ async fn a_reopen_is_refused_when_the_conversation_record_is_gone() {
 /// is witnessed, the same reopen is refused.
 #[tokio::test]
 async fn a_reopen_of_a_record_not_found_without_a_witness_launches_and_says_so() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-unwitnessed");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-unwitnessed");
     std::fs::create_dir_all(dir.join("no-such-project")).unwrap();
     let account = dir.join("claude-a");
     std::fs::create_dir_all(account.join("projects")).unwrap();
@@ -563,7 +563,7 @@ async fn a_reopen_of_a_record_not_found_without_a_witness_launches_and_says_so()
 /// with the fallback marked, so it tells the user (`shell_environment_unavailable`).
 #[tokio::test]
 async fn a_reopen_whose_snapshot_fails_launches_on_the_fallback_environment() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-no-snapshot");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-no-snapshot");
     std::fs::create_dir_all(dir.join("no-such-project")).unwrap();
     let account = dir.join("claude-a");
     std::fs::create_dir_all(account.join("projects")).unwrap();
@@ -625,7 +625,7 @@ fn a_conversation_to_resume_is_looked_for_in_the_fallback_environment() {
 /// archived owners that would come back with the session.
 #[tokio::test]
 async fn the_check_before_asking_to_resume_refuses_a_conversation_that_is_gone() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-check-can-resume");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-check-can-resume");
     // A record missing is proof only once the installed version was seen writing records.
     crate::records::fixtures::witness_every_agent(&state.record_witnesses);
     let account = dir.join("claude-a");
@@ -656,7 +656,7 @@ async fn the_check_before_asking_to_resume_refuses_a_conversation_that_is_gone()
 /// Only proven absence refuses: a Grok session folder missing locally may be restored by Grok.
 #[tokio::test]
 async fn a_reopen_of_a_record_that_cannot_be_proven_gone_still_launches() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-unknown");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-unknown");
     let account = dir.join("grok-a");
     std::fs::create_dir_all(account.join("sessions")).unwrap();
     state
@@ -670,8 +670,8 @@ async fn a_reopen_of_a_record_that_cannot_be_proven_gone_still_launches() {
     assert_eq!(code_of(&err), error_code::DIRECTORY_UNREACHABLE);
 }
 
-/// An archived console session `hub` with a bound `worker`. `hub`'s workdir is never created
-/// (the fixture's console points at one that does not exist), so a reopen that reaches `hub`'s
+/// An archived hub session `hub` with a bound `worker`. `hub`'s workdir is never created
+/// (the fixture's workspace points at one that does not exist), so a reopen that reaches `hub`'s
 /// launch stops at the missing directory instead of starting the real `claude`.
 fn insert_hub_and_worker(state: &Arc<AppState>, hub_account: &Path, worker_account: &Path) {
     for session in [
@@ -680,7 +680,7 @@ fn insert_hub_and_worker(state: &Arc<AppState>, hub_account: &Path, worker_accou
             has_conversation: true,
             agent_session_id: Some("22222222-2222-3333-4444-555555555555".to_string()),
             config_dir: Some(hub_account.to_string_lossy().into_owned()),
-            ..console_session("hub", SessionStatus::Archived)
+            ..hub_session("hub", SessionStatus::Archived)
         },
         Session {
             bound_to: Some("hub".to_string()),
@@ -696,7 +696,7 @@ fn insert_hub_and_worker(state: &Arc<AppState>, hub_account: &Path, worker_accou
 /// record is gone leaves the whole group archived.
 #[tokio::test]
 async fn a_reopen_checks_the_session_before_reopening_any_owner() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-target-unresumable");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-target-unresumable");
     // A record missing is proof only once the installed version was seen writing records.
     crate::records::fixtures::witness_every_agent(&state.record_witnesses);
     let hub_account = dir.join("claude-hub");
@@ -719,7 +719,7 @@ async fn a_reopen_checks_the_session_before_reopening_any_owner() {
 /// itself refused too, the owner keeps its conversation.
 #[tokio::test]
 async fn a_refused_reopen_leaves_an_unresumable_owner_with_its_conversation() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-both-unresumable");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-both-unresumable");
     // A record missing is proof only once the installed version was seen writing records.
     crate::records::fixtures::witness_every_agent(&state.record_witnesses);
     let (hub_account, worker_account) = (dir.join("claude-hub"), dir.join("claude-worker"));
@@ -746,7 +746,7 @@ async fn a_refused_reopen_leaves_an_unresumable_owner_with_its_conversation() {
 /// the conversation was forgotten.
 #[tokio::test]
 async fn a_reopen_relaunches_an_owner_whose_record_is_gone_into_a_fresh_conversation() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-owner-unresumable");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-owner-unresumable");
     // A record missing is proof only once the installed version was seen writing records.
     crate::records::fixtures::witness_every_agent(&state.record_witnesses);
     let hub_account = dir.join("claude-hub");
@@ -772,7 +772,7 @@ async fn a_reopen_relaunches_an_owner_whose_record_is_gone_into_a_fresh_conversa
 /// archived owner above it stays archived too.
 #[tokio::test]
 async fn a_reopen_whose_target_cannot_be_unarchived_leaves_the_owner_archived() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-target-unarchive");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-target-unarchive");
     let hub_account = dir.join("claude-hub");
     let hub_record = hub_account.join("projects/work/22222222-2222-3333-4444-555555555555.jsonl");
     std::fs::create_dir_all(hub_record.parent().unwrap()).unwrap();
@@ -811,7 +811,7 @@ async fn a_reopen_whose_target_cannot_be_unarchived_leaves_the_owner_archived() 
 /// owner's own account no longer has does not make the owner resumable.
 #[tokio::test]
 async fn a_reopen_leaves_the_leftovers_of_the_conversation_an_owner_gives_up() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-owner-leftover");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-owner-leftover");
     // A record missing is proof only once the installed version was seen writing records.
     crate::records::fixtures::witness_every_agent(&state.record_witnesses);
     let hub_account = dir.join("claude-hub");
@@ -841,7 +841,7 @@ async fn a_reopen_leaves_the_leftovers_of_the_conversation_an_owner_gives_up() {
 /// launch, which refuses it for its own reason.
 #[tokio::test]
 async fn a_reopen_with_an_unreadable_account_directory_is_left_to_the_launch() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-account-gone");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-account-gone");
     state
         .store
         .insert_session(&archived_with_conversation(
@@ -877,7 +877,7 @@ fn fake_codex(dir: &Path, succeeds: bool) -> impl Fn() -> Result<HashMap<String,
 /// session stays as it was.
 #[tokio::test]
 async fn a_reopen_unarchives_a_codex_rollout_under_the_sessions_own_account() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-unarchive");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-unarchive");
     let account = dir.join("codex-a");
     let rollout = format!("rollout-2026-10-01T00-00-00-{AGENT_ID}.jsonl.zst");
     let archived = account.join("archived_sessions").join(&rollout);
@@ -919,18 +919,18 @@ async fn a_reopen_unarchives_a_codex_rollout_under_the_sessions_own_account() {
 }
 
 /// Which owners a relaunch brings back first, topmost first: the archived owner a session without a
-/// process is bound to and, when that is an archived bound coordinator, its archived console
+/// process is bound to and, when that is an archived bound coordinator, its archived hub
 /// session above it. The walk stops at the first owner that is not archived — only interrupted,
 /// running or gone — and nothing is brought back for an unbound session, for one with a process, or
-/// for a console session, so reopening an owner reopens nothing bound to it.
+/// for a hub session, so reopening an owner reopens nothing bound to it.
 #[test]
 fn a_reopen_brings_back_the_archived_owners_above_it_topmost_first() {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archived-owners");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archived-owners");
     for session in [
-        console_session("archived-hub", Archived),
-        console_session("interrupted-hub", Interrupted),
-        console_session("running-hub", Idle),
+        hub_session("archived-hub", Archived),
+        hub_session("interrupted-hub", Interrupted),
+        hub_session("running-hub", Idle),
         bound_coordinator("archived-coordinator", Archived, "archived-hub"),
         bound_coordinator("interrupted-coordinator", Interrupted, "archived-hub"),
         bound_coordinator("coordinator-under-running-hub", Archived, "running-hub"),
@@ -993,13 +993,13 @@ fn a_reopen_brings_back_the_archived_owners_above_it_topmost_first() {
 #[test]
 fn a_reopen_skips_an_owner_that_is_neither_archived_nor_being_launched() {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-needs-reopening");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-needs-reopening");
     for session in [
-        console_session("archived", Archived),
-        console_session("idle", Idle),
-        console_session("interrupted", Interrupted),
-        console_session("launching", Idle),
-        console_session("running", Idle),
+        hub_session("archived", Archived),
+        hub_session("idle", Idle),
+        hub_session("interrupted", Interrupted),
+        hub_session("launching", Idle),
+        hub_session("running", Idle),
     ] {
         state.store.insert_session(&session).unwrap();
     }
@@ -1018,14 +1018,14 @@ fn a_reopen_skips_an_owner_that_is_neither_archived_nor_being_launched() {
 
 /// The topmost owner is relaunched first, and the reopen fails as a whole when it cannot be:
 /// nothing below it is attempted (the ended times are untouched) and all of them stay
-/// archived. The console's working directory is missing here and the project's is not, so the
-/// failure can only be the console session's.
+/// archived. The workspace's working directory is missing here and the project's is not, so the
+/// failure can only be the hub session's.
 #[tokio::test]
 async fn a_reopen_fails_as_a_whole_when_its_topmost_owner_cannot_be_reopened() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-reopen-owner-fails");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-reopen-owner-fails");
     std::fs::create_dir_all(dir.join("no-such-project")).unwrap();
     for session in [
-        console_session("hub", SessionStatus::Archived),
+        hub_session("hub", SessionStatus::Archived),
         Session {
             ended_at: Some(5),
             ..bound_coordinator("coordinator", SessionStatus::Archived, "hub")
@@ -1040,7 +1040,7 @@ async fn a_reopen_fails_as_a_whole_when_its_topmost_owner_cannot_be_reopened() {
 
     let err = resume_session_with(&state, "worker", None, None, stub_shell(&dir))
         .await
-        .expect_err("the console session cannot launch");
+        .expect_err("the hub session cannot launch");
 
     assert_eq!(code_of(&err), error_code::DIRECTORY_UNREACHABLE);
     assert_eq!(status_of(&state, "hub"), Some(SessionStatus::Archived));

@@ -3,7 +3,7 @@ import XCTest
 final class MemoryEmptyUITests: UITestCase {
   @MainActor
   func testDeletingAMemoryEntryOnlyRemovesThatRowAfterConfirmation() {
-    launch(["-demoDevice", "0", "-demoSheet", "consoleMemory"])
+    launch(["-demoDevice", "0", "-demoSheet", "workspaceMemory"])
     let entry = button(startingWith: "How the user likes replies to be written").waitOrFail()
     entry.swipeLeft()
     tap("Delete")
@@ -16,10 +16,10 @@ final class MemoryEmptyUITests: UITestCase {
   }
 
   @MainActor
-  func testConsoleMemoryAddsFirstEntryAfterCancel() {
-    let title = "Console memory"
-    let message = "Save information for future console sessions in \(isolated("Octoboard"))."
-    launch(["-demoDevice", "0", "-demoSheet", "consoleMemory", "-demoEmptyMemory", "YES"])
+  func testWorkspaceMemoryAddsFirstEntryAfterCancel() {
+    let title = "Workspace memory"
+    let message = "Save information for future hub sessions in \(isolated("Octoboard"))."
+    launch(["-demoDevice", "0", "-demoSheet", "workspaceMemory", "-demoEmptyMemory", "YES"])
     expectEmptyMemory(title, message: message)
     XCTAssertFalse(text(containing: "read the list of entries when they start.").exists)
 
@@ -30,7 +30,7 @@ final class MemoryEmptyUITests: UITestCase {
 
     tap("Add entry")
     form.waitOrFail()
-    expectPrompts(content: "Write what console sessions should remember")
+    expectPrompts(content: "Write what hub sessions should remember")
     replaceText(in: field("Summary"), with: "Reply preferences")
     let content = app.textFields["Content"].exists ? app.textFields["Content"] : app.textViews["Content"]
     replaceText(in: content, with: "Use short sentences.")

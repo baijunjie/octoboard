@@ -8,7 +8,7 @@ does, and when it is taken back again. Whether it is raised at all is chosen in 
 ## When one is raised
 
 **A notification is raised once as a session enters *waiting for the user***, naming the session by its title and the
-project it runs in — or the console whose console session it is. A session that is answered and later waits again is
+project it runs in — or the workspace whose hub session it is. A session that is answered and later waits again is
 notified again. It is raised only while **Notify when a session is waiting for you** is on (see "The Sessions group" in
 `docs/product/notification-settings.md`), and never for a session the user is looking at as it starts to wait (see
 "Looking at a session" below): that session is not notified later for the same wait either, even once the user looks
@@ -46,7 +46,7 @@ in `docs/product/notification-settings.md`.
 
 **A click on the notification brings forward the window that raised it and opens that session there**, as choosing it
 in the menu bar icon's menu does (see "Choosing a session" in `docs/product/menu-bar-icon.md`): the sidebar follows it
-to its console, whichever console was shown, a page shown in the window is left — asking first where its form holds
+to its workspace, whichever workspace was shown, a page shown in the window is left — asking first where its form holds
 changes not saved (see `docs/product/leaving-a-form-with-unsaved-changes.md`) — and keyboard focus goes to its
 conversation view. A session gone by then only brings the window forward, and where the window that raised it has
 closed since, the main window comes forward and nothing is opened. In a browser, the click asks the browser to focus

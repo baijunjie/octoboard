@@ -9,7 +9,7 @@ import { providerLabel, providerModelDisplay } from "../agents/providers";
 import { agentIconPickerOptions } from "../components/icons/AgentIcon";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
-import type { Agent, Console, Project } from "../protocol";
+import type { Agent, Workspace, Project } from "../protocol";
 import { accountConfigDir } from "../accounts/accountDir";
 import { useDaemonStore, useProviders } from "../store";
 import { useNow } from "../format/useNow";
@@ -49,8 +49,8 @@ function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<
 
 /**
  * What a dialog that starts a session of some agent asks for: the agent and its account, which
- * open on what a new session of the project (or, without one, the console) would use and which the
- * user can change, and the model and reasoning effort, which follow the project or console until
+ * open on what a new session of the project (or, without one, the workspace) would use and which the
+ * user can change, and the model and reasoning effort, which follow the project or workspace until
  * changed. `exclude` leaves one agent out of the choice altogether (a handoff never goes to the
  * session's own agent). `forced` is an agent and account the dialog settles itself, which then stand
  * in place of the pickers' (ignored while that pair may not be picked). `overrides` holds only what the
@@ -68,7 +68,7 @@ function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<
  *
  * With automatic account selection on, the account a new session (a handoff's included) opens on is
  * the one whose quota is to be spent first (mostly the soonest weekly reset) rather than the one the project or
- * console resolves to. With no usable account of that agent, the initial choice
+ * workspace resolves to. With no usable account of that agent, the initial choice
  * stays on the agent, on its account that becomes usable soonest.
  * A forced choice that can still be picked wins over that. Switching to an agent whose remembered
  * account is no longer an entry falls back the same way.
@@ -79,7 +79,7 @@ function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<
  * longer among that agent's accounts, and nothing has been picked since: the dialog then shows the
  * pickers empty rather than a fallback the user never chose.
  */
-export function useLaunchChoice(parentConsole: Console, project: Project | undefined, exclude?: Agent, forced?: AccountChoice, preset?: LaunchPreset, projectSession?: boolean, { allowSignedOut = false }: { allowSignedOut?: boolean } = {}) {
+export function useLaunchChoice(parentWorkspace: Workspace, project: Project | undefined, exclude?: Agent, forced?: AccountChoice, preset?: LaunchPreset, projectSession?: boolean, { allowSignedOut = false }: { allowSignedOut?: boolean } = {}) {
   const t = useT();
   const isProjectSession = projectSession ?? (project !== undefined);
   const agentAvailability = useDaemonStore((s) => s.agentAvailability);
@@ -110,21 +110,21 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
   const picked = pickedAgent
     ? pickedEntry
       ? { agent: pickedAgent, account: pickedEntry.account }
-      : agentOpeningChoice(parentConsole, project, pickedAgent, accounts, groups, autoSelect ? { now } : undefined)
+      : agentOpeningChoice(parentWorkspace, project, pickedAgent, accounts, groups, autoSelect ? { now } : undefined)
     : undefined;
 
   const selectable = pickableAgents(agentAvailability, addedAgents, providers).filter((agent) => groups.some((group) => group.agent === agent && group.selectable));
-  const wanted = defaultSessionAgent(parentConsole, project, isProjectSession);
+  const wanted = defaultSessionAgent(parentWorkspace, project, isProjectSession);
   // Keep a value for the refusal when no agent can be chosen, without returning the excluded agent.
   const initialAgent = selectable.includes(wanted) ? wanted : selectable[0]
     ?? agentsInListingOrder(addedAgents, servedAgents(providers)).find((agent) => agent !== exclude)!;
-  const initial = agentOpeningChoice(parentConsole, project, initialAgent, accounts, groups, autoSelect ? { now } : undefined);
+  const initial = agentOpeningChoice(parentWorkspace, project, initialAgent, accounts, groups, autoSelect ? { now } : undefined);
   const forcedEntry = forced && findEntry(allGroups, choiceKey(forced));
   const choice = forced && forcedEntry?.selectable ? forced : currentChoice(picked, initial, groups);
   // A fixed conversation can still name a turned-off account; keep its value so the refusal names it.
   const accountEntries = (groups.find((group) => group.agent === choice.agent)?.entries ?? []).filter((entry) => !entry.disabled || entry.key === choiceKey(choice));
   const overrides = launchSettings[choice.agent];
-  const inherited = inheritedSessionLaunch(parentConsole, project, choice.agent, providerModelDisplay(providers, choice.agent), isProjectSession);
+  const inherited = inheritedSessionLaunch(parentWorkspace, project, choice.agent, providerModelDisplay(providers, choice.agent), isProjectSession);
   const { model, effort } = launchWithOverrides(inherited, overrides);
   const blocked = selectable.length === 0;
   const chosenEntry = findEntry(groups, choiceKey(choice));
@@ -193,7 +193,7 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
         value: overrides?.compatibility ?? {},
         onChange: (compatibility: CompatibilityChanges) => setLaunchSettings((current) => ({ ...current, [choice.agent]: { ...current[choice.agent], compatibility } })),
         inherit: inherited.compatibility,
-        followLabel: isProjectSession ? "dialog.agentSettings.sameAsProject" as const : "dialog.agentSettings.sameAsConsole" as const,
+        followLabel: isProjectSession ? "dialog.agentSettings.sameAsProject" as const : "dialog.agentSettings.sameAsWorkspace" as const,
       },
       onModelChange: changeLaunchSetting("model"),
       onEffortChange: changeLaunchSetting("effort"),

@@ -1,6 +1,6 @@
 use super::*;
 use crate::mcp::dispatch::call;
-use crate::mcp::test_support::{arguments, shared_console_state, wait_for_request};
+use crate::mcp::test_support::{arguments, shared_workspace_state, wait_for_request};
 use crate::protocol::error_code;
 use crate::protocol::{
     ScheduledRunOutcome, ScheduledRunTrigger, ScheduledTaskRun, SessionRequestEnding, TimeOfDay,
@@ -17,14 +17,14 @@ fn daily() -> Schedule {
     }
 }
 
-/// A stored task of `console` and `project`, whose prompt is `prompt`.
-fn stored(state: &Arc<AppState>, id: &str, console: &str, project: Option<&str>, prompt: &str) {
+/// A stored task of `workspace` and `project`, whose prompt is `prompt`.
+fn stored(state: &Arc<AppState>, id: &str, workspace: &str, project: Option<&str>, prompt: &str) {
     let now = now_millis();
     state
         .store
         .insert_scheduled_task(&ScheduledTask {
             id: id.to_string(),
-            console_id: console.to_string(),
+            workspace_id: workspace.to_string(),
             project_id: project.map(str::to_string),
             launch: ScheduledTaskLaunch::default(),
             prompt: prompt.to_string(),
@@ -43,20 +43,20 @@ fn stored(state: &Arc<AppState>, id: &str, console: &str, project: Option<&str>,
         .unwrap();
 }
 
-/// The tasks of console 1 (a console task and a task of its project) and of console 2.
+/// The tasks of workspace 1 (a workspace task and a task of its project) and of workspace 2.
 fn three_tasks(state: &Arc<AppState>) {
-    stored(state, "t-console", "console-1", None, "console work");
+    stored(state, "t-workspace", "workspace-1", None, "workspace work");
     stored(
         state,
         "t-project",
-        "console-1",
+        "workspace-1",
         Some("project-1"),
         "project work",
     );
     stored(
         state,
         "t-foreign",
-        "console-2",
+        "workspace-2",
         Some("project-2"),
         "foreign work",
     );
@@ -87,7 +87,7 @@ async fn nobody_waits(state: &Arc<AppState>, session: &str) {
 /// A worker is offered none of the tools, and the daemon holds to it.
 #[tokio::test]
 async fn a_worker_has_none_of_the_scheduled_task_tools() {
-    let (state, _dir) = shared_console_state("scheduled-worker");
+    let (state, _dir) = shared_workspace_state("scheduled-worker");
     three_tasks(&state);
     for tool in [
         "list_scheduled_tasks",
@@ -110,24 +110,24 @@ async fn a_worker_has_none_of_the_scheduled_task_tools() {
     }
 }
 
-/// A console session reads the tasks of its console, console tasks and its projects' alike, and a
-/// coordinator only those of its own project; another console's are in neither.
+/// A hub session reads the tasks of its workspace, workspace tasks and its projects' alike, and a
+/// coordinator only those of its own project; another workspace's are in neither.
 #[tokio::test]
 async fn the_reads_show_only_the_tasks_within_the_callers_reach() {
-    let (state, _dir) = shared_console_state("scheduled-reads");
+    let (state, _dir) = shared_workspace_state("scheduled-reads");
     three_tasks(&state);
 
-    let console = call(&state, "a", "list_scheduled_tasks", &arguments(json!({})))
+    let workspace = call(&state, "a", "list_scheduled_tasks", &arguments(json!({})))
         .await
         .unwrap();
-    let mut listed = ids(&console);
+    let mut listed = ids(&workspace);
     listed.sort_unstable();
-    assert_eq!(listed, ["t-console", "t-project"]);
-    assert!(console["time_zone"].is_string() || console["time_zone"].is_null());
-    let task = &console["tasks"][0];
+    assert_eq!(listed, ["t-project", "t-workspace"]);
+    assert!(workspace["time_zone"].is_string() || workspace["time_zone"].is_null());
+    let task = &workspace["tasks"][0];
     for field in [
         "id",
-        "console",
+        "workspace",
         "project",
         "launch",
         "prompt",
@@ -165,7 +165,7 @@ async fn the_reads_show_only_the_tasks_within_the_callers_reach() {
     .unwrap();
     assert_eq!(runs["task"], "t-project");
     assert_eq!(runs["runs"], json!([]));
-    for (caller, task) in [("loose", "t-console"), ("a", "t-foreign")] {
+    for (caller, task) in [("loose", "t-workspace"), ("a", "t-foreign")] {
         let err = call(
             &state,
             caller,
@@ -179,17 +179,17 @@ async fn the_reads_show_only_the_tasks_within_the_callers_reach() {
 }
 
 /// A task outside the caller's reach is refused alike whether it exists or not, by every tool,
-/// and a coordinator can neither create a console task nor move a task out of its project: none of
+/// and a coordinator can neither create a workspace task nor move a task out of its project: none of
 /// it asks the user.
 #[tokio::test]
 async fn a_task_outside_the_callers_reach_is_refused_without_asking() {
-    let (state, _dir) = shared_console_state("scheduled-scope");
+    let (state, _dir) = shared_workspace_state("scheduled-scope");
     three_tasks(&state);
     running(&state, "a");
     running(&state, "loose");
 
     for (caller, task) in [
-        ("loose", "t-console"),
+        ("loose", "t-workspace"),
         ("loose", "t-foreign"),
         ("a", "t-foreign"),
         ("a", "no-such-task"),
@@ -230,7 +230,7 @@ async fn a_task_outside_the_callers_reach_is_refused_without_asking() {
             .expect_err("not its project");
         assert!(err.to_string().contains("own project"), "{err}");
     }
-    // A console session's project is found among its own console's.
+    // A hub session's project is found among its own workspace's.
     let err = call(
         &state,
         "a",
@@ -238,7 +238,7 @@ async fn a_task_outside_the_callers_reach_is_refused_without_asking() {
         &create(json!({ "project": "project-2" })),
     )
     .await
-    .expect_err("another console's project");
+    .expect_err("another workspace's project");
     assert!(err.to_string().contains("no project"), "{err}");
     for project in [json!(null), json!("project-2")] {
         let err = call(
@@ -259,7 +259,7 @@ async fn a_task_outside_the_callers_reach_is_refused_without_asking() {
 /// What the operation would refuse is refused before the user is asked, and nothing is stored.
 #[tokio::test]
 async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("scheduled-pre-ask");
+    let (state, _dir) = shared_workspace_state("scheduled-pre-ask");
     three_tasks(&state);
     running(&state, "a");
     let past = now_millis() - 60_000;
@@ -337,7 +337,7 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
 /// approval stores it and returns it as stored.
 #[tokio::test]
 async fn a_create_waits_for_the_user_and_an_approval_stores_the_task() {
-    let (state, _dir) = shared_console_state("scheduled-create-asked");
+    let (state, _dir) = shared_workspace_state("scheduled-create-asked");
     running(&state, "a");
     let waiting = {
         let state = state.clone();
@@ -362,7 +362,7 @@ async fn a_create_waits_for_the_user_and_an_approval_stores_the_task() {
         session,
         action,
         kind,
-        console,
+        workspace,
         project,
         agent,
         target,
@@ -378,7 +378,7 @@ async fn a_create_waits_for_the_user_and_an_approval_stores_the_task() {
     assert_eq!(session, "a");
     assert_eq!(action, SessionRequestAction::CreateScheduledTask);
     assert_eq!(kind, SessionKind::Project);
-    assert_eq!(console, "console-1");
+    assert_eq!(workspace, "workspace-1");
     assert_eq!(project.as_deref(), Some("project-1"));
     // The agent the task names, not the requester's.
     assert_eq!(agent, AgentId::CODEX);
@@ -422,7 +422,7 @@ async fn a_create_waits_for_the_user_and_an_approval_stores_the_task() {
 /// A refusal changes nothing and the call is told so.
 #[tokio::test]
 async fn a_refused_request_changes_nothing() {
-    let (state, _dir) = shared_console_state("scheduled-refused");
+    let (state, _dir) = shared_workspace_state("scheduled-refused");
     three_tasks(&state);
     running(&state, "a");
     let waiting = {
@@ -469,7 +469,7 @@ async fn a_refused_request_changes_nothing() {
 /// it changes one; turning a task off and running one carry the task (and `enabled`).
 #[tokio::test]
 async fn each_write_tells_the_user_what_it_changes() {
-    let (state, _dir) = shared_console_state("scheduled-events");
+    let (state, _dir) = shared_workspace_state("scheduled-events");
     three_tasks(&state);
     running(&state, "a");
     let ask = |tool: &'static str, input: Value| {
@@ -501,7 +501,7 @@ async fn each_write_tells_the_user_what_it_changes() {
     assert_eq!((asked.launch, asked.enabled), (None, None));
     // No new prompt, so none is shown; the task's target is the one after the change.
     assert_eq!(prompt, None);
-    assert_eq!((project, kind), (None, SessionKind::Console));
+    assert_eq!((project, kind), (None, SessionKind::Hub));
     session_request::answer(&state, &request_id, false, Edits::default())
         .await
         .unwrap();
@@ -523,7 +523,7 @@ async fn each_write_tells_the_user_what_it_changes() {
 
     let enable = ask(
         "set_scheduled_task_enabled",
-        json!({ "task": "t-console", "enabled": false }),
+        json!({ "task": "t-workspace", "enabled": false }),
     );
     let Some(Event::SessionRequest {
         action,
@@ -546,7 +546,7 @@ async fn each_write_tells_the_user_what_it_changes() {
     };
     assert_eq!(action, SessionRequestAction::SetScheduledTaskEnabled);
     let asked = scheduled_task.unwrap();
-    assert_eq!(asked.task.as_deref(), Some("t-console"));
+    assert_eq!(asked.task.as_deref(), Some("t-workspace"));
     assert_eq!(asked.enabled, Some(false));
     enable.abort();
 }
@@ -569,7 +569,7 @@ async fn poll<T>(mut found: impl FnMut() -> Option<T>) -> Option<T> {
 /// request, while another task's change, and another tool's for the same task, wait beside it.
 #[tokio::test]
 async fn a_request_replaces_only_the_same_tool_for_the_same_task() {
-    let (state, _dir) = shared_console_state("scheduled-replace");
+    let (state, _dir) = shared_workspace_state("scheduled-replace");
     three_tasks(&state);
     running(&state, "a");
     let ask = |tool: &'static str, input: Value| {
@@ -588,7 +588,7 @@ async fn a_request_replaces_only_the_same_tool_for_the_same_task() {
     assert!(waiting(1).await.is_some());
     let other_task = ask(
         "update_scheduled_task",
-        json!({ "task": "t-console", "prompt": "two" }),
+        json!({ "task": "t-workspace", "prompt": "two" }),
     );
     assert!(waiting(2).await.is_some());
     let other_tool = ask("delete_scheduled_task", json!({ "task": "t-project" }));
@@ -625,7 +625,7 @@ async fn a_request_replaces_only_the_same_tool_for_the_same_task() {
 /// the same tool for the same task is withdrawn.
 #[tokio::test]
 async fn with_the_setting_on_the_operation_runs_at_once() {
-    let (state, _dir) = shared_console_state("scheduled-automatic");
+    let (state, _dir) = shared_workspace_state("scheduled-automatic");
     three_tasks(&state);
     running(&state, "loose");
 
@@ -706,14 +706,14 @@ async fn with_the_setting_on_the_operation_runs_at_once() {
         &state,
         "loose",
         "delete_scheduled_task",
-        &arguments(json!({ "task": "t-console" })),
+        &arguments(json!({ "task": "t-workspace" })),
     )
     .await
     .expect_err("out of reach");
     assert!(err.to_string().contains("no scheduled task"), "{err}");
     assert!(state
         .store
-        .get_scheduled_task("t-console")
+        .get_scheduled_task("t-workspace")
         .unwrap()
         .is_some());
 }
@@ -722,7 +722,7 @@ async fn with_the_setting_on_the_operation_runs_at_once() {
 /// deciding is not an approval's to change.
 #[tokio::test]
 async fn an_approval_checks_again_when_it_is_carried_out() {
-    let (state, _dir) = shared_console_state("scheduled-recheck");
+    let (state, _dir) = shared_workspace_state("scheduled-recheck");
     three_tasks(&state);
     running(&state, "a");
     let waiting = {
@@ -732,7 +732,7 @@ async fn an_approval_checks_again_when_it_is_carried_out() {
                 &state,
                 "a",
                 "update_scheduled_task",
-                &arguments(json!({ "task": "t-console", "prompt": "later" })),
+                &arguments(json!({ "task": "t-workspace", "prompt": "later" })),
             )
             .await
         })
@@ -740,11 +740,11 @@ async fn an_approval_checks_again_when_it_is_carried_out() {
     let Event::SessionRequest { request_id, .. } = wait_for_request(&state, "a").await else {
         panic!("a session request");
     };
-    state.store.delete_scheduled_task("t-console").unwrap();
+    state.store.delete_scheduled_task("t-workspace").unwrap();
     let err = session_request::answer(&state, &request_id, true, Edits::default())
         .await
         .expect_err("gone");
-    assert!(err.to_string().contains("t-console"), "{err}");
+    assert!(err.to_string().contains("t-workspace"), "{err}");
     let err = waiting
         .await
         .unwrap()
@@ -759,7 +759,7 @@ async fn an_approval_checks_again_when_it_is_carried_out() {
 /// accounts of several agents is refused unless the agent is named.
 #[tokio::test]
 async fn a_launch_account_is_read_by_id_or_name() {
-    let (state, _dir) = shared_console_state("scheduled-account");
+    let (state, _dir) = shared_workspace_state("scheduled-account");
     for (id, agent) in [("c-1", AgentId::CLAUDE), ("x-1", AgentId::CODEX)] {
         state
             .store
@@ -830,7 +830,7 @@ async fn approve(state: &Arc<AppState>, caller: &str) -> Option<Session> {
 /// user is asked, whether the task is being created or changed, and nothing is stored.
 #[tokio::test]
 async fn launch_settings_an_opened_session_would_refuse_are_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("scheduled-launch-refusals");
+    let (state, _dir) = shared_workspace_state("scheduled-launch-refusals");
     three_tasks(&state);
     running(&state, "a");
     for (id, agent, name) in [
@@ -850,9 +850,9 @@ async fn launch_settings_an_opened_session_would_refuse_are_refused_before_the_u
     }
     state.store.set_account_disabled("c-off", true).unwrap();
     offer_models(&state, AgentId::CLAUDE, &[("sonnet", &["low", "high"])]);
-    // A console session of another console, which no task of console-1 may report to.
-    let mut elsewhere = crate::mcp::test_support::console_session("elsewhere");
-    elsewhere.console_id = "console-2".to_string();
+    // A hub session of another workspace, which no task of workspace-1 may report to.
+    let mut elsewhere = crate::mcp::test_support::hub_session("elsewhere");
+    elsewhere.workspace_id = "workspace-2".to_string();
     state.store.insert_session(&elsewhere).unwrap();
     let tasks_before = state.store.list_scheduled_tasks().unwrap();
 
@@ -952,7 +952,7 @@ async fn launch_settings_an_opened_session_would_refuse_are_refused_before_the_u
 /// day, in a create and in an update alike.
 #[tokio::test]
 async fn a_schedule_out_of_range_is_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("scheduled-schedule-range");
+    let (state, _dir) = shared_workspace_state("scheduled-schedule-range");
     three_tasks(&state);
     running(&state, "a");
     let time = |hour: u32, minute: u32| json!({ "hour": hour, "minute": minute });
@@ -1018,7 +1018,7 @@ async fn a_schedule_out_of_range_is_refused_before_the_user_is_asked() {
             ),
             (
                 "update_scheduled_task",
-                json!({ "task": "t-console", "schedule": schedule }),
+                json!({ "task": "t-workspace", "schedule": schedule }),
             ),
         ] {
             let err = call(&state, "a", tool, &arguments(input))
@@ -1038,7 +1038,7 @@ async fn a_schedule_out_of_range_is_refused_before_the_user_is_asked() {
 /// it.
 #[tokio::test]
 async fn an_approval_of_each_write_returns_what_the_tool_returns() {
-    let (state, _dir) = shared_console_state("scheduled-approved");
+    let (state, _dir) = shared_workspace_state("scheduled-approved");
     three_tasks(&state);
     for agent in AgentId::ALL {
         offer_models(&state, agent, &[("m", &["low"])]);
@@ -1074,13 +1074,13 @@ async fn an_approval_of_each_write_returns_what_the_tool_returns() {
             &state,
             "a",
             "set_scheduled_task_enabled",
-            json!({ "task": "t-console", "enabled": enabled }),
+            json!({ "task": "t-workspace", "enabled": enabled }),
         );
         assert!(approve(&state, "a").await.is_none());
         let result = enable.await.unwrap().unwrap();
         assert_eq!(result["task"]["enabled"], enabled);
-        assert_eq!(result["task"], described("t-console"));
-        assert!(result["note"].as_str().unwrap().contains("t-console"));
+        assert_eq!(result["task"], described("t-workspace"));
+        assert!(result["note"].as_str().unwrap().contains("t-workspace"));
     }
 
     let mut events = state.subscribe();
@@ -1088,21 +1088,21 @@ async fn an_approval_of_each_write_returns_what_the_tool_returns() {
         &state,
         "a",
         "run_scheduled_task",
-        json!({ "task": "t-console" }),
+        json!({ "task": "t-workspace" }),
     );
     wait_for_request(&state, "a").await;
     assert!(
         state
             .store
-            .list_scheduled_task_runs("t-console")
+            .list_scheduled_task_runs("t-workspace")
             .unwrap()
             .is_empty(),
         "nothing runs before the approval"
     );
     assert!(approve(&state, "a").await.is_none());
     let result = run.await.unwrap().unwrap();
-    assert_eq!(result["task"], "t-console");
-    assert!(result["note"].as_str().unwrap().contains("t-console"));
+    assert_eq!(result["task"], "t-workspace");
+    assert!(result["note"].as_str().unwrap().contains("t-workspace"));
     let ran = tokio::time::timeout(PATIENCE, async {
         loop {
             if let Ok(Event::ScheduledTaskRunAdded { run }) = events.recv().await {
@@ -1112,13 +1112,13 @@ async fn an_approval_of_each_write_returns_what_the_tool_returns() {
     })
     .await
     .expect("the run is recorded");
-    assert_eq!(ran.task_id, "t-console");
+    assert_eq!(ran.task_id, "t-workspace");
     assert_eq!(ran.trigger, crate::protocol::ScheduledRunTrigger::RunNow);
     // A run leaves the task's schedule and switch alone.
     assert!(
         state
             .store
-            .require_scheduled_task("t-console")
+            .require_scheduled_task("t-workspace")
             .unwrap()
             .enabled
     );
@@ -1150,7 +1150,7 @@ async fn an_approval_of_each_write_returns_what_the_tool_returns() {
 /// update, turning off, delete and run each leave the task as it was.
 #[tokio::test]
 async fn a_refused_write_of_each_kind_leaves_the_task_as_it_was() {
-    let (state, _dir) = shared_console_state("scheduled-refused-each");
+    let (state, _dir) = shared_workspace_state("scheduled-refused-each");
     three_tasks(&state);
     running(&state, "a");
     let before = state.store.list_scheduled_tasks().unwrap();
@@ -1222,7 +1222,7 @@ async fn a_refused_write_of_each_kind_leaves_the_task_as_it_was() {
 /// can be answered, when the user then turns it on; a call made after that runs at once.
 #[tokio::test]
 async fn a_request_already_waiting_stays_waiting_when_the_setting_is_turned_on() {
-    let (state, _dir) = shared_console_state("scheduled-setting-later");
+    let (state, _dir) = shared_workspace_state("scheduled-setting-later");
     three_tasks(&state);
     running(&state, "a");
     let waiting = spawn_call(
@@ -1254,7 +1254,7 @@ async fn a_request_already_waiting_stays_waiting_when_the_setting_is_turned_on()
         &state,
         "a",
         "update_scheduled_task",
-        &arguments(json!({ "task": "t-console", "prompt": "at once" })),
+        &arguments(json!({ "task": "t-workspace", "prompt": "at once" })),
     )
     .await
     .unwrap();
@@ -1278,7 +1278,7 @@ async fn a_request_already_waiting_stays_waiting_when_the_setting_is_turned_on()
 /// them raises the session's hand: update, turning off, run and delete as well as create.
 #[tokio::test]
 async fn with_the_setting_on_no_write_asks_or_raises_a_hand() {
-    let (state, _dir) = shared_console_state("scheduled-automatic-all");
+    let (state, _dir) = shared_workspace_state("scheduled-automatic-all");
     three_tasks(&state);
     for agent in AgentId::ALL {
         offer_models(&state, agent, &[("m", &["low"])]);
@@ -1356,11 +1356,11 @@ async fn with_the_setting_on_no_write_asks_or_raises_a_hand() {
 }
 
 /// A request tells the dialog the task's target after the change and, for a delete and a run, the
-/// task alone; the prompt is only text the call wrote, never an empty string. A console session's
-/// create without a project is for its console, a coordinator's for its project.
+/// task alone; the prompt is only text the call wrote, never an empty string. A hub session's
+/// create without a project is for its workspace, a coordinator's for its project.
 #[tokio::test]
 async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry() {
-    let (state, _dir) = shared_console_state("scheduled-event-fields");
+    let (state, _dir) = shared_workspace_state("scheduled-event-fields");
     three_tasks(&state);
     running(&state, "a");
     running(&state, "loose");
@@ -1368,7 +1368,7 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
     let mut asked = Vec::new();
     for (caller, tool, input) in [
         ("a", "delete_scheduled_task", json!({ "task": "t-project" })),
-        ("a", "run_scheduled_task", json!({ "task": "t-console" })),
+        ("a", "run_scheduled_task", json!({ "task": "t-workspace" })),
         (
             "a",
             "create_scheduled_task",
@@ -1399,7 +1399,7 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
         Event::SessionRequest {
             action,
             kind,
-            console,
+            workspace,
             project,
             scheduled_task,
             prompt,
@@ -1407,7 +1407,7 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
         } => (
             *action,
             *kind,
-            console.clone(),
+            workspace.clone(),
             project.clone(),
             scheduled_task.clone().expect("what is asked"),
             prompt.clone(),
@@ -1415,11 +1415,11 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
         other => panic!("not a session request: {other:?}"),
     };
 
-    let (action, kind, console, project, task, prompt) = field(0);
+    let (action, kind, workspace, project, task, prompt) = field(0);
     assert_eq!(action, SessionRequestAction::DeleteScheduledTask);
     assert_eq!(
-        (kind, console.as_str()),
-        (SessionKind::Project, "console-1")
+        (kind, workspace.as_str()),
+        (SessionKind::Project, "workspace-1")
     );
     assert_eq!(project.as_deref(), Some("project-1"));
     assert_eq!(task.task.as_deref(), Some("t-project"));
@@ -1431,19 +1431,19 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
 
     let (action, kind, _, project, task, prompt) = field(1);
     assert_eq!(action, SessionRequestAction::RunScheduledTask);
-    assert_eq!((kind, project), (SessionKind::Console, None));
-    assert_eq!(task.task.as_deref(), Some("t-console"));
+    assert_eq!((kind, project), (SessionKind::Hub, None));
+    assert_eq!(task.task.as_deref(), Some("t-workspace"));
     assert_eq!(
         (task.launch, task.schedule, task.enabled),
         (None, None, None)
     );
     assert_eq!(prompt, None);
 
-    let (action, kind, console, project, task, prompt) = field(2);
+    let (action, kind, workspace, project, task, prompt) = field(2);
     assert_eq!(action, SessionRequestAction::CreateScheduledTask);
     assert_eq!(
-        (kind, console.as_str(), project),
-        (SessionKind::Console, "console-1", None)
+        (kind, workspace.as_str(), project),
+        (SessionKind::Hub, "workspace-1", None)
     );
     assert_eq!(task.task, None);
     assert_eq!(task.schedule, Some(Schedule::Manual));
@@ -1451,11 +1451,11 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
     assert_eq!(task.launch, Some(ScheduledTaskLaunch::default()));
 
     for (at, text) in [(3, "Mine"), (4, "Named")] {
-        let (action, kind, console, project, task, prompt) = field(at);
+        let (action, kind, workspace, project, task, prompt) = field(at);
         assert_eq!(action, SessionRequestAction::CreateScheduledTask);
         assert_eq!(
-            (kind, console.as_str(), project.as_deref()),
-            (SessionKind::Project, "console-1", Some("project-1")),
+            (kind, workspace.as_str(), project.as_deref()),
+            (SessionKind::Project, "workspace-1", Some("project-1")),
             "{text}"
         );
         assert_eq!((task.task, prompt.as_deref()), (None, Some(text)));
@@ -1463,11 +1463,11 @@ async fn a_delete_a_run_and_a_create_each_tell_the_dialog_only_what_they_carry()
 }
 
 /// A coordinator may name its own project (by id) when it updates a task, which then stays where
-/// it is, but no other and not `null`; a console session may move a task between its console's
-/// projects and to the console, never to another console's project.
+/// it is, but no other and not `null`; a hub session may move a task between its workspace's
+/// projects and to the workspace, never to another workspace's project.
 #[tokio::test]
 async fn a_task_moves_only_within_its_callers_reach() {
-    let (state, _dir) = shared_console_state("scheduled-move");
+    let (state, _dir) = shared_workspace_state("scheduled-move");
     three_tasks(&state);
     running(&state, "a");
     running(&state, "loose");
@@ -1487,7 +1487,7 @@ async fn a_task_moves_only_within_its_callers_reach() {
     assert_eq!(own["task"]["project"], "project-1");
     assert_eq!(own["task"]["prompt"], "same place");
 
-    let to_console = call(
+    let to_workspace = call(
         &state,
         "a",
         "update_scheduled_task",
@@ -1495,8 +1495,8 @@ async fn a_task_moves_only_within_its_callers_reach() {
     )
     .await
     .unwrap();
-    assert!(to_console["task"]["project"].is_null());
-    // It is a console task now, so the coordinator no longer reaches it.
+    assert!(to_workspace["task"]["project"].is_null());
+    // It is a workspace task now, so the coordinator no longer reaches it.
     let err = call(
         &state,
         "loose",
@@ -1523,7 +1523,7 @@ async fn a_task_moves_only_within_its_callers_reach() {
         &arguments(json!({ "task": "t-project", "project": "project-2" })),
     )
     .await
-    .expect_err("another console's project");
+    .expect_err("another workspace's project");
     assert!(err.to_string().contains("no project"), "{err}");
     assert_eq!(
         state
@@ -1540,7 +1540,7 @@ async fn a_task_moves_only_within_its_callers_reach() {
 /// there, and every field there is named.
 #[tokio::test]
 async fn the_descriptions_name_every_field_the_tools_return() {
-    let (state, _dir) = shared_console_state("scheduled-descriptions");
+    let (state, _dir) = shared_workspace_state("scheduled-descriptions");
     three_tasks(&state);
     for agent in AgentId::ALL {
         offer_models(&state, agent, &[("m", &["low"])]);
@@ -1586,7 +1586,7 @@ async fn the_descriptions_name_every_field_the_tools_return() {
 
     let task_fields = [
         "id",
-        "console",
+        "workspace",
         "project",
         "launch",
         "prompt",
@@ -1603,7 +1603,7 @@ async fn the_descriptions_name_every_field_the_tools_return() {
         "run_sessions",
     ];
     let named = |description: &str, field: &str| description.contains(&format!("`{field}`"));
-    for (kind, caller) in [(SessionKind::Console, "a"), (SessionKind::Project, "loose")] {
+    for (kind, caller) in [(SessionKind::Hub, "a"), (SessionKind::Project, "loose")] {
         record_runs(caller);
         let tool = |name: &str| {
             crate::session_tools::catalogue::tool_by_name(kind, false, name)
@@ -1700,7 +1700,7 @@ async fn the_descriptions_name_every_field_the_tools_return() {
             ),
             (
                 "run_scheduled_task",
-                json!({ "task": "t-console" }),
+                json!({ "task": "t-workspace" }),
                 vec!["task", "note"],
             ),
         ];
@@ -1730,7 +1730,7 @@ async fn the_descriptions_name_every_field_the_tools_return() {
                 stored(
                     &state,
                     "t-project",
-                    "console-1",
+                    "workspace-1",
                     Some("project-1"),
                     "project work",
                 );
@@ -1740,16 +1740,16 @@ async fn the_descriptions_name_every_field_the_tools_return() {
 }
 
 /// A write is approved minutes after it was asked, and the task may be out of the caller's reach
-/// by then: a coordinator's waiting delete and update, approved after the tasks became console
+/// by then: a coordinator's waiting delete and update, approved after the tasks became workspace
 /// tasks, are refused, and nothing changes.
 #[tokio::test]
 async fn an_approval_is_refused_when_the_task_has_left_the_callers_reach() {
-    let (state, _dir) = shared_console_state("scheduled-left-reach");
+    let (state, _dir) = shared_workspace_state("scheduled-left-reach");
     three_tasks(&state);
     stored(
         &state,
         "t-second",
-        "console-1",
+        "workspace-1",
         Some("project-1"),
         "second work",
     );
@@ -1783,10 +1783,10 @@ async fn an_approval_is_refused_when_the_task_has_left_the_callers_reach() {
         .await
         .expect("four requests wait");
 
-    // Both tasks are moved out to the console while the user decides.
+    // Both tasks are moved out to the workspace while the user decides.
     for (id, prompt) in [("t-project", "project work"), ("t-second", "second work")] {
         state.store.delete_scheduled_task(id).unwrap();
-        stored(&state, id, "console-1", None, prompt);
+        stored(&state, id, "workspace-1", None, prompt);
     }
     for request in waiting_of(&state, "loose") {
         let Event::SessionRequest { request_id, .. } = request else {
@@ -1820,10 +1820,10 @@ async fn an_approval_is_refused_when_the_task_has_left_the_callers_reach() {
 }
 
 /// The dialog is shown the launch as it would be saved: the title trimmed, and no report-to for a
-/// console task.
+/// workspace task.
 #[tokio::test]
 async fn the_request_shows_the_launch_as_it_would_be_saved() {
-    let (state, _dir) = shared_console_state("scheduled-checked-launch");
+    let (state, _dir) = shared_workspace_state("scheduled-checked-launch");
     running(&state, "a");
     let waiting = spawn_call(
         &state,
@@ -1858,7 +1858,7 @@ async fn the_request_shows_the_launch_as_it_would_be_saved() {
 /// user's standing approval withdraws neither.
 #[tokio::test]
 async fn creates_replace_nothing_and_are_answered_apart() {
-    let (state, _dir) = shared_console_state("scheduled-creates");
+    let (state, _dir) = shared_workspace_state("scheduled-creates");
     running(&state, "a");
     let create = |prompt: &str| {
         spawn_call(
@@ -1915,7 +1915,7 @@ async fn creates_replace_nothing_and_are_answered_apart() {
 /// told the switch of a create.
 #[tokio::test]
 async fn the_automatic_archiving_switch_is_created_updated_and_shown_to_the_user() {
-    let (state, _dir) = shared_console_state("scheduled-auto-archive");
+    let (state, _dir) = shared_workspace_state("scheduled-auto-archive");
     three_tasks(&state);
     running(&state, "loose");
 
@@ -1998,7 +1998,7 @@ async fn the_automatic_archiving_switch_is_created_updated_and_shown_to_the_user
 /// automatic approval applies to it as to any other field.
 #[tokio::test]
 async fn the_script_step_is_created_updated_cleared_and_shown_to_the_user() {
-    let (state, _dir) = shared_console_state("scheduled-script");
+    let (state, _dir) = shared_workspace_state("scheduled-script");
     three_tasks(&state);
     running(&state, "loose");
     let script = json!({
@@ -2156,7 +2156,7 @@ async fn the_script_step_is_created_updated_cleared_and_shown_to_the_user() {
 /// changes it, and nothing when the call names the value the task already has.
 #[tokio::test]
 async fn an_update_shows_the_archiving_switch_only_when_it_changes() {
-    let (state, _dir) = shared_console_state("scheduled-auto-archive-dialog");
+    let (state, _dir) = shared_workspace_state("scheduled-auto-archive-dialog");
     three_tasks(&state);
     running(&state, "loose");
     state
@@ -2205,7 +2205,7 @@ async fn an_update_shows_the_archiving_switch_only_when_it_changes() {
 /// update only when the call changes it.
 #[tokio::test]
 async fn the_catch_up_window_is_created_updated_and_shown_to_the_user() {
-    let (state, _dir) = shared_console_state("scheduled-catch-up");
+    let (state, _dir) = shared_workspace_state("scheduled-catch-up");
     three_tasks(&state);
     running(&state, "loose");
 
@@ -2285,7 +2285,7 @@ async fn the_catch_up_window_is_created_updated_and_shown_to_the_user() {
 /// a create and in an update, and nothing is stored or changed.
 #[tokio::test]
 async fn a_catch_up_window_that_is_not_allowed_is_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("scheduled-catch-up-refused");
+    let (state, _dir) = shared_workspace_state("scheduled-catch-up-refused");
     three_tasks(&state);
     running(&state, "a");
     for hours in [
@@ -2303,7 +2303,7 @@ async fn a_catch_up_window_that_is_not_allowed_is_refused_before_the_user_is_ask
             ),
             (
                 "update_scheduled_task",
-                json!({ "task": "t-console", "catch_up_hours": hours }),
+                json!({ "task": "t-workspace", "catch_up_hours": hours }),
             ),
         ] {
             call(&state, "a", tool, &arguments(input))
@@ -2316,7 +2316,7 @@ async fn a_catch_up_window_that_is_not_allowed_is_refused_before_the_user_is_ask
     assert_eq!(
         state
             .store
-            .require_scheduled_task("t-console")
+            .require_scheduled_task("t-workspace")
             .unwrap()
             .catch_up_hours,
         0
@@ -2327,7 +2327,7 @@ async fn a_catch_up_window_that_is_not_allowed_is_refused_before_the_user_is_ask
 /// dialog is told the schedule.
 #[tokio::test]
 async fn an_every_year_schedule_is_created_and_shown_to_the_user() {
-    let (state, _dir) = shared_console_state("scheduled-yearly");
+    let (state, _dir) = shared_workspace_state("scheduled-yearly");
     three_tasks(&state);
     running(&state, "loose");
     let yearly =

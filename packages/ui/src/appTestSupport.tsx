@@ -6,7 +6,7 @@ import { expect, onTestFinished, vi } from "vitest";
 
 import { App } from "./App";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
-import { consolePreference } from "./store";
+import { workspacePreference } from "./store";
 import { isolate } from "./i18n/isolate";
 import { defaultStack } from "./panels/stackState";
 import { closedReportsPreference, stacksPreference } from "./panels/usePanelStacks";
@@ -30,10 +30,10 @@ import { BROWSER_HOST } from "./test/hosts";
 /** Clearing localStorage alone leaves the window preferences held in module memory unchanged. */
 export function resetAppPreferences(): void {
   act(() => {
-    stacksPreference.set({ project: defaultStack("project"), report: defaultStack("report"), console: defaultStack("console") });
+    stacksPreference.set({ project: defaultStack("project"), report: defaultStack("report"), workspace: defaultStack("workspace") });
     closedReportsPreference.set([]);
     collapsedQuestionSetsPreference.set([]);
-    consolePreference.set(undefined);
+    workspacePreference.set(undefined);
     remoteDevicePreference.set(undefined);
     scheduledTaskPreference.set(undefined);
     visibility.sidebar.set(true);
@@ -102,8 +102,8 @@ export const topBar = (label: string) => byLabel(label, document.querySelector("
 /** The sidebar's row of the session titled `title`. */
 export const row = (title: string) =>
   Array.from(document.querySelectorAll<HTMLElement>("[data-region=sidebar] [role=button]")).filter((element) => element.textContent?.includes(title)).at(-1);
-/** The rail's avatar of the console named `name`, whatever activity its label adds. */
-export const railConsole = (name: string) =>
+/** The rail's avatar of the workspace named `name`, whatever activity its label adds. */
+export const railWorkspace = (name: string) =>
   Array.from(document.querySelectorAll<HTMLElement>("[data-region=rail] button[aria-label]")).find((button) => {
     const label = button.getAttribute("aria-label")!;
     return label === name || label.startsWith(`${isolate(name)},`);

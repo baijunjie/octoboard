@@ -20,8 +20,8 @@ private final class Recorder: WaitingNotificationSink {
   func setBadge(_ count: Int) { badges.append(count) }
 }
 
-private let console = F.console(id: "c1", name: "Work")
-private let project = F.project(id: "p1", console: "c1", name: "api")
+private let workspace = F.workspace(id: "c1", name: "Work")
+private let project = F.project(id: "p1", workspace: "c1", name: "api")
 
 @Suite struct WaitingRuleTests {
   @Test func onlyAnEntryIntoTheStateIsNew() {
@@ -41,42 +41,43 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
 
   @Test func theStoredStatusDecidesWhoWaitsButTheBadgeLeavesOutAnUnreachableOne() throws {
     let sessions = [
-      "a": try record(F.session(id: "a", console: "c1", title: "A", status: "waiting_user")),
+      "a": try record(F.session(id: "a", workspace: "c1", title: "A", status: "waiting_user")),
       "b": try record(
-        F.session(id: "b", console: "c1", title: "B", status: "waiting_user", ["holder_link": "pending"])),
-      "c": try record(F.session(id: "c", console: "c1", title: "C", status: "dormant")),
+        F.session(id: "b", workspace: "c1", title: "B", status: "waiting_user", ["holder_link": "pending"])),
+      "c": try record(F.session(id: "c", workspace: "c1", title: "C", status: "dormant")),
     ]
     #expect(WaitingRule.waitingIDs(sessions) == ["a", "b"])
     #expect(WaitingRule.shownCount(sessions) == 1)
   }
 
-  @Test func theLocationNamesTheProjectOrTheConsole() throws {
-    let consoles = [
-      "c1": try JSONDecoder().decode(ControlOutput.Console.self, from: JSONSerialization.data(withJSONObject: console))
+  @Test func theLocationNamesTheProjectOrTheWorkspace() throws {
+    let workspaces = [
+      "c1": try JSONDecoder().decode(
+        ControlOutput.Workspace.self, from: JSONSerialization.data(withJSONObject: workspace))
     ]
     let projects = [
       "p1": try JSONDecoder().decode(ControlOutput.Project.self, from: JSONSerialization.data(withJSONObject: project))
     ]
-    let inProject = try record(F.session(id: "a", console: "c1", project: "p1", title: "Fix"))
-    let titledAfterIt = try record(F.session(id: "b", console: "c1", project: "p1", title: "api"))
-    let consoleSession = try record(F.session(id: "c", console: "c1", title: "Plan"))
-    let orphan = try record(F.session(id: "d", console: "c9", title: "Lost"))
-    #expect(WaitingRule.location(inProject, consoles: consoles, projects: projects) == .name("api"))
-    #expect(WaitingRule.location(titledAfterIt, consoles: consoles, projects: projects) == nil)
+    let inProject = try record(F.session(id: "a", workspace: "c1", project: "p1", title: "Fix"))
+    let titledAfterIt = try record(F.session(id: "b", workspace: "c1", project: "p1", title: "api"))
+    let hubSession = try record(F.session(id: "c", workspace: "c1", title: "Plan"))
+    let orphan = try record(F.session(id: "d", workspace: "c9", title: "Lost"))
+    #expect(WaitingRule.location(inProject, workspaces: workspaces, projects: projects) == .name("api"))
+    #expect(WaitingRule.location(titledAfterIt, workspaces: workspaces, projects: projects) == nil)
     #expect(
-      WaitingRule.location(consoleSession, consoles: consoles, projects: projects) == .consoleSession(console: "Work"))
-    #expect(WaitingRule.location(orphan, consoles: consoles, projects: projects) == .ownConsoleSession)
+      WaitingRule.location(hubSession, workspaces: workspaces, projects: projects) == .hubSession(workspace: "Work"))
+    #expect(WaitingRule.location(orphan, workspaces: workspaces, projects: projects) == .ownHubSession)
     // Where it is, on its own (a toast's title): the project's name even where the session is titled after it.
-    #expect(SessionLocation.of(titledAfterIt, consoles: consoles, projects: projects) == .name("api"))
-    let lost = try record(F.session(id: "e", console: "c1", project: "p9", title: "Lost"))
-    #expect(SessionLocation.of(lost, consoles: consoles, projects: projects) == .unknownProject)
+    #expect(SessionLocation.of(titledAfterIt, workspaces: workspaces, projects: projects) == .name("api"))
+    let lost = try record(F.session(id: "e", workspace: "c1", project: "p9", title: "Lost"))
+    #expect(SessionLocation.of(lost, workspaces: workspaces, projects: projects) == .unknownProject)
   }
 }
 
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct WaitingWatcherTests {
   private func device(_ id: String, name: String, sessions: [F.Fields]) -> (DeviceClient, ScriptedLink) {
-    let snapshot = F.snapshot(consoles: [console], projects: [project], sessions: sessions)
+    let snapshot = F.snapshot(workspaces: [workspace], projects: [project], sessions: sessions)
     let link = ScriptedLink(deviceID: id) { $0.deliver(snapshot) }
     return (DeviceClient(id: id, name: name, link: link, errors: ErrorCenter()), link)
   }
@@ -85,7 +86,7 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
     let recorder = Recorder()
     let watcher = WaitingWatcher(sink: recorder)
     let (client, _) = device(
-      "d1", name: "Mac", sessions: [F.session(id: "s1", console: "c1", title: "A", status: "waiting_user")])
+      "d1", name: "Mac", sessions: [F.session(id: "s1", workspace: "c1", title: "A", status: "waiting_user")])
     watcher.follow([client])
     client.start()
     await eventually { client.state == .connected }
@@ -98,11 +99,12 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
     let recorder = Recorder()
     let watcher = WaitingWatcher(sink: recorder)
     let (client, link) = device(
-      "d1", name: "Mac", sessions: [F.session(id: "s1", console: "c1", project: "p1", title: "Fix", status: "working")])
+      "d1", name: "Mac",
+      sessions: [F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix", status: "working")])
     watcher.follow([client])
     client.start()
     await eventually { client.state == .connected }
-    let waiting = F.session(id: "s1", console: "c1", project: "p1", title: "Fix", status: "waiting_user")
+    let waiting = F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix", status: "waiting_user")
     link.current?.deliver(F.sessionUpserted(waiting))
     link.current?.deliver(F.sessionUpserted(waiting))
     await eventually { recorder.notices.count == 1 }
@@ -116,7 +118,7 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
 
     // Answered, then waiting again: notifies again.
     link.current?.deliver(
-      F.sessionUpserted(F.session(id: "s1", console: "c1", project: "p1", title: "Fix", status: "working")))
+      F.sessionUpserted(F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix", status: "working")))
     await eventually { recorder.badges.last == 0 }
     link.current?.deliver(F.sessionUpserted(waiting))
     await eventually { recorder.notices.count == 2 }
@@ -127,14 +129,14 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
     let recorder = Recorder()
     let watcher = WaitingWatcher(sink: recorder)
     let snapshot = F.snapshot(
-      consoles: [console], sessions: [F.session(id: "s1", console: "c1", title: "A", status: "working")],
+      workspaces: [workspace], sessions: [F.session(id: "s1", workspace: "c1", title: "A", status: "working")],
       settings: ["notify_session_waiting": false])
     let link = ScriptedLink(deviceID: "d1") { $0.deliver(snapshot) }
     let client = DeviceClient(id: "d1", name: "Mac", link: link, errors: ErrorCenter())
     watcher.follow([client])
     client.start()
     await eventually { client.state == .connected }
-    link.current?.deliver(F.sessionUpserted(F.session(id: "s1", console: "c1", title: "A", status: "waiting_user")))
+    link.current?.deliver(F.sessionUpserted(F.session(id: "s1", workspace: "c1", title: "A", status: "waiting_user")))
     await eventually { recorder.badges.last == 1 }
     #expect(recorder.notices.map(\.sessionID) == ["s1"])
     client.stop()
@@ -143,21 +145,21 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
   @Test func aReconnectDoesNotNotifyAWaitAlreadyNotified() async {
     let recorder = Recorder()
     let watcher = WaitingWatcher(sink: recorder)
-    let (client, link) = device("d1", name: "Mac", sessions: [F.session(id: "s1", console: "c1", title: "A")])
+    let (client, link) = device("d1", name: "Mac", sessions: [F.session(id: "s1", workspace: "c1", title: "A")])
     watcher.follow([client])
     client.start()
     await eventually { client.state == .connected }
     link.setOnOpen {
       $0.deliver(
         F.snapshot(
-          consoles: [console, F.console(id: "c9", name: "After")],
-          sessions: [F.session(id: "s1", console: "c1", title: "A", status: "waiting_user")]))
+          workspaces: [workspace, F.workspace(id: "c9", name: "After")],
+          sessions: [F.session(id: "s1", workspace: "c1", title: "A", status: "waiting_user")]))
     }
-    link.current?.deliver(F.sessionUpserted(F.session(id: "s1", console: "c1", title: "A", status: "waiting_user")))
+    link.current?.deliver(F.sessionUpserted(F.session(id: "s1", workspace: "c1", title: "A", status: "waiting_user")))
     await eventually { recorder.notices.count == 1 }
     link.dropCurrent()
-    // The second snapshot is the one with the console the first lacked; the watcher took it when the store did.
-    await eventually { client.store.consoles["c9"] != nil }
+    // The second snapshot is the one with the workspace the first lacked; the watcher took it when the store did.
+    await eventually { client.store.workspaces["c9"] != nil }
     #expect(recorder.notices.count == 1)
     client.stop()
   }
@@ -166,9 +168,9 @@ private let project = F.project(id: "p1", console: "c1", name: "api")
     let recorder = Recorder()
     let watcher = WaitingWatcher(sink: recorder)
     let (one, _) = device(
-      "d1", name: "Mac", sessions: [F.session(id: "s1", console: "c1", title: "A", status: "waiting_user")])
+      "d1", name: "Mac", sessions: [F.session(id: "s1", workspace: "c1", title: "A", status: "waiting_user")])
     let (two, _) = device(
-      "d2", name: "Server", sessions: [F.session(id: "s2", console: "c1", title: "B", status: "waiting_user")])
+      "d2", name: "Server", sessions: [F.session(id: "s2", workspace: "c1", title: "B", status: "waiting_user")])
     watcher.follow([one, two])
     one.start()
     two.start()

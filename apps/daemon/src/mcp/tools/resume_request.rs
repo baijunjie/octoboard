@@ -72,7 +72,7 @@ async fn plan(
         None if caller.kind == SessionKind::Project => {
             own_project(state, caller, None, START_ONLY_IN)?
         }
-        None => bail!("`project` is required for a console session"),
+        None => bail!("`project` is required for a hub session"),
     };
     let wanted = required_str(arguments, "conversation")?;
     let title = optional_string(arguments, "title");
@@ -104,7 +104,7 @@ async fn plan(
             return Ok(Action::ResumeRecord {
                 open: OpenRequest {
                     default_title: None,
-                    console_id: project.console_id.clone(),
+                    workspace_id: project.workspace_id.clone(),
                     project_id: Some(project.id.clone()),
                     agent: Some(agent),
                     account: Some(account),
@@ -207,7 +207,7 @@ fn reports_to_words(state: &Arc<AppState>, session: &Session) -> String {
 }
 
 /// The refusal of a conversation held by a session outside `asked`, the project the call is about:
-/// a project's other session can be asked for with that project, a console session cannot be
+/// a project's other session can be asked for with that project, a hub session cannot be
 /// resumed from any project.
 fn held_elsewhere(state: &Arc<AppState>, holder: &Session, asked: &Project) -> anyhow::Error {
     let named = named_session(holder);
@@ -219,7 +219,7 @@ fn held_elsewhere(state: &Arc<AppState>, holder: &Session, asked: &Project) -> a
             one_line(&asked.name)
         ),
         _ => anyhow!(
-            "{named}{place} holds this conversation, and a console session cannot be resumed this \
+            "{named}{place} holds this conversation, and a hub session cannot be resumed this \
              way"
         ),
     }
@@ -228,7 +228,7 @@ fn held_elsewhere(state: &Arc<AppState>, holder: &Session, asked: &Project) -> a
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp::test_support::{arguments, shared_console_state};
+    use crate::mcp::test_support::{arguments, shared_workspace_state};
     use crate::protocol::AgentId;
     use serde_json::json;
 
@@ -287,11 +287,11 @@ mod tests {
     }
 
     /// What the tab cannot do the call cannot: a conversation held outside the project is
-    /// refused, naming the holder and the project to ask in, and a console session's cannot be
+    /// refused, naming the holder and the project to ask in, and a hub session's cannot be
     /// resumed at all; one that nobody holds is refused as not found.
     #[tokio::test]
     async fn a_conversation_the_tab_could_not_resume_is_refused_before_asking() {
-        let (state, _dir) = shared_console_state("resume-request-elsewhere");
+        let (state, _dir) = shared_workspace_state("resume-request-elsewhere");
         let args = json!({ "conversation": ID });
 
         let outside = ConversationLocation::OutsideProject {
@@ -303,24 +303,21 @@ mod tests {
             "{reason}"
         );
 
-        let console = ConversationLocation::OutsideProject {
+        let workspace = ConversationLocation::OutsideProject {
             session: "a".to_string(),
         };
-        let reason = refusal(planned(&state, "loose", args.clone(), console).await);
-        assert!(
-            reason.contains("console session cannot be resumed"),
-            "{reason}"
-        );
+        let reason = refusal(planned(&state, "loose", args.clone(), workspace).await);
+        assert!(reason.contains("hub session cannot be resumed"), "{reason}");
 
         let reason = refusal(planned(&state, "loose", args, ConversationLocation::NotFound).await);
         assert!(reason.contains("no conversation"), "{reason}");
     }
 
-    /// The project is the caller's own unless it names one, a console session has to name one, and
+    /// The project is the caller's own unless it names one, a hub session has to name one, and
     /// the id has to be a conversation id.
     #[tokio::test]
     async fn the_project_and_the_conversation_id_are_checked() {
-        let (state, _dir) = shared_console_state("resume-request-arguments");
+        let (state, _dir) = shared_workspace_state("resume-request-arguments");
         let reason = refusal(
             planned(
                 &state,
@@ -357,7 +354,7 @@ mod tests {
     /// nothing to approve; each is refused saying what to do instead.
     #[tokio::test]
     async fn a_session_that_needs_no_resuming_or_no_approval_is_refused() {
-        let (state, _dir) = shared_console_state("resume-request-held");
+        let (state, _dir) = shared_workspace_state("resume-request-held");
         let args = json!({ "conversation": ID });
 
         let reason = refusal(planned(&state, "loose", args.clone(), held_by("loose", false)).await);
@@ -396,7 +393,7 @@ mod tests {
     /// refused as being launched.
     #[tokio::test]
     async fn a_holder_whose_claim_is_held_is_refused_by_the_kind_of_claim() {
-        let (state, _dir) = shared_console_state("resume-request-claimed");
+        let (state, _dir) = shared_workspace_state("resume-request-claimed");
         let args = json!({ "conversation": ID });
 
         let claim = state.begin_switch("archived-of-a").unwrap();
@@ -426,7 +423,7 @@ mod tests {
     /// owners the check says come back; an interrupted one is resumed and keeps its name.
     #[tokio::test]
     async fn a_no_process_holder_is_resumed_in_place() {
-        let (state, _dir) = shared_console_state("resume-request-no-process");
+        let (state, _dir) = shared_workspace_state("resume-request-no-process");
         let args =
             |title: Option<&str>| json!({ "conversation": ID.to_uppercase(), "title": title });
 
@@ -508,7 +505,7 @@ mod tests {
     /// way is not resumed meanwhile; a model or effort left blank is no override.
     #[tokio::test]
     async fn a_holder_refuses_launch_settings_and_a_launch_under_way() {
-        let (state, _dir) = shared_console_state("resume-request-settings");
+        let (state, _dir) = shared_workspace_state("resume-request-settings");
         for key in ["model", "effort"] {
             let reason = refusal(
                 planned(
@@ -548,7 +545,7 @@ mod tests {
     /// the user is asked.
     #[tokio::test]
     async fn an_unresumable_conversation_is_refused_before_asking() {
-        let (state, _dir) = shared_console_state("resume-request-unresumable");
+        let (state, _dir) = shared_workspace_state("resume-request-unresumable");
         let caller = state.session_record("loose").unwrap();
         let result = plan(
             &state,
@@ -565,7 +562,7 @@ mod tests {
     /// that hold it, the user's own origin, no owner, the title and launch settings as given.
     #[tokio::test]
     async fn a_record_opens_an_unbound_session_on_the_account_that_holds_it() {
-        let (state, _dir) = shared_console_state("resume-request-record");
+        let (state, _dir) = shared_workspace_state("resume-request-record");
         let location = ConversationLocation::Record {
             agent: AgentId::CODEX,
             account: Some("work".to_string()),
@@ -589,13 +586,13 @@ mod tests {
         assert_eq!(conversation, ID);
         assert_eq!(
             (
-                open.console_id.as_str(),
+                open.workspace_id.as_str(),
                 open.project_id.as_deref(),
                 open.agent,
                 open.account.clone()
             ),
             (
-                "console-1",
+                "workspace-1",
                 Some("project-1"),
                 Some(AgentId::CODEX),
                 Some(Some("work".to_string()))
@@ -626,7 +623,7 @@ mod tests {
     /// The tool is reachable through the dispatch every call takes, which reads its arguments.
     #[tokio::test]
     async fn the_tool_is_dispatched_and_needs_a_conversation() {
-        let (state, _dir) = shared_console_state("resume-request-dispatch");
+        let (state, _dir) = shared_workspace_state("resume-request-dispatch");
         let err = crate::mcp::dispatch::call(
             &state,
             "loose",
@@ -643,7 +640,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn compatibility_resume_request_refuses_overrides_for_a_held_conversation() {
-        let (state, _dir) = shared_console_state("resume-request-compatibility");
+        let (state, _dir) = shared_workspace_state("resume-request-compatibility");
         for value in [true, false] {
             let reason = refusal(
                 planned(
@@ -660,7 +657,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn compatibility_resume_request_carries_switches_for_an_external_record() {
-        let (state, _dir) = shared_console_state("resume-request-compatibility-record");
+        let (state, _dir) = shared_workspace_state("resume-request-compatibility-record");
         for value in [true, false] {
             let action = planned(
                 &state,

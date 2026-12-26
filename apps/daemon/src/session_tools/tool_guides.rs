@@ -1,6 +1,6 @@
 //! The guides a session reads before it uses a family of tools that serves one feature: moving
 //! sessions and what they hold (`session_moves_guide`), scheduled tasks (`scheduled_tasks_guide`)
-//! and settings (`settings_guide`). The console session's instruction file and the role
+//! and settings (`settings_guide`). The hub session's instruction file and the role
 //! descriptions name only the guide of each family, with the situations that call for it, which
 //! keeps that always-present text short; the guide names the family's tools the caller is offered,
 //! each with when to use it, and the rules for them. It is held to the catalogue by the tests
@@ -104,11 +104,11 @@ pub(crate) const SCHEDULED_TASKS_TOOLS: &[GuidedTool] = &[
     },
 ];
 
-/// The console session's settings tools, the projects first.
+/// The hub session's settings tools, the projects first.
 pub(crate) const SETTINGS_TOOLS: &[GuidedTool] = &[
     GuidedTool {
         name: "add_project",
-        when: "associate a directory with this console as a project, or clone a repository and \
+        when: "associate a directory with this workspace as a project, or clone a repository and \
                associate it",
     },
     GuidedTool {
@@ -117,12 +117,13 @@ pub(crate) const SETTINGS_TOOLS: &[GuidedTool] = &[
                and effort, or git workflow settings",
     },
     GuidedTool {
-        name: "get_console",
-        when: "read this console's own name, default agents, accounts, and model and effort (for \
-               console sessions and for project sessions)",
+        name: "get_workspace",
+        when:
+            "read this workspace's own name, default agents, accounts, and model and effort (for \
+               hub sessions and for project sessions)",
     },
     GuidedTool {
-        name: "update_console",
+        name: "update_workspace",
         when: "change those; a change to your own model or effort takes effect when this session \
                is next launched",
     },
@@ -179,7 +180,8 @@ const MOVES_RESTART: &str = "`switch_session_account`, and `set_session_model` o
     since the restart would end the prompt only they can answer; a usage-limit dialog alone does \
     not count: the restart ends it and continues the turn it stopped.";
 
-const MOVES_BRANCHES_CONSOLE: &str = "A branch's responsible session is the one working on it and \
+const MOVES_BRANCHES_WORKSPACE: &str =
+    "A branch's responsible session is the one working on it and \
     the one whose archiving cleans it up. You are responsible for none yourself, so name both \
     `from` and `to` for `transfer_branches`. `from` may be archived, to recover the branches it \
     left behind; `to` may not. Nothing changes in git: the answer lists each branch's worktree and \
@@ -199,36 +201,36 @@ const MOVES_PROCESSES: &str = "`transfer_processes` takes `from` and `to`, each 
     of yours with a process running, and the trees by the ids `get_session` lists in `processes`. \
     A session that is working, starting or waiting for the user cannot give processes up.";
 
-const MOVES_OWNERS_CONSOLE: &str = "`transfer_session` passes a session of yours to another \
-    console session of this console, or to a project session of that session's project that can \
+const MOVES_OWNERS_WORKSPACE: &str = "`transfer_session` passes a session of yours to another \
+    hub session of this workspace, or to a project session of that session's project that can \
     own sessions; a coordinator with child sessions, archived ones included, can only go to a \
-    console session. `release_session` makes it independent: it is told it has no parent session \
+    hub session. `release_session` makes it independent: it is told it has no parent session \
     and becomes an independent coordinator. Either way it is no longer yours afterwards.";
 
 const MOVES_OWNERS_PROJECT: &str =
     "`transfer_session` passes a session of yours to another parent \
-    session — a console session of this console, or a coordinator of this project — to pass its \
+    session — a hub session of this workspace, or a coordinator of this project — to pass its \
     task over; a coordinator transferred to a project session becomes a worker and loses its \
     report panel pages and the tools for them. `release_session` makes it independent: it is told \
     so, and becomes an independent coordinator. Either way it is no longer yours afterwards.";
 
 const MOVES_BINDING: &str = "While you are independent, `bind_to_session` sets your parent \
-    session — a console session of this console, or a coordinator of this project — and you \
-    report to it. A console parent preserves your coordinator role. Only a session with no child \
+    session — a hub session of this workspace, or a coordinator of this project — and you \
+    report to it. A hub parent preserves your coordinator role. Only a session with no child \
     sessions, archived ones included, can report to a project parent; it becomes a worker and \
     loses `open_session` and the other tools that drive sessions, and every page it pushed with \
     `show_page` is withdrawn, with the tools for them. The call's result tells you what changes.";
 
 fn session_moves_prose(kind: SessionKind) -> Vec<&'static str> {
     match kind {
-        SessionKind::Console => vec![
+        SessionKind::Hub => vec![
             MOVES_QUOTA,
             MOVES_APPROVAL,
             MOVES_HANDOFF,
             MOVES_RESTART,
-            MOVES_BRANCHES_CONSOLE,
+            MOVES_BRANCHES_WORKSPACE,
             MOVES_PROCESSES,
-            MOVES_OWNERS_CONSOLE,
+            MOVES_OWNERS_WORKSPACE,
         ],
         SessionKind::Project => vec![
             MOVES_QUOTA,
@@ -248,8 +250,9 @@ const TASKS_ABOUT: &str = "A scheduled task starts a session on a schedule and h
     they have chosen to have scheduled task changes approved without asking; the reads need no \
     approval.";
 
-const TASKS_REACH_CONSOLE: &str = "You reach this console's tasks: console tasks, which start a \
-    console session, and the tasks of its projects, which start a project session.";
+const TASKS_REACH_WORKSPACE: &str =
+    "You reach this workspace's tasks: workspace tasks, which start a \
+    hub session, and the tasks of its projects, which start a project session.";
 
 const TASKS_REACH_PROJECT: &str =
     "You reach only your own project's tasks: a task you create is a \
@@ -257,17 +260,17 @@ const TASKS_REACH_PROJECT: &str =
 
 const TASKS_SESSIONS: &str = "The sessions a task starts are the user's own, not yours: they \
     report to the user, and you can only share information with them — unless the task's \
-    `launch.bound_to` names a console session, which then owns them.";
+    `launch.bound_to` names a hub session, which then owns them.";
 
 fn scheduled_tasks_prose(kind: SessionKind) -> Vec<&'static str> {
     let reach = match kind {
-        SessionKind::Console => TASKS_REACH_CONSOLE,
+        SessionKind::Hub => TASKS_REACH_WORKSPACE,
         SessionKind::Project => TASKS_REACH_PROJECT,
     };
     vec![TASKS_ABOUT, reach, TASKS_SESSIONS]
 }
 
-const SETTINGS_ABOUT: &str = "Projects, this console and the application settings belong to the \
+const SETTINGS_ABOUT: &str = "Projects, this workspace and the application settings belong to the \
     user. Change one only when they asked you to, and say what you changed. Accounts and trusted \
     directories are read-only to you. Check `list_agent_models` before naming a model or effort.";
 
@@ -313,7 +316,7 @@ mod tests {
 
     const READERS: [Reader; 4] = [
         Reader {
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             worker: false,
             has_parent: false,
         },
@@ -395,18 +398,18 @@ mod tests {
         }
     }
 
-    /// The moves guide goes to console sessions and coordinators, as does the scheduled tasks
-    /// guide; the settings guide to console sessions only; no worker is offered any of them.
+    /// The moves guide goes to hub sessions and coordinators, as does the scheduled tasks
+    /// guide; the settings guide to hub sessions only; no worker is offered any of them.
     #[test]
     fn each_guide_is_offered_to_the_kinds_its_family_serves() {
-        for (guide, console, coordinator) in [
+        for (guide, workspace, coordinator) in [
             ("session_moves_guide", true, true),
             ("scheduled_tasks_guide", true, true),
             ("settings_guide", true, false),
         ] {
             assert_eq!(
-                tool_by_name(SessionKind::Console, false, guide).is_some(),
-                console,
+                tool_by_name(SessionKind::Hub, false, guide).is_some(),
+                workspace,
                 "{guide}"
             );
             assert_eq!(
@@ -419,7 +422,7 @@ mod tests {
     }
 
     /// An independent coordinator is told of `bind_to_session` and how a binding changes it; one
-    /// with a parent, and a console session, are not.
+    /// with a parent, and a hub session, are not.
     #[test]
     fn only_an_independent_coordinator_is_told_of_binding() {
         let moves = guide("session_moves_guide").unwrap();
@@ -467,10 +470,10 @@ mod tests {
     #[test]
     fn every_guide_and_guided_tool_is_in_the_catalogue() {
         for guide in GUIDES {
-            assert!(tool_by_name(SessionKind::Console, false, guide.name).is_some());
+            assert!(tool_by_name(SessionKind::Hub, false, guide.name).is_some());
             for tool in guide.tools {
                 assert!(
-                    tool_by_name(SessionKind::Console, false, tool.name).is_some()
+                    tool_by_name(SessionKind::Hub, false, tool.name).is_some()
                         || tool_by_name(SessionKind::Project, false, tool.name).is_some(),
                     "{}",
                     tool.name

@@ -28,15 +28,15 @@ interface WelcomeScreenProps {
 }
 
 /**
- * What the content area shows while the daemon has no console: the one thing to do is make one, so
+ * What the content area shows while the daemon has no workspace: the one thing to do is make one, so
  * the sidebar, the terminal and the aside are not rendered and this fills the area alone. The action
- * opens the same new-console dialog the rail's does. Where the platform can open a file, a quieter
+ * opens the same new-workspace dialog the rail's does. Where the platform can open a file, a quieter
  * action beside it imports a configuration exported elsewhere, which is where a computer with
  * nothing on it starts when it is set up from another one. The supported CLI list stays visible
  * with each tool's availability, including while detection is pending. Once at least one tool is
  * detected, the list shows the detected tools (and any still being checked) and folds the tools not
  * detected under a collapsed disclosure beneath it; while none is detected it shows every tool, as
- * the user then needs the whole list to pick one to install. Creating a console stays enabled
+ * the user then needs the whole list to pick one to install. Creating a workspace stays enabled
  * regardless of availability because its agent fields are only defaults.
  *
  * Its `focus` stands in for the terminal's where `App` hands focus to "the terminal" (`Toasts`, the
@@ -119,7 +119,7 @@ export function WelcomeScreen({ onOpenDialog, ref }: WelcomeScreenProps): React.
           icon={LayoutDashboard}
           message={t("welcome.heading")}
           description={t("welcome.description")}
-          action={{ label: t("welcome.newConsole"), icon: Plus, variant: "primary", onPress: () => onOpenDialog({ kind: "new-console" }) }}
+          action={{ label: t("welcome.newWorkspace"), icon: Plus, variant: "primary", onPress: () => onOpenDialog({ kind: "new-workspace" }) }}
           secondaryAction={
             configurationFile && { label: t("welcome.importConfiguration"), icon: FileUp, onPress: () => onOpenDialog({ kind: "import-configuration" }) }
           }

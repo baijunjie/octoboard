@@ -64,7 +64,8 @@ test("every page of the two Chinese languages has a redirect page at its retired
       // The website's icon sits at the website's base, one level above the docs' own.
       const websiteBase = /<link rel="icon" type="image\/png" href="([^"]*)favicon\.png">/.exec(redirect)?.[1];
       assert.ok(websiteBase?.endsWith("/"), `${retired}/${page}`);
-      assert.ok(redirect.includes(`<meta http-equiv="refresh" content="0; url=${websiteBase}docs/${tag}/${page}">`), `${retired}/${page}`);
+      const destination = page.replace("features/console-extensions/", "features/workspace-extensions/");
+      assert.ok(redirect.includes(`<meta http-equiv="refresh" content="0; url=${websiteBase}docs/${tag}/${destination}">`), `${retired}/${page}`);
       assert.match(redirect, /<meta name="robots" content="noindex, nofollow">/);
     }
   }
@@ -72,6 +73,33 @@ test("every page of the two Chinese languages has a redirect page at its retired
   const sitemap = read("sitemap-0.xml");
   assert.equal(/\/docs\/zh\/|\/docs\/zh-Hant\//.test(sitemap), false);
   assert.ok(sitemap.includes("/docs/zh-CN/") && sitemap.includes("/docs/zh-TW/"));
+});
+
+test("former extension guides lead directly to the localized canonical page and stay out of the sitemap", { skip }, () => {
+  const sitemap = read("sitemap-0.xml");
+  assert.ok(!sitemap.includes("/features/console-extensions/"));
+  for (const language of LANGUAGES) {
+    const prefix = language === "en" ? "" : `${language}/`;
+    const current = `${prefix}features/workspace-extensions/`;
+    const redirect = read(`${prefix}features/console-extensions/index.html`);
+    assert.ok(redirect.includes(`docs/${current}" + location.search + location.hash`), language);
+    assert.ok(sitemap.includes(`/docs/${current}`), language);
+    const guide = read(`${current}index.html`);
+    const canonical = /<link rel="canonical" href="([^"]*)"/.exec(guide)?.[1];
+    assert.ok(canonical?.endsWith(`/docs/${current}`), language);
+    for (const path of ["features/workspace-extensions", "your-system"]) {
+      const source = readFileSync(new URL(`./src/content/docs/${prefix}${path}.mdx`, import.meta.url), "utf8");
+      const html = read(`${prefix}${path}/index.html`);
+      const aliases = [...source.matchAll(/<span id="([^"]+)"><\/span>\s+#{2,4} /g)];
+      assert.ok(aliases.length > 0, `${language}: ${path}`);
+      for (const [, fragment] of aliases) {
+        assert.ok(html.includes(`id="${fragment}"`), `${language}: ${path}#${fragment}`);
+      }
+      for (const [, fragment] of source.matchAll(/\]\(#([^)]+)\)/g)) {
+        assert.ok(html.includes(`id="${fragment}"`), `${language}: ${path}#${fragment}`);
+      }
+    }
+  }
 });
 
 test("the site map index the website's robots.txt names is built", { skip }, () => {

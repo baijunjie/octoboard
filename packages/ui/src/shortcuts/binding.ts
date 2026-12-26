@@ -10,7 +10,7 @@ import type { KbdKey } from "../primitives";
  * thing on every platform and a document exported on one can be applied on another.
  *
  * `ctrl` is the Control key itself on every keyboard, for a combination whose modifier is Control
- * wherever it runs rather than the platform's own (the console-session switch's Ctrl+Tab, the
+ * wherever it runs rather than the platform's own (the hub-session switch's Ctrl+Tab, the
  * browsers' tab key on every system). On a host it is the one of `primary` and `other` that is
  * Control there (`onHost`), so it is compared, matched and drawn as that key; a binding holding
  * it holds neither of those two (`parseBinding`). A recording never writes it: a key press is

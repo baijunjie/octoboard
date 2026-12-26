@@ -1,10 +1,10 @@
 use super::*;
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{
-    account, arguments, console_session, peer_state, project_session, shared_console_state,
+    account, arguments, hub_session, peer_state, project_session, shared_workspace_state,
     with_status, RepoState,
 };
-use crate::protocol::{AgentId, Console, Project, Role, Session, SessionStatus};
+use crate::protocol::{AgentId, Project, Role, Session, SessionStatus, Workspace};
 use crate::test_support::{running, ScratchDir};
 use anyhow::anyhow;
 use serde_json::{json, Map, Value};
@@ -69,13 +69,13 @@ async fn sessions_are_filtered_by_kind_and_by_the_branch_they_are_responsible_fo
         ["coordinator"]
     );
     assert!(ids(&live(json!({ "branch": "kid-work" })).await.unwrap()).is_empty());
-    let consoles = live(json!({ "kind": "console" })).await.unwrap();
-    assert!(!ids(&consoles).is_empty());
-    assert!(consoles["sessions"]
+    let workspaces = live(json!({ "kind": "hub" })).await.unwrap();
+    assert!(!ids(&workspaces).is_empty());
+    assert!(workspaces["sessions"]
         .as_array()
         .unwrap()
         .iter()
-        .all(|session| session["kind"] == "console"));
+        .all(|session| session["kind"] == "hub"));
     let projects = live(json!({ "kind": "project" })).await.unwrap();
     assert!(ids(&projects).contains(&"coordinator"));
     assert!(projects["sessions"]
@@ -95,9 +95,14 @@ async fn sessions_are_filtered_by_kind_and_by_the_branch_they_are_responsible_fo
     assert_eq!(none["total"], 0);
 
     for tool in ["list_sessions", "list_archived_sessions"] {
-        let err = call(state, "loose", tool, &arguments(json!({ "kind": "hub" })))
-            .await
-            .expect_err(tool);
+        let err = call(
+            state,
+            "loose",
+            tool,
+            &arguments(json!({ "kind": "unknown" })),
+        )
+        .await
+        .expect_err(tool);
         assert!(err.to_string().contains("`kind` must be"), "{tool}: {err}");
     }
 }
@@ -243,7 +248,7 @@ fn rich_session(fixture: &RepoState) {
             locked: true,
             observed_model: Some("claude-opus-5-5".to_string()),
             observed_effort: Some("high".to_string()),
-            ..project_session("rich", "console-1", Some("a"))
+            ..project_session("rich", "workspace-1", Some("a"))
         })
         .unwrap();
     state.set_default_effort("rich", Some("medium".to_string()));
@@ -251,7 +256,7 @@ fn rich_session(fixture: &RepoState) {
     fixture.branch("feat/nested", "rich");
 }
 
-/// What a record says of the session, as each kind of caller reads it: a console session and
+/// What a record says of the session, as each kind of caller reads it: a hub session and
 /// an unbound project session through `get_session`, a bound project session through
 /// `list_sessions`.
 #[tokio::test]
@@ -325,7 +330,7 @@ async fn every_caller_reads_the_account_model_pin_lock_and_branches_of_a_session
     assert_eq!(plain["locked"], false);
     assert_eq!(plain["branches"], json!([]));
 
-    // A console session is responsible for no branch.
+    // A hub session is responsible for no branch.
     assert_eq!(get("coordinator", "b").await["branches"], json!([]));
 }
 
@@ -370,15 +375,15 @@ async fn reading_a_record_runs_no_git() {
     assert_eq!(record["branches"].as_array().unwrap().len(), 2);
 }
 
-/// Reads are console-wide: each console session sees the other's sessions and who owns them.
+/// Reads are workspace-wide: each hub session sees the other's sessions and who owns them.
 #[tokio::test]
-async fn reads_cover_the_whole_console_with_each_sessions_owner() {
-    let (state, _dir) = shared_console_state("tool-surface-reads");
+async fn reads_cover_the_whole_workspace_with_each_sessions_owner() {
+    let (state, _dir) = shared_workspace_state("tool-surface-reads");
     for (caller, other_owner_session, other_owner) in [("a", "of-b", "b"), ("b", "of-a", "a")] {
         let listed = call(&state, caller, "list_projects", &Map::new())
             .await
             .unwrap();
-        // Only this console's project is listed, so the other console's session is not.
+        // Only this workspace's project is listed, so the other workspace's session is not.
         assert_eq!(listed["projects"].as_array().unwrap().len(), 1);
         let sessions = listed["projects"][0]["sessions"].as_array().unwrap();
         let ids: Vec<&str> = sessions
@@ -395,7 +400,7 @@ async fn reads_cover_the_whole_console_with_each_sessions_owner() {
             .find(|session| session["session"] == other_owner_session)
             .unwrap();
         assert_eq!(theirs["owner"], other_owner);
-        assert_eq!(theirs["owner_kind"], "console");
+        assert_eq!(theirs["owner_kind"], "hub");
         assert_eq!(theirs["yours"], false);
 
         let fetched = call(
@@ -425,7 +430,7 @@ async fn reads_cover_the_whole_console_with_each_sessions_owner() {
 /// has no output to show.
 #[tokio::test]
 async fn a_session_whose_process_has_ended_still_shows_its_kept_output() {
-    let (state, dir) = shared_console_state("tool-surface-kept-output");
+    let (state, dir) = shared_workspace_state("tool-surface-kept-output");
     let output_dir = dir.join("output");
     std::fs::create_dir_all(&output_dir).unwrap();
     let mut kept = vec![b'a'; 10 * 1024];
@@ -458,7 +463,7 @@ async fn a_session_whose_process_has_ended_still_shows_its_kept_output() {
 /// refused, not clamped.
 #[tokio::test]
 async fn the_output_tail_length_is_the_callers_within_bounds() {
-    let (state, dir) = shared_console_state("tool-surface-tail-length");
+    let (state, dir) = shared_workspace_state("tool-surface-tail-length");
     let output_dir = dir.join("output");
     std::fs::create_dir_all(&output_dir).unwrap();
     let mut kept = b"first words ".to_vec();
@@ -497,7 +502,7 @@ async fn the_output_tail_length_is_the_callers_within_bounds() {
     }
 }
 
-/// `list_sessions` narrows by console, project, owner and whether the session is the
+/// `list_sessions` narrows by workspace, project, owner and whether the session is the
 /// caller's, every filter given having to hold; a name that matches nothing is refused.
 #[tokio::test]
 async fn list_sessions_filters_combine() {
@@ -520,7 +525,7 @@ async fn list_sessions_filters_combine() {
     };
 
     assert_eq!(
-        ids("loose", json!({ "console": "console-2" })).await,
+        ids("loose", json!({ "workspace": "workspace-2" })).await,
         ["foreign"]
     );
     assert_eq!(
@@ -540,16 +545,20 @@ async fn list_sessions_filters_combine() {
         Vec::<String>::new()
     );
     assert_eq!(
-        ids("a", json!({ "console": "console-1", "owner": "starter" })).await,
+        ids(
+            "a",
+            json!({ "workspace": "workspace-1", "owner": "starter" })
+        )
+        .await,
         ["mine"]
     );
-    // A console session's own sessions, the same filter for any role.
+    // A hub session's own sessions, the same filter for any role.
     assert_eq!(ids("a", json!({ "yours": true })).await, ["of-a"]);
 
     for (filter, refusal) in [
         (
-            json!({ "console": "nowhere" }),
-            "there is no console `nowhere`",
+            json!({ "workspace": "nowhere" }),
+            "there is no workspace `nowhere`",
         ),
         (
             json!({ "project": "nowhere" }),
@@ -627,20 +636,20 @@ async fn list_sessions_can_select_the_interrupted_sessions() {
     assert!(err.to_string().contains("`status` must be"), "{err}");
 }
 
-/// `list_archived_sessions` needs no project: with none it lists every console's archive, console
-/// sessions included, and `console`, `project`, `owner` and `kind` narrow it, all having to
+/// `list_archived_sessions` needs no project: with none it lists every workspace's archive, hub
+/// sessions included, and `workspace`, `project`, `owner` and `kind` narrow it, all having to
 /// hold.
 #[tokio::test]
 async fn the_archive_can_be_listed_without_a_project_and_narrowed() {
-    let (state, _dir) = shared_console_state("tool-surface-archive-filters");
-    let mut console_archived = console_session("archived-console");
-    console_archived.status = SessionStatus::Archived;
-    console_archived.bound_to = Some("a".to_string());
-    console_archived.role = Role::Worker;
-    let mut elsewhere = project_session("archived-elsewhere", "console-2", None);
+    let (state, _dir) = shared_workspace_state("tool-surface-archive-filters");
+    let mut workspace_archived = hub_session("archived-workspace");
+    workspace_archived.status = SessionStatus::Archived;
+    workspace_archived.bound_to = Some("a".to_string());
+    workspace_archived.role = Role::Worker;
+    let mut elsewhere = project_session("archived-elsewhere", "workspace-2", None);
     elsewhere.project_id = Some("project-2".to_string());
     elsewhere.status = SessionStatus::Archived;
-    for session in [&console_archived, &elsewhere] {
+    for session in [&workspace_archived, &elsewhere] {
         state.store.insert_session(session).unwrap();
     }
     let ids = |filters: Value| {
@@ -668,30 +677,27 @@ async fn the_archive_can_be_listed_without_a_project_and_narrowed() {
     assert_eq!(
         ids(json!({})).await,
         [
-            "archived-console",
             "archived-elsewhere",
             "archived-of-a",
-            "archived-of-b"
+            "archived-of-b",
+            "archived-workspace"
         ]
     );
-    assert_eq!(
-        ids(json!({ "kind": "console" })).await,
-        ["archived-console"]
-    );
+    assert_eq!(ids(json!({ "kind": "hub" })).await, ["archived-workspace"]);
     assert_eq!(
         ids(json!({ "kind": "project" })).await,
         ["archived-elsewhere", "archived-of-a", "archived-of-b"]
     );
     assert_eq!(
         ids(json!({ "owner": "a" })).await,
-        ["archived-console", "archived-of-a"]
+        ["archived-of-a", "archived-workspace"]
     );
     assert_eq!(
         ids(json!({ "owner": "a", "kind": "project" })).await,
         ["archived-of-a"]
     );
     assert_eq!(
-        ids(json!({ "console": "console-2" })).await,
+        ids(json!({ "workspace": "workspace-2" })).await,
         ["archived-elsewhere"]
     );
     assert_eq!(
@@ -701,20 +707,20 @@ async fn the_archive_can_be_listed_without_a_project_and_narrowed() {
 
     for (filter, refusal) in [
         (
-            json!({ "console": "nowhere" }),
-            "there is no console `nowhere`",
+            json!({ "workspace": "nowhere" }),
+            "there is no workspace `nowhere`",
         ),
         (
             json!({ "owner": "nowhere" }),
             "there is no session `nowhere`",
         ),
         (
-            json!({ "kind": "hub" }),
-            "`kind` must be `console` or `project`, not `hub`",
+            json!({ "kind": "unknown" }),
+            "`kind` must be `hub` or `project`, not `unknown`",
         ),
         (
-            json!({ "kind": "console", "project": "project-1" }),
-            "`kind: console` and `project` cannot both hold: a console session is in no \
+            json!({ "kind": "hub", "project": "project-1" }),
+            "`kind: hub` and `project` cannot both hold: a hub session is in no \
              project",
         ),
     ] {
@@ -730,11 +736,11 @@ async fn the_archive_can_be_listed_without_a_project_and_narrowed() {
     }
 }
 
-/// A `project` named beside a `console` is looked for in that console, not in the caller's
-/// first: another console's project of the same name as the caller's own is reachable.
+/// A `project` named beside a `workspace` is looked for in that workspace, not in the caller's
+/// first: another workspace's project of the same name as the caller's own is reachable.
 #[tokio::test]
-async fn a_project_name_is_resolved_within_the_console_given() {
-    let (state, _dir) = shared_console_state("tool-surface-archive-project-in-console");
+async fn a_project_name_is_resolved_within_the_workspace_given() {
+    let (state, _dir) = shared_workspace_state("tool-surface-archive-project-in-workspace");
     let template = state.store.get_project("project-2").unwrap().unwrap();
     state
         .store
@@ -745,16 +751,16 @@ async fn a_project_name_is_resolved_within_the_console_given() {
             ..template
         })
         .unwrap();
-    let mut archived = project_session("archived-twin", "console-2", None);
+    let mut archived = project_session("archived-twin", "workspace-2", None);
     archived.project_id = Some("twin".to_string());
     archived.status = SessionStatus::Archived;
     state.store.insert_session(&archived).unwrap();
 
     for tool in ["list_archived_sessions", "list_sessions"] {
         let filters = if tool == "list_sessions" {
-            json!({ "console": "console-2", "project": "project-1", "status": "any" })
+            json!({ "workspace": "workspace-2", "project": "project-1", "status": "any" })
         } else {
-            json!({ "console": "console-2", "project": "project-1" })
+            json!({ "workspace": "workspace-2", "project": "project-1" })
         };
         let listed = call(&state, "loose", tool, &arguments(filters))
             .await
@@ -772,7 +778,7 @@ async fn a_project_name_is_resolved_within_the_console_given() {
         };
         assert_eq!(ids, expected, "{tool}");
     }
-    // Without a console the caller's own console's `project-1` wins.
+    // Without a workspace the caller's own workspace's `project-1` wins.
     let own = call(
         &state,
         "loose",
@@ -782,7 +788,7 @@ async fn a_project_name_is_resolved_within_the_console_given() {
     .await
     .unwrap();
     assert_eq!(own["sessions"].as_array().unwrap().len(), 2);
-    // Two projects of the console with one name are ambiguous there, and the refusal names it.
+    // Two projects of the workspace with one name are ambiguous there, and the refusal names it.
     let template = state.store.get_project("twin").unwrap().unwrap();
     state
         .store
@@ -796,20 +802,23 @@ async fn a_project_name_is_resolved_within_the_console_given() {
         &state,
         "loose",
         "list_archived_sessions",
-        &arguments(json!({ "console": "console-2", "project": "project-1" })),
+        &arguments(json!({ "workspace": "workspace-2", "project": "project-1" })),
     )
     .await
     .expect_err("two projects named project-1");
-    assert!(err.to_string().contains("in console `console-2`"), "{err}");
-    // A project that is in no such console is refused.
+    assert!(
+        err.to_string().contains("in workspace `workspace-2`"),
+        "{err}"
+    );
+    // A project that is in no such workspace is refused.
     let err = call(
         &state,
         "loose",
         "list_archived_sessions",
-        &arguments(json!({ "console": "console-1", "project": "twin" })),
+        &arguments(json!({ "workspace": "workspace-1", "project": "twin" })),
     )
     .await
-    .expect_err("twin is console-2's");
+    .expect_err("twin is workspace-2's");
     assert!(err.to_string().contains("no project `twin`"), "{err}");
 }
 
@@ -817,14 +826,14 @@ async fn a_project_name_is_resolved_within_the_console_given() {
 /// how many match.
 #[tokio::test]
 async fn the_archive_is_newest_first_and_capped_by_limit() {
-    let (state, _dir) = shared_console_state("tool-surface-archive-limit");
+    let (state, _dir) = shared_workspace_state("tool-surface-archive-limit");
     for (id, ended_at) in [
         ("old", Some(10)),
         ("new", Some(30)),
         ("mid", Some(20)),
         ("never", None),
     ] {
-        let mut session = project_session(id, "console-1", None);
+        let mut session = project_session(id, "workspace-1", None);
         session.status = SessionStatus::Archived;
         session.ended_at = ended_at;
         state.store.insert_session(&session).unwrap();
@@ -870,7 +879,7 @@ async fn the_archive_is_newest_first_and_capped_by_limit() {
 /// credential in the error `git` reported removed.
 #[tokio::test]
 async fn a_projects_git_status_is_given_as_last_read() {
-    let (state, _dir) = shared_console_state("tool-surface-git-status");
+    let (state, _dir) = shared_workspace_state("tool-surface-git-status");
     let project_of_a = |listed: &Value| {
         listed["projects"]
             .as_array()
@@ -943,7 +952,7 @@ async fn a_projects_git_status_is_given_as_last_read() {
 /// once in the store and once in the queue.
 #[tokio::test]
 async fn kept_information_that_is_queued_is_counted_once() {
-    let (state, _dir) = shared_console_state("tool-surface-kept-count");
+    let (state, _dir) = shared_workspace_state("tool-surface-kept-count");
     let _live = running(&state, "of-a");
     let row = state.store.add_kept_message("of-a", "kept").unwrap();
     state.queue_kept_message("of-a", "kept", row);
@@ -962,7 +971,7 @@ async fn kept_information_that_is_queued_is_counted_once() {
 /// `get_session` alike, however idle its status reads; one with no process holds nothing.
 #[tokio::test]
 async fn a_session_holding_its_queue_says_why() {
-    let (state, _dir) = shared_console_state("tool-surface-write-hold");
+    let (state, _dir) = shared_workspace_state("tool-surface-write-hold");
     let held = |listed: &Value| {
         let session = listed["sessions"]
             .as_array()
@@ -1043,7 +1052,7 @@ async fn a_session_holding_its_queue_says_why() {
 /// `get_session`; the hold changes neither its status nor whether it asks for the user.
 #[tokio::test]
 async fn a_session_held_for_the_usage_limit_says_so_and_keeps_its_status() {
-    let (state, _dir) = shared_console_state("tool-surface-usage-limit-hold");
+    let (state, _dir) = shared_workspace_state("tool-surface-usage-limit-hold");
     let live = running(&state, "of-a");
     let fetch = || async {
         call(
@@ -1082,14 +1091,14 @@ async fn a_session_held_for_the_usage_limit_says_so_and_keeps_its_status() {
     assert_eq!(listed["status"], before["status"]);
 }
 
-/// The reads are the same for every role: a bound project session, an unbound one and a console
-/// session read any session, any project's archive in any console, and the projects of their
-/// own console or another, and `yours` is worked out against whoever asks.
+/// The reads are the same for every role: a bound project session, an unbound one and a hub
+/// session read any session, any project's archive in any workspace, and the projects of their
+/// own workspace or another, and `yours` is worked out against whoever asks.
 #[tokio::test]
 async fn every_role_reads_the_same_things_with_ownership_relative_to_itself() {
     let (state, _dir) = peer_state("tool-surface-uniform-reads");
-    // An archived session in a project of the other console.
-    let mut elsewhere = project_session("archived-elsewhere", "console-2", None);
+    // An archived session in a project of the other workspace.
+    let mut elsewhere = project_session("archived-elsewhere", "workspace-2", None);
     elsewhere.project_id = Some("project-2".to_string());
     elsewhere.status = SessionStatus::Archived;
     state.store.insert_session(&elsewhere).unwrap();
@@ -1114,7 +1123,7 @@ async fn every_role_reads_the_same_things_with_ownership_relative_to_itself() {
         .unwrap();
         assert_eq!(history["unavailable"], false, "{caller}");
 
-        // The archive of a project of its own console and of another's.
+        // The archive of a project of its own workspace and of another's.
         for project in ["project-1", "project-2"] {
             let archive = call(
                 &state,
@@ -1152,11 +1161,11 @@ async fn every_role_reads_the_same_things_with_ownership_relative_to_itself() {
             "{caller}: {err}"
         );
 
-        // Its own console in full, another's as the little that targets a project.
+        // Its own workspace in full, another's as the little that targets a project.
         let own = call(&state, caller, "list_projects", &Map::new())
             .await
             .unwrap();
-        assert_eq!(own["console"], "console-1", "{caller}");
+        assert_eq!(own["workspace"], "workspace-1", "{caller}");
         let projects = own["projects"].as_array().unwrap();
         assert!(projects
             .iter()
@@ -1174,56 +1183,56 @@ async fn every_role_reads_the_same_things_with_ownership_relative_to_itself() {
             &state,
             caller,
             "list_projects",
-            &arguments(json!({ "console": "console-2" })),
+            &arguments(json!({ "workspace": "workspace-2" })),
         )
         .await
         .unwrap();
-        assert_eq!(other["console"], "console-2", "{caller}");
+        assert_eq!(other["workspace"], "workspace-2", "{caller}");
         assert_eq!(other["projects"][0]["project"], "project-2");
         assert!(other["projects"][0]["sessions"].is_null());
 
-        let consoles = call(&state, caller, "list_consoles", &Map::new())
+        let workspaces = call(&state, caller, "list_workspaces", &Map::new())
             .await
             .unwrap();
-        let yours: Vec<(&str, bool)> = consoles["consoles"]
+        let yours: Vec<(&str, bool)> = workspaces["workspaces"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|console| {
+            .map(|workspace| {
                 (
-                    console["console"].as_str().unwrap(),
-                    console["yours"].as_bool().unwrap(),
+                    workspace["workspace"].as_str().unwrap(),
+                    workspace["yours"].as_bool().unwrap(),
                 )
             })
             .collect();
         assert_eq!(
             yours,
-            [("console-1", true), ("console-2", false)],
+            [("workspace-1", true), ("workspace-2", false)],
             "{caller}"
         );
     }
 }
 
-/// A project name that one project of the caller's console and one of another console both
+/// A project name that one project of the caller's workspace and one of another workspace both
 /// carry is the caller's own, while an id reaches either.
 #[tokio::test]
-async fn a_project_name_in_the_callers_console_wins_for_the_archive() {
-    let (state, dir) = shared_console_state("tool-surface-archive-precedence");
-    for (id, console, archived) in [
-        ("own-twin", "console-1", "archived-own"),
-        ("foreign-twin", "console-2", "archived-foreign"),
+async fn a_project_name_in_the_callers_workspace_wins_for_the_archive() {
+    let (state, dir) = shared_workspace_state("tool-surface-archive-precedence");
+    for (id, workspace, archived) in [
+        ("own-twin", "workspace-1", "archived-own"),
+        ("foreign-twin", "workspace-2", "archived-foreign"),
     ] {
         state
             .store
             .insert_project(&Project {
                 id: id.to_string(),
-                console_id: console.to_string(),
+                workspace_id: workspace.to_string(),
                 name: "twin".to_string(),
                 path: dir.join(id).to_string_lossy().into_owned(),
                 ..state.store.get_project("project-1").unwrap().unwrap()
             })
             .unwrap();
-        let mut session = project_session(archived, console, None);
+        let mut session = project_session(archived, workspace, None);
         session.project_id = Some(id.to_string());
         session.status = SessionStatus::Archived;
         state.store.insert_session(&session).unwrap();
@@ -1246,11 +1255,11 @@ async fn a_project_name_in_the_callers_console_wins_for_the_archive() {
     }
 }
 
-/// A project name two projects of another console share is refused rather than read as
+/// A project name two projects of another workspace share is refused rather than read as
 /// either of them.
 #[tokio::test]
 async fn an_ambiguous_project_name_is_refused_for_the_archive() {
-    let (state, dir) = shared_console_state("tool-surface-ambiguous-archive");
+    let (state, dir) = shared_workspace_state("tool-surface-ambiguous-archive");
     for id in ["twin-1", "twin-2"] {
         state
             .store
@@ -1281,34 +1290,34 @@ async fn an_ambiguous_project_name_is_refused_for_the_archive() {
     .unwrap();
 }
 
-/// `list_projects` with `console` shows another console's projects as the little an agent needs
-/// to target one, while its own console, named or not, is listed whole. A console named
+/// `list_projects` with `workspace` shows another workspace's projects as the little an agent needs
+/// to target one, while its own workspace, named or not, is listed whole. A workspace named
 /// ambiguously or not at all is refused.
 #[tokio::test]
-async fn another_consoles_projects_are_listed_by_id_name_description_and_tags() {
-    let (state, _dir) = shared_console_state("tool-surface-other-console-projects");
+async fn another_workspaces_projects_are_listed_by_id_name_description_and_tags() {
+    let (state, _dir) = shared_workspace_state("tool-surface-other-workspace-projects");
     let mut project = state.store.get_project("project-2").unwrap().unwrap();
     project.description = Some("Billing".to_string());
     project.tags = vec!["rust".to_string()];
     state.store.update_project(&project).unwrap();
     state
         .store
-        .update_console(&Console {
+        .update_workspace(&Workspace {
             name: "Other".to_string(),
-            ..state.store.get_console("console-2").unwrap().unwrap()
+            ..state.store.get_workspace("workspace-2").unwrap().unwrap()
         })
         .unwrap();
 
-    for wanted in ["console-2", "Other"] {
+    for wanted in ["workspace-2", "Other"] {
         let listed = call(
             &state,
             "a",
             "list_projects",
-            &arguments(json!({ "console": wanted })),
+            &arguments(json!({ "workspace": wanted })),
         )
         .await
         .unwrap();
-        assert_eq!(listed["console"], "console-2", "{wanted}");
+        assert_eq!(listed["workspace"], "workspace-2", "{wanted}");
         assert_eq!(
             listed["projects"],
             json!([{
@@ -1320,16 +1329,16 @@ async fn another_consoles_projects_are_listed_by_id_name_description_and_tags() 
             "{wanted}"
         );
     }
-    for wanted in ["console-1", "Console"] {
+    for wanted in ["workspace-1", "Workspace"] {
         let own = call(
             &state,
             "a",
             "list_projects",
-            &arguments(json!({ "console": wanted })),
+            &arguments(json!({ "workspace": wanted })),
         )
         .await
         .unwrap();
-        assert_eq!(own["console"], "console-1", "{wanted}");
+        assert_eq!(own["workspace"], "workspace-1", "{wanted}");
         assert_eq!(own["projects"][0]["project"], "project-1", "{wanted}");
         assert!(own["projects"][0]["sessions"].is_array(), "{wanted}");
     }
@@ -1340,20 +1349,20 @@ async fn another_consoles_projects_are_listed_by_id_name_description_and_tags() 
 
     state
         .store
-        .update_console(&Console {
-            name: "Console".to_string(),
-            ..state.store.get_console("console-2").unwrap().unwrap()
+        .update_workspace(&Workspace {
+            name: "Workspace".to_string(),
+            ..state.store.get_workspace("workspace-2").unwrap().unwrap()
         })
         .unwrap();
     for (wanted, reason) in [
-        ("Console", "names 2 consoles"),
-        ("nowhere", "there is no console `nowhere`"),
+        ("Workspace", "names 2 workspaces"),
+        ("nowhere", "there is no workspace `nowhere`"),
     ] {
         let err = call(
             &state,
             "a",
             "list_projects",
-            &arguments(json!({ "console": wanted })),
+            &arguments(json!({ "workspace": wanted })),
         )
         .await
         .expect_err("refused");
@@ -1364,7 +1373,7 @@ async fn another_consoles_projects_are_listed_by_id_name_description_and_tags() 
 /// The archive of a project is listed whole, owners marked, rather than filtered to the caller.
 #[tokio::test]
 async fn the_archive_lists_every_owners_sessions() {
-    let (state, _dir) = shared_console_state("tool-surface-archive");
+    let (state, _dir) = shared_workspace_state("tool-surface-archive");
     let listed = call(
         &state,
         "a",
@@ -1388,7 +1397,7 @@ async fn the_archive_lists_every_owners_sessions() {
     assert_eq!(owners, [("archived-of-a", "a"), ("archived-of-b", "b")]);
 }
 
-/// Reads reach any session, of any project or console, console sessions included, and say who
+/// Reads reach any session, of any project or workspace, hub sessions included, and say who
 /// owns what, including a project session as owner.
 #[tokio::test]
 async fn a_project_session_reads_any_session() {
@@ -1411,21 +1420,21 @@ async fn a_project_session_reads_any_session() {
     assert_eq!(mine["owner_kind"], "project");
     assert_eq!(mine["yours"], true);
     let theirs = read("of-a").await;
-    assert_eq!(theirs["owner_kind"], "console");
+    assert_eq!(theirs["owner_kind"], "hub");
     assert_eq!(theirs["yours"], false);
     assert!(read("loose").await["owner_kind"].is_null());
-    for (outside, console) in [
-        ("other-project", "console-1"),
-        ("a", "console-1"),
-        ("foreign", "console-2"),
+    for (outside, workspace) in [
+        ("other-project", "workspace-1"),
+        ("a", "workspace-1"),
+        ("foreign", "workspace-2"),
     ] {
         let read = read(outside).await;
-        assert_eq!(read["console"], console, "{outside}");
+        assert_eq!(read["workspace"], workspace, "{outside}");
         assert_eq!(read["yours"], false, "{outside}");
     }
 }
 
-/// Every session sees every other running session, of every console and project, console
+/// Every session sees every other running session, of every workspace and project, hub
 /// sessions included, with their owners, which one owns it and which are its own; archived
 /// sessions are left out.
 #[tokio::test]
@@ -1463,11 +1472,11 @@ async fn every_session_lists_the_running_sessions_everywhere() {
         );
     }
 
-    let from_console = call(&state, "a", "list_sessions", &Map::new())
+    let from_workspace = call(&state, "a", "list_sessions", &Map::new())
         .await
         .unwrap();
-    assert!(from_console["your_owner"].is_null());
-    let of_a = from_console["sessions"]
+    assert!(from_workspace["your_owner"].is_null());
+    let of_a = from_workspace["sessions"]
         .as_array()
         .unwrap()
         .iter()
@@ -1475,7 +1484,7 @@ async fn every_session_lists_the_running_sessions_everywhere() {
         .unwrap();
     assert_eq!(
         (&of_a["owner_kind"], &of_a["yours"]),
-        (&json!("console"), &json!(true))
+        (&json!("hub"), &json!(true))
     );
 }
 
@@ -1515,7 +1524,7 @@ async fn a_session_record_carries_its_identity_launch_choices_and_owned_count() 
             model: Some(Some("opus".to_string())),
             effort: Some(None),
             role: Role::Coordinator,
-            ..project_session("coordinator-two", "console-1", Some("a"))
+            ..project_session("coordinator-two", "workspace-1", Some("a"))
         })
         .unwrap();
     // One live and one archived session under it: both count.
@@ -1523,7 +1532,7 @@ async fn a_session_record_carries_its_identity_launch_choices_and_owned_count() 
         ("under-live", SessionStatus::Idle),
         ("under-archived", SessionStatus::Archived),
     ] {
-        let mut under = project_session(id, "console-1", Some("coordinator-two"));
+        let mut under = project_session(id, "workspace-1", Some("coordinator-two"));
         under.status = status;
         state.store.insert_session(&under).unwrap();
     }
@@ -1568,9 +1577,9 @@ async fn a_session_record_carries_its_identity_launch_choices_and_owned_count() 
 /// `list_archived_sessions` pages with `before`, and `yours` narrows it as it does `list_sessions`.
 #[tokio::test]
 async fn the_archive_is_paged_with_before_and_narrowed_to_yours() {
-    let (state, _dir) = shared_console_state("archive-before");
+    let (state, _dir) = shared_workspace_state("archive-before");
     for (id, ended) in [("old", 10), ("mid", 20), ("new", 30), ("tie", 30)] {
-        let mut archived = project_session(id, "console-1", Some("a"));
+        let mut archived = project_session(id, "workspace-1", Some("a"));
         archived.status = SessionStatus::Archived;
         archived.ended_at = Some(ended);
         state.store.insert_session(&archived).unwrap();
@@ -1627,8 +1636,8 @@ async fn the_archive_is_paged_with_before_and_narrowed_to_yours() {
     assert!(err.to_string().contains("is not a cursor"), "{err}");
 }
 
-/// A console session reads one project with `project`; `refresh` checks the git status first
-/// and says it finished, and is refused for another console, whose entries have no status.
+/// A hub session reads one project with `project`; `refresh` checks the git status first
+/// and says it finished, and is refused for another workspace, whose entries have no status.
 #[tokio::test]
 async fn list_projects_names_one_project_and_refreshes_its_git_status() {
     let fixture = RepoState::new("list-projects-refresh");
@@ -1659,7 +1668,7 @@ async fn list_projects_names_one_project_and_refreshes_its_git_status() {
     assert_eq!(status["repository"], true);
     assert!(status["checked_seconds_ago"].is_u64(), "{status}");
 
-    // A project of another console is not among this one's.
+    // A project of another workspace is not among this one's.
     let err = call(
         state,
         "a",
@@ -1667,14 +1676,14 @@ async fn list_projects_names_one_project_and_refreshes_its_git_status() {
         &arguments(json!({ "project": "project-2" })),
     )
     .await
-    .expect_err("another console's project");
+    .expect_err("another workspace's project");
     assert!(err.to_string().contains("has no project"), "{err}");
-    // Named beside its own console it is found, without the settings.
+    // Named beside its own workspace it is found, without the settings.
     let other = call(
         state,
         "a",
         "list_projects",
-        &arguments(json!({ "console": "console-2", "project": "project-2" })),
+        &arguments(json!({ "workspace": "workspace-2", "project": "project-2" })),
     )
     .await
     .unwrap();
@@ -1683,7 +1692,7 @@ async fn list_projects_names_one_project_and_refreshes_its_git_status() {
         state,
         "a",
         "list_projects",
-        &arguments(json!({ "console": "console-2", "refresh": true })),
+        &arguments(json!({ "workspace": "workspace-2", "refresh": true })),
     )
     .await
     .expect_err("no status to refresh");

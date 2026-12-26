@@ -200,7 +200,7 @@ mod tests {
         );
         let snapshot = serde_json::to_value(Event::Snapshot {
             hosts: vec![],
-            consoles: vec![],
+            workspaces: vec![],
             projects: vec![],
             sessions: vec![],
             trusted_directories: vec![],

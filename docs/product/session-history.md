@@ -14,7 +14,7 @@ following a session's conversation as it happens reads the same record through t
 ## When the history is shown
 
 - **Selecting an archived session shows its history in place of its conversation view**, wherever it is selected from, and so
-  does showing one by Back or Forward or a console switch. The session stays archived. A session shown while it is
+  does showing one by Back or Forward or a workspace switch. The session stays archived. A session shown while it is
   archived — by the user, its owner or another client — has its conversation view replaced by the history at once.
 - **The conversation view underneath is out of reach**: nothing typed or pasted goes anywhere, there is no editing menu, and
   typing does not reopen the session. Its saved terminal screen is not shown.
@@ -122,7 +122,7 @@ the window knows, such as an owner that was deleted; it goes as soon as the owne
 
 - **Pressing the link shows the owner as selecting it does** (see "Selecting a session" in
   `docs/product/sidebar.md`): an archived owner is shown with its own history, an interrupted one is resumed, and the
-  sidebar follows the owner to its console.
+  sidebar follows the owner to its workspace.
 - **A long owner name fades where it is cut off** rather than ending in an ellipsis (see "Names too long for their
   space" in `docs/product/labels-and-tooltips.md`); the dates keep their place at the header's trailing side.
 - Keyboard focus on the link is described in "Keyboard focus" below.
@@ -171,7 +171,7 @@ scrolling region and the history view show a visible ring when focused from the 
 
 The owner link is a `Tab` stop in the history, with a visible ring when focused from the keyboard. Pressing it while it
 holds keyboard focus hands focus to the conversation view once the owner is shown: into a panel covering the conversation view when
-showing the owner brings one up, such as a console session owner's report panel floating over the conversation view at 768 px and
+showing the owner brings one up, such as a hub session owner's report panel floating over the conversation view at 768 px and
 below (see "At 768 px and below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`), and
 otherwise into the owner's terminal, or, for an archived owner, its history as described above. When the link goes away
 while holding focus, because its owner did, focus is handed to the conversation view the same way, so it lands in this session's

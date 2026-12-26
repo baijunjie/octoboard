@@ -479,6 +479,7 @@ struct PickerIndicator: View {
 /// The trigger reads the selected option from the same content, including tags supplied inside a ForEach.
 struct LabeledPicker<Value: Hashable, Label: View, Content: View>: View {
   @Binding var selection: Value
+  let wrapsSelection: Bool
   let lucide: LucideIcon?
   let help: FieldHelp?
   let content: Content
@@ -490,11 +491,12 @@ struct LabeledPicker<Value: Hashable, Label: View, Content: View>: View {
   @ScaledMetric private var leastNameWidth: CGFloat = 56
 
   init(
-    selection: Binding<Value>, lucide: LucideIcon? = nil, help: FieldHelp? = nil,
+    selection: Binding<Value>, wrapsSelection: Bool = false, lucide: LucideIcon? = nil, help: FieldHelp? = nil,
     @ViewBuilder content: () -> Content,
     @ViewBuilder label: () -> Label
   ) {
     _selection = selection
+    self.wrapsSelection = wrapsSelection
     self.lucide = lucide
     self.help = help
     self.content = content()
@@ -607,13 +609,15 @@ struct LabeledPicker<Value: Hashable, Label: View, Content: View>: View {
   private var titleAndValue: some View {
     Group(subviews: content) { rows in
       let chosen = rows.first { $0.containerValues.hasTag(selection) }
-      FittingLabeledContent(leastContentWidth: leastNameWidth + (chosen?.containerValues.pickerMarkWidth ?? 0)) { _ in
+      // A selection that explains inheritance needs its full wording, including the source of the default.
+      let minimum = wrapsSelection ? nil : leastNameWidth + (chosen?.containerValues.pickerMarkWidth ?? 0)
+      FittingLabeledContent(leastContentWidth: minimum) { _ in
         Group {
           if let chosen { chosen } else { Text(verbatim: l.shared("report.selectPlaceholder")) }
         }
         // The menu label's tint would colour a hierarchical style.
         .foregroundStyle(Color.secondary)
-        .lineLimit(1)
+        .lineLimit(wrapsSelection ? nil : 1)
         .truncationMode(.middle)
       } label: {
         HStack(spacing: 0) {

@@ -1,7 +1,7 @@
-//! Plain shell terminals the daemon runs for a project, or for a console (in the home directory),
+//! Plain shell terminals the daemon runs for a project, or for a workspace (in the home directory),
 //! beside its agent sessions: each is the user's login shell on a PTY of its own
 //! (`crate::terminal::pty`), held in memory with its record until a client closes it, its project
-//! or console is removed or the daemon exits. A shell that exits on its own leaves its record
+//! or workspace is removed or the daemon exits. A shell that exits on its own leaves its record
 //! behind, exited, with its last screen still painted for a client that attaches.
 //!
 //! A shell terminal runs in a holder, so it outlives the daemon: the daemon that starts next puts
@@ -107,12 +107,13 @@ const CONTAINMENT_INSTANCE: &str = "shell-terminal";
 #[derive(Serialize, Deserialize)]
 pub struct ShellMeta {
     pub id: String,
-    /// Empty on a console's terminal, which an older build in the range reads as a project that
+    /// Empty on a workspace's terminal, which an older build in the range reads as a project that
     /// is not on record and ends: the field stays required for those readers.
     pub project_id: String,
-    /// The console of a console's terminal, which has an empty `project_id`.
-    #[serde(default)]
-    pub console_id: Option<String>,
+    /// The workspace of a workspace's terminal, which has an empty `project_id`.
+    /// Holders started before generation 9 still send the previous field on adoption.
+    #[serde(default, alias = "console_id")]
+    pub workspace_id: Option<String>,
     #[serde(default)]
     pub worktree: Option<String>,
     pub cwd: String,
@@ -127,11 +128,11 @@ impl ShellMeta {
     /// The `kind` of a shell terminal's meta.
     pub const KIND: &'static str = "shell_terminal";
 
-    /// What the terminal belongs to: a console when `project_id` is empty beside a `console_id`,
+    /// What the terminal belongs to: a workspace when `project_id` is empty beside a `workspace_id`,
     /// else the project.
     pub(crate) fn owner(&self) -> Owner {
-        match &self.console_id {
-            Some(console) if self.project_id.is_empty() => Owner::Console(console.clone()),
+        match &self.workspace_id {
+            Some(workspace) if self.project_id.is_empty() => Owner::Workspace(workspace.clone()),
             _ => Owner::Project(self.project_id.clone()),
         }
     }
@@ -266,15 +267,15 @@ pub enum Target {
         worktree: Option<String>,
         path: String,
     },
-    /// A console: the home directory.
-    Console(String),
+    /// A workspace: the home directory.
+    Workspace(String),
 }
 
 impl Target {
     fn owner(&self) -> Owner {
         match self {
             Self::Project { project, .. } => Owner::Project(project.clone()),
-            Self::Console(console) => Owner::Console(console.clone()),
+            Self::Workspace(workspace) => Owner::Workspace(workspace.clone()),
         }
     }
 
@@ -282,15 +283,15 @@ impl Target {
     fn worktree(&self) -> Option<String> {
         match self {
             Self::Project { worktree, .. } => worktree.clone(),
-            Self::Console(_) => None,
+            Self::Workspace(_) => None,
         }
     }
 
-    /// What `create_shell_terminal` asks for: exactly one of `project` and `console`, and for a
-    /// console neither a `worktree` nor a non-empty `path`.
+    /// What `create_shell_terminal` asks for: exactly one of `project` and `workspace`, and for a
+    /// workspace neither a `worktree` nor a non-empty `path`.
     pub fn from_request(
         project: Option<String>,
-        console: Option<String>,
+        workspace: Option<String>,
         worktree: Option<String>,
         path: String,
     ) -> Result<Self> {
@@ -301,11 +302,11 @@ impl Target {
                 &[("first", first), ("second", second)],
             )
         };
-        match (project, console) {
-            (Some(_), Some(_)) => Err(conflict("project", "console")),
+        match (project, workspace) {
+            (Some(_), Some(_)) => Err(conflict("project", "workspace")),
             (None, None) => Err(CodedError::raised(
                 error_code::FIELD_REQUIRED,
-                "one of `project` and `console` is required",
+                "one of `project` and `workspace` is required",
                 &[("field", "project")],
             )),
             (Some(project), None) => Ok(Self::Project {
@@ -313,9 +314,9 @@ impl Target {
                 worktree,
                 path,
             }),
-            (None, Some(_)) if worktree.is_some() => Err(conflict("console", "worktree")),
-            (None, Some(_)) if !path.is_empty() => Err(conflict("console", "path")),
-            (None, Some(console)) => Ok(Self::Console(console)),
+            (None, Some(_)) if worktree.is_some() => Err(conflict("workspace", "worktree")),
+            (None, Some(_)) if !path.is_empty() => Err(conflict("workspace", "path")),
+            (None, Some(workspace)) => Ok(Self::Workspace(workspace)),
         }
     }
 }
@@ -325,37 +326,37 @@ impl Target {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Owner {
     Project(String),
-    Console(String),
+    Workspace(String),
 }
 
 impl Owner {
-    /// The `project_id` and `console_id` of a record: exactly one is set.
+    /// The `project_id` and `workspace_id` of a record: exactly one is set.
     fn record_ids(&self) -> (Option<String>, Option<String>) {
         match self {
             Self::Project(project) => (Some(project.clone()), None),
-            Self::Console(console) => (None, Some(console.clone())),
+            Self::Workspace(workspace) => (None, Some(workspace.clone())),
         }
     }
 
-    /// The `project_id` and `console_id` of a meta, whose `project_id` is empty for a console.
+    /// The `project_id` and `workspace_id` of a meta, whose `project_id` is empty for a workspace.
     fn meta_ids(&self) -> (String, Option<String>) {
-        let (project, console) = self.record_ids();
-        (project.unwrap_or_default(), console)
+        let (project, workspace) = self.record_ids();
+        (project.unwrap_or_default(), workspace)
     }
 
-    /// Whether the store has the project or console. A store error is the caller's to read.
+    /// Whether the store has the project or workspace. A store error is the caller's to read.
     pub(crate) fn on_record(&self, state: &AppState) -> Result<bool> {
         Ok(match self {
             Self::Project(project) => state.store.get_project(project)?.is_some(),
-            Self::Console(console) => state.store.get_console(console)?.is_some(),
+            Self::Workspace(workspace) => state.store.get_workspace(workspace)?.is_some(),
         })
     }
 
-    /// The refusal of a start whose project or console is not there.
+    /// The refusal of a start whose project or workspace is not there.
     fn unknown(&self) -> anyhow::Error {
         match self {
             Self::Project(project) => CodedError::unknown_project(project),
-            Self::Console(console) => CodedError::unknown_console(console),
+            Self::Workspace(workspace) => CodedError::unknown_workspace(workspace),
         }
     }
 
@@ -363,7 +364,7 @@ impl Owner {
     pub(crate) fn absent_reason(&self) -> &'static str {
         match self {
             Self::Project(_) => "its project is not on record",
-            Self::Console(_) => "its console is not on record",
+            Self::Workspace(_) => "its workspace is not on record",
         }
     }
 
@@ -371,12 +372,12 @@ impl Owner {
     pub(crate) fn unreadable_reason(&self) -> &'static str {
         match self {
             Self::Project(_) => "its project could not be read",
-            Self::Console(_) => "its console could not be read",
+            Self::Workspace(_) => "its workspace could not be read",
         }
     }
 }
 
-/// The home directory a console's terminal starts in, resolved; refused with
+/// The home directory a workspace's terminal starts in, resolved; refused with
 /// `directory_unreachable` when it cannot be found or read. **Blocks.**
 fn home_directory() -> Result<std::path::PathBuf> {
     let unreachable = |home: &Path| {
@@ -413,8 +414,8 @@ pub async fn create(
                 &path,
                 &|| state.host_tools.isolated_git(),
             ),
-            Target::Console(console) => {
-                state.store.require_console(&console)?;
+            Target::Workspace(workspace) => {
+                state.store.require_workspace(&workspace)?;
                 home_directory()
             }
         })
@@ -445,7 +446,7 @@ pub async fn create(
                 ShellMeta {
                     id: id.clone(),
                     project_id: meta_ids.0,
-                    console_id: meta_ids.1,
+                    workspace_id: meta_ids.1,
                     worktree,
                     cwd: cwd.to_string_lossy().into_owned(),
                     created_at,
@@ -461,11 +462,11 @@ pub async fn create(
         .await??
     };
 
-    let (project_id, console_id) = owner.record_ids();
+    let (project_id, workspace_id) = owner.record_ids();
     let record = ShellTerminal {
         id: id.clone(),
         project_id,
-        console_id,
+        workspace_id,
         worktree,
         cwd: cwd.to_string_lossy().into_owned(),
         title: String::new(),
@@ -478,7 +479,7 @@ pub async fn create(
     };
     register(state, &process, record);
 
-    // The project or console may have been removed while the shell started, after its removal
+    // The project or workspace may have been removed while the shell started, after its removal
     // ended its terminals; this one would then outlive it. A store error says nothing either way,
     // so the terminal is kept on one.
     if let Ok(false) = owner.on_record(state) {
@@ -575,7 +576,7 @@ fn launch(
 /// screen, and over a saved one marked inexact.
 /// A name the user gave it is read back from the store before it is registered, so no title the
 /// shell sets, in the tail or after, takes its place. Called by the daemon at start, or once a
-/// holder it could not link to then is, once the terminal's project (or console) is known to be on
+/// holder it could not link to then is, once the terminal's project (or workspace) is known to be on
 /// record.
 pub fn restore(
     state: &Arc<AppState>,
@@ -626,11 +627,11 @@ pub fn restore(
         seed,
         DisplaySeed::new(state.display_fallback.clone(), None),
     );
-    let (project_id, console_id) = meta.owner().record_ids();
+    let (project_id, workspace_id) = meta.owner().record_ids();
     let record = ShellTerminal {
         id: meta.id.clone(),
         project_id,
-        console_id,
+        workspace_id,
         worktree: meta.worktree.clone(),
         cwd: meta.cwd.clone(),
         renamed: user_title.is_some(),
@@ -837,11 +838,11 @@ pub async fn close_project(state: &AppState, project: &str) {
     .await;
 }
 
-/// Ends the terminals of `console`, which is being removed, and of each of its `projects`, all at
+/// Ends the terminals of `workspace`, which is being removed, and of each of its `projects`, all at
 /// once. Returns once their shells are gone.
-pub async fn close_console(state: &AppState, console: &str, projects: &[&str]) {
+pub async fn close_workspace(state: &AppState, workspace: &str, projects: &[&str]) {
     close_matching(state, |record| {
-        record.console_id.as_deref() == Some(console)
+        record.workspace_id.as_deref() == Some(workspace)
             || record
                 .project_id
                 .as_deref()

@@ -48,8 +48,8 @@ in [`docs/structure/daemon.md`](../structure/daemon.md).
 - **A status change that must not undo another is a conditional write**: a status the agent reports never moves a
   session out of `interrupted` or `archived`, and the process ending never out of `archived`.
 - **Per-entity state derived from the outside world and not persisted is its own map on `AppState`
-  (`src/state/mod.rs`), never a `Console`, `Project` or `Session` column, and its entry is dropped wherever the record
-  is removed** (the client reducer drops it on `*_deleted`, cascading from a console to its projects); how it reaches
+  (`src/state/mod.rs`), never a `Workspace`, `Project` or `Session` column, and its entry is dropped wherever the record
+  is removed** (the client reducer drops it on `*_deleted`, cascading from a workspace to its projects); how it reaches
   clients is `docs/standards/protocol-and-contracts.md`, "The envelope and field conventions".
 
 ## Store

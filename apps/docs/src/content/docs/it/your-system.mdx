@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/it/windows-uninstaller.mdx";
 ## La regola
 
 - <strong>Ciò che {productName} dà a un agente gli arriva a ogni avvio, e solo lì.</strong> I suoi hook di stato, il suo server MCP e il ruolo che descrive a una sessione vengono passati all’avvio dell’agente, oppure conservati nella cartella propria di {productName}. Per questo non viene modificato nessun file tuo né di un agente: un agente che esegui da solo parte quindi senza niente di tutto ciò.
-- <strong>{productName} non aggiunge nessun hook proprio alle tue impostazioni e non decide nulla al posto tuo sulla cartella di un progetto.</strong> Se la cartella di un progetto è attendibile lo dici tu, e lo registra l’agente. L’unica cartella per cui {productName} risponde è quella propria di una console, che è di {productName} (vedi sotto).
+- <strong>{productName} non aggiunge nessun hook proprio alle tue impostazioni e non decide nulla al posto tuo sulla cartella di un progetto.</strong> Se la cartella di un progetto è attendibile lo dici tu, e lo registra l’agente. L’unica cartella per cui {productName} risponde è quella propria di un’area di lavoro, che è di {productName} (vedi sotto).
 - <strong>Ciò che un agente scrive per sé è dell’agente.</strong> I suoi registri delle conversazioni, le cache e i log, le credenziali di un accesso e l’attendibilità che registra quando si risponde alla sua domanda vengono scritti come quando usi l’agente senza {productName}. Lo stesso vale per la configurazione iniziale che il programma dell’agente esegue la prima volta che gira in una cartella di configurazione; una lettura fatta da {productName} in background può farla avvenire prima del tuo primo avvio (vedi sotto).
 - <strong>Il lavoro dentro i tuoi progetti non è l’argomento di questa pagina.</strong> Modificare i file di un progetto, le operazioni Git, i branch e i worktree sono il lavoro di sviluppo per cui aggiungi un progetto.
 
@@ -51,11 +51,13 @@ Le conversazioni, le impostazioni e le autorizzazioni salvate dagli agenti nei p
 - <strong>Impostazioni e plugin che modifichi dentro una sessione di Grok Build.</strong> Se il tuo <code dir="ltr">config.toml</code> è un collegamento a un file, un tema, l’attivazione di un plugin o un modello predefinito che modifichi in una sessione viene scritto in quel file al termine della sessione, come lo avrebbe salvato Grok. Un plugin che installi in una sessione viene registrato nel registro dei plugin della tua cartella di Grok, se ne ha uno.
 - <strong>L’attendibilità che Grok Build dà alla cartella di un progetto.</strong> Dopo che hai accettato di considerare attendibile la cartella di un progetto (<strong>Considera attendibile e continua</strong>, oppure la tua risposta nel terminale), l’unica voce scritta da Grok viene riportata, senza modifiche, nell’elenco di attendibilità della tua cartella di Grok.
 
-#### Attendibilità delle cartelle delle console
+<span id="attendibilità-delle-cartelle-delle-console"></span>
 
-Le sessioni console usano una cartella di lavoro di {productName}. L’app risponde automaticamente alla richiesta di attendibilità per questa cartella. Sei tu a decidere se considerare attendibili le cartelle dei progetti che aggiungi.
+#### Attendibilità delle cartelle delle aree di lavoro
 
-| Agente | Che cosa rimane dopo la sessione console? |
+Le sessioni centrali usano una cartella di lavoro di {productName}. L’app risponde automaticamente alla richiesta di attendibilità per questa cartella. Sei tu a decidere se considerare attendibili le cartelle dei progetti che aggiungi.
+
+| Agente | Che cosa rimane dopo la sessione centrale? |
 | --- | --- |
 | Claude Code | La voce della cartella rimane nell’elenco delle cartelle attendibili. |
 | Codex | Di solito non rimane alcuna voce. Se la cartella è in un repository Git, l’attendibilità copre tutto il repository. Se l’intera home è in Git, viene inclusa per intero. |
@@ -66,9 +68,9 @@ Le sessioni console usano una cartella di lavoro di {productName}. L’app rispo
 <details>
 <summary>Dove posso vedere o rimuovere le voci esistenti?</summary>
 
-Le voci restano dopo aver eliminato la console o disinstallato {productName}. Cerca quelle da rimuovere nel file di configurazione dell’account.
+Le voci restano dopo aver eliminato l’area di lavoro o disinstallato {productName}. Cerca quelle da rimuovere nel file di configurazione dell’account.
 
-- In Claude Code, cerca la voce della cartella console sotto <code dir="ltr">projects</code> in <code dir="ltr">.claude.json</code>.
+- In Claude Code, cerca la voce della cartella dell’area di lavoro sotto <code dir="ltr">projects</code> in <code dir="ltr">.claude.json</code>.
 - In Codex, cerca <code dir="ltr">[projects."&lt;repository root&gt;"]</code> in <code dir="ltr">config.toml</code>. Il percorso è la radice del repository.
 - Le versioni precedenti potrebbero aver lasciato una voce <code dir="ltr">[folders."&lt;path&gt;"]</code> per la cartella in <code dir="ltr">trusted_folders.toml</code> di Grok Build.
 
@@ -114,7 +116,7 @@ La cartella in cui è stato installato il programma resta, e così ogni riga che
 
 ### Che cosa resta
 
-Le cartelle proprie di {productName} vengono lasciate, così un’installazione successiva ritrova le tue console, le sessioni e le impostazioni. Per rimuovere anche quelle, eliminale: perdi tutte le console, i registri delle sessioni e le impostazioni.
+Le cartelle proprie di {productName} vengono lasciate, così un’installazione successiva ritrova le tue aree di lavoro, le sessioni e le impostazioni. Per rimuovere anche quelle, eliminale: perdi tutte le aree di lavoro, i registri delle sessioni e le impostazioni.
 
 - <strong>La sua cartella dei dati</strong>, sul computer o sul server in cui venivano eseguite le sessioni: <code dir="ltr">{system.dataDir}</code> (<code dir="ltr">{system.dataDirWindows}</code> su Windows). Su macOS e Linux, <code dir="ltr">{system.removeDataDir}</code> la rimuove.
 - <strong>La cartella propria dell’app desktop:</strong> <code dir="ltr">{system.appDataMac}</code> su macOS; <code dir="ltr">{system.appDataWindows}</code> e <code dir="ltr">{system.appLocalDataWindows}</code> su Windows.

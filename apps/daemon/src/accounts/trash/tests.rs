@@ -8,13 +8,13 @@ use crate::protocol::{
     AgentAvailability, Availability, Event, Params, RequestBody, Session, SessionStatus,
 };
 use crate::test_support::{
-    console_with_project_and_accounts, project_session, running, ScratchDir, PATIENCE,
+    project_session, running, workspace_with_project_and_accounts, ScratchDir, PATIENCE,
 };
 
 /// A daemon with the accounts `claude-a`, `codex-a` and `grok-a` at `<dir>/<id>`, each agent's
 /// default directory at `<dir>/default-<agent>`, and the project at `<dir>/no-such-project`.
 fn fixture(label: &str) -> (Arc<AppState>, ScratchDir) {
-    let (state, dir) = console_with_project_and_accounts(label);
+    let (state, dir) = workspace_with_project_and_accounts(label);
     state.set_agent_availability(
         AgentId::ALL
             .into_iter()

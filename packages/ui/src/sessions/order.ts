@@ -1,5 +1,5 @@
-import { type Console, type Project, type Session } from "../protocol";
-import { isSessionKind, listedAmongConsoleSessions } from "./sessionKind";
+import { type Workspace, type Project, type Session } from "../protocol";
+import { isSessionKind, listedAmongHubSessions } from "./sessionKind";
 import { holdsPendingLink, isKnownSessionStatus, isLive, hasBackgroundTasks, sessionShownStatusKind, sessionStatusKind, showsSwitching, type ShownStatusKind } from "./sessionStatus";
 
 /** How soon a session wants a person: the ones that need someone to act or look come first (a raised
@@ -47,7 +47,7 @@ export type ActiveProjectSort = (typeof ACTIVE_PROJECT_SORTS)[number];
 export const INACTIVE_PROJECT_SORTS = ["name", "used"] as const;
 export type InactiveProjectSort = (typeof INACTIVE_PROJECT_SORTS)[number];
 
-/** The order the user chose for sessions and projects, shared by every console and every view. Projects
+/** The order the user chose for sessions and projects, shared by every workspace and every view. Projects
  * split into two segments: those with an unarchived session first, then the rest; pinned projects come
  * first within each, then the segment's own choice. */
 export interface SessionOrder {
@@ -238,7 +238,7 @@ export interface NestedSession {
 
 /** `ordered` nested, keeping the order it already has: every session that is not bound to another
  * of them stays where it is, with the sessions bound to it after it. A session whose owner is not
- * in the list (a bound coordinator's console session, or an owner the list filtered out) is one of the
+ * in the list (a bound coordinator's hub session, or an owner the list filtered out) is one of the
  * list's own, not nested. Orchestration is two levels deep, so nothing is nested under a nested
  * session; one that somehow is — a third level, or a binding leading back on itself — ends the
  * list on its own rather than being dropped from it, since a list that quietly loses a session
@@ -269,25 +269,25 @@ export function archivedSessionRows(sessions: Session[]): NestedSession[] {
   return nest(archivedSessions(sessions));
 }
 
-/** A console's live console sessions (not archived, and not one still starting), newest first.
+/** A workspace's live hub sessions (not archived, and not one still starting), newest first.
  * Several may exist at once; this is the new-session dialog's list of owners to choose from, not
  * the sidebar's order (see "Order of projects and sessions" in
  * `docs/product/order-of-projects-and-sessions.md` for that one, `compareSessions` via `liveSessions`). */
-export function liveConsoleSessions(sessions: Session[], consoleId: string): Session[] {
+export function liveHubSessions(sessions: Session[], workspaceId: string): Session[] {
   return sessions
-    .filter((s) => s.console_id === consoleId && s.kind === "console" && s.status !== "archived" && s.status !== "starting")
+    .filter((s) => s.workspace_id === workspaceId && s.kind === "hub" && s.status !== "archived" && s.status !== "starting")
     .sort((a, b) => b.started_at - a.started_at);
 }
 
 /** What an independent project session can be bound to, grouped by the owner's kind. */
 export interface BindOwners {
-  console: Session[];
+  workspace: Session[];
   project: Session[];
 }
 
 /** What `session` can be bound to, by the rules the daemon keeps (`owner_refusal` in
- * `apps/daemon/src/coordinator/bindings.rs`), or `undefined` when it cannot be bound at all: a console session, or a
- * bound or archived one. The owners are the running console sessions of its console, and the running coordinators of
+ * `apps/daemon/src/coordinator/bindings.rs`), or `undefined` when it cannot be bound at all: a hub session, or a
+ * bound or archived one. The owners are the running hub sessions of its workspace, and the running coordinators of
  * its project other than itself, which only a session with no sessions of its own (archived ones included) may have;
  * each newest first. Running is having a process, not still starting: an interrupted or archived session cannot own
  * one. */
@@ -296,18 +296,18 @@ export function bindableOwners(sessions: Iterable<Session>, session: Session): B
   const all = Array.from(sessions);
   const running = all.filter((s) => isLive(s.status) && s.status !== "starting").sort((a, b) => b.started_at - a.started_at);
   return {
-    console: running.filter((s) => s.kind === "console" && s.console_id === session.console_id),
+    workspace: running.filter((s) => s.kind === "hub" && s.workspace_id === session.workspace_id),
     project: hasBoundSessions(all, session.id) ? [] : running.filter((s) => s.kind === "project" && s.id !== session.id && s.project_id === session.project_id && s.role !== "worker"),
   };
 }
 
 /** Whether a queued message of `from` may be transferred to `to` by level, by the rule the daemon keeps
  * (`in_transfer_scope` in `apps/daemon/src/coordinator/composer.rs`; `apps/daemon/testdata/transfer_scope_cases.json`
- * is run by both and by the iOS app's `QueueTransfer`): a known kind, the same kind and console, and for a project session the same non-null project. The
+ * is run by both and by the iOS app's `QueueTransfer`): a known kind, the same kind and workspace, and for a project session the same non-null project. The
  * session being its own target and a target's status are outside it. */
-export function transferableBetween(from: Pick<Session, "kind" | "console_id" | "project_id">, to: Pick<Session, "kind" | "console_id" | "project_id">): boolean {
-  return isSessionKind(from.kind) && from.kind === to.kind && from.console_id === to.console_id
-    && (from.kind === "console" || (!!from.project_id && from.project_id === to.project_id));
+export function transferableBetween(from: Pick<Session, "kind" | "workspace_id" | "project_id">, to: Pick<Session, "kind" | "workspace_id" | "project_id">): boolean {
+  return isSessionKind(from.kind) && from.kind === to.kind && from.workspace_id === to.workspace_id
+    && (from.kind === "hub" || (!!from.project_id && from.project_id === to.project_id));
 }
 
 /** The sessions a queued message of `session` can be transferred to: those `transferableBetween` allows other than
@@ -318,7 +318,7 @@ export function transferTargets(sessions: Iterable<Session>, session: Session): 
     .sort((a, b) => b.started_at - a.started_at);
 }
 
-/** The sessions bound to the session `ownerId` (a console session, or a project session that started
+/** The sessions bound to the session `ownerId` (a hub session, or a project session that started
  * some), in any status: pinned first, then most pressing (`compareSessions`, by status). */
 export function boundSessions(sessions: Session[], ownerId: string, ranking: SessionRanking): Session[] {
   return sessions.filter((s) => s.bound_to === ownerId).sort((a, b) => compareSessions(a, b, ranking));
@@ -348,10 +348,10 @@ export function hasBoundSessions(sessions: Iterable<Session>, ownerId: string): 
 }
 
 /** The archived sessions bound to `ownerId`, and those bound to an archived one of them (a bound
- * coordinator's own sessions, two levels under a console session) — exactly what deleting an archived
+ * coordinator's own sessions, two levels under a hub session) — exactly what deleting an archived
  * owner takes with it. These are a third filter over the same session records the archive view
- * already serves for a project (`project_id`) and for a console's console sessions (`kind`);
- * `ArchiveScope`'s `consoleSession` selects it. */
+ * already serves for a project (`project_id`) and for a workspace's hub sessions (`kind`);
+ * `ArchiveScope`'s `hubSession` selects it. */
 export function boundArchivedSessions(sessions: Session[], ownerId: string): Session[] {
   const direct = archivedSessions(sessions.filter((s) => s.bound_to === ownerId));
   const ids = new Set(direct.map((s) => s.id));
@@ -402,42 +402,42 @@ export function boundSessionsArchivedWith(sessions: Session[], ownerId: string, 
   return [...direct, ...nested.sort((a, b) => compareSessions(a, b, ranking))].filter((s) => s.status !== "archived");
 }
 
-/** The console session above `session`, which it reports to directly or through the bound coordinator
- * that owns it. `lookup` resolves an owner's id as far as the caller knows the console's sessions;
+/** The hub session above `session`, which it reports to directly or through the bound coordinator
+ * that owns it. `lookup` resolves an owner's id as far as the caller knows the workspace's sessions;
  * `undefined` from it, as from this function, means none was found — an unbound session, one under
  * an unbound project session, or one whose owner the caller does not hold. The walk up carries a
  * seen set rather than trusting that orchestration is two levels deep, so a binding that somehow
  * leads back on itself ends the walk instead of hanging the render. */
-export function consoleSessionAbove(session: Session, lookup: (id: string) => Session | undefined): Session | undefined {
+export function hubSessionAbove(session: Session, lookup: (id: string) => Session | undefined): Session | undefined {
   const seen = new Set<string>();
   let at: Session | undefined = session;
   while (at?.bound_to && !seen.has(at.id)) {
     seen.add(at.id);
     const owner = lookup(at.bound_to);
-    if (owner?.kind === "console") return owner;
+    if (owner?.kind === "hub") return owner;
     at = owner;
   }
   return undefined;
 }
 
-/** The sessions of a project that no console session is above: unbound ones, and the sessions bound
- * to one of those, which are listed under their owner rather than hidden behind a console session's
- * focus mode. A bound coordinator (bound to a console session of `owners`) and the sessions bound to it
- * are left out together: a team goes where its owner goes, which is its console session's focus
+/** The sessions of a project that no hub session is above: unbound ones, and the sessions bound
+ * to one of those, which are listed under their owner rather than hidden behind a hub session's
+ * focus mode. A bound coordinator (bound to a hub session of `owners`) and the sessions bound to it
+ * are left out together: a team goes where its owner goes, which is its hub session's focus
  * mode. A project's focus mode lists only these among its live sessions; its archive is not
  * filtered this way. */
-export function notUnderConsoleSession(sessions: Session[], owners: Map<string, Session>): Session[] {
+export function notUnderHubSession(sessions: Session[], owners: Map<string, Session>): Session[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
-  return sessions.filter((s) => consoleSessionAbove(s, (id) => byId.get(id) ?? owners.get(id)) === undefined);
+  return sessions.filter((s) => hubSessionAbove(s, (id) => byId.get(id) ?? owners.get(id)) === undefined);
 }
 
 /** The sessions a project's focus mode leaves out of its list: those of `sessions` (the project's)
- * that are not archived and have a console session above them — bound to it, or bound to a coordinator
+ * that are not archived and have a hub session above them — bound to it, or bound to a coordinator
  * session that is, since a team is listed with its owner and so is counted with it — grouped by
- * that console session. `owners` holds the console's console sessions by id; each owner comes out
- * once, with its count, in the sidebar's order, and a session whose console session is not in it,
+ * that hub session. `owners` holds the workspace's hub sessions by id; each owner comes out
+ * once, with its count, in the sidebar's order, and a session whose hub session is not in it,
  * or is archived, cannot be named and is not counted. An archived owner with a live bound session
- * should not exist (archiving a console session archives its bound sessions, and reopening
+ * should not exist (archiving a hub session archives its bound sessions, and reopening
  * a bound one reopens its owner first), so this only keeps a link that could not be followed from
  * being offered. `undefined` when there are none, which is when the focus view shows nothing for
  * them. */
@@ -452,7 +452,7 @@ export function boundElsewhere(
   let count = 0;
   for (const session of sessions) {
     if (session.status === "archived") continue;
-    const owner = consoleSessionAbove(session, (id) => byId.get(id) ?? owners.get(id));
+    const owner = hubSessionAbove(session, (id) => byId.get(id) ?? owners.get(id));
     if (!owner || owner.status === "archived") continue;
     count++;
     const entry = counts.get(owner.id);
@@ -463,29 +463,29 @@ export function boundElsewhere(
   return { count, owners: [...counts.values()].sort((a, b) => compareSessions(a.owner, b.owner, ranking, sort)) };
 }
 
-/** The sessions a console session's focus mode lists, in whatever project and status: those bound
- * to `consoleSessionId`, and those bound to them. */
-function focusListed(sessions: Session[], consoleSessionId: string): Session[] {
-  const bound = new Set(sessions.filter((s) => s.bound_to === consoleSessionId).map((s) => s.id));
+/** The sessions a hub session's focus mode lists, in whatever project and status: those bound
+ * to `hubSessionId`, and those bound to them. */
+function focusListed(sessions: Session[], hubSessionId: string): Session[] {
+  const bound = new Set(sessions.filter((s) => s.bound_to === hubSessionId).map((s) => s.id));
   return sessions.filter((s) => bound.has(s.id) || (!!s.bound_to && bound.has(s.bound_to)));
 }
 
 const liveInProject = (listed: Session[], project: Project) =>
   listed.filter((s) => s.project_id === project.id && s.status !== "archived");
 
-/** What a console session's focus mode lists: the console's projects that have a live session bound
- * to `consoleSessionId`, in the order of `sortProjects`, each with only those sessions — a coordinator
- * session among them carrying the sessions bound to it, nested under it, since the console session
+/** What a hub session's focus mode lists: the workspace's projects that have a live session bound
+ * to `hubSessionId`, in the order of `sortProjects`, each with only those sessions — a coordinator
+ * session among them carrying the sessions bound to it, nested under it, since the hub session
  * sees the team but deals with the bound coordinator alone. A team is in the bound coordinator's own project,
  * so it falls under the same project heading. */
 export function focusGroups(
   projects: Project[],
   sessions: Session[],
-  consoleSessionId: string,
+  hubSessionId: string,
   ranking: SessionRanking,
   order: SessionOrder = DEFAULT_SESSION_ORDER,
 ): { project: Project; sessions: NestedSession[] }[] {
-  const listed = focusListed(sessions, consoleSessionId);
+  const listed = focusListed(sessions, hubSessionId);
   const sessionsOf = (project: Project) => liveInProject(listed, project);
   return sortProjects(
     projects.filter((p) => sessionsOf(p).length > 0),
@@ -496,13 +496,13 @@ export function focusGroups(
   ).map((project) => ({ project, sessions: liveSessionRows(sessionsOf(project), ranking, order.sessions) }));
 }
 
-/** One group of `focusGroups`: the rows of `project` alone, out of every session of the console. */
-export function focusGroupRows(sessions: Session[], project: Project, consoleSessionId: string, ranking: SessionRanking, sort: SessionSort = "status"): NestedSession[] {
-  return liveSessionRows(liveInProject(focusListed(sessions, consoleSessionId), project), ranking, sort);
+/** One group of `focusGroups`: the rows of `project` alone, out of every session of the workspace. */
+export function focusGroupRows(sessions: Session[], project: Project, hubSessionId: string, ranking: SessionRanking, sort: SessionSort = "status"): NestedSession[] {
+  return liveSessionRows(liveInProject(focusListed(sessions, hubSessionId), project), ranking, sort);
 }
 
 /** The status of the most urgent session of `sessions` by the sidebar's status rank, independent of
- * pins or the user's choice to sort rows by date: what the console's avatar on the rail, a collapsed
+ * pins or the user's choice to sort rows by date: what the workspace's avatar on the rail, a collapsed
  * project's row and a focus-mode switch chip each mark their sessions with. Archived sessions are
  * left out, so `undefined` when none is left. Ties go to the session rows list first: the one that
  * entered the rank earliest. */
@@ -515,33 +515,33 @@ export function topStatus(sessions: Iterable<Session>, ranking: SessionRanking):
   return selected ? sessionShownStatusKind(selected, ranking.delegating, ranking.queuedSwitches) : undefined;
 }
 
-/** One chip of a console session's focus mode's switch strip: a console session and the top status
+/** One chip of a hub session's focus mode's switch strip: a hub session and the top status
  * (`topStatus`) among itself and the sessions bound to it. */
 export interface SwitchStripEntry {
-  consoleSession: Session;
+  hubSession: Session;
   status: ShownStatusKind;
 }
 
-/** The chips of the switch strip: the console's console sessions that are not archived, each with the
+/** The chips of the switch strip: the workspace's hub sessions that are not archived, each with the
  * top status among itself and its bound sessions. The order is fixed, pinned first and
  * then by when they started (ties by id), not ranked by status like the sidebar's list: a chip stays
  * where it is while statuses change, so cycling through them never skips or repeats one. */
-export function switchStrip(sessions: Session[], consoleId: string, ranking: SessionRanking): SwitchStripEntry[] {
-  const consoleSessions = sessions
-    .filter((s) => s.console_id === consoleId && s.kind === "console" && s.status !== "archived")
+export function switchStrip(sessions: Session[], workspaceId: string, ranking: SessionRanking): SwitchStripEntry[] {
+  const hubSessions = sessions
+    .filter((s) => s.workspace_id === workspaceId && s.kind === "hub" && s.status !== "archived")
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.started_at - b.started_at || (a.id < b.id ? -1 : 1));
-  return consoleSessions.map((consoleSession) => ({
-    consoleSession,
-    // The fallback is never taken: the chip's own console session is not archived.
-    status: topStatus([consoleSession, ...sessions.filter((s) => s.bound_to === consoleSession.id)], ranking) ?? sessionShownStatusKind(consoleSession, ranking.delegating, ranking.queuedSwitches),
+  return hubSessions.map((hubSession) => ({
+    hubSession,
+    // The fallback is never taken: the chip's own hub session is not archived.
+    status: topStatus([hubSession, ...sessions.filter((s) => s.bound_to === hubSession.id)], ranking) ?? sessionShownStatusKind(hubSession, ranking.delegating, ranking.queuedSwitches),
   }));
 }
 
-/** The sessions `include` picks, in the order the sidebar tree lists them: console by console, its
- * console sessions first (in the console sessions section's own order), then its projects'
+/** The sessions `include` picks, in the order the sidebar tree lists them: workspace by workspace, its
+ * hub sessions first (in the hub sessions section's own order), then its projects'
  * sessions in the sidebar's own order, as `order` orders them. */
 export function sessionsInTreeOrder(
-  consoles: Console[],
+  workspaces: Workspace[],
   projects: Project[],
   sessions: Session[],
   include: (session: Session) => boolean,
@@ -550,12 +550,12 @@ export function sessionsInTreeOrder(
 ): Session[] {
   const compare = sessionComparator(ranking, order.sessions);
   const picked = sessions.filter(include);
-  return consoles.flatMap((console) => {
-    const mine = picked.filter((s) => s.console_id === console.id);
+  return workspaces.flatMap((workspace) => {
+    const mine = picked.filter((s) => s.workspace_id === workspace.id);
     return [
-      ...mine.filter(listedAmongConsoleSessions).sort(compare),
+      ...mine.filter(listedAmongHubSessions).sort(compare),
       ...sortProjects(
-        projects.filter((p) => p.console_id === console.id),
+        projects.filter((p) => p.workspace_id === workspace.id),
         (project) => sessions.filter((s) => s.project_id === project.id),
         ranking.delegating,
         ranking.queuedSwitches,
@@ -563,35 +563,35 @@ export function sessionsInTreeOrder(
       ).flatMap((project) =>
         // Nested as the project's list nests them, so a session bound to a project session follows
         // its owner rather than being ranked against it.
-        nest(mine.filter((s) => !listedAmongConsoleSessions(s) && s.project_id === project.id).sort(compare)).map((row) => row.session),
+        nest(mine.filter((s) => !listedAmongHubSessions(s) && s.project_id === project.id).sort(compare)).map((row) => row.session),
       ),
     ];
   });
 }
 
-/** The archive a deletion empties: a console's own archive, or the archive of one of its projects or
- * console sessions. */
+/** The archive a deletion empties: a workspace's own archive, or the archive of one of its projects or
+ * hub sessions. */
 export type ArchivedDeletionRequest = {
-  console: Pick<Console, "id">;
+  workspace: Pick<Workspace, "id">;
   project?: Pick<Project, "id">;
-  consoleSession?: Pick<Session, "id">;
+  hubSession?: Pick<Session, "id">;
 };
 
 /** What deleting the archived sessions of `request`'s scope takes, from `sessions`: `count` is how many
  * the archive view lists for that scope, `withThem` how many archived sessions go along with those, and
- * `targetIds` every session the deletion removes. All of a console's archived console sessions take
- * their archived bound sessions with them; a project's archive, and a console session's own, do not
- * reach any console session. */
+ * `targetIds` every session the deletion removes. All of a workspace's archived hub sessions take
+ * their archived bound sessions with them; a project's archive, and a hub session's own, do not
+ * reach any hub session. */
 export function archivedDeletionScope(sessions: Session[], request: ArchivedDeletionRequest): { count: number; withThem: number; targetIds: string[] } {
-  const consoleSessions = request.project || request.consoleSession
+  const hubSessions = request.project || request.hubSession
     ? []
-    : sessions.filter((s) => s.console_id === request.console.id && s.kind === "console" && s.status === "archived");
-  const withThem = consoleSessions.flatMap((owner) => boundArchivedSessions(sessions, owner.id)).length;
+    : sessions.filter((s) => s.workspace_id === request.workspace.id && s.kind === "hub" && s.status === "archived");
+  const withThem = hubSessions.flatMap((owner) => boundArchivedSessions(sessions, owner.id)).length;
   const roots = request.project
     ? sessions.filter((s) => s.project_id === request.project!.id && s.status === "archived")
-    : request.consoleSession
-      ? boundArchivedSessions(sessions, request.consoleSession.id)
-      : consoleSessions;
+    : request.hubSession
+      ? boundArchivedSessions(sessions, request.hubSession.id)
+      : hubSessions;
   const targets = new Map(roots.flatMap((s) => [s, ...boundArchivedSessions(sessions, s.id)]).map((s) => [s.id, s]));
   return { count: roots.length, withThem, targetIds: Array.from(targets.keys()) };
 }

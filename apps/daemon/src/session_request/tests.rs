@@ -6,7 +6,8 @@ use super::*;
 use crate::branch_origin::{self, repo_key};
 use crate::git::repo_files::repository_of;
 use crate::protocol::{
-    Console, Origin, Project, ProjectSource, Role, SessionKind, SessionRequestAction, SessionStatus,
+    Origin, Project, ProjectSource, Role, SessionKind, SessionRequestAction, SessionStatus,
+    Workspace,
 };
 use crate::store::LOCAL_HOST_ID;
 use crate::test_support::bare_session;
@@ -16,12 +17,12 @@ use crate::test_support::{
 };
 use serde_json::json;
 
-const CONSOLE: &str = "console-1";
-const OTHER_CONSOLE: &str = "console-2";
+const WORKSPACE: &str = "workspace-1";
+const OTHER_WORKSPACE: &str = "workspace-2";
 
 fn project_session(id: &str) -> Session {
     Session {
-        console_id: CONSOLE.to_string(),
+        workspace_id: WORKSPACE.to_string(),
         project_id: Some("project-1".to_string()),
         host_id: LOCAL_HOST_ID.to_string(),
         title: format!("Work {id}"),
@@ -30,10 +31,10 @@ fn project_session(id: &str) -> Session {
     }
 }
 
-fn console(id: &str, dir: &ScratchDir) -> Console {
-    Console {
+fn workspace(id: &str, dir: &ScratchDir) -> Workspace {
+    Workspace {
         id: id.to_string(),
-        name: format!("Console {id}"),
+        name: format!("Workspace {id}"),
         workdir: dir.join(id).to_string_lossy().into_owned(),
         default_agent: AgentId::CLAUDE,
         project_session_agent: None,
@@ -41,16 +42,16 @@ fn console(id: &str, dir: &ScratchDir) -> Console {
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 0,
         versions: Default::default(),
     }
 }
 
-fn project(id: &str, console_id: &str, name: &str) -> Project {
+fn project(id: &str, workspace_id: &str, name: &str) -> Project {
     Project {
         id: id.to_string(),
-        console_id: console_id.to_string(),
+        workspace_id: workspace_id.to_string(),
         host_id: LOCAL_HOST_ID.to_string(),
         name: name.to_string(),
         path: format!("/tmp/{id}"),
@@ -68,20 +69,20 @@ fn project(id: &str, console_id: &str, name: &str) -> Project {
     }
 }
 
-/// Two consoles, a project in each, and an unbound project session in the first one's, `asker`,
+/// Two workspaces, a project in each, and an unbound project session in the first one's, `asker`,
 /// not running.
 fn fixture(name: &str) -> (Arc<AppState>, ScratchDir) {
     let (state, dir) = app_state(&format!("session-request-{name}"));
-    for id in [CONSOLE, OTHER_CONSOLE] {
-        state.store.insert_console(&console(id, &dir)).unwrap();
+    for id in [WORKSPACE, OTHER_WORKSPACE] {
+        state.store.insert_workspace(&workspace(id, &dir)).unwrap();
     }
     state
         .store
-        .insert_project(&project("project-1", CONSOLE, "Shop"))
+        .insert_project(&project("project-1", WORKSPACE, "Shop"))
         .unwrap();
     state
         .store
-        .insert_project(&project("project-2", OTHER_CONSOLE, "Payments"))
+        .insert_project(&project("project-2", OTHER_WORKSPACE, "Payments"))
         .unwrap();
     state
         .store
@@ -92,13 +93,13 @@ fn fixture(name: &str) -> (Arc<AppState>, ScratchDir) {
 
 const GOAL: &str = "Serve the refund endpoint the shop now calls.";
 
-/// A request for a project session in `project` of `console`, or a console session of `console`
+/// A request for a project session in `project` of `workspace`, or a hub session of `workspace`
 /// for none.
-fn asked(console: &str, project: Option<&str>) -> OpenRequest {
+fn asked(workspace: &str, project: Option<&str>) -> OpenRequest {
     OpenRequest {
         default_title: None,
         compatibility: Default::default(),
-        console_id: console.to_string(),
+        workspace_id: workspace.to_string(),
         project_id: project.map(str::to_string),
         agent: None,
         account: None,
@@ -106,7 +107,7 @@ fn asked(console: &str, project: Option<&str>) -> OpenRequest {
         effort: None,
         task: Some(format!("## Goal\n\n{GOAL}\n")),
         title: Some("Serve refunds".to_string()),
-        origin: Origin::Console,
+        origin: Origin::Session,
         bound_to: None,
         resume_agent_session_id: None,
         session_id: None,
@@ -174,7 +175,7 @@ async fn ask_here(
     limit: Duration,
 ) -> (tokio::task::JoinHandle<Result<Value>>, String) {
     let (call, event) =
-        ask_in_background(state, caller, asked(CONSOLE, Some("project-1")), limit).await;
+        ask_in_background(state, caller, asked(WORKSPACE, Some("project-1")), limit).await;
     (call, request_id_of(&event))
 }
 
@@ -209,7 +210,7 @@ impl Launcher {
         let n = self.launched.fetch_add(1, Ordering::SeqCst);
         let session = Session {
             id: format!("started-{n}"),
-            console_id: request.console_id.clone(),
+            workspace_id: request.workspace_id.clone(),
             project_id: request.project_id.clone(),
             title: request.title.clone().unwrap(),
             origin: request.origin,
@@ -220,9 +221,9 @@ impl Launcher {
                 self.state.store.insert_session(&session)?;
                 session
             }
-            None => self.state.store.insert_console_session(
+            None => self.state.store.insert_hub_session(
                 Session {
-                    kind: SessionKind::Console,
+                    kind: SessionKind::Hub,
                     ..session
                 },
                 request.title,
@@ -268,7 +269,7 @@ fn an_outcome_message_is_a_notice_naming_the_call() {
     );
 }
 
-/// A session may ask for one in a project of another console: the dialog is told where, and an
+/// A session may ask for one in a project of another workspace: the dialog is told where, and an
 /// approval starts it there with nobody as its owner, leaves the caller as it was, and writes the
 /// outcome into the caller's session as well as returning it.
 #[tokio::test]
@@ -280,13 +281,13 @@ async fn an_approval_starts_a_session_with_no_owner_in_any_project() {
     let (call, event) = ask_in_background(
         &state,
         "asker",
-        asked(OTHER_CONSOLE, Some("project-2")),
+        asked(OTHER_WORKSPACE, Some("project-2")),
         ANSWER_TIME_LIMIT,
     )
     .await;
     let Event::SessionRequest {
         kind,
-        console,
+        workspace,
         project,
         agent,
         ..
@@ -295,10 +296,10 @@ async fn an_approval_starts_a_session_with_no_owner_in_any_project() {
         unreachable!()
     };
     assert_eq!(
-        (*kind, console.as_str(), project.as_deref(), *agent),
+        (*kind, workspace.as_str(), project.as_deref(), *agent),
         (
             SessionKind::Project,
-            OTHER_CONSOLE,
+            OTHER_WORKSPACE,
             Some("project-2"),
             AgentId::CLAUDE
         )
@@ -320,7 +321,7 @@ async fn an_approval_starts_a_session_with_no_owner_in_any_project() {
     let note = result["note"].as_str().unwrap();
     assert!(note.contains("reports to the user"), "{note}");
     assert!(note.contains("mcp__octoboard__inform_session"), "{note}");
-    // Not in the caller's console, so there is no binding to offer.
+    // Not in the caller's workspace, so there is no binding to offer.
     assert!(!note.contains("bind_to_session"), "{note}");
     assert!(!note.contains("anded over"), "{note}");
     assert!(state
@@ -341,19 +342,19 @@ async fn an_approval_starts_a_session_with_no_owner_in_any_project() {
     assert_eq!(closed, Some(SessionRequestEnding::Approved));
 }
 
-/// A console session can be asked for too; an unbound project session of that console is then
-/// told it can bind itself to it, which is what having a console session to work under takes.
+/// A hub session can be asked for too; an unbound project session of that workspace is then
+/// told it can bind itself to it, which is what having a hub session to work under takes.
 #[tokio::test]
-async fn an_approval_can_start_a_console_session() {
-    let (state, _dir) = fixture("approve-console");
+async fn an_approval_can_start_a_hub_session() {
+    let (state, _dir) = fixture("approve-workspace");
     let _asker = running(&state, "asker");
     let launcher = Launcher::new(&state);
     let (call, event) =
-        ask_in_background(&state, "asker", asked(CONSOLE, None), ANSWER_TIME_LIMIT).await;
+        ask_in_background(&state, "asker", asked(WORKSPACE, None), ANSWER_TIME_LIMIT).await;
     assert!(matches!(
         event,
         Event::SessionRequest {
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             project: None,
             ..
         }
@@ -363,10 +364,10 @@ async fn an_approval_can_start_a_console_session() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(started.kind, SessionKind::Console);
+    assert_eq!(started.kind, SessionKind::Hub);
     let result = outcome_of(call).await.unwrap();
     let note = result["note"].as_str().unwrap();
-    assert!(note.contains("console session"), "{note}");
+    assert!(note.contains("hub session"), "{note}");
     assert!(
         note.contains(&format!(
             "`mcp__octoboard__bind_to_session` with `owner` set to `{}`",
@@ -417,7 +418,7 @@ async fn a_call_made_while_its_approval_is_carried_out_is_refused() {
     let err = ask_for_session(
         &state,
         &caller,
-        asked(CONSOLE, Some("project-1")),
+        asked(WORKSPACE, Some("project-1")),
         None,
         "the brief".to_string(),
         false,
@@ -489,7 +490,7 @@ async fn an_owner_is_told_that_its_session_waits_on_a_request() {
     state
         .store
         .insert_session(&Session {
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             project_id: None,
             ..project_session("hub")
         })
@@ -665,7 +666,7 @@ async fn a_second_call_takes_the_place_of_the_first() {
             ask_for_session(
                 &state,
                 &caller,
-                asked(CONSOLE, None),
+                asked(WORKSPACE, None),
                 None,
                 "the brief".to_string(),
                 false,
@@ -822,7 +823,7 @@ async fn an_approval_transfers_the_branches_to_the_session_it_started() {
     let (call, event) = ask_transferring(
         &state,
         "asker",
-        asked(CONSOLE, Some("project-1")),
+        asked(WORKSPACE, Some("project-1")),
         Some(transfer.clone()),
         ANSWER_TIME_LIMIT,
     )
@@ -876,7 +877,7 @@ async fn a_branch_that_changed_hands_meanwhile_is_reported_not_moved() {
     let (call, event) = ask_transferring(
         &state,
         "asker",
-        asked(CONSOLE, Some("project-1")),
+        asked(WORKSPACE, Some("project-1")),
         Some(transfer.clone()),
         ANSWER_TIME_LIMIT,
     )
@@ -921,7 +922,7 @@ async fn a_transfer_the_store_cannot_record_is_told_to_the_caller() {
     let (call, event) = ask_transferring(
         &state,
         "asker",
-        asked(CONSOLE, Some("project-1")),
+        asked(WORKSPACE, Some("project-1")),
         Some(transfer),
         ANSWER_TIME_LIMIT,
     )
@@ -959,7 +960,7 @@ async fn a_request_that_is_not_approved_moves_nothing() {
         let (call, event) = ask_transferring(
             &state,
             "asker",
-            asked(CONSOLE, Some("project-1")),
+            asked(WORKSPACE, Some("project-1")),
             Some(transfer.clone()),
             limit,
         )
@@ -1023,7 +1024,7 @@ async fn an_automatic_approval_starts_the_session_without_asking() {
 
     let result = tokio::time::timeout(
         PATIENCE,
-        ask_automatically(&launcher, "asker", asked(CONSOLE, Some("project-1"))),
+        ask_automatically(&launcher, "asker", asked(WORKSPACE, Some("project-1"))),
     )
     .await
     .expect("the call returns without an answer")
@@ -1065,7 +1066,7 @@ async fn an_automatic_approval_starts_the_session_without_asking() {
         );
     }
     // Nothing is left marking the session as being approved.
-    ask_automatically(&launcher, "asker", asked(CONSOLE, None))
+    ask_automatically(&launcher, "asker", asked(WORKSPACE, None))
         .await
         .unwrap();
 }
@@ -1080,7 +1081,7 @@ async fn an_automatic_approval_replaces_a_waiting_request_and_respects_an_approv
     let launcher = Launcher::new(&state);
     let (waiting, _id) = ask_here(&state, "asker", ANSWER_TIME_LIMIT).await;
 
-    ask_automatically(&launcher, "asker", asked(CONSOLE, None))
+    ask_automatically(&launcher, "asker", asked(WORKSPACE, None))
         .await
         .unwrap();
     let err = outcome_of(waiting).await.expect_err("withdrawn");
@@ -1103,7 +1104,7 @@ async fn an_automatic_approval_replaces_a_waiting_request_and_respects_an_approv
                 &state,
                 &caller,
                 Action::Start {
-                    open: asked(CONSOLE, None),
+                    open: asked(WORKSPACE, None),
                     transfer: None,
                     brief: "the brief".to_string(),
                 },
@@ -1116,7 +1117,7 @@ async fn an_automatic_approval_replaces_a_waiting_request_and_respects_an_approv
         }
     });
     entered_rx.await.unwrap();
-    let err = ask_automatically(&launcher, "asker", asked(CONSOLE, None))
+    let err = ask_automatically(&launcher, "asker", asked(WORKSPACE, None))
         .await
         .unwrap_err();
     assert!(err.to_string().contains("being carried out"), "{err}");
@@ -1156,7 +1157,7 @@ async fn an_automatic_approval_carries_on_when_the_call_is_dropped() {
                 &state,
                 &caller,
                 Action::Start {
-                    open: asked(CONSOLE, Some("project-1")),
+                    open: asked(WORKSPACE, Some("project-1")),
                     transfer: None,
                     brief: "the brief".to_string(),
                 },
@@ -1800,7 +1801,7 @@ async fn an_approval_opens_a_session_on_the_record() {
             origin: Origin::User,
             title: Some("Refunds".to_string()),
             resume_agent_session_id: Some(CONVERSATION.to_string()),
-            ..asked(CONSOLE, Some("project-1"))
+            ..asked(WORKSPACE, Some("project-1"))
         },
         conversation: CONVERSATION.to_string(),
     };
@@ -1923,7 +1924,7 @@ async fn an_automatic_approval_opens_a_session_on_the_record() {
             origin: Origin::User,
             title: Some("Refunds".to_string()),
             resume_agent_session_id: Some(CONVERSATION.to_string()),
-            ..asked(CONSOLE, Some("project-1"))
+            ..asked(WORKSPACE, Some("project-1"))
         },
         conversation: CONVERSATION.to_string(),
     };
@@ -2007,7 +2008,7 @@ fn task_change(
 fn task_place() -> TaskPlace {
     TaskPlace {
         agent: crate::protocol::AgentId::CLAUDE,
-        console: CONSOLE.to_string(),
+        workspace: WORKSPACE.to_string(),
         project: Some("project-1".to_string()),
     }
 }
@@ -2491,7 +2492,7 @@ async fn a_claim_shares_the_session_request_slot() {
             ask_for_session(
                 &state,
                 &caller,
-                asked(CONSOLE, None),
+                asked(WORKSPACE, None),
                 None,
                 "the brief".to_string(),
                 false,

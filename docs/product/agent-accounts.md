@@ -11,7 +11,7 @@ select an account" in `docs/product/opening-sessions.md`, "Automatically switch 
 added-agent list is still undecided, and while no agent is added. Below the switches sits the agent strip, which ends in
 the **Add agent** and **Add account** buttons (Add account not on the tab of an agent that has only its default account;
 see "The accounts the user owns" below), with the selected agent's accounts under it. What an account is and how
-consoles, projects and sessions use one are in "Agent config directories" in `docs/product/consoles.md`; signing an
+workspaces, projects and sessions use one are in "Agent config directories" in `docs/product/workspaces.md`; signing an
 account in from this section is in `docs/product/logging-accounts-in.md`; the settings that apply to every account of
 an agent, opened from the agent's menu, are in `docs/product/per-agent-settings.md`, and the version of the agent's CLI
 and its update in `docs/product/agent-cli-updates.md`.
@@ -26,9 +26,9 @@ accounts carries it, and an import appends the agents it names that are not on t
 "Importing accounts" in `docs/product/configuration-export-and-import.md`).
 
 The list decides which agents this section shows, and in what order: the agent strip and the Add account form's agent
-picker. Every other place that lists agents follows it too, in its order: the console, project, session and handoff
-dialogs' agent pickers and the console dialog's per-agent sections (see "Which agents the agent pickers list" in
-`docs/product/consoles.md`), the rail's account quota panel (see "What the panel shows" in
+picker. Every other place that lists agents follows it too, in its order: the workspace, project, session and handoff
+dialogs' agent pickers and the workspace dialog's per-agent sections (see "Which agents the agent pickers list" in
+`docs/product/workspaces.md`), the rail's account quota panel (see "What the panel shows" in
 `docs/product/account-quota-panel.md`), the menu bar icon's quota submenus (see "The icon's menu" in
 `docs/product/menu-bar-icon.md`) and a session's `list_agents` tool (see
 `docs/product/listing-agents-from-a-session.md`); so does whether a new session of an agent can be opened, or a
@@ -176,15 +176,15 @@ goes back and the refusal is shown in an error alert.
 **Remove agent** asks first. The confirmation says that the agent is taken off the list of added agents and that its
 accounts are kept and come back if it is added again. When the agent is still in use, a sentence follows saying that
 what is listed still uses the agent and keeps that setting, then a list with one item per kind of user, leaving out a
-kind with none: the consoles whose Default agent fields name it, the projects whose Default agent is it, and the
+kind with none: the workspaces whose Default agent fields name it, the projects whose Default agent is it, and the
 sessions of it that are not archived. Each item gives the count of its kind and says how that kind uses the agent: the
-consoles and projects items say that the agent is their default agent ("2 projects have it as their default agent"), and
+workspaces and projects items say that the agent is their default agent ("2 projects have it as their default agent"), and
 the sessions item says that the sessions use it ("3 sessions use it"). While there are at most five, the item is
-followed by a colon and their names, each set apart as a chip ("1 console has it as its default agent: Main", "1 session
+followed by a colon and their names, each set apart as a chip ("1 workspace has it as its default agent: Main", "1 session
 uses it: Fix build"), and beyond five only the item without names is given. Its confirm button, **Remove**, is styled as
 destructive. Once the agent is removed its tab goes, keyboard focus goes back to the selected section's tab in Settings'
 list of sections, and the accounts of the agent stay stored untouched, as do its tags (see "Agent tags" in
-`docs/product/per-agent-settings.md`). The consoles, projects and sessions that use it
+`docs/product/per-agent-settings.md`). The workspaces, projects and sessions that use it
 keep their setting, and its sessions go on running.
 
 ## With no agent added
@@ -219,12 +219,12 @@ that one has no name of its own and no account of the agent has the name (see "T
 in `docs/product/configuration-export-and-import.md`).
 
 The name the user gave is what the default account is called everywhere it is named: in this section, including the
-Share default configuration row's description, the rail's account quota panel, the console, project and session
-dialogs' account pickers (see "Agent config directories" in `docs/product/consoles.md` for how the console dialog
+Share default configuration row's description, the rail's account quota panel, the workspace, project and session
+dialogs' account pickers (see "Agent config directories" in `docs/product/workspaces.md` for how the workspace dialog
 names it), a session row's Switch account submenu, the agent icon's tooltip and the accessible name of a session in
 the sidebar, the archive view and confirmations, a focus mode card's model line, agent icon tooltip and accessible
 name, an archive view row's model line, the agent icon's tooltip and the accessible name of focus mode's archived
-rows, the menu bar icon's quota submenus, and what a console session's settings tools answer (see "Application
+rows, the menu bar icon's quota submenus, and what a hub session's settings tools answer (see "Application
 settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md` and
 `docs/product/switching-session-accounts.md`).
 
@@ -309,9 +309,9 @@ that agent are unavailable. A move or drop shows the new order at once and retai
 the order goes back and an error alert explains the refusal; a changed set of accounts requires trying again with the
 current list.
 
-The console, project, new-session and handoff dialogs, session request and account-switch forms, a session's Switch
+The workspace, project, new-session and handoff dialogs, session request and account-switch forms, a session's Switch
 account submenu, the rail's quota panel and the menu bar's quota submenus all use this display order. An inheritance
-choice, such as **Same as console**, stays ahead of the accounts. A removed account still recorded by a session is
+choice, such as **Same as workspace**, stays ahead of the accounts. A removed account still recorded by a session is
 appended after its agent's current accounts. When a dialog passes over an unavailable account, it follows this display
 order. The account chosen for a session that names none, or that Octoboard switches, follows this order too: it breaks a
 tie between accounts ranked alike and settles which usable account is taken when none ranks (see "Which account a
@@ -401,10 +401,10 @@ While an account is turned off:
   - in the session and handoff dialogs, when the account the field ends on is turned off, it is listed, marked
     **Disabled**, but cannot be picked, and the dialog cannot be submitted on it;
   - in the Switch account submenu, a session's own account stays listed, checked, whether or not it is turned off;
-  - in the console and project dialogs' account pickers, the account the console or project named when the dialog
-    opened, and the one picked in it now, stay listed, marked **Disabled**, and can still be picked, since a console's
-    or a project's account is a lasting preference (see "Agent config directories" in `docs/product/consoles.md` and
-    "The project's account, model and reasoning effort" in `docs/product/projects.md`). A console or project whose
+  - in the workspace and project dialogs' account pickers, the account the workspace or project named when the dialog
+    opened, and the one picked in it now, stay listed, marked **Disabled**, and can still be picked, since a workspace's
+    or a project's account is a lasting preference (see "Agent config directories" in `docs/product/workspaces.md` and
+    "The project's account, model and reasoning effort" in `docs/product/projects.md`). A workspace or project whose
     account it is keeps it; only opening a session on it is refused.
 - **No usage window is started on it automatically** (see "When an account is kicked" in
   `docs/product/starting-usage-windows.md`).
@@ -417,7 +417,7 @@ While an account is turned off:
   `docs/product/listing-agents-from-a-session.md`). The one exception is the selected session's own account while
   that session is running on it — starting, working, waiting for the user or at its prompt, not interrupted or archived: the
   rail's indicator and the menu bar icon still show its quota, and the quota panel and the menu bar icon's quota
-  submenu still list it, marked **Disabled**; when it is also the current console's account, that submenu's opening
+  submenu still list it, marked **Disabled**; when it is also the current workspace's account, that submenu's opening
   line draws its bars.
 
 The sessions already running on it are not affected, and resuming, restarting or reopening a session on it is never
@@ -554,11 +554,11 @@ user first (see "Starting a session on an account whose last change is incomplet
 agent of the tab in view — every added agent is listed, in the list's order (every agent while the list is undecided),
 except an agent that has only its default account (see "The accounts the user owns" above), and can be picked, one that is not installed included and marked with a Not installed badge after its name, since an
 account may be set up before its agent is, unlike the agent pickers elsewhere (see "Which agents the agent pickers list"
-in `docs/product/consoles.md`) — then a name and a directory, which can be typed or picked with the directory picker
+in `docs/product/workspaces.md`) — then a name and a directory, which can be typed or picked with the directory picker
 (see "Browsing directories" in `docs/product/projects.md`). Editing an account offers its name and its directory, never
 its agent: a directory belongs to one agent's layout. The directory is checked for being absolute (or starting with
 `~/`) and for not being already used by another account of the same agent, the default account included (the full rules
-are in "Agent config directories" in `docs/product/consoles.md`); one that does not exist yet is accepted, and the form
+are in "Agent config directories" in `docs/product/workspaces.md`); one that does not exist yet is accepted, and the form
 says that it need not exist yet. A directory already in use is refused by the daemon once saving is attempted, and the
 refusal is shown in an error alert naming the account that uses it — the default account by the name it is shown under —
 with the form left open and what was entered kept. For a Grok Build account the form adds that the directory has to be a

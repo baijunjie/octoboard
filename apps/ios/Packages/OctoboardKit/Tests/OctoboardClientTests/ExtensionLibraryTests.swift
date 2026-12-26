@@ -115,31 +115,31 @@ struct ExtensionModelTests {
       ExtensionModel.origin(try package("c", origin: "built_in"), words) == "settings.extensions.origin.builtIn[]")
   }
 
-  @Test func aRuleReadsAsSessionsConsoleAndAgents() throws {
-    let consoles = try JSONDecoder().decode(
-      [ControlOutput.Console].self,
+  @Test func aRuleReadsAsSessionsWorkspaceAndAgents() throws {
+    let workspaces = try JSONDecoder().decode(
+      [ControlOutput.Workspace].self,
       from: try JSONSerialization.data(withJSONObject: [
-        F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home"),
+        F.workspace(id: "c1", name: "Work"), F.workspace(id: "c2", name: "Home"),
       ]))
-    let byID = Dictionary(uniqueKeysWithValues: consoles.map { ($0.id, $0) })
+    let byID = Dictionary(uniqueKeysWithValues: workspaces.map { ($0.id, $0) })
     let agent: (String) -> String = { $0.uppercased() }
     let every = ControlOutput.ExtensionRule(sessionKinds: .both)
     #expect(
-      ExtensionModel.ruleLine(every, consoles: byID, words: words, agentName: agent)
-        == "settings.extensions.rule.sessions.both[] · settings.extensions.rule.console.every[] · "
+      ExtensionModel.ruleLine(every, workspaces: byID, words: words, agentName: agent)
+        == "settings.extensions.rule.sessions.both[] · settings.extensions.rule.workspace.every[] · "
         + "settings.extensions.rule.agents.every[]")
     let chosen = ControlOutput.ExtensionRule(
-      consoleIds: ["c2", "c1"], sessionKinds: .project, agents: ["claude", "codex"])
+      workspaceIds: ["c2", "c1"], sessionKinds: .project, agents: ["claude", "codex"])
     #expect(
-      ExtensionModel.ruleLine(chosen, consoles: byID, words: words, agentName: agent)
+      ExtensionModel.ruleLine(chosen, workspaces: byID, words: words, agentName: agent)
         == "settings.extensions.rule.sessions.project[] · Homesettings.extensions.rule.separator[]Work · "
         + "CLAUDEsettings.extensions.rule.separator[]CODEX")
-    // The consoles that are gone are named once, after those still held.
-    let gone = ControlOutput.ExtensionRule(consoleIds: ["c9", "c1", "c8"], sessionKinds: .console, agents: [])
+    // The workspaces that are gone are named once, after those still held.
+    let gone = ControlOutput.ExtensionRule(workspaceIds: ["c9", "c1", "c8"], sessionKinds: .hub, agents: [])
     #expect(
-      ExtensionModel.ruleLine(gone, consoles: byID, words: words, agentName: agent)
-        == "settings.extensions.rule.sessions.console[] · Worksettings.extensions.rule.separator[]"
-        + "settings.extensions.rule.console.gone[] · settings.extensions.rule.agents.none[]")
+      ExtensionModel.ruleLine(gone, workspaces: byID, words: words, agentName: agent)
+        == "settings.extensions.rule.sessions.hub[] · Worksettings.extensions.rule.separator[]"
+        + "settings.extensions.rule.workspace.gone[] · settings.extensions.rule.agents.none[]")
   }
 
   @Test func aPluginsFilesAreInSectionsAndASkillsOwnDialogListsItsFolderAlone() throws {
@@ -202,7 +202,11 @@ struct ExtensionSupportTests {
   ) throws -> ControlOutput.ProviderInfo {
     var fields = F.provider(id: id, label: id)
     var capabilities = fields["capabilities"] as? F.Fields ?? [:]
-    capabilities["extensions"] = ["skills": skills, "plugin_mcp_servers": servers, "plugins": plugins] as F.Fields
+    capabilities["extensions"] =
+      [
+        "skills": skills, "plugin_mcp_servers": servers, "plugin_agents": "unsupported",
+        "plugin_commands": "unsupported", "plugins": plugins,
+      ] as F.Fields
     capabilities["overrides_account_mcp_servers"] = overrides
     fields["capabilities"] = capabilities
     fields["marketplace_format"] = format
@@ -277,10 +281,10 @@ struct ExtensionLibraryTests {
     let library = ExtensionLibrary()
     library.take(
       try event([
-        "type": "extension_rules", "extension": "a", "rules": [["session_kinds": "console"]], "revision": 2,
+        "type": "extension_rules", "extension": "a", "rules": [["session_kinds": "hub"]], "revision": 2,
         "max_rules": 8,
       ]), client: nil)
-    #expect(library.rules["a"]?.map(\.sessionKinds) == [.console])
+    #expect(library.rules["a"]?.map(\.sessionKinds) == [.hub])
   }
 
   @Test func theEndOfASignInDropsTheWaitingRunTheListingStillHolds() throws {
@@ -329,14 +333,14 @@ struct RulesEditTests {
   private let held = PackageRulesModel.State.ready(
     rules: [
       ControlOutput.ExtensionRule(sessionKinds: .both),
-      ControlOutput.ExtensionRule(consoleIds: ["c1", "c2"], sessionKinds: .console, agents: ["claude"]),
+      ControlOutput.ExtensionRule(workspaceIds: ["c1", "c2"], sessionKinds: .hub, agents: ["claude"]),
     ], revision: 4, maxRules: 3)
 
   @Test func theDraftsFollowTheRulesUntilTheFirstEdit() {
     var edit = RulesEdit()
     #expect(edit.drafts(held).map(\.agents) == [.every, .chosen])
-    #expect(edit.drafts(held).map(\.consoles) == [.every, .chosen])
-    #expect(edit.drafts(held)[1].chosenConsoles == ["c1", "c2"])
+    #expect(edit.drafts(held).map(\.workspaces) == [.every, .chosen])
+    #expect(edit.drafts(held)[1].chosenWorkspaces == ["c1", "c2"])
     #expect(edit.drafts(.loading).isEmpty)
     edit.add(held: .loading)
     #expect(edit.edited == nil)
@@ -364,7 +368,7 @@ struct RulesEditTests {
     edit.add(held: held)
     #expect(!edit.canAdd(held))
     let drafts = edit.drafts(held)
-    #expect(drafts.map(\.id) == [0, 1, 2] && drafts[2].kinds == .both && drafts[2].consoles == .every)
+    #expect(drafts.map(\.id) == [0, 1, 2] && drafts[2].kinds == .both && drafts[2].workspaces == .every)
     edit.change(2, held: held) { $0.agents = .chosen }
     #expect(edit.save(extension: "x", held: held) == nil)
     edit.change(2, held: held) { $0.chosen = ["codex"] }
@@ -374,8 +378,8 @@ struct RulesEditTests {
     }
     #expect(body.baseRevision == 4 && body.extension == "x")
     #expect(body.rules.map(\.agents) == [nil, ["claude"], ["codex"]])
-    #expect(body.rules[0].consoleIds == nil)
-    #expect(body.rules[1].consoleIds == ["c1", "c2"] && body.rules[1].sessionKinds == .console)
+    #expect(body.rules[0].workspaceIds == nil)
+    #expect(body.rules[1].workspaceIds == ["c1", "c2"] && body.rules[1].sessionKinds == .hub)
   }
 
   @Test func everyRuleRemovedSavesNoRulesAndRulesNotKnownAreNeverReplaced() {
@@ -391,9 +395,9 @@ struct RulesEditTests {
     #expect(RulesEdit().save(extension: "x", held: .loading) == nil)
   }
 
-  @Test func aRuleNamingAGoneConsoleKeepsItUntilChangedAndNoAgentsHoldsSaveUntilOneIsChosen() throws {
+  @Test func aRuleNamingAGoneWorkspaceKeepsItUntilChangedAndNoAgentsHoldsSaveUntilOneIsChosen() throws {
     let rules = [
-      ControlOutput.ExtensionRule(consoleIds: ["gone"], sessionKinds: .both),
+      ControlOutput.ExtensionRule(workspaceIds: ["gone"], sessionKinds: .both),
       ControlOutput.ExtensionRule(sessionKinds: .both, agents: []),
     ]
     let state = PackageRulesModel.State.ready(rules: rules, revision: 1, maxRules: 3)
@@ -406,56 +410,56 @@ struct RulesEditTests {
       Issue.record("no save")
       return
     }
-    #expect(body.rules[0].consoleIds == ["gone"] && body.rules[0].sessionKinds == .project)
+    #expect(body.rules[0].workspaceIds == ["gone"] && body.rules[0].sessionKinds == .project)
     #expect(body.rules[0].agents == nil && body.rules[1].agents == ["claude"])
   }
 
-  @Test func addRuleIsOfferedBelowTheDaemonsLimitAndAddsARuleOfEveryConsoleAndAgent() {
+  @Test func addRuleIsOfferedBelowTheDaemonsLimitAndAddsARuleOfEveryWorkspaceAndAgent() {
     var edit = RulesEdit()
     #expect(edit.canAdd(held))
     #expect(!edit.canAdd(.loading) && !edit.canAdd(.failed(nil)))
     edit.add(held: held)
     let added = edit.drafts(held)[2]
-    #expect(added.consoles == .every && added.chosenConsoles.isEmpty)
+    #expect(added.workspaces == .every && added.chosenWorkspaces.isEmpty)
     #expect(added.kinds == .both && added.agents == .every && added.chosen.isEmpty)
   }
 
-  @Test func chosenConsolesWithNoneTickedHoldSaveAndEveryConsoleKeepsTheChoice() throws {
+  @Test func chosenWorkspacesWithNoneTickedHoldSaveAndEveryWorkspaceKeepsTheChoice() throws {
     var edit = RulesEdit()
-    edit.change(1, held: held) { $0.chosenConsoles = [] }
-    #expect(edit.drafts(held)[1].lacksConsoles)
+    edit.change(1, held: held) { $0.chosenWorkspaces = [] }
+    #expect(edit.drafts(held)[1].lacksWorkspaces)
     #expect(edit.save(extension: "x", held: held) == nil)
-    edit.change(1, held: held) { $0.consoles = .every }
-    #expect(!edit.drafts(held)[1].lacksConsoles)
+    edit.change(1, held: held) { $0.workspaces = .every }
+    #expect(!edit.drafts(held)[1].lacksWorkspaces)
     guard case .setExtensionRules(let body)? = edit.save(extension: "x", held: held) else {
       Issue.record("no save")
       return
     }
-    #expect(body.rules[1].consoleIds == nil)
+    #expect(body.rules[1].workspaceIds == nil)
     edit.change(1, held: held) {
-      $0.chosenConsoles = ["c1"]
-      $0.consoles = .every
-      $0.consoles = .chosen
+      $0.chosenWorkspaces = ["c1"]
+      $0.workspaces = .every
+      $0.workspaces = .chosen
     }
-    #expect(edit.drafts(held)[1].chosenConsoles == ["c1"])
+    #expect(edit.drafts(held)[1].chosenWorkspaces == ["c1"])
   }
 
-  @Test func theConsolesThatAreGoneAreOneChoiceShownTickedUntilUnticked() throws {
-    let consoles = try JSONDecoder().decode(
-      [ControlOutput.Console].self,
+  @Test func theWorkspacesThatAreGoneAreOneChoiceShownTickedUntilUnticked() throws {
+    let workspaces = try JSONDecoder().decode(
+      [ControlOutput.Workspace].self,
       from: try JSONSerialization.data(withJSONObject: [
-        F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home"),
+        F.workspace(id: "c1", name: "Work"), F.workspace(id: "c2", name: "Home"),
       ]))
-    var draft = RuleDraft(id: 0, consoles: .chosen, chosenConsoles: ["g1", "c2", "g2"])
-    let choices = RulesEdit.consoleChoices(held: consoles, draft: draft)
+    var draft = RuleDraft(id: 0, workspaces: .chosen, chosenWorkspaces: ["g1", "c2", "g2"])
+    let choices = RulesEdit.workspaceChoices(held: workspaces, draft: draft)
     #expect(choices.map(\.ids) == [["c1"], ["c2"], ["g1", "g2"]])
     #expect(choices.map(\.name) == ["Work", "Home", nil])
-    draft.toggleConsoles(["g1", "g2"])
-    #expect(draft.chosenConsoles == ["c2"])
-    #expect(RulesEdit.consoleChoices(held: consoles, draft: draft).map(\.ids) == [["c1"], ["c2"]])
-    draft.toggleConsoles(["c1"])
-    draft.toggleConsoles(["c2"])
-    #expect(draft.chosenConsoles == ["c1"])
+    draft.toggleWorkspaces(["g1", "g2"])
+    #expect(draft.chosenWorkspaces == ["c2"])
+    #expect(RulesEdit.workspaceChoices(held: workspaces, draft: draft).map(\.ids) == [["c1"], ["c2"]])
+    draft.toggleWorkspaces(["c1"])
+    draft.toggleWorkspaces(["c2"])
+    #expect(draft.chosenWorkspaces == ["c1"])
   }
 
   @Test func switchingToEveryAgentKeepsTheChoice() {
@@ -607,22 +611,22 @@ private func sentCount(_ link: ScriptedLink, _ tag: String) -> Int {
     client.stop()
   }
 
-  @Test func theRulesOfEveryPackageAreAskedForAgainOnceAConsoleIsGone() async throws {
+  @Test func theRulesOfEveryPackageAreAskedForAgainOnceAWorkspaceIsGone() async throws {
     let (client, _) = await connectedDaemon { request, connection in
       guard let id = request.id, case .getExtensionRules(let ask) = request.body else { return }
-      // Deleting a console deletes the rules naming it without a broadcast: the second answer has none.
+      // Deleting a workspace deletes the rules naming it without a broadcast: the second answer has none.
       let asked = connection.sent.filter { $0.body.tag == "get_extension_rules" }.count
       connection.deliver(
         F.frame([
           "type": "extension_rules", "id": id, "extension": ask.extension,
-          "rules": asked == 1 ? [["session_kinds": "console", "console_ids": ["c1"]] as F.Fields] : [F.Fields](),
+          "rules": asked == 1 ? [["session_kinds": "hub", "workspace_ids": ["c1"]] as F.Fields] : [F.Fields](),
           "revision": asked, "max_rules": 8,
         ]))
     }
     let library = ExtensionLibrary()
     library.take(try event(["type": "extension_list", "extensions": [extensionPackageFields("a")]]), client: client)
     await eventually { library.rules["a"]?.count == 1 }
-    library.take(try frameEvent(F.consoleDeleted("c1")), client: client)
+    library.take(try frameEvent(F.workspaceDeleted("c1")), client: client)
     await eventually { library.rules["a"]?.isEmpty == true }
     client.stop()
   }

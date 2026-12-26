@@ -55,13 +55,13 @@ public enum SessionRequests {
   /// `open_session` for what the session dialog settled. `title` is the typed name; left blank it is `defaultTitle`,
   /// the parent's name followed by the session label in the UI's language, which the daemon does not word itself.
   public static func openSession(
-    console: String, project: String?, owner: String?, resumeAgentSessionID: String?, choice: AccountChoice,
+    workspace: String, project: String?, owner: String?, resumeAgentSessionID: String?, choice: AccountChoice,
     title: String, defaultTitle: String, overrides: LaunchRules.Overrides, appearance: TerminalAppearance
   ) -> ControlInput.RequestBody {
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
     return .openSession(
       ControlInput.RequestBody.OpenSession(
-        consoleId: console, projectId: project, agent: choice.agent, account: account(choice.account),
+        workspaceId: workspace, projectId: project, agent: choice.agent, account: account(choice.account),
         model: overrides.model, effort: overrides.effort, compatibility: compatibility(overrides),
         title: trimmed.isEmpty ? defaultTitle : trimmed, defaultTitle: defaultTitle,
         boundTo: project == nil ? nil : owner,

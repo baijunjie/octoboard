@@ -6,13 +6,13 @@ use serde_json::json;
 use super::schemas::{compatibility_schema, object_schema, open_session_schema, NAMING_LANGUAGE};
 use super::ToolDef;
 
-/// `open_session` as a console session has it: the session starts in whichever of the console's
+/// `open_session` as a hub session has it: the session starts in whichever of the workspace's
 /// projects it names.
-pub(super) const CONSOLE_OPEN_SESSION: ToolDef = ToolDef {
+pub(super) const WORKSPACE_OPEN_SESSION: ToolDef = ToolDef {
     name: "open_session",
     description: concat!(
-        "Start a session in one of this console's projects and hand it a task. It is yours for its \
-         whole life: it reports to this console session, its owner, and you instruct it with \
+        "Start a session in one of this workspace's projects and hand it a task. It is yours for its \
+         whole life: it reports to this hub session, its owner, and you instruct it with \
          `instruct_session`, archive it once it is done and reopen it with `resume_session` when \
          it has another task. It is a coordinator: it may start sessions of its own in its project \
          when its task needs them, and those are workers that report to it, not to you. Needs no \
@@ -244,7 +244,7 @@ pub(super) const RESUME_SESSION: ToolDef = ToolDef {
                 },
                 "compatibility": compatibility_schema(
                     "this session",
-                    "the project's, else the console's, else the application-wide value",
+                    "the project's, else the workspace's, else the application-wide value",
                 ),
             }),
             &["session"],

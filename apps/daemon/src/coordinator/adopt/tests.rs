@@ -17,7 +17,7 @@ use crate::holder::protocol::SpawnSpec;
 use crate::platform::term::Size;
 use crate::protocol::SessionStatus;
 use crate::test_support::{
-    console_with_project_and_accounts, is_running, programs, project_session, KillOnDrop,
+    is_running, programs, project_session, workspace_with_project_and_accounts, KillOnDrop,
     ScratchDir, PATIENCE,
 };
 
@@ -146,7 +146,7 @@ async fn adopt_in_blocking(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_running_sessions_terminal_is_adopted_with_its_token_scratch_directory_and_status() {
-    let (state, dir) = console_with_project_and_accounts("adopt-session");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-session");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let scratch = run_dir.join("s1");
@@ -189,7 +189,7 @@ async fn a_running_sessions_terminal_is_adopted_with_its_token_scratch_directory
 /// out, and so are the skills its agent took; a meta from a build that predates them gives none.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_launch_keeps_the_standing_notices_its_meta_names() {
-    let (state, dir) = console_with_project_and_accounts("adopt-standing-notices");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-standing-notices");
     record(&state, "s1", SessionStatus::Idle);
     record(&state, "s2", SessionStatus::Idle);
     let run_dir = dir.join("run");
@@ -242,7 +242,7 @@ async fn an_adopted_launch_keeps_the_standing_notices_its_meta_names() {
 /// sighted after the adoption does not hold its messages for good.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_launch_prompt_makes_no_hook_due_and_a_bare_launch_runs_no_start_hook() {
-    let (state, dir) = console_with_project_and_accounts("adopt-launch-prompt");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-launch-prompt");
     record(&state, "s1", SessionStatus::Idle);
     record(&state, "s2", SessionStatus::Idle);
     let run_dir = dir.join("run");
@@ -284,7 +284,7 @@ async fn an_adopted_launch_prompt_makes_no_hook_due_and_a_bare_launch_runs_no_st
 /// nothing written down, are. A record written without a detail stands for a notice without one.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_notice_withdrawn_since_the_spawn_is_not_restored() {
-    let (state, dir) = console_with_project_and_accounts("adopt-notice-withdrawn");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-notice-withdrawn");
     record(&state, "s1", SessionStatus::Idle);
     record(&state, "s2", SessionStatus::Idle);
     let run_dir = dir.join("run");
@@ -376,7 +376,7 @@ async fn a_notice_withdrawn_since_the_spawn_is_not_restored() {
 /// launch it was saved for, before the session is live, and not for one adopted running another.
 #[tokio::test(flavor = "multi_thread")]
 async fn saved_background_work_comes_back_for_the_same_launch_only() {
-    let (state, dir) = console_with_project_and_accounts("adopt-background");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-background");
     record(&state, "s1", SessionStatus::Idle);
     record(&state, "s2", SessionStatus::Idle);
     let run_dir = dir.join("run");
@@ -415,7 +415,7 @@ async fn saved_background_work_comes_back_for_the_same_launch_only() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_scratch_directory_the_daemon_made_for_the_session_is_kept() {
-    let (state, dir) = console_with_project_and_accounts("adopt-scratch");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-scratch");
     record(&state, "s1", SessionStatus::Idle);
     let run_dir = dir.join("run");
     let elsewhere = dir.join("elsewhere");
@@ -436,7 +436,7 @@ async fn only_the_scratch_directory_the_daemon_made_for_the_session_is_kept() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_the_daemon_has_no_use_for_is_ended() {
-    let (state, dir) = console_with_project_and_accounts("adopt-ended");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-ended");
     record(&state, "archived", SessionStatus::Archived);
     record(&state, "stopped", SessionStatus::Interrupted);
     record(&state, "twice", SessionStatus::Working);
@@ -476,13 +476,13 @@ async fn a_terminal_the_daemon_has_no_use_for_is_ended() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_shell_terminal_is_put_back_with_its_project_or_console_and_ended_without_one() {
-    let (state, dir) = console_with_project_and_accounts("adopt-shell");
-    let meta = |id: &str, project: &str, console: Option<&str>| {
+async fn a_shell_terminal_is_put_back_with_its_project_or_workspace_and_ended_without_one() {
+    let (state, dir) = workspace_with_project_and_accounts("adopt-shell");
+    let meta = |id: &str, project: &str, workspace: Option<&str>| {
         ShellMeta {
             id: id.to_string(),
             project_id: project.to_string(),
-            console_id: console.map(str::to_string),
+            workspace_id: workspace.map(str::to_string),
             worktree: None,
             cwd: dir.to_string_lossy().into_owned(),
             created_at: 5,
@@ -493,6 +493,14 @@ async fn a_shell_terminal_is_put_back_with_its_project_or_console_and_ended_with
     let pids = left_behind(
         &dir,
         vec![
+            (
+                "previous",
+                serde_json::json!({
+                    "kind": "shell_terminal", "id": "previous", "project_id": "",
+                    "console_id": "workspace-1", "cwd": dir.to_string_lossy(),
+                }),
+                programs::sleep(60),
+            ),
             ("kept", meta("kept", "project-1", None), programs::sleep(60)),
             (
                 "orphan",
@@ -500,41 +508,45 @@ async fn a_shell_terminal_is_put_back_with_its_project_or_console_and_ended_with
                 programs::sleep(60),
             ),
             (
-                "console-kept",
-                meta("console-kept", "", Some("console-1")),
+                "workspace-kept",
+                meta("workspace-kept", "", Some("workspace-1")),
                 programs::sleep(60),
             ),
             (
-                "console-orphan",
-                meta("console-orphan", "", Some("no-such-console")),
+                "workspace-orphan",
+                meta("workspace-orphan", "", Some("no-such-workspace")),
                 programs::sleep(60),
             ),
         ],
     );
     let _guard = KillOnDrop(pids.clone());
 
-    let (_next, found) = found_all(&dir, 4).await;
+    let (_next, found) = found_all(&dir, 5).await;
     let adopted = adopt_in_blocking(&state, found, dir.join("run")).await;
 
     let mut shells = adopted.shells.clone();
     shells.sort();
-    assert_eq!(shells, ["console-kept", "kept"]);
+    assert_eq!(shells, ["kept", "previous", "workspace-kept"]);
     assert_eq!(adopted.ended, 2);
     let records = state.shell_terminals.list();
-    assert_eq!(records.len(), 2);
+    assert_eq!(records.len(), 3);
     let record = |id: &str| records.iter().find(|record| record.id == id).unwrap();
+    assert_eq!(
+        record("previous").workspace_id.as_deref(),
+        Some("workspace-1")
+    );
     let kept = record("kept");
     assert_eq!(
-        (kept.project_id.as_deref(), kept.console_id.as_deref()),
+        (kept.project_id.as_deref(), kept.workspace_id.as_deref()),
         (Some("project-1"), None)
     );
-    let console_kept = record("console-kept");
+    let workspace_kept = record("workspace-kept");
     assert_eq!(
         (
-            console_kept.project_id.as_deref(),
-            console_kept.console_id.as_deref()
+            workspace_kept.project_id.as_deref(),
+            workspace_kept.workspace_id.as_deref()
         ),
-        (None, Some("console-1"))
+        (None, Some("workspace-1"))
     );
     assert_eq!(kept.created_at, 5);
     assert_eq!(kept.title, "sh");
@@ -542,13 +554,13 @@ async fn a_shell_terminal_is_put_back_with_its_project_or_console_and_ended_with
         kept.screen_inexact,
         "a put back terminal's screen is rebuilt"
     );
-    wait_until_running(&pids, 2);
+    wait_until_running(&pids, 3);
     crate::terminal::shell::close_all(&state).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_that_had_exited_is_adopted_with_its_output_and_goes_through_the_exit_path() {
-    let (state, dir) = console_with_project_and_accounts("adopt-exited");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-exited");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     left_behind(
@@ -581,7 +593,7 @@ async fn a_terminal_that_had_exited_is_adopted_with_its_output_and_goes_through_
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sessions_no_holder_runs_are_marked_interrupted_and_the_adopted_are_not() {
-    let (state, _dir) = console_with_project_and_accounts("adopt-interrupt");
+    let (state, _dir) = workspace_with_project_and_accounts("adopt-interrupt");
     record(&state, "adopted", SessionStatus::Working);
     record(&state, "gone", SessionStatus::Working);
     record(&state, "idle", SessionStatus::Idle);
@@ -628,7 +640,7 @@ async fn a_holder_gone_from_the_registry_listing_is_removed_and_adopts_nothing()
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_sessions_screen_is_rebuilt_from_the_tail_marked_inexact_and_redrawn() {
     use crate::test_support::within;
-    let (state, dir) = console_with_project_and_accounts("adopt-inexact");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-inexact");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let script = crate::test_support::resize::reports_size(
@@ -694,7 +706,7 @@ async fn a_screen_saved_at_the_handover_is_restored_with_the_tail_replayed_over_
         ("another", false, false),
     ] {
         let (state, dir) =
-            console_with_project_and_accounts(&format!("adopt-saved-{reported}-{inexact}"));
+            workspace_with_project_and_accounts(&format!("adopt-saved-{reported}-{inexact}"));
         record(&state, "s1", SessionStatus::Working);
         let run_dir = dir.join("run");
         let pid = left_running_script(
@@ -795,7 +807,7 @@ async fn an_adopted_session_takes_the_root_status_record_it_was_restored_with_as
         ),
         (b"\x1b[H\x1b[2Jno report\r\n", false),
     ] {
-        let (state, dir) = console_with_project_and_accounts("adopt-reported-turn");
+        let (state, dir) = workspace_with_project_and_accounts("adopt-reported-turn");
         record(&state, "s1", SessionStatus::Working);
         let run_dir = dir.join("run");
         let pid = left_running_script(
@@ -835,7 +847,7 @@ async fn an_adopted_session_takes_the_root_status_record_it_was_restored_with_as
 /// A terminal started by this daemon is not marked.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_the_daemon_started_has_no_inexact_screen() {
-    let (state, _dir) = console_with_project_and_accounts("adopt-exact");
+    let (state, _dir) = workspace_with_project_and_accounts("adopt-exact");
     record(&state, "s1", SessionStatus::Working);
     let live = crate::test_support::running(&state, "s1");
     assert!(!live.screen_inexact());
@@ -853,7 +865,7 @@ async fn a_holder_out_of_the_range_is_not_adopted_and_its_session_is_interrupted
     use crate::holder::client::in_process_with;
     use crate::holder::compat::Range;
 
-    let (state, dir) = console_with_project_and_accounts("adopt-out-of-range");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-out-of-range");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let scratch = run_dir.join("s1");
@@ -906,7 +918,7 @@ async fn a_holder_out_of_the_range_is_not_adopted_and_its_session_is_interrupted
 #[tokio::test(flavor = "multi_thread")]
 async fn an_ordinary_stop_releases_a_held_sessions_terminal_and_its_holder_exits() {
     use crate::test_support::within;
-    let (state, dir) = console_with_project_and_accounts("adopt-ordinary-stop-releases");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-ordinary-stop-releases");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let scratch = run_dir.join("s1");
@@ -950,7 +962,7 @@ async fn an_ordinary_stop_releases_a_held_sessions_terminal_and_its_holder_exits
 #[tokio::test(flavor = "multi_thread")]
 async fn a_launch_registered_after_the_stop_listed_the_sessions_is_released_and_waited_for() {
     use crate::test_support::within;
-    let (state, dir) = console_with_project_and_accounts("adopt-late-launch-released");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-late-launch-released");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let scratch = run_dir.join("s1");
@@ -1030,7 +1042,7 @@ async fn claim_in_blocking(
 /// start, and the token and the ledger's launch are still the original launch's.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_a_holder_that_cannot_be_linked_to_runs_stays_claimed_and_is_taken_over_later() {
-    let (state, dir) = console_with_project_and_accounts("adopt-unlinked");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-unlinked");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let scratch = run_dir.join("s1");
@@ -1115,7 +1127,7 @@ async fn a_session_a_holder_that_cannot_be_linked_to_runs_stays_claimed_and_is_t
 /// in the ledger and its claim released.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_claimed_for_a_holder_that_is_gone_is_interrupted_once_it_is_known() {
-    let (state, dir) = console_with_project_and_accounts("adopt-unlinked-gone");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-unlinked-gone");
     record(&state, "s1", SessionStatus::Idle);
     let run_dir = dir.join("run");
     state
@@ -1148,7 +1160,7 @@ async fn a_session_claimed_for_a_holder_that_is_gone_is_interrupted_once_it_is_k
 #[tokio::test(flavor = "multi_thread")]
 async fn saved_background_work_of_a_claimed_session_is_given_back_when_its_holder_is_linked_later()
 {
-    let (state, dir) = console_with_project_and_accounts("adopt-unlinked-background");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-unlinked-background");
     record(&state, "s1", SessionStatus::Idle);
     let run_dir = dir.join("run");
     let scratch = run_dir.join("s1");
@@ -1203,7 +1215,7 @@ async fn saved_background_work_of_a_claimed_session_is_given_back_when_its_holde
 /// dropped with the claim: there is no process left that it could belong to.
 #[tokio::test(flavor = "multi_thread")]
 async fn saved_background_work_of_a_session_claimed_for_a_gone_holder_is_dropped() {
-    let (state, dir) = console_with_project_and_accounts("adopt-unlinked-gone-background");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-unlinked-gone-background");
     record(&state, "s1", SessionStatus::Idle);
     let run_dir = dir.join("run");
     state
@@ -1247,7 +1259,7 @@ async fn saved_background_work_of_a_session_claimed_for_a_gone_holder_is_dropped
 /// run.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_no_record_places_waits_for_every_holder_that_cannot_be_linked_to() {
-    let (state, dir) = console_with_project_and_accounts("adopt-unlinked-unplaced");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-unlinked-unplaced");
     record(&state, "s1", SessionStatus::Working);
     let adopted = claim_in_blocking(&state, vec!["h".to_string()], dir.join("run")).await;
     assert_eq!(adopted.claimed, ["s1"]);
@@ -1279,11 +1291,11 @@ async fn a_session_no_record_places_waits_for_every_holder_that_cannot_be_linked
 #[tokio::test(flavor = "multi_thread")]
 async fn a_shell_terminals_user_name_is_kept_across_adoption_and_its_own_titles() {
     use crate::test_support::within;
-    let (state, dir) = console_with_project_and_accounts("adopt-shell-name");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-shell-name");
     let meta = ShellMeta {
         id: "t1".to_string(),
         project_id: "project-1".to_string(),
-        console_id: None,
+        workspace_id: None,
         worktree: None,
         cwd: dir.to_string_lossy().into_owned(),
         created_at: 5,
@@ -1328,7 +1340,7 @@ async fn a_shell_terminals_user_name_is_kept_across_adoption_and_its_own_titles(
 /// be linked to at start is linked to) is not adopted beside the launch: it is ended.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_of_a_session_being_launched_is_ended_not_adopted() {
-    let (state, dir) = console_with_project_and_accounts("adopt-being-launched");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-being-launched");
     record(&state, "s1", SessionStatus::Working);
     let run_dir = dir.join("run");
     let pids = left_behind(
@@ -1359,7 +1371,7 @@ async fn a_terminal_of_a_session_being_launched_is_ended_not_adopted() {
 /// once it has no process, never beside it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_of_a_holder_being_ended_waits_for_its_end_and_is_resumed_after() {
-    let (state, dir) = console_with_project_and_accounts("adopt-ending");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-ending");
     record(&state, "s1", SessionStatus::Working);
     state
         .store
@@ -1433,7 +1445,7 @@ fn held_at(holder: &str, terminal: &str) -> crate::holder::client::HeldAt {
 /// another.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_saved_screen_of_a_gone_holder_becomes_the_sessions_preview() {
-    let (state, dir) = console_with_project_and_accounts("adopt-gone-preview");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-gone-preview");
     for (id, status) in [
         ("gone", SessionStatus::Working),
         ("done", SessionStatus::Interrupted),
@@ -1522,7 +1534,7 @@ async fn a_saved_screen_of_a_gone_holder_becomes_the_sessions_preview() {
 /// its session kept as the preview the session is interrupted with.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_saved_screen_of_a_holder_found_gone_later_becomes_the_sessions_preview() {
-    let (state, dir) = console_with_project_and_accounts("adopt-resolved-gone-preview");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-resolved-gone-preview");
     record(&state, "s1", SessionStatus::Working);
     state
         .store
@@ -1568,7 +1580,7 @@ async fn a_saved_screen_of_a_holder_found_gone_later_becomes_the_sessions_previe
 async fn a_tail_of_an_ended_holder_becomes_the_sessions_preview_over_a_saved_screen() {
     use crate::holder::client::{EndedTail, Resolved};
 
-    let (state, dir) = console_with_project_and_accounts("adopt-ended-tail-preview");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-ended-tail-preview");
     for (session, launch, terminal) in [("s1", "launch-s1", "t1"), ("s2", "launch-s2", "t2")] {
         record(&state, session, SessionStatus::Working);
         state
@@ -1631,7 +1643,7 @@ async fn a_tail_that_holds_the_handover_mark_is_previewed_on_the_saved_screen() 
     use crate::holder::client::{EndedTail, Resolved};
     use crate::holder::protocol::HandoverTail;
 
-    let (state, dir) = console_with_project_and_accounts("adopt-ended-tail-exact-preview");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-ended-tail-exact-preview");
     let tail = b"stale words\r\nfresh words".to_vec();
     let since = "stale words\r\n".len() as u64;
     let mut tails = Vec::new();
@@ -1717,7 +1729,8 @@ async fn an_adopted_codex_session_accepts_messages_after_its_startup_title_is_re
     use crate::holder::protocol::HandoverTail;
 
     for exact in [false, true] {
-        let (state, dir) = console_with_project_and_accounts(&format!("adopt-codex-ready-{exact}"));
+        let (state, dir) =
+            workspace_with_project_and_accounts(&format!("adopt-codex-ready-{exact}"));
         record_codex(&state, "s1");
         let run_dir = dir.join("run");
         let left = left_with_server(&dir, codex_meta("s1", &run_dir.join("s1")));
@@ -1791,7 +1804,8 @@ async fn an_adopted_codex_session_without_its_own_startup_title_still_refuses_me
         ("trust", trust_screen.as_slice()),
         ("cleared", b"\x1b]2;old title\x07\x1b]2;\x07".as_slice()),
     ] {
-        let (state, dir) = console_with_project_and_accounts(&format!("adopt-codex-held-{label}"));
+        let (state, dir) =
+            workspace_with_project_and_accounts(&format!("adopt-codex-held-{label}"));
         record_codex(&state, "s1");
         state
             .store
@@ -1846,7 +1860,7 @@ async fn an_adopted_idle_claude_session_takes_messages_and_one_at_its_trust_scre
         ("idle", idle.as_bytes(), false),
         ("trust", trust_screen.as_slice(), true),
     ] {
-        let (state, dir) = console_with_project_and_accounts(&format!("adopt-claude-{label}"));
+        let (state, dir) = workspace_with_project_and_accounts(&format!("adopt-claude-{label}"));
         state
             .store
             .insert_session(&project_session("s1", AgentId::CLAUDE, SessionStatus::Idle))
@@ -1901,7 +1915,7 @@ async fn an_adopted_host_rendered_codex_terminal_does_not_start_at_its_title() {
     if !crate::platform::term::facts().host_renders {
         return;
     }
-    let (state, dir) = console_with_project_and_accounts("adopt-codex-host-title");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-codex-host-title");
     record_codex(&state, "s1");
     let run_dir = dir.join("run");
     let pids = left_behind(
@@ -2042,7 +2056,7 @@ fn left_with_server(dir: &ScratchDir, meta: Value) -> LeftWithServer {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_codex_sessions_message_goes_through_its_servers_queue_with_the_thread_from_the_store(
 ) {
-    let (state, dir) = console_with_project_and_accounts("adopt-codex-server");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-codex-server");
     record_codex(&state, "s1");
     let run_dir = dir.join("run");
     let left = left_with_server(&dir, codex_meta("s1", &run_dir.join("s1")));
@@ -2080,7 +2094,7 @@ async fn an_adopted_codex_sessions_message_goes_through_its_servers_queue_with_t
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_terminal_whose_companion_exited_goes_through_the_exit_path() {
-    let (state, dir) = console_with_project_and_accounts("adopt-codex-server-gone");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-codex-server-gone");
     record_codex(&state, "s1");
     let run_dir = dir.join("run");
     let left = left_with_server(&dir, codex_meta("s1", &run_dir.join("s1")));
@@ -2116,7 +2130,7 @@ async fn an_adopted_terminal_whose_companion_exited_goes_through_the_exit_path()
 /// without a transport: the session's messages go to its terminal.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_codex_terminal_with_no_companion_has_no_transport() {
-    let (state, dir) = console_with_project_and_accounts("adopt-codex-no-server");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-codex-no-server");
     record_codex(&state, "s1");
     let run_dir = dir.join("run");
     let pids = left_behind(
@@ -2192,7 +2206,7 @@ async fn reconcile_gone_launch(state: &Arc<AppState>, dir: &ScratchDir) {
 async fn a_gone_holders_launch_is_cleaned_up_even_without_a_persisted_process() {
     use crate::test_support::within;
 
-    let (state, dir) = console_with_project_and_accounts("adopt-empty-ledger-orphan");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-empty-ledger-orphan");
     record(&state, "s1", SessionStatus::Idle);
     let (_owner, companion, descendant) = legacy_gone_launch(&state, &dir);
     assert!(companion.is_running());
@@ -2215,7 +2229,7 @@ async fn a_gone_holders_launch_is_cleaned_up_even_without_a_persisted_process() 
 #[cfg(windows)]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_gone_holders_launch_preserves_unknown_members_when_the_ledger_is_unreadable() {
-    let (state, dir) = console_with_project_and_accounts("adopt-corrupt-ledger-orphan");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-corrupt-ledger-orphan");
     record(&state, "s1", SessionStatus::Idle);
     let (_owner, companion, descendant) = legacy_gone_launch(&state, &dir);
     std::fs::write(dir.join("process-ledger.json"), "{ not a process ledger")
@@ -2246,7 +2260,7 @@ async fn a_gone_holders_launch_preserves_unknown_members_when_the_ledger_is_unre
 async fn a_gone_holders_companion_is_stopped_while_a_persisted_kept_member_survives() {
     use crate::test_support::within;
 
-    let (state, dir) = console_with_project_and_accounts("adopt-kept-ledger-orphan");
+    let (state, dir) = workspace_with_project_and_accounts("adopt-kept-ledger-orphan");
     record(&state, "s1", SessionStatus::Idle);
     let (_owner, companion, kept) = legacy_gone_launch(&state, &dir);
     let previous = json!({

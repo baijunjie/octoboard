@@ -440,7 +440,7 @@ viewer in place of the file, and raises no error alert. Looking the path up agai
 a path link: a look the machine the daemon runs on does not answer in time, or one at a place still stalled from an
 earlier look, says in the same way, in place of the file, that it did not respond in time (see "How long a check or a click may take" under "File paths" in
 `docs/product/terminal-links.md`); reading the file once it is found has no time limit of its own. It has no project around it, so
-in a Markdown file there a relative link stays its text and a relative image shows its alt text. A console session,
+in a Markdown file there a relative link stays its text and a relative image shows its alt text. A hub session,
 which has no project, opens such files the same way.
 
 **A folder** inside the same project or worktree place opens its **entry file** in the viewer, when it has one: a

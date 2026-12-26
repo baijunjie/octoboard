@@ -9,7 +9,7 @@ export { changeScope, createMemoryListeners } from "./memoryListeners";
 export type { MemoryChangeEvent } from "./memoryListeners";
 export { createImportProgressListeners } from "./importProgressListeners";
 export type { ImportProgressEvent } from "./importProgressListeners";
-export { consolePreference, currentConsoleOf, useCurrentConsole } from "./currentConsole";
+export { workspacePreference, currentWorkspaceOf, useCurrentWorkspace } from "./currentWorkspace";
 export { sessionOrderPreference } from "./sessionOrder";
 export { DaemonHostAnnouncement } from "./daemonHost";
 export { DEFAULT_SETTINGS } from "./defaultSettings";
@@ -29,8 +29,8 @@ export {
   sessionRankingOf,
   useAccountSwitchHeld,
   useArchivedOwnerSessions,
-  useConsoleSessions,
-  useConsoleStatusCounts,
+  useHubSessions,
+  useWorkspaceStatusCounts,
   useHasBoundSessions,
   useOwnerSessions,
   useProjectSessions,

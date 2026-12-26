@@ -60,9 +60,9 @@ public final class ScheduledTaskStore {
       tasks = held
     case .scheduledTaskDeleted(let deleted):
       removeTasks { $0.id == deleted.task }
-    case .consoleDeleted(let deleted):
-      // A deleted console's or project's tasks go with it, unannounced.
-      removeTasks { $0.consoleId == deleted.console }
+    case .workspaceDeleted(let deleted):
+      // A deleted workspace's or project's tasks go with it, unannounced.
+      removeTasks { $0.workspaceId == deleted.workspace }
     case .projectDeleted(let deleted):
       removeTasks { $0.projectId == deleted.project }
     case .scheduledTaskRunsListed(let listed):

@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { partSelector } from "../primitives";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Session } from "../protocol";
 import { createStateStore, DaemonProvider, type Daemon } from "../store";
 import { buttons, optionElements } from "../test/dom";
@@ -17,8 +17,8 @@ vi.mock("../preferences/theme", () => ({ useOctoboardTheme: () => ({ resolved: "
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const parentConsole = consoleOf("c-1", "Main");
-const project = projectOf("p-1", parentConsole.id, "Search API", { launch: { claude: { model: "opus", effort: "high" } } });
+const parentWorkspace = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", parentWorkspace.id, "Search API", { launch: { claude: { model: "opus", effort: "high" } } });
 
 async function mount(session: Session, models: "pending" | "unavailable" | "empty" | "listed" | "versioned" | "unknownSource" = "listed") {
   const request = vi.fn(async (body: { type: string; agent?: string; account?: string | null }) => {
@@ -38,7 +38,7 @@ async function mount(session: Session, models: "pending" | "unavailable" | "empt
   });
   const daemon = testDaemon({
     state: {
-      consoles: new Map([[parentConsole.id, parentConsole]]),
+      workspaces: new Map([[parentWorkspace.id, parentWorkspace]]),
       projects: new Map([[project.id, project]]),
       sessions: new Map([[session.id, session]]),
     },
@@ -67,7 +67,7 @@ const picker = (name: string) => buttons().find((button) =>
 
 it("opens on Cancel while confirming is disabled until a value changes", async () => {
   framesAsTimers("pointer");
-  await mount(sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle"));
+  await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle"));
   const cancel = buttons().find((button) => button.textContent === "Cancel")!;
   expect(document.activeElement).toBe(cancel);
   expect(cancel.hasAttribute("data-opening-focus")).toBe(true);
@@ -76,7 +76,7 @@ it("opens on Cancel while confirming is disabled until a value changes", async (
 
 it.each(["mark", "popover"] as const)("hands focus from the model-failure %s to Cancel when an account change removes it and locks both pickers", async (from) => {
   framesAsTimers("pointer");
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle");
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle");
   const { request, store } = await mount(session, "unavailable");
   const mark = document.querySelector<HTMLButtonElement>("button[data-status-mark]")!;
   if (from === "popover") {
@@ -92,7 +92,7 @@ it.each(["mark", "popover"] as const)("hands focus from the model-failure %s to 
 });
 
 it("starts on what the session runs with, waits for a change, and sends only what changed", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { request, onClose, onChangeModel } = await mount(session);
 
   expect(document.body.textContent).toContain("It restarts with these settings and keeps its conversation. A turn in progress is interrupted and continues automatically when safe.");
@@ -116,7 +116,7 @@ it("starts on what the session runs with, waits for a change, and sends only wha
 });
 
 it("clears a value to the agent's own default, and says an interrupted session takes it at its next resume", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "interrupted");
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "interrupted");
   const { onChangeModel } = await mount(session);
 
   expect(document.body.textContent).toContain("It is not running. These settings take effect the next time it resumes.");
@@ -127,7 +127,7 @@ it("clears a value to the agent's own default, and says an interrupted session t
 });
 
 it("names the version of the best available model an unset Model picker resolves to, and the efforts of that model", async () => {
-  const session = sessionOf("s-1", parentConsole.id, undefined, "Fix search", "interrupted");
+  const session = sessionOf("s-1", parentWorkspace.id, undefined, "Fix search", "interrupted");
   await mount(session, "versioned");
 
   expect(picker("Model").textContent).toContain("Best available, Fable 5.1");
@@ -136,13 +136,13 @@ it("names the version of the best available model an unset Model picker resolves
 });
 
 it("words the default model of a source this build does not know as the best available one", async () => {
-  const session = sessionOf("s-1", parentConsole.id, undefined, "Fix search", "interrupted");
+  const session = sessionOf("s-1", parentWorkspace.id, undefined, "Fix search", "interrupted");
   await mount(session, "unknownSource");
   expect(picker("Model").textContent).toContain("Best available, Fable 5.1");
 });
 
 it("takes clearing the Model picker back to unset over a stored retired `best` for no change", async () => {
-  const session = sessionOf("s-1", parentConsole.id, undefined, "Fix search", "interrupted", { model: "best" });
+  const session = sessionOf("s-1", parentWorkspace.id, undefined, "Fix search", "interrupted", { model: "best" });
   const { onChangeModel } = await mount(session, "versioned");
 
   expect(picker("Model").textContent).toContain("Best available");
@@ -155,7 +155,7 @@ it("takes clearing the Model picker back to unset over a stored retired `best` f
 });
 
 it("does not offer Confirm while the session is starting", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "starting", { model: "sonnet" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "starting", { model: "sonnet" });
   const { onChangeModel } = await mount(session);
 
   await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
@@ -165,7 +165,7 @@ it("does not offer Confirm while the session is starting", async () => {
 });
 
 it.each(["pending", "unavailable", "empty"] as const)("leaves stored values unmarked when the model list is %s", async (models) => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
   await mount(session, models);
   expect(picker("Model").textContent).toContain("retired");
   expect(picker("Model").textContent).not.toContain("Not in the list");
@@ -173,7 +173,7 @@ it.each(["pending", "unavailable", "empty"] as const)("leaves stored values unma
 });
 
 it("marks a stored value a loaded list lacks", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
   await mount(session);
   expect(picker("Model").textContent).toContain("Not in the list");
   expect(picker("Reasoning effort").textContent).toContain("Not in the list");
@@ -183,7 +183,7 @@ const setSession = (store: ReturnType<typeof createStateStore>, session: Session
   act(async () => store.setState({ sessions: new Map([[session.id, { ...session, ...extra }]]) }));
 
 it("follows a change made to the session while it is open, for the fields the user has not edited", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { onChangeModel, store } = await mount(session);
   await act(async () => picker("Reasoning effort").click());
   await act(async () => optionElements().find((option) => option.textContent === "high")!.click());
@@ -197,7 +197,7 @@ it("follows a change made to the session while it is open, for the fields the us
 });
 
 it("recomputes what changed against the session's latest values", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { store } = await mount(session);
   await act(async () => picker("Reasoning effort").click());
   await act(async () => optionElements().find((option) => option.textContent === "high")!.click());
@@ -212,7 +212,7 @@ it.each([
   ["starting", { status: "starting" }, "The session is starting…"],
   ["switching its account", { switching_account: true }, "The session is switching accounts…"],
 ] as const)("keeps Confirm disabled when the session becomes %s while the dialog is open", async (_name, change, explanation) => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { onChangeModel, store } = await mount(session);
   await act(async () => picker("Reasoning effort").click());
   await act(async () => optionElements().find((option) => option.textContent === "high")!.click());
@@ -227,7 +227,7 @@ it.each([
 });
 
 it("follows the session again for a field picked back to the session's value", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { onChangeModel, store } = await mount(session);
   await act(async () => picker("Reasoning effort").click());
   await act(async () => optionElements().find((option) => option.textContent === "high")!.click());
@@ -245,7 +245,7 @@ const failureModal = () => document.querySelector('[role="alertdialog"]');
 const acknowledge = () => buttons().find((button) => button.textContent === "OK")!;
 
 it("turns into a failure modal when the session is archived while the dialog is open", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { onChangeModel, onClose, store } = await mount(session);
   await act(async () => picker("Reasoning effort").click());
   await act(async () => optionElements().find((option) => option.textContent === "high")!.click());
@@ -262,7 +262,7 @@ it("turns into a failure modal when the session is archived while the dialog is 
 });
 
 it("turns into a failure modal when the session is deleted while the dialog is open, even if nothing was edited", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle", { has_conversation: false });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle", { has_conversation: false });
   const { onChangeModel, store } = await mount(session);
   expect(failureModal()).toBeNull();
 
@@ -275,28 +275,28 @@ it("turns into a failure modal when the session is deleted while the dialog is o
 });
 
 it("says a running session with no conversation yet starts a fresh one", async () => {
-  await mount(sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle", { has_conversation: false }));
+  await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle", { has_conversation: false }));
   expect(document.body.textContent).toContain("It restarts with these settings and starts a new conversation because nothing has been typed into it yet.");
   expect(document.body.textContent).not.toContain("keeps its conversation");
 });
 
 it("says restarting a session waiting for the user ends the prompt it is showing", async () => {
-  await mount(sessionOf("s-1", parentConsole.id, project.id, "Fix search", "waiting_user"));
+  await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "waiting_user"));
   expect(document.body.textContent).toContain("It is waiting for you, and restarting ends the prompt it is showing.");
 });
 
 it("says restarting a dormant session closes the view of its background agents it is showing", async () => {
-  await mount(sessionOf("s-1", parentConsole.id, project.id, "Fix search", "dormant"));
+  await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "dormant"));
   expect(document.body.textContent).toContain("It is showing its background agents, and restarting closes that view.");
 });
 
 it("does not mention a prompt for a session that is not waiting for the user", async () => {
-  await mount(sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working"));
+  await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working"));
   expect(document.body.textContent).not.toContain("It is waiting for you, and restarting ends the prompt it is showing.");
 });
 
 it("freezes the latest session name when a renamed session is deleted", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle");
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle");
   const { store } = await mount(session);
   await setSession(store, session, { title: "New title" });
   expect(document.querySelector('[role="dialog"] [data-inline-reference]')?.textContent).toBe("New title");
@@ -314,7 +314,7 @@ it.each([
   { source: "project", launch: { observed_model: "claude-fable-5-1" }, running: "Fable", pick: "Opus", model: "opus" },
   { source: "session", launch: { model: "fable", observed_model: "claude-opus-5-5" }, running: "Opus", pick: "Fable", model: "fable" },
 ])("starts on the running model and lets the user reapply the $source model", async ({ launch, running, pick, model }) => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", launch);
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", launch);
   const { onChangeModel } = await mount(session, "versioned");
 
   expect(picker("Model").textContent).toContain(running);
@@ -326,7 +326,7 @@ it.each([
 });
 
 it("takes picking back the model shown from the records for no edit", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
   const { onChangeModel } = await mount(session, "versioned");
 
   await pickOption("Model", (text) => text.startsWith("Opus"));
@@ -337,7 +337,7 @@ it("takes picking back the model shown from the records for no edit", async () =
 });
 
 it("sends the untouched effort shown from the records along with a changed model", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "high", observed_effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "high", observed_effort: "low" });
   const { onChangeModel } = await mount(session);
 
   expect(picker("Reasoning effort").textContent).toContain("low");
@@ -350,7 +350,7 @@ it("sends the untouched effort shown from the records along with a changed model
 });
 
 it("sends the untouched model shown from the records along with a changed effort", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
   const { onChangeModel } = await mount(session, "versioned");
 
   await pickOption("Reasoning effort", (text) => text === "max");
@@ -360,7 +360,7 @@ it("sends the untouched model shown from the records along with a changed effort
 });
 
 it("takes a session running what it is launched with as it did before the records were read", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { observed_model: "claude-opus-5-5", observed_effort: "high" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { observed_model: "claude-opus-5-5", observed_effort: "high" });
   const { onChangeModel } = await mount(session, "versioned");
 
   expect(picker("Model").textContent).toContain("Opus");
@@ -373,7 +373,7 @@ it("takes a session running what it is launched with as it did before the record
 });
 
 it("shows the launch model until the model list is known", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
   await mount(session, "pending");
 
   expect(picker("Model").textContent).toContain("opus");
@@ -381,7 +381,7 @@ it("shows the launch model until the model list is known", async () => {
 });
 
 it("leaves the launch model in place when the observed model is not in the list", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { observed_model: "claude-sonnet-9-9" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { observed_model: "claude-sonnet-9-9" });
   await mount(session, "versioned");
 
   expect(picker("Model").textContent).toContain("Opus");
@@ -389,7 +389,7 @@ it("leaves the launch model in place when the observed model is not in the list"
 });
 
 it.each(["pending", "unavailable"] as const)("shows the launch effort while the model list is %s, though the records show another", async (models) => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { effort: "high", observed_effort: "low" });
+  const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "high", observed_effort: "low" });
   await mount(session, models);
 
   expect(picker("Reasoning effort").textContent).toContain("high");

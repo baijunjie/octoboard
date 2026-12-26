@@ -10,7 +10,7 @@ import { createFixtureDaemon } from "./fixtureDaemon";
 import { handledImportItems, importDisagreement, importProgressDisagreement, withClientValuesEcho } from "./fixtureConfiguration";
 
 it("answers the first inspection, then refuses later reads with the staged reinspection error", async () => {
-  const inspection = inspected({ consoles: [] });
+  const inspection = inspected({ workspaces: [] });
   const reinspection = { code: "configuration_version_unsupported", params: { version: "3", oldest: "1", supported: "2" }, message: "unsupported configuration version" };
   const daemon = createFixtureDaemon({ configuration: { inspection, reinspection } });
   const request = { type: "inspect_configuration" as const, document: {} };
@@ -20,7 +20,7 @@ it("answers the first inspection, then refuses later reads with the staged reins
 });
 
 it("keeps answering repeated inspections when no reinspection refusal is staged", async () => {
-  const inspection = inspected({ consoles: [] });
+  const inspection = inspected({ workspaces: [] });
   const daemon = createFixtureDaemon({ configuration: { inspection } });
   for (let read = 0; read < 2; read += 1) {
     await expect(daemon.request({ type: "inspect_configuration", document: {} })).resolves.toMatchObject({ type: "configuration_inspected", ...inspection });
@@ -44,12 +44,12 @@ const result = (
   settings_applied: settings?.settings_applied ? documentSettings(settings.settings_applied) : null,
   settings_error: null,
   accounts: null,
-  consoles: [{ name: "Work", status, console: status === "created" ? "c-1" : null, error: null, account_fallbacks: [], projects }],
+  workspaces: [{ name: "Work", status, workspace: status === "created" ? "c-1" : null, error: null, account_fallbacks: [], projects }],
 });
 const request = (resolutions: { project: number; kind: "exported_path" | "clone" }[], apply_settings?: SettingsSection[]) => ({
   type: "import_configuration" as const,
   document: {},
-  resolutions: resolutions.map(({ project, kind }) => ({ console: 0, project, choice: { kind } })),
+  resolutions: resolutions.map(({ project, kind }) => ({ workspace: 0, project, choice: { kind } })),
   apply_settings,
 });
 
@@ -59,7 +59,7 @@ describe("importDisagreement", () => {
     expect(importDisagreement(request([{ project: 0, kind: "exported_path" }, { project: 2, kind: "clone" }]), result(projects))).toBeUndefined();
   });
 
-  it("looks into no project of a console that could not be created, whose projects are all not tried whatever was asked", () => {
+  it("looks into no project of a workspace that could not be created, whose projects are all not tried whatever was asked", () => {
     const projects = [project("A", "not_attempted"), project("B", "not_attempted")];
     expect(importDisagreement(request([{ project: 0, kind: "clone" }]), result(projects, undefined, "failed"))).toBeUndefined();
   });
@@ -101,15 +101,15 @@ describe("importDisagreement", () => {
   });
 });
 
-describe("importDisagreement over the consoles", () => {
-  it("finds consoles reported that the request asked not to create", () => {
-    const request = { type: "import_configuration" as const, document: {}, apply_consoles: false };
+describe("importDisagreement over the workspaces", () => {
+  it("finds workspaces reported that the request asked not to create", () => {
+    const request = { type: "import_configuration" as const, document: {}, apply_workspaces: false };
     expect(importDisagreement(request, result([project("A", "created", "clone")]))).toMatch(/asked for none/);
   });
 
-  it("finds none where the request asked for no consoles and the result has none, or left the choice out", () => {
-    expect(importDisagreement({ type: "import_configuration" as const, document: {}, apply_consoles: false, resolutions: [{ console: 0, project: 0, choice: { kind: "clone" } }] }, { ...result([]), consoles: [] })).toBeUndefined();
-    expect(importDisagreement({ type: "import_configuration" as const, document: {} }, { ...result([]), consoles: [] })).toBeUndefined();
+  it("finds none where the request asked for no workspaces and the result has none, or left the choice out", () => {
+    expect(importDisagreement({ type: "import_configuration" as const, document: {}, apply_workspaces: false, resolutions: [{ workspace: 0, project: 0, choice: { kind: "clone" } }] }, { ...result([]), workspaces: [] })).toBeUndefined();
+    expect(importDisagreement({ type: "import_configuration" as const, document: {} }, { ...result([]), workspaces: [] })).toBeUndefined();
   });
 });
 
@@ -206,8 +206,8 @@ describe("withClientValuesEcho", () => {
 
 describe("an import's language", () => {
   const importing = (settings_applied: DocumentSettings) => {
-    const daemon = createFixtureDaemon({ configuration: { inspection: REVIEW, imported: { ...imported({ consoles: [] }), settings_applied } } });
-    const request = daemon.request({ type: "import_configuration", document: { settings: {} }, apply_consoles: false, apply_settings: [...SETTINGS_SECTIONS] });
+    const daemon = createFixtureDaemon({ configuration: { inspection: REVIEW, imported: { ...imported({ workspaces: [] }), settings_applied } } });
+    const request = daemon.request({ type: "import_configuration", document: { settings: {} }, apply_workspaces: false, apply_settings: [...SETTINGS_SECTIONS] });
     return { daemon, request };
   };
 
@@ -239,7 +239,7 @@ describe("handledImportItems", () => {
   };
   const inspection = inspected({
     settings: REVIEW.settings,
-    consoles: [
+    workspaces: [
       { name: "A", account_fallbacks: [], projects: [inspectedProject({ name: "A1", path: "/a1" }), inspectedProject({ name: "A2", path: "/a2" })] },
       { name: "B", account_fallbacks: [], projects: [] },
     ],
@@ -252,10 +252,10 @@ describe("handledImportItems", () => {
   const request = { type: "import_configuration" as const, document: {}, import_id: "i" };
   const accountItems: ImportItem[] = ["W", "X", "Y"].map((_, account) => ({ kind: "account", agent: "claude", account }));
 
-  it("lists the clone directory, the accounts not left out (one that exists whatever was chosen for it), the Agent accounts settings, each console with the projects that have a resolution, then the settings, as the daemon announces them", () => {
+  it("lists the clone directory, the accounts not left out (one that exists whatever was chosen for it), the Agent accounts settings, each workspace with the projects that have a resolution, then the settings, as the daemon announces them", () => {
     expect(
       handledImportItems(
-        { ...request, apply_accounts: true, account_resolutions: [{ agent: "claude", account: 0, leave_out: true }, { agent: "claude", account: 2, leave_out: true }], resolutions: [{ console: 0, project: 1, choice: { kind: "clone" } }], apply_settings: ["git"] },
+        { ...request, apply_accounts: true, account_resolutions: [{ agent: "claude", account: 0, leave_out: true }, { agent: "claude", account: 2, leave_out: true }], resolutions: [{ workspace: 0, project: 1, choice: { kind: "clone" } }], apply_settings: ["git"] },
         inspection,
       ),
     ).toEqual<ImportItem[]>([
@@ -263,26 +263,26 @@ describe("handledImportItems", () => {
       { kind: "account", agent: "claude", account: 1 },
       { kind: "account", agent: "claude", account: 2 },
       { kind: "agent_settings" },
-      { kind: "console", console: 0 },
-      { kind: "project", console: 0, project: 1 },
-      { kind: "console", console: 1 },
+      { kind: "workspace", workspace: 0 },
+      { kind: "project", workspace: 0, project: 1 },
+      { kind: "workspace", workspace: 1 },
       { kind: "settings" },
     ]);
   });
 
   it("lists no clone directory where this machine's own is kept or the document has no usable one, and no Agent accounts settings the document does not carry", () => {
-    const base = { ...request, apply_accounts: true, apply_consoles: false, apply_settings: ["git"] as SettingsSection[] };
+    const base = { ...request, apply_accounts: true, apply_workspaces: false, apply_settings: ["git"] as SettingsSection[] };
     expect(handledImportItems({ ...base, apply_clone_dir: false }, inspection)).toEqual([...accountItems, { kind: "agent_settings" }, { kind: "settings" }]);
     const without = { ...inspection, settings: { ...REVIEW.settings!, default_clone_dir: null }, accounts: { ...inspection.accounts!, agent_settings: null } };
     expect(handledImportItems(base, without)).toEqual([...accountItems, { kind: "settings" }]);
   });
 
-  it("lists no console or project where the request asks for none, and no account or settings it does not ask for", () => {
-    expect(handledImportItems({ ...request, apply_consoles: false, resolutions: [{ console: 0, project: 0, choice: { kind: "clone" } }] }, inspection)).toEqual([]);
+  it("lists no workspace or project where the request asks for none, and no account or settings it does not ask for", () => {
+    expect(handledImportItems({ ...request, apply_workspaces: false, resolutions: [{ workspace: 0, project: 0, choice: { kind: "clone" } }] }, inspection)).toEqual([]);
   });
 
   it("lists the accounts of the agents apply_agents lists alone, the Agent accounts settings staying whatever is listed", () => {
-    const base = { ...request, apply_accounts: true, apply_consoles: false };
+    const base = { ...request, apply_accounts: true, apply_workspaces: false };
     expect(handledImportItems({ ...base, apply_agents: ["codex"] }, inspection)).toEqual<ImportItem[]>([{ kind: "agent_settings" }]);
     expect(handledImportItems({ ...base, apply_agents: ["claude"] }, inspection)).toEqual([...accountItems, { kind: "agent_settings" }]);
   });
@@ -305,7 +305,7 @@ describe("the import of chosen agents", () => {
     accounts: [{ name, directory: `~/.${name}`, foreign_directory: false, proposed_directory: `/h/.${name}`, status: "new" as const, in_use_by: null, error: null, share_default_config: false, disabled: false }],
   });
   const inspection = inspected({
-    consoles: [],
+    workspaces: [],
     accounts: {
       agents_to_add: ["grok"],
       agents: [entry("claude", "W"), entry("codex", "X")],
@@ -321,7 +321,7 @@ describe("the import of chosen agents", () => {
   });
   const applied = (agent: Agent, name: string) => ({ agent, accounts: [{ name, status: "created" as const, account: `a-${name}`, error: null }], default_name_applied: false, default_disabled_applied: null });
   const result = imported({
-    consoles: [],
+    workspaces: [],
     accounts: {
       agents_added: ["grok"],
       agents: [applied("claude", "W"), applied("codex", "X")],
@@ -330,7 +330,7 @@ describe("the import of chosen agents", () => {
     },
   });
   const importing = (apply_agents?: Agent[]) =>
-    createFixtureDaemon({ configuration: { inspection, imported: result } }).request({ type: "import_configuration", document: {}, apply_accounts: true, apply_consoles: false, apply_agents });
+    createFixtureDaemon({ configuration: { inspection, imported: result } }).request({ type: "import_configuration", document: {}, apply_accounts: true, apply_workspaces: false, apply_agents });
 
   it("reports every agent the document carries where apply_agents is absent", async () => {
     expect(await importing()).toMatchObject({ accounts: { agents_added: ["grok"], agents: [{ agent: "claude" }, { agent: "codex" }], agent_settings_applied: { agent_tags: { codex: ["t"] }, provider_settings: { claude: { mode: "a" } } } } });
@@ -344,41 +344,41 @@ describe("the import of chosen agents", () => {
   });
 
   it("refuses an agent the document carries nothing for, by its product name, before anything is done", async () => {
-    const only = inspected({ consoles: [], accounts: { ...inspection.accounts!, agents: [entry("codex", "X")], agents_to_add: [], agent_settings: { ...inspection.accounts!.agent_settings!, provider_settings: {}, agent_tags: {} } } });
+    const only = inspected({ workspaces: [], accounts: { ...inspection.accounts!, agents: [entry("codex", "X")], agents_to_add: [], agent_settings: { ...inspection.accounts!.agent_settings!, provider_settings: {}, agent_tags: {} } } });
     await expect(
-      createFixtureDaemon({ configuration: { inspection: only, imported: result } }).request({ type: "import_configuration", document: {}, apply_accounts: true, apply_consoles: false, apply_agents: ["claude"] }),
+      createFixtureDaemon({ configuration: { inspection: only, imported: result } }).request({ type: "import_configuration", document: {}, apply_accounts: true, apply_workspaces: false, apply_agents: ["claude"] }),
     ).rejects.toMatchObject({ code: "import_agent_missing", params: { agent: "Claude Code" } });
-    const byTags = inspected({ consoles: [], accounts: { ...inspection.accounts!, agents: [], agents_to_add: [], agent_settings: { ...inspection.accounts!.agent_settings!, provider_settings: {}, agent_tags: { codex: ["t"] } } } });
+    const byTags = inspected({ workspaces: [], accounts: { ...inspection.accounts!, agents: [], agents_to_add: [], agent_settings: { ...inspection.accounts!.agent_settings!, provider_settings: {}, agent_tags: { codex: ["t"] } } } });
     const carried = createFixtureDaemon({ configuration: { inspection: byTags, imported: result } });
-    await expect(carried.request({ type: "import_configuration", document: {}, apply_accounts: true, apply_consoles: false, apply_agents: ["codex"] })).resolves.toMatchObject({ type: "configuration_imported" });
-    await expect(carried.request({ type: "import_configuration", document: {}, apply_accounts: true, apply_consoles: false, apply_agents: ["claude"] })).rejects.toMatchObject({ code: "import_agent_missing" });
+    await expect(carried.request({ type: "import_configuration", document: {}, apply_accounts: true, apply_workspaces: false, apply_agents: ["codex"] })).resolves.toMatchObject({ type: "configuration_imported" });
+    await expect(carried.request({ type: "import_configuration", document: {}, apply_accounts: true, apply_workspaces: false, apply_agents: ["claude"] })).rejects.toMatchObject({ code: "import_agent_missing" });
   });
 });
 
 describe("importProgressDisagreement", () => {
   const settings: ImportItem = { kind: "settings" };
-  const project = (p: number): ImportItem => ({ kind: "project", console: 0, project: p });
-  const handled: ImportItem[] = [{ kind: "account", agent: "claude", account: 0 }, { kind: "console", console: 0 }, project(0), project(1), { kind: "console", console: 1 }, settings];
+  const project = (p: number): ImportItem => ({ kind: "project", workspace: 0, project: p });
+  const handled: ImportItem[] = [{ kind: "account", agent: "claude", account: 0 }, { kind: "workspace", workspace: 0 }, project(0), project(1), { kind: "workspace", workspace: 1 }, settings];
   const report = (item: ImportItem, state: "creating" | "cloning" | "done" | "not_attempted"): ImportProgressFixture => ({ item, state });
   const failed = (item: ImportItem): ImportProgressFixture => ({ item, state: "failed", error: { code: "internal_error", params: {}, message: "x" } });
 
-  it("finds none for an import part-way: what is behind it settled, the console of the running project done as soon as it was created, the rest waiting", () => {
+  it("finds none for an import part-way: what is behind it settled, the workspace of the running project done as soon as it was created, the rest waiting", () => {
     expect(
       importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[1], "done"), failed(project(0)), report(project(1), "cloning")]),
     ).toBeUndefined();
     expect(importProgressDisagreement(handled, [])).toBeUndefined();
   });
 
-  it("finds none for a console being created, whose projects still wait", () => {
+  it("finds none for a workspace being created, whose projects still wait", () => {
     expect(importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[1], "creating")])).toBeUndefined();
   });
 
-  it("finds none for a console that could not be created, whose projects were not tried", () => {
+  it("finds none for a workspace that could not be created, whose projects were not tried", () => {
     expect(importProgressDisagreement(handled, [report(handled[0], "done"), failed(handled[1]), report(project(0), "not_attempted"), report(project(1), "not_attempted"), report(handled[4], "creating")])).toBeUndefined();
   });
 
   it("finds an item that is not handled, or reported twice", () => {
-    expect(importProgressDisagreement(handled, [report({ kind: "console", console: 5 }, "done")])).toMatch(/does not handle/);
+    expect(importProgressDisagreement(handled, [report({ kind: "workspace", workspace: 5 }, "done")])).toMatch(/does not handle/);
     expect(importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[0], "creating")])).toMatch(/twice/);
   });
 
@@ -387,11 +387,11 @@ describe("importProgressDisagreement", () => {
     expect(importProgressDisagreement(handled, [report(project(0), "done")])).toMatch(/after an item that still waits/);
   });
 
-  it("finds a project that moved on while its console is not done, or one not tried under a console that was created", () => {
-    expect(importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[1], "creating"), report(project(0), "creating")])).toMatch(/its console is creating/);
-    expect(importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[1], "done"), report(project(0), "not_attempted")])).toMatch(/its console is done/);
-    expect(importProgressDisagreement(handled, [report(handled[0], "done"), failed(handled[1]), report(project(0), "done")])).toMatch(/its console is failed/);
-    expect(importProgressDisagreement(handled, [report(handled[0], "done"), failed(handled[1]), report(project(0), "not_attempted")])).toMatch(/still waits though its console failed/);
+  it("finds a project that moved on while its workspace is not done, or one not tried under a workspace that was created", () => {
+    expect(importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[1], "creating"), report(project(0), "creating")])).toMatch(/its workspace is creating/);
+    expect(importProgressDisagreement(handled, [report(handled[0], "done"), report(handled[1], "done"), report(project(0), "not_attempted")])).toMatch(/its workspace is done/);
+    expect(importProgressDisagreement(handled, [report(handled[0], "done"), failed(handled[1]), report(project(0), "done")])).toMatch(/its workspace is failed/);
+    expect(importProgressDisagreement(handled, [report(handled[0], "done"), failed(handled[1]), report(project(0), "not_attempted")])).toMatch(/still waits though its workspace failed/);
   });
 
   it("finds a state only a project has on another item", () => {

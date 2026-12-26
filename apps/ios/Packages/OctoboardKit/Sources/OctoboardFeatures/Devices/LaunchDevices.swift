@@ -6,7 +6,7 @@
   /// Real devices set up from launch arguments, for checking the app against a daemon without driving its screens:
   /// `-addDevice <connection details>` saves a device from the text a QR code carries (once per account and machine),
   /// `-connectDevices YES` connects every saved device, `-selectDevice <name>` shows the device of that name (with
-  /// `-selectSession <console id>/<session id>`, that session selected), `-answerPassword <password>` answers the
+  /// `-selectSession <workspace id>/<session id>`, that session selected), `-answerPassword <password>` answers the
   /// password prompts, which the app otherwise asks in a sheet, and `-resetState YES` first forgets every saved
   /// device, every private key the keychain holds and the app's own settings, so each UI test starts the same. Debug
   /// builds only.
@@ -74,7 +74,7 @@
           let parts = target.split(separator: "/", maxSplits: 1).map(String.init)
           if parts.count == 2 {
             var navigation = model.navigation[id] ?? NavigationState()
-            navigation.consoleID = parts[0]
+            navigation.workspaceID = parts[0]
             navigation.selectedSessions[parts[0]] = parts[1]
             model.navigation[id] = navigation
           }

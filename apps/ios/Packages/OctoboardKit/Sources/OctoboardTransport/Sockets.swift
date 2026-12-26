@@ -28,7 +28,7 @@ final class ControlSocket: ControlConnection, @unchecked Sendable {
 
   /// Opens the control connection on `socket`, which carries the version the daemon's `hello` gives. A first event
   /// other than a `hello` is a daemon older than the hello, which counts as another generation.
-  static func open(_ socket: WebSocket) async throws -> ControlSocket {
+  static func open(_ socket: WebSocket, appGeneration: Int) async throws -> ControlSocket {
     var iterator = socket.messages.makeAsyncIterator()
     var hello: ControlOutput.Event.Hello?
     while hello == nil {
@@ -40,8 +40,16 @@ final class ControlSocket: ControlConnection, @unchecked Sendable {
       hello = received
     }
     _ = consume iterator
+    guard let hello else { throw NoHello.closed }
+    // The snapshot can arrive in the same read as hello. Check the generation before the event reader starts.
+    if let failure = GenerationCheck.failure(
+      generation: hello.generation, daemonVersion: hello.daemonVersion, appGeneration: appGeneration)
+    {
+      await socket.close()
+      throw failure
+    }
     let connection = ControlSocket(
-      socket: socket, daemon: DaemonVersion(daemonVersion: hello!.daemonVersion, generation: hello!.generation))
+      socket: socket, daemon: DaemonVersion(daemonVersion: hello.daemonVersion, generation: hello.generation))
     connection.start()
     return connection
   }

@@ -35,7 +35,7 @@ fn a_document_is_refused_by_what_it_is_before_it_is_read_any_further() {
         let err = parse(&value).expect_err(&value.to_string());
         assert_eq!(code_of(&err), code, "{value}");
     }
-    parse(&document(vec![console("Hub", Vec::new())])).expect("a valid document is read");
+    parse(&document(vec![workspace("Hub", Vec::new())])).expect("a valid document is read");
 }
 
 #[test]
@@ -55,20 +55,20 @@ fn an_unsupported_version_is_refused_with_the_range_this_daemon_reads() {
 
 #[test]
 fn a_document_without_exported_by_is_read_with_none() {
-    let mut value = document(vec![console("Hub", Vec::new())]);
+    let mut value = document(vec![workspace("Hub", Vec::new())]);
     value.as_object_mut().unwrap().remove("exported_by");
 
     let parsed = parse(&value).expect("read");
 
     assert_eq!(parsed.exported_by, None);
-    assert_eq!(parsed.consoles.len(), 1);
+    assert_eq!(parsed.workspaces.len(), 1);
 }
 
 /// A document carries only the settings of the sections it was exported with, so a key may be
 /// absent; the git workflow, once present, is whole.
 #[test]
 fn an_absent_setting_is_read_as_not_carried_but_a_partial_git_workflow_is_refused() {
-    let mut complete = with_settings(document(vec![console("Hub", Vec::new())]), true, false);
+    let mut complete = with_settings(document(vec![workspace("Hub", Vec::new())]), true, false);
     complete["settings"]["keep_sessions_in_own_project"] = json!(true);
     let read = parse(&complete).expect("a complete settings region is read");
     assert_eq!(
@@ -105,7 +105,7 @@ fn an_absent_setting_is_read_as_not_carried_but_a_partial_git_workflow_is_refuse
 /// to the nearest whole pixel (the client then holds it within its range) and drops any other value.
 #[test]
 fn a_terminal_font_size_that_is_not_a_whole_number_does_not_make_the_document_unreadable() {
-    let complete = with_settings(document(vec![console("Hub", Vec::new())]), true, false);
+    let complete = with_settings(document(vec![workspace("Hub", Vec::new())]), true, false);
     let beyond_u32 = json!(u64::from(u32::MAX) + 1);
     let cases = [
         (json!(18), Some(18)),
@@ -139,20 +139,20 @@ fn an_agent_left_out_of_a_per_agent_entry_reads_as_unset() {
         model: Some("grok-4".to_string()),
         effort: None,
     };
-    let mut hub = console("Hub", vec![project("repo", "/work/repo")]);
+    let mut hub = workspace("Hub", vec![project("repo", "/work/repo")]);
     hub.accounts[AgentId::CODEX] = named("Work");
     hub.launch[AgentId::GROK] = launch.clone();
     hub.projects[0].accounts[AgentId::CLAUDE] = ProjectAccountRef::Default;
     let mut value = document(vec![hub]);
     let parsed = parse(&value).expect("read");
-    assert_eq!(parsed.consoles[0].accounts[AgentId::CODEX], named("Work"));
-    assert_eq!(parsed.consoles[0].launch[AgentId::GROK], launch);
+    assert_eq!(parsed.workspaces[0].accounts[AgentId::CODEX], named("Work"));
+    assert_eq!(parsed.workspaces[0].launch[AgentId::GROK], launch);
     assert_eq!(
-        parsed.consoles[0].projects[0].accounts[AgentId::CLAUDE],
+        parsed.workspaces[0].projects[0].accounts[AgentId::CLAUDE],
         ProjectAccountRef::Default
     );
 
-    let hub = &mut value["consoles"][0];
+    let hub = &mut value["workspaces"][0];
     hub["accounts"].as_object_mut().unwrap().remove("codex");
     hub["launch"].as_object_mut().unwrap().remove("grok");
     hub["projects"][0]["accounts"]
@@ -161,10 +161,13 @@ fn an_agent_left_out_of_a_per_agent_entry_reads_as_unset() {
         .remove("claude");
     let parsed = parse(&value).expect("read");
 
-    assert_eq!(parsed.consoles[0].accounts[AgentId::CODEX], None);
-    assert_eq!(parsed.consoles[0].launch[AgentId::GROK], Launch::default());
+    assert_eq!(parsed.workspaces[0].accounts[AgentId::CODEX], None);
     assert_eq!(
-        parsed.consoles[0].projects[0].accounts[AgentId::CLAUDE],
+        parsed.workspaces[0].launch[AgentId::GROK],
+        Launch::default()
+    );
+    assert_eq!(
+        parsed.workspaces[0].projects[0].accounts[AgentId::CLAUDE],
         ProjectAccountRef::Inherit
     );
 }
@@ -182,13 +185,13 @@ fn a_reference_is_rebound_by_agent_and_name_ignoring_case_and_falls_back_to_the_
             name: name.to_string(),
         })
     };
-    let mut hub = console("Hub", Vec::new());
+    let mut hub = workspace("Hub", Vec::new());
     // Matches by case-insensitive name in its own agent; the Grok one has no account at all;
     // the Codex one names an account that exists for Claude only.
     hub.accounts[AgentId::CLAUDE] = named("WORK");
     hub.accounts[AgentId::CODEX] = named("Work");
     hub.accounts[AgentId::GROK] = named("Work");
-    let bound = rebinder.console(&hub);
+    let bound = rebinder.workspace(&hub);
     assert_eq!(
         bound.accounts[AgentId::CLAUDE].as_deref(),
         Some("claude-work")
@@ -215,7 +218,7 @@ fn a_reference_is_rebound_by_agent_and_name_ignoring_case_and_falls_back_to_the_
         name: "work".to_string(),
     };
     let bound = rebinder.project(&unmatched);
-    // The default account is pinned, not left to the console's reference.
+    // The default account is pinned, not left to the workspace's reference.
     assert_eq!(bound.accounts[AgentId::CLAUDE], ProjectAccount::Default);
     assert_eq!(bound.accounts[AgentId::CODEX], ProjectAccount::Default);
     assert_eq!(bound.accounts[AgentId::GROK], ProjectAccount::Default);
@@ -323,4 +326,125 @@ fn a_path_written_on_another_operating_system_derives_no_directory() {
     assert!(!is_foreign(&own));
     assert!(!is_foreign("app"));
     assert!(is_foreign(foreign));
+}
+
+/// A document is upgraded in memory. The caller keeps the original JSON, including
+/// text that happens to use an old command name or scope.
+#[tokio::test]
+async fn each_released_format_preserves_instructions_and_shortcuts_through_import() {
+    for version in 1..=5 {
+        let (state, _dir) = app_state("import-previous-format");
+        let source = json!({
+            "format": CONFIGURATION_FORMAT, "version": version,
+            "settings": { "keyboard_shortcuts": {
+                "nextConsoleSession": { "code": "KeyN", "shift": true },
+                "previousConsoleSession": null,
+                "lock": { "code": "KeyK" }
+            }},
+            "consoles": [{
+                "name": "My console", "default_agent": "codex",
+                "accounts": {}, "launch": {}, "project_session_launch": {},
+                "console_session_prompt": "Preserve nextConsoleSession", "projects": []
+            }]
+        });
+        let inspected = inspect(&state, &source).await.unwrap();
+        assert_eq!(inspected.workspaces[0].name, "My console");
+        let result = apply(
+            &state,
+            &source,
+            Vec::new(),
+            ApplyOptions {
+                settings: vec![SettingsSection::KeyboardShortcuts],
+                accounts: None,
+                workspaces: true,
+                clone_dir: false,
+                connectors: false,
+                agents: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            result.settings_applied.unwrap().keyboard_shortcuts,
+            Some(json!({
+                "nextHubSession": { "code": "KeyN", "shift": true },
+                "previousHubSession": null,
+                "lock": { "code": "KeyK" }
+            }))
+        );
+        let id = result.workspaces[0].workspace.as_deref().unwrap();
+        let created = state.store.require_workspace(id).unwrap();
+        assert_eq!(created.name, "My console");
+        assert_eq!(
+            created.hub_session_prompt.as_deref(),
+            Some("Preserve nextConsoleSession")
+        );
+        assert_eq!(source["version"], version);
+        assert_eq!(source["consoles"][0]["name"], "My console");
+    }
+}
+
+#[test]
+fn upgrading_v5_keeps_connector_scope_order_and_distinguishes_an_empty_list_from_absence() {
+    let mut raw = json!({
+        "version": 5, "consoles": [{}, {}],
+        "connectors": [{
+            "server": { "env": { "consoles": "console" } },
+            "rules": [
+                { "consoles": [1, 0], "session_kinds": "console" },
+                { "consoles": [], "session_kinds": "both" },
+                { "session_kinds": "project" }
+            ]
+        }]
+    });
+    upgrade::upgrade(raw.as_object_mut().unwrap(), 5).unwrap();
+    assert_eq!(
+        raw["connectors"][0],
+        json!({
+            "server": { "env": { "consoles": "console" } },
+            "rules": [
+                { "workspaces": [1, 0], "session_kinds": "hub" },
+                { "workspaces": [], "session_kinds": "both" },
+                { "session_kinds": "project" }
+            ]
+        })
+    );
+    assert_eq!(raw["workspaces"], json!([{}, {}]));
+    assert!(raw.get("consoles").is_none());
+}
+
+#[test]
+fn ambiguous_names_and_obsolete_connector_scopes_are_refused_before_deserializing() {
+    for (mut raw, reason) in [
+        (
+            json!({ "version": 5, "consoles": [], "workspaces": [] }),
+            "both `consoles` and `workspaces` are present",
+        ),
+        (
+            json!({ "version": 5, "consoles": [{ "console_session_prompt": null, "hub_session_prompt": "new" }] }),
+            "both `console_session_prompt` and `hub_session_prompt` are present",
+        ),
+        (
+            json!({ "version": 5, "settings": { "keyboard_shortcuts": { "nextConsoleSession": null, "nextHubSession": {} } } }),
+            "both `nextConsoleSession` and `nextHubSession` are present",
+        ),
+        (
+            json!({ "version": 4, "connectors": [{ "rules": [{ "console": 0, "consoles": [1] }] }] }),
+            "a connector rule specifies more than one workspace scope",
+        ),
+        (
+            json!({ "version": 5, "connectors": [{ "rules": [{ "consoles": [0], "workspaces": [1] }] }] }),
+            "both `consoles` and `workspaces` are present",
+        ),
+        (
+            json!({ "version": 6, "connectors": [{ "rules": [{ "consoles": [0] }] }] }),
+            "a connector rule uses an obsolete workspace scope",
+        ),
+    ] {
+        let version = raw["version"].as_u64().unwrap() as u32;
+        assert_eq!(
+            upgrade::upgrade(raw.as_object_mut().unwrap(), version).unwrap_err(),
+            reason
+        );
+    }
 }

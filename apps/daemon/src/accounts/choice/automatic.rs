@@ -10,7 +10,7 @@ use super::standing::{
     agent_can_open, agent_is_available, blocked_by, candidate_dir, cannot_open, CannotOpen,
 };
 use crate::accounts::quotas;
-use crate::protocol::{AgentId, Console, Project};
+use crate::protocol::{AgentId, Project, Workspace};
 use crate::state::AppState;
 use crate::time::now_millis;
 
@@ -63,7 +63,7 @@ pub(crate) fn first_openable_agent(state: &Arc<AppState>, preferred: AgentId) ->
 /// scheduled task that leaves its agent to the run, every other opening keeping to its agent). An
 /// agent's account is, first, while `auto_select_account` is on, the one whose weekly quota is to
 /// be spent first ([`preferred_weekly_account`]); then the one it inherits: `inherited`, for its
-/// agent, else the project's or console's ([`session_account`]); then the first in the saved order
+/// agent, else the project's or workspace's ([`session_account`]); then the first in the saved order
 /// ([`account_candidates`]). The setting decides only where the choice starts, never whether it
 /// moves on to another account.
 ///
@@ -79,7 +79,7 @@ pub(crate) fn first_openable_agent(state: &Arc<AppState>, preferred: AgentId) ->
 pub(crate) fn automatic_open_choice(
     state: &Arc<AppState>,
     preferred: AgentId,
-    console: &Console,
+    workspace: &Workspace,
     project: Option<&Project>,
     inherited: Option<(AgentId, Option<String>)>,
     other_agents: bool,
@@ -91,7 +91,7 @@ pub(crate) fn automatic_open_choice(
         if let Some((_, account)) = inherited.as_ref().filter(|(of, _)| *of == agent) {
             accounts.push(account.clone());
         }
-        accounts.push(session_account(state, agent, console, project, None)?.0);
+        accounts.push(session_account(state, agent, workspace, project, None)?.0);
         accounts.extend(account_candidates(state, agent)?);
         Ok(accounts)
     };
@@ -124,14 +124,14 @@ pub(crate) fn automatic_open_choice(
 }
 
 /// The agent and the account an opening of `preferred` takes, before its account is resolved
-/// against the project and console ([`session_account`]): `preferred` and the account the opening
+/// against the project and workspace ([`session_account`]): `preferred` and the account the opening
 /// names (`named`, `Some(None)` the default account), or what [`automatic_open_choice`] picks for
 /// one that names none (`None`), of `preferred` alone unless `other_agents`. The account is `None`
 /// when nothing could be picked.
 pub(crate) fn opening_choice(
     state: &Arc<AppState>,
     preferred: AgentId,
-    console: &Console,
+    workspace: &Workspace,
     project: Option<&Project>,
     named: Option<Option<String>>,
     other_agents: bool,
@@ -140,7 +140,7 @@ pub(crate) fn opening_choice(
         return Ok((preferred, named));
     }
     Ok(
-        match automatic_open_choice(state, preferred, console, project, None, other_agents)? {
+        match automatic_open_choice(state, preferred, workspace, project, None, other_agents)? {
             Some((agent, account)) => (agent, Some(account)),
             None => (preferred, None),
         },

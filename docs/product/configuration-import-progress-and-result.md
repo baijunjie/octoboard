@@ -13,7 +13,7 @@ done, failed or not attempted — out of every item the import handles, and the 
 processed"). The count is not announced at each step: assistive technology is told when the import starts and again
 when every item has been processed.
 
-Under it, one card per item group, in the review's order: a card for each console, with a row for each of its
+Under it, one card per item group, in the review's order: a card for each workspace, with a row for each of its
 projects the import places; a card headed **Default clone directory** when the import writes the file's; a card headed
 **Settings**, standing for every section checked at once, when the rest of the settings are applied; a card headed
 **Agent account settings** when the import applies them; and a card for each agent with accounts the import handles,
@@ -21,27 +21,27 @@ with a row for each of those accounts; and a card headed **Connectors** when the
 each connector the import handles (see "Progress while an import runs" in
 `docs/product/configuration-export-and-import.md`). A project or an account left out has no row, and an agent with no
 account to handle — an agent left unchecked included — has no card; an account that already exists has its row,
-whatever was chosen for it, and so has a connector that is kept as it is, done at once. There are no tabs. Each console, project, account and settings card shows its state beside its name, a
+whatever was chosen for it, and so has a connector that is kept as it is, done at once. There are no tabs. Each workspace, project, account and settings card shows its state beside its name, a
 glyph followed by its word:
 
 - **Waiting** — not started yet;
 - **Creating…**, or **Cloning…** for a project being cloned, with the grey spinner in place of the glyph — being worked on;
-- **Done** — finished. A console is done as soon as it is created, before its projects, and an account that already
+- **Done** — finished. A workspace is done as soon as it is created, before its projects, and an account that already
   exists is done at once;
 - **Failed** — with its reason written out under the name, as in the result (see "The import result" below), and
   **Details** where there is more, disabled, like everything else in the dialog, until the import has ended;
-- **Not attempted** — a project whose console could not be created, with a line saying so.
+- **Not attempted** — a project whose workspace could not be created, with a line saying so.
 
 The progress shows no account fallback marks or totals: those are the result's.
 
 ## The import result
 
-The result shows a single region directly. With several regions, tabs follow the review's order. **Consoles and
-projects** appears when the file's consoles were imported. **Settings** appears when the import attempted to apply the
+The result shows a single region directly. With several regions, tabs follow the review's order. **Workspaces and
+projects** appears when the file's workspaces were imported. **Settings** appears when the import attempted to apply the
 checked sections or wrote the file's default clone directory. **Agent accounts** and **Connectors** appear when those
 regions were imported. The tallest result panel sets the dialog's height across tab switches, up to the space
 available in the window. Content that exceeds the available space scrolls in the shared dialog body.
-A tab whose region holds a failure — on Consoles and projects, a console or project
+A tab whose region holds a failure — on Workspaces and projects, a workspace or project
 that failed or was not attempted; on Settings, settings that could not be applied; on Agent accounts, an account that
 failed or agent account settings that could not be applied; on Connectors, a connector that failed — has the warning glyph, as in the review (see "The import review" in
 `docs/product/configuration-export-and-import-dialogs.md`), and the first such tab is the one open; otherwise the
@@ -49,24 +49,24 @@ first tab is. Nothing stands above the tabs: each region's totals are its
 own, and whether nothing failed is judged by that region's own failures alone.
 
 The result is the only place the import's failures are shown: no error alert opens for them. A failure is written out
-where it happened, under the name of the row it concerns or, for a console, in its card's header under its name: the
+where it happened, under the name of the row it concerns or, for a workspace, in its card's header under its name: the
 reason in Octoboard's own words, under it the one thing to do about it, and, where there is more, a **Details** button that opens the further
 explanation and the raw text (see "Names and diagnostic details" in `docs/product/error-alerts.md`). An outcome is a
 glyph followed by its word, each outcome with a glyph of its own, and is not a control.
 
-### Consoles and projects in the result
+### Workspaces and projects in the result
 
-A line of totals, each item a full phrase, the items set apart by dots: the consoles created, the projects created, the
-projects left out, how many failed — consoles and projects together — and the projects not attempted, each only when
+A line of totals, each item a full phrase, the items set apart by dots: the workspaces created, the projects created, the
+projects left out, how many failed — workspaces and projects together — and the projects not attempted, each only when
 there were any, and **Nothing failed** when nothing failed and nothing went unattempted.
 
-Then a card for each console, its header holding the console's name and always its outcome, **Created** or
+Then a card for each workspace, its header holding the workspace's name and always its outcome, **Created** or
 **Failed**, with the reason in the header under the name when it failed; then a row for each of its projects, or a line saying
 that it has none. A project's row has the project's name and its outcome — **Created**, **Left out**, **Failed** or
 **Not attempted** — on one line, the outcome going under the name where the row is narrow. Under them, for a project
 created, a muted line saying how it was placed (at its exported path, in the default clone directory, cloned from its
-remote, in the directory chosen); for a project not attempted, that its console could not be created; for a project
-that failed, its reason. A console or project whose account references fell back to a default account has the warning
+remote, in the directory chosen); for a project not attempted, that its workspace could not be created; for a project
+that failed, its reason. A workspace or project whose account references fell back to a default account has the warning
 mark right after its name, on the card's header or the project's row (see "Account fallbacks" in
 `docs/product/configuration-export-and-import-dialogs.md`); the result has no list of them elsewhere.
 
@@ -111,7 +111,7 @@ for a connector added by hand (see "Connectors" in `docs/product/skills-and-plug
 When the settings could not be applied, a red compact alert titled that the settings could not be imported, saying so
 with the reason, its remedy and **Details** (see "Failures shown on the screen" in `docs/product/error-alerts.md`). When
 they were refused because a setting changed while the import ran, it says that settings changed during the import
-instead, with the remedy to check them in Settings and change any that should match the file; the consoles, projects and
+instead, with the remedy to check them in Settings and change any that should match the file; the workspaces, projects and
 accounts the import created stay. Beside it, when the file's default clone directory had been written before the rest
 failed, a **Git** card with its one line, **Default clone directory**, badged **Matches the file**, saying that it was
 set before the other settings failed to apply and giving the directory; and nothing else.

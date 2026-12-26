@@ -59,7 +59,7 @@ private typealias F = ProtocolFixtures
   @Test func theSizeArrivesWithTheSnapshotAndFollowsEachUpdate() throws {
     let store = DeviceStore()
     func session(_ context: F.Fields?) -> F.Fields {
-      F.session(id: "s1", console: "c1", title: "Plan", context.map { ["context": $0] } ?? [:])
+      F.session(id: "s1", workspace: "c1", title: "Plan", context.map { ["context": $0] } ?? [:])
     }
     func shown() -> SessionContextUsage? { SessionContextUsage(store.sessions["s1"]?.context) }
     func apply(_ frame: String) throws {
@@ -67,7 +67,7 @@ private typealias F = ProtocolFixtures
     }
     try apply(
       F.snapshot(
-        consoles: [F.console(id: "c1", name: "Work")], projects: [],
+        workspaces: [F.workspace(id: "c1", name: "Work")], projects: [],
         sessions: [session(["tokens": 248_000, "window": 1_000_000, "used_percent": 25])]))
     #expect(shown()?.window?.percent == 25)
     try apply(F.sessionUpserted(session(["tokens": 900_000, "window": 1_000_000, "used_percent": 90])))

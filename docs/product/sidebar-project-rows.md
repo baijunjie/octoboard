@@ -1,6 +1,6 @@
 # Project rows
 
-A project row lists one of the console's projects under the sidebar's Projects heading (see "The console sessions
+A project row lists one of the workspace's projects under the sidebar's Projects heading (see "The hub sessions
 section and the project list" in `docs/product/sidebar.md`).
 
 A project row shows the project's name and a chevron after the name. Clicking the row, or Enter or Space on it,
@@ -9,10 +9,10 @@ interrupted session; a project with only archived sessions starts collapsed. Thi
 first appears in the window, including projects added later. After that, the project expands or collapses on its own
 only when whether it has an unarchived session changes: gaining one while it had none — a session opened in it or
 reopened from the archive — expands it, and losing its last one — archived or deleted — collapses it. Any other session
-change leaves its state, including one set by hand, as it is. This holds in whichever console is shown, and while a
-focus mode replaces the list — a console session's focus mode has no fold control of its own — so a session opened there
+change leaves its state, including one set by hand, as it is. This holds in whichever workspace is shown, and while a
+focus mode replaces the list — a hub session's focus mode has no fold control of its own — so a session opened there
 in a project that had none leaves the project expanded on returning to the list. The state is kept per window across
-console switches and entering or leaving focus mode, and is not stored: reloading the window applies the default again.
+workspace switches and entering or leaving focus mode, and is not stored: reloading the window applies the default again.
 The chevron always shows while the project is collapsed, and only while the row is hovered or focused while it is
 expanded, and while hidden it takes no room, so a long name runs as far as it would in a session row and ends sooner
 when the chevron appears. The hover chevron fades and opens out as it appears, and back as it goes, briefly — at once
@@ -38,8 +38,8 @@ At the row's end are its pin button while the project is pinned (see "Pinning" i
 `docs/product/order-of-projects-and-sessions.md`), then a **+** button, **New session**, which opens the new-session
 dialog for that project (see "The session dialog" in `docs/product/opening-sessions.md`) — or, with the primary modifier
 held, opens the session at once without it (see "Opening a session with defaults" in `docs/product/opening-sessions.md`)
-— and the project's action menu. The same menu is the focused project's, and a project's heading in a console session's
-focus mode, apart from the items those views leave out (see "What both views show" and "A console session's focus mode"
+— and the project's action menu. The same menu is the focused project's, and a project's heading in a hub session's
+focus mode, apart from the items those views leave out (see "What both views show" and "A hub session's focus mode"
 in `docs/product/focus-mode.md`). Choosing an action closes the menu at once; submenu entries open their next menu.
 Separators split it into five groups, in this order: the first holds **Pin** / **Unpin**, as in a session's menu, and
 the actions for viewing the project inside the app (**Focus mode**, **View archive**); then the top-level **Copy project
@@ -53,9 +53,9 @@ without moving the others.
   `docs/product/archive-view.md` for what it lists and how each item looks); choosing one selects it (see "Selecting a
   session" in `docs/product/sidebar.md`). After them, **View all**, without a count, opens the archive view whenever the
   project has an archived session, including when all of them fit in the submenu. A project with no archived session
-  shows only a disabled item saying so. On a project's heading in a console session's focus mode, the submenu covers
-  only the project's share of that console session's archive, and its View all opens the console session's archive view
-  instead (see "A console session's focus mode" in `docs/product/focus-mode.md`).
+  shows only a disabled item saying so. On a project's heading in a hub session's focus mode, the submenu covers
+  only the project's share of that hub session's archive, and its View all opens the hub session's archive view
+  instead (see "A hub session's focus mode" in `docs/product/focus-mode.md`).
 - **Copy project name**, then **Copy absolute path** — top-level actions in their own group, copying the project's name
   exactly or its resolved directory path on the daemon's host. Available in all the project-menu placements above,
   including right-click menus. Both appear as soon as the menu opens. The directory is looked up then, with only the
@@ -106,20 +106,20 @@ An expanded project lists its sessions that are not archived as session rows, wi
 the middle of each child row and stopping at the last child. With none, it shows an empty row saying there are no
 sessions yet; the whole row is a button that opens the new-session dialog for that project, as the row's **+** button
 does (see "Empty rows" in `docs/product/sidebar.md`). With no agent both added and installed, the row's **+** is
-disabled and the empty row instead explains why no agent is available, with the same icon and no action as the console
+disabled and the empty row instead explains why no agent is available, with the same icon and no action as the hub
 sessions section (see "When no agent can open a session" in `docs/product/opening-sessions.md`).
 
 A session **bound to another of the project's sessions** — one that session started, a coordinator's own sessions
 included (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`) — is listed **under that
 session**, one level deeper, inset with the same rounded connectors toward each child row. Independent project
-coordinators and sessions bound to a console session stay at the project's own level, so a project's sessions go at most
+coordinators and sessions bound to a hub session stay at the project's own level, so a project's sessions go at most
 two levels deep. The nesting has no fold control of its own: the sessions under an owner fold away with their project,
 like every other session row.
 
 ## Project menu keyboard shortcuts
 
 A project's action menu offers these letters on its top-level actions, in its row, its focus header and its heading
-inside a console session's focus mode, wherever the corresponding item is offered. They act on the project the menu
+inside a hub session's focus mode, wherever the corresponding item is offered. They act on the project the menu
 belongs to under "Menu keyboard shortcuts" in `docs/product/keyboard-shortcuts.md`.
 
 | Action | Letter |
@@ -133,7 +133,7 @@ belongs to under "Menu keyboard shortcuts" in `docs/product/keyboard-shortcuts.m
 | Memory | M |
 | Remove project | D |
 
-The focus header leaves out Pin / Unpin and Focus mode; a heading inside a console session's focus mode leaves out Focus
+The focus header leaves out Pin / Unpin and Focus mode; a heading inside a hub session's focus mode leaves out Focus
 mode. View archive, Open in, Open panel and Git are submenus and have no temporary letter shortcuts.
 
 ## Opening the system file manager

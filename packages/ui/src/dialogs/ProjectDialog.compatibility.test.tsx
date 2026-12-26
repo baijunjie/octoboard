@@ -6,7 +6,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { fakeTimers } from "../test/clock";
 import { providerLabel, settingMessageKey } from "../agents/providers";
 import { CodedError } from "../errors/codedError";
-import { consoleOf, projectOf } from "../fixtures/builders";
+import { workspaceOf, projectOf } from "../fixtures/builders";
 import { translatorFor, type MessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { ClientRequestBody, Event, Project } from "../protocol";
@@ -31,9 +31,9 @@ async function pick(value: string, provider = first) {
 }
 async function mount(project = projectOf("p", "c", "Project", { default_agent: first.id }), inherited = false, create = false) {
   fakeTimers();
-  const owner = consoleOf("c", "Console", { project_session_launch: { [first.id]: { compatibility: { [setting().id]: inherited } } } });
+  const owner = workspaceOf("c", "Workspace", { project_session_launch: { [first.id]: { compatibility: { [setting().id]: inherited } } } });
   const pending: { body: ClientRequestBody; resolve: (event: Event) => void; reject: (error: Error) => void }[] = [];
-  const daemon = testDaemon({ state: { consoles: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]) }, request: async (body) => {
+  const daemon = testDaemon({ state: { workspaces: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]) }, request: async (body) => {
     if (body.type === "list_agent_models") return { type: "agent_models", id: null, agent: body.agent, account: body.account ?? null, models: [], unavailable: null };
     return new Promise<Event>((resolve, reject) => pending.push({ body, resolve, reject }));
   } });
@@ -41,7 +41,7 @@ async function mount(project = projectOf("p", "c", "Project", { default_agent: f
   onTestFinished(() => {
     act(() => root.unmount()); container.remove();
   });
-  await act(async () => root.render(<DaemonProvider value={daemon}><ProjectDialog consoleId={owner.id} project={create ? undefined : project} onClose={() => {}} /></DaemonProvider>));
+  await act(async () => root.render(<DaemonProvider value={daemon}><ProjectDialog workspaceId={owner.id} project={create ? undefined : project} onClose={() => {}} /></DaemonProvider>));
   return { daemon, pending, owner };
 }
 
@@ -53,7 +53,7 @@ it("puts each agent's switches on its tab, keeps hidden-agent edits and saves on
   expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Agent launch settings");
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
   expect(tabs).toContain(providerLabel(t, TEST_PROVIDERS, first.id));
-  expect(field().textContent).toContain("Same as console, Off");
+  expect(field().textContent).toContain("Same as workspace, Off");
   await pick("On");
   await click([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === providerLabel(t, TEST_PROVIDERS, second.id)));
   expect(pickerNamed("Default agent").textContent).toContain(providerLabel(t, TEST_PROVIDERS, first.id));
@@ -63,14 +63,14 @@ it("puts each agent's switches on its tab, keeps hidden-agent edits and saves on
   expect(pending[0].body).toMatchObject({ type: "update_project", launch: { [first.id]: { compatibility: { [setting().id]: true } }, [second.id]: { compatibility: { [setting(second).id]: false } } }, base_versions: { [path()]: 7, [path(second)]: 9 } });
 });
 
-it("clears a held switch with null and follows live console and agent changes", async () => {
+it("clears a held switch with null and follows live workspace and agent changes", async () => {
   const project = projectOf("p", "c", "Project", { default_agent: first.id, launch: { [first.id]: { compatibility: { [setting().id]: true } } }, versions: { [path()]: 4 } });
   const { daemon, pending, owner } = await mount(project);
-  await click(button("Advanced")); await pick("Same as console");
-  expect(field().textContent).toContain("Same as console, Off");
-  act(() => daemon.store.setState({ consoles: new Map([[owner.id, { ...owner, project_session_launch: {} }]]) }));
+  await click(button("Advanced")); await pick("Same as workspace");
+  expect(field().textContent).toContain("Same as workspace, Off");
+  act(() => daemon.store.setState({ workspaces: new Map([[owner.id, { ...owner, project_session_launch: {} }]]) }));
   act(() => daemon.store.setState((state) => ({ settings: { ...state.settings, provider_settings: { [first.id]: { [setting().id]: true } } } })));
-  expect(field().textContent).toContain("Same as console, On");
+  expect(field().textContent).toContain("Same as workspace, On");
   await click(button("Save"));
   expect(pending[0].body).toEqual({ type: "update_project", project: project.id, launch: { [first.id]: { compatibility: { [setting().id]: null } } }, base_versions: { [path()]: 4 } });
 });

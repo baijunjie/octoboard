@@ -565,7 +565,7 @@ pub(crate) async fn polls_ran() {
 mod tests {
 
     use super::*;
-    use crate::protocol::{AgentId, Console, Session, SessionKind};
+    use crate::protocol::{AgentId, Session, SessionKind, Workspace};
     use crate::test_support::{
         bare_session, captured_interrupt, fresh_interrupt, fresh_interrupt_of, idle_stand_in,
         queued_prompt_after_interrupt, ScratchDir, ScratchFile, StandIn, CAPTURED_TURN,
@@ -827,13 +827,13 @@ mod tests {
         assert!(!is_interrupt_line(&entry.to_string(), i64::MIN, None));
     }
 
-    fn state_with_console(name: &str) -> (Arc<AppState>, ScratchDir) {
+    fn state_with_workspace(name: &str) -> (Arc<AppState>, ScratchDir) {
         let (state, dir) = crate::test_support::app_state(&format!("transcript-{name}"));
         state
             .store
-            .insert_console(&Console {
-                id: "console-1".to_string(),
-                name: "Console".to_string(),
+            .insert_workspace(&Workspace {
+                id: "workspace-1".to_string(),
+                name: "Workspace".to_string(),
                 workdir: dir.to_string_lossy().into_owned(),
                 default_agent: AgentId::CLAUDE,
                 project_session_agent: None,
@@ -841,11 +841,11 @@ mod tests {
                 launch: Default::default(),
                 project_session_launch: Default::default(),
                 icon: None,
-                console_session_prompt: None,
+                hub_session_prompt: None,
                 created_at: 0,
                 versions: Default::default(),
             })
-            .expect("console");
+            .expect("workspace");
         (state, dir)
     }
 
@@ -868,7 +868,7 @@ mod tests {
     /// twice in a row must not leave two watchers racing to write the session's status.
     #[test]
     fn a_newer_watch_supersedes_the_one_before_it() {
-        let (state, _dir) = state_with_console("supersede-generations");
+        let (state, _dir) = state_with_workspace("supersede-generations");
         let first = state.begin_record_watch("s");
         let second = state.begin_record_watch("s");
         assert_ne!(first, second);
@@ -880,7 +880,7 @@ mod tests {
     /// it, the write does not run at all.
     #[test]
     fn a_retired_watch_makes_no_write() {
-        let (state, _dir) = state_with_console("retired-write");
+        let (state, _dir) = state_with_workspace("retired-write");
         let generation = state.begin_record_watch("s");
         state.end_record_watch("s");
         assert_eq!(
@@ -912,7 +912,7 @@ mod tests {
 
     impl Fixture {
         fn new(name: &str, session: Session) -> Self {
-            let (state, dir) = state_with_console(name);
+            let (state, dir) = state_with_workspace(name);
             state.store.insert_session(&session).expect("session");
             let live = idle_stand_in(&session.id);
             state.register_live(live.clone());

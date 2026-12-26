@@ -121,9 +121,9 @@ import Testing
     let l = Localizer(language: "en")
     let store = DeviceStore()
     let snapshot = ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "c1", name: "Work")],
-      projects: [ProtocolFixtures.project(id: "p1", console: "c1", name: "api")],
-      sessions: [ProtocolFixtures.session(id: "s1", console: "c1", project: "p1", title: "Fix login")])
+      workspaces: [ProtocolFixtures.workspace(id: "c1", name: "Work")],
+      projects: [ProtocolFixtures.project(id: "p1", workspace: "c1", name: "api")],
+      sessions: [ProtocolFixtures.session(id: "s1", workspace: "c1", project: "p1", title: "Fix login")])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     let error = DaemonError(code: "queued_message_discarded", message: "Dropped.")
     let failure = PresentedError(device: "Mac", title: nil, error: error, content: "Check the logs", session: "s1")
@@ -139,7 +139,7 @@ import Testing
     // A session the device no longer holds, or one with no title to show, is not named: no raw id.
     let gone = PresentedError(device: "Mac", title: nil, error: error, session: "s9")
     #expect(ErrorAlert.message(gone, hint: nil, store: store, l: l, issueURL: issueURL).hasPrefix(l.message(error)))
-    let untitled = ProtocolFixtures.sessionUpserted(ProtocolFixtures.session(id: "s2", console: "c1", title: ""))
+    let untitled = ProtocolFixtures.sessionUpserted(ProtocolFixtures.session(id: "s2", workspace: "c1", title: ""))
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(untitled.utf8)))
     let nameless = PresentedError(device: "Mac", title: nil, error: error, session: "s2")
     #expect(ErrorAlert.message(nameless, hint: nil, store: store, l: l, issueURL: issueURL).hasPrefix(l.message(error)))

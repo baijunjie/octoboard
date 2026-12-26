@@ -35,12 +35,12 @@ it says the same of what is happening now. The daemon stores it as `auto_approve
 
 ## Automatically approve skill, plugin and connector changes
 
-A switch, **off to begin with**: whether a console session's call of a skill and plugin tool that writes — adding or
+A switch, **off to begin with**: whether a hub session's call of a skill and plugin tool that writes — adding or
 removing a marketplace, installing, importing, updating or deleting a skill or plugin, creating, changing or deleting a
 connector, configuring a plugin's MCP server, turning a package, a plugin's skill or MCP server, or automatic updates
 on or off, or changing which sessions get a package — is carried out without asking the user (see "The user's
 approval of a change" in `docs/product/skill-and-plugin-tools.md`). While the switch is off the row's description says that,
-once it is on, a console session can do so without asking first; while it is on, it says that a console session can do
+once it is on, a hub session can do so without asking first; while it is on, it says that a hub session can do
 so without asking first. The daemon stores it as `auto_approve_extension_changes`. What the user does in Settings'
 Extensions section is not affected.
 
@@ -63,7 +63,7 @@ off the user makes from the window is not affected.
 
 ## Automatically approve scheduled task changes
 
-A switch, **off to begin with**: whether a console session's or project coordinator's call of a scheduled task tool
+A switch, **off to begin with**: whether a hub session's or project coordinator's call of a scheduled task tool
 that writes — creating, changing, turning on or off, deleting or running a scheduled task — is carried out without
 asking the user (see "The user's approval of a session's task change" in `docs/product/scheduled-tasks.md`). While the
 switch is off the row's description says that, once it is on, a session can do so without asking first; while it is
@@ -78,7 +78,7 @@ Questions card, decisions as options the user can pick and values as fields to f
 omits that guidance. The available tools and permission prompts stay the same. The row explains the preference
 and that changes apply to new sessions.
 The daemon stores it as `ask_questions_as_choices`. A session already running keeps what it was told when it launched; when
-a change reaches a console session is in "The console session's instruction file" in
+a change reaches a hub session is in "The hub session's instruction file" in
 `docs/product/launching-agents.md`. An agent can neither read nor change the switch through the settings tools (see
 "Who reads and changes what" in `docs/product/agent-settings-tools.md`).
 

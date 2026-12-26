@@ -7,10 +7,10 @@ async fn an_exported_configuration_is_imported_as_it_is() {
     let area = ScratchDir::new("import-roundtrip-area");
     let (source, _source_dir) = app_state("import-roundtrip-source");
     let repo = directory(&area, "repo");
-    let exported_console = crate::protocol::Console {
-        id: "console-1".to_string(),
+    let exported_workspace = crate::protocol::Workspace {
+        id: "workspace-1".to_string(),
         name: "Hub".to_string(),
-        workdir: "/consoles/console-1".to_string(),
+        workdir: "/workspaces/workspace-1".to_string(),
         default_agent: AgentId::CLAUDE,
         project_session_agent: Some(AgentId::GROK),
         accounts: Default::default(),
@@ -24,14 +24,14 @@ async fn an_exported_configuration_is_imported_as_it_is() {
             },
         ),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 1,
         versions: Default::default(),
     };
-    source.store.insert_console(&exported_console).unwrap();
+    source.store.insert_workspace(&exported_workspace).unwrap();
     let mut stored = Project {
         id: "project-1".to_string(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         host_id: crate::store::LOCAL_HOST_ID.to_string(),
         name: "repo".to_string(),
         path: repo.to_string_lossy().into_owned(),
@@ -54,9 +54,9 @@ async fn an_exported_configuration_is_imported_as_it_is() {
             .unwrap();
 
     let (target, _target_dir) = app_state("import-roundtrip-target");
-    let consoles = inspect(&target, &exported).await.unwrap().consoles;
+    let workspaces = inspect(&target, &exported).await.unwrap().workspaces;
     assert_eq!(
-        consoles[0].projects[0].default,
+        workspaces[0].projects[0].default,
         Some(DirectoryChoiceKind::ExportedPath)
     );
     import(
@@ -75,16 +75,16 @@ async fn an_exported_configuration_is_imported_as_it_is() {
     assert_eq!(created.tags, ["t"]);
     assert_eq!(created.description.as_deref(), Some("Round trip."));
     assert!(!created.trust_consent, "trust is not carried over");
-    let console = target.store.list_consoles().unwrap().remove(0);
-    assert_eq!(console.project_session_agent, Some(AgentId::GROK));
+    let workspace = target.store.list_workspaces().unwrap().remove(0);
+    assert_eq!(workspace.project_session_agent, Some(AgentId::GROK));
     assert_eq!(
-        console.project_session_launch[AgentId::CLAUDE]
+        workspace.project_session_launch[AgentId::CLAUDE]
             .model
             .as_deref(),
         Some("opus")
     );
     assert_eq!(
-        console.project_session_launch[AgentId::CLAUDE]
+        workspace.project_session_launch[AgentId::CLAUDE]
             .effort
             .as_deref(),
         Some("high")
@@ -92,7 +92,7 @@ async fn an_exported_configuration_is_imported_as_it_is() {
 
     // A document that names no agent for project sessions follows `default_agent`.
     let mut unnamed = exported.clone();
-    unnamed["consoles"][0]
+    unnamed["workspaces"][0]
         .as_object_mut()
         .unwrap()
         .remove("project_session_agent")
@@ -105,15 +105,15 @@ async fn an_exported_configuration_is_imported_as_it_is() {
     )
     .await
     .unwrap();
-    let console = other.store.list_consoles().unwrap().remove(0);
-    assert_eq!(console.project_session_agent, None);
-    assert_eq!(console.project_session_default(), AgentId::CLAUDE);
+    let workspace = other.store.list_workspaces().unwrap().remove(0);
+    assert_eq!(workspace.project_session_agent, None);
+    assert_eq!(workspace.project_session_default(), AgentId::CLAUDE);
 }
 
 #[tokio::test]
 async fn the_documents_settings_are_shown_by_inspecting_and_applied_only_when_asked_for() {
     let (state, _dir) = app_state("import-settings");
-    let full = with_settings(document(vec![console("Hub", Vec::new())]), true, false);
+    let full = with_settings(document(vec![workspace("Hub", Vec::new())]), true, false);
     assert!(!state.store.auto_pull_repositories().unwrap());
     assert!(state.store.auto_delete_unresumable_archives().unwrap());
 
@@ -138,7 +138,7 @@ async fn the_documents_settings_are_shown_by_inspecting_and_applied_only_when_as
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -157,7 +157,7 @@ async fn the_documents_settings_are_shown_by_inspecting_and_applied_only_when_as
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -184,10 +184,10 @@ async fn the_documents_settings_are_shown_by_inspecting_and_applied_only_when_as
     assert!(!state.store.auto_delete_unresumable_archives().unwrap());
 }
 
-/// A full export carries both application settings and a single console's carries none, and
+/// A full export carries both application settings and a single workspace's carries none, and
 /// importing the full one on another machine sets both.
 #[tokio::test]
-async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_none() {
+async fn a_full_export_round_trips_both_settings_and_a_workspace_export_carries_none() {
     let (source, source_dir) = app_state("import-round-trip-source");
     source.store.set_auto_pull_repositories(true).unwrap();
     source
@@ -195,8 +195,8 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
         .set_auto_delete_unresumable_archives(false)
         .unwrap();
     source.store.set_resume_sessions_on_start(true).unwrap();
-    let hub = crate::test_support::console(&source_dir);
-    source.store.insert_console(&hub).unwrap();
+    let hub = crate::test_support::workspace(&source_dir);
+    source.store.insert_workspace(&hub).unwrap();
     let full = serde_json::to_value(
         crate::config_document::export::build(&source.store, &export::Selection::full(true))
             .unwrap(),
@@ -205,7 +205,7 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
     let single = serde_json::to_value(
         crate::config_document::export::build(
             &source.store,
-            &export::Selection::console(&hub.id, true),
+            &export::Selection::workspace(&hub.id, true),
         )
         .unwrap(),
     )
@@ -222,7 +222,7 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -239,7 +239,7 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -259,8 +259,8 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
 async fn a_document_without_the_resume_setting_leaves_it_as_this_machine_has_it() {
     let (state, dir) = app_state("import-resume-setting-absent");
     state.store.set_resume_sessions_on_start(true).unwrap();
-    let hub = crate::test_support::console(&dir);
-    state.store.insert_console(&hub).unwrap();
+    let hub = crate::test_support::workspace(&dir);
+    state.store.insert_workspace(&hub).unwrap();
     let mut full = serde_json::to_value(
         crate::config_document::export::build(&state.store, &export::Selection::full(true))
             .unwrap(),
@@ -281,7 +281,7 @@ async fn a_document_without_the_resume_setting_leaves_it_as_this_machine_has_it(
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -319,7 +319,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
         .unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let full = serde_json::to_value(
         crate::config_document::export::build(&source.store, &export::Selection::full(true))
@@ -362,7 +362,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -384,7 +384,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -410,7 +410,7 @@ async fn a_document_without_the_scheduled_task_approval_leaves_the_machines_own_
     source.store.set_auto_approve_handoffs(true).unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let mut older = serde_json::to_value(
         crate::config_document::export::build(&source.store, &export::Selection::full(true))
@@ -438,7 +438,7 @@ async fn a_document_without_the_scheduled_task_approval_leaves_the_machines_own_
             ApplyOptions {
                 settings: carried_sections(&older),
                 accounts: None,
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -462,7 +462,7 @@ async fn turning_off_asking_questions_as_choices_round_trips_in_a_full_export() 
     source.store.set_ask_questions_as_choices(false).unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let full = serde_json::to_value(
         crate::config_document::export::build(&source.store, &export::Selection::full(true))
@@ -483,7 +483,7 @@ async fn turning_off_asking_questions_as_choices_round_trips_in_a_full_export() 
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -499,7 +499,7 @@ async fn turning_off_asking_questions_as_choices_round_trips_in_a_full_export() 
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -520,7 +520,7 @@ async fn keeping_sessions_to_their_own_project_round_trips_in_a_full_export() {
     source.store.set_keep_sessions_in_own_project(true).unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let full = serde_json::to_value(
         crate::config_document::export::build(&source.store, &export::Selection::full(true))
@@ -544,7 +544,7 @@ async fn keeping_sessions_to_their_own_project_round_trips_in_a_full_export() {
                 ApplyOptions {
                     settings: sections,
                     accounts: None,
-                    consoles: true,
+                    workspaces: true,
                     clone_dir: true,
                     connectors: false,
                     agents: None,
@@ -619,7 +619,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
     );
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let full = export_everything(&source);
     assert!(full["settings"].get("provider_settings").is_none());
@@ -717,7 +717,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
         ApplyOptions {
             settings: carried_sections(&hostile),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -733,7 +733,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
         ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -779,7 +779,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
         ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -817,7 +817,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
         .unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let full = export_everything(&source);
     assert_eq!(
@@ -852,7 +852,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -868,7 +868,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
         ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -891,7 +891,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
         ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -937,7 +937,7 @@ async fn the_agent_account_switches_round_trip_with_the_accounts() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -953,7 +953,7 @@ async fn the_agent_account_switches_round_trip_with_the_accounts() {
         ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -992,7 +992,7 @@ async fn prevent_sleep_round_trips_through_the_daemon() {
     let options = |document: &serde_json::Value| ApplyOptions {
         settings: carried_sections(document),
         accounts: None,
-        consoles: true,
+        workspaces: true,
         clone_dir: true,
         connectors: false,
         agents: None,
@@ -1059,7 +1059,7 @@ async fn a_version_1_document_is_upgraded_and_applies_its_agent_account_settings
         ApplyOptions {
             settings: carried_sections(&older),
             accounts: None,
-            consoles: false,
+            workspaces: false,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1081,7 +1081,7 @@ async fn a_version_1_document_is_upgraded_and_applies_its_agent_account_settings
                 directory: None,
                 leave_out: true,
             }]),
-            consoles: false,
+            workspaces: false,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1109,7 +1109,7 @@ fn a_version_2_document_loses_the_sidebar_order_setting() {
     older["version"] = json!(2);
     older["settings"]["sidebar_order_by_status"] = json!(true);
     let mut raw = older.as_object().unwrap().clone();
-    crate::config_document::upgrade::upgrade(&mut raw, 2);
+    crate::config_document::upgrade::upgrade(&mut raw, 2).unwrap();
     assert_eq!(raw["version"], json!(CONFIGURATION_VERSION));
     assert!(!raw["settings"]
         .as_object()
@@ -1123,7 +1123,7 @@ fn a_version_2_document_loses_the_sidebar_order_setting() {
         .unwrap()
         .contains_key("sidebar_order_by_status"));
     let mut raw = v1.as_object().unwrap().clone();
-    crate::config_document::upgrade::upgrade(&mut raw, 1);
+    crate::config_document::upgrade::upgrade(&mut raw, 1).unwrap();
     assert_eq!(raw["version"], json!(CONFIGURATION_VERSION));
     assert!(!raw["settings"]
         .as_object()
@@ -1140,7 +1140,7 @@ fn a_version_3_document_has_its_chinese_language_tag_renamed() {
         older["version"] = json!(3);
         older["settings"]["interface_language"] = json!(older_tag);
         let mut raw = older.as_object().unwrap().clone();
-        crate::config_document::upgrade::upgrade(&mut raw, 3);
+        crate::config_document::upgrade::upgrade(&mut raw, 3).unwrap();
         assert_eq!(
             raw["settings"]["interface_language"],
             json!(current),
@@ -1149,11 +1149,11 @@ fn a_version_3_document_has_its_chinese_language_tag_renamed() {
     }
 }
 
-/// A version 4 document names a connector rule's one console by `console`; the upgrade turns it
-/// into the one-element list `consoles`, and leaves a rule for every console without one. Parsing
+/// A version 4 document names a connector rule's one workspace by `console`; the upgrade turns it
+/// into the one-element list `workspaces`, and leaves a rule for every workspace without one. Parsing
 /// reads the upgraded document.
 #[test]
-fn a_version_4_document_names_a_connector_rules_console_as_a_list() {
+fn a_version_4_document_names_a_connector_rules_workspace_as_a_list() {
     let mut older = document(Vec::new());
     older["version"] = json!(4);
     older["connectors"] = json!([{
@@ -1167,12 +1167,12 @@ fn a_version_4_document_names_a_connector_rules_console_as_a_list() {
         ],
     }]);
     let mut raw = older.as_object().unwrap().clone();
-    crate::config_document::upgrade::upgrade(&mut raw, 4);
+    crate::config_document::upgrade::upgrade(&mut raw, 4).unwrap();
     assert_eq!(raw["version"], json!(CONFIGURATION_VERSION));
     assert_eq!(
         raw["connectors"][0]["rules"],
         json!([
-            { "consoles": [1], "session_kinds": "project", "agents": ["claude"] },
+            { "workspaces": [1], "session_kinds": "project", "agents": ["claude"] },
             { "session_kinds": "both" },
         ])
     );
@@ -1204,12 +1204,12 @@ fn an_older_document_of_any_version_reads_its_chinese_language_as_the_region_tag
     ] {
         let mut raw = document(Vec::new()).as_object().unwrap().clone();
         raw.insert("settings".to_string(), settings.clone());
-        crate::config_document::upgrade::upgrade(&mut raw, 3);
+        crate::config_document::upgrade::upgrade(&mut raw, 3).unwrap();
         assert_eq!(raw["settings"], settings);
     }
     let mut no_settings = document(Vec::new()).as_object().unwrap().clone();
     no_settings.remove("settings");
-    crate::config_document::upgrade::upgrade(&mut no_settings, 3);
+    crate::config_document::upgrade::upgrade(&mut no_settings, 3).unwrap();
     assert!(!no_settings.contains_key("settings"));
 }
 
@@ -1247,7 +1247,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
     source.store.set_interface_language("ja").unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let mut full = serde_json::to_value(
         crate::config_document::export::build(&source.store, &export::Selection::full(true))
@@ -1269,7 +1269,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1285,7 +1285,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1316,7 +1316,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1368,7 +1368,7 @@ async fn a_version_3_document_keeps_its_language_and_settings_through_import() {
         ApplyOptions {
             settings: inspection.settings_sections,
             accounts: None,
-            consoles: false,
+            workspaces: false,
             clone_dir: false,
             connectors: false,
             agents: None,
@@ -1425,7 +1425,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
         ApplyOptions {
             settings: carried_sections(&carried),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1452,7 +1452,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1505,7 +1505,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
     let own = directory(&area, "own");
     directory(&theirs, "derived");
     directory(&own, "derived");
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![project("derived", &host_path("/gone/layout/derived"))],
     );
@@ -1529,7 +1529,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
         ApplyOptions {
             settings: carried_sections(&carried),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: false,
             connectors: false,
             agents: None,
@@ -1557,7 +1557,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
         ApplyOptions {
             settings: carried_sections(&carried),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1595,7 +1595,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1621,7 +1621,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
         ApplyOptions {
             settings: carried_sections(&unusable),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1646,7 +1646,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
         ApplyOptions {
             settings: carried_sections(&home_relative),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1673,7 +1673,7 @@ async fn the_inspection_offers_the_clone_dependent_targets_under_the_documents_c
     let own = directory(&area, "own");
     directory(&theirs, "only-theirs");
     directory(&own, "only-own");
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![
             project("only-theirs", &host_path("/gone/only-theirs")),
@@ -1684,9 +1684,9 @@ async fn the_inspection_offers_the_clone_dependent_targets_under_the_documents_c
     carried["settings"]["default_clone_dir"] = json!(theirs.to_string_lossy());
     let (state, _dir) = state_cloning_into("import-clone-dir-offers", &own);
 
-    let consoles = inspect(&state, &carried).await.unwrap().consoles;
+    let workspaces = inspect(&state, &carried).await.unwrap().workspaces;
 
-    let [theirs_only, own_only] = &consoles[0].projects[..] else {
+    let [theirs_only, own_only] = &workspaces[0].projects[..] else {
         panic!("two projects")
     };
     assert_eq!(theirs_only.offers.default_clone_dir, None);
@@ -1711,7 +1711,7 @@ async fn the_inspection_offers_the_clone_dependent_targets_under_the_documents_c
         ApplyOptions {
             settings: carried_sections(&carried),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1720,7 +1720,7 @@ async fn the_inspection_offers_the_clone_dependent_targets_under_the_documents_c
     .await
     .unwrap();
     assert_eq!(
-        imported.consoles[0].projects[0].status,
+        imported.workspaces[0].projects[0].status,
         ImportStatus::Created
     );
     assert_eq!(
@@ -1734,17 +1734,17 @@ async fn the_inspection_offers_the_clone_dependent_targets_under_the_documents_c
     // (A fresh machine: the import above took the file's directory as its own.)
     let (state, _dir) = state_cloning_into("import-clone-dir-offers-none", &own);
     for document in [carried_without_dir(&carried), same] {
-        let consoles = inspect(&state, &document).await.unwrap().consoles;
-        assert!(consoles[0]
+        let workspaces = inspect(&state, &document).await.unwrap().workspaces;
+        assert!(workspaces[0]
             .projects
             .iter()
             .all(|p| p.in_document_clone_dir.is_none()));
     }
-    let consoles = inspect(&state, &carried_consoles_only(&carried))
+    let workspaces = inspect(&state, &carried_workspaces_only(&carried))
         .await
         .unwrap()
-        .consoles;
-    assert!(consoles[0].projects[0].in_document_clone_dir.is_none());
+        .workspaces;
+    assert!(workspaces[0].projects[0].in_document_clone_dir.is_none());
 }
 
 fn carried_without_dir(carried: &serde_json::Value) -> serde_json::Value {
@@ -1753,7 +1753,7 @@ fn carried_without_dir(carried: &serde_json::Value) -> serde_json::Value {
     document
 }
 
-fn carried_consoles_only(carried: &serde_json::Value) -> serde_json::Value {
+fn carried_workspaces_only(carried: &serde_json::Value) -> serde_json::Value {
     let mut document = carried.clone();
     document["settings"] = serde_json::Value::Null;
     document
@@ -1765,7 +1765,7 @@ fn carried_consoles_only(carried: &serde_json::Value) -> serde_json::Value {
 async fn an_export_carries_the_default_clone_directory_without_the_paths_option() {
     let (state, _dir) = app_state("export-clone-dir");
     let selection = |paths| export::Selection {
-        consoles: export::ConsoleScope::None,
+        workspaces: export::WorkspaceScope::None,
         settings: SettingsSection::ALL.to_vec(),
         accounts: false,
         connectors: false,
@@ -1796,7 +1796,7 @@ async fn an_export_carries_the_default_clone_directory_without_the_paths_option(
 
 /// The git workflow settings travel in a full export beside each project's own override: the
 /// inspection shows the document's and the current ones, applying settings sets the global
-/// ones, and a created project gets its override from the document. A single console's export
+/// ones, and a created project gets its override from the document. A single workspace's export
 /// carries the override of its projects but no global settings.
 #[tokio::test]
 async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_export() {
@@ -1804,8 +1804,8 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
     let area = ScratchDir::new("import-git-workflow-area");
     let repo = directory(&area, "repo");
     let (source, source_dir) = app_state("import-git-workflow-source");
-    let hub = crate::test_support::console(&source_dir);
-    source.store.insert_console(&hub).unwrap();
+    let hub = crate::test_support::workspace(&source_dir);
+    source.store.insert_workspace(&hub).unwrap();
     let own = GitWorkflowOverride {
         development: Some(GitDevelopment::InPlace),
         squash_before_delivery: Some(false),
@@ -1836,25 +1836,25 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
         true
     );
     assert_eq!(
-        full["consoles"][0]["projects"][0]["git_workflow"]["squash_before_delivery"],
+        full["workspaces"][0]["projects"][0]["git_workflow"]["squash_before_delivery"],
         false
     );
     assert_eq!(
-        full["consoles"][0]["projects"][0]["git_workflow"]["delivery"],
+        full["workspaces"][0]["projects"][0]["git_workflow"]["delivery"],
         "pull_request"
     );
-    assert!(full["consoles"][0]["projects"][0]["git_workflow"]["revert_gate"].is_null());
+    assert!(full["workspaces"][0]["projects"][0]["git_workflow"]["revert_gate"].is_null());
     let single = serde_json::to_value(
         crate::config_document::export::build(
             &source.store,
-            &export::Selection::console(&hub.id, true),
+            &export::Selection::workspace(&hub.id, true),
         )
         .unwrap(),
     )
     .unwrap();
     assert!(single["settings"].is_null());
     assert_eq!(
-        single["consoles"][0]["projects"][0]["git_workflow"]["development"],
+        single["workspaces"][0]["projects"][0]["git_workflow"]["development"],
         "in_place"
     );
 
@@ -1873,7 +1873,7 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1895,7 +1895,7 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1921,7 +1921,7 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
 async fn the_keyboard_shortcuts_of_a_document_pass_through_untouched() {
     let (state, _dir) = app_state("import-keyboard-shortcuts");
     let shortcuts = json!({ "lock": { "code": "KeyK", "primary": true, "shift": true } });
-    let mut full = with_settings(document(vec![console("Hub", Vec::new())]), true, false);
+    let mut full = with_settings(document(vec![workspace("Hub", Vec::new())]), true, false);
     full["settings"]["keyboard_shortcuts"] = shortcuts.clone();
 
     inspect(&state, &full).await.unwrap();
@@ -1932,7 +1932,7 @@ async fn the_keyboard_shortcuts_of_a_document_pass_through_untouched() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1945,7 +1945,7 @@ async fn the_keyboard_shortcuts_of_a_document_pass_through_untouched() {
         Some(shortcuts)
     );
 
-    let without = with_settings(document(vec![console("Hub", Vec::new())]), true, false);
+    let without = with_settings(document(vec![workspace("Hub", Vec::new())]), true, false);
     let imported = apply(
         &state,
         &without,
@@ -1953,7 +1953,7 @@ async fn the_keyboard_shortcuts_of_a_document_pass_through_untouched() {
         ApplyOptions {
             settings: carried_sections(&without),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1970,12 +1970,12 @@ async fn asking_for_settings_a_document_does_not_carry_is_refused_before_anythin
 
     let err = apply(
         &state,
-        &document(vec![console("Hub", Vec::new())]),
+        &document(vec![workspace("Hub", Vec::new())]),
         Vec::new(),
         ApplyOptions {
             settings: SettingsSection::ALL.to_vec(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -1985,7 +1985,7 @@ async fn asking_for_settings_a_document_does_not_carry_is_refused_before_anythin
     .expect_err("refused");
 
     assert_eq!(code_of(&err), error_code::IMPORT_SETTINGS_MISSING);
-    assert!(state.store.list_consoles().unwrap().is_empty());
+    assert!(state.store.list_workspaces().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -2017,7 +2017,7 @@ async fn idle_terminal_cleanup_round_trips_through_configuration() {
         ApplyOptions {
             settings: carried_sections(&document),
             accounts: None,
-            consoles: false,
+            workspaces: false,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -2031,12 +2031,12 @@ async fn idle_terminal_cleanup_round_trips_through_configuration() {
 #[tokio::test]
 async fn a_setting_changed_after_the_preview_makes_the_import_conflict_and_creates_nothing() {
     let (state, _dir) = app_state("import-settings-conflict");
-    let full = with_settings(document(vec![console("Hub", Vec::new())]), true, false);
+    let full = with_settings(document(vec![workspace("Hub", Vec::new())]), true, false);
     let options = || ApplyOptions {
         settings: carried_sections(&full),
         accounts: None,
         agents: None,
-        consoles: true,
+        workspaces: true,
         clone_dir: true,
         connectors: false,
     };
@@ -2063,7 +2063,7 @@ async fn a_setting_changed_after_the_preview_makes_the_import_conflict_and_creat
     let coded = err.downcast_ref::<CodedError>().unwrap();
     assert_eq!(coded.code, error_code::WRITE_CONFLICT);
     assert_eq!(coded.params["fields"], "ask_questions_as_choices");
-    assert!(state.store.list_consoles().unwrap().is_empty());
+    assert!(state.store.list_workspaces().unwrap().is_empty());
     assert!(!state.store.auto_pull_repositories().unwrap());
 
     // Previewing again reads the current versions, and the import then goes through.
@@ -2072,7 +2072,7 @@ async fn a_setting_changed_after_the_preview_makes_the_import_conflict_and_creat
         .await
         .unwrap();
     assert!(imported.settings_applied.is_some());
-    assert_eq!(imported.consoles.len(), 1);
+    assert_eq!(imported.workspaces.len(), 1);
     assert!(state.store.auto_pull_repositories().unwrap());
 }
 
@@ -2080,7 +2080,7 @@ fn options(settings: Vec<SettingsSection>) -> ApplyOptions {
     ApplyOptions {
         settings,
         accounts: None,
-        consoles: false,
+        workspaces: false,
         clone_dir: true,
         connectors: false,
         agents: None,
@@ -2165,7 +2165,7 @@ async fn only_the_listed_sections_are_applied_and_echoed() {
 #[tokio::test]
 async fn listing_a_section_the_document_does_not_carry_is_refused_before_anything_is_done() {
     let (state, _dir) = app_state("import-sections-missing");
-    let mut document = with_settings(document(vec![console("Hub", Vec::new())]), true, true);
+    let mut document = with_settings(document(vec![workspace("Hub", Vec::new())]), true, true);
     document["settings"]
         .as_object_mut()
         .unwrap()
@@ -2176,7 +2176,7 @@ async fn listing_a_section_the_document_does_not_carry_is_refused_before_anythin
         &document,
         Vec::new(),
         ApplyOptions {
-            consoles: true,
+            workspaces: true,
             ..options(vec![SettingsSection::Git, SettingsSection::General])
         },
     )
@@ -2185,7 +2185,7 @@ async fn listing_a_section_the_document_does_not_carry_is_refused_before_anythin
 
     assert_eq!(code_of(&err), error_code::IMPORT_SETTINGS_MISSING);
     assert_eq!(param_of(&err, "section"), "general");
-    assert!(state.store.list_consoles().unwrap().is_empty());
+    assert!(state.store.list_workspaces().unwrap().is_empty());
     assert!(!state.store.auto_pull_repositories().unwrap());
 }
 
@@ -2255,7 +2255,7 @@ async fn the_daemons_update_settings_stay_out_of_the_configuration() {
         ApplyOptions {
             settings: carried_sections(&full),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,

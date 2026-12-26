@@ -37,7 +37,7 @@ client keeps for itself is that window's own (see `docs/product/settings-the-cli
 application's own is left out (see "The remote window" in `docs/product/remote-daemons.md`). The search field narrows the sections and their rows to
 the settings that match what is typed (see `docs/product/searching-settings.md`).
 
-A console session can read and change the default clone directory, the automatic pulling of repositories, the automatic
+A hub session can read and change the default clone directory, the automatic pulling of repositories, the automatic
 deletion of archived sessions whose conversation is gone, resuming sessions on start, Prevent sleep and when it holds,
 closing idle shell terminals with their panel, the application-wide git workflow settings, the language the daemon holds
 for the user (see "The language the daemon holds" in `docs/product/language.md`), whether Octoboard's memory is on, and
@@ -111,12 +111,12 @@ Settings opens from:
 - in the macOS application, the application menu's **About Octoboard** item, which opens it on the About section
   (there is no separate About panel) and, while Settings is already open, moves it there; it does nothing in the
   situations the Settings… item does nothing in, except that an open Settings does not stop it;
-- the **Manage accounts** button beside the title of the console dialog's Agent default accounts section, which opens
-  it on the Agent accounts section above the console dialog, left open beneath it (see "Agent config directories" in
-  `docs/product/consoles.md`);
+- the **Manage accounts** button beside the title of the workspace dialog's Agent default accounts section, which opens
+  it on the Agent accounts section above the workspace dialog, left open beneath it (see "Agent config directories" in
+  `docs/product/workspaces.md`);
 - the **Manage accounts** button in the rail's account quota panel, which closes the panel and opens it on the Agent
   accounts section (see `docs/product/account-quota-panel.md`);
-- the **Add agent** button of the "No agent added" states — the conversation view's empty panel (see "A console with nothing
+- the **Add agent** button of the "No agent added" states — the conversation view's empty panel (see "A workspace with nothing
   in it" in `docs/product/conversation-view-with-no-session-selected.md`) and the rail's account quota panel, which it
   closes first — which opens it on the Agent accounts section with the Add agent dialog in front (see "Adding an agent"
   in `docs/product/agent-accounts.md`);
@@ -134,7 +134,7 @@ keeps its lifecycle (see `docs/product/logging-accounts-in.md`).
 Settings closes on `Escape` — except in the search field while it holds text, where `Escape` clears it (see "The search
 field" in `docs/product/searching-settings.md`) — on its close button, and on a press on the dimmed area around it.
 Closing it puts keyboard focus back on the selected session's conversation view, unless a dialog is open beneath it: focus then
-stays in that dialog. It goes to the control in that dialog that opened Settings — the console dialog's Manage accounts
+stays in that dialog. It goes to the control in that dialog that opened Settings — the workspace dialog's Manage accounts
 button, say — while that control is still there, even when the press gave it no focus; else to the control that dialog
 opens on (see "Where keyboard focus starts in a form dialog" in `docs/product/dialogs.md`); and only else to the dialog
 itself. Opened from the rail while the floating sidebar is open, it gives focus back to the rail instead (see "When the
@@ -293,7 +293,7 @@ shows and offers, are in `docs/product/agent-accounts.md`. Each switch's row, de
 select an account" in `docs/product/opening-sessions.md`, "Automatically switch accounts at the usage limit" in
 `docs/product/automatic-account-switch.md` and "Start usage windows automatically" in
 `docs/product/starting-usage-windows.md`. Every setting of the section is the user's alone: no agent changes one through
-the settings tools, though a console session reads some of them (see "Who reads and changes what" in
+the settings tools, though a hub session reads some of them (see "Who reads and changes what" in
 `docs/product/agent-settings-tools.md`).
 
 ## Memory
@@ -301,7 +301,7 @@ the settings tools, though a console session reads some of them (see "Who reads 
 Two rows, without group headings: **Let sessions share the app's memory**, the switch that turns Octoboard's memory on
 for sessions launched afterwards, and **Memory of removed projects**, with the number of folders whose memory is left
 behind and a **Manage** button that lists them for deletion. The rows and the Manage dialog are in "The Memory section
-of Settings" in `docs/product/memory.md`. A console session can read and change the switch; nothing of the section
+of Settings" in `docs/product/memory.md`. A hub session can read and change the switch; nothing of the section
 travels in a configuration export.
 
 ## Extensions
@@ -309,7 +309,7 @@ travels in a configuration export.
 Octoboard's library of connectors, skills and plugins and the plugin marketplaces it installs from, under a tab strip
 of **Connectors**, **Skills**, **Plugins** and **Marketplace** with the section's actions at its end. The section, its dialogs and what
 updating does there are in `docs/product/skills-and-plugins-settings.md`; what the library is and how its skills and
-plugins reach sessions are in `docs/product/skills-and-plugins.md`. A console session can read the library and, with
+plugins reach sessions are in `docs/product/skills-and-plugins.md`. A hub session can read the library and, with
 the user's approval, change it (see `docs/product/skill-and-plugin-tools.md`); of the section, only the connectors
 travel in a configuration export, in a region of their own (see "The connectors" in
 `docs/product/configuration-export-and-import.md`).
@@ -382,10 +382,10 @@ runs and what turning the switch off or on changes are in "Deleting archived ses
 
 ## Configuration
 
-Two rows, each opening its own dialog: **Export configuration**, which saves consoles and projects, settings or
-accounts as a file, and **Import configuration**, which creates consoles, projects and accounts, and applies settings,
+Two rows, each opening its own dialog: **Export configuration**, which saves workspaces and projects, settings or
+accounts as a file, and **Import configuration**, which creates workspaces, projects and accounts, and applies settings,
 from such a file (see `docs/product/configuration-export-and-import.md` and
-`docs/product/configuration-export-and-import-dialogs.md`). A single console is exported from the one the sidebar shows,
+`docs/product/configuration-export-and-import-dialogs.md`). A single workspace is exported from the one the sidebar shows,
 which is the first while none is chosen. Both rows need the window to be able to save and open files, and where it
 cannot the section holds a line saying that exporting and importing configuration files is not available here.
 

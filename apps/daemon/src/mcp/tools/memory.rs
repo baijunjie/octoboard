@@ -1,7 +1,7 @@
 //! The memory tools of the Octoboard MCP server: a session saves, lists, reads and deletes the
 //! entries of the memory its kind belongs to, each named by the id the daemon gave it, through
 //! `coordinator::memory`, which tells every client of each change. The memory is resolved from the
-//! calling session, never from an argument: a console session's console, or a project session's
+//! calling session, never from an argument: a hub session's workspace, or a project session's
 //! place (its project's host and stored path). A refusal is a tool error worded here for the
 //! model, carrying the current entry where the refusal is about one, so the session can merge
 //! without another call.
@@ -19,12 +19,12 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 
-/// The memory `session` reaches: its console's for a console session, its project's place's for a
+/// The memory `session` reaches: its workspace's for a hub session, its project's place's for a
 /// project session.
 fn scope_of(state: &Arc<AppState>, session: &Session) -> Result<MemoryScope> {
     match session.kind {
-        SessionKind::Console => Ok(MemoryScope::Console {
-            console_id: session.console_id.clone(),
+        SessionKind::Hub => Ok(MemoryScope::Workspace {
+            workspace_id: session.workspace_id.clone(),
         }),
         SessionKind::Project => {
             let project = session
@@ -39,7 +39,7 @@ fn scope_of(state: &Arc<AppState>, session: &Session) -> Result<MemoryScope> {
 /// How the tools name the memory to the model.
 fn memory_name(scope: &MemoryScope) -> &'static str {
     match scope {
-        MemoryScope::Console { .. } => "this console's memory",
+        MemoryScope::Workspace { .. } => "this workspace's memory",
         MemoryScope::Place { .. } => "this project's memory",
     }
 }
@@ -50,10 +50,10 @@ pub(in crate::mcp) fn save_memory(
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let scope = scope_of(state, session)?;
-    // Only a console's entry is marked; a project session is not offered `local`, and one sent
+    // Only a workspace's entry is marked; a project session is not offered `local`, and one sent
     // anyway is ignored because project memory is excluded from configuration exports.
     let local = match scope {
-        MemoryScope::Console { .. } => optional_bool(arguments, "local")?,
+        MemoryScope::Workspace { .. } => optional_bool(arguments, "local")?,
         MemoryScope::Place { .. } => None,
     };
     let draft = MemoryDraft {
@@ -89,10 +89,11 @@ pub(in crate::mcp) fn save_memory(
     };
     let saved = memory::save_and_announce(state, &scope, &target, draft, &writer)
         .map_err(|err| {
-            // The store refuses a save to a console deleted since the session was resolved.
-            if crate::protocol::error_parts(&err).0 == crate::protocol::error_code::UNKNOWN_CONSOLE
+            // The store refuses a save to a workspace deleted since the session was resolved.
+            if crate::protocol::error_parts(&err).0
+                == crate::protocol::error_code::UNKNOWN_WORKSPACE
             {
-                anyhow!("the memory was not saved: this console has been deleted")
+                anyhow!("the memory was not saved: this workspace has been deleted")
             } else {
                 err
             }
@@ -113,7 +114,7 @@ pub(in crate::mcp) fn list_memories(
 ) -> Result<Value> {
     let scope = scope_of(state, session)?;
     let index = state.store.memory_index(&scope)?;
-    let console = matches!(scope, MemoryScope::Console { .. });
+    let workspace = matches!(scope, MemoryScope::Workspace { .. });
     let memories: Vec<Value> = index
         .iter()
         .map(|entry| {
@@ -124,7 +125,7 @@ pub(in crate::mcp) fn list_memories(
                 "updated_by": entry.updated_by,
                 "version": entry.version,
             });
-            if console {
+            if workspace {
                 line["local"] = json!(entry.local);
             }
             line
@@ -165,7 +166,7 @@ fn required_raw<'a>(arguments: &'a Map<String, Value>, key: &str) -> Result<&'a 
         .ok_or_else(|| anyhow!("`{key}` is required"))
 }
 
-/// An entry as the tools describe it: a console's with its `local`, a place's without.
+/// An entry as the tools describe it: a workspace's with its `local`, a place's without.
 fn describe(entry: &MemoryEntry) -> Value {
     let mut described = json!({
         "id": entry.id,
@@ -176,7 +177,7 @@ fn describe(entry: &MemoryEntry) -> Value {
         "updated_at": entry.updated_at,
         "updated_by": entry.updated_by,
     });
-    if matches!(entry.scope, MemoryScope::Console { .. }) {
+    if matches!(entry.scope, MemoryScope::Workspace { .. }) {
         described["local"] = json!(entry.local);
     }
     described

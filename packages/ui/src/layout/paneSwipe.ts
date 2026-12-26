@@ -12,7 +12,7 @@ export type SwipeAction =
   | { type: "open-panel"; kind: PanelKind };
 
 export interface SwipeScene {
-  /** The sidebar's drawer exists at all (it does not while there is no console). */
+  /** The sidebar's drawer exists at all (it does not while there is no workspace). */
   hasDrawer: boolean;
   drawerOpen: boolean;
   /** The kinds a swipe may open: those of the right pane's owner that have something to show (not a

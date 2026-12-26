@@ -18,7 +18,7 @@ import { isolate } from "../i18n/isolate";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import { hasVisibleContext } from "../sessions/contextUsage";
 import { openInAppBlock as openInAppBlockOf, openInAppNote } from "../sessions/nativeApp";
-import type { Account, Agent, Console, Project, ProviderInfo, Session, Settings } from "../protocol";
+import type { Account, Agent, Workspace, Project, ProviderInfo, Session, Settings } from "../protocol";
 import { sessionAccountModelLine, sessionDisplayTitle } from "../sessions/sessionLabel";
 import { nativeAppLabel, providerModelDisplay, servedProvider } from "../agents/providers";
 import { inheritedLaunch, sessionModelEffort } from "../sessions/sessionModel";
@@ -49,8 +49,8 @@ export interface ArchiveViewState {
 }
 
 /**
- * Every archived session of a project, every archived console session of a console, or the
- * archived sessions under a console session (bound to it, or to an archived bound coordinator bound to
+ * Every archived session of a project, every archived hub session of a workspace, or the
+ * archived sessions under a hub session (bound to it, or to an archived bound coordinator bound to
  * it, each of those inset under that bound coordinator), newest first: the full archive the sidebar's
  * menus and focus mode lead to ("The archive view" in docs/product/archive-view.md). It covers the
  * terminal while open, which stays mounted beneath it. The list is rendered a page at a time,
@@ -59,11 +59,11 @@ export interface ArchiveViewState {
  * themselves are all in the daemon's snapshot already.
  */
 export function ArchiveView({
-  console: owner,
+  workspace: owner,
   project,
   boundTo,
   sessions,
-  consoles,
+  workspaces,
   projects,
   accounts,
   defaultNames,
@@ -82,17 +82,17 @@ export function ArchiveView({
   onViewState,
   active = true,
 }: {
-  console: Console;
+  workspace: Workspace;
   project?: Project;
-  /** The console session whose archived sessions this lists (bound to it, or to an archived coordinator
-   * session bound to it, inset under it), instead of a project's or the console's. Never set
+  /** The hub session whose archived sessions this lists (bound to it, or to an archived coordinator
+   * session bound to it, inset under it), instead of a project's or the workspace's. Never set
    * together with `project`. */
   boundTo?: Session;
   /** The scope's sessions; only the archived ones are listed, or, with `boundTo`, only the ones
    * archived and under it. */
   sessions: Session[];
-  /** Every console and project, for the model and effort a row's session inherits where it set none. */
-  consoles: Map<string, Console>;
+  /** Every workspace and project, for the model and effort a row's session inherits where it set none. */
+  workspaces: Map<string, Workspace>;
   projects: Map<string, Project>;
   /** Every stored account, to name the one each row's session ran under. */
   accounts: Account[];
@@ -215,9 +215,9 @@ export function ArchiveView({
     ? t("archive.title.project", { name: isolate(project.name) })
     : boundTo
       ? t("archive.title.boundSessions", { name: isolate(sessionDisplayTitle(t, boundTo)) })
-      : t("archive.title.consoleSessions", { name: isolate(owner.name) });
+      : t("archive.title.hubSessions", { name: isolate(owner.name) });
   const deleteAll = () =>
-    onOpenDialog({ kind: "delete-archived", console: owner, project, consoleSession: boundTo });
+    onOpenDialog({ kind: "delete-archived", workspace: owner, project, hubSession: boundTo });
 
   return (
     <section
@@ -231,8 +231,8 @@ export function ArchiveView({
       {/* Where the archive is lives in the top bar's breadcrumb, so the heading names only what it lists; only a clipped heading's tooltip names the place too. */}
       <header className={`${PANE_HEADER_FRAME_CLASS} gap-1 px-(--pane-inset)`}>
         <PaneTitle
-          heading={t(project ? "archive.heading.project" : boundTo ? "archive.heading.boundSessions" : "archive.heading.consoleSessions")}
-          headingTitle={<Message id={project ? "archive.title.project" : boundTo ? "archive.title.boundSessions" : "archive.title.consoleSessions"} params={{ name: <InlineReference dir="auto" wrap>{project ? project.name : boundTo ? sessionDisplayTitle(t, boundTo) : owner.name}</InlineReference> }} />}
+          heading={t(project ? "archive.heading.project" : boundTo ? "archive.heading.boundSessions" : "archive.heading.hubSessions")}
+          headingTitle={<Message id={project ? "archive.title.project" : boundTo ? "archive.title.boundSessions" : "archive.title.hubSessions"} params={{ name: <InlineReference dir="auto" wrap>{project ? project.name : boundTo ? sessionDisplayTitle(t, boundTo) : owner.name}</InlineReference> }} />}
           overline={t("archive.count", { count: archived.length })}
         />
         {archived.length > 0 && (
@@ -256,7 +256,7 @@ export function ArchiveView({
                 <ArchiveRow
                   session={session}
                   under={under}
-                  consoles={consoles}
+                  workspaces={workspaces}
                   projects={projects}
                   accounts={accounts}
                   defaultNames={defaultNames}
@@ -295,7 +295,7 @@ export function ArchiveView({
 function ArchiveRow({
   session,
   under,
-  consoles,
+  workspaces,
   projects,
   accounts,
   defaultNames,
@@ -310,7 +310,7 @@ function ArchiveRow({
 }: {
   session: Session;
   under?: Session;
-  consoles: Map<string, Console>;
+  workspaces: Map<string, Workspace>;
   projects: Map<string, Project>;
   accounts: Account[];
   defaultNames: Settings["default_account_names"];
@@ -330,7 +330,7 @@ function ArchiveRow({
   const noteId = useId();
   const context = hasVisibleContext(session.context);
   const display = providerModelDisplay(providers, session.agent);
-  const launch = sessionModelEffort(session, inheritedLaunch(session, consoles, projects, providers), display);
+  const launch = sessionModelEffort(session, inheritedLaunch(session, workspaces, projects, providers), display);
   const { modelLabel, name } = sessionRowModel(t, language, session, [under], "archived", { accounts, defaultNames, launch, providers });
   const agentLine = sessionAccountModelLine(t, session, accounts, defaultNames, modelLabel);
   // Offered for an agent that has a desktop application, where the daemon found it installed; archived, so it has no

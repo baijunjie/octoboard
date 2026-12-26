@@ -5,16 +5,16 @@ import { defaultSessionAgent, isAgentAdded, isAgentUnavailable } from "../agents
 import { providerLabel } from "../agents/providers";
 import type { Translate } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
-import type { AccountQuota, AccountSharing, Agent, AgentAvailability, Console, Project, ClientRequestBody, ProviderInfo, Settings } from "../protocol";
+import type { AccountQuota, AccountSharing, Agent, AgentAvailability, Workspace, Project, ClientRequestBody, ProviderInfo, Settings } from "../protocol";
 import type { NewSessionBinding, NewSessionRequest } from "./dialogRequest";
 
 export type OpenSessionRequest = Extract<ClientRequestBody, { type: "open_session" }>;
 
 /** The `open_session` request for what the session dialog settled: `choice` is its agent and
- * account, `ownerId` the console session the session reports to, `overrides` the model and effort
+ * account, `ownerId` the hub session the session reports to, `overrides` the model and effort
  * the user changed (absent, they follow the parent). */
-export function openSessionRequest(t: Translate, { console: parentConsole, project, ownerId, resumeId, choice, title, overrides, appearance }: {
-  console: Console;
+export function openSessionRequest(t: Translate, { workspace: parentWorkspace, project, ownerId, resumeId, choice, title, overrides, appearance }: {
+  workspace: Workspace;
   project?: Project;
   ownerId?: string;
   resumeId?: string;
@@ -24,10 +24,10 @@ export function openSessionRequest(t: Translate, { console: parentConsole, proje
   /** The window's resolved appearance, sent as `terminal_appearance`. */
   appearance: "light" | "dark";
 }): OpenSessionRequest {
-  const defaultTitle = t("session.defaultName", { name: project?.name ?? parentConsole.name });
+  const defaultTitle = t("session.defaultName", { name: project?.name ?? parentWorkspace.name });
   return {
     type: "open_session",
-    console_id: parentConsole.id,
+    workspace_id: parentWorkspace.id,
     ...(project ? { project_id: project.id, bound_to: ownerId } : {}),
     ...(resumeId !== undefined ? { resume_agent_session_id: resumeId } : {}),
     agent: choice.agent,
@@ -48,14 +48,14 @@ export interface QuickCreateState {
   accountSharing?: Map<string, AccountSharing>;
 }
 
-/** The agent and account the session dialog opens on (`settledInitialChoice`) for a session in `parentConsole`
+/** The agent and account the session dialog opens on (`settledInitialChoice`) for a session in `parentWorkspace`
  * and `project`, with the window that still keeps the account from running a session. When
  * `auto_select_account` is on, weekly quota ranks the agent's accounts. */
-function settledQuickChoice(parentConsole: Console, project: Project | undefined, state: QuickCreateState, now: number) {
+function settledQuickChoice(parentWorkspace: Workspace, project: Project | undefined, state: QuickCreateState, now: number) {
   const { accounts, added_agents, auto_select_account } = state.settings;
   const groups = choiceGroups(accounts, state.agentAvailability, added_agents, state.providers, () => "", { quotas: state.accountQuotas, now }, state.accountSharing, state.settings.disabled_default_accounts, state.settings.account_order);
   return settledInitialChoice(
-    parentConsole,
+    parentWorkspace,
     project,
     accounts,
     state.agentAvailability,
@@ -82,18 +82,18 @@ export function quickCreateRefusalNote(t: Translate, providers: readonly Provide
 /** The choice a session with defaults opens on, or why there is none. It stays on the default agent, unlike the dialog,
  * which preselects another where the user can see it. An agent not known to be missing is not "not installed". A used-up
  * account does not refuse: a session may be opened on one all the same. */
-function quickChoice(parentConsole: Console, project: Project | undefined, state: QuickCreateState, now: number): { choice: AccountChoice } | { refusal: QuickCreateRefusal } {
-  const agent = defaultSessionAgent(parentConsole, project);
+function quickChoice(parentWorkspace: Workspace, project: Project | undefined, state: QuickCreateState, now: number): { choice: AccountChoice } | { refusal: QuickCreateRefusal } {
+  const agent = defaultSessionAgent(parentWorkspace, project);
   if (isAgentUnavailable(state.agentAvailability, agent)) return { refusal: { code: "agent_not_installed", agent } };
   if (!isAgentAdded(state.settings.added_agents, agent)) return { refusal: { code: "agent_not_added", agent } };
-  const { choice, changingSharing, signedOut, disabled } = settledQuickChoice(parentConsole, project, state, now);
+  const { choice, changingSharing, signedOut, disabled } = settledQuickChoice(parentWorkspace, project, state, now);
   return changingSharing || signedOut || disabled ? { refusal: { code: "quick_create_unavailable" } } : { choice };
 }
 
 /** Why creating with defaults for `target` has nothing to run on (`quickChoice`), if so. The dialog still opens, as the
  * user can pick another agent there. */
 export function quickCreateRefusal(target: NewSessionRequest, state: QuickCreateState, now: number): QuickCreateRefusal | undefined {
-  const settled = quickChoice(target.console, target.kind === "new-session" ? target.project : undefined, state, now);
+  const settled = quickChoice(target.workspace, target.kind === "new-session" ? target.project : undefined, state, now);
   return "refusal" in settled ? settled.refusal : undefined;
 }
 
@@ -101,19 +101,19 @@ export function quickCreateRefusal(target: NewSessionRequest, state: QuickCreate
  * With nothing to run on (`quickChoice`), no request is sent. */
 export function defaultOpenSessionRequest(
   t: Translate,
-  parentConsole: Console,
+  parentWorkspace: Workspace,
   project: Project | undefined,
   binding: NewSessionBinding,
   state: QuickCreateState,
   now: number,
   appearance: "light" | "dark",
 ): { request: OpenSessionRequest } | { refusal: QuickCreateRefusal } {
-  const settled = quickChoice(parentConsole, project, state, now);
+  const settled = quickChoice(parentWorkspace, project, state, now);
   if ("refusal" in settled) return settled;
   const { choice } = settled;
   return {
     request: openSessionRequest(t, {
-      console: parentConsole,
+      workspace: parentWorkspace,
       project,
       ownerId: binding.kind === "bound" ? binding.to.id : undefined,
       choice,

@@ -34,8 +34,8 @@ pub const CONFIGURATION_FORMAT: &str = "octoboard-configuration";
 /// wrote; 2 moved the Agent accounts settings into the accounts region and dropped an account's
 /// sharing flag; 3 dropped the sidebar order setting; 4 keeps the one language as
 /// `interface_language`; 5 names a connector rule's consoles as the list `consoles` in place of
-/// the one `console`.
-pub const CONFIGURATION_VERSION: u32 = 5;
+/// the one `console`. Version 6 names workspaces, hub sessions and their keyboard shortcuts.
+pub const CONFIGURATION_VERSION: u32 = 6;
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -50,8 +50,8 @@ pub struct ConfigurationDocument {
     /// The Octoboard version that produced the document, for diagnosing one that misbehaves. An
     /// import never reads it; `null` when the producer did not record one.
     pub exported_by: Option<String>,
-    /// The application settings that are not console-scoped. Present when at least one section
-    /// of them was exported, whichever consoles the export holds.
+    /// The application settings that are not workspace-scoped. Present when at least one section
+    /// of them was exported, whichever workspaces the export holds.
     pub settings: Option<DocumentSettings>,
     /// The account structure. Present exactly when the export included it; a reader that does not
     /// know the field ignores it.
@@ -64,8 +64,8 @@ pub struct ConfigurationDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub connectors: Option<Vec<DocumentConnector>>,
-    /// The consoles exported, which may be none.
-    pub consoles: Vec<DocumentConsole>,
+    /// The workspaces exported, which may be none.
+    pub workspaces: Vec<DocumentWorkspace>,
 }
 
 /// One connector of the extension library as a document carries it: its definition, whether it is
@@ -84,21 +84,21 @@ pub struct DocumentConnector {
     /// Whether it is turned on.
     pub enabled: bool,
     pub server: ConnectorServer,
-    /// Its assignment rules, in order. The export leaves out of a rule a console the document does
-    /// not carry, and a rule left with no console.
+    /// Its assignment rules, in order. The export leaves out of a rule a workspace the document does
+    /// not carry, and a rule left with no workspace.
     pub rules: Vec<DocumentConnectorRule>,
 }
 
-/// One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their
-/// places in the document's `consoles` rather than by ids.
+/// One assignment rule of a document's connector: `ExtensionRule` with its workspaces named by their
+/// places in the document's `workspaces` rather than by ids.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DocumentConnectorRule {
-    /// The indices in `consoles` of the consoles whose sessions the rule matches; absent for every
-    /// console.
+    /// The indices in `workspaces` of the workspaces whose sessions the rule matches; absent for every
+    /// workspace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
-    pub consoles: Option<Vec<usize>>,
+    pub workspaces: Option<Vec<usize>>,
     pub session_kinds: ExtensionSessionKinds,
     /// The agents whose sessions the rule matches; absent for every agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -591,20 +591,20 @@ pub struct AccountName {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ProjectAccountRef {
-    /// Take the console's reference for the agent.
+    /// Take the workspace's reference for the agent.
     #[default]
     Inherit,
-    /// The agent's default account, even where the console references a named one.
+    /// The agent's default account, even where the workspace references a named one.
     Default,
     Account {
         name: String,
     },
 }
 
-/// A console's own settings and the projects associated with it.
+/// A workspace's own settings and the projects associated with it.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DocumentConsole {
+pub struct DocumentWorkspace {
     pub name: String,
     pub icon: Option<String>,
     pub default_agent: AgentId,
@@ -612,22 +612,22 @@ pub struct DocumentConsole {
     pub project_session_agent: Option<AgentId>,
     /// Each agent's account, by name; `null` is that agent's default account.
     pub accounts: PerAgent<Option<AccountName>>,
-    /// Each agent's model and effort for a console session.
+    /// Each agent's model and effort for a hub session.
     pub launch: PerAgent<Launch>,
     /// The model and effort a project session falls back to.
     pub project_session_launch: PerAgent<Launch>,
-    /// The user's own addition to the console session's instructions; absent is none.
-    pub console_session_prompt: Option<String>,
-    /// The console's memory entries, the most recently updated first, without its local ones,
+    /// The user's own addition to the hub session's instructions; absent is none.
+    pub hub_session_prompt: Option<String>,
+    /// The workspace's memory entries, the most recently updated first, without its local ones,
     /// which hold only on the exporting machine. Absent in a document written before memory
-    /// travelled, which gives the console none. A project's place's memory never travels.
+    /// travelled, which gives the workspace none. A project's place's memory never travels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub memories: Option<Vec<DocumentMemoryEntry>>,
     pub projects: Vec<DocumentProject>,
 }
 
-/// One entry of a console's memory as a document carries it: what its writer gave, without its
+/// One entry of a workspace's memory as a document carries it: what its writer gave, without its
 /// id, who wrote it, when, or its version, which belong to the machine it was written on; an
 /// import gives it a new id, not local.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
@@ -665,12 +665,12 @@ pub struct DocumentProject {
     pub git_workflow: GitWorkflowOverride,
 }
 
-/// Which consoles an export holds. On the wire it is the request's `consoles` field.
+/// Which workspaces an export holds. On the wire it is the request's `workspaces` field.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ExportedConsoles {
-    /// The console the request names.
+pub enum ExportedWorkspaces {
+    /// The workspace the request names.
     One,
     All,
     None,
@@ -750,12 +750,12 @@ impl DirectoryOffers {
     }
 }
 
-/// The choice for the project at `project` of the document's console at `console`, both indexes
+/// The choice for the project at `project` of the document's workspace at `workspace`, both indexes
 /// into the document as it was sent.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Deserialize)]
 pub struct ProjectResolution {
-    pub console: usize,
+    pub workspace: usize,
     pub project: usize,
     pub choice: DirectoryChoice,
 }
@@ -896,7 +896,7 @@ pub struct InspectedAgentSettings {
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
-pub struct InspectedConsole {
+pub struct InspectedWorkspace {
     pub name: String,
     pub account_fallbacks: Vec<AccountFallback>,
     pub projects: Vec<InspectedProject>,
@@ -909,10 +909,10 @@ pub enum ImportStatus {
     Created,
     /// No resolution was given for it.
     LeftOut,
-    /// Its directory could not be obtained, or the association was refused; of a console, that it
+    /// Its directory could not be obtained, or the association was refused; of a workspace, that it
     /// could not be created.
     Failed,
-    /// Its console could not be created, so it was never tried.
+    /// Its workspace could not be created, so it was never tried.
     NotAttempted,
 }
 
@@ -931,11 +931,11 @@ pub struct ImportFailure {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ImportItem {
-    Console {
-        console: usize,
+    Workspace {
+        workspace: usize,
     },
     Project {
-        console: usize,
+        workspace: usize,
         project: usize,
     },
     /// The `account`th account of `agent` in the document, the agent's parts read as one.
@@ -947,7 +947,7 @@ pub enum ImportItem {
     CloneDir,
     /// The settings of the Agent accounts section, applied after the accounts.
     AgentSettings,
-    /// The `connector`th connector of the document, created after the consoles.
+    /// The `connector`th connector of the document, created after the workspaces.
     Connector {
         connector: usize,
     },
@@ -962,16 +962,16 @@ pub enum ImportItem {
 pub enum ImportItemState {
     /// Not reached yet.
     Waiting,
-    /// Being created or applied; for a console, only until it exists.
+    /// Being created or applied; for a workspace, only until it exists.
     Creating,
     /// A project being cloned, which may take minutes.
     Cloning,
-    /// Created or applied, or an account that existed already and is used as it is. A console is
+    /// Created or applied, or an account that existed already and is used as it is. A workspace is
     /// done once it is created, before its projects are handled.
     Done,
     /// The same failure the result reports for it.
     Failed { error: ImportFailure },
-    /// Its console could not be created, so it was never tried.
+    /// Its workspace could not be created, so it was never tried.
     NotAttempted,
 }
 
@@ -991,9 +991,9 @@ pub struct ImportedProject {
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
-pub struct ImportedConsole {
-    /// The id of the console created; absent when it could not be created.
-    pub console: Option<String>,
+pub struct ImportedWorkspace {
+    /// The id of the workspace created; absent when it could not be created.
+    pub workspace: Option<String>,
     pub name: String,
     /// `created` or `failed`.
     #[cfg_attr(
@@ -1003,9 +1003,9 @@ pub struct ImportedConsole {
     )]
     pub status: ImportStatus,
     pub error: Option<ImportFailure>,
-    /// Empty unless the console was created.
+    /// Empty unless the workspace was created.
     pub account_fallbacks: Vec<AccountFallback>,
-    /// All `not_attempted` when the console could not be created.
+    /// All `not_attempted` when the workspace could not be created.
     pub projects: Vec<ImportedProject>,
 }
 

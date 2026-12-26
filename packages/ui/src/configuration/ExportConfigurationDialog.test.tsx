@@ -6,7 +6,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { errorDetails, errorDetailsTrigger, withoutErrorDetails } from "../components/alerts/detailsTestSupport";
-import { consoleOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
+import { workspaceOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
 import { composerSendKey, sessionComposerEnabled } from "../composer/composerSetting";
 import { isolate } from "../i18n/isolate";
 import { setLanguage } from "../i18n/language";
@@ -27,15 +27,15 @@ import { fakeTimers, runOutTimers } from "../test/clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-main", "Main");
-const DOCUMENT: ConfigurationDocument = { format: "octoboard-configuration", version: 1, exported_by: null, settings: null, consoles: [] };
+const main = workspaceOf("c-main", "Main");
+const DOCUMENT: ConfigurationDocument = { format: "octoboard-configuration", version: 6, exported_by: null, settings: null, workspaces: [] };
 const exported = (_body: ClientRequestBody): Promise<Event> => Promise.resolve({ type: "configuration_exported", id: null, document: DOCUMENT });
 
 type Save = (name: string, text: string) => Promise<SavedConfigurationFile | undefined>;
 
 const mount = (save = vi.fn<Save>(async (name) => ({ kind: "saved", name })), inHand: typeof main | null = main, capabilities: Parameters<typeof mountDialog>[4] = {}) => {
   const mounted = mountDialog(
-    (onClose) => <ExportConfigurationDialog console={inHand ?? undefined} onClose={onClose} />,
+    (onClose) => <ExportConfigurationDialog workspace={inHand ?? undefined} onClose={onClose} />,
     exported,
     { save, open: vi.fn() },
     { host: OFFERS_PROJECTS },
@@ -119,14 +119,14 @@ it("asks for the paths only when the box is checked", async () => {
   const mounted = mount();
   await act(async () => pathsBox().click());
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_connectors: false, include_paths: true }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", workspace: "c-main", workspaces: "one", projects: [], settings_sections: [], include_accounts: false, include_connectors: false, include_paths: true }]);
 });
 
 it.each([
-  { scope: undefined, sent: { type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false } },
-  { scope: "All consoles and their projects", sent: { type: "export_configuration", consoles: "all", settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false } },
-  // With no console, something else must be chosen for there to be anything to export.
-  { scope: "Do not export consoles", sent: { type: "export_configuration", consoles: "none", settings_sections: ["general"], include_accounts: false, include_connectors: false } },
+  { scope: undefined, sent: { type: "export_configuration", workspace: "c-main", workspaces: "one", projects: [], settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false } },
+  { scope: "All workspaces and their projects", sent: { type: "export_configuration", workspaces: "all", settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false } },
+  // With no workspace, something else must be chosen for there to be anything to export.
+  { scope: "Do not export workspaces", sent: { type: "export_configuration", workspaces: "none", settings_sections: ["general"], include_accounts: false, include_connectors: false } },
 ])("asks for the document of the scope chosen: $scope", async ({ scope, sent }) => {
   const mounted = mount();
   if (scope) {
@@ -135,16 +135,16 @@ it.each([
     );
     await act(async () => radio?.click());
   }
-  if (sent.consoles === "none") await act(async () => box("General").click());
+  if (sent.workspaces === "none") await act(async () => box("General").click());
   await press("Export");
   expect(mounted.sent()).toEqual([sent]);
 });
 
-it("offers no single console where there is none in hand", () => {
+it("offers no single workspace where there is none in hand", () => {
   mount(undefined, null);
   const labels = Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=radio]")).map((input) => input.labels?.[0]?.textContent);
-  expect(labels).toEqual(["All consoles and their projects", "Do not export consoles"]);
-  expect(radio("All consoles and their projects").checked).toBe(true);
+  expect(labels).toEqual(["All workspaces and their projects", "Do not export workspaces"]);
+  expect(radio("All workspaces and their projects").checked).toBe(true);
 });
 
 const radio = (label: string) =>
@@ -179,11 +179,11 @@ it("notes under each section what it includes", () => {
 
 it("sends the connectors on their own flag, and they alone are something to export", async () => {
   const mounted = mount();
-  await act(async () => radio("Do not export consoles").click());
+  await act(async () => radio("Do not export workspaces").click());
   await act(async () => box("Include connectors").click());
   expect(exportButton().disabled).toBe(false);
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", consoles: "none", settings_sections: [], include_accounts: false, include_connectors: true }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", workspaces: "none", settings_sections: [], include_accounts: false, include_connectors: true }]);
 });
 
 it("notes under General the settings every platform holds", () => {
@@ -206,12 +206,12 @@ it("sends the sections checked, in Settings order, and the accounts on their own
   await act(async () => box("Include agent accounts").click());
   await act(async () => box("General").click());
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: ["general", "cleanup"], include_accounts: true, include_connectors: false, include_paths: false }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", workspace: "c-main", workspaces: "one", projects: [], settings_sections: ["general", "cleanup"], include_accounts: true, include_connectors: false, include_paths: false }]);
 });
 
-it("keeps Export unavailable while no console is exported and no section is checked, whichever one it is", async () => {
+it("keeps Export unavailable while no workspace is exported and no section is checked, whichever one it is", async () => {
   mount();
-  await act(async () => radio("Do not export consoles").click());
+  await act(async () => radio("Do not export workspaces").click());
   expect(exportButton().disabled).toBe(true);
   for (const label of OPTIONS) {
     await act(async () => box(label).click());
@@ -221,7 +221,7 @@ it("keeps Export unavailable while no console is exported and no section is chec
   }
 });
 
-it("keeps the paths option about project paths alone, whatever the accounts choice, and shows and sends it only while consoles are exported", async () => {
+it("keeps the paths option about project paths alone, whatever the accounts choice, and shows and sends it only while workspaces are exported", async () => {
   const mounted = mount();
   const wording = () => hint().textContent;
   const before = wording();
@@ -234,17 +234,17 @@ it("keeps the paths option about project paths alone, whatever the accounts choi
   await act(async () => box("Include agent accounts").click());
   expect(document.body.querySelector(partSelector.alert)!.textContent).toBe(alert);
 
-  // Not shown while no console is exported, with or without accounts, and then not sent.
-  await act(async () => radio("Do not export consoles").click());
+  // Not shown while no workspace is exported, with or without accounts, and then not sent.
+  await act(async () => radio("Do not export workspaces").click());
   expect(box("Include full project paths")).toBeUndefined();
   expect(document.body.querySelector(partSelector.alert)).toBeNull();
   await act(async () => box("Include agent accounts").click());
   expect(box("Include full project paths")).toBeUndefined();
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", consoles: "none", settings_sections: [], include_accounts: true, include_connectors: false }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", workspaces: "none", settings_sections: [], include_accounts: true, include_connectors: false }]);
 });
 
-it("saves the document as the daemon sent it, under a name for the console, and says where it went", async () => {
+it("saves the document as the daemon sent it, under a name for the workspace, and says where it went", async () => {
   const mounted = mount();
   await press("Export");
   expect(mounted.save).toHaveBeenCalledExactlyOnceWith("octoboard-Main.json", `${JSON.stringify(DOCUMENT, null, 2)}\n`);
@@ -404,7 +404,7 @@ it("adds whether this client shows its menu bar icon where its platform has one"
   expect((await savedSettings(undefined, { statusItem })).saved.show_menu_bar_icon).toBe(false);
 });
 
-it("leaves a single console's export as the daemon sent it, whatever this client has changed", async () => {
+it("leaves a single workspace's export as the daemon sent it, whatever this client has changed", async () => {
   shortcutOverrides.set({ enterFocusMode: FOCUS });
   markdownStyle.set("github");
   onTestFinished(() => {
@@ -446,13 +446,13 @@ it("shows why a file could not be written in its own words, the system's text be
   expect(mounted.closed()).toBe(0);
 });
 
-it("names the file for the application, or for the console with what a file name cannot hold taken out", () => {
+it("names the file for the application, or for the workspace with what a file name cannot hold taken out", () => {
   expect(exportFileName()).toBe("octoboard-configuration.json");
   expect(exportFileName({ name: "Work / Home: 2\u0007" })).toBe("octoboard-Work Home 2.json");
 });
 
-describe("choosing the projects of the console exported", () => {
-  // Named out of order, and one of another console, to show the list is the console's own and sorted by name.
+describe("choosing the projects of the workspace exported", () => {
+  // Named out of order, and one of another workspace, to show the list is the workspace's own and sorted by name.
   const zeta = projectOf("p-zeta", "c-main", "Zeta", { tags: ["web"] });
   const alpha = projectOf("p-alpha", "c-main", "Alpha", { tags: ["api"] });
   const mid = projectOf("p-mid", "c-main", "Mid");
@@ -460,7 +460,7 @@ describe("choosing the projects of the console exported", () => {
 
   const mountWithProjects = (projects = [zeta, alpha, mid, elsewhere], host: State["host"] = OFFERS_PROJECTS) =>
     mountDialog(
-      (onClose) => <ExportConfigurationDialog console={main} onClose={onClose} />,
+      (onClose) => <ExportConfigurationDialog workspace={main} onClose={onClose} />,
       exported,
       { save: vi.fn<Save>(async (name) => ({ kind: "saved", name })), open: vi.fn() },
       { projects: new Map(projects.map((p) => [p.id, p])), host },
@@ -478,42 +478,42 @@ describe("choosing the projects of the console exported", () => {
     return body?.type === "export_configuration" ? body.projects : "not an export";
   };
 
-  it("offers the console's projects at once, under a count of them, only while that console is exported", async () => {
+  it("offers the workspace's projects at once, under a count of them, only while that workspace is exported", async () => {
     mountWithProjects();
     expect(countText()).toBe("3 of 3 selected");
     expect(projectCard()).not.toBeNull();
     expect(projectBoxes().map((b) => b.labels?.[0]?.textContent)).toEqual(["Alpha", "Mid", "Zeta"]);
     expect(projectBoxes().every((b) => b.checked)).toBe(true);
-    for (const scope of ["All consoles and their projects", "Do not export consoles"]) {
+    for (const scope of ["All workspaces and their projects", "Do not export workspaces"]) {
       await act(async () => radio(scope).click());
       expect(picker(), scope).toBeUndefined();
     }
-    await act(async () => radio("Console Main and its projects").click());
+    await act(async () => radio("Workspace Main and its projects").click());
     expect(picker()).toBeDefined();
   });
 
-  it("sits right under the console's option, inside the radio group, before the other options", () => {
+  it("sits right under the workspace's option, inside the radio group, before the other options", () => {
     mountWithProjects();
     const group = document.body.querySelector("[role=radiogroup]")!;
     const frame = projectCard()!;
     expect(group.contains(frame)).toBe(true);
     const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(follows(radio("Console Main and its projects"), frame)).toBe(true);
-    expect(follows(frame, radio("All consoles and their projects"))).toBe(true);
+    expect(follows(radio("Workspace Main and its projects"), frame)).toBe(true);
+    expect(follows(frame, radio("All workspaces and their projects"))).toBe(true);
   });
 
-  it("keeps arrow keys pressed in the picker to its own controls, leaving the console's option chosen", async () => {
+  it("keeps arrow keys pressed in the picker to its own controls, leaving the workspace's option chosen", async () => {
     mountWithProjects();
     const arrow = (target: Element, key: string) =>
       act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
     for (const key of ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"]) {
       await arrow(projectBox("Mid"), key);
-      expect(radio("Console Main and its projects").checked, key).toBe(true);
+      expect(radio("Workspace Main and its projects").checked, key).toBe(true);
     }
     // The radio group itself still moves on them, so the checks above are not vacuous.
-    radio("Console Main and its projects").focus();
-    await arrow(radio("Console Main and its projects"), "ArrowDown");
-    expect(radio("All consoles and their projects").checked).toBe(true);
+    radio("Workspace Main and its projects").focus();
+    await arrow(radio("Workspace Main and its projects"), "ArrowDown");
+    expect(radio("All workspaces and their projects").checked).toBe(true);
   });
 
   // A daemon released before the choice exports every project whatever a request lists, and says nothing of it.
@@ -522,24 +522,24 @@ describe("choosing the projects of the console exported", () => {
     { host: "no host yet", state: null },
     { host: "a host that does not say", state: hostWithoutField as unknown as State["host"] },
     { host: "a host that says it does not", state: { ...OFFERS_PROJECTS, export_projects: false } },
-  ])("offers no choice of projects and asks for none where the daemon has $host, though a console and projects are in hand", async ({ state }) => {
+  ])("offers no choice of projects and asks for none where the daemon has $host, though a workspace and projects are in hand", async ({ state }) => {
     const mounted = mountWithProjects(undefined, state);
     expect(picker()).toBeUndefined();
-    expect(radio("Console Main and its projects").checked).toBe(true);
+    expect(radio("Workspace Main and its projects").checked).toBe(true);
     await press("Export");
     const [request] = mounted.sent();
-    expect(request).toEqual({ type: "export_configuration", console: "c-main", consoles: "one", settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false });
+    expect(request).toEqual({ type: "export_configuration", workspace: "c-main", workspaces: "one", settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false });
     expect(request).not.toHaveProperty("projects");
   });
 
-  it("offers nothing to choose for a console with no projects, and asks for none", async () => {
+  it("offers nothing to choose for a workspace with no projects, and asks for none", async () => {
     const mounted = mountWithProjects([elsewhere]);
     expect(picker()).toBeUndefined();
     await press("Export");
     expect(projectsSent(mounted)).toEqual([]);
   });
 
-  it("asks for every project of the console by default, ids in the order of their names, and none of another console's", async () => {
+  it("asks for every project of the workspace by default, ids in the order of their names, and none of another workspace's", async () => {
     const mounted = mountWithProjects();
     await press("Export");
     expect(projectsSent(mounted)).toEqual(["p-alpha", "p-mid", "p-zeta"]);
@@ -560,8 +560,8 @@ describe("choosing the projects of the console exported", () => {
   it("keeps what was left out while another scope is chosen in between", async () => {
     const mounted = mountWithProjects();
     await act(async () => projectBox("Alpha").click());
-    await act(async () => radio("All consoles and their projects").click());
-    await act(async () => radio("Console Main and its projects").click());
+    await act(async () => radio("All workspaces and their projects").click());
+    await act(async () => radio("Workspace Main and its projects").click());
     expect(countText()).toBe("2 of 3 selected");
     await press("Export");
     expect(projectsSent(mounted)).toEqual(["p-mid", "p-zeta"]);

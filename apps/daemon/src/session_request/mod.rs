@@ -12,7 +12,7 @@
 //! library tools that write (`extension`), whose approval has nothing to edit.
 //!
 //! **The confirmation is the enforcement.** An approved request puts a session with no owner in
-//! any project, or a console session that dispatches into every project of its console, or a
+//! any project, or a hub session that dispatches into every project of its workspace, or a
 //! conversation the user did not name back into a session, on the word of a model, so nothing
 //! here acts on a call by itself: the request is broadcast for a dialog, the call waits, and only
 //! an approval starts anything. A rule in a prompt could be ignored by the model; this cannot. The
@@ -182,7 +182,7 @@ impl Drop for WithdrawOnDrop<'_> {
 }
 
 /// `request_session`: asks the user to start a session with no owner — a project session in any
-/// project, or a console session — and waits up to `limit` for the answer, which is what the call
+/// project, or a hub session — and waits up to `limit` for the answer, which is what the call
 /// returns. `open` must be unbound: a session with no owner is the point of the request, and the
 /// caller binding it is for the `open_session` tool, or for the caller binding itself afterwards.
 /// What the session could never be started for is refused before the user is asked. The `Err` case
@@ -268,27 +268,27 @@ where
     R: FnOnce(String) -> RFut + Send + 'static,
     RFut: Future<Output = Result<()>> + Send + 'static,
 {
-    let (agent, console, project) = match &action {
+    let (agent, workspace, project) = match &action {
         Action::Start { open, .. } | Action::ResumeRecord { open, .. } => (
             coordinator::open::check_open(state, open).await?,
-            open.console_id.clone(),
+            open.workspace_id.clone(),
             open.project_id.clone(),
         ),
         Action::Resume { target, .. } => {
             let target = state.session_record(target)?;
-            (target.agent, target.console_id, target.project_id)
+            (target.agent, target.workspace_id, target.project_id)
         }
         // Nothing is started or brought back: the request is the caller's own, where it is.
         Action::ClaimBranches { .. } => (
             caller.agent,
-            caller.console_id.clone(),
+            caller.workspace_id.clone(),
             caller.project_id.clone(),
         ),
     };
     let request = Request::new(
         caller,
         agent,
-        console,
+        workspace,
         project,
         Ask::Session(action),
         automatic,

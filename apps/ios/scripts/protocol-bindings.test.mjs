@@ -319,7 +319,7 @@ test("the generation stops where an untagged union has another number of alterna
   const target = (properties) => ({ type: "object", properties, required: Object.keys(properties) });
   const union = (alternatives) => ({ Info: { type: "object", properties: { target: { anyOf: alternatives } }, required: ["target"] } });
   const released = union([target({ session: { type: "string" } }), target({ project: { type: "string" } })]);
-  const grown = union([target({ session: { type: "string" } }), target({ project: { type: "string" } }), target({ console: { type: "string" } })]);
+  const grown = union([target({ session: { type: "string" } }), target({ project: { type: "string" } }), target({ workspace: { type: "string" } })]);
   assert.throws(() => outputBindings(grown, released), /untagged union has 3 alternatives where the release had 2/);
   // With the alternatives it was released with, each is held to the released one at its position.
   const widened = union([target({ session: { type: "string" }, at: { type: "integer" } }), target({ project: { type: "string" } })]);

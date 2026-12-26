@@ -19,18 +19,18 @@ A project session lets you talk to an agent in the project folder. The agent rea
 - <strong>Nothing of the project is replaced.</strong> The agent finds the project's instruction file, skills, hooks and permission rules the way it does outside {productName}. The project's own MCP servers keep working beside {productName}'s one. If the project defines a hook and {productName} has its own, both run.
 - <strong>{productName} writes nothing into your project or your agent's settings.</strong> It adds no instruction file, settings file or hook to a project and does not edit the agent's own configuration. What it adds to a session, such as status hooks and its own MCP server, is supplied for that launch only. The few exceptions all come from features you use or turn on, and [Your system stays as it was](../../your-system/) lists each of them, with how it is undone or, where it stays, why. The Git actions (pull, including automatic pull, switch branch, restore and push) change a project only when you choose them or turn them on.
 - <strong>Trusting a project's folder stays your decision and the agent's.</strong> {productName} never makes that decision for a project itself. When an agent asks whether to trust a project's folder, {productName} answers only after you have given it permission for that project, and the agent records the trust itself. Until the folder is trusted, the agent holds back some of the project's own configuration: Grok Build loads none of its instructions, hooks or MCP servers, and Claude Code ignores the project's own allow rules. For Grok Build, {productName} then carries the one trust entry Grok wrote across to your own trust store.
-- <strong>Each project can have its own agent, account and model.</strong> A project's settings hold its default agent and, per agent, the account, model and reasoning effort its sessions use. What a project leaves unset follows its console. Sessions in different projects run independently, each in its own folder.
+- <strong>Each project can have its own agent, account and model.</strong> A project's settings hold its default agent and, per agent, the account, model and reasoning effort its sessions use. What a project leaves unset follows its workspace. Sessions in different projects run independently, each in its own folder.
 - <strong>An optional guard keeps a session in its own project.</strong> With <strong>Keep sessions to their own project</strong> on, a project session that edits files or updates a branch in another registered project is stopped and told to ask for a session of that project instead.
 
 <Aside type="caution" title="Limits of the guard">
-It is off by default and applies to project sessions only, not to console sessions or to your own terminal. It checks the agent's file-edit tools and changes to branches, so a file written through a shell command is caught only when it is committed. The check on file edits reaches a session only from its next launch, while the check on commits and branch updates applies to running sessions at once. It never reverts changes left uncommitted in another project. Whenever it cannot decide, it lets the action through.
+It is off by default and applies to project sessions only, not to hub sessions or to your own terminal. It checks the agent's file-edit tools and changes to branches, so a file written through a shell command is caught only when it is committed. The check on file edits reaches a session only from its next launch, while the check on commits and branch updates applies to running sessions at once. It never reverts changes left uncommitted in another project. Whenever it cannot decide, it lets the action through.
 </Aside>
 
 ## How to use it
 
 <Steps>
 
-1. Select <strong>New console</strong>, name it something like “Personal projects”, choose a default agent and create it. A console holds projects and sessions. If you already have one, skip this step.
+1. Select <strong>New workspace</strong>, name it something like “Personal projects”, choose a default agent and create it. A workspace holds projects and sessions. If you already have one, skip this step.
 2. Select <strong>Add project</strong> and choose a project folder you know.
 3. Select <strong>New session</strong> under the project, check the agent and account, then select <strong>Open</strong>. If the agent asks whether to trust the folder, check the path before deciding.
 4. Enter “Tell me the working directory and main folders for this project”, then check the paths in the reply.
@@ -39,11 +39,11 @@ It is off by default and applies to project sessions only, not to console sessio
 
 ## Set the project defaults
 
-Open the project menu and choose <strong>Project settings</strong>. Set the default agent, account, model and reasoning effort. When you open a session, an agent you choose manually takes precedence, followed by the project settings and then the console defaults.
+Open the project menu and choose <strong>Project settings</strong>. Set the default agent, account, model and reasoning effort. When you open a session, an agent you choose manually takes precedence, followed by the project settings and then the workspace defaults.
 
 Expand <strong>Advanced</strong> and select the agent’s tab under <strong>Agent launch settings</strong> to set its model and reasoning effort. <strong>Git workflow</strong> sits below the tabs and applies to the whole project.
 
-<Screenshot id="project-launch-settings" alt="The “Project settings” dialog, with the default agent and launch settings left to follow the console." />
+<Screenshot id="project-launch-settings" alt="The “Project settings” dialog, with the default agent and launch settings left to follow the workspace." />
 
 ## Limit changes to the session's own project
 

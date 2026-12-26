@@ -2,7 +2,7 @@
 import { act, type ReactElement } from "react";
 import { expect, it, vi } from "vitest";
 
-import { consoleOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, sessionOf } from "../fixtures/builders";
 import { joinPhrases } from "../i18n/joinPhrases";
 import { isolate } from "../i18n/isolate";
 import type { PlatformAdapter, RemoteDaemonStatus } from "../platform";
@@ -21,7 +21,7 @@ import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-1", "Main");
+const main = workspaceOf("c-1", "Main");
 
 /** A session status beyond the wire's: the ones derived from an idle session (`delegated` adds a
  * working session bound to it), and `switching` account over any status. */
@@ -37,7 +37,7 @@ const EXTRAS: Partial<Record<Case, Partial<Session>>> = {
 
 type RailProps = Parameters<typeof Rail>[0];
 
-/** Mounts the rail with one console current and every handler a no-op, over a browser platform and a default daemon unless
+/** Mounts the rail with one workspace current and every handler a no-op, over a browser platform and a default daemon unless
  * given others; `props` override the rail's props, and `wrap` puts a host around it. */
 function mountRail({
   props,
@@ -55,11 +55,11 @@ function mountRail({
       <DaemonProvider value={daemon}>
         {wrap(
           <Rail
-            consoles={[main]}
-            currentConsoleId={main.id}
-            onSelectConsole={() => {}}
-            onConsoleEnter={() => {}}
-            onConsoleLeave={() => {}}
+            workspaces={[main]}
+            currentWorkspaceId={main.id}
+            onSelectWorkspace={() => {}}
+            onWorkspaceEnter={() => {}}
+            onWorkspaceLeave={() => {}}
             hoverOpensSidebar={false}
             remoteDevicesShown={false}
             onOpenRemoteDevices={() => {}}
@@ -83,8 +83,8 @@ function mountRail({
   );
 }
 
-/** Mounts a rail with one console, holding a session in each of `statuses`, whose avatar's pointer
- * hover floats the hidden sidebar in when `hoverOpensSidebar`. Returns the console's avatar button. */
+/** Mounts a rail with one workspace, holding a session in each of `statuses`, whose avatar's pointer
+ * hover floats the hidden sidebar in when `hoverOpensSidebar`. Returns the workspace's avatar button. */
 function avatarOf(statuses: Case[], hoverOpensSidebar = false, otherSessions: Session[] = []): HTMLButtonElement {
   const wire = (status: Case): SessionStatus => (status === "background" || status === "paused" || status === "done" || status === "delegated" || status === "switching" || status === "reconnecting" ? "idle" : status);
   const sessions = statuses.flatMap((status, index) => {
@@ -113,7 +113,7 @@ const COUNTS: Array<[Case[], string[]]> = [
   [["interrupted"], ["Interrupted 1"]],
 ];
 
-it.each(COUNTS)("counts the console's shown statuses for %j", (statuses, words) => {
+it.each(COUNTS)("counts the workspace's shown statuses for %j", (statuses, words) => {
   fakeTimers();
   const avatar = avatarOf(statuses);
   enter(avatar);
@@ -121,7 +121,7 @@ it.each(COUNTS)("counts the console's shown statuses for %j", (statuses, words) 
   runOutTimers();
   expect(tooltipRows()).toEqual(words);
   expect(openTooltip()!.querySelector("svg")).toBeNull();
-  // The console's name is the subject of the tooltip, so its heading stays emphasized.
+  // The workspace's name is the subject of the tooltip, so its heading stays emphasized.
   expect(openTooltip()!.querySelector("hr")!.previousElementSibling!.classList.contains("font-medium")).toBe(true);
   expect(avatar.getAttribute("aria-label")).toBe(`${isolate("Main")}, ${joinPhrases("en", words)}`);
   expect(avatar.getAttribute("aria-describedby")).toBeFalsy();
@@ -143,7 +143,7 @@ it.each([{ statuses: [] }, { statuses: ["archived"] }] as { statuses: Case[] }[]
   runOutTimers();
 });
 
-it.each(["working", "starting", "dormant", "background", "switching", "reconnecting", "interrupted", "paused", "done", "idle"] as Case[])("badges a console whose one session shows %s with the count 1", (status) => {
+it.each(["working", "starting", "dormant", "background", "switching", "reconnecting", "interrupted", "paused", "done", "idle"] as Case[])("badges a workspace whose one session shows %s with the count 1", (status) => {
   const avatar = avatarOf([status]);
   const badge = avatar.closest(partSelector.badgeAnchor)!.lastElementChild!;
   expect(badge.classList.contains("badge--top-right")).toBe(true);
@@ -151,11 +151,11 @@ it.each(["working", "starting", "dormant", "background", "switching", "reconnect
   expect(badge.textContent).toBe("1");
 });
 
-it("includes project sessions, excludes other consoles, and ignores archived project sessions", () => {
+it("includes project sessions, excludes other workspaces, and ignores archived project sessions", () => {
   fakeTimers();
   const avatar = avatarOf(["done"], false, [
     sessionOf("project-work", main.id, "project-1", "Work", "working"),
-    sessionOf("other-console", "c-2", "project-2", "Other", "waiting_user"),
+    sessionOf("other-workspace", "c-2", "project-2", "Other", "waiting_user"),
     sessionOf("project-archived", main.id, "project-1", "Old", "archived"),
   ]);
   enter(avatar);
@@ -165,10 +165,10 @@ it("includes project sessions, excludes other consoles, and ignores archived pro
   runOutTimers();
 });
 
-it("counts every unarchived session of the console on the avatar's badge", () => {
+it("counts every unarchived session of the workspace on the avatar's badge", () => {
   const avatar = avatarOf(["done", "working", "archived"], false, [
     sessionOf("project-work", main.id, "project-1", "Work", "working"),
-    sessionOf("other-console", "c-2", "project-2", "Other", "working"),
+    sessionOf("other-workspace", "c-2", "project-2", "Other", "working"),
   ]);
   const badge = avatar.closest(partSelector.badgeAnchor)!.lastElementChild!;
   expect(badge.getAttribute("aria-hidden")).toBe("true");
@@ -254,16 +254,16 @@ async function railWithRemoteDaemons(connected: RemoteDaemonStatus[]): Promise<H
 
 const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
 
-it("puts the Remote devices button below the consoles and above the settings, under Scheduled tasks behind a groove", async () => {
+it("puts the Remote devices button below the workspaces and above the settings, under Scheduled tasks behind a groove", async () => {
   fakeTimers();
   const container = await railWithRemoteDaemons([{ id: "staging", state: "connected", via: "window" }]);
   const remote = container.querySelector<HTMLElement>("button[aria-label^='Remote devices']")!;
   expect(remote).not.toBeNull();
-  const consoleAvatar = container.querySelector("[data-sidebar-peek-keep]")!;
-  const newConsole = container.querySelector("button[aria-label='New console']")!;
+  const workspaceAvatar = container.querySelector("[data-sidebar-peek-keep]")!;
+  const newWorkspace = container.querySelector("button[aria-label='New workspace']")!;
   const settings = container.querySelector("button[aria-label='Settings']")!;
-  expect(consoleAvatar.compareDocumentPosition(remote) & FOLLOWING).toBeTruthy();
-  expect(newConsole.compareDocumentPosition(remote) & FOLLOWING).toBeTruthy();
+  expect(workspaceAvatar.compareDocumentPosition(remote) & FOLLOWING).toBeTruthy();
+  expect(newWorkspace.compareDocumentPosition(remote) & FOLLOWING).toBeTruthy();
   expect(remote.compareDocumentPosition(settings) & FOLLOWING).toBeTruthy();
   // Scheduled tasks stands directly above it, and the groove above the two is an item of the rail's stack of its own,
   // not their group's padding.
@@ -343,15 +343,15 @@ it("puts the Forwarded ports button of a remote window above the settings, only 
   expect(avatarOf(["idle"]).closest("nav")!.querySelector("#rail-forwards")).toBeNull();
 });
 
-// A console avatar's context menu follows the memory setting, which the rail reads from the store.
-it.each([true, false])("offers Memory in a console avatar's context menu only while the memory setting is on (on: %s)", (on) => {
+// A workspace avatar's context menu follows the memory setting, which the rail reads from the store.
+it.each([true, false])("offers Memory in a workspace avatar's context menu only while the memory setting is on (on: %s)", (on) => {
   fakeTimers();
   const daemon = testDaemon({ state: { settings: { ...DEFAULT_SETTINGS, memory_enabled: on } } });
   const container = mountRail({ daemon });
   const tile = container.querySelector<HTMLElement>("[data-sidebar-peek-keep]")!.closest<HTMLElement>("[data-list-motion]")!;
   act(() => void tile.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 4, clientY: 4 })));
   const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(partSelector.itemLabel)?.textContent ?? el.textContent);
-  expect(labels).toContain("Console settings");
+  expect(labels).toContain("Workspace settings");
   expect(labels.includes("Memory")).toBe(on);
 });
 
@@ -365,20 +365,20 @@ it("puts every rail button under the fixed small icon-button size, and gives the
   expect(classesOf(nav)).toContain("py-2");
   expect(classesOf(nav)).not.toContain("pt-1");
   // The buttons the pin is meant for are inside the nav.
-  for (const name of ["New console", "Scheduled tasks", "Settings"]) {
+  for (const name of ["New workspace", "Scheduled tasks", "Settings"]) {
     expect(nav.querySelector(`button[aria-label='${name}']`)).not.toBeNull();
   }
   expect(nav.contains(avatarButton(nav))).toBe(true);
 });
 
-it("draws the current console's avatar on the current fills, in a round button with the avatar inside it", () => {
+it("draws the current workspace's avatar on the current fills, in a round button with the avatar inside it", () => {
   const avatar = avatarButton(mountRail());
   expect(avatar.getAttribute("aria-current")).toBeTruthy();
   // The same fills as the rail's current page buttons and the top bar's open panel toggles.
   for (const fill of CHROME_CURRENT_FILLS.split(" ")) expect(classesOf(avatar)).toContain(fill);
   // Literal, so the check holds if the constant loses its resting fill: the current tint at rest.
   expect(classesOf(avatar)).toContain("[--button-bg:var(--chrome-active)]");
-  // Not the interactive fills' own: a hover tint, which a current console does not take.
+  // Not the interactive fills' own: a hover tint, which a current workspace does not take.
   expect(classesOf(avatar)).not.toContain("[--button-bg-hover:var(--chrome-hover)]");
   // No ring is drawn.
   expect(avatar.className).not.toContain("after:");
@@ -391,8 +391,8 @@ it("draws the current console's avatar on the current fills, in a round button w
   expect(classesOf(face)).toContain("rounded-full");
 });
 
-it("leaves a console that is not current on the chrome's hover and pressed fills", () => {
-  const avatar = avatarButton(mountRail({ props: { currentConsoleId: "c-other" } }));
+it("leaves a workspace that is not current on the chrome's hover and pressed fills", () => {
+  const avatar = avatarButton(mountRail({ props: { currentWorkspaceId: "c-other" } }));
   expect(avatar.hasAttribute("aria-current")).toBe(false);
   for (const fill of CHROME_BUTTON_FILLS.split(" ")) expect(classesOf(avatar)).toContain(fill);
   // No resting fill, which is the current one's.
@@ -407,7 +407,7 @@ it("leaves a console that is not current on the chrome's hover and pressed fills
   expect(classesOf(face)).toContain("size-6");
 });
 
-it("marks no console as current while the Scheduled tasks page shows", () => {
+it("marks no workspace as current while the Scheduled tasks page shows", () => {
   const avatar = avatarButton(mountRail({ props: { scheduledTasksShown: true } }));
   expect(avatar.hasAttribute("aria-current")).toBe(false);
   expect(classesOf(avatar)).not.toContain("[--button-bg:var(--chrome-active)]");

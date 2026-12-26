@@ -39,7 +39,7 @@ pub(super) async fn list_session_skills(
         // What a launch now would be given; read only, so nothing is recorded as the session's.
         let resolved = state
             .store
-            .resolve_extensions(&record.console_id, record.kind, agent)?;
+            .resolve_extensions(&record.workspace_id, record.kind, agent)?;
         let tools = state.host_tools.get();
         // The scheduled snapshot, which never forks a login shell; a failed one reads the agent's
         // default configuration directory.

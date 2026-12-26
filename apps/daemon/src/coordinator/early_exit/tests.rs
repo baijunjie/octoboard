@@ -137,8 +137,8 @@ mod relaunch {
     use crate::session::LiveSession;
     use crate::state::AppState;
     use crate::test_support::{
-        console_with_project_and_accounts, exit_settled, project_session, tiered_stand_in_launch,
-        within, ScratchDir, StandIn, TieredLaunches, PATIENCE,
+        exit_settled, project_session, tiered_stand_in_launch, within,
+        workspace_with_project_and_accounts, ScratchDir, StandIn, TieredLaunches, PATIENCE,
     };
 
     /// A CLI that refuses an option Octoboard gave it and exits.
@@ -223,7 +223,7 @@ mod relaunch {
         following: bool,
         notices: Vec<crate::protocol::Notice>,
     ) -> (Fixture, crate::state::LaunchClaim) {
-        let (state, dir) = console_with_project_and_accounts(name);
+        let (state, dir) = workspace_with_project_and_accounts(name);
         state
             .store
             .insert_session(&project_session(
@@ -313,7 +313,7 @@ mod relaunch {
     #[tokio::test]
     async fn a_lower_tier_that_stays_up_is_remembered_for_its_program_and_version() {
         use crate::session::relaunch::LowerTierKey;
-        let (state, dir) = console_with_project_and_accounts("early-exit-remembered");
+        let (state, dir) = workspace_with_project_and_accounts("early-exit-remembered");
         state
             .store
             .insert_session(&project_session(

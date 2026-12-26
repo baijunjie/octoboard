@@ -10,7 +10,7 @@ import { PanelHeader } from "./components/panel/PanelHeader";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
 import { visibility } from "./layout/panelVisibility";
 import { PANE_INSET_MS } from "./layout/paneDockMotion";
-import { consoleOf, markdownContent, pageOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, markdownContent, pageOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { PlatformProvider } from "./platform/react";
 import { partSelector } from "./primitives";
 import type { ClientRequestBody, Event, Project } from "./protocol";
@@ -53,16 +53,16 @@ vi.mock("./terminal/TerminalController", () => ({
 
 function mountApp(narrow = false) {
   stubWindow(narrow ? 390 : 1400);
-  const console_ = consoleOf("c-rep", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
+  const workspace_ = workspaceOf("c-rep", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
   const sessions = [
-    sessionOf("s-one", console_.id, project.id, "First work", "idle"),
-    sessionOf("s-two", console_.id, project.id, "Second work", "idle"),
-    sessionOf("s-none", console_.id, project.id, "No pages", "idle"),
+    sessionOf("s-one", workspace_.id, project.id, "First work", "idle"),
+    sessionOf("s-two", workspace_.id, project.id, "Second work", "idle"),
+    sessionOf("s-none", workspace_.id, project.id, "No pages", "idle"),
   ];
   const request = vi.fn(async (body: ClientRequestBody) => defaultDaemonReply(body)) as Daemon["request"] & ReturnType<typeof vi.fn>;
   const daemon = testDaemon({
-    state: snapshotState({ consoles: [console_], projects: [project], sessions }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions }),
     request,
     showNotice: vi.fn(),
   });
@@ -78,7 +78,7 @@ function mountApp(narrow = false) {
     const state = daemon.store.getState();
     return receive({
       type: "snapshot",
-      hosts: [...(state.hosts?.values() ?? [])], consoles: [...state.consoles.values()], projects: [...state.projects.values()],
+      hosts: [...(state.hosts?.values() ?? [])], workspaces: [...state.workspaces.values()], projects: [...state.projects.values()],
       sessions: [...state.sessions.values()], trusted_directories: [], settings: state.settings, git_statuses: [], providers: state.providers,
       agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], daemon_update: null, home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false, application: true, export_projects: true }, keep_awake_held: false, shell_terminals: [], remote_access: null, attachments: { max_bytes: 104857600, max_part_bytes: 1048576 },
     });
@@ -111,7 +111,7 @@ it("offers a project session's Report panel only while that session has pages, l
   // Files is the project's, there with the session selected.
   expect(filesCard()).not.toBeNull();
 
-  // A page arrives: the panel opens beside Files, like a console session's does by default.
+  // A page arrives: the panel opens beside Files, like a hub session's does by default.
   await push("s-one", "page-1");
   expect(toggle("Hide report panel")).not.toBeNull();
   expect(reportSession()).toBe("s-one");
@@ -321,14 +321,14 @@ it("follows a deletion live: the pager's pages go, and the panel and its toggle 
   expect(reportSession()).toBe("s-one");
 });
 
-it("rechecks unseen pages of a closed console Report after a snapshot without counting history", async () => {
+it("rechecks unseen pages of a closed workspace Report after a snapshot without counting history", async () => {
   const { push, receive, resnapshot, request } = mountApp();
-  const session = sessionOf("s-console", "c-rep", undefined, "Plan release", "idle");
+  const session = sessionOf("s-workspace", "c-rep", undefined, "Plan release", "idle");
   await receive({ type: "session_upserted", session });
   await pressElement(row(session.title));
   expect(reportSession()).toBe(session.id);
   await pressElement(toggle("Hide report panel"));
-  // Pushed while the console session is not selected, so they do not open its Report panel.
+  // Pushed while the hub session is not selected, so they do not open its Report panel.
   await pressElement(row("First work"));
   await push(session.id, "kept");
   await push(session.id, "withdrawn");

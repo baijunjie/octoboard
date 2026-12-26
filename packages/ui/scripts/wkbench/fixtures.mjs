@@ -1,11 +1,11 @@
 // Creates the fixtures the driver expects on a throwaway daemon, over its control WebSocket: three
-// consoles ("Console 1".."Console 3"), a project in each (p1, p2, p3) with two stand-in Claude sessions
+// workspaces ("Workspace 1".."Workspace 3"), a project in each (p1, p2, p3) with two stand-in Claude sessions
 // (p<N>-s1, p<N>-s2), and optionally more projects with idle sessions to give the sidebar a realistic
 // size. The stand-in's behaviour per project comes from `<home>/code/<project>/.standin.json`.
 //
 //   node fixtures.mjs <port> <key> <home> [extraProjects=5] [extraSessions=3]
 //
-// Only ever point it at a throwaway daemon: it creates consoles and sessions and trusts folders.
+// Only ever point it at a throwaway daemon: it creates workspaces and sessions and trusts folders.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,9 +56,9 @@ export async function seedFixtures({ port, key, home, extraProjects = 5, extraSe
     if (reply.type === "error") throw new Error(`${body.type} failed: ${JSON.stringify(reply).slice(0, 200)}`);
     return reply;
   });
-  const addProject = async (consoleId, name, standin) => {
-    const upserted = waitFor((m) => m.type === "project_upserted" && m.project.console_id === consoleId && m.project.name === name);
-    await request({ type: "add_project", console_id: consoleId, source: "local", path: makeProject(home, name, standin), name });
+  const addProject = async (workspaceId, name, standin) => {
+    const upserted = waitFor((m) => m.type === "project_upserted" && m.project.workspace_id === workspaceId && m.project.name === name);
+    await request({ type: "add_project", workspace_id: workspaceId, source: "local", path: makeProject(home, name, standin), name });
     return (await upserted).project;
   };
 
@@ -71,20 +71,20 @@ export async function seedFixtures({ port, key, home, extraProjects = 5, extraSe
     if (!probed) await waitFor((m) => m.type === "agent_availability_updated", 15_000).catch(() => {});
 
     for (const [i, { name, standin }] of MAIN_PROJECTS.entries()) {
-      const created = waitFor((m) => m.type === "console_upserted" && m.console.name === `Console ${i + 1}`);
-      await request({ type: "create_console", name: `Console ${i + 1}`, default_agent: "claude" });
-      const console_ = (await created).console;
-      const project = await addProject(console_.id, name, standin);
+      const created = waitFor((m) => m.type === "workspace_upserted" && m.workspace.name === `Workspace ${i + 1}`);
+      await request({ type: "create_workspace", name: `Workspace ${i + 1}`, default_agent: "claude" });
+      const workspace_ = (await created).workspace;
+      const project = await addProject(workspace_.id, name, standin);
       for (let k = 1; k <= 2; k++) {
-        await request({ type: "open_session", console_id: console_.id, project_id: project.id, agent: "claude", title: `${name}-s${k}` });
+        await request({ type: "open_session", workspace_id: workspace_.id, project_id: project.id, agent: "claude", title: `${name}-s${k}` });
       }
       for (let j = 1; j <= extraProjects; j++) {
-        const extra = await addProject(console_.id, `c${i + 1}x${j}`, EXTRA_STANDIN);
+        const extra = await addProject(workspace_.id, `c${i + 1}x${j}`, EXTRA_STANDIN);
         for (let k = 1; k <= extraSessions; k++) {
-          await request({ type: "open_session", console_id: console_.id, project_id: extra.id, agent: "claude", title: `c${i + 1}x${j}-s${k}` });
+          await request({ type: "open_session", workspace_id: workspace_.id, project_id: extra.id, agent: "claude", title: `c${i + 1}x${j}-s${k}` });
         }
       }
-      log(`console ${i + 1}: ${name} with 2 sessions, ${extraProjects} extra projects`);
+      log(`workspace ${i + 1}: ${name} with 2 sessions, ${extraProjects} extra projects`);
     }
     // Trust prompts arrive as the agents start, and the replays are only final once the spinners have
     // stopped; give the last ones time for both.

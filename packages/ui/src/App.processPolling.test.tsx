@@ -8,7 +8,7 @@ import { resetAppPreferences } from "./appTestSupport";
 import { App } from "./App";
 import { PANEL_FLASH_MS } from "./components/panel/PanelFlash";
 import { PanelHeader } from "./components/panel/PanelHeader";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { touchEvent } from "./layout/touchTestSupport";
 import { PlatformProvider } from "./platform/react";
 import { POLL_MS } from "./process/processPolling";
@@ -52,12 +52,12 @@ async function mountApp(phone: boolean) {
   fakeTimers({ now: Date.UTC(2026, 9, 28, 12) });
   vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: matchesWidthQuery(media, phone ? 390 : 1440), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   for (const [key, value] of Object.entries({ "--rail-width": "48px", "--breakpoint-tablet": "768px", "--breakpoint-phone": "390px" })) document.documentElement.style.setProperty(key, value);
-  const console_ = consoleOf("c-poll", "Main");
-  const project = projectOf("p-poll", console_.id, "Website");
-  const session = sessionOf("s-poll", console_.id, project.id, "Fix header", "idle");
+  const workspace_ = workspaceOf("c-poll", "Main");
+  const project = projectOf("p-poll", workspace_.id, "Website");
+  const session = sessionOf("s-poll", workspace_.id, project.id, "Fix header", "idle");
   let trees: ProcessTree[] = [{ id: "1:1", session_id: session.id, command: "npm run dev", cwd: "/work/site", cwd_missing: false, kept: false, keepable: true, started_at: Date.now(), process_count: 1, memory_bytes: 120_000_000, ports: [3000] }];
   const daemon = testDaemon({
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [session] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [session] }),
     request: vi.fn(async (body) => body.type === "list_processes" ? { type: "processes_listed", id: null, trees: structuredClone(trees) } : defaultDaemonReply(body)) as Daemon["request"],
     showNotice: vi.fn(),
   });

@@ -5,7 +5,7 @@ import React from "react";
  * heading reads in its own direction, as a name the user typed does. A control with such a tooltip names itself in its
  * own `label` and may keep the tooltip as its description, which says the rest (see `Tooltip`, which drops it where
  * the tooltip only repeats the name). The heading is `emphasized` (medium weight) where it names a subject, as the rail
- * avatar's console name; an action's name keeps the regular weight, so it reads as the same tooltip the action shows
+ * avatar's workspace name; an action's name keeps the regular weight, so it reads as the same tooltip the action shows
  * when it has nothing to add. */
 export function HeadedTooltip({ heading, emphasized = true, children }: { heading: React.ReactNode; emphasized?: boolean; children: React.ReactNode }): React.ReactElement {
   return (

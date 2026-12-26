@@ -1,6 +1,6 @@
 //! Where an imported project is placed: the directory choices a document's project offers on this
 //! machine, the existence checks that decide them, and the association of the project with its
-//! console in the directory chosen.
+//! workspace in the directory chosen.
 
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -85,7 +85,7 @@ pub(super) fn clone_directory(clone_dir: &str, remote_url: &str) -> Option<PathB
 
 /// What a project's directory choices come to on the disk of this machine.
 pub(super) struct Probe {
-    pub(super) console: usize,
+    pub(super) workspace: usize,
     pub(super) project: usize,
     pub(super) exported: Option<PathBuf>,
     pub(super) derived: Option<PathBuf>,
@@ -109,7 +109,7 @@ pub(super) fn probe_disk(probe: Probe) -> ((usize, usize), DirectoryOffers) {
         default_clone_dir: probe.derived.filter(|path| path.is_dir()).map(text),
         clone: probe.clone.filter(|path| !path.exists()).map(text),
     };
-    ((probe.console, probe.project), offers)
+    ((probe.workspace, probe.project), offers)
 }
 
 /// Runs `work` over `probes` on blocking threads, at most `blocking_pass::BLOCKING_WIDTH` at a
@@ -135,10 +135,10 @@ pub(super) async fn probe_offers(
     std::mem::take(&mut *done)
 }
 
-/// Associates `project` with the console `console_id` in the directory `choice` names.
+/// Associates `project` with the workspace `workspace_id` in the directory `choice` names.
 pub(super) async fn place_project(
     state: &Arc<AppState>,
-    console_id: &str,
+    workspace_id: &str,
     project: DocumentProject,
     accounts: ProjectAccounts,
     choice: &DirectoryChoice,
@@ -172,7 +172,7 @@ pub(super) async fn place_project(
             coordinator::projects::add_project(
                 state,
                 AddProjectRequest {
-                    console_id: console_id.to_string(),
+                    workspace_id: workspace_id.to_string(),
                     source,
                     path,
                     remote_url,

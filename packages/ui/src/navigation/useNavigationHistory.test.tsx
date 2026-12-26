@@ -56,7 +56,7 @@ function mount({
   function Host() {
     const [session, setSession] = useState<string>();
     const [focus, setFocus] = useState<string>();
-    const location: Location = { console: "c-1", session, focus };
+    const location: Location = { workspace: "c-1", session, focus };
     harness.shown = () => location;
     harness.visit = (nextSession, nextFocus) => {
       setSession(nextSession);
@@ -131,7 +131,7 @@ describe("useNavigationHistory", () => {
     visitAll(h, "c");
 
     act(() => h.navigation.back());
-    expect(h.shown()).toEqual({ console: "c-1", session: "b", focus: undefined });
+    expect(h.shown()).toEqual({ workspace: "c-1", session: "b", focus: undefined });
     expect(h.navigation.canGoForward).toBe(true);
     act(() => h.navigation.forward());
     expect(h.shown().session).toBe("c");
@@ -298,23 +298,23 @@ describe("confirm", () => {
 });
 
 describe("joinPressVisits", () => {
-  /** A console and a session as separate state, as a press in the previewing sidebar changes them: the
-   * console on the press, the session on its release. */
-  function mountConsoles() {
+  /** A workspace and a session as separate state, as a press in the previewing sidebar changes them: the
+   * workspace on the press, the session on its release. */
+  function mountWorkspaces() {
     let navigation!: Navigation;
-    let setConsole!: (id: string) => void;
+    let setWorkspace!: (id: string) => void;
     let setSession!: (id: string) => void;
     function Host() {
-      const [console_, setC] = useState("c-1");
+      const [workspace_, setC] = useState("c-1");
       const [session, setS] = useState<string>("s-1");
-      setConsole = setC;
+      setWorkspace = setC;
       setSession = setS;
       navigation = useNavigationHistory({
-        location: { console: console_, session },
+        location: { workspace: workspace_, session },
         ready: true,
         isLive: () => true,
         apply: (target) => {
-          setC(target.console!);
+          setC(target.workspace!);
           setS(target.session!);
         },
         focusTerminal: () => {},
@@ -324,7 +324,7 @@ describe("joinPressVisits", () => {
     container = document.body.appendChild(document.createElement("div"));
     root = createRoot(container);
     act(() => root!.render(<DaemonProvider value={daemon()}><PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}><Host /></PlatformProvider></DaemonProvider>));
-    return { navigation: () => navigation, setConsole: (id: string) => act(() => setConsole(id)), setSession: (id: string) => act(() => setSession(id)), setSessionNow: (id: string) => setSession(id) };
+    return { navigation: () => navigation, setWorkspace: (id: string) => act(() => setWorkspace(id)), setSession: (id: string) => act(() => setSession(id)), setSessionNow: (id: string) => setSession(id) };
   }
   const release = (type = "pointerup") => {
     window.dispatchEvent(new MouseEvent(type));
@@ -332,23 +332,23 @@ describe("joinPressVisits", () => {
   };
   beforeEach(() => fakeTimers());
 
-  it("records the console change and the selection that follows it before the release as one visit", () => {
-    const ui = mountConsoles();
+  it("records the workspace change and the selection that follows it before the release as one visit", () => {
+    const ui = mountWorkspaces();
     ui.navigation().joinPressVisits();
-    ui.setConsole("c-2");
+    ui.setWorkspace("c-2");
     ui.setSession("s-2");
     release();
     act(() => ui.navigation().back());
-    // Straight back to where the press began, not to the console changed with the old session.
+    // Straight back to where the press began, not to the workspace changed with the old session.
     expect(ui.navigation().canGoBack).toBe(false);
     act(() => ui.navigation().forward());
     expect(ui.navigation().canGoForward).toBe(false);
   });
 
   it("records a change made by `beforeEnd` in the visit the press made", () => {
-    const ui = mountConsoles();
+    const ui = mountWorkspaces();
     ui.navigation().joinPressVisits(() => flushSync(() => ui.setSessionNow("s-3")));
-    ui.setConsole("c-2");
+    ui.setWorkspace("c-2");
     release();
     act(() => ui.navigation().back());
     expect(ui.navigation().canGoBack).toBe(false);
@@ -356,7 +356,7 @@ describe("joinPressVisits", () => {
 
   it("keeps joining when a second press is announced just after the first one's release, and drops the first one's listeners", () => {
     const removed = vi.spyOn(window, "removeEventListener");
-    const ui = mountConsoles();
+    const ui = mountWorkspaces();
     ui.navigation().joinPressVisits();
     window.dispatchEvent(new MouseEvent("pointerup"));
     expect(removed.mock.calls.filter(([type]) => ["pointerup", "pointercancel", "blur"].includes(type))).toHaveLength(3);
@@ -364,7 +364,7 @@ describe("joinPressVisits", () => {
     ui.navigation().joinPressVisits();
     // The first release's reset timer would have fired here, ending the second press's join.
     act(() => void vi.advanceTimersByTime(40));
-    ui.setConsole("c-2");
+    ui.setWorkspace("c-2");
     ui.setSession("s-2");
     release();
     act(() => ui.navigation().back());
@@ -373,9 +373,9 @@ describe("joinPressVisits", () => {
   });
 
   it.each(["pointerup", "pointercancel", "blur"])("leaves a selection made after the press ended (%s) as a visit of its own", (type) => {
-    const ui = mountConsoles();
+    const ui = mountWorkspaces();
     ui.navigation().joinPressVisits();
-    ui.setConsole("c-2");
+    ui.setWorkspace("c-2");
     release(type);
     ui.setSession("s-2");
     act(() => ui.navigation().back());

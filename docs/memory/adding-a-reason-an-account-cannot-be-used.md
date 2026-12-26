@@ -50,7 +50,7 @@ P4 in `docs/standards/principles.md`. The places, by file:
 - UI pickers and flows that use those rules: the new-session and handoff dialogs (both use
   `useLaunchChoice` and `accountOption`), quick create (`packages/ui/src/dialogs/openSessionRequest.ts`), the
   switch-account dialog and menu, switch and handoff approvals (`SessionRequestForms.tsx`), and the default-account
-  pickers of the console dialog (`ConsoleAccountsField.tsx`) and the project dialog. Each picker marks the account as
+  pickers of the workspace dialog (`WorkspaceAccountsField.tsx`) and the project dialog. Each picker marks the account as
   its product doc says. In an action menu, use `note` to display status on a selectable item. `reason` disables it.
 - The gallery's fixture daemon, in each domain module under `packages/ui/src/fixtures/` that answers a request the
   new reason refuses (`fixtureAccounts.ts`, `fixtureSessions.ts` and the like), so the gallery shows it being refused.

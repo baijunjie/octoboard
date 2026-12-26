@@ -10,13 +10,13 @@ use crate::protocol::{Account, Availability, Role, SessionKind};
 use crate::session_tools::Owner;
 use crate::test_support::screens::{CODEX_CREDIT_LIMIT, GROK_USAGE_LIMIT};
 use crate::test_support::{
-    app_state, branch_made_by, branch_made_from, console, heard_after_marker, idle_stand_in_of,
-    insert_project, output_containing, repo_with, running, stand_in_launch_echoing, Launched,
-    ScratchDir, StandIn, SUBAGENT_VIEW,
+    app_state, branch_made_by, branch_made_from, heard_after_marker, idle_stand_in_of,
+    insert_project, output_containing, repo_with, running, stand_in_launch_echoing, workspace,
+    Launched, ScratchDir, StandIn, SUBAGENT_VIEW,
 };
 
-/// A stored session of console `console-1`: a project session of project `p1` when `project`, else
-/// a console session. `bound_to` is its parent, and `coordinator` says it keeps the coordinator
+/// A stored session of workspace `workspace-1`: a project session of project `p1` when `project`, else
+/// a hub session. `bound_to` is its parent, and `coordinator` says it keeps the coordinator
 /// role under it; a session with a parent and no `coordinator` is a worker.
 fn session(
     id: &str,
@@ -31,9 +31,9 @@ fn session(
         Role::Worker
     };
     let session: Session = serde_json::from_value(json!({
-        "id": id, "agent": "claude", "agent_session_id": null, "console_id": "console-1",
+        "id": id, "agent": "claude", "agent_session_id": null, "workspace_id": "workspace-1",
         "project_id": project.then_some("p1"), "host_id": crate::store::LOCAL_HOST_ID,
-        "kind": if project { "project" } else { "console" }, "origin": "user",
+        "kind": if project { "project" } else { "hub" }, "origin": "user",
         "title": format!("Session {id}"), "status": status, "has_conversation": true,
         "pinned": false, "started_at": 0, "bound_to": bound_to,
         "role": role,
@@ -63,9 +63,9 @@ struct Fixture {
 impl Fixture {
     fn new(name: &str) -> Self {
         let (state, dir) = app_state(&format!("coordinator-handoff-{name}"));
-        let console = console(&dir);
-        std::fs::create_dir_all(&console.workdir).unwrap();
-        state.store.insert_console(&console).unwrap();
+        let workspace = workspace(&dir);
+        std::fs::create_dir_all(&workspace.workdir).unwrap();
+        state.store.insert_workspace(&workspace).unwrap();
         let repo = repo_with(
             &format!("coordinator-handoff-{name}-repo"),
             &[(b"a.txt", b"one\n")],
@@ -644,10 +644,10 @@ async fn an_unbound_project_session_hands_its_branches_and_sessions_to_the_recei
     drop(original);
 }
 
-/// A bound coordinator keeps its binding to the console session as a bound coordinator, takes the
+/// A bound coordinator keeps its binding to the hub session as a bound coordinator, takes the
 /// sessions it started, and its owner is told.
 #[tokio::test]
-async fn a_bound_coordinator_is_replaced_by_a_bound_coordinator_of_the_same_console_session() {
+async fn a_bound_coordinator_is_replaced_by_a_bound_coordinator_of_the_same_hub_session() {
     let fixture = Fixture::new("coordinator");
     let hub = fixture.run(session("hub", false, "idle", None, false));
     fixture.run(session("original", true, "idle", Some("hub"), true));
@@ -675,7 +675,7 @@ async fn a_bound_coordinator_is_replaced_by_a_bound_coordinator_of_the_same_cons
     let held = fixture.output_of(&receiving.id, "what it held is yours now");
     assert!(
         held.contains(
-            "- Your role is coordinator and your parent session is the console session `hub` \
+            "- Your role is coordinator and your parent session is the hub session `hub` \
              (\"Session hub\"): take work only from it, or from the user typing in this \
              terminal, and report to it with `mcp__octoboard__report` once per round of work. \
              This replaces anything your role description says about being independent and not \
@@ -752,11 +752,11 @@ async fn the_notice_of_a_handoff_is_kept_for_an_interrupted_owner() {
         .contains("Kept for you while you were interrupted"));
 }
 
-/// A console session has no branches and no project; the sessions it owns, its bound coordinators
+/// A hub session has no branches and no project; the sessions it owns, its bound coordinators
 /// among them, are the ones that move.
 #[tokio::test]
-async fn a_console_session_hands_the_sessions_it_owns_to_the_receiving_console_session() {
-    let fixture = Fixture::new("console");
+async fn a_hub_session_hands_the_sessions_it_owns_to_the_receiving_hub_session() {
+    let fixture = Fixture::new("workspace");
     fixture.run(session("original", false, "idle", None, false));
     let coordinator = fixture.run(session("coordinator", true, "idle", Some("original"), true));
     fixture.run(session("bound", true, "idle", Some("original"), false));
@@ -770,7 +770,7 @@ async fn a_console_session_hands_the_sessions_it_owns_to_the_receiving_console_s
             stored.project_id.as_deref(),
             stored.bound_to.as_deref()
         ),
-        (SessionKind::Console, None, None)
+        (SessionKind::Hub, None, None)
     );
     assert!(stored.colour.is_some() && stored.ordinal.is_some());
     for id in ["coordinator", "bound"] {
@@ -1562,7 +1562,7 @@ fn a_failed_move_of_an_uncoded_failure_nests_an_internal_error() {
 #[tokio::test]
 async fn a_moved_session_without_a_process_is_left_owed_the_notice_of_its_owner() {
     let (state, dir) = app_state("coordinator-handoff-owner-notice");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with(
         "coordinator-handoff-owner-notice-repo",
         &[(b"a.txt", b"one\n")],

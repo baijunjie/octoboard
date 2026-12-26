@@ -139,9 +139,9 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // help names none, and `--trust-workspace` belongs to `claude ultrareview` alone. The one
         // measured to skip the screen and record nothing, the undocumented
         // `CLAUDE_CODE_SANDBOXED`, declares the whole process sandboxed and so trusts every folder
-        // the session reaches, not the console's alone; it is not used. Measured in
+        // the session reaches, not the workspace's alone; it is not used. Measured in
         // `docs/agent-cli-reference.md`, "Folder-trust confirmations".
-        console_trust: super::ConsoleTrust::Answered,
+        workspace_trust: super::HubDirectoryTrust::Answered,
         config_sharing: true,
         owned_accounts: true,
         login_flow: true,

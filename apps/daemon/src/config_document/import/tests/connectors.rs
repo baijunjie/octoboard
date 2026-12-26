@@ -8,13 +8,13 @@ use crate::protocol::{
     DocumentConnector, ExtensionKind, ExtensionPackage, ExtensionRule, ExtensionSessionKinds,
 };
 
-/// The document an export of every console and the connectors makes of a state holding
+/// The document an export of every workspace and the connectors makes of a state holding
 /// [`library_with_connectors`].
 async fn exported_connectors(label: &str) -> serde_json::Value {
     let (source, _dir) = app_state(label);
     library_with_connectors(&source).await;
     let selection = export::Selection {
-        consoles: export::ConsoleScope::All,
+        workspaces: export::WorkspaceScope::All,
         settings: Vec::new(),
         accounts: false,
         connectors: true,
@@ -23,11 +23,11 @@ async fn exported_connectors(label: &str) -> serde_json::Value {
     serde_json::to_value(export::build(&source.store, &selection).unwrap()).unwrap()
 }
 
-fn options(consoles: bool, connectors: bool) -> ApplyOptions {
+fn options(workspaces: bool, connectors: bool) -> ApplyOptions {
     ApplyOptions {
         settings: Vec::new(),
         accounts: None,
-        consoles,
+        workspaces,
         clone_dir: true,
         connectors,
         agents: None,
@@ -106,28 +106,28 @@ async fn an_import_creates_the_connectors_with_secrets_not_set_signed_out_and_th
         Some(ConnectorSignInState::SignedOut)
     );
 
-    // A rule naming consoles binds to the consoles the import created for them, in its order.
+    // A rule naming workspaces binds to the workspaces the import created for them, in its order.
     let created: Vec<String> = imported
-        .consoles
+        .workspaces
         .iter()
-        .map(|console| console.console.clone().expect("created"))
+        .map(|workspace| workspace.workspace.clone().expect("created"))
         .collect();
     assert_eq!(
         state.store.extension_rules(&alpha.id).unwrap(),
         vec![
             ExtensionRule {
-                console_ids: Some(vec![created[1].clone(), created[0].clone()]),
+                workspace_ids: Some(vec![created[1].clone(), created[0].clone()]),
                 session_kinds: ExtensionSessionKinds::Project,
                 agents: Some(vec![AgentId::CLAUDE]),
             },
             ExtensionRule {
-                console_ids: Some(vec![created[0].clone()]),
+                workspace_ids: Some(vec![created[0].clone()]),
                 session_kinds: ExtensionSessionKinds::Both,
                 agents: None,
             },
             ExtensionRule {
-                console_ids: None,
-                session_kinds: ExtensionSessionKinds::Console,
+                workspace_ids: None,
+                session_kinds: ExtensionSessionKinds::Hub,
                 agents: Some(Vec::new()),
             },
         ]
@@ -139,15 +139,15 @@ async fn an_import_creates_the_connectors_with_secrets_not_set_signed_out_and_th
 }
 
 #[tokio::test]
-async fn without_the_consoles_a_rule_naming_one_is_left_out() {
-    let document = exported_connectors("import-connectors-no-consoles-source").await;
-    let (state, _dir) = app_state("import-connectors-no-consoles");
+async fn without_the_workspaces_a_rule_naming_one_is_left_out() {
+    let document = exported_connectors("import-connectors-no-workspaces-source").await;
+    let (state, _dir) = app_state("import-connectors-no-workspaces");
 
     let imported = apply(&state, &document, Vec::new(), options(false, true))
         .await
         .unwrap();
-    assert!(imported.consoles.is_empty());
-    assert!(state.store.list_consoles().unwrap().is_empty());
+    assert!(imported.workspaces.is_empty());
+    assert!(state.store.list_workspaces().unwrap().is_empty());
     let library = connectors_of(&state);
     assert_eq!(
         state
@@ -155,26 +155,43 @@ async fn without_the_consoles_a_rule_naming_one_is_left_out() {
             .extension_rules(&named(&library, "Alpha").id)
             .unwrap(),
         vec![ExtensionRule {
-            console_ids: None,
-            session_kinds: ExtensionSessionKinds::Console,
+            workspace_ids: None,
+            session_kinds: ExtensionSessionKinds::Hub,
             agents: Some(Vec::new()),
         }]
     );
 }
 
-/// A version 4 document names a connector rule's one console as `console`; imported whole, it
-/// binds each such rule to the one console created for it, and leaves a rule for every console
+/// A version 4 document names a connector rule's one workspace as `console`; imported whole, it
+/// binds each such rule to the one workspace created for it, and leaves a rule for every workspace
 /// naming none.
 #[tokio::test]
-async fn a_version_4_document_imports_with_its_rules_one_console_each() {
+async fn a_version_4_document_imports_with_its_rules_one_workspace_each() {
     let mut document = exported_connectors("import-connectors-v4-source").await;
     document["version"] = json!(4);
+    let mut entries = document
+        .as_object_mut()
+        .unwrap()
+        .remove("workspaces")
+        .unwrap();
+    for entry in entries.as_array_mut().unwrap() {
+        let prompt = entry
+            .as_object_mut()
+            .unwrap()
+            .remove("hub_session_prompt")
+            .unwrap();
+        entry["console_session_prompt"] = prompt;
+    }
+    document["consoles"] = entries;
     for connector in document["connectors"].as_array_mut().unwrap() {
         for rule in connector["rules"].as_array_mut().unwrap() {
             let rule = rule.as_object_mut().unwrap();
-            if let Some(consoles) = rule.remove("consoles") {
-                // The one console a version 4 rule names: the first of those it names now.
-                rule.insert("console".to_string(), consoles[0].clone());
+            if rule["session_kinds"] == "hub" {
+                rule.insert("session_kinds".into(), json!("console"));
+            }
+            if let Some(workspaces) = rule.remove("workspaces") {
+                // The one workspace a version 4 rule names: the first of those it names now.
+                rule.insert("console".to_string(), workspaces[0].clone());
             }
         }
     }
@@ -187,9 +204,9 @@ async fn a_version_4_document_imports_with_its_rules_one_console_each() {
         .await
         .unwrap();
     let created: Vec<String> = imported
-        .consoles
+        .workspaces
         .iter()
-        .map(|console| console.console.clone().expect("created"))
+        .map(|workspace| workspace.workspace.clone().expect("created"))
         .collect();
     let library = connectors_of(&state);
     assert_eq!(
@@ -199,30 +216,30 @@ async fn a_version_4_document_imports_with_its_rules_one_console_each() {
             .unwrap(),
         vec![
             ExtensionRule {
-                console_ids: Some(vec![created[1].clone()]),
+                workspace_ids: Some(vec![created[1].clone()]),
                 session_kinds: ExtensionSessionKinds::Project,
                 agents: Some(vec![AgentId::CLAUDE]),
             },
             ExtensionRule {
-                console_ids: Some(vec![created[0].clone()]),
+                workspace_ids: Some(vec![created[0].clone()]),
                 session_kinds: ExtensionSessionKinds::Both,
                 agents: None,
             },
             ExtensionRule {
-                console_ids: None,
-                session_kinds: ExtensionSessionKinds::Console,
+                workspace_ids: None,
+                session_kinds: ExtensionSessionKinds::Hub,
                 agents: Some(Vec::new()),
             },
         ]
     );
 }
 
-/// A rule binds to those of its consoles the import created, in its order and each once; a rule
-/// none of whose consoles was created is left out, not widened to every console.
+/// A rule binds to those of its workspaces the import created, in its order and each once; a rule
+/// none of whose workspaces was created is left out, not widened to every workspace.
 #[tokio::test]
-async fn a_rule_keeps_the_consoles_that_were_created_and_goes_with_the_last_that_was_not() {
-    let (state, _dir) = crate::test_support::console_with_project_and_accounts(
-        "import-connectors-partial-consoles",
+async fn a_rule_keeps_the_workspaces_that_were_created_and_goes_with_the_last_that_was_not() {
+    let (state, _dir) = crate::test_support::workspace_with_project_and_accounts(
+        "import-connectors-partial-workspaces",
     );
     let connector: DocumentConnector = serde_json::from_value(json!({
         "name": "Partial",
@@ -230,26 +247,26 @@ async fn a_rule_keeps_the_consoles_that_were_created_and_goes_with_the_last_that
         "enabled": true,
         "server": { "type": "local", "command": "npx", "args": [], "env": {} },
         "rules": [
-            { "consoles": [1, 0], "session_kinds": "both" },
-            { "consoles": [1], "session_kinds": "project" },
-            { "consoles": [0, 0, 1], "session_kinds": "console" },
+            { "workspaces": [1, 0], "session_kinds": "both" },
+            { "workspaces": [1], "session_kinds": "project" },
+            { "workspaces": [0, 0, 1], "session_kinds": "hub" },
             { "session_kinds": "both" },
         ],
     }))
     .unwrap();
-    // The document's second console was not created.
-    let consoles = [Some("console-1".to_string()), None];
+    // The document's second workspace was not created.
+    let workspaces = [Some("workspace-1".to_string()), None];
 
     let imported = apply_connectors(
         &state,
         vec![connector],
-        &consoles,
+        &workspaces,
         &Progress::new(&state, None),
     )
     .await;
     let id = imported[0].extension.clone().expect("created");
     let named = |kinds| ExtensionRule {
-        console_ids: Some(vec!["console-1".to_string()]),
+        workspace_ids: Some(vec!["workspace-1".to_string()]),
         session_kinds: kinds,
         agents: None,
     };
@@ -257,9 +274,9 @@ async fn a_rule_keeps_the_consoles_that_were_created_and_goes_with_the_last_that
         state.store.extension_rules(&id).unwrap(),
         vec![
             named(ExtensionSessionKinds::Both),
-            named(ExtensionSessionKinds::Console),
+            named(ExtensionSessionKinds::Hub),
             ExtensionRule {
-                console_ids: None,
+                workspace_ids: None,
                 session_kinds: ExtensionSessionKinds::Both,
                 agents: None,
             },
@@ -279,12 +296,12 @@ async fn the_connectors_are_created_only_when_asked_for() {
     assert!(connectors_of(&state).is_empty());
 
     // Asking for them of a document that carries none is refused before anything is created.
-    let bare = super::document(vec![console("Hub", Vec::new())]);
+    let bare = super::document(vec![workspace("Hub", Vec::new())]);
     let refused = apply(&state, &bare, Vec::new(), options(true, true))
         .await
         .expect_err("no connectors to create");
     assert_eq!(code_of(&refused), error_code::IMPORT_CONNECTORS_MISSING);
-    assert_eq!(state.store.list_consoles().unwrap().len(), 2);
+    assert_eq!(state.store.list_workspaces().unwrap().len(), 2);
 }
 
 #[tokio::test]
@@ -306,7 +323,7 @@ async fn a_connector_whose_name_is_taken_is_kept_as_it_is() {
         &[],
     )
     .unwrap();
-    document["consoles"] = json!([]);
+    document["workspaces"] = json!([]);
     for connector in document["connectors"].as_array_mut().unwrap() {
         connector["rules"] = json!([]);
     }
@@ -449,10 +466,10 @@ async fn a_hand_edited_secret_said_to_be_set_is_created_not_set() {
 }
 
 #[tokio::test]
-async fn a_rule_naming_a_console_the_document_lacks_makes_it_unreadable() {
+async fn a_rule_naming_a_workspace_the_document_lacks_makes_it_unreadable() {
     let mut document = exported_connectors("import-connectors-stray-source").await;
     let (state, _dir) = app_state("import-connectors-stray");
-    document["connectors"][0]["rules"] = json!([{"consoles": [0, 2], "session_kinds": "both"}]);
+    document["connectors"][0]["rules"] = json!([{"workspaces": [0, 2], "session_kinds": "both"}]);
 
     let refused = inspect(&state, &document).await.expect_err("unreadable");
     assert_eq!(code_of(&refused), error_code::CONFIGURATION_UNREADABLE);
@@ -460,12 +477,12 @@ async fn a_rule_naming_a_console_the_document_lacks_makes_it_unreadable() {
         .await
         .expect_err("unreadable");
     assert_eq!(code_of(&refused), error_code::CONFIGURATION_UNREADABLE);
-    assert!(state.store.list_consoles().unwrap().is_empty());
+    assert!(state.store.list_workspaces().unwrap().is_empty());
     assert!(connectors_of(&state).is_empty());
 }
 
 #[tokio::test]
-async fn the_connectors_are_reported_after_the_consoles_and_an_existing_one_is_done_at_once() {
+async fn the_connectors_are_reported_after_the_workspaces_and_an_existing_one_is_done_at_once() {
     let mut document = exported_connectors("import-connectors-progress-source").await;
     let (state, _dir) = app_state("import-connectors-progress");
     crate::coordinator::extensions::create_imported_connector(
@@ -482,7 +499,7 @@ async fn the_connectors_are_reported_after_the_consoles_and_an_existing_one_is_d
         &[],
     )
     .unwrap();
-    document["consoles"] = json!([document["consoles"][0].clone()]);
+    document["workspaces"] = json!([document["workspaces"][0].clone()]);
     for connector in document["connectors"].as_array_mut().unwrap() {
         connector["rules"] = json!([]);
     }
@@ -501,11 +518,11 @@ async fn the_connectors_are_reported_after_the_consoles_and_an_existing_one_is_d
     assert_eq!(
         super::progress::reported(&mut events, "i1"),
         [
-            "console 0: waiting",
+            "workspace 0: waiting",
             "connector 0: waiting",
             "connector 1: waiting",
-            "console 0: creating",
-            "console 0: done",
+            "workspace 0: creating",
+            "workspace 0: done",
             "connector 0: creating",
             "connector 0: done",
             "connector 1: done",

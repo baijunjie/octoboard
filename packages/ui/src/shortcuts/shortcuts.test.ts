@@ -60,12 +60,12 @@ describe.each<[string, HostFacts]>([["a macOS host", MAC_HOST], ["a Windows host
       expect(sameKeys(ctrlTab, { code: "Tab", primary: true }, host)).toBe(!apple);
     });
 
-    it("switches console session on Ctrl+Tab and Ctrl+Shift+Tab by default, never on ⌘ or the Windows key", () => {
+    it("switches hub session on Ctrl+Tab and Ctrl+Shift+Tab by default, never on ⌘ or the Windows key", () => {
       const tab = (init: KeyboardEventInit) => new KeyboardEvent("keydown", { code: "Tab", ...init });
-      expect(matchesCommand("nextConsoleSession", tab({ ctrlKey: true }))).toBe(true);
-      expect(matchesCommand("previousConsoleSession", tab({ ctrlKey: true, shiftKey: true }))).toBe(true);
-      expect(matchesCommand("nextConsoleSession", tab({ metaKey: true }))).toBe(false);
-      expect(matchesCommand("previousConsoleSession", tab({ metaKey: true, shiftKey: true }))).toBe(false);
+      expect(matchesCommand("nextHubSession", tab({ ctrlKey: true }))).toBe(true);
+      expect(matchesCommand("previousHubSession", tab({ ctrlKey: true, shiftKey: true }))).toBe(true);
+      expect(matchesCommand("nextHubSession", tab({ metaKey: true }))).toBe(false);
+      expect(matchesCommand("previousHubSession", tab({ metaKey: true, shiftKey: true }))).toBe(false);
     });
 
     it("follows the command's current binding", () => {
@@ -105,8 +105,8 @@ describe.each<[string, HostFacts]>([["a macOS host", MAC_HOST], ["a Windows host
       expect(bindingParts({ code: "Tab", ctrl: true })).toEqual(apple ? [{ abbr: "ctrl" }, { abbr: "tab" }] : [{ abbr: "ctrl", display: "Ctrl" }, { abbr: "tab" }]);
       // In the host's own order: ⌃⌥⇧⌘ on an Apple keyboard, Win Ctrl Alt Shift elsewhere.
       expect(bindingParts({ code: "KeyK", ctrl: true, shift: true, alt: true }).map((part) => part.display ?? part.abbr ?? part.text)).toEqual(apple ? ["ctrl", "option", "shift", "K"] : ["Ctrl", "Alt", "Shift", "K"]);
-      expect(describeBinding(defaultBinding("previousConsoleSession"), say("en"))).toBe(apple ? "Control+Shift+Tab" : "Ctrl+Shift+Tab");
-      expect(ariaBinding(defaultBinding("nextConsoleSession"), host)).toBe("Control+Tab");
+      expect(describeBinding(defaultBinding("previousHubSession"), say("en"))).toBe(apple ? "Control+Shift+Tab" : "Ctrl+Shift+Tab");
+      expect(ariaBinding(defaultBinding("nextHubSession"), host)).toBe("Control+Tab");
       expect(toAccelerator({ code: "KeyK", ctrl: true })).toBe(apple ? "Ctrl+KeyK" : "CmdOrCtrl+KeyK");
     });
 
@@ -267,7 +267,7 @@ describe.each<[string, HostFacts]>([["a macOS host", MAC_HOST], ["a Windows host
     });
 
     it("takes Tab only with Control: ⌃Tab with ⌥ or ⇧ on an Apple keyboard, Ctrl+Tab and Ctrl+Shift+Tab elsewhere", () => {
-      const tab = (modifiers: Omit<Binding, "code">) => validateBinding("nextConsoleSession", { code: "Tab", ...modifiers }, defaults);
+      const tab = (modifiers: Omit<Binding, "code">) => validateBinding("nextHubSession", { code: "Tab", ...modifiers }, defaults);
       expect(tab({ ctrl: true })).toBeUndefined();
       expect(tab({ ctrl: true, alt: true })).toEqual(apple ? undefined : { reason: "osReserved" });
       expect(tab({ ctrl: true, alt: true, shift: true })).toEqual(apple ? undefined : { reason: "osReserved" });
@@ -280,11 +280,11 @@ describe.each<[string, HostFacts]>([["a macOS host", MAC_HOST], ["a Windows host
 
     it("finds a command's keys however they are written, so Control with Tab is the switch's on every keyboard", () => {
       for (const written of [{ code: "Tab", ctrl: true }, onHost({ code: "Tab", ctrl: true }, host)]) {
-        expect(check(written)).toEqual({ reason: "conflict", with: "nextConsoleSession" });
-        expect(validateBinding("previousConsoleSession", written, defaults)).toEqual({ reason: "conflict", with: "nextConsoleSession" });
+        expect(check(written)).toEqual({ reason: "conflict", with: "nextHubSession" });
+        expect(validateBinding("previousHubSession", written, defaults)).toEqual({ reason: "conflict", with: "nextHubSession" });
       }
       // The same written keys are another combination on the other kind of keyboard, which nothing holds.
-      expect(validateBinding("previousConsoleSession", { code: "Tab", other: true }, defaults)).toEqual(apple ? { reason: "conflict", with: "nextConsoleSession" } : { reason: "osReserved" });
+      expect(validateBinding("previousHubSession", { code: "Tab", other: true }, defaults)).toEqual(apple ? { reason: "conflict", with: "nextHubSession" } : { reason: "osReserved" });
     });
 
     it("refuses another command's binding, also of a command this client does not have, and a fixed key", () => {
@@ -325,12 +325,12 @@ describe.each<[string, HostFacts]>([["a macOS host", MAC_HOST], ["a Windows host
     });
 
     it("keep nothing for the default's own keys, however a recording writes them", () => {
-      expect(setBinding("nextConsoleSession", { code: "KeyJ", primary: true, alt: true })).toBeUndefined();
+      expect(setBinding("nextHubSession", { code: "KeyJ", primary: true, alt: true })).toBeUndefined();
       const pressed = bindingOf(new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), host);
       expect(pressed).toEqual(apple ? { code: "Tab", other: true } : { code: "Tab", primary: true });
-      expect(setBinding("nextConsoleSession", pressed)).toBeUndefined();
+      expect(setBinding("nextHubSession", pressed)).toBeUndefined();
       expect(stored()).toBeNull();
-      expect(sanitizeOverrides({ nextConsoleSession: pressed })).toEqual({ overrides: {}, skipped: 0 });
+      expect(sanitizeOverrides({ nextHubSession: pressed })).toEqual({ overrides: {}, skipped: 0 });
     });
 
     it("refuse a binding that cannot be used and change nothing", () => {
@@ -450,25 +450,25 @@ describe("shortcuts carried between platforms", () => {
 
   it("keep a Mac's ⌃Tab keys on a Mac, and give them up for Ctrl+Tab on Windows, where they are the Windows key", () => {
     // The two switch keys swapped on a Mac, in the form a Mac has always stored them.
-    const swapped = { nextConsoleSession: { code: "Tab", other: true, shift: true }, previousConsoleSession: { code: "Tab", other: true } };
+    const swapped = { nextHubSession: { code: "Tab", other: true, shift: true }, previousHubSession: { code: "Tab", other: true } };
     expect(sanitizeOn(MAC_HOST, swapped)).toEqual({ overrides: swapped, skipped: 0 });
-    expect(matchesCommandFor("previousConsoleSession", new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), MAC_HOST)).toBe(false);
+    expect(matchesCommandFor("previousHubSession", new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), MAC_HOST)).toBe(false);
     expect(replaceOverridesFor(swapped, MAC_HOST).applied).toBe(2);
-    expect(matchesCommandFor("previousConsoleSession", new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), MAC_HOST)).toBe(true);
+    expect(matchesCommandFor("previousHubSession", new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), MAC_HOST)).toBe(true);
     expect(JSON.parse(localStorage.getItem(PREFERENCE_KEYS.keyboardShortcuts)!)).toEqual(swapped);
 
     // On Windows both are Tab with the Windows key, which the system keeps: each command has its default, and the two
     // defaults do not clash.
     expect(replaceOverridesFor(swapped, WINDOWS_HOST)).toEqual({ applied: 0, skipped: 2, overrides: {} });
-    expect(matchesCommandFor("nextConsoleSession", new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), WINDOWS_HOST)).toBe(true);
+    expect(matchesCommandFor("nextHubSession", new KeyboardEvent("keydown", { code: "Tab", ctrlKey: true }), WINDOWS_HOST)).toBe(true);
   });
 
   it("read a Windows Ctrl+Tab as ⌘Tab on a Mac, which is refused there, never as ⌃Tab", () => {
     // Next moved away on Windows and Previous given Ctrl+Tab.
-    const windows = { nextConsoleSession: { code: "KeyJ", primary: true, alt: true }, previousConsoleSession: { code: "Tab", primary: true } };
+    const windows = { nextHubSession: { code: "KeyJ", primary: true, alt: true }, previousHubSession: { code: "Tab", primary: true } };
     expect(sanitizeOn(WINDOWS_HOST, windows)).toEqual({ overrides: windows, skipped: 0 });
     // On a Mac Previous is ⌘Tab, the system's application switcher: it keeps its own ⌃⇧Tab, and Next has ⌘⌥J.
-    expect(sanitizeOn(MAC_HOST, windows)).toEqual({ overrides: { nextConsoleSession: windows.nextConsoleSession }, skipped: 1 });
+    expect(sanitizeOn(MAC_HOST, windows)).toEqual({ overrides: { nextHubSession: windows.nextHubSession }, skipped: 1 });
   });
 
   it("drop an entry that would take another command's keys on this host, and move none onto another key", () => {
@@ -481,7 +481,7 @@ describe("shortcuts carried between platforms", () => {
   });
 
   it("judge a swap of the switch keys made on Windows by their keys, with no false clash", () => {
-    const swapped = { nextConsoleSession: { code: "Tab", primary: true, shift: true }, previousConsoleSession: { code: "Tab", primary: true } };
+    const swapped = { nextHubSession: { code: "Tab", primary: true, shift: true }, previousHubSession: { code: "Tab", primary: true } };
     expect(sanitizeOn(WINDOWS_HOST, swapped)).toEqual({ overrides: swapped, skipped: 0 });
     expect(sanitizeOn(MAC_HOST, swapped)).toEqual({ overrides: {}, skipped: 2 });
   });
@@ -498,6 +498,6 @@ describe("shortcuts carried between platforms", () => {
     // ⌃⇧K is a terminal control key on a Mac.
     expect(sanitizeOn(MAC_HOST, control)).toEqual({ overrides: {}, skipped: 1 });
     // Equal to the switch's default on either host, so not kept.
-    expect(sanitizeOn(MAC_HOST, { nextConsoleSession: { code: "Tab", ctrl: true } })).toEqual({ overrides: {}, skipped: 0 });
+    expect(sanitizeOn(MAC_HOST, { nextHubSession: { code: "Tab", ctrl: true } })).toEqual({ overrides: {}, skipped: 0 });
   });
 });

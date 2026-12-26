@@ -40,7 +40,7 @@ menu in one brings the whole inactive group back to full strength while it lasts
 3. then the most recently started first;
 4. then by session id.
 
-The console sessions section lists its console sessions by that same session scheme.
+The hub sessions section lists its hub sessions by that same session scheme.
 
 These rules apply **within one level** of the project's list: the sessions the project lists at its own level are
 ranked against each other, and the sessions under one owner against each other, each group following its owner wherever
@@ -118,7 +118,7 @@ The sort is chosen in the **Sorting** group at the end of Settings' General sect
 | **Active projects** | projects with at least one unarchived session | **Status** (the default), **Name**, **Recently used** |
 | **Inactive projects** | projects with no unarchived session | **Name** (the default), **Recently used** |
 
-A choice applies at once, to the rules above. The three choices make **one sort, shared by every console and every
+A choice applies at once, to the rules above. The three choices make **one sort, shared by every workspace and every
 view**; neither the sidebar nor a focus mode has a sort control of its own. The sort is kept by this client for
 itself and survives reloading; it is not shared with other clients and the daemon does not hold it. In the desktop
 application each window keeps its own, so changing the sort in a remote daemon's window leaves the main window's as it
@@ -130,18 +130,18 @@ unavailable, a choice lasts for the current page load only.
 
 The iOS app offers no choice of sort: it lists sessions and projects by the defaults above.
 
-**What follows the sort**: in the full sidebar, the console sessions section, the project list and each project's
-sessions; in a project's focus mode, its session cards and the chips for the console sessions above its left-out
-sessions; in a console session's focus mode, its project groups and the session cards under them (see
+**What follows the sort**: in the full sidebar, the hub sessions section, the project list and each project's
+sessions; in a project's focus mode, its session cards and the chips for the hub sessions above its left-out
+sessions; in a hub session's focus mode, its project groups and the session cards under them (see
 `docs/product/focus-mode.md`); the order in which the rail's waiting count walks waiting sessions (see "The raised hand"
 in `docs/product/session-statuses.md`); the menu bar icon's session lists (see "The icon's menu" in
 `docs/product/menu-bar-icon.md`); the list of running sessions in the confirmation for removing a project (see
 `docs/product/removing-projects.md`); and the list of running sessions in the confirmation for removing an account with
-its directory (see "The confirmation" in `docs/product/removing-accounts.md`). A console session's focus mode lists only
-projects with an unarchived session under that console session, so its project groups are all active projects.
+its directory (see "The confirmation" in `docs/product/removing-accounts.md`). A hub session's focus mode lists only
+projects with an unarchived session under that hub session, so its project groups are all active projects.
 
 **What does not follow it**: other lists of sessions in confirmations, such as the archive confirmation's list of the
-sessions under an owner, stay ranked by status. The menu of projects behind a console session's focus-mode header's
+sessions under an owner, stay ranked by status. The menu of projects behind a hub session's focus-mode header's
 **+** lists them pinned first, then by name. The switch strip never ranks by status (see "The switch strip" in
 `docs/product/focus-mode.md`).
 
@@ -152,16 +152,16 @@ sessions under an owner, stay ranked by status. The menu of projects behind a co
 pin is stored by the daemon with the project or the session, so every window and every client sees the same pins, and
 they survive a restart. A pinned session stays pinned when it is archived and when it is resumed; an archived
 session's menu offers no Pin or Unpin. A focus mode offers no Pin or Unpin for what is in focus, neither in a
-project's focus mode header nor on a console session's own card in its focus mode (see `docs/product/focus-mode.md`).
+project's focus mode header nor on a hub session's own card in its focus mode (see `docs/product/focus-mode.md`).
 
 **The pin button.** A pinned project or session shows a pin button: on its row in the sidebar, after the row's markers
 (a project's branch badge and status marker, a session's binding badge) and before the buttons that show only on hover,
 so that while those are hidden the pin buttons of project and session rows line up in one column at the rows' end; after
-the name on a project's heading in a console session's focus mode; and on the status line of its card in a focus mode,
-except a console session's own card in its focus mode, which never shows one. It is always shown while the item is
+the name on a project's heading in a hub session's focus mode; and on the status line of its card in a focus mode,
+except a hub session's own card in its focus mode, which never shows one. It is always shown while the item is
 pinned, and is reached with Tab like the row's other buttons. While the pointer is over it or it holds keyboard focus,
 its pin glyph turns into the unpin glyph. Its tooltip is "Unpin", while the name assistive technology announces for it
 also names the item ("Unpin …"). Pressing it unpins the item, as the menu's Unpin does; a mouse press neither selects
 the row nor moves keyboard focus. The button goes away with the pin, so when it held keyboard focus, focus is handed
-first to the row or card it was on — or, on a project's heading in a console session's focus mode, to that heading's
+first to the row or card it was on — or, on a project's heading in a hub session's focus mode, to that heading's
 **+** button — its focus ring showing only when the last input was a key.

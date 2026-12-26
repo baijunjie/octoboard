@@ -9,7 +9,7 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 use crate::test_support::{
-    code_of, console_with_project_and_accounts, param_of, project_session, stand_in_launch,
+    code_of, param_of, project_session, stand_in_launch, workspace_with_project_and_accounts,
     Launched, StandIn,
 };
 
@@ -103,7 +103,7 @@ async fn get_rules_at(
 
 fn rule(session_kinds: ExtensionSessionKinds) -> ExtensionRule {
     ExtensionRule {
-        console_ids: None,
+        workspace_ids: None,
         session_kinds,
         agents: None,
     }
@@ -113,7 +113,7 @@ fn rule(session_kinds: ExtensionSessionKinds) -> ExtensionRule {
 /// nothing.
 #[tokio::test]
 async fn rules_are_read_and_replaced_through_the_protocol() {
-    let (state, dir) = console_with_project_and_accounts("extension-rules-requests");
+    let (state, dir) = workspace_with_project_and_accounts("extension-rules-requests");
     let skill = dir.join("src/lint");
     write(&skill.join("SKILL.md"), "---\nname: lint\n---\nLint.\n");
     let package = import(&state, &skill).await;
@@ -125,7 +125,7 @@ async fn rules_are_read_and_replaced_through_the_protocol() {
         vec![rule(ExtensionSessionKinds::Both)]
     );
     let rules = vec![ExtensionRule {
-        console_ids: Some(vec!["console-1".to_string()]),
+        workspace_ids: Some(vec!["workspace-1".to_string()]),
         ..rule(ExtensionSessionKinds::Project)
     }];
     assert_eq!(
@@ -150,13 +150,13 @@ async fn rules_are_read_and_replaced_through_the_protocol() {
         &state,
         &package.id,
         vec![ExtensionRule {
-            console_ids: Some(vec!["no-such-console".to_string()]),
+            workspace_ids: Some(vec!["no-such-workspace".to_string()]),
             ..rule(ExtensionSessionKinds::Both)
         }],
     )
     .await
     .unwrap_err();
-    assert_eq!(code_of(&refused), error_code::UNKNOWN_CONSOLE);
+    assert_eq!(code_of(&refused), error_code::UNKNOWN_WORKSPACE);
     assert_eq!(get_rules(&state, &package.id).await.unwrap(), rules);
     let unknown = get_rules(&state, "no-such-package").await.unwrap_err();
     assert_eq!(code_of(&unknown), error_code::UNKNOWN_EXTENSION);
@@ -168,7 +168,7 @@ async fn rules_are_read_and_replaced_through_the_protocol() {
 /// has.
 #[tokio::test]
 async fn a_replacement_from_a_stale_revision_is_refused() {
-    let (state, dir) = console_with_project_and_accounts("extension-rules-revision");
+    let (state, dir) = workspace_with_project_and_accounts("extension-rules-revision");
     let skill = dir.join("src/lint");
     write(&skill.join("SKILL.md"), "---\nname: lint\n---\nLint.\n");
     let package = import(&state, &skill).await;
@@ -184,7 +184,7 @@ async fn a_replacement_from_a_stale_revision_is_refused() {
     let stale = set_rules_at(
         &state,
         &package.id,
-        vec![rule(ExtensionSessionKinds::Console)],
+        vec![rule(ExtensionSessionKinds::Hub)],
         Some(read_at),
     )
     .await
@@ -196,12 +196,12 @@ async fn a_replacement_from_a_stale_revision_is_refused() {
     );
 }
 
-/// Deleting a console takes the rules naming it, moves the revision of each package that lost one
+/// Deleting a workspace takes the rules naming it, moves the revision of each package that lost one
 /// on, and tells every client its rules as they now stand, so that an open rules dialog cannot
 /// write the old ones back.
 #[tokio::test]
-async fn deleting_a_console_announces_the_rules_it_took() {
-    let (state, dir) = console_with_project_and_accounts("extension-rules-console-deleted");
+async fn deleting_a_workspace_announces_the_rules_it_took() {
+    let (state, dir) = workspace_with_project_and_accounts("extension-rules-workspace-deleted");
     let skill = dir.join("src/lint");
     write(&skill.join("SKILL.md"), "---\nname: lint\n---\nLint.\n");
     let package = import(&state, &skill).await;
@@ -211,7 +211,7 @@ async fn deleting_a_console_announces_the_rules_it_took() {
         &package.id,
         vec![
             ExtensionRule {
-                console_ids: Some(vec!["console-1".to_string()]),
+                workspace_ids: Some(vec!["workspace-1".to_string()]),
                 ..rule(ExtensionSessionKinds::Both)
             },
             projects.clone(),
@@ -225,8 +225,8 @@ async fn deleting_a_console_announces_the_rules_it_took() {
     handle(
         &state,
         None,
-        RequestBody::DeleteConsole {
-            console: "console-1".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-1".to_string(),
         },
     )
     .await
@@ -250,13 +250,13 @@ async fn deleting_a_console_announces_the_rules_it_took() {
     assert_eq!(code_of(&stale), error_code::EXTENSION_RULES_CHANGED);
 }
 
-/// A second console beside `console-1`, for the rules that name several.
-fn add_second_console(state: &Arc<AppState>) {
-    let first = state.store.get_console("console-1").unwrap().unwrap();
+/// A second workspace beside `workspace-1`, for the rules that name several.
+fn add_second_workspace(state: &Arc<AppState>) {
+    let first = state.store.get_workspace("workspace-1").unwrap().unwrap();
     state
         .store
-        .insert_console(&crate::protocol::Console {
-            id: "console-2".to_string(),
+        .insert_workspace(&crate::protocol::Workspace {
+            id: "workspace-2".to_string(),
             name: "Second".to_string(),
             workdir: format!("{}-second", first.workdir),
             ..first
@@ -264,69 +264,69 @@ fn add_second_console(state: &Arc<AppState>) {
         .unwrap();
 }
 
-/// A rule's consoles are replied with each named once in the order first named; one that names no
-/// console is refused as `field_required` for `console_ids`, one naming a console there is none of
-/// as `unknown_console` for the first such, and neither changes the rules.
+/// A rule's workspaces are replied with each named once in the order first named; one that names no
+/// workspace is refused as `field_required` for `workspace_ids`, one naming a workspace there is none of
+/// as `unknown_workspace` for the first such, and neither changes the rules.
 #[tokio::test]
-async fn a_rule_names_each_console_once_and_names_existing_consoles_only() {
-    let (state, dir) = console_with_project_and_accounts("extension-rules-console-lists");
-    add_second_console(&state);
+async fn a_rule_names_each_workspace_once_and_names_existing_workspaces_only() {
+    let (state, dir) = workspace_with_project_and_accounts("extension-rules-workspace-lists");
+    add_second_workspace(&state);
     let skill = dir.join("src/lint");
     write(&skill.join("SKILL.md"), "---\nname: lint\n---\nLint.\n");
     let package = import(&state, &skill).await;
-    let named = |consoles: &[&str]| ExtensionRule {
-        console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+    let named = |workspaces: &[&str]| ExtensionRule {
+        workspace_ids: Some(workspaces.iter().map(|id| id.to_string()).collect()),
         ..rule(ExtensionSessionKinds::Both)
     };
 
     let replied = set_rules(
         &state,
         &package.id,
-        vec![named(&["console-2", "console-1", "console-2"])],
+        vec![named(&["workspace-2", "workspace-1", "workspace-2"])],
     )
     .await
     .unwrap();
-    assert_eq!(replied, vec![named(&["console-2", "console-1"])]);
+    assert_eq!(replied, vec![named(&["workspace-2", "workspace-1"])]);
     assert_eq!(
         get_rules(&state, &package.id).await.unwrap(),
-        vec![named(&["console-2", "console-1"])]
+        vec![named(&["workspace-2", "workspace-1"])]
     );
 
     let empty = set_rules(&state, &package.id, vec![named(&[])])
         .await
         .unwrap_err();
     assert_eq!(code_of(&empty), error_code::FIELD_REQUIRED);
-    assert_eq!(param_of(&empty, "field"), "console_ids");
+    assert_eq!(param_of(&empty, "field"), "workspace_ids");
     let missing = set_rules(
         &state,
         &package.id,
-        vec![named(&["console-1", "gone-first", "gone-second"])],
+        vec![named(&["workspace-1", "gone-first", "gone-second"])],
     )
     .await
     .unwrap_err();
-    assert_eq!(code_of(&missing), error_code::UNKNOWN_CONSOLE);
+    assert_eq!(code_of(&missing), error_code::UNKNOWN_WORKSPACE);
     assert!(missing.to_string().contains("gone-first"), "{missing}");
     assert!(!missing.to_string().contains("gone-second"), "{missing}");
     assert_eq!(
         get_rules(&state, &package.id).await.unwrap(),
-        vec![named(&["console-2", "console-1"])]
+        vec![named(&["workspace-2", "workspace-1"])]
     );
 }
 
-/// Deleting one console of a rule that names two leaves the rule for the other, announced with the
+/// Deleting one workspace of a rule that names two leaves the rule for the other, announced with the
 /// revision moved on; deleting the last one takes the rule, and the rules then read as they stand.
 #[tokio::test]
-async fn deleting_a_console_takes_it_out_of_a_rule_naming_several_and_the_rule_with_the_last() {
-    let (state, dir) = console_with_project_and_accounts("extension-rules-console-of-several");
-    add_second_console(&state);
+async fn deleting_a_workspace_takes_it_out_of_a_rule_naming_several_and_the_rule_with_the_last() {
+    let (state, dir) = workspace_with_project_and_accounts("extension-rules-workspace-of-several");
+    add_second_workspace(&state);
     let skill = dir.join("src/lint");
     write(&skill.join("SKILL.md"), "---\nname: lint\n---\nLint.\n");
     let package = import(&state, &skill).await;
     let both = ExtensionRule {
-        console_ids: Some(vec!["console-1".to_string(), "console-2".to_string()]),
+        workspace_ids: Some(vec!["workspace-1".to_string(), "workspace-2".to_string()]),
         ..rule(ExtensionSessionKinds::Project)
     };
-    let kept = rule(ExtensionSessionKinds::Console);
+    let kept = rule(ExtensionSessionKinds::Hub);
     let (_, read_at) = set_rules_at(&state, &package.id, vec![both.clone(), kept.clone()], None)
         .await
         .unwrap();
@@ -349,8 +349,8 @@ async fn deleting_a_console_takes_it_out_of_a_rule_naming_several_and_the_rule_w
     handle(
         &state,
         None,
-        RequestBody::DeleteConsole {
-            console: "console-1".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-1".to_string(),
         },
     )
     .await
@@ -358,7 +358,7 @@ async fn deleting_a_console_takes_it_out_of_a_rule_naming_several_and_the_rule_w
     let (extension, rules, revision, events_after) = told(events).await;
     events = events_after;
     let left = ExtensionRule {
-        console_ids: Some(vec!["console-2".to_string()]),
+        workspace_ids: Some(vec!["workspace-2".to_string()]),
         ..both
     };
     assert_eq!(
@@ -373,8 +373,8 @@ async fn deleting_a_console_takes_it_out_of_a_rule_naming_several_and_the_rule_w
     handle(
         &state,
         None,
-        RequestBody::DeleteConsole {
-            console: "console-2".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-2".to_string(),
         },
     )
     .await
@@ -388,12 +388,12 @@ async fn deleting_a_console_takes_it_out_of_a_rule_naming_several_and_the_rule_w
 }
 
 /// A launch is given the packages the session's rules resolve, read out of the library: a skill
-/// package's skill, a plugin's skills and MCP servers; a package whose rules match only console
+/// package's skill, a plugin's skills and MCP servers; a package whose rules match only hub
 /// sessions reaches no project session. The versions given are recorded as the session's before
 /// its agent starts.
 #[tokio::test]
 async fn a_launch_is_given_the_packages_its_rules_resolve() {
-    let (state, dir) = console_with_project_and_accounts("extension-rules-launch");
+    let (state, dir) = workspace_with_project_and_accounts("extension-rules-launch");
     let skill = dir.join("src/lint");
     write(
         &skill.join("SKILL.md"),
@@ -409,13 +409,13 @@ async fn a_launch_is_given_the_packages_its_rules_resolve() {
         &plugin.join(".mcp.json"),
         r#"{"mcpServers": {"tool-server": {"command": "serve"}}}"#,
     );
-    let consoles_only = dir.join("src/consoles-only");
-    write(&consoles_only.join("SKILL.md"), "Console work.\n");
+    let workspaces_only = dir.join("src/workspaces-only");
+    write(&workspaces_only.join("SKILL.md"), "Workspace work.\n");
     let mut versions = Vec::new();
     for (source, kinds) in [
         (&skill, ExtensionSessionKinds::Both),
         (&plugin, ExtensionSessionKinds::Project),
-        (&consoles_only, ExtensionSessionKinds::Console),
+        (&workspaces_only, ExtensionSessionKinds::Hub),
     ] {
         let package = import(&state, source).await;
         versions.push(package.current_version.clone());

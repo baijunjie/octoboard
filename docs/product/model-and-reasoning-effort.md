@@ -1,14 +1,14 @@
 # Model and reasoning effort
 
-A console carries two pairs of a model and a reasoning effort, one for its console sessions and one for its project
+A workspace carries two pairs of a model and a reasoning effort, one for its hub sessions and one for its project
 sessions, and a project carries a pair for the sessions opened under it — each of them one pair per agent, since model
 names and effort levels are each agent's own. These are the defaults for a session of that agent:
 
-- a **console session** follows its console's console session pair;
-- a **project session** takes each value separately from its project, else from its console's project session pair,
+- a **hub session** follows its workspace's hub session pair;
+- a **project session** takes each value separately from its project, else from its workspace's project session pair,
   else leaves it to the agent. A project that sets a model but no effort, say, takes the effort from that pair.
 
-The console session pair never reaches a project session, and the project session pair never reaches a console
+The hub session pair never reaches a project session, and the project session pair never reaches a hub
 session.
 
 Each session can override **each value independently** when it is opened or through "Changing a session's model and
@@ -17,13 +17,13 @@ of an owner's switch" in `docs/product/switching-session-accounts.md`):
 
 - **Inherited** — no session choice is recorded, and the value the defaults above give at that moment is read on
   every launch, including a resume. Sessions with no recorded override follow this rule.
-- **Agent's own default** — the session explicitly clears the value, so it is unset even when the console or project
+- **Agent's own default** — the session explicitly clears the value, so it is unset even when the workspace or project
   sets one: Octoboard passes nothing for it, except that a Claude Code model left unset gets the default model (see
   "The default model" below).
 - **A chosen value** — the session keeps that value and passes it on every launch.
 
 The last two choices are recorded on the session and survive a daemon restart, resuming, reopening and switching
-accounts. A changed console or project default reaches only values the session still inherits, on its next launch;
+accounts. A changed workspace or project default reaches only values the session still inherits, on its next launch;
 a running session keeps what it started with.
 
 **The agent's own default means the agent picks**: Octoboard passes nothing, and the agent chooses as it would outside
@@ -32,55 +32,55 @@ A value none of the defaults above sets has this meaning too. The one exception 
 is resolved as "The default model" below describes, which leaves it to Claude Code only when Claude Code's own
 configuration names a model or nothing is known about what the account can use.
 
-Where defaults are set is in "Editing a console" in `docs/product/consoles.md` and "Editing a project" in
+Where defaults are set is in "Editing a workspace" in `docs/product/workspaces.md` and "Editing a project" in
 `docs/product/projects.md`; opening a session is in `docs/product/opening-sessions.md`; how each value reaches the
 agent, and what each agent does with one it cannot honour, is in "The model and reasoning effort" in
 `docs/product/launching-agents.md`.
 
 ## The Advanced section
 
-The console dialog, project dialog and dialog that opens a console or project session hold an **Advanced** section,
+The workspace dialog, project dialog and dialog that opens a hub or project session hold an **Advanced** section,
 collapsed when the dialog opens. The handoff dialog holds one too, which works as the session dialog's does for the
 session that takes over (see "Handing off from the window" in `docs/product/handing-off-sessions.md`).
 
-In both the console and project dialogs, the **Agent launch settings** heading appears above the frame whenever agent tabs are available.
+In both the workspace and project dialogs, the **Agent launch settings** heading appears above the frame whenever agent tabs are available.
 
 The project dialog groups **Model**, **Reasoning effort** and compatibility switches by agent in a bordered frame.
-Its tabs follow the console dialog's listing rules below. The selected tab follows the project's effective default
+Its tabs follow the workspace dialog's listing rules below. The selected tab follows the project's effective default
 agent until the user picks a tab, which stays selected across folding and reopening. The **Git workflow** group
 sits below the frame and remains available when Detect from files hides the agent tabs
 (see "The project's account, model and reasoning effort" in `docs/product/projects.md`).
 
 The session dialog shows the same pickers for its selected agent (see "Where the switches are set in the window"
 in `docs/product/compatibility-switches-in-launch-settings.md`). A note explains that
-unchanged values follow the project settings, or the console settings for a console session; the handoff dialog carries
+unchanged values follow the project settings, or the workspace settings for a hub session; the handoff dialog carries
 the same inheritance note for its receiving session. The session dialog's **Resume conversation** tab never lets the
 agent be picked: it shows the section only once the conversation is found in an agent's own records, for the agent and
 account that hold it (see `docs/product/resuming-a-conversation-by-its-session-id.md`). In the session dialog, untouched
-fields show the values the session would inherit — for a project session each from its project, else its console's
-project session pair; for a console session the console's console session pair — and keep following them; changing a
+fields show the values the session would inherit — for a project session each from its project, else its workspace's
+project session pair; for a hub session the workspace's hub session pair — and keep following them; changing a
 field applies only to that session, including its later resumes. Switching agents shows the other agent's values and
 retains edits separately, but only the selected agent's edits apply to the opened session. Changing accounts keeps those
 edits.
 
-In the console dialog it holds a row of tabs, one per agent that can be picked, in the order of the added agents (see
-"Which agents the agent pickers list" in `docs/product/consoles.md`), each with the agent's icon and name, as wide as
+In the workspace dialog it holds a row of tabs, one per agent that can be picked, in the order of the added agents (see
+"Which agents the agent pickers list" in `docs/product/workspaces.md`), each with the agent's icon and name, as wide as
 its content, the tabs starting at the row's start; the row of tabs and the shown tab's content sit together inside a
 bordered frame. An agent that cannot be picked has a tab, with the Not installed or Not added badge after its name, only
-while the console stores a console session or project session value for it, until every one of them is cleared. Until
-the user picks a tab, the one shown follows the agent the Default agent group's Console sessions field holds; a picked
+while the workspace stores a hub session or project session value for it, until every one of them is cleared. Until
+the user picks a tab, the one shown follows the agent the Default agent group's Hub sessions field holds; a picked
 tab stays shown until that tab goes away, which forgets the pick. From a window 768 px wide up, each tab holds a table:
-a column for each kind of session, headed **Console sessions** and **Project sessions**, and a **Model** row, a
+a column for each kind of session, headed **Hub sessions** and **Project sessions**, and a **Model** row, a
 **Reasoning effort** row and a row for each of the agent's compatibility switches, named in a leading column, with a
 picker in each cell. Below the whole table, a note explains
 that a project session's project or session settings take precedence. In a narrower window the cells stack: each kind
 under its own heading, then its Model, Reasoning effort and switch pickers, each with the setting's name above it.
-Either way, Tab moves through one kind's pickers before the other's: Console sessions' Model, Reasoning effort and
+Either way, Tab moves through one kind's pickers before the other's: Hub sessions' Model, Reasoning effort and
 switches, then Project sessions'. Edits on one tab are kept while another is shown, and each value is saved only when changed. Below the frame
-and outside it, since it applies whichever tab is shown, is the console session instructions field (see "Console session
-instructions" in `docs/product/consoles.md`).
+and outside it, since it applies whichever tab is shown, is the hub session instructions field (see "Hub session
+instructions" in `docs/product/workspaces.md`).
 
-An unset picker is empty, showing a placeholder instead of a value. In the console dialog, the session dialog and the
+An unset picker is empty, showing a placeholder instead of a value. In the workspace dialog, the session dialog and the
 Change model dialog, an unset Model picker reads:
 
 - **Best available**, with a badge naming the default model by the version it stands for ("Fable 5.1"), when Octoboard
@@ -91,7 +91,7 @@ Change model dialog, an unset Model picker reads:
 A badge names a model by the version it stands for where the list knows it, else by its name in the list, else by its
 id shortened as "Names" in "The model and effort a session is shown running with" below shortens it. An unset
 Reasoning effort picker there stands for the agent's own setting. In the project dialog either placeholder stands
-instead for what the project inherits: "Same as console", with a badge naming the console's project session value for
+instead for what the project inherits: "Same as workspace", with a badge naming the workspace's project session value for
 that agent, else, for the model, the default model, or saying it is the agent's own setting when there is neither. A
 picked value is cleared, back to that placeholder, by clicking the picker's × button, or by pressing Backspace or Delete
 while its list is closed and its trigger has keyboard focus. These keys do not clear the choice while focus is on an
@@ -99,12 +99,12 @@ option in the open list. Clearing a value in the session dialog explicitly choos
 value.
 
 What is stored is what was given, trimmed, with a blank value treated as the agent's own default. A value is checked
-when it is saved for a console or a project, or given to a session as it is opened or as its owner resumes it with
+when it is saved for a workspace or a project, or given to a session as it is opened or as its owner resumes it with
 `resume_session`, or changed with `set_session_model` (see "Changing a session's model and effort" below): a model must
 be one the list in "The models offered" holds, and an effort one of the levels "The reasoning effort offered" gives for
-the model the console, project or session ends up with, both read for the account that agent's sessions would run under
+the model the workspace, project or session ends up with, both read for the account that agent's sessions would run under
 there. Where a project or a session sets an effort but no model of its own, the model it ends up with is the one it
-inherits — for a project, its console's project session model for that agent; for a session, as in the defaults above —
+inherits — for a project, its workspace's project session model for that agent; for a session, as in the defaults above —
 and the effort is checked against that. Only the given values are checked: in a pair with one value given and the other
 inherited, the inherited one is not. A value the agent does not offer is refused, with a message naming it, whether it
 came from a dialog or from a session's tool (see `docs/product/agent-settings-tools.md`). Only a value being changed is
@@ -140,8 +140,8 @@ stored for later, but Claude Code refuses to launch a session with it. Where the
 the four aliases are listed with neither a version nor a badge.
 
 A catalogue belongs to an account, so the list is asked for the account that agent's sessions would run under: in the
-console dialog the account the dialog is currently set to for the agent whose tab is shown, and in the project dialog
-the project's own account for that agent — the agent's default account included — else the one its console resolves to;
+workspace dialog the account the dialog is currently set to for the agent whose tab is shown, and in the project dialog
+the project's own account for that agent — the agent's default account included — else the one its workspace resolves to;
 in the session dialog the account currently selected for that session, and in the Change model dialog the session's own
 account (see "The project's account, model and reasoning effort" in `docs/product/projects.md` and "Which account a
 session uses" in `docs/product/opening-sessions.md`).
@@ -189,8 +189,8 @@ none when Claude Code picks, and never for Codex or Grok Build, whose unset mode
 project's own Claude Code settings are known only at launch, so a session in a project whose settings name a model can
 run a different model from the one a picker named.
 
-The retired Claude Code alias `best` is read as unset wherever it is stored — console, project or session — so a
-project's falls through to its console's project session value and a console's or session's resolves to the default
+The retired Claude Code alias `best` is read as unset wherever it is stored — workspace, project or session — so a
+project's falls through to its workspace's project session value and a workspace's or session's resolves to the default
 model; the pickers show it as unset rather than as a value missing from the list, and a session holding it is not
 refused when only its effort is changed.
 
@@ -210,13 +210,13 @@ The levels follow the chosen model, and are each agent's own business rather tha
 While the dialog's first answer for the agent and the account it shows is outstanding, both Model and Reasoning
 effort pickers are locked, including their clear actions. A spinner replaces each trailing chevron; a stored value
 stays visible, while an unset picker shows a localized loading message instead of its placeholder and badge. There
-is no loading note below either field. In the console dialog this applies to all four Model and Reasoning effort
-pickers, for Console sessions and Project sessions alike. The compatibility switches' pickers are not locked.
+is no loading note below either field. In the workspace dialog this applies to all four Model and Reasoning effort
+pickers, for Hub sessions and Project sessions alike. The compatibility switches' pickers are not locked.
 
 Once the daemon has answered for an agent and account — with a list, or with the reason there is none — the answer is
 kept for as long as the section's fields stay mounted. In the project dialog that ends when "Detect from files" is
 chosen, which swaps the fields for a plain Advanced section; returning shows the loading state again. When the dialog
-asks again for that pair — on going back to an agent's tab in the console dialog, moving the agent or account field
+asks again for that pair — on going back to an agent's tab in the workspace dialog, moving the agent or account field
 back to one it was asked for, or opening the Advanced section again — it shows the answer it kept while the question
 is out, with neither the lock nor the loading presentation, and the reply replaces it. A refused request is not an
 answer and is not kept: asking again for a pair that has had only refusals locks the pickers and shows their loading
@@ -229,7 +229,7 @@ could not be captured (see "The launch environment" in `docs/product/launching-a
 not finish in time, or what it printed held no model that could be read. For a Codex or Grok Build account the user owns
 whose config directory does not exist the command is not run at all, so the directory is never created by it, and the reason is that the command failed; so it is for a Grok Build account whose listing's own directory cannot be prepared or is still held by another listing when its fifteen seconds run out (see "Where Grok Build's readings run" in `docs/product/account-quota-readings.md`). None of those stops the dialog, and it is about
 the whole field rather than the value it holds, so the reason is said by an amber warning mark right after the Model
-field's label, named that the models could not be loaded. In the console dialog's table of console-session and
+field's label, named that the models could not be loaded. In the workspace dialog's table of hub-session and
 project-session settings, the mark follows the Model row's name, once; where the table is stacked, with the setting's
 name over each picker, it follows each Model name. Its popover says which of them it was, what to do about it, and any
 raw diagnostic output, as "Names and diagnostic details" in `docs/product/error-alerts.md` describes; it has no **Try
@@ -315,7 +315,7 @@ For a dormant session it explains instead that the session is showing its backgr
 view (see "Dormant" in `docs/product/session-statuses.md`).
 Where no conversation has started, it explains that the restart starts a new conversation instead.
 
-A console session or project coordinator changes a session bound to it with **`set_session_model`**, without asking for
+A hub session or project coordinator changes a session bound to it with **`set_session_model`**, without asking for
 approval. Workers have no such tool, and an owner cannot change an independent session or another owner's session. The
 call takes `session` and at least one of `model`, `effort` and `compatibility`. Each omitted value keeps the session's
 current choice or inheritance; a blank string chooses the agent's own default, and another string is trimmed and becomes
@@ -374,10 +374,10 @@ on its own, taking the first of these that gives a value:
    model at by itself, where Octoboard can tell it (below, under "The agent's own default level");
 3. a value the session chose when it was opened or subsequently changed;
 4. for a value the session inherits, what the defaults at the top of this doc give at that moment — a project
-   session's project, else its console's project session pair; a console session's console session pair.
+   session's project, else its workspace's project session pair; a hub session's hub session pair.
 
 Step 2 comes before the session's own choice and its inherited default because the records show the session running with
-no effort set: a console or project default set after the session was opened does not reach it, so only the agent's own
+no effort set: a workspace or project default set after the session was opened does not reach it, so only the agent's own
 level says what it runs at. A level from step 2 is shown as a plain level, like one the records show — "gpt-6.1-sol ·
 medium" — with nothing marking it as a default. A value the session cleared to the agent's own default gives nothing at
 steps 3 and 4.

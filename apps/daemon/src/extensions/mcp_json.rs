@@ -1,5 +1,5 @@
 //! Reading MCP servers written in the MCP JSON most agents and editors configure them with, as
-//! connector definitions (`ConnectorServer`): what `parse_mcp_json` answers with, what the console
+//! connector definitions (`ConnectorServer`): what `parse_mcp_json` answers with, what the hub
 //! session's `create_connector` creates from its `mcp_json`, and what an account's configured
 //! server is turned into for a copy (`read_account_mcp_server`). The one reader of MCP JSON, so
 //! that all of them read a text alike.

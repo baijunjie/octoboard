@@ -410,7 +410,7 @@ is stashed" in `docs/product/draft-preservation.md`), and nothing below applies 
 Octoboard does not try to repair the line. The damage is expected to be bounded on its own — the next message written
 into the session closes the leftover fragment and goes in with it — so the cost would be one spoiled message rather than
 a session that stays unusable, and that is the better of the two: refusing to write until something proved the line was
-clean would stall a console's whole orchestration on a signal nothing can give. A partial write has never been seen to
+clean would stall a workspace's whole orchestration on a signal nothing can give. A partial write has never been seen to
 happen, so neither has this bound been seen to hold.
 
 The loss is reported rather than passed off as delivered, but not to everyone: the sender whose own
@@ -852,7 +852,7 @@ but its agent did not send it to the conversation, so the session has not read i
 it must not send it again. The same is said of a message a view of background agents took (see "A message a dialog
 discarded or a view took" below), and the tools' wording names both: the message is in the input box, or went to a view
 of the agent's background agents. How each tool words this, and what follows from it, is with the tool: the owner's
-`instruct_session` in "The console session's tools" in `docs/product/hub-orchestration.md`, `report` in
+`instruct_session` in "The hub session's tools" in `docs/product/hub-orchestration.md`, `report` in
 `docs/product/reporting-to-owners.md`, the `inform_session` tool in `docs/product/information-between-sessions.md`,
 `transfer_session` in "Handing a session to another owner", `release_session` in "Releasing a session from its owner"
 and `bind_to_session` in "Setting a parent for an independent session", all in

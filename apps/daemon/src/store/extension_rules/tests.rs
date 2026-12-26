@@ -1,17 +1,17 @@
-use super::super::test_support::{console, temp_db};
+use super::super::test_support::{temp_db, workspace};
 use super::*;
-use crate::protocol::{Console, ExtensionOrigin, ExtensionPackage, ExtensionVersion};
+use crate::protocol::{ExtensionOrigin, ExtensionPackage, ExtensionVersion, Workspace};
 use crate::test_support::{code_of, ScratchFile};
 
-/// A store at a scratch path holding the consoles `c1` and `c2`, and the file that keeps it alive.
-fn store_with_consoles(name: &str) -> (Store, ScratchFile) {
+/// A store at a scratch path holding the workspaces `c1` and `c2`, and the file that keeps it alive.
+fn store_with_workspaces(name: &str) -> (Store, ScratchFile) {
     let path = temp_db(name);
     let store = Store::open(&path).expect("store");
     for id in ["c1", "c2"] {
         store
-            .insert_console(&Console {
+            .insert_workspace(&Workspace {
                 id: id.to_string(),
-                ..console(None, None, None)
+                ..workspace(None, None, None)
             })
             .unwrap();
     }
@@ -56,12 +56,12 @@ fn add_package(store: &Store, name: &str) {
 }
 
 fn rule(
-    console_id: Option<&str>,
+    workspace_id: Option<&str>,
     session_kinds: ExtensionSessionKinds,
     agents: Option<Vec<AgentId>>,
 ) -> ExtensionRule {
     ExtensionRule {
-        console_ids: console_id.map(|console| vec![console.to_string()]),
+        workspace_ids: workspace_id.map(|workspace| vec![workspace.to_string()]),
         session_kinds,
         agents,
     }
@@ -76,9 +76,9 @@ fn other_agent() -> AgentId {
 }
 
 /// The names of the packages a session is given.
-fn resolved(store: &Store, console: &str, kind: SessionKind, agent: AgentId) -> Vec<String> {
+fn resolved(store: &Store, workspace: &str, kind: SessionKind, agent: AgentId) -> Vec<String> {
     store
-        .resolve_extensions(console, kind, agent)
+        .resolve_extensions(workspace, kind, agent)
         .unwrap()
         .into_iter()
         .map(|package| package.name)
@@ -87,7 +87,7 @@ fn resolved(store: &Store, console: &str, kind: SessionKind, agent: AgentId) -> 
 
 #[test]
 fn rules_read_back_in_order_and_are_replaced_whole() {
-    let (store, _file) = store_with_consoles("extension-rules-roundtrip");
+    let (store, _file) = store_with_workspaces("extension-rules-roundtrip");
     add_package(&store, "lint");
     assert!(store.extension_rules("lint").unwrap().is_empty());
     let rules = vec![
@@ -101,8 +101,8 @@ fn rules_read_back_in_order_and_are_replaced_whole() {
 }
 
 #[test]
-fn rules_are_refused_for_an_unknown_package_or_console_or_past_the_limit() {
-    let (store, _file) = store_with_consoles("extension-rules-refused");
+fn rules_are_refused_for_an_unknown_package_or_workspace_or_past_the_limit() {
+    let (store, _file) = store_with_workspaces("extension-rules-refused");
     add_package(&store, "lint");
     let every = rule(None, ExtensionSessionKinds::Both, None);
     let error = store
@@ -121,7 +121,7 @@ fn rules_are_refused_for_an_unknown_package_or_console_or_past_the_limit() {
             ],
         )
         .unwrap_err();
-    assert_eq!(code_of(&error.into()), error_code::UNKNOWN_CONSOLE);
+    assert_eq!(code_of(&error.into()), error_code::UNKNOWN_WORKSPACE);
     assert!(
         store.extension_rules("lint").unwrap().is_empty(),
         "a refused replacement changes nothing"
@@ -135,17 +135,17 @@ fn rules_are_refused_for_an_unknown_package_or_console_or_past_the_limit() {
     assert!(error.to_string().contains("at most"), "{error}");
 }
 
-/// A launch's packages follow the rules: the console (every console, or one), the session kind and
+/// A launch's packages follow the rules: the workspace (every workspace, or one), the session kind and
 /// the agents, several rules of a package combining as a union, and a package with no rule reaching
 /// nothing.
 #[test]
 fn a_launch_resolves_the_packages_whose_rules_match_it() {
-    let (store, _file) = store_with_consoles("extension-rules-resolve");
+    let (store, _file) = store_with_workspaces("extension-rules-resolve");
     let other = other_agent();
     for name in [
         "everywhere",
         "c1-only",
-        "consoles",
+        "workspaces",
         "other-agent",
         "union",
         "unruled",
@@ -163,23 +163,19 @@ fn a_launch_resolves_the_packages_whose_rules_match_it() {
         vec![rule(Some("c1"), ExtensionSessionKinds::Both, None)],
     );
     set(
-        "consoles",
-        vec![rule(None, ExtensionSessionKinds::Console, None)],
+        "workspaces",
+        vec![rule(None, ExtensionSessionKinds::Hub, None)],
     );
     set(
         "other-agent",
         vec![rule(None, ExtensionSessionKinds::Both, Some(vec![other]))],
     );
-    // Project sessions of c2, and console sessions of every console.
+    // Project sessions of c2, and hub sessions of every workspace.
     set(
         "union",
         vec![
             rule(Some("c2"), ExtensionSessionKinds::Project, None),
-            rule(
-                None,
-                ExtensionSessionKinds::Console,
-                Some(vec![AgentId::TEST]),
-            ),
+            rule(None, ExtensionSessionKinds::Hub, Some(vec![AgentId::TEST])),
         ],
     );
 
@@ -188,17 +184,17 @@ fn a_launch_resolves_the_packages_whose_rules_match_it() {
         ["c1-only", "everywhere"]
     );
     assert_eq!(
-        resolved(&store, "c1", SessionKind::Console, AgentId::TEST),
-        ["c1-only", "consoles", "everywhere", "union"]
+        resolved(&store, "c1", SessionKind::Hub, AgentId::TEST),
+        ["c1-only", "everywhere", "union", "workspaces"]
     );
     assert_eq!(
         resolved(&store, "c2", SessionKind::Project, AgentId::TEST),
         ["everywhere", "union"],
-        "a single console's package is invisible to another console"
+        "a single workspace's package is invisible to another workspace"
     );
     assert_eq!(
-        resolved(&store, "c2", SessionKind::Console, other),
-        ["consoles", "everywhere", "other-agent"]
+        resolved(&store, "c2", SessionKind::Hub, other),
+        ["everywhere", "other-agent", "workspaces"]
     );
 
     let package = store
@@ -222,11 +218,11 @@ fn a_launch_resolves_the_packages_whose_rules_match_it() {
     );
 }
 
-/// A deleted package's rules go with it, and a deleted console's single-console rules with it,
-/// while its every-console rules stay.
+/// A deleted package's rules go with it, and a deleted workspace's single-workspace rules with it,
+/// while its every-workspace rules stay.
 #[test]
-fn rules_go_with_their_package_and_their_console() {
-    let (store, _file) = store_with_consoles("extension-rules-cascade");
+fn rules_go_with_their_package_and_their_workspace() {
+    let (store, _file) = store_with_workspaces("extension-rules-cascade");
     add_package(&store, "lint");
     add_package(&store, "fmt");
     store
@@ -245,7 +241,7 @@ fn rules_go_with_their_package_and_their_console() {
     let lint_at = store.extension_rules_at_revision("lint").unwrap().revision;
     let fmt_at = store.extension_rules_at_revision("fmt").unwrap().revision;
     // Only the package that lost a rule is named, and its revision moves on.
-    assert_eq!(store.delete_console("c1").unwrap(), ["lint"]);
+    assert_eq!(store.delete_workspace("c1").unwrap(), ["lint"]);
     assert_eq!(
         store.extension_rules("lint").unwrap(),
         [rule(None, ExtensionSessionKinds::Project, None)]
@@ -277,7 +273,7 @@ fn rules_go_with_their_package_and_their_console() {
 
 #[test]
 fn a_package_turned_off_reaches_no_session_and_keeps_its_rules() {
-    let (store, _file) = store_with_consoles("extension-rules-disabled");
+    let (store, _file) = store_with_workspaces("extension-rules-disabled");
     add_package(&store, "lint");
     add_package(&store, "docs");
     let all = [rule(None, ExtensionSessionKinds::Both, None)];
@@ -285,13 +281,13 @@ fn a_package_turned_off_reaches_no_session_and_keeps_its_rules() {
     store.set_extension_rules("docs", &all).unwrap();
     store.set_extension_enabled("lint", false).unwrap();
     assert_eq!(
-        resolved(&store, "c1", SessionKind::Console, AgentId::TEST),
+        resolved(&store, "c1", SessionKind::Hub, AgentId::TEST),
         vec!["docs"]
     );
     assert_eq!(store.extension_rules("lint").unwrap(), all);
     store.set_extension_enabled("lint", true).unwrap();
     assert_eq!(
-        resolved(&store, "c1", SessionKind::Console, AgentId::TEST),
+        resolved(&store, "c1", SessionKind::Hub, AgentId::TEST),
         vec!["docs", "lint"]
     );
 }
@@ -301,7 +297,7 @@ fn a_package_turned_off_reaches_no_session_and_keeps_its_rules() {
 #[test]
 fn a_launch_resolves_a_connector_with_its_server() {
     use crate::protocol::{ConnectorServer, ConnectorValue};
-    let (store, _file) = store_with_consoles("extension-rules-connector");
+    let (store, _file) = store_with_workspaces("extension-rules-connector");
     add_package(&store, "skill");
     let server = ConnectorServer::Local {
         command: "acme-mcp".to_string(),
@@ -347,9 +343,11 @@ fn a_launch_resolves_a_connector_with_its_server() {
             .set_extension_rules(id, &[rule(None, ExtensionSessionKinds::Both, None)])
             .unwrap();
     }
-    store.insert_console(&console(None, None, None)).unwrap();
     store
-        .insert_session(&super::super::test_support::console_session("s1"))
+        .insert_workspace(&workspace(None, None, None))
+        .unwrap();
+    store
+        .insert_session(&super::super::test_support::hub_session("s1"))
         .unwrap();
     let given = store
         .resolve_and_record_extensions("s1", "c1", SessionKind::Project, AgentId::TEST)
@@ -374,20 +372,20 @@ fn a_launch_resolves_a_connector_with_its_server() {
     assert_eq!(given[1].name, "skill");
 }
 
-/// A rule for several consoles reaches the sessions of each of them and of no other, and reads back
-/// with its consoles in the order it named them, each once.
+/// A rule for several workspaces reaches the sessions of each of them and of no other, and reads back
+/// with its workspaces in the order it named them, each once.
 #[test]
-fn a_rule_for_several_consoles_reaches_each_of_them_and_no_other() {
-    let (store, _file) = store_with_consoles("extension-rules-several-consoles");
+fn a_rule_for_several_workspaces_reaches_each_of_them_and_no_other() {
+    let (store, _file) = store_with_workspaces("extension-rules-several-workspaces");
     store
-        .insert_console(&Console {
+        .insert_workspace(&Workspace {
             id: "c3".to_string(),
-            ..console(None, None, None)
+            ..workspace(None, None, None)
         })
         .unwrap();
     add_package(&store, "lint");
     let both = ExtensionRule {
-        console_ids: Some(vec!["c2".to_string(), "c1".to_string()]),
+        workspace_ids: Some(vec!["c2".to_string(), "c1".to_string()]),
         session_kinds: ExtensionSessionKinds::Both,
         agents: None,
     };
@@ -395,23 +393,23 @@ fn a_rule_for_several_consoles_reaches_each_of_them_and_no_other() {
         .set_extension_rules("lint", std::slice::from_ref(&both))
         .unwrap();
     assert_eq!(store.extension_rules("lint").unwrap(), [both]);
-    for (console, reached) in [("c1", true), ("c2", true), ("c3", false)] {
+    for (workspace, reached) in [("c1", true), ("c2", true), ("c3", false)] {
         assert_eq!(
-            resolved(&store, console, SessionKind::Project, AgentId::TEST) == ["lint"],
+            resolved(&store, workspace, SessionKind::Project, AgentId::TEST) == ["lint"],
             reached,
-            "{console}"
+            "{workspace}"
         );
     }
 }
 
-/// A console named twice in a rule is stored once, where it was first named, and a rule naming an
-/// empty list of consoles is refused with nothing changed.
+/// A workspace named twice in a rule is stored once, where it was first named, and a rule naming an
+/// empty list of workspaces is refused with nothing changed.
 #[test]
-fn a_rule_names_each_console_once_and_a_rule_for_no_console_is_refused() {
-    let (store, _file) = store_with_consoles("extension-rules-distinct-consoles");
+fn a_rule_names_each_workspace_once_and_a_rule_for_no_workspace_is_refused() {
+    let (store, _file) = store_with_workspaces("extension-rules-distinct-workspaces");
     add_package(&store, "lint");
-    let named = |consoles: &[&str]| ExtensionRule {
-        console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+    let named = |workspaces: &[&str]| ExtensionRule {
+        workspace_ids: Some(workspaces.iter().map(|id| id.to_string()).collect()),
         session_kinds: ExtensionSessionKinds::Both,
         agents: None,
     };
@@ -429,31 +427,31 @@ fn a_rule_names_each_console_once_and_a_rule_for_no_console_is_refused() {
         .unwrap_err();
     let error: anyhow::Error = error.into();
     assert_eq!(code_of(&error), error_code::FIELD_REQUIRED);
-    assert!(error.to_string().contains("`console_ids`"), "{error}");
+    assert!(error.to_string().contains("`workspace_ids`"), "{error}");
     let held = store.extension_rules_at_revision("lint").unwrap();
     assert_eq!(held.rules, [named(&["c2", "c1"])]);
     assert_eq!(held.revision, revision);
 
-    // The first console there is none of is the one named.
+    // The first workspace there is none of is the one named.
     let error = store
         .set_extension_rules("lint", &[named(&["c1", "gone", "gone-too"])])
         .unwrap_err();
     let error: anyhow::Error = error.into();
-    assert_eq!(code_of(&error), error_code::UNKNOWN_CONSOLE);
+    assert_eq!(code_of(&error), error_code::UNKNOWN_WORKSPACE);
     assert!(error.to_string().contains("gone"), "{error}");
     assert!(!error.to_string().contains("gone-too"), "{error}");
 }
 
-/// Deleting a console takes it out of every rule naming it, keeps a rule that still names another
-/// console, deletes a rule it was the last console of (which would otherwise match every console),
+/// Deleting a workspace takes it out of every rule naming it, keeps a rule that still names another
+/// workspace, deletes a rule it was the last workspace of (which would otherwise match every workspace),
 /// and moves on the revision of the packages it changed only.
 #[test]
-fn deleting_a_console_leaves_the_rules_of_the_others_and_drops_a_rule_left_with_none() {
-    let (store, _file) = store_with_consoles("extension-rules-delete-console");
+fn deleting_a_workspace_leaves_the_rules_of_the_others_and_drops_a_rule_left_with_none() {
+    let (store, _file) = store_with_workspaces("extension-rules-delete-workspace");
     add_package(&store, "lint");
     add_package(&store, "fmt");
-    let named = |consoles: &[&str], kinds| ExtensionRule {
-        console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+    let named = |workspaces: &[&str], kinds| ExtensionRule {
+        workspace_ids: Some(workspaces.iter().map(|id| id.to_string()).collect()),
         session_kinds: kinds,
         agents: None,
     };
@@ -463,7 +461,7 @@ fn deleting_a_console_leaves_the_rules_of_the_others_and_drops_a_rule_left_with_
             &[
                 named(&["c1", "c2"], ExtensionSessionKinds::Both),
                 named(&["c1"], ExtensionSessionKinds::Project),
-                rule(None, ExtensionSessionKinds::Console, None),
+                rule(None, ExtensionSessionKinds::Hub, None),
             ],
         )
         .unwrap();
@@ -473,15 +471,15 @@ fn deleting_a_console_leaves_the_rules_of_the_others_and_drops_a_rule_left_with_
     let lint_at = store.extension_rules_at_revision("lint").unwrap().revision;
     let fmt_at = store.extension_rules_at_revision("fmt").unwrap().revision;
 
-    assert_eq!(store.delete_console("c1").unwrap(), ["lint"]);
+    assert_eq!(store.delete_workspace("c1").unwrap(), ["lint"]);
     let lint = store.extension_rules_at_revision("lint").unwrap();
     assert_eq!(
         lint.rules,
         [
             named(&["c2"], ExtensionSessionKinds::Both),
-            rule(None, ExtensionSessionKinds::Console, None),
+            rule(None, ExtensionSessionKinds::Hub, None),
         ],
-        "the rule for c1 alone is gone, the rule for both consoles is kept for c2"
+        "the rule for c1 alone is gone, the rule for both workspaces is kept for c2"
     );
     assert_eq!(lint.revision, lint_at + 1);
     assert_eq!(
@@ -493,41 +491,43 @@ fn deleting_a_console_leaves_the_rules_of_the_others_and_drops_a_rule_left_with_
         ["fmt", "lint"]
     );
 
-    assert_eq!(store.delete_console("c2").unwrap(), ["fmt", "lint"]);
+    assert_eq!(store.delete_workspace("c2").unwrap(), ["fmt", "lint"]);
     assert!(store.extension_rules("fmt").unwrap().is_empty());
     assert_eq!(
         store.extension_rules("lint").unwrap(),
-        [rule(None, ExtensionSessionKinds::Console, None)]
+        [rule(None, ExtensionSessionKinds::Hub, None)]
     );
     let left: i64 = store
         .lock()
-        .query_row("SELECT COUNT(*) FROM extension_rule_consoles", [], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT COUNT(*) FROM extension_rule_workspaces",
+            [],
+            |row| row.get(0),
+        )
         .unwrap();
     assert_eq!(left, 0);
 }
 
-/// Removing the last console row of a rule deletes the rule, whatever removes it, so that a rule
-/// never ends up with no console row, which would make it match every console.
+/// Removing the last workspace row of a rule deletes the rule, whatever removes it, so that a rule
+/// never ends up with no workspace row, which would make it match every workspace.
 #[test]
-fn a_rule_goes_when_its_last_console_row_does() {
-    let (store, _file) = store_with_consoles("extension-rules-trigger");
+fn a_rule_goes_when_its_last_workspace_row_does() {
+    let (store, _file) = store_with_workspaces("extension-rules-trigger");
     add_package(&store, "lint");
     let two = ExtensionRule {
-        console_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
+        workspace_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
         session_kinds: ExtensionSessionKinds::Both,
         agents: None,
     };
     store
         .set_extension_rules("lint", std::slice::from_ref(&two))
         .unwrap();
-    let delete = |console: &str| {
+    let delete = |workspace: &str| {
         store
             .lock()
             .execute(
-                "DELETE FROM extension_rule_consoles WHERE console_id = ?1",
-                params![console],
+                "DELETE FROM extension_rule_workspaces WHERE workspace_id = ?1",
+                params![workspace],
             )
             .unwrap();
     };
@@ -535,7 +535,7 @@ fn a_rule_goes_when_its_last_console_row_does() {
     assert_eq!(
         store.extension_rules("lint").unwrap(),
         [ExtensionRule {
-            console_ids: Some(vec!["c2".to_string()]),
+            workspace_ids: Some(vec!["c2".to_string()]),
             ..two
         }]
     );

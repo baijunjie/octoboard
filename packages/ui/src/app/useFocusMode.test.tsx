@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Focus } from "lucide-react";
 
 import { ActionMenu } from "../components/menus/ActionMenu";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
 import { menuOfTrigger, partSelector } from "../primitives";
 import type { Session } from "../protocol";
@@ -23,26 +23,26 @@ import { useFocusMode } from "./useFocusMode";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => restoreAllBindings());
 
-const console_ = consoleOf("c", "Main");
-const project = projectOf("p", console_.id, "Website");
-const hub = sessionOf("hub", console_.id, undefined, "Hub", "idle");
-const coordinator = sessionOf("coordinator", console_.id, project.id, "Coordinator", "idle", { bound_to: hub.id });
-const independent = sessionOf("independent", console_.id, project.id, "Independent", "idle");
-const direct = sessionOf("direct", console_.id, project.id, "Direct", "idle", { bound_to: hub.id });
-const nested = sessionOf("nested", console_.id, project.id, "Nested", "idle", { bound_to: coordinator.id });
+const workspace_ = workspaceOf("c", "Main");
+const project = projectOf("p", workspace_.id, "Website");
+const hub = sessionOf("hub", workspace_.id, undefined, "Hub", "idle");
+const coordinator = sessionOf("coordinator", workspace_.id, project.id, "Coordinator", "idle", { bound_to: hub.id });
+const independent = sessionOf("independent", workspace_.id, project.id, "Independent", "idle");
+const direct = sessionOf("direct", workspace_.id, project.id, "Direct", "idle", { bound_to: hub.id });
+const nested = sessionOf("nested", workspace_.id, project.id, "Nested", "idle", { bound_to: coordinator.id });
 
-const otherHub = sessionOf("other-hub", console_.id, undefined, "Other hub", "idle");
+const otherHub = sessionOf("other-hub", workspace_.id, undefined, "Other hub", "idle");
 
 function mount(selected: Session = nested, { desktopApp = false, suspended = false, inFocus }: { desktopApp?: boolean; suspended?: boolean; inFocus?: FocusTarget } = {}) {
-  const daemon = testDaemon({ state: { consoles: new Map([[console_.id, console_]]), projects: new Map([[project.id, project]]), sessions: new Map([hub, coordinator, independent, direct, nested, ...(inFocus ? [otherHub] : [])].map((session) => [session.id, session])) } });
+  const daemon = testDaemon({ state: { workspaces: new Map([[workspace_.id, workspace_]]), projects: new Map([[project.id, project]]), sessions: new Map([hub, coordinator, independent, direct, nested, ...(inFocus ? [otherHub] : [])].map((session) => [session.id, session])) } });
   const focused = vi.fn();
   const selectSession = vi.fn();
-  const selectConsole = vi.fn();
+  const selectWorkspace = vi.fn();
   const handlers = { onFocus: focused, onOpenDialog: vi.fn(), onSetLocked: vi.fn(), onSetPinned: vi.fn() } as unknown as SidebarHandlers;
   function View() {
     const [focus, setFocus] = useState<FocusTarget | undefined>(inFocus);
     const applyFocus = (next: FocusTarget | undefined) => { focused(next); setFocus(next); };
-    useFocusMode({ focus, setFocus: applyFocus, selectConsole, currentConsoleId: console_.id, selectedSession: selected, sidebarShown: true, selectSession, focusTerminal: vi.fn(), suspended });
+    useFocusMode({ focus, setFocus: applyFocus, selectWorkspace, currentWorkspaceId: workspace_.id, selectedSession: selected, sidebarShown: true, selectSession, focusTerminal: vi.fn(), suspended });
     return <FocusModeContext value={focus !== undefined}>
       <input aria-label="Terminal" />
       {[selected, ...(selected.id === independent.id ? [] : [independent])].map((session) => <SessionRow key={session.id} session={session} selected={session.id === selected.id} handlers={{ ...handlers, onFocus: applyFocus }} />)}
@@ -61,18 +61,18 @@ function mount(selected: Session = nested, { desktopApp = false, suspended = fal
     act(() => { target.dispatchEvent(event); });
     return event;
   };
-  return { host, daemon, focused, selectConsole, selectSession, open, press, terminal };
+  return { host, daemon, focused, selectWorkspace, selectSession, open, press, terminal };
 }
 
 const focusItem = (menu: Element) => [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.querySelector(partSelector.itemLabel)?.textContent === "Focus mode");
 
-it.each([[independent, { project }], [hub, { consoleSession: hub }], [direct, { consoleSession: hub }], [nested, { consoleSession: hub }]] as const)("enters the selected session's context from the terminal: $0.title", (selected, target) => {
-  const { focused, selectConsole, press, terminal } = mount(selected);
+it.each([[independent, { project }], [hub, { hubSession: hub }], [direct, { hubSession: hub }], [nested, { hubSession: hub }]] as const)("enters the selected session's context from the terminal: $0.title", (selected, target) => {
+  const { focused, selectWorkspace, press, terminal } = mount(selected);
   const leaked = vi.fn();
   terminal.addEventListener("keydown", leaked);
   expect(press().defaultPrevented).toBe(true);
   expect(focused).toHaveBeenCalledExactlyOnceWith(target);
-  expect(selectConsole).toHaveBeenCalledExactlyOnceWith(console_.id);
+  expect(selectWorkspace).toHaveBeenCalledExactlyOnceWith(workspace_.id);
   expect(leaked).not.toHaveBeenCalled();
   // Held down, the key repeats what its first press did: taken, and nothing more.
   expect(press(terminal, { repeat: true }).defaultPrevented).toBe(true);
@@ -122,7 +122,7 @@ it("reacts to owner-chain changes without a change to the selected session", () 
   const nextHub = { ...hub, id: "new-hub", title: "New hub" };
   act(() => daemon.store.setState((state) => ({ sessions: new Map(state.sessions).set(nextHub.id, nextHub).set(coordinator.id, { ...coordinator, bound_to: nextHub.id }) })));
   press();
-  expect(focused).toHaveBeenCalledExactlyOnceWith({ consoleSession: nextHub });
+  expect(focused).toHaveBeenCalledExactlyOnceWith({ hubSession: nextHub });
   press(undefined, {}, "exitFocusMode");
   act(() => daemon.store.setState((state) => ({ sessions: new Map(state.sessions).set(nextHub.id, { ...nextHub, status: "archived" }) })));
   press();
@@ -154,7 +154,7 @@ it("updates an open selected menu when an intermediate owner's binding changes",
   const next = { ...hub, id: "new-hub", title: "Other hub" };
   act(() => daemon.store.setState((state) => ({ sessions: new Map(state.sessions).set(next.id, next).set(coordinator.id, { ...coordinator, bound_to: next.id }) })));
   press(menu);
-  expect(focused).toHaveBeenCalledExactlyOnceWith({ consoleSession: next });
+  expect(focused).toHaveBeenCalledExactlyOnceWith({ hubSession: next });
 });
 
 it("leaves an unselected session unchanged when its menu is opened", async () => {
@@ -176,7 +176,7 @@ it("updates the open item's hint and activation when the global binding changes"
   press(menu, eventKey(old, BROWSER_HOST));
   expect(focused).not.toHaveBeenCalled();
   press(menu);
-  expect(focused).toHaveBeenCalledExactlyOnceWith({ consoleSession: hub });
+  expect(focused).toHaveBeenCalledExactlyOnceWith({ hubSession: hub });
 });
 
 it("suppresses the command in other menus, dialogs, composition and repeated presses", async () => {
@@ -195,7 +195,7 @@ it("suppresses the command in other menus, dialogs, composition and repeated pre
   expect(focused).not.toHaveBeenCalled();
 });
 
-// ⌃Tab moves along the switch strip of the console session in focus mode, in the desktop app, and stays out of the way
+// ⌃Tab moves along the switch strip of the hub session in focus mode, in the desktop app, and stays out of the way
 // while a page shows in place of the sessions (`suspended`): focus mode has no context there, and with a question open
 // over the page the switch would send focus behind its dialog.
 describe("⌃Tab along the switch strip", () => {
@@ -205,14 +205,14 @@ describe("⌃Tab along the switch strip", () => {
     return event;
   };
 
-  it("switches to the next console session while focus mode is on one", () => {
-    const { selectSession } = mount(hub, { desktopApp: true, inFocus: { consoleSession: hub } });
+  it("switches to the next hub session while focus mode is on one", () => {
+    const { selectSession } = mount(hub, { desktopApp: true, inFocus: { hubSession: hub } });
     expect(ctrlTab().defaultPrevented).toBe(true);
     expect(selectSession).toHaveBeenCalledOnce();
   });
 
   it("does nothing while a page shows in place of the sessions", () => {
-    const { selectSession } = mount(hub, { desktopApp: true, suspended: true, inFocus: { consoleSession: hub } });
+    const { selectSession } = mount(hub, { desktopApp: true, suspended: true, inFocus: { hubSession: hub } });
     expect(ctrlTab().defaultPrevented).toBe(false);
     expect(selectSession).not.toHaveBeenCalled();
   });

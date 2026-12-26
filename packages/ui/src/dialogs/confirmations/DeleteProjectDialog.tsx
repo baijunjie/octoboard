@@ -23,7 +23,7 @@ import { ProjectProcessesSection } from "./ProjectProcessesSection";
  * when it cannot. With the folder go the worktrees outside it that the daemon lists and, where the
  * repository outlives the folder, the branches of the project's sessions, listed once the option is
  * chosen; a locked worktree only when the user also says so, with the branch it has checked out.
- * Where the project's place (its host and path) has memory and no other project, of any console, is at it, the user may
+ * Where the project's place (its host and path) has memory and no other project, of any workspace, is at it, the user may
  * delete that memory too, unchecked by default, while the memory setting is on; otherwise it stays, to be found in
  * Settings, Memory.
  * The running sessions it stops are read live: a session that starts or stops while the dialog is open

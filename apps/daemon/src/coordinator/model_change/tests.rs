@@ -10,8 +10,8 @@ use crate::protocol::{
 use crate::session::term;
 use crate::test_support::code_of;
 use crate::test_support::{
-    console_session, console_with_project_and_accounts, fake_live_session, idle_stand_in,
-    project_session,
+    fake_live_session, hub_session, idle_stand_in, project_session,
+    workspace_with_project_and_accounts,
 };
 use anyhow::Result;
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use std::time::Duration;
 /// change's claim lasts, and a mark without that claim shows nothing.
 #[tokio::test]
 async fn a_session_shows_as_starting_while_a_model_change_restarts_it() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-model-change-shown");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-model-change-shown");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -52,7 +52,7 @@ async fn a_session_shows_as_starting_while_a_model_change_restarts_it() {
 /// own change is never refused for it.
 #[tokio::test]
 async fn an_owner_cannot_change_the_model_of_a_session_showing_its_background_agents() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-model-change-view");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-model-change-view");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -104,7 +104,7 @@ fn no_launch(_: term::LaunchRequest) -> Result<term::Launch> {
 /// session only has the values recorded, and values it already has change nothing.
 #[tokio::test]
 async fn a_model_change_is_checked_and_an_interrupted_session_only_records_it() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-change-checks");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-change-checks");
     for (id, status) in [
         ("archived", SessionStatus::Archived),
         ("starting", SessionStatus::Starting),
@@ -177,7 +177,7 @@ async fn a_model_change_is_checked_and_an_interrupted_session_only_records_it() 
 /// The control request is answered with what the change did.
 #[tokio::test]
 async fn a_set_session_model_request_is_answered_with_its_outcome() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-model-change-reply");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-model-change-reply");
     crate::test_support::offer_models(&state, AgentId::CLAUDE, &[("opus", &["high"])]);
     state
         .store
@@ -216,7 +216,7 @@ async fn a_set_session_model_request_is_answered_with_its_outcome() {
 
 #[tokio::test]
 async fn an_unchanged_model_no_longer_in_the_catalogue_is_not_revalidated() {
-    let (state, dir) = console_with_project_and_accounts("model-unlisted-noop");
+    let (state, dir) = workspace_with_project_and_accounts("model-unlisted-noop");
     crate::test_support::offer_models(&state, AgentId::CLAUDE, &[("sonnet", &["low"])]);
     state
         .store
@@ -268,7 +268,7 @@ async fn an_unchanged_model_no_longer_in_the_catalogue_is_not_revalidated() {
 
 #[tokio::test]
 async fn an_interrupted_session_archived_during_model_validation_is_not_changed() {
-    let (state, dir) = console_with_project_and_accounts("model-late-archive");
+    let (state, dir) = workspace_with_project_and_accounts("model-late-archive");
     crate::test_support::offer_models(&state, AgentId::CLAUDE, &[("sonnet", &["low"])]);
     state
         .store
@@ -304,7 +304,7 @@ async fn an_interrupted_session_archived_during_model_validation_is_not_changed(
 /// showed is to be read afresh.
 #[tokio::test]
 async fn a_model_change_whose_relaunch_does_not_come_up_keeps_the_model_it_had() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-change-down");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-change-down");
     let mut project = state.store.get_project("project-1").unwrap().unwrap();
     project.path = dir.to_string_lossy().into_owned();
     state.store.update_project(&project).unwrap();
@@ -365,7 +365,7 @@ async fn a_model_change_whose_relaunch_does_not_come_up_keeps_the_model_it_had()
 /// the relaunch is handed the fallback environment with the snapshot's failure, to tell the user.
 #[tokio::test]
 async fn a_model_change_whose_snapshot_fails_relaunches_on_a_fallback_environment() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-change-fallback");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-change-fallback");
     let mut project = state.store.get_project("project-1").unwrap().unwrap();
     project.path = dir.to_string_lossy().into_owned();
     state.store.update_project(&project).unwrap();
@@ -425,7 +425,7 @@ async fn a_model_change_whose_snapshot_fails_relaunches_on_a_fallback_environmen
 #[tokio::test(flavor = "multi_thread")]
 async fn a_model_change_carries_what_the_process_started_over_to_the_relaunch() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-carry-over");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-carry-over");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -477,7 +477,7 @@ async fn a_model_change_carries_what_the_process_started_over_to_the_relaunch() 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_model_change_writes_what_was_queued_into_the_relaunched_process() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-queue-carried");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-queue-carried");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -519,7 +519,7 @@ async fn a_model_change_writes_what_was_queued_into_the_relaunched_process() {
 /// goes, with nothing announced to the user.
 #[tokio::test]
 async fn a_model_change_that_relaunches_nothing_drops_the_queue_quietly() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-queue-dropped");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-queue-dropped");
     let mut project = state.store.get_project("project-1").unwrap().unwrap();
     project.path = dir.to_string_lossy().into_owned();
     state.store.update_project(&project).unwrap();
@@ -581,7 +581,7 @@ async fn a_model_change_tells_the_session_which_trees_it_ended() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     for continued in [true, false] {
         let (state, dir) =
-            console_with_project_and_accounts(&format!("coordinator-model-ended-{continued}"));
+            workspace_with_project_and_accounts(&format!("coordinator-model-ended-{continued}"));
         let record = dir
             .join("default-claude")
             .join("projects/slug/a0000000-0000-4000-8000-000000000001.jsonl");
@@ -681,7 +681,7 @@ async fn a_model_change_tells_the_session_which_trees_it_ended() {
 /// processes.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_model_change_that_fails_keeps_what_the_process_started_under_its_project() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-carry-failed");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-carry-failed");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -717,14 +717,14 @@ async fn a_model_change_that_fails_keeps_what_the_process_started_under_its_proj
     assert!(listed[0].kept && listed[0].session_id.is_none());
 }
 
-/// A console session keeps nothing: what its process had started is stopped when its model
+/// A hub session keeps nothing: what its process had started is stopped when its model
 /// change fails.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_console_session_whose_model_change_fails_stops_what_its_process_started() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-console-failed");
+async fn a_hub_session_whose_model_change_fails_stops_what_its_process_started() {
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-workspace-failed");
     state
         .store
-        .insert_session(&console_session("hub", SessionStatus::Idle))
+        .insert_session(&hub_session("hub", SessionStatus::Idle))
         .unwrap();
     let (_first, child) = crate::test_support::running_leaving_one(&state, &dir, "hub");
     let _guard = crate::test_support::KillOnDrop(vec![child]);
@@ -753,7 +753,7 @@ async fn a_console_session_whose_model_change_fails_stops_what_its_process_start
 
 #[tokio::test(start_paused = true)]
 async fn compatibility_only_session_edits_write_once_per_change() {
-    let (state, dir) = console_with_project_and_accounts("compatibility-session-edit");
+    let (state, dir) = workspace_with_project_and_accounts("compatibility-session-edit");
     state
         .store
         .insert_session(&project_session(
@@ -813,7 +813,7 @@ async fn compatibility_only_session_edits_write_once_per_change() {
 
 #[tokio::test]
 async fn compatibility_invalid_session_changes_are_refused_without_partial_writes() {
-    let (state, dir) = console_with_project_and_accounts("compatibility-invalid-session-edit");
+    let (state, dir) = workspace_with_project_and_accounts("compatibility-invalid-session-edit");
     state
         .store
         .insert_session(&project_session(
@@ -849,7 +849,7 @@ async fn compatibility_invalid_session_changes_are_refused_without_partial_write
 #[tokio::test]
 async fn compatibility_only_change_relaunches_running_session_and_failure_restores_switches() {
     use std::sync::atomic::{AtomicBool, Ordering};
-    let (state, dir) = console_with_project_and_accounts("compatibility-relaunch-failure");
+    let (state, dir) = workspace_with_project_and_accounts("compatibility-relaunch-failure");
     let mut project = state.store.require_project("project-1").unwrap();
     project.path = dir.to_string_lossy().into_owned();
     state.store.update_project(&project).unwrap();
@@ -953,7 +953,7 @@ fn last_shown(
 /// Claude Code 2.1.322 sends for that sequence.
 #[tokio::test]
 async fn a_subagent_revived_after_a_model_change_shows_as_background_work() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-revived-subagent");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-revived-subagent");
     let record = dir
         .join("default-claude")
         .join("projects/slug/a0000000-0000-4000-8000-000000000001.jsonl");
@@ -1175,7 +1175,7 @@ async fn a_subagent_revived_after_a_model_change_shows_as_background_work() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reapply_restarts_a_session_with_a_process_though_it_holds_the_values() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-reapply");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-reapply");
     crate::test_support::offer_models(
         &state,
         AgentId::CLAUDE,
@@ -1230,7 +1230,7 @@ async fn a_reapply_restarts_a_session_with_a_process_though_it_holds_the_values(
 /// again and forgets what its records showed, and the refusals of a change stand for it.
 #[tokio::test]
 async fn a_reapply_is_what_makes_held_values_a_change() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-reapply-others");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-reapply-others");
     crate::test_support::offer_models(
         &state,
         AgentId::CLAUDE,
@@ -1312,7 +1312,7 @@ async fn a_reapply_is_what_makes_held_values_a_change() {
 #[tokio::test]
 async fn a_clean_up_run_refuses_a_model_change_that_would_relaunch_and_takes_one_that_only_records()
 {
-    let (state, dir) = console_with_project_and_accounts("coordinator-model-change-clean-up-run");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-model-change-clean-up-run");
     let mut project = state.store.get_project("project-1").unwrap().unwrap();
     project.path = dir.to_string_lossy().into_owned();
     state.store.update_project(&project).unwrap();

@@ -209,7 +209,7 @@
       case .getExtensionRules(let get):
         let rules: [Fields] =
           get.extension == "x-swift"
-          ? [["console_ids": ["c-octo", "c-home"], "session_kinds": "project", "agents": ["claude"]] as Fields]
+          ? [["workspace_ids": ["c-octo", "c-home"], "session_kinds": "project", "agents": ["claude"]] as Fields]
           : [["session_kinds": "both"] as Fields]
         connection.deliver(
           F.frame([

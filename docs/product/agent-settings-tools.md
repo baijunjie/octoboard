@@ -1,39 +1,39 @@
 # Settings tools for agents
 
 Octoboard's MCP server (see `docs/product/hub-orchestration.md`) lets a session read the settings the user configures
-in the UI, and lets a console session change most of them. A change made through these tools is checked and refused
+in the UI, and lets a hub session change most of them. A change made through these tools is checked and refused
 exactly as the same change made in the UI is, and reaches every open window the same way. Which role is offered which
 tool is in the tool tables of `docs/product/hub-orchestration.md`, and the reads every role has are in
 `docs/product/what-every-session-reads.md`; this document says what the settings tools do.
 
 ## Who reads and changes what
 
-- **A console session** reads and changes its own console, that console's projects and the application-wide settings.
-  It changes nothing of another console.
+- **A hub session** reads and changes its own workspace, that workspace's projects and the application-wide settings.
+  It changes nothing of another workspace.
 - **A project session**, bound or not, reads its own project's settings with `get_project`, which takes no `project`
   and answers for no other project; its only argument is an optional `refresh`, which checks the project's git status
   first (see "Reading the status from a session" in `docs/product/project-git-status.md`). It changes no setting, not
-  even its own project's description or tags. This is by design: a project's settings are changed only by a console
+  even its own project's description or tags. This is by design: a project's settings are changed only by a hub
   session (or by the user).
-- **Every session**, of either kind, reads the settings of every project of its own console with `list_projects`; of
-  another console's projects it reads only each one's id, name, description and tags (see "Listing a console's
+- **Every session**, of either kind, reads the settings of every project of its own workspace with `list_projects`; of
+  another workspace's projects it reads only each one's id, name, description and tags (see "Listing a workspace's
   projects" in `docs/product/what-every-session-reads.md`).
-- **Octoboard's memory** is not a setting: while it is on, a console session reads and writes its console's memory, and
+- **Octoboard's memory** is not a setting: while it is on, a hub session reads and writes its workspace's memory, and
   a project session its project's place's, with the memory tools, not the settings tools (see "The memory tools" in
   `docs/product/memory.md`).
 
 **One rule decides which settings the tools expose: the settings of Settings' Agent behavior and Agent accounts
 sections, and the permission settings (approval modes, trusted folders and a project's trust permission), are the user's
-alone, as are removing a project, creating or deleting a console and a console's console session instructions; an agent
+alone, as are removing a project, creating or deleting a workspace and a workspace's hub session instructions; an agent
 may help the user configure everything else.**
-Every setting of a console, its projects and the application that the sections below list as changeable is exposed under
+Every setting of a workspace, its projects and the application that the sections below list as changeable is exposed under
 that rule. What is the user's alone is never changed through these tools, by any session:
 
 - giving or taking away a project's trust permission;
 - removing a project;
-- creating or deleting a console;
-- reading, setting or clearing a console's console session instructions (see "Console session instructions" in
-  `docs/product/consoles.md`);
+- creating or deleting a workspace;
+- reading, setting or clearing a workspace's hub session instructions (see "Hub session instructions" in
+  `docs/product/workspaces.md`);
 - adding, editing or removing an account, or turning one off or back on;
 - adding or removing a trusted folder;
 - turning Allow remote access or Allow browser access of the desktop application's daemon on or off, changing its
@@ -51,7 +51,7 @@ that rule. What is the user's alone is never changed through these tools, by any
   last, and the provider settings their provider lets sessions read — the compatibility switches and Claude Code's
   Simple shell commands, not the approval mode or the models another agent's agents run on — read-only: a session weighs
   the compatibility switches when it chooses an agent or an account. The compatibility switches alone are open to agents
-  at the levels that also hold a model and effort — a console's two launch sets, a project's, a session's — where a
+  at the levels that also hold a model and effort — a workspace's two launch sets, a project's, a session's — where a
   level's own value wins over the agent-level one (see `docs/product/compatibility-switches-in-launch-settings.md`): the
   tools that take a model and effort take the switches beside them (see "Accounts and launch settings in arguments and
   results" below). The agent-level value stays the user's;
@@ -80,8 +80,8 @@ a window keeps for itself rather than the daemon, such as the theme, Markdown st
 window's own language, keyboard shortcuts, keeping running in the background, showing the menu bar icon and the desktop
 application's own update channel and automatic update check, nor what the system keeps, such as Launch at login.
 
-`settings_guide`, which the console session's instructions point it to before it adds a project or changes a setting,
-tells it that projects, its console and the application settings belong to the user: it changes one only when asked
+`settings_guide`, which the hub session's instructions point it to before it adds a project or changes a setting,
+tells it that projects, its workspace and the application settings belong to the user: it changes one only when asked
 to, says what it changed, and treats accounts and trusted folders as read-only. The guide lists the settings tools, each
 with when to use it (see "The guides of the tool families" in `docs/product/hub-orchestration.md`).
 
@@ -92,9 +92,9 @@ Two shapes are shared by every tool that reads or sets an account or a model and
 **`accounts`** is an object keyed by agent (`claude`, `codex`, `grok`). In an argument, an agent left out is left as it
 is. Each value is:
 
-- for a project: `inherit` (the console's reference for that agent), `default` (the agent's default account), or an
+- for a project: `inherit` (the workspace's reference for that agent), `default` (the agent's default account), or an
   account of that agent by id or by name;
-- for a console: `default` or `null` (the agent's default account), or an account of that agent by id or by name.
+- for a workspace: `default` or `null` (the agent's default account), or an account of that agent by id or by name.
 
 A name is looked up among that agent's own accounts, compared as account names are (trimmed and ignoring letter case,
 see "Adding, editing and removing an account" in `docs/product/agent-accounts.md`). An account of another agent is
@@ -123,42 +123,42 @@ the one finally selected, for a session not yet opened. A session's records repo
 holds its own value for, where it holds any (see "Session records" in `docs/product/what-every-session-reads.md`).
 
 **The default agent and account settings are not a guarantee of what a session's own sessions run on.** The tools
-describe a project's `default_agent` and `accounts`, a console's `default_agent`, `project_session_agent` and
-`accounts`, and what `get_console` and `get_project` return — `get_project`'s `effective` included — as applying to
-sessions opened without a choice. A project session's `open_session`, and its `request_session` in its own console,
-instead use the caller's agent; a console session starting a project session uses the project's default, and its request
-for a console session in its own console uses its own agent. The account, which can be another of the agent's when the
+describe a project's `default_agent` and `accounts`, a workspace's `default_agent`, `project_session_agent` and
+`accounts`, and what `get_workspace` and `get_project` return — `get_project`'s `effective` included — as applying to
+sessions opened without a choice. A project session's `open_session`, and its `request_session` in its own workspace,
+instead use the caller's agent; a hub session starting a project session uses the project's default, and its request
+for a hub session in its own workspace uses its own agent. The account, which can be another of the agent's when the
 default one cannot be used, and the agent follow "The agent and account of a session a session starts" in
 `docs/product/hub-orchestration.md`, which also says when the tools tell a session to name an agent or an account
 itself.
 
 ## A project's settings
 
-`list_projects` for the caller's own console, `get_project`, `add_project` and `update_project` give a project as the
+`list_projects` for the caller's own workspace, `get_project`, `add_project` and `update_project` give a project as the
 same set of fields:
 
 | Field | Contents |
 |---|---|
 | `project` | The project's id. |
 | `name` | Its name. |
-| `description` | What the project is for, as the user or the console session gave it (see "The project's description" in `docs/product/projects.md`), or `null` when it has none. |
+| `description` | What the project is for, as the user or the hub session gave it (see "The project's description" in `docs/product/projects.md`), or `null` when it has none. |
 | `host` | The host it is bound to. |
 | `path` | Its directory. |
 | `source` | How it was associated: `local`, `parent` or `git`. |
 | `remote_url` | The recorded remote URL (see "The project's remote URL" in `docs/product/projects.md`), or `null`, always without any credential it carries. |
-| `default_agent` | Its own default agent, or `null` when it follows the console's `project_session_agent`, else its `default_agent`. |
+| `default_agent` | Its own default agent, or `null` when it follows the workspace's `project_session_agent`, else its `default_agent`. |
 | `pinned` | Whether it is pinned. |
 | `tags` | Its tags. |
 | `trust_consent` | Whether the user has given the trust permission for it (see "The trust permission" in `docs/product/folder-trust.md`). Read-only. |
 | `accounts` | Its account setting for every agent, as above. |
-| `launch` | Its model, reasoning effort and held compatibility switches for every agent, as above; for a value it leaves unset, its sessions take its console's `project_session_launch` (see "The console's own settings: `get_console` and `update_console`" below). |
-| `effective` | What `default_agent`, `accounts` and `launch` resolve to under the project's console, worked out as a launch works them out, as `{"default_agent": …, "accounts": …, "launch": …}`: the agent a session opened in the project without a choice runs on (the project's own, else the console's `project_session_agent`, else its `default_agent`); for every agent the account such a session of it gets, by id, or `default` for the agent's default account (the project's own, else the console's); and for every agent the model and reasoning effort it gets (each the project's own, else the console's `project_session_launch`; `null` is the agent's own default) and under `compatibility` the value of every compatibility switch of that agent, `true` or `false` (the project's own, else the console's `project_session_launch`, else the agent-level value). A session's own choices come before these at a launch, and so do the agent and account automatic selection picks and the starting session's own agent and account (see "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`). |
+| `launch` | Its model, reasoning effort and held compatibility switches for every agent, as above; for a value it leaves unset, its sessions take its workspace's `project_session_launch` (see "The workspace's own settings: `get_workspace` and `update_workspace`" below). |
+| `effective` | What `default_agent`, `accounts` and `launch` resolve to under the project's workspace, worked out as a launch works them out, as `{"default_agent": …, "accounts": …, "launch": …}`: the agent a session opened in the project without a choice runs on (the project's own, else the workspace's `project_session_agent`, else its `default_agent`); for every agent the account such a session of it gets, by id, or `default` for the agent's default account (the project's own, else the workspace's); and for every agent the model and reasoning effort it gets (each the project's own, else the workspace's `project_session_launch`; `null` is the agent's own default) and under `compatibility` the value of every compatibility switch of that agent, `true` or `false` (the project's own, else the workspace's `project_session_launch`, else the agent-level value). A session's own choices come before these at a launch, and so do the agent and account automatic selection picks and the starting session's own agent and account (see "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`). |
 | `git_workflow` | Its git workflow settings (see `docs/product/git-workflow-settings.md`) as `{"override": …, "effective": …}`: under `override` the project's own value for each of `development`, `squash_before_delivery`, `rebase_before_delivery`, `delivery` and `revert_gate`, `null` for one it leaves to the application-wide value; under `effective` the five resolved values for it now (`squash_before_delivery`, `rebase_before_delivery` and `delivery` apply only while `development` is not `in_place`; `revert_gate` applies whatever `development` is). |
 
 Each also carries `git_status`, the project's git state as the daemon last read it, read-only (see "Reading the status
 from a session" in `docs/product/project-git-status.md`).
 
-`list_projects` adds the sessions running in each project (see "Listing a console's projects" in
+`list_projects` adds the sessions running in each project (see "Listing a workspace's projects" in
 `docs/product/what-every-session-reads.md`).
 
 **A credential is never shown.** For an `http`, `https` or `git` URL everything before the host's `@` is removed, so
@@ -167,7 +167,7 @@ the user in `ssh://git@example.com/r.git` names the remote and stays. A URL of a
 
 ## Adding a project with its settings
 
-The console session's `add_project` associates projects from the same three sources as the user's form (see "Associating
+The hub session's `add_project` associates projects from the same three sources as the user's form (see "Associating
 a project" in `docs/product/projects.md`), and besides the location takes the settings the form does: `name`,
 `description`, `default_agent`, `tags`, `accounts`, `launch`, `pinned` and `git_workflow` (the project's own git
 workflow settings, as `update_project` takes them, except that an item left out or `null` follows the application-wide
@@ -189,7 +189,7 @@ Either refusal is a tool error naming the URL without its credential, and nothin
 
 ## Changing a project: `update_project`
 
-Takes `project` — an id, or a name that names exactly one project of the console — and any of:
+Takes `project` — an id, or a name that names exactly one project of the workspace — and any of:
 
 | Argument | Effect |
 |---|---|
@@ -199,7 +199,7 @@ Takes `project` — an id, or a name that names exactly one project of the conso
 | `add_tags` | Adds tags to those the project has. |
 | `remove_tags` | Removes tags, matched ignoring letter case. |
 | `pinned` | Pins or unpins it. |
-| `default_agent` | An agent, or `null` to follow the console's again (its `project_session_agent`, else its `default_agent`). |
+| `default_agent` | An agent, or `null` to follow the workspace's again (its `project_session_agent`, else its `default_agent`). |
 | `accounts`, `launch` | As above. |
 | `git_workflow` | An object of any of `development` (`in_place`, `branch` or `worktree`), `squash_before_delivery` (`true` or `false`), `rebase_before_delivery` (`true` or `false`), `delivery` (`ask`, `merge`, `merge_and_push` or `pull_request`) and `revert_gate` (`true` or `false`); each item given becomes the project's own value, `null` for an item puts it back to following the application-wide value, and an item left out stays as it is. |
 
@@ -209,20 +209,20 @@ Anything left out is left as it is, and the call answers with the project's sett
 Changed text follows the limits and unchanged-text compatibility rules in "Editing a project" in
 `docs/product/projects.md`.
 
-## The console's own settings: `get_console` and `update_console`
+## The workspace's own settings: `get_workspace` and `update_workspace`
 
-`get_console` answers with the calling console session's own console: `console` (its id), `name`, `default_agent` — the
-default agent for console sessions — `project_session_agent` — the default agent for project sessions, `null` while it
-follows `default_agent` (see `docs/product/consoles.md`) — `accounts`, `launch` — the model, reasoning effort and held
-compatibility switches of the console's console sessions — `project_session_launch` — in the same shape, what a project
+`get_workspace` answers with the calling hub session's own workspace: `workspace` (its id), `name`, `default_agent` — the
+default agent for hub sessions — `project_session_agent` — the default agent for project sessions, `null` while it
+follows `default_agent` (see `docs/product/workspaces.md`) — `accounts`, `launch` — the model, reasoning effort and held
+compatibility switches of the workspace's hub sessions — `project_session_launch` — in the same shape, what a project
 session takes for each value neither it nor its project sets — `has_icon`, whether it has an avatar, and `workdir`, its
-working directory. Neither the avatar itself nor the console's console session instructions are ever returned.
+working directory. Neither the avatar itself nor the workspace's hub session instructions are ever returned.
 
-`update_console` takes any of `name` (a blank one is refused), `default_agent` (an agent; it cannot be cleared),
+`update_workspace` takes any of `name` (a blank one is refused), `default_agent` (an agent; it cannot be cleared),
 `project_session_agent` (an agent, or `null` to follow `default_agent` again), `accounts`, `launch`,
-`project_session_launch` and `icon` — the console's avatar, as an image `data:` URL under the rules in "Avatar" in
-`docs/product/consoles.md`, or `null` or a blank string to remove it — leaves the rest as it is, and answers as
-`get_console` does.
+`project_session_launch` and `icon` — the workspace's avatar, as an image `data:` URL under the rules in "Avatar" in
+`docs/product/workspaces.md`, or `null` or a blank string to remove it — leaves the rest as it is, and answers as
+`get_workspace` does.
 
 ## Application settings: `get_settings` and `update_settings`
 
@@ -284,8 +284,8 @@ Settings do; neither ever downloads or restarts anything.
 As for the same change in the UI: sessions already running keep what they were started with. A changed account reaches
 sessions opened afterwards, and a changed model, effort or compatibility switch reaches a session's next launch where the
 session inherits that value (see `docs/product/model-and-reasoning-effort.md` and
-`docs/product/compatibility-switches-in-launch-settings.md`). That holds for the calling console session too: its own
-console's model and effort reach it when it is next launched, and its console's account only console sessions opened
+`docs/product/compatibility-switches-in-launch-settings.md`). That holds for the calling hub session too: its own
+workspace's model and effort reach it when it is next launched, and its workspace's account only hub sessions opened
 afterwards. A changed `project_session_launch` reaches a project session at its next launch, unless its project or the
 session sets that value itself. A changed `development`, `squash_before_delivery`, `rebase_before_delivery` or `delivery`,
 application-wide or a project's own, is sure to reach only project sessions begun after it (see "When a change reaches a

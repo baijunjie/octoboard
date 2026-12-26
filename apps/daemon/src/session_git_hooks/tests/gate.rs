@@ -266,12 +266,12 @@ fn the_daemon_says_to_skip_for_a_session_that_is_no_projects_or_a_repository_tha
         None
     );
 
-    let mut console = session_record("console-session", "project");
-    console.project_id = None;
-    console.kind = SessionKind::Console;
-    fixture.state.store.insert_session(&console).unwrap();
+    let mut workspace = session_record("hub-session", "project");
+    workspace.project_id = None;
+    workspace.kind = SessionKind::Hub;
+    fixture.state.store.insert_session(&workspace).unwrap();
     assert_eq!(
-        inputs(&fixture.state, "console-session", &request(&fixture.repo)),
+        inputs(&fixture.state, "hub-session", &request(&fixture.repo)),
         None
     );
 

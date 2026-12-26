@@ -5,9 +5,9 @@ confirmation of its own, and waits for a person. Octoboard never makes a project
 For a project session it presses the agent's own confirmation on the agent's own screen, with the keystrokes
 a person would type, and only once the user has given Octoboard permission. Some answers persist in the agent’s own configuration, while others trust only the session, as described below. For a Grok Build
 project session Octoboard carries the entry Grok wrote over, unchanged (see "Carrying Grok Build's trust
-record" below). A console session runs in a directory of Octoboard's own, so its trust is Octoboard's to
+record" below). A hub session runs in a directory of Octoboard's own, so its trust is Octoboard's to
 give and the user is not asked: Grok Build is trusted there for the launch alone, and a confirmation that comes up
-in a console session, whichever agent shows it, is pressed at once (see "Console sessions' trust confirmations"
+in a hub session, whichever agent shows it, is pressed at once (see "Hub sessions' trust confirmations"
 below).
 
 ## The agents' trust confirmations
@@ -32,7 +32,7 @@ project's instructions, hooks or MCP servers.
 
 | Session | What happens |
 |---|---|
-| Console session | Pressed at once, without a dialog and without recording any permission of Octoboard's (see "Console sessions' trust confirmations" below). |
+| Hub session | Pressed at once, without a dialog and without recording any permission of Octoboard's (see "Hub sessions' trust confirmations" below). |
 | Project session whose project has the trust permission, of its own or through a trusted folder | Pressed at once, without a dialog. |
 | Any other project session | The user is asked in a dialog; nothing is sent until they agree. |
 
@@ -46,47 +46,47 @@ until a session can take them" in `docs/product/message-delivery.md`), sees that
 the confirmation, however it was answered. The session then shows the agent's last reported status, or its launch status
 if no report has arrived. An interrupted or archived session keeps that status instead of a trust hand.
 
-A confirmation pressed automatically for a console session or under an existing trust permission raises no hand unless
+A confirmation pressed automatically for a hub session or under an existing trust permission raises no hand unless
 that press fails and the confirmation still needs the user.
 
-## Console sessions' trust confirmations
+## Hub sessions' trust confirmations
 
-A console session runs in the console's own working directory, `~/.octoboard/consoles/<console id>/` (see
+A hub session runs in the workspace's own working directory, `~/.octoboard/consoles/<workspace id>/` (see
 `docs/product/files-octoboard-owns.md`), which holds nothing but the instruction file Octoboard writes there. Trusting
-it is therefore Octoboard's to do: a console session's trust confirmation is never put to the user in the trust dialog,
+it is therefore Octoboard's to do: a hub session's trust confirmation is never put to the user in the trust dialog,
 and no permission of Octoboard's is recorded for it. How the directory comes to be trusted depends on the agent:
 
-| Agent | In a console session |
+| Agent | In a hub session |
 |---|---|
-| Claude Code | Its confirmation comes up the first time Claude Code runs in each console's directory — Claude Code has no documented way to trust a directory for one launch — and Octoboard presses it at once. Claude Code then records the trust in its own trust list, as an entry naming that console's directory, and does not ask again for that console. |
-| Codex | Normally nothing comes up and nothing is recorded: Codex never asks outside a git repository. Only where the console's directory lies inside a git repository — a home directory kept in git, say — does Codex ask, and no per-launch setting answers it then; Octoboard presses it at once, and Codex records the trust for the **root of that repository**, which covers more than the console's directory. |
-| Grok Build | Nothing comes up and nothing is recorded in the user's trust list. Each launch writes an entry for the console's directory into the session's own copy of the trust store in the per-session Grok home (see "The per-session Grok home" in `docs/product/per-agent-launch-specifics.md`), which Grok takes without asking; the entry goes with that home. Nothing is carried to the user's own `trusted_folders.toml` for a console session, an answer given in the terminal included. Where the session's copy of the store cannot be read as a trust store, or the entry cannot be written, none is written, and Grok's confirmation comes up: Octoboard presses it at once, as it does any console session's, and whatever Grok records for that answer stays in the session's own Grok home. |
-| Antigravity CLI | The launch trusts the console in its private settings. |
+| Claude Code | Its confirmation comes up the first time Claude Code runs in each workspace's directory — Claude Code has no documented way to trust a directory for one launch — and Octoboard presses it at once. Claude Code then records the trust in its own trust list, as an entry naming that workspace's directory, and does not ask again for that workspace. |
+| Codex | Normally nothing comes up and nothing is recorded: Codex never asks outside a git repository. Only where the workspace's directory lies inside a git repository — a home directory kept in git, say — does Codex ask, and no per-launch setting answers it then; Octoboard presses it at once, and Codex records the trust for the **root of that repository**, which covers more than the workspace's directory. |
+| Grok Build | Nothing comes up and nothing is recorded in the user's trust list. Each launch writes an entry for the workspace's directory into the session's own copy of the trust store in the per-session Grok home (see "The per-session Grok home" in `docs/product/per-agent-launch-specifics.md`), which Grok takes without asking; the entry goes with that home. Nothing is carried to the user's own `trusted_folders.toml` for a hub session, an answer given in the terminal included. Where the session's copy of the store cannot be read as a trust store, or the entry cannot be written, none is written, and Grok's confirmation comes up: Octoboard presses it at once, as it does any hub session's, and whatever Grok records for that answer stays in the session's own Grok home. |
+| Antigravity CLI | The launch trusts the workspace in its private settings. |
 | GitHub Copilot CLI | Octoboard answers with the one-session choice, which leaves the user's trust list alone. |
 | OpenCode | It shows no folder-trust confirmation. |
 | Qwen Code | The launch supplies a temporary trust file. The account's trust file stays as it was. |
-| Pi | The launch uses `--approve` to trust the console for this run. |
+| Pi | The launch uses `--approve` to trust the workspace for this run. |
 
-A press for a console session is made with the same keys and checks, and reported the same way when it fails, as any
+A press for a hub session is made with the same keys and checks, and reported the same way when it fails, as any
 other confirmation Octoboard presses (see "How a confirmation is pressed" below): a failed press leaves a notice on the
 session and the confirmation for the user to answer in the conversation view, the session reading as *waiting for the user*. A
-go-ahead for a console session's confirmation (`confirm_trust` in the daemon's client protocol) is refused with the
-error code `console_session_trust_not_asked`, whose message says that the application presses a console session's
+go-ahead for a hub session's confirmation (`confirm_trust` in the daemon's client protocol) is refused with the
+error code `hub_session_trust_not_asked`, whose message says that the application presses a hub session's
 trust confirmation without asking.
 
-**Entries for consoles in the agents' trust lists.** The entry Claude Code records for a console's directory, and the
-one Codex records for the root of a repository holding it, stay in the user's trust list after the console is deleted
+**Entries for workspaces in the agents' trust lists.** The entry Claude Code records for a workspace's directory, and the
+one Codex records for the root of a repository holding it, stay in the user's trust list after the workspace is deleted
 and after Octoboard is uninstalled; Octoboard does not remove them, since removing one would be another edit of the
-user's file. Claude Code's names only that console's directory and has no effect anywhere else; Codex's covers its
-repository, as any Codex trust entry does. Grok Build records none for a console, but earlier versions of Octoboard
-carried a console's entry into Grok's `trusted_folders.toml`, where it can still be. The user can remove one where the
+user's file. Claude Code's names only that workspace's directory and has no effect anywhere else; Codex's covers its
+repository, as any Codex trust entry does. Grok Build records none for a workspace, but earlier versions of Octoboard
+carried a workspace's entry into Grok's `trusted_folders.toml`, where it can still be. The user can remove one where the
 agent keeps it:
 
-- **Claude Code**: the `hasTrustDialogAccepted` of the console directory's entry under `projects` (`projects["<path>"]`)
+- **Claude Code**: the `hasTrustDialogAccepted` of the workspace directory's entry under `projects` (`projects["<path>"]`)
   in its global config file — `~/.claude.json`, or `.claude.json` in the account's config directory;
-- **Grok Build**: the console directory's table, `[folders."<path>"]`, in `trusted_folders.toml` in the Grok home —
+- **Grok Build**: the workspace directory's table, `[folders."<path>"]`, in `trusted_folders.toml` in the Grok home —
   `~/.grok`, or the account's directory;
-- **Codex** records none for a console directory outside a git repository; for one inside a repository, the
+- **Codex** records none for a workspace directory outside a git repository; for one inside a repository, the
   `[projects."<repository root>"]` table in `config.toml` in the Codex home.
 
 ## The trust permission
@@ -99,8 +99,8 @@ Octoboard's own record, not any agent's trust record, and it comes in two forms;
   unticked, and cannot be withdrawn from the application; editing the project leaves it as it is, and removing the
   project removes it with the association. A project starts without it.
 - **A trusted folder** covers every project whose directory, as it really is on disk, is that folder or lies anywhere
-  below it, in any console,
-  including projects associated after the folder was trusted — by the user or by a console session. It is set only by
+  below it, in any workspace,
+  including projects associated after the folder was trusted — by the user or by a hub session. It is set only by
   "Trust and continue" with that checkbox ticked, is stored on its own rather than with any project, and can be
   removed in Settings. Its rules are in "Trusted folders" below.
 
@@ -247,9 +247,9 @@ has reached the user's own trust store (see "Carrying Grok Build's trust record"
 carry the entry — a policy that runs none of Octoboard's hooks — the press counts once the session's screen is seen no
 longer to show the confirmation, and the permission a go-ahead from the trust dialog asked for is recorded then; nothing
 has been carried to the user's trust store at that point, and a hook report that comes later still carries the entry.
-For a Grok Build console session, which carries nothing, the press counts once Grok's first hook report has come or
+For a Grok Build hub session, which carries nothing, the press counts once Grok's first hook report has come or
 the session's screen is seen no longer to show the confirmation, whichever is first, within about 12 seconds of the
-key. Only a console session's confirmation is pressed with nothing to carry: a Grok Build project session that has
+key. Only a hub session's confirmation is pressed with nothing to carry: a Grok Build project session that has
 lost where its entry is carried to — one adopted after a daemon restart whose launch record could not be read, say —
 is not pressed, and the attempt fails with the notice above, leaving the confirmation for the user in the conversation view.
 
@@ -286,12 +286,12 @@ leaving every other entry as it is. It holds the store's lock file, `trusted_fol
 reads and writes; Grok takes the same lock before it saves the store, so the two never write at once. Octoboard writes
 only an entry Grok itself wrote, never one of its own. An answer that writes no entry — a decline — changes nothing and
 is not reported. A person's answer in the conversation view is carried the same way, so Grok keeps it as Claude Code and Codex
-keep an answer given in their own terminal, but it records no permission of Octoboard's. A console session carries
-nothing (see "Console sessions' trust confirmations" above): answering it writes nothing to the user's
+keep an answer given in their own terminal, but it records no permission of Octoboard's. A hub session carries
+nothing (see "Hub sessions' trust confirmations" above): answering it writes nothing to the user's
 `trusted_folders.toml`. A session adopted by a daemon start with its confirmation still up (see "What a daemon start
 takes over" in `docs/product/process-holders.md`) carries its entry as its launch recorded; for one launched by an
 earlier version of Octoboard, which recorded nothing about it, no entry is carried when its folder lies under the
-consoles' directory (`~/.octoboard/consoles/`), judged by where the folder really is, not by how its path is written.
+workspaces' directory (`~/.octoboard/consoles/`), judged by where the folder really is, not by how its path is written.
 
 When the entry does not reach the user's store, nothing is written there, no permission is recorded, and a notice on
 the session says that Octoboard could not copy Grok's trust for this folder into that file, so Grok will ask again the
@@ -314,7 +314,7 @@ continue" records nothing, the folder checkbox ticked or not.
 
 **What trusting a folder grants.** A trusted folder is not limited to the projects present when it was trusted. Every
 project associated under it later is covered as well, by whatever means it was associated — **including repositories a
-console session clones or adds into that folder on its own** — and Octoboard presses every agent's trust confirmation
+hub session clones or adds into that folder on its own** — and Octoboard presses every agent's trust confirmation
 for each of them without asking. Once a confirmation is pressed, that agent records the trust and applies the project's
 own configuration without asking either: Claude Code the permission rules and hooks in the project's
 `.claude/settings.json`, Codex the project's own configuration, hooks and command rules, Grok Build the project's

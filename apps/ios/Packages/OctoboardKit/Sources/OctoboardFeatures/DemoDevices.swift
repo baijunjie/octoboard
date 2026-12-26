@@ -11,14 +11,14 @@
   /// seeds the list selection and `-demoDetail YES` opens that detail. `-demoTaskNotification <id>` opens a task
   /// through the notification callback. `-demoPanel report|terminal|files|processes`
   /// opens one panel, `-demoConnection
-  /// connecting|reconnecting|refused|disconnected|incompatible` the first device's connection, and `-demoLanguage <tag>` the
+  /// connecting|reconnecting|refused|disconnected|incompatible|olderDaemon` the first device's connection, and `-demoLanguage <tag>` the
   /// app and daemon language, `-demoDaemonLanguage <tag>` overrides only the daemon language,
   /// `-demoAccent <colour>` selects the app accent,
   /// `-demoPrompt trust|request|requests|handoff|taskRequest` a prompt the first device's daemon sends after its
   /// snapshot (`requests` two at once, `hostKey|deviceKey` a question of a connection, over the devices),
   /// `-demoSheet <name>` a dialog shown once, over the first device screen to appear
-  /// (`sheet(_:client:navigation:)`), and `-demoArchive project|console` the archive view. `-demoRefuse <code>` refuses
-  /// a new console, a session colour change, an account switch, a new account, a restore of file changes and a trusted
+  /// (`sheet(_:client:navigation:)`), and `-demoArchive project|workspace` the archive view. `-demoRefuse <code>` refuses
+  /// a new workspace, a session colour change, an account switch, a new account, a restore of file changes and a trusted
   /// folder's removal with that code (the trusted folder is there only with it). `-demoToast YES` shows a toast.
   /// `-demoContextEvents YES` lets a UI test change or delete a session (`followContextEvents`),
   /// `-demoSessionTurns YES` lets one change sessions when it asks (`followSessionTurns`),
@@ -166,7 +166,7 @@
         DemoExtensions.reset()
         DemoQueue.reset()
         DemoRecords.reset(
-          consoles: laptopConsoles, projects: projects, sessions: laptopSessions,
+          workspaces: laptopWorkspaces, projects: projects, sessions: laptopSessions,
           settings: F.settings(settings))
         answerRequests(connection)
         @Sendable func deliverSnapshot() {
@@ -202,7 +202,7 @@
               connection.deliver(
                 F.frame([
                   "type": "session_request", "request_id": index == 0 ? "q-1" : "q-1-next", "session": "s-coord",
-                  "action": "start", "kind": "project", "console": "c-octo", "project": project, "agent": "claude",
+                  "action": "start", "kind": "project", "workspace": "c-octo", "project": project, "agent": "claude",
                   "target": NSNull(), "owner": "s-coord", "reopened_owners": [String](), "account": NSNull(),
                   "conversation": NSNull(), "branches": [String](), "compatibility": F.Fields(),
                   "requested_at": now + index,
@@ -212,7 +212,7 @@
             connection.deliver(
               F.frame([
                 "type": "session_request", "request_id": "q-3", "session": "s-coord",
-                "action": "create_scheduled_task", "kind": "project", "console": "c-octo",
+                "action": "create_scheduled_task", "kind": "project", "workspace": "c-octo",
                 "project": "p-octoboard", "agent": "claude", "target": NSNull(), "owner": NSNull(),
                 "reopened_owners": [String](), "account": NSNull(), "conversation": NSNull(),
                 "branches": [String](), "compatibility": F.Fields(), "prompt": "Renew the signing certificate",
@@ -229,7 +229,7 @@
             connection.deliver(
               F.frame([
                 "type": "session_request", "request_id": "q-2", "session": "s-coord", "action": "handoff",
-                "kind": "project", "console": "c-octo", "project": "p-octoboard", "agent": "codex",
+                "kind": "project", "workspace": "c-octo", "project": "p-octoboard", "agent": "codex",
                 "target": "s-sidebar", "owner": NSNull(), "reopened_owners": [String](), "account": NSNull(),
                 "conversation": NSNull(), "branches": ["feat/sidebar"], "compatibility": F.Fields(),
                 "requested_at": now,
@@ -254,12 +254,14 @@
         answerPings(connection)
       }
       switch scenario {
-      case "incompatible":
+      case "incompatible", "olderDaemon":
         // Every attempt is refused: opening the device from its row tries again.
+        let older = scenario == "olderDaemon"
         laptop.failNextAttempts(
           Array(
             repeating: .generationMismatch(
-              daemon: DaemonVersion(daemonVersion: "0.9.0", generation: ProtocolGeneration.current + 1),
+              daemon: DaemonVersion(
+                daemonVersion: older ? "0.2.5" : "0.9.0", generation: ProtocolGeneration.current + (older ? -1 : 1)),
               appGeneration: ProtocolGeneration.current), count: 20))
       case "disconnected":
         laptop.failNextAttempts([.authenticationFailed(detail: "Permission denied (publickey,password).")])
@@ -324,17 +326,17 @@
       #endif
 
       var navigation = NavigationState()
-      navigation.consoleID = "c-octo"
+      navigation.workspaceID = "c-octo"
       if let session = defaults.string(forKey: "demoSession"),
         let record = laptopSessions.first(where: { $0["id"] as? String == session }),
-        let console = record["console_id"] as? String
+        let workspace = record["workspace_id"] as? String
       {
-        navigation.consoleID = console
-        navigation.selectedSessions[console] = session
+        navigation.workspaceID = workspace
+        navigation.selectedSessions[workspace] = session
         if let project = record["project_id"] as? String {
           navigation.owner = .project(project)
         } else {
-          navigation.owner = .consoleSession(session)
+          navigation.owner = .hubSession(session)
         }
       }
       if let name = defaults.string(forKey: "demoPanel"), let panel = PanelKind(rawValue: name) {
@@ -342,7 +344,7 @@
       }
       switch defaults.string(forKey: "demoArchive") {
       case "project": navigation.archive = .project("p-octoboard")
-      case "console": navigation.archive = .console("c-octo")
+      case "workspace": navigation.archive = .workspace("c-octo")
       default: break
       }
       let index = defaults.integer(forKey: "demoDevice")
@@ -366,7 +368,7 @@
 
     private static func laptopSnapshot(projects: [F.Fields], settings: F.Fields, projectRows: Bool) -> String {
       F.snapshot(
-        consoles: laptopConsoles, projects: projects, sessions: laptopSessions,
+        workspaces: laptopWorkspaces, projects: projects, sessions: laptopSessions,
         shellTerminals: [
           F.shellTerminal(id: "t-1", project: "p-octoboard").merging(["busy": DemoAcceptance.busyTerminal]) { $1 }
         ],
@@ -410,27 +412,27 @@
       ]
     }
 
-    private static let laptopConsoles: [F.Fields] = [
-      F.console(
+    private static let laptopWorkspaces: [F.Fields] = [
+      F.workspace(
         id: "c-octo", name: "Octoboard", createdAt: 1,
-        UserDefaults.standard.bool(forKey: "demoStoredConsoleAgent")
+        UserDefaults.standard.bool(forKey: "demoStoredWorkspaceAgent")
           ? ["launch": ["grok": ["model": "grok-standard", "compatibility": F.Fields()] as F.Fields]] : [:]),
 
-      F.console(id: "c-home", name: "Personal", createdAt: 2),
+      F.workspace(id: "c-home", name: "Personal", createdAt: 2),
     ]
 
     private static let laptopProjects: [F.Fields] = [
       F.project(
-        id: "p-octoboard", console: "c-octo",
+        id: "p-octoboard", workspace: "c-octo",
         name: UserDefaults.standard.string(forKey: "demoSessionProjectName") ?? "octoboard",
         ["remote_url": "git@github.com:example/octoboard.git"]),
-      F.project(id: "p-website", console: "c-octo", name: "website"),
-      F.project(id: "p-docs", console: "c-octo", name: "docs", ["pinned": true]),
-      F.project(id: "p-daemon", console: "c-octo", name: "daemon-tools"),
-      F.project(id: "p-notes", console: "c-home", name: "notes"),
+      F.project(id: "p-website", workspace: "c-octo", name: "website"),
+      F.project(id: "p-docs", workspace: "c-octo", name: "docs", ["pinned": true]),
+      F.project(id: "p-daemon", workspace: "c-octo", name: "daemon-tools"),
+      F.project(id: "p-notes", workspace: "c-home", name: "notes"),
     ]
 
-    private static let consoleSessionScenario = UserDefaults.standard.string(forKey: "demoConsoleSession")
+    private static let hubSessionScenario = UserDefaults.standard.string(forKey: "demoHubSession")
     private static let laptopSessions: [F.Fields] = (baseSessions + projectRowChildren + archivedContexts).map(
       DemoQuestions.asking
     )
@@ -481,13 +483,13 @@
       let child: F.Fields = ["has_conversation": true, "bound_to": "s-lead", "role": "worker"]
       return [
         F.session(
-          id: "s-routing", console: "c-octo", project: "p-octoboard", title: "检查路由",
+          id: "s-routing", workspace: "c-octo", project: "p-octoboard", title: "检查路由",
           status: "idle", startedAt: now - 41 * minute, child),
         F.session(
-          id: "s-restore", console: "c-octo", project: "p-octoboard", title: "确认切换项目后是否保留上次打开的会话和滚动位置",
+          id: "s-restore", workspace: "c-octo", project: "p-octoboard", title: "确认切换项目后是否保留上次打开的会话和滚动位置",
           status: "waiting_user", startedAt: now - 42 * minute, child),
         F.session(
-          id: "s-gesture", console: "c-octo", project: "p-octoboard", title: "排查侧滑返回手势冲突",
+          id: "s-gesture", workspace: "c-octo", project: "p-octoboard", title: "排查侧滑返回手势冲突",
           status: "interrupted", startedAt: now - 43 * minute, child),
       ]
     }()
@@ -498,7 +500,7 @@
       guard UserDefaults.standard.bool(forKey: "demoArchivedContexts") else { return [] }
       return [
         F.session(
-          id: "s-old-child", console: "c-octo", project: "p-octoboard",
+          id: "s-old-child", workspace: "c-octo", project: "p-octoboard",
           title: "Compare every sidebar layout against the desktop window", status: "archived",
           startedAt: now - 890 * minute,
           [
@@ -506,7 +508,7 @@
             "context": ["tokens": 57_300] as F.Fields,
           ]),
         F.session(
-          id: "s-old-unknown", console: "c-octo", project: "p-octoboard", title: "Check the icons",
+          id: "s-old-unknown", workspace: "c-octo", project: "p-octoboard", title: "Check the icons",
           status: "archived", startedAt: now - 880 * minute,
           ["has_conversation": true, "bound_to": "s-old", "ended_at": now - 860 * minute]),
       ]
@@ -514,19 +516,19 @@
 
     private static let baseSessions: [F.Fields] = [
       F.session(
-        id: "s-coord", console: "c-octo", title: "Coordinate the iOS app",
-        status: consoleSessionScenario == "working" ? "working" : "idle",
+        id: "s-coord", workspace: "c-octo", title: "Coordinate the iOS app",
+        status: hubSessionScenario == "working" ? "working" : "idle",
         startedAt: now - 90 * minute,
         [
           "default_title": "Coordinate the iOS app",
-          "has_conversation": consoleSessionScenario != "unused",
-          "agent": consoleSessionScenario == nil ? "claude" : "codex",
+          "has_conversation": hubSessionScenario != "unused",
+          "agent": hubSessionScenario == nil ? "claude" : "codex",
           "send_mode": "when_idle",
           "colour": "blue",
           "context": ["tokens": 248_000, "window": 1_000_000, "used_percent": 25] as F.Fields,
         ]),
       F.session(
-        id: "s-sidebar", console: "c-octo", project: "p-octoboard",
+        id: "s-sidebar", workspace: "c-octo", project: "p-octoboard",
         title: UserDefaults.standard.string(forKey: "demoChangeSessionTitle") ?? "Review the iOS sidebar",
         status: UserDefaults.standard.string(forKey: "demoChangeSessionStatus") ?? "waiting_user",
         startedAt: now - 20 * minute,
@@ -535,21 +537,21 @@
           "context": ["tokens": 132_450, "window": 200_000, "used_percent": 66] as F.Fields,
         ]),
       F.session(
-        id: "s-sync", console: "c-octo", project: "p-octoboard", title: "Implement state sync",
+        id: "s-sync", workspace: "c-octo", project: "p-octoboard", title: "Implement state sync",
         status: "working", startedAt: now - 40 * minute,
         [
           "has_conversation": true, "bound_to": "s-lead", "agent": "codex", "branches": ["feat/state-sync"],
           "context": ["tokens": 231_000, "window": 258_400, "used_percent": 89] as F.Fields,
         ]),
       F.session(
-        id: "s-lead", console: "c-octo", project: "p-octoboard", title: "Lead the navigation milestone",
+        id: "s-lead", workspace: "c-octo", project: "p-octoboard", title: "Lead the navigation milestone",
         status: "idle", startedAt: now - 45 * minute,
         ["has_conversation": true, "context": ["tokens": 57_300] as F.Fields]),
       F.session(
-        id: "s-release", console: "c-octo", project: "p-octoboard", title: "Fix the release workflow",
+        id: "s-release", workspace: "c-octo", project: "p-octoboard", title: "Fix the release workflow",
         status: "idle", startedAt: now - 60 * minute, ["has_conversation": true]),
       F.session(
-        id: "s-old", console: "c-octo", project: "p-octoboard", title: "Old investigation", status: "archived",
+        id: "s-old", workspace: "c-octo", project: "p-octoboard", title: "Old investigation", status: "archived",
         startedAt: now - 900 * minute,
         [
           "locked": true, "ended_at": now - 840 * minute, "observed_model": "claude-sonnet-5-5",
@@ -557,37 +559,39 @@
           "context": ["tokens": 162_000, "window": 200_000, "used_percent": 81] as F.Fields,
         ]),
       F.session(
-        id: "s-site", console: "c-octo", project: "p-website", title: "Update the features page", status: "idle",
+        id: "s-site", workspace: "c-octo", project: "p-website", title: "Update the features page", status: "idle",
         startedAt: now - 30 * minute, ["context": ["tokens": 0] as F.Fields]),
       F.session(
-        id: "s-docs", console: "c-octo", project: "p-docs", title: "Rewrite the setup guide",
+        id: "s-docs", workspace: "c-octo", project: "p-docs", title: "Rewrite the setup guide",
         status: "interrupted", startedAt: now - 300 * minute,
         [
           "has_conversation": true,
           "context": ["tokens": 1_004_000, "window": 1_000_000, "used_percent": 100] as F.Fields,
         ]),
       F.session(
-        id: "s-tools", console: "c-octo", project: "p-daemon", title: "Profile the daemon", status: "archived",
+        id: "s-tools", workspace: "c-octo", project: "p-daemon", title: "Profile the daemon", status: "archived",
         startedAt: now - 2000 * minute),
       F.session(
-        id: "s-notes", console: "c-home", project: "p-notes", title: "Tidy the reading list", status: "idle",
+        id: "s-notes", workspace: "c-home", project: "p-notes", title: "Tidy the reading list", status: "idle",
         startedAt: now - 10 * minute, ["paused": true, "has_conversation": true]),
     ]
 
-    private static let serverProject = F.project(id: "p-infra", console: "c-ci", name: "infra")
+    private static let serverProject = F.project(id: "p-infra", workspace: "c-ci", name: "infra")
 
     private static func serverSnapshot(empty: Bool) -> String {
       F.snapshot(
-        consoles: [F.console(id: "c-ci", name: "Infrastructure", createdAt: 1)],
+        workspaces: [F.workspace(id: "c-ci", name: "Infrastructure", createdAt: 1)],
         projects: [serverProject],
         sessions: empty
           ? []
           : [
             F.session(
-              id: "s-deploy", console: "c-ci", project: "p-infra", title: "Watch the deploy agents", status: "dormant",
+              id: "s-deploy", workspace: "c-ci", project: "p-infra", title: "Watch the deploy agents",
+              status: "dormant",
               startedAt: now - 15 * minute, ["has_conversation": true]),
             F.session(
-              id: "s-runner", console: "c-ci", project: "p-infra", title: "Upgrade the runners", status: "interrupted",
+              id: "s-runner", workspace: "c-ci", project: "p-infra", title: "Upgrade the runners",
+              status: "interrupted",
               startedAt: now - 200 * minute, ["has_conversation": true]),
           ],
         providers: [F.provider(id: "claude", label: "Claude Code")],
@@ -675,15 +679,15 @@
           daemon.current?.deliver(
             F.sessionUpserted(
               F.session(
-                id: "s-release", console: "c-octo", project: "p-octoboard", title: "Fix the release workflow",
+                id: "s-release", workspace: "c-octo", project: "p-octoboard", title: "Fix the release workflow",
                 status: working ? "working" : "idle", startedAt: now - 60 * minute, ["has_conversation": true])))
         }
       }
     }
 
     /// The dialog `-demoSheet` names, over the first device: `newSession`, `newProjectSession`, `newProjectWorker`,
-    /// `handoff`, `switchAccount`, `changeModel`, `newConsole`, `editConsole`, `addProject`, `editProject`, `removeProject`,
-    /// `processes`, `consoleMemory`, `projectMemory`.
+    /// `handoff`, `switchAccount`, `changeModel`, `newWorkspace`, `editWorkspace`, `addProject`, `editProject`, `removeProject`,
+    /// `processes`, `workspaceMemory`, `projectMemory`.
     @MainActor
     static func sheet(
       _ name: String, client: DeviceClient, navigation: Binding<NavigationState>
@@ -691,32 +695,32 @@
       let store = client.store
       let session = store.sessions["s-sidebar"]
       let project = store.projects["p-octoboard"]
-      let console = store.consoles["c-octo"]
+      let workspace = store.workspaces["c-octo"]
       switch name {
       case "newSession":
         return SessionDialogs.newSession(
-          client: client, navigation: navigation, console: "c-octo", project: nil, owner: nil)
+          client: client, navigation: navigation, workspace: "c-octo", project: nil, owner: nil)
       case "newProjectSession":
         return SessionDialogs.newSession(
-          client: client, navigation: navigation, console: "c-octo", project: "p-octoboard", owner: nil)
+          client: client, navigation: navigation, workspace: "c-octo", project: "p-octoboard", owner: nil)
       case "newProjectWorker":
         return SessionDialogs.newSession(
-          client: client, navigation: navigation, console: "c-octo", project: "p-octoboard", owner: "s-coord")
+          client: client, navigation: navigation, workspace: "c-octo", project: "p-octoboard", owner: "s-coord")
       case "handoff": return session.map { SessionChangeDialogs.handoff(client: client, session: $0) }
       case "switchAccount": return session.map { SessionChangeDialogs.switchAccount(client: client, session: $0) }
       case "changeModel": return session.map { SessionChangeDialogs.changeModel(client: client, session: $0) }
-      case "newConsole": return ConsoleDialogs.newConsole(client: client, navigation: navigation)
-      case "editConsole":
-        return console.map { stored in
-          var console = stored
-          if UserDefaults.standard.bool(forKey: "demoConsoleAvatar") {
-            console.icon = ConsoleForm.avatarURL(png: DemoRepo.png(width: 64, height: 64))
+      case "newWorkspace": return WorkspaceDialogs.newWorkspace(client: client, navigation: navigation)
+      case "editWorkspace":
+        return workspace.map { stored in
+          var workspace = stored
+          if UserDefaults.standard.bool(forKey: "demoWorkspaceAvatar") {
+            workspace.icon = WorkspaceForm.avatarURL(png: DemoRepo.png(width: 64, height: 64))
           }
-          return ConsoleDialogs.edit(client: client, console: console, navigation: navigation)
+          return WorkspaceDialogs.edit(client: client, workspace: workspace, navigation: navigation)
         }
-      case "addProject": return ProjectDialogs.add(client: client, console: "c-octo")
+      case "addProject": return ProjectDialogs.add(client: client, workspace: "c-octo")
       case "editProject": return project.map { ProjectDialogs.edit(client: client, project: $0) }
-      case "consoleMemory": return console.map { MemoryDialogs.console(client: client, console: $0) }
+      case "workspaceMemory": return workspace.map { MemoryDialogs.workspace(client: client, workspace: $0) }
       case "projectMemory": return project.map { MemoryDialogs.project(client: client, project: $0) }
       case "processes":
         return ActivityDialogs.processes(

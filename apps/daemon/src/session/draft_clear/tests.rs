@@ -73,7 +73,7 @@ impl Fixture {
         let (state, dir) = crate::test_support::app_state(&format!("draft-clear-{name}"));
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store

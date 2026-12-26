@@ -62,20 +62,20 @@ pub(crate) fn reports_to(state: &Arc<AppState>, session: &Session) -> ReportsTo 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Place {
     Project(String),
-    Console(String),
+    Workspace(String),
 }
 
 impl std::fmt::Display for Place {
-    /// ` in the project "…"`, or ` in the console "…"`.
+    /// ` in the project "…"`, or ` in the workspace "…"`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Place::Project(name) => write!(f, " in the project \"{name}\""),
-            Place::Console(name) => write!(f, " in the console \"{name}\""),
+            Place::Workspace(name) => write!(f, " in the workspace \"{name}\""),
         }
     }
 }
 
-/// Where `session` runs: its project, or its console for a console session, and `None` when the
+/// Where `session` runs: its project, or its workspace for a hub session, and `None` when the
 /// record is gone.
 pub(crate) fn place(state: &Arc<AppState>, session: &Session) -> Option<Place> {
     match &session.project_id {
@@ -87,10 +87,10 @@ pub(crate) fn place(state: &Arc<AppState>, session: &Session) -> Option<Place> {
             .map(|project| Place::Project(one_line(&project.name))),
         None => state
             .store
-            .get_console(&session.console_id)
+            .get_workspace(&session.workspace_id)
             .ok()
             .flatten()
-            .map(|console| Place::Console(one_line(&console.name))),
+            .map(|workspace| Place::Workspace(one_line(&workspace.name))),
     }
 }
 
@@ -129,8 +129,8 @@ mod tests {
             " in the project \"api\""
         );
         assert_eq!(
-            Place::Console("Main".to_string()).to_string(),
-            " in the console \"Main\""
+            Place::Workspace("Main".to_string()).to_string(),
+            " in the workspace \"Main\""
         );
     }
 }

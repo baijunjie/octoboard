@@ -27,7 +27,7 @@ export interface ScheduledTasksState {
   selectedId: string | undefined;
   /** A new task's form is in the content area. */
   adding: boolean;
-  /** A task starts its session in a console, so with none a new one cannot be made. */
+  /** A task starts its session in a workspace, so with none a new one cannot be made. */
   canAdd: boolean;
   select: (id: string) => void;
   startAdd: () => void;
@@ -81,7 +81,7 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
 }): React.ReactElement {
   const t = useT();
   const { request } = useDaemon();
-  const canAdd = useDaemonStore((s) => s.consoles.size > 0);
+  const canAdd = useDaemonStore((s) => s.workspaces.size > 0);
   const hostPaths = useHostPaths();
   // Counts what ends or replaces a new task's form, however it ends, so that a save answered after is selects nothing.
   const addEpoch = useRef(0);
@@ -144,7 +144,7 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
       const epoch = addEpoch.current;
       const { task } = await request({
         type: "create_scheduled_task",
-        console_id: save.target!.console_id!,
+        workspace_id: save.target!.workspace_id!,
         ...(save.target!.project_id && { project_id: save.target!.project_id }),
         launch: save.launch,
         prompt: save.prompt!,

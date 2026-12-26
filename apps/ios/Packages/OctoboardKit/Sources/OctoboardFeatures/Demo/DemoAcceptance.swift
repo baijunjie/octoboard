@@ -269,7 +269,7 @@
     static func request(_ action: String, _ fields: ProtocolFixtures.Fields) -> String {
       let base: F.Fields = [
         "type": "session_request", "request_id": requestID, "session": requester, "action": action,
-        "kind": "console", "console": "c-octo", "project": NSNull(), "agent": "claude", "target": NSNull(),
+        "kind": "hub", "workspace": "c-octo", "project": NSNull(), "agent": "claude", "target": NSNull(),
         "owner": NSNull(), "reopened_owners": [String](), "account": NSNull(), "conversation": NSNull(),
         "branches": [String](), "compatibility": F.Fields(), "requested_at": nowMilliseconds(),
       ]

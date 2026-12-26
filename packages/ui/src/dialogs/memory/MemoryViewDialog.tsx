@@ -14,7 +14,7 @@ import { MemoryUpdated } from "./MemoryUpdated";
  * deletion says so and leaves nothing to edit. */
 export function MemoryViewDialog({ id, memory, flagged, onEdit, onClose }: {
   id: string;
-  /** Whether entries of this memory can be marked machine-only, and so show the tag: a console's, not a project's. */
+  /** Whether entries of this memory can be marked machine-only, and so show the tag: a workspace's, not a project's. */
   flagged: boolean;
   memory: HeldMemory;
   /** Opens the entry's edit form over this dialog. */

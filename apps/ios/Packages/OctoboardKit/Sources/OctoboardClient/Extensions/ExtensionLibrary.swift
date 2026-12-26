@@ -33,7 +33,7 @@ public struct MarketplaceCatalogue: Equatable, Sendable {
 /// replaced by each broadcast of them (a reply that a broadcast overtook is dropped); the packages are also listed again
 /// when the app returns to the foreground (`listPackages`), since each listing rechecks which agents' own servers take
 /// the place of the library's; each package's rules are asked for once and kept by the broadcasts of them, and asked
-/// for again after a snapshot or once a console is gone (deleting a console deletes the rules naming it without a
+/// for again after a snapshot or once a workspace is gone (deleting a workspace deletes the rules naming it without a
 /// broadcast); each marketplace's catalogue is read as it appears and again when it is refreshed (its `refreshed_at`
 /// changes).
 @MainActor
@@ -197,7 +197,7 @@ public final class ExtensionLibrary {
       packages = packages.map { pkg in
         pkg.id == ended.extension ? Self.withoutWaitingRun(pkg, server: ended.server, run: ended.run) : pkg
       }
-    case .consoleDeleted:
+    case .workspaceDeleted:
       askedRules = []
       if let client { askRules(client) }
     default:

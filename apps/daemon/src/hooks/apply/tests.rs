@@ -20,14 +20,11 @@ async fn a_completion_notification_does_not_publish_a_plain_idle_before_the_turn
     let (state, dir) = app_state("server-notification-order");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     let stop =
         br#"{"hook_event_name": "Stop", "background_tasks": [{"id": "b1", "type": "shell"}]}"#;
@@ -64,9 +61,9 @@ async fn only_claude_codes_task_notification_prompt_counts_as_a_completion_notic
         let (state, dir) = app_state("server-completion-notice-count");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
-        let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+        let mut session = crate::test_support::hub_session("s", SessionStatus::Idle);
         session.agent = agent;
         state.store.insert_session(&session).unwrap();
         apply_hook(&state, "s", prompt, None);
@@ -115,14 +112,11 @@ async fn only_a_grok_error_holds_writes_and_a_prompt_ends_the_hold() {
         let (state, dir) = app_state("server-agent-error");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
-                "s",
-                SessionStatus::Idle,
-            ))
+            .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
             .unwrap();
         let live = crate::test_support::fake_live_session("s", agent, 80, 24, "sleep 30");
         state.register_live(live.clone());
@@ -172,14 +166,11 @@ async fn an_agent_error_hold_runs_out_and_releases_the_queue() {
     let (state, dir) = app_state("server-agent-error-settle");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     let live = crate::test_support::fake_live_session("s", AgentId::GROK, 80, 24, "sleep 30");
     state.register_live(live.clone());
@@ -206,14 +197,11 @@ async fn a_grok_prompt_watches_the_title_for_a_cancel_no_hook_reports() {
     let (state, dir) = app_state("server-grok-title-watch");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     let live = crate::test_support::fake_live_session("s", AgentId::GROK, 80, 24, "sleep 30");
     state.register_live(live.clone());
@@ -252,14 +240,11 @@ async fn a_grok_card_s_title_does_not_end_the_turn_that_carries_on_after_it() {
     let (state, dir) = app_state("server-grok-title-card");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     let live = crate::test_support::fake_live_session("s", AgentId::GROK, 80, 24, "sleep 30");
     state.register_live(live.clone());
@@ -324,11 +309,11 @@ fn claude_session_with_transcript(
     let (state, dir) = app_state(name);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session("s", status))
+        .insert_session(&crate::test_support::hub_session("s", status))
         .unwrap();
     let live = crate::test_support::idle_stand_in("s");
     state.register_live(live.clone());
@@ -799,9 +784,9 @@ fn grok_session(
     let (state, dir) = app_state(name);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
-    let mut session = crate::test_support::console_session("s", status);
+    let mut session = crate::test_support::hub_session("s", status);
     session.agent = AgentId::GROK;
     state.store.insert_session(&session).unwrap();
     let live = crate::test_support::idle_stand_in_of("s", AgentId::GROK);
@@ -1501,14 +1486,11 @@ async fn a_helper_agents_tool_events_leave_an_idle_session_idle() {
     let (state, dir) = app_state("server-helper-agent");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     for event in ["PreToolUse", "PostToolUse", "PostToolBatch"] {
         let body =
@@ -1526,14 +1508,11 @@ async fn subagent_events_keep_the_tasks_of_an_idle_session() {
     let (state, dir) = app_state("server-subagent-tasks");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     let mut events = state.subscribe();
     let hook = |body: &str| apply_hook(&state, "s", body.as_bytes(), None);
@@ -1619,11 +1598,11 @@ async fn subagent_events_inside_a_turn_leave_the_tasks_alone() {
     let (state, dir) = app_state("server-subagent-in-turn");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
+        .insert_session(&crate::test_support::hub_session(
             "s",
             SessionStatus::Working,
         ))
@@ -1682,14 +1661,11 @@ async fn an_abnormal_turn_end_pauses_the_session_until_the_next_turn_or_a_normal
         let (state, dir) = app_state("hook-paused");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
-                "s",
-                SessionStatus::Idle,
-            ))
+            .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
             .unwrap();
         let live = crate::test_support::fake_live_session("s", agent, 80, 24, "sleep 30");
         state.register_live(live.clone());
@@ -1777,11 +1753,11 @@ async fn events_that_end_no_turn_leave_the_paused_flag_alone() {
         let (state, dir) = app_state("hook-paused-silent");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
+            .insert_session(&crate::test_support::hub_session(
                 "s",
                 SessionStatus::Working,
             ))
@@ -1808,11 +1784,11 @@ async fn a_new_claude_conversation_clears_the_paused_flag() {
     let (state, dir) = app_state("hook-paused-session-start");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
+        .insert_session(&crate::test_support::hub_session(
             "s",
             SessionStatus::Working,
         ))
@@ -1860,13 +1836,13 @@ fn session_in_turn(
     let (state, dir) = app_state(label);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
         .insert_session(&crate::protocol::Session {
             agent,
-            ..crate::test_support::console_session("s", SessionStatus::Idle)
+            ..crate::test_support::hub_session("s", SessionStatus::Idle)
         })
         .unwrap();
     let live = crate::test_support::fake_live_session("s", agent, 80, 24, "sleep 30");
@@ -2065,13 +2041,13 @@ async fn a_cancelled_codex_turn_starts_what_octoboard_left_in_its_queue() {
     let (state, dir) = app_state("hook-cancel-queue");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
         .insert_session(&crate::protocol::Session {
             agent: AgentId::CODEX,
-            ..crate::test_support::console_session("s", SessionStatus::Idle)
+            ..crate::test_support::hub_session("s", SessionStatus::Idle)
         })
         .unwrap();
     let queue = Arc::new(CountingQueue(Default::default()));
@@ -2276,9 +2252,9 @@ async fn another_agents_prompt_is_lowered_by_the_end_of_any_call() {
     let (state, dir) = app_state("server-codex-prompt-any-end");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
-    let mut session = crate::test_support::console_session("s", SessionStatus::Working);
+    let mut session = crate::test_support::hub_session("s", SessionStatus::Working);
     session.agent = AgentId::CODEX;
     state.store.insert_session(&session).unwrap();
     let hook = |event: &str, id: Option<&str>| {
@@ -2311,9 +2287,9 @@ fn session_awaiting_its_start(
     let (state, dir) = app_state(name);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
-    let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+    let mut session = crate::test_support::hub_session("s", SessionStatus::Idle);
     session.agent = agent;
     state.store.insert_session(&session).unwrap();
     let live = crate::test_support::watched_live_session("s", agent, 80, 24, "sleep 30", None);
@@ -2376,9 +2352,9 @@ async fn an_agent_session_id_is_recorded_only_where_the_interpreter_reads_it() {
         let (state, dir) = app_state("server-agent-session-id");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
-        let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+        let mut session = crate::test_support::hub_session("s", SessionStatus::Idle);
         session.agent = agent;
         state.store.insert_session(&session).unwrap();
         apply_hook(&state, "s", payload.as_bytes(), None);
@@ -2576,9 +2552,9 @@ fn turn_hooks_session_with(
     let (state, dir) = app_state(name);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
-    let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+    let mut session = crate::test_support::hub_session("s", SessionStatus::Idle);
     session.agent = AgentId::TEST;
     state.store.insert_session(&session).unwrap();
     let live = configure(crate::test_support::fake_live_session(
@@ -2894,9 +2870,9 @@ async fn a_hook_that_is_not_past_startup_carries_no_trust_record() {
     let (state, dir) = app_state("server-not-past-startup-carry");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
-    let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+    let mut session = crate::test_support::hub_session("s", SessionStatus::Idle);
     session.agent = AgentId::TEST;
     state.store.insert_session(&session).unwrap();
     let carrier = Arc::new(Counted(AtomicUsize::new(0)));
@@ -3534,7 +3510,7 @@ async fn a_report_under_a_launch_marks_only_when_it_names_the_launched_conversat
     let (state, dir) = app_state("server-report-under-launch");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     let used = |id: &str| state.session_record(id).unwrap().has_conversation;
     let mut agents = 0;
@@ -3548,7 +3524,7 @@ async fn a_report_under_a_launch_marks_only_when_it_names_the_launched_conversat
         }
         agents += 1;
         let id = agent.descriptor().id;
-        let mut session = crate::test_support::console_session(id, SessionStatus::Interrupted);
+        let mut session = crate::test_support::hub_session(id, SessionStatus::Interrupted);
         session.agent = agent;
         session.agent_session_id = Some(OLD.to_owned());
         session.has_conversation = false;
@@ -3574,7 +3550,7 @@ async fn a_report_under_a_launch_marks_only_when_it_names_the_launched_conversat
     assert!(agents > 0);
 
     // With no launch under way, a report marks the session whatever it names.
-    let mut session = crate::test_support::console_session("idle", SessionStatus::Idle);
+    let mut session = crate::test_support::hub_session("idle", SessionStatus::Idle);
     session.agent_session_id = Some(OLD.to_owned());
     session.has_conversation = false;
     state.store.insert_session(&session).unwrap();
@@ -3600,9 +3576,9 @@ async fn a_report_from_an_ended_launch_is_ignored_once_the_relaunch_is_over() {
     let (state, dir) = app_state("server-report-from-an-ended-launch");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
-    let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+    let mut session = crate::test_support::hub_session("s", SessionStatus::Idle);
     session.agent = AgentId::CLAUDE;
     session.agent_session_id = Some(OLD.to_owned());
     session.has_conversation = false;
@@ -3649,7 +3625,7 @@ async fn a_report_from_an_ended_launch_is_ignored_once_the_relaunch_is_over() {
     // run does not know (an earlier run's, its last reports relayed once the session was adopted
     // and launched again) is told by its conversation, as one that names no launch.
     assert!(state.remove_live(&second));
-    let mut fresh = crate::test_support::console_session("t", SessionStatus::Interrupted);
+    let mut fresh = crate::test_support::hub_session("t", SessionStatus::Interrupted);
     fresh.agent = AgentId::CLAUDE;
     fresh.agent_session_id = Some(OLD.to_owned());
     fresh.has_conversation = false;
@@ -3682,7 +3658,7 @@ async fn the_ended_launches_of_a_deleted_session_are_forgotten() {
     let (state, dir) = app_state("server-ended-launches-forgotten");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     let live = |id: &str| {
         let live = crate::test_support::fake_live_session(id, AgentId::CLAUDE, 80, 24, "sleep 30");
@@ -3692,10 +3668,7 @@ async fn the_ended_launches_of_a_deleted_session_are_forgotten() {
     for id in ["before", "after"] {
         state
             .store
-            .insert_session(&crate::test_support::console_session(
-                id,
-                SessionStatus::Idle,
-            ))
+            .insert_session(&crate::test_support::hub_session(id, SessionStatus::Idle))
             .unwrap();
     }
 
@@ -3722,14 +3695,11 @@ async fn the_latest_ended_launches_of_a_session_stay_known_through_many_relaunch
     let (state, dir) = app_state("server-ended-launches-latest");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
-        .insert_session(&crate::test_support::console_session(
-            "s",
-            SessionStatus::Idle,
-        ))
+        .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
         .unwrap();
     let mut ended = Vec::new();
     for _ in 0..40 {

@@ -10,21 +10,21 @@ import { daemonGreeted, daemonUpdateStatusUpdated } from "./liveChanges";
 
 const GROUP = "Updates";
 
-const { console: console_, web, sessions } = SAMPLE;
+const { workspace: workspace_, web, sessions } = SAMPLE;
 
 // What the update scenarios sit over. The first state has only idle sessions, which no restart is held up by unless
 // the daemon lists them as interrupted; the restart states have a working session, a waiting one and a busy shell.
 const idle = sessions.filter(({ status }) => status === "idle");
 const busyShell = shellTerminalOf("sh-dev", web, "pnpm dev", 1, { busy: true });
-const quiet = snapshotState({ consoles: [console_], projects: [web], sessions: idle });
-const bothRunning = snapshotState({ consoles: [console_], projects: [web], sessions, shellTerminals: [busyShell] });
+const quiet = snapshotState({ workspaces: [workspace_], projects: [web], sessions: idle });
+const bothRunning = snapshotState({ workspaces: [workspace_], projects: [web], sessions, shellTerminals: [busyShell] });
 // A restart that cannot carry seven working sessions over, for the list that names four and gathers the rest.
 const manySessions = ["Fix the summary layout", "Add idempotency keys", "Migrate the build to Vite", "Speed up the search index", "Rework the result ranking", "Document the export format", "Tidy the settings dialog"]
-  .map((title, i) => sessionOf(`s-many-${i}`, console_.id, web.id, title, "working"));
+  .map((title, i) => sessionOf(`s-many-${i}`, workspace_.id, web.id, title, "working"));
 // Two sessions, one working and one idle, for the restart whose answer could not be had: it names every running session.
-const workingAndIdle = snapshotState({ consoles: [console_], projects: [web], sessions: sessions.filter(({ id }) => id === "s-web-1" || id === "s-web-2") });
-const manyRunning = snapshotState({ consoles: [console_], projects: [web], sessions: manySessions });
-const reconnecting = snapshotState({ consoles: [console_], projects: [web], sessions: idle, connectionState: "reconnecting" });
+const workingAndIdle = snapshotState({ workspaces: [workspace_], projects: [web], sessions: sessions.filter(({ id }) => id === "s-web-1" || id === "s-web-2") });
+const manyRunning = snapshotState({ workspaces: [workspace_], projects: [web], sessions: manySessions });
+const reconnecting = snapshotState({ workspaces: [workspace_], projects: [web], sessions: idle, connectionState: "reconnecting" });
 
 const newer: AvailableUpdate = { version: "0.2.0" };
 
@@ -39,7 +39,7 @@ const NOT_WRITABLE: DaemonUpdateManual = {
   path: "/usr/local/bin/octoboardd",
   command: `curl --proto '=https' --tlsv1.2 -fsSL ${appConfig.websiteUrl}/install.sh | sh -s -- --bin-dir /usr/local/bin`,
 };
-const browserQuiet = (daemonUpdate: ReturnType<typeof daemonUpdateOf>) => snapshotState({ consoles: [console_], projects: [web], sessions: idle, daemonUpdate });
+const browserQuiet = (daemonUpdate: ReturnType<typeof daemonUpdateOf>) => snapshotState({ workspaces: [workspace_], projects: [web], sessions: idle, daemonUpdate });
 const daemonInstalled = daemonUpdateOf({ phase: "installed", installed: { version: "0.2.0", holder_floor: "0.1.0" }, last_check: foundOffer });
 // An update installed and waiting for a restart while Claude Code's CLI is being updated, which the daemon would refuse the
 // restart for: the window holds Restart now back. The other agents' CLIs are current, as in any scenario.
@@ -278,7 +278,7 @@ export const updateScenarios: Scenario[] = [
     category: "normal",
     title: "Toast after the daemon updated itself",
     description: "The window opens on a daemon that started by replacing an earlier version with this page's own: a toast says the application was updated to this page's own version, with a What is new link to that version's release page. It is told once per browser for each version, and the toast goes by itself after a few seconds (open the scenario again to see it).",
-    state: snapshotState({ consoles: [console_], projects: [web], sessions: idle, daemon: { version: FIXTURE_DAEMON_VERSION, generation: PROTOCOL_GENERATION }, daemonUpdate: daemonUpdateOf({ updated_from: "0.0.9" }) }),
+    state: snapshotState({ workspaces: [workspace_], projects: [web], sessions: idle, daemon: { version: FIXTURE_DAEMON_VERSION, generation: PROTOCOL_GENERATION }, daemonUpdate: daemonUpdateOf({ updated_from: "0.0.9" }) }),
   },
   {
     id: "updates-daemon-restart-confirmation",
@@ -287,7 +287,7 @@ export const updateScenarios: Scenario[] = [
     title: "Restart into an installed update, in a browser",
     description: "Restart now of the notice, pressed in a browser tab where no desktop application owns the daemon, asks the same confirmation: it says the restart interrupts the sessions below, names two (one working, one idle) and ends with \"Everything else keeps running.\". The notice that offered the restart is under the dialog's veil.",
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web],
       sessions,
       daemonUpdate: daemonInstalled,

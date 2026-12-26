@@ -152,7 +152,7 @@ pub fn claim_records(
     let project = session
         .project_id
         .as_deref()
-        .ok_or_else(|| anyhow!("a console session is responsible for no branch"))?;
+        .ok_or_else(|| anyhow!("a hub session is responsible for no branch"))?;
     state.branch_origins.serialized(repo, || {
         // Read before the claim is written, under the gate: a deletion that has cleared the
         // repository since would leave what is written now with nothing to clear it.

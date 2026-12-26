@@ -1,7 +1,7 @@
 use super::*;
 use crate::coordinator::handle;
 use crate::coordinator::test_support::{
-    bound_coordinator, bound_session, console, console_workdir_in, status_of, wait_until,
+    bound_coordinator, bound_session, status_of, wait_until, workspace, workspace_workdir_in,
 };
 use crate::hostfs::trash::TrashFailure;
 use crate::protocol::{
@@ -14,28 +14,28 @@ use crate::store::LOCAL_HOST_ID;
 use crate::test_support::bare_session;
 use crate::test_support::code_of;
 use crate::test_support::{
-    console_session, console_with_project_and_accounts, idle_stand_in, project_session, session_ids,
+    hub_session, idle_stand_in, project_session, session_ids, workspace_with_project_and_accounts,
 };
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// Only an archived session can be deleted, and the bulk delete takes exactly its scope: a
-/// project's archived sessions, or with no project the console's own archived console sessions.
+/// project's archived sessions, or with no project the workspace's own archived hub sessions.
 #[test]
 fn deleting_sessions_is_limited_to_archived_ones_in_scope() {
     let (state, dir) = crate::test_support::app_state("coordinator-delete-sessions");
-    let workdir = console_workdir_in(&dir);
-    for id in ["console-1", "console-2"] {
-        let mut other = console(AgentId::CLAUDE, &workdir);
+    let workdir = workspace_workdir_in(&dir);
+    for id in ["workspace-1", "workspace-2"] {
+        let mut other = workspace(AgentId::CLAUDE, &workdir);
         other.id = id.to_string();
-        state.store.insert_console(&other).unwrap();
+        state.store.insert_workspace(&other).unwrap();
     }
     state
         .store
         .insert_project(&Project {
             id: "project-1".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: "Project".to_string(),
             path: "/tmp/project-1".to_string(),
@@ -52,11 +52,11 @@ fn deleting_sessions_is_limited_to_archived_ones_in_scope() {
             versions: Default::default(),
         })
         .unwrap();
-    let add = |id: &str, console: &str, kind: SessionKind, project: Option<&str>, status| {
+    let add = |id: &str, workspace: &str, kind: SessionKind, project: Option<&str>, status| {
         state
             .store
             .insert_session(&Session {
-                console_id: console.to_string(),
+                workspace_id: workspace.to_string(),
                 project_id: project.map(str::to_string),
                 host_id: LOCAL_HOST_ID.to_string(),
                 title: id.to_string(),
@@ -68,29 +68,29 @@ fn deleting_sessions_is_limited_to_archived_ones_in_scope() {
     let archived = SessionStatus::Archived;
     add(
         "project-archived",
-        "console-1",
+        "workspace-1",
         SessionKind::Project,
         Some("project-1"),
         archived,
     );
     add(
         "project-idle",
-        "console-1",
+        "workspace-1",
         SessionKind::Project,
         Some("project-1"),
         SessionStatus::Idle,
     );
     add(
-        "console-archived",
-        "console-1",
-        SessionKind::Console,
+        "workspace-archived",
+        "workspace-1",
+        SessionKind::Hub,
         None,
         archived,
     );
     add(
-        "other-console-archived",
-        "console-2",
-        SessionKind::Console,
+        "other-workspace-archived",
+        "workspace-2",
+        SessionKind::Hub,
         None,
         archived,
     );
@@ -111,26 +111,30 @@ fn deleting_sessions_is_limited_to_archived_ones_in_scope() {
     assert!(!state.delete_if_archived("project-archived").unwrap());
     drop(claim);
 
-    delete_archived_sessions(&state, "console-1", Some("project-1"), None).unwrap();
+    delete_archived_sessions(&state, "workspace-1", Some("project-1"), None).unwrap();
     assert_eq!(
         remaining(),
-        ["console-archived", "other-console-archived", "project-idle"]
+        [
+            "other-workspace-archived",
+            "project-idle",
+            "workspace-archived"
+        ]
     );
 
-    delete_archived_sessions(&state, "console-1", None, None).unwrap();
-    assert_eq!(remaining(), ["other-console-archived", "project-idle"]);
+    delete_archived_sessions(&state, "workspace-1", None, None).unwrap();
+    assert_eq!(remaining(), ["other-workspace-archived", "project-idle"]);
 }
 
 /// The line is the process, not the status: any bound session with one refuses the archive,
 /// working, awaiting instructions or waiting for the user alike, and so does one being
 /// launched right now. The refusal counts them and names them, and nothing was archived.
 #[tokio::test]
-async fn archiving_a_console_session_is_refused_while_a_bound_process_runs() {
+async fn archiving_a_hub_session_is_refused_while_a_bound_process_runs() {
     use SessionStatus::{Idle, Interrupted, WaitingUser, Working};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-refused");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-refused");
     state
         .store
-        .insert_session(&console_session("hub", Idle))
+        .insert_session(&hub_session("hub", Idle))
         .unwrap();
     state
         .store
@@ -198,9 +202,9 @@ async fn archiving_a_console_session_is_refused_while_a_bound_process_runs() {
 #[tokio::test]
 async fn user_archive_ends_running_descendants_and_preserves_other_sessions() {
     use SessionStatus::{Archived, Idle, Interrupted, WaitingUser, Working};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-user-archive-cascade");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-user-archive-cascade");
     for session in [
-        console_session("hub", Idle),
+        hub_session("hub", Idle),
         bound_coordinator("coordinator", Working, "hub"),
         Session {
             origin: Origin::User,
@@ -212,7 +216,7 @@ async fn user_archive_ends_running_descendants_and_preserves_other_sessions() {
             ended_at: Some(5),
             ..bound_session("old", Archived, "hub")
         },
-        console_session("other-hub", Idle),
+        hub_session("other-hub", Idle),
         bound_session("elsewhere", Working, "other-hub"),
         project_session("unbound", AgentId::CLAUDE, Working),
     ] {
@@ -280,16 +284,16 @@ async fn user_archive_ends_running_descendants_and_preserves_other_sessions() {
     drop(processes);
 }
 
-/// With no bound process running, archiving a console session archives every bound session
+/// With no bound process running, archiving a hub session archives every bound session
 /// that is not archived yet, and only those: not an unbound session, not one bound to another
-/// console session, and an archived one keeps its own ended time.
+/// hub session, and an archived one keeps its own ended time.
 #[tokio::test]
-async fn archiving_a_console_session_archives_its_interrupted_bound_sessions() {
+async fn archiving_a_hub_session_archives_its_interrupted_bound_sessions() {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-cascade");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-cascade");
     for session in [
-        console_session("hub", Idle),
-        console_session("other-hub", Idle),
+        hub_session("hub", Idle),
+        hub_session("other-hub", Idle),
         bound_session("a", Interrupted, "hub"),
         bound_session("b", Interrupted, "hub"),
         Session {
@@ -329,12 +333,12 @@ async fn archiving_a_console_session_archives_its_interrupted_bound_sessions() {
     );
 }
 
-/// A project session that started sessions is an owner like a console session: archiving it is
+/// A project session that started sessions is an owner like a hub session: archiving it is
 /// refused while one of them has a process, and otherwise takes the interrupted ones along.
 #[tokio::test]
 async fn archiving_a_project_session_follows_the_rule_for_the_sessions_bound_to_it() {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-project-owner");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-project-owner");
     for session in [
         project_session("starter", AgentId::CLAUDE, Idle),
         bound_session("running", Idle, "starter"),
@@ -359,13 +363,13 @@ async fn archiving_a_project_session_follows_the_rule_for_the_sessions_bound_to_
 
 /// Archiving a project session reaches no other session: the automatic archive of a `done` report
 /// (see `messaging/reporting.rs`) and a `delete_project` that stops sessions both end here, and
-/// neither takes the console session the session is bound to.
+/// neither takes the hub session the session is bound to.
 #[tokio::test]
-async fn archiving_a_bound_project_session_leaves_its_console_session_alone() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-bound-alone");
+async fn archiving_a_bound_project_session_leaves_its_hub_session_alone() {
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-bound-alone");
     state
         .store
-        .insert_session(&console_session("hub", SessionStatus::Idle))
+        .insert_session(&hub_session("hub", SessionStatus::Idle))
         .unwrap();
     state
         .store
@@ -380,10 +384,10 @@ async fn archiving_a_bound_project_session_leaves_its_console_session_alone() {
 
 #[tokio::test]
 async fn session_lock_changes_cannot_cross_a_removal_claim() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-lock-removal-race");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-lock-removal-race");
     state
         .store
-        .insert_session(&console_session("session", SessionStatus::Interrupted))
+        .insert_session(&hub_session("session", SessionStatus::Interrupted))
         .unwrap();
     set_session_locked(&state, "session", true).unwrap();
     let removal = state.claim_session_removal();
@@ -419,11 +423,11 @@ async fn session_lock_changes_cannot_cross_a_removal_claim() {
 #[test]
 fn locking_an_archived_session_is_refused_but_unlocking_one_is_not() {
     use SessionStatus::{Archived, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-lock-archived");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-lock-archived");
     for (id, status) in [("live", Interrupted), ("old", Archived)] {
         state
             .store
-            .insert_session(&console_session(id, status))
+            .insert_session(&hub_session(id, status))
             .unwrap();
     }
 
@@ -442,9 +446,9 @@ fn locking_an_archived_session_is_refused_but_unlocking_one_is_not() {
 #[test]
 fn locked_sessions_refuse_archive_and_delete_cascades_without_partial_changes() {
     use SessionStatus::{Archived, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-locked-cascades");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-locked-cascades");
     for session in [
-        console_session("hub", Interrupted),
+        hub_session("hub", Interrupted),
         bound_coordinator("coordinator", Interrupted, "hub"),
         bound_session("worker", Interrupted, "coordinator"),
     ] {
@@ -467,7 +471,7 @@ fn locked_sessions_refuse_archive_and_delete_cascades_without_partial_changes() 
         error_code::SESSION_LOCKED
     );
     assert_eq!(
-        code_of(&delete_archived_sessions(&state, "console-1", None, None).unwrap_err()),
+        code_of(&delete_archived_sessions(&state, "workspace-1", None, None).unwrap_err()),
         error_code::SESSION_LOCKED
     );
     for id in ["hub", "coordinator", "worker"] {
@@ -479,10 +483,10 @@ fn locked_sessions_refuse_archive_and_delete_cascades_without_partial_changes() 
 
 #[test]
 fn a_locked_unused_session_cannot_be_deleted() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-locked-unused");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-locked-unused");
     state
         .store
-        .insert_session(&console_session("unused", SessionStatus::Idle))
+        .insert_session(&hub_session("unused", SessionStatus::Idle))
         .unwrap();
     set_session_locked(&state, "unused", true).unwrap();
     assert_eq!(
@@ -495,24 +499,24 @@ fn a_locked_unused_session_cannot_be_deleted() {
     );
 }
 
-/// Deleting an archived console session takes the archived sessions bound to it, at both
+/// Deleting an archived hub session takes the archived sessions bound to it, at both
 /// levels, and no others; an archived bound coordinator takes its own archived sessions and leaves
-/// its console session; one bound session on its own leaves the console session; a console
+/// its hub session; one bound session on its own leaves the hub session; a hub
 /// session that is not archived is refused and takes nothing with it.
 #[tokio::test]
-async fn deleting_an_archived_console_session_deletes_its_archived_bound_sessions() {
+async fn deleting_an_archived_hub_session_deletes_its_archived_bound_sessions() {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-delete-cascade");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-delete-cascade");
     for session in [
-        console_session("hub", Archived),
+        hub_session("hub", Archived),
         bound_session("a", Archived, "hub"),
         bound_coordinator("b", Archived, "hub"),
         bound_session("of-b", Archived, "b"),
         bound_session("still-here", Interrupted, "hub"),
-        console_session("other-hub", Archived),
+        hub_session("other-hub", Archived),
         bound_session("c", Archived, "other-hub"),
         project_session("unbound", AgentId::CLAUDE, Archived),
-        console_session("live-hub", Idle),
+        hub_session("live-hub", Idle),
         bound_session("d", Archived, "live-hub"),
         bound_coordinator("coordinator", Archived, "live-hub"),
         bound_session("of-coordinator", Archived, "coordinator"),
@@ -539,14 +543,14 @@ async fn deleting_an_archived_console_session_deletes_its_archived_bound_session
     assert_eq!(
         session_ids(&state),
         ["c", "d", "live-hub", "other-hub", "still-here", "unbound"],
-        "the bound coordinator takes its own and leaves its console session"
+        "the bound coordinator takes its own and leaves its hub session"
     );
 
     delete_session(&state, "c").unwrap();
     assert_eq!(
         session_ids(&state),
         ["d", "live-hub", "other-hub", "still-here", "unbound"],
-        "the bound session alone leaves its console session"
+        "the bound session alone leaves its hub session"
     );
 
     let err = delete_session(&state, "live-hub").expect_err("sessions bound to it");
@@ -565,7 +569,7 @@ fn the_rows_of_a_deleted_session_are_removed_by_its_provider_unless_shared() {
     use crate::records::fixtures::{row_database, ROW_ID, ROW_TURNS};
     use SessionStatus::{Archived, Interrupted};
     let _declared = crate::providers::test_provider::with_row_records();
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-remove-rows");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-remove-rows");
     let account = dir.join("row-account");
     row_database(&account, &[(ROW_ID, ROW_TURNS), ("row_shared", ROW_TURNS)]);
     let native = |id: &str, native: &str, status| Session {
@@ -588,7 +592,7 @@ fn the_rows_of_a_deleted_session_are_removed_by_its_provider_unless_shared() {
     let locator = || records::Locator::with_shell(HashMap::new());
     let held = |id: &str| locator().holds_conversation(&native("asked", id, Archived));
 
-    let deleted = delete_archived_sessions(&state, "console-1", Some("project-1"), None).unwrap();
+    let deleted = delete_archived_sessions(&state, "workspace-1", Some("project-1"), None).unwrap();
     assert_eq!(deleted.len(), 2);
     trash_agent_records_of(&state, &deleted, locator(), trash);
 
@@ -608,7 +612,7 @@ fn rows_two_deleted_sessions_name_are_removed_once() {
     use crate::adapter::test_provider::row_removals;
     use crate::records::fixtures::{row_database, ROW_ID, ROW_TURNS};
     let _declared = crate::providers::test_provider::with_row_records();
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-remove-rows-once");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-remove-rows-once");
     let account = dir.join("row-account");
     row_database(&account, &[(ROW_ID, ROW_TURNS), ("row_other", ROW_TURNS)]);
     let native = |id: &str, native: &str| Session {
@@ -625,7 +629,7 @@ fn rows_two_deleted_sessions_name_are_removed_once() {
     }
     let locator = || records::Locator::with_shell(HashMap::new());
 
-    let deleted = delete_archived_sessions(&state, "console-1", Some("project-1"), None).unwrap();
+    let deleted = delete_archived_sessions(&state, "workspace-1", Some("project-1"), None).unwrap();
     assert_eq!(deleted.len(), 3);
     let before = row_removals();
     trash_agent_records_of(&state, &deleted, locator(), |_: &Path| Ok(()));
@@ -647,7 +651,7 @@ fn rows_two_deleted_sessions_name_are_removed_once() {
 #[test]
 fn the_agent_records_of_deleted_sessions_are_trashed_unless_shared() {
     use SessionStatus::{Archived, Interrupted};
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-trash-records");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-trash-records");
     let account = dir.join("claude-account");
     let uuid = |name: &str| {
         let n = ["solo", "tail", "shared", "never-written"]
@@ -696,7 +700,7 @@ fn the_agent_records_of_deleted_sessions_are_trashed_unless_shared() {
         ]
     );
     trashed.lock().unwrap().clear();
-    let deleted = delete_archived_sessions(&state, "console-1", Some("project-1"), None).unwrap();
+    let deleted = delete_archived_sessions(&state, "workspace-1", Some("project-1"), None).unwrap();
     assert_eq!(deleted.len(), 3);
     trash_agent_records_of(&state, &deleted, locator(), trash);
     assert_eq!(
@@ -711,7 +715,7 @@ fn the_agent_records_of_deleted_sessions_are_trashed_unless_shared() {
 /// account that holds them, and the tick moves both. A deletion nobody confirmed has no tick.
 #[tokio::test]
 async fn only_the_users_tick_moves_the_records_of_a_session_that_had_a_conversation() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-records-consent");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-records-consent");
     let project_dir = dir.join("claude-account/projects/-work");
     std::fs::create_dir_all(&project_dir).unwrap();
     // The used session's conversation also has a copy in another of the accounts.
@@ -802,7 +806,7 @@ async fn an_unused_sessions_records_stay_when_they_hold_a_prompt_or_cannot_be_re
     let (injected, prompt) = (unprompted.trim_end(), handoff.lines().nth(1).unwrap());
     #[allow(non_snake_case)]
     let (INJECTED, PROMPT) = (injected, prompt);
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-records-unreported");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-records-unreported");
     let project_dir = dir.join("claude-account/projects/-work");
     std::fs::create_dir_all(&project_dir).unwrap();
     let rollouts = dir.join("codex-account/sessions/2026/10/17");
@@ -892,7 +896,7 @@ async fn an_unused_sessions_records_stay_when_they_hold_a_prompt_or_cannot_be_re
 /// does a line too long to be read, which may have been the prompt.
 #[tokio::test]
 async fn a_first_prompt_of_markup_or_an_image_keeps_an_unused_sessions_records() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-records-shapes");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-records-shapes");
     let project_dir = dir.join("claude-account/projects/-work");
     std::fs::create_dir_all(&project_dir).unwrap();
     let unprompted = include_str!("../../../testdata/unprompted_claude_2.1.330_clear.jsonl");
@@ -942,7 +946,7 @@ async fn a_first_prompt_of_markup_or_an_image_keeps_an_unused_sessions_records()
 /// a never-used one's both go, with no check of the records.
 #[tokio::test]
 async fn the_bulk_deletion_moves_records_only_on_the_users_tick() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-records-bulk");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-records-bulk");
     let project_dir = dir.join("claude-account/projects/-work");
     std::fs::create_dir_all(&project_dir).unwrap();
     let unprompted = include_str!("../../../testdata/unprompted_claude_2.1.330_clear.jsonl");
@@ -968,14 +972,14 @@ async fn the_bulk_deletion_moves_records_only_on_the_users_tick() {
     };
     let remove =
         |path: &Path| std::fs::remove_file(path).map_err(|err| TrashFailure::new(path, err));
-    let delete_all = || delete_archived_sessions(&state, "console-1", Some("project-1"), None);
+    let delete_all = || delete_archived_sessions(&state, "workspace-1", Some("project-1"), None);
 
     // Through the request: left unticked, it reaches no record.
     seed(1, true);
     seed(2, false);
     delete_archived_requested(
         &state,
-        "console-1".to_string(),
+        "workspace-1".to_string(),
         Some("project-1".to_string()),
         None,
         false,
@@ -1037,7 +1041,7 @@ async fn the_bulk_deletion_moves_records_only_on_the_users_tick() {
 /// is in them, whatever the session's own record says.
 #[tokio::test]
 async fn a_delete_request_leaves_the_records_of_an_unused_session_that_was_prompted() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-request-unreported");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-request-unreported");
     let project_dir = dir.join("claude-account/projects/-work");
     std::fs::create_dir_all(&project_dir).unwrap();
     let unprompted = include_str!("../../../testdata/unprompted_claude_2.1.330_clear.jsonl");
@@ -1085,7 +1089,7 @@ async fn a_delete_request_leaves_the_records_of_an_unused_session_that_was_promp
 /// later segment, plain or compressed.
 #[test]
 fn a_reverted_codex_threads_whole_chain_is_trashed() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-trash-chain");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-trash-chain");
     let account = dir.join("codex-account");
     let thread = "019a0000-0000-7000-8000-000000000001";
     let mut expected = Vec::new();
@@ -1122,7 +1126,7 @@ fn a_reverted_codex_threads_whole_chain_is_trashed() {
 
 #[tokio::test]
 async fn guarded_deletion_accepts_an_unused_codex_session_without_a_native_id() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-delete-unused-codex");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-delete-unused-codex");
     state
         .store
         .insert_session(&project_session(
@@ -1154,7 +1158,7 @@ async fn guarded_deletion_accepts_an_unused_codex_session_without_a_native_id() 
 
 #[tokio::test]
 async fn guarded_deletion_accepts_and_trashes_unused_grok_native_records() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-unused-grok");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-unused-grok");
     let account = dir.join("account");
     let native_id = "11111111-2222-3333-4444-555555555555";
     let records = account.join("sessions/work").join(native_id);
@@ -1190,7 +1194,7 @@ async fn guarded_deletion_accepts_and_trashes_unused_grok_native_records() {
 
 #[tokio::test]
 async fn unused_deletion_returns_the_native_identity_at_the_atomic_delete() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-delete-unused-identity");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-delete-unused-identity");
     let initial = project_session("unused", AgentId::CODEX, SessionStatus::Idle);
     state.store.insert_session(&initial).unwrap();
     let stale = state.session_record("unused").unwrap();
@@ -1235,7 +1239,7 @@ async fn unused_deletion_returns_the_native_identity_at_the_atomic_delete() {
 
 #[tokio::test]
 async fn guarded_deletion_refuses_a_first_turn_or_archived_owner_instead_of_cascading() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-delete-unused-race");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-delete-unused-race");
     let session = project_session("first-turn", AgentId::CODEX, SessionStatus::Idle);
     state.store.insert_session(&session).unwrap();
     let mut started = session.clone();
@@ -1244,12 +1248,12 @@ async fn guarded_deletion_refuses_a_first_turn_or_archived_owner_instead_of_casc
     state.save_session(&started).unwrap();
     state
         .store
-        .insert_session(&console_session("owner", SessionStatus::Archived))
+        .insert_session(&hub_session("owner", SessionStatus::Archived))
         .unwrap();
     state
         .store
         .insert_session(&Session {
-            origin: Origin::Console,
+            origin: Origin::Session,
             ..bound_session("child", SessionStatus::Archived, "owner")
         })
         .unwrap();
@@ -1278,7 +1282,7 @@ async fn guarded_deletion_refuses_a_first_turn_or_archived_owner_instead_of_casc
 #[tokio::test]
 async fn deleting_a_session_that_is_not_archived_needs_it_to_be_unused() {
     use SessionStatus::{Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-delete-unused");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-delete-unused");
     for session in [
         project_session("fresh", AgentId::CLAUDE, Idle),
         project_session("never-used", AgentId::CLAUDE, Interrupted),
@@ -1286,10 +1290,10 @@ async fn deleting_a_session_that_is_not_archived_needs_it_to_be_unused() {
             has_conversation: true,
             ..project_session("used", AgentId::CLAUDE, Idle)
         },
-        console_session("hub", Idle),
+        hub_session("hub", Idle),
         bound_session("opened-by-user", Idle, "hub"),
         Session {
-            origin: Origin::Console,
+            origin: Origin::Session,
             ..bound_session("started-by-agent", Idle, "hub")
         },
     ] {
@@ -1331,18 +1335,18 @@ async fn deleting_a_session_that_is_not_archived_needs_it_to_be_unused() {
     assert!(!used.poll_exit());
 }
 
-/// Deleting every archived console session of a console takes their archived bound sessions
+/// Deleting every archived hub session of a workspace takes their archived bound sessions
 /// too, at both levels; deleting a project's archived sessions takes the bound ones among them
-/// and leaves the console sessions; deleting a console session's archive takes its archived
+/// and leaves the hub sessions; deleting a hub session's archive takes its archived
 /// bound sessions, a bound coordinator's own included, and nothing else, and a project together
-/// with a console session is refused.
+/// with a hub session is refused.
 #[tokio::test]
-async fn deleting_archived_sessions_in_bulk_follows_the_binding_for_console_sessions_only() {
+async fn deleting_archived_sessions_in_bulk_follows_the_binding_for_hub_sessions_only() {
     use SessionStatus::Archived;
     let seed = |name: &str| {
-        let (state, dir) = console_with_project_and_accounts(&format!("coordinator-{name}"));
+        let (state, dir) = workspace_with_project_and_accounts(&format!("coordinator-{name}"));
         for session in [
-            console_session("hub", Archived),
+            hub_session("hub", Archived),
             bound_session("a", Archived, "hub"),
             bound_coordinator("coordinator", Archived, "hub"),
             bound_session("of-coordinator", Archived, "coordinator"),
@@ -1353,16 +1357,16 @@ async fn deleting_archived_sessions_in_bulk_follows_the_binding_for_console_sess
         (state, dir)
     };
 
-    let (state, _dir) = seed("bulk-console-scope");
-    delete_archived_sessions(&state, "console-1", None, None).unwrap();
+    let (state, _dir) = seed("bulk-workspace-scope");
+    delete_archived_sessions(&state, "workspace-1", None, None).unwrap();
     assert_eq!(session_ids(&state), ["unbound"]);
 
     let (state, _dir) = seed("bulk-project-scope");
-    delete_archived_sessions(&state, "console-1", Some("project-1"), None).unwrap();
+    delete_archived_sessions(&state, "workspace-1", Some("project-1"), None).unwrap();
     assert_eq!(session_ids(&state), ["hub"]);
 
     let (state, _dir) = seed("bulk-bound-scope");
-    delete_archived_sessions(&state, "console-1", None, Some("hub")).unwrap();
+    delete_archived_sessions(&state, "workspace-1", None, Some("hub")).unwrap();
     assert_eq!(session_ids(&state), ["hub", "unbound"]);
     for (project, owner, code) in [
         (
@@ -1373,22 +1377,22 @@ async fn deleting_archived_sessions_in_bulk_follows_the_binding_for_console_sess
         (None, Some("unbound"), error_code::UNKNOWN_SESSION),
         (None, Some("nobody"), error_code::UNKNOWN_SESSION),
     ] {
-        let refused =
-            delete_archived_sessions(&state, "console-1", project, owner).expect_err("not a scope");
+        let refused = delete_archived_sessions(&state, "workspace-1", project, owner)
+            .expect_err("not a scope");
         assert_eq!(code_of(&refused), code);
     }
     assert_eq!(session_ids(&state), ["hub", "unbound"]);
 }
 
-/// Archiving a console session reaches through its bound coordinator to the bound coordinator's own
+/// Archiving a hub session reaches through its bound coordinator to the bound coordinator's own
 /// sessions: refused, naming it, while one of those has a process although the bound coordinator
 /// itself has none, and otherwise archiving both levels.
 #[tokio::test]
-async fn archiving_a_console_session_covers_its_bound_coordinators_own_sessions() {
+async fn archiving_a_hub_session_covers_its_bound_coordinators_own_sessions() {
     use SessionStatus::{Archived, Idle, Interrupted, Working};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-two-levels");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-two-levels");
     for session in [
-        console_session("hub", Idle),
+        hub_session("hub", Idle),
         bound_coordinator("coordinator", Interrupted, "hub"),
         bound_session("running", Working, "coordinator"),
         bound_session("no-process", Interrupted, "coordinator"),
@@ -1426,9 +1430,9 @@ async fn archiving_a_console_session_covers_its_bound_coordinators_own_sessions(
 #[tokio::test]
 async fn a_finished_sessions_own_archive_follows_its_rule() {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-finished");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-finished");
     for session in [
-        console_session("hub", Idle),
+        hub_session("hub", Idle),
         bound_coordinator("coordinator", Archived, "hub"),
         bound_session("under-coordinator", Interrupted, "coordinator"),
         bound_session("own", Archived, "hub"),
@@ -1483,7 +1487,7 @@ async fn a_finished_sessions_own_archive_follows_its_rule() {
     ));
 
     for session in [
-        console_session("hub-2", Idle),
+        hub_session("hub-2", Idle),
         Session {
             locked: true,
             ..bound_session("locked", Archived, "hub-2")
@@ -1529,7 +1533,7 @@ async fn a_finished_sessions_own_archive_follows_its_rule() {
 /// user's request or a session's own tool alike, and the refusal changes nothing.
 #[tokio::test]
 async fn nothing_is_archived_or_deleted_once_the_handover_barrier_is_raised() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-archive-barrier");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-archive-barrier");
     for (id, status) in [
         ("worker", SessionStatus::Idle),
         ("archived", SessionStatus::Archived),

@@ -36,7 +36,7 @@ export async function keepProcesses(request: Request, ids: string[]): Promise<st
   return (await request({ type: "keep_processes", ids })).ids;
 }
 
-/** How many trees each project and each console session has: an entry per project with any, then one per console
+/** How many trees each project and each hub session has: an entry per project with any, then one per hub
  * session with any. */
 export async function listAllProcesses(request: Request): Promise<ProcessCount[]> {
   return (await request({ type: "list_all_processes" })).counts;

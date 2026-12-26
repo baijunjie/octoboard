@@ -2,7 +2,7 @@
 
 A **session request** is a session's `request_session` call asking the user to start a session that has **no owner**:
 it reports to the user, and neither the caller nor the caller's owner drives it (see "Which sessions an owner drives"
-in `docs/product/hub-orchestration.md`). It can be a project session in any project of any console, or a console
+in `docs/product/hub-orchestration.md`). It can be a project session in any project of any workspace, or a hub
 session. A session the caller wants to drive itself is one its `open_session` starts, which needs no approval; a
 request is for a session that should be nobody's, or for one in a place `open_session` does not reach.
 
@@ -21,7 +21,7 @@ of an owner's switch" in `docs/product/switching-session-accounts.md` and "The u
 dialog behaves, as this doc describes them; what it says of the session an approval starts, its brief and the branches
 it is handed does not apply to them.
 
-A console session's or project coordinator's call of a scheduled task tool that writes — `create_scheduled_task`,
+A hub session's or project coordinator's call of a scheduled task tool that writes — `create_scheduled_task`,
 `update_scheduled_task`, `set_scheduled_task_enabled`, `delete_scheduled_task` or `run_scheduled_task` — is a session
 request too, while **Automatically approve scheduled task changes** is off: the change is made only once the user
 approves it, in a plain confirmation with nothing to change (see "The user's approval of a session's task change" and
@@ -29,7 +29,7 @@ approves it, in a plain confirmation with nothing to change (see "The user's app
 the outcome message and how the dialog behaves, as this doc describes them; what it says of the session an approval
 starts, its brief and the branches it is handed does not apply to it.
 
-A console session's call of a skill and plugin tool that writes — `add_extension_marketplace`,
+A hub session's call of a skill and plugin tool that writes — `add_extension_marketplace`,
 `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`,
 `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`,
 `update_connector` or `update_plugin_server` — is a session request in the same way, while **Automatically approve skill, plugin and connector changes** is off (see "The user's approval of a change"
@@ -44,13 +44,13 @@ requests automatically" below).
 
 ## Who is offered the tool
 
-Every session is offered `request_session`: console sessions and project coordinators and workers, regardless of
-reporting relationship. The role description of every project session and the console session's
+Every session is offered `request_session`: hub sessions and project coordinators and workers, regardless of
+reporting relationship. The role description of every project session and the hub session's
 instruction file describe it.
 
 ## Continuing work in another session
 
-The console session's instructions and every project session's role description give the agent these rules:
+The hub session's instructions and every project session's role description give the agent these rules:
 
 - A request to pass its current work on to the next session, open another session to continue it, or request a peer
   defaults to `request_session`. The peer reports directly to the user. The brief carries progress, remaining work
@@ -59,7 +59,7 @@ The console session's instructions and every project session's role description 
   leaving the notes and ending work, without creating or transferring sessions or continuing work in the background.
 - `open_session` is for a recipient the caller should keep directing and receiving reports from. `handoff_session`
   replaces an existing session the caller owns; it does not pass the caller's own work on to a peer. Only a session
-  launched with those tools — a console session or a project coordinator, whether or not it has a console parent — is
+  launched with those tools — a hub session or a project coordinator, whether or not it has a hub parent — is
   given this rule; a worker is not, and its text names neither tool.
 - Instructions to persist until completion, permission to act without approval and earlier permission to delegate
   do not override the user's intent to continue in another session, or to end. If the agent cannot distinguish a peer
@@ -73,12 +73,12 @@ still controls whether a `request_session` call starts anything.
 
 | Argument | Required | Contents |
 |---|---|---|
-| `kind` | yes | `project` for a session in a project, `console` for a console session. No other value is accepted. |
-| `project` | no | For `project`: the project, by id in any console, or by a name that is unambiguous among the caller's own console's projects, else among every console's. Defaults to a project session's own project; a console session has to give it. Refused with `kind: console`. |
-| `console` | no | For `console`: the console, by id or by an unambiguous name. Defaults to the caller's own console. Refused with `kind: project`, whose session is in its project's console. |
+| `kind` | yes | `project` for a session in a project, `hub` for a hub session. No other value is accepted. |
+| `project` | no | For `project`: the project, by id in any workspace, or by a name that is unambiguous among the caller's own workspace's projects, else among every workspace's. Defaults to a project session's own project; a hub session has to give it. Refused with `kind: hub`. |
+| `workspace` | no | For `hub`: the workspace, by id or by an unambiguous name. Defaults to the caller's own workspace. Refused with `kind: project`, whose session is in its project's workspace. |
 | `brief` | yes | The task, as `open_session`'s brief (see "Handing out a task: the brief" in `docs/product/hub-orchestration.md`). |
 | `title` | no | The new session's name, as `open_session` takes it: left out or blank, it is titled from its goal (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
-| `agent`, `account`, `model`, `effort`, `compatibility` | no | The new session's agent, account, model, reasoning effort and compatibility switches, exactly as `open_session` takes them (see "The console session's tools" in `docs/product/hub-orchestration.md`); `account` is read among the accounts of the agent the new session will run. Left out, `agent` and `account` are settled as "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md` describes, in the caller's own console and in another: a left-out account is one of that agent's, and the session never moves to another agent. |
+| `agent`, `account`, `model`, `effort`, `compatibility` | no | The new session's agent, account, model, reasoning effort and compatibility switches, exactly as `open_session` takes them (see "The hub session's tools" in `docs/product/hub-orchestration.md`); `account` is read among the accounts of the agent the new session will run. Left out, `agent` and `account` are settled as "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md` describes, in the caller's own workspace and in another: a left-out account is one of that agent's, and the session never moves to another agent. |
 | `branches` | no | For `project`: local branches, by name, to transfer to the new session (see "Transferring branches" below). Left out, or an empty list, the request transfers nothing and behaves as one without it. |
 
 **A request that could never be carried out is refused before the user is asked**, with the reason in prose and no
@@ -88,8 +88,8 @@ that determination is still pending), an agent that is not added, an account tha
 in (an account whose quota is used up is not refused; see "When the agent or the account cannot open a session" in
 `docs/product/opening-sessions.md`), a model or effort the agent does not offer, a compatibility switch the agent does
 not declare — and a `kind` that is neither value, a
-`project` or `console` given for the other kind, a project or console that does not exist, a name that names more than
-one, a console session asking for a project session without naming the project, and `branches` the request cannot
+`project` or `workspace` given for the other kind, a project or workspace that does not exist, a name that names more than
+one, a hub session asking for a project session without naming the project, and `branches` the request cannot
 transfer (see "Transferring branches" below).
 
 ## Approving requests automatically
@@ -97,7 +97,7 @@ transfer (see "Transferring branches" below).
 Each kind of request has an application setting of its own, all seven **off by default** and independent of one
 another: **Automatically approve session requests** for `request_session`, **Automatically approve resume requests**
 for `request_resume_session`, **Automatically approve branch claims** for `claim_branches`, **Automatically approve
-skill and plugin changes** for a console session's skill and plugin tools that write, **Automatically approve
+skill and plugin changes** for a hub session's skill and plugin tools that write, **Automatically approve
 account switches** for an owner's `switch_session_account`,
 **Automatically approve handoffs** for an owner's `handoff_session`, and **Automatically approve scheduled task
 changes** for the scheduled task tools that write (see the sections of the same names in
@@ -270,12 +270,12 @@ dialog (see "Approving requests automatically" above):
    defaulted to when the call was made, the other overrides applied, listed as *starting* until its launch settles,
    and its folder-trust confirmation handled the same way (see "Handing out a task: the brief", "Naming the sessions a
    session starts" and    "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`).
-   A console session is    started in the named console, with that console's badge colour assigned as for any console
+   A hub session is    started in the named workspace, with that workspace's badge colour assigned as for any hub
    session. The approval is    answered only once the launch has settled, with the launch's own refusal when it fails
    (see "Starting the session" in    `docs/product/opening-sessions.md`).
 2. **It has no owner.** A project session is an ordinary independent project session, which the user owns and which can
    start and drive sessions of its own project (see "Project coordinators' tools" in
-   `docs/product/hub-orchestration.md`); a console session is an ordinary console session of its console.
+   `docs/product/hub-orchestration.md`); a hub session is an ordinary hub session of its workspace.
 3. **Its opening prompt says who asked for it.** The brief is preceded by a paragraph naming the requesting session by
    id and title, saying the session was started at that session's request with the user's approval — or, for an
    automatic approval, automatically under the user's setting to approve session requests without asking — that nobody
@@ -297,12 +297,12 @@ The call returns:
 | Field | Contents |
 |---|---|
 | `session` | The new session's id. |
-| `kind` | `project` or `console`. |
+| `kind` | `project` or `hub`. |
 | `agent` | The agent it runs. |
 | `title` | Its title. |
-| `console` | The console it is in. |
-| `project` | The project it is in, or null for a console session. |
-| `note` | Prose telling the caller that the user approved — or, for an automatic approval, that Octoboard approved the request automatically because the user has chosen to have session requests approved without asking — and which session was started — its kind, id, title, agent and project or console; that it has no owner and reports to the user, not to the caller; that it is not the caller's to drive and the caller should follow the user's direction on continuing its own work or ending after the transfer; where the request named branches, what became of them (see "Transferring branches" below); that `inform_session` tells it something that touches its work, and, where the caller has `get_session`, that it reads it. Where the caller is independent, has `bind_to_session`, and could be bound to the new session under the rules a binding keeps, the note adds that `bind_to_session` with the new session as `owner` makes the caller one of its sessions — the way a project session comes to be driven by a console session it asked for (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`). |
+| `workspace` | The workspace it is in. |
+| `project` | The project it is in, or null for a hub session. |
+| `note` | Prose telling the caller that the user approved — or, for an automatic approval, that Octoboard approved the request automatically because the user has chosen to have session requests approved without asking — and which session was started — its kind, id, title, agent and project or workspace; that it has no owner and reports to the user, not to the caller; that it is not the caller's to drive and the caller should follow the user's direction on continuing its own work or ending after the transfer; where the request named branches, what became of them (see "Transferring branches" below); that `inform_session` tells it something that touches its work, and, where the caller has `get_session`, that it reads it. Where the caller is independent, has `bind_to_session`, and could be bound to the new session under the rules a binding keeps, the note adds that `bind_to_session` with the new session as `owner` makes the caller one of its sessions — the way a project session comes to be driven by a hub session it asked for (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`). |
 
 **No window follows the new session.** Approving selects nothing and changes no window's view or focus mode.
 
@@ -320,7 +320,7 @@ the caller owns, without the user's approval (see "Transferring branches to a se
 **What is refused before the user is asked**, with the reason in prose and no dialog shown, as any other refusal:
 
 - `branches` that is not a list of strings, or that holds a blank name;
-- any branch named for `kind: console`;
+- any branch named for `kind: hub`;
 - branches named for a project that is not in a git repository;
 - a branch that is not the requester's to transfer in the repository of the project the new session would be in —
   it does not exist there, the requester's own git did not report creating it and it was not handed to it, or another
@@ -418,22 +418,22 @@ hand off a session, add or remove a marketplace, or change automatic updates sho
 the whole name. The buttons cannot be used for half a second after the sheet has come up, after the next request takes
 the place of the one answered, or after the app comes back from the background, so that a tap meant for what was there
 before answers nothing. A request that arrives while a sheet of the device's screen, or a confirmation asked
-outside one (restoring changes, merging a pull, unbinding or deleting a session, deleting a console, closing a
+outside one (restoring changes, merging a pull, unbinding or deleting a session, deleting a workspace, closing a
 terminal), is open waits for it to close.
 
 - **One sentence says who asks and for what.** It names the requesting session by its displayed name (see
   "Displayed names" in `docs/product/session-titles.md`; its id where the window does not know the session) and where
-  that session lives — its project for a project session, plus its console only where that is not the console the new
-  session would be in, since a request can come from any project or console; a requester in the very project the new
+  that session lives — its project for a project session, plus its workspace only where that is not the workspace the new
+  session would be in, since a request can come from any project or workspace; a requester in the very project the new
   session would be in, or one the window does not know, is named without either; then
-  the agent the new session would run and where it would be — a project and that project's console, or, for a console
-  session, the console alone; and it ends saying the new session would report to the user. The console is so named
-  once where both sessions share it. A project or console the window does not know is named by its id.
+  the agent the new session would run and where it would be — a project and that project's workspace, or, for a hub
+  session, the workspace alone; and it ends saying the new session would report to the user. The workspace is so named
+  once where both sessions share it. A project or workspace the window does not know is named by its id.
 - **Where the request transfers branches, a second sentence names them**, saying they would be transferred to the new
   session. Each branch is shown as code, and they are joined as the window's language joins a list. With none, the
   dialog says only the first sentence.
 - **The sentences hold nothing the agent wrote**: the dialog is the one place the user's approval is enforced, so they
-  say only what Octoboard knows. The names of sessions, projects and consoles in them are the ones the user gave, each
+  say only what Octoboard knows. The names of sessions, projects and workspaces in them are the ones the user gave, each
   shown as a name in the ordinary font rather than in quotation marks; the branches they name were each checked to be
   one the requester is responsible for before the user was asked. The brief is shown apart, folded away (see below):
   it is the brief as Octoboard renders it into the new session's opening prompt (see "Handing out a task: the brief" in

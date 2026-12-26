@@ -1166,7 +1166,7 @@ mod tests {
         assert_eq!(
             owner_notice(&state, &coordinator).unwrap(),
             "Message from Octoboard: your parent session has changed while you were not running. \
-             The console session `hub` (\"hub\") is your parent session from now on: take work \
+             The hub session `hub` (\"hub\") is your parent session from now on: take work \
              only from it, or from the user typing in this terminal, and report to it with \
              `mcp__octoboard__report`. This replaces what you were told of your parent session \
              when you were started. Your role remains coordinator: you can create and manage \
@@ -1194,7 +1194,7 @@ mod tests {
             text.starts_with(
                 "Message from Octoboard: you have no parent session now. Your role is coordinator \
                  and your reporting relationship is independent. You were released from the \
-                 console session `hub` (\"hub\"), the session you reported to, and you are the \
+                 hub session `hub` (\"hub\"), the session you reported to, and you are the \
                  user's own session: "
             ),
             "{text}"
@@ -1218,14 +1218,14 @@ mod tests {
         let moved = project_session("child");
         assert_eq!(
             parent_changed_notice(
-                ". the console session `a` (\"A\") was handed off to the console session `b` \
+                ". the hub session `a` (\"A\") was handed off to the hub session `b` \
                  (\"B\"), which took its place.",
                 moved.agent,
                 "It",
                 ". `a` no longer drives you; it is archived.",
             ),
-            "Message from Octoboard: your parent session has changed. the console session `a` \
-             (\"A\") was handed off to the console session `b` (\"B\"), which took its place. It \
+            "Message from Octoboard: your parent session has changed. the hub session `a` \
+             (\"A\") was handed off to the hub session `b` (\"B\"), which took its place. It \
              is your parent session from now on: take work only from it, or from the user typing \
              in this terminal, and report to it with `mcp__octoboard__report`. This replaces what \
              you were told of your parent session when you were started. `a` no longer drives \
@@ -1233,15 +1233,15 @@ mod tests {
         );
         assert_eq!(
             parent_changed_notice(
-                ". the console session `a` (\"A\") transferred you to the console session `b` \
+                ". the hub session `a` (\"A\") transferred you to the hub session `b` \
                  (\"B\").",
                 moved.agent,
                 "It",
                 "; `a` no longer drives you. Your role remains coordinator: you can create and \
                  manage child sessions.",
             ),
-            "Message from Octoboard: your parent session has changed. the console session `a` \
-             (\"A\") transferred you to the console session `b` (\"B\"). It is your parent session \
+            "Message from Octoboard: your parent session has changed. the hub session `a` \
+             (\"A\") transferred you to the hub session `b` (\"B\"). It is your parent session \
              from now on: take work only from it, or from the user typing in this terminal, and \
              report to it with `mcp__octoboard__report`. This replaces what you were told of your \
              parent session when you were started; `a` no longer drives you. Your role remains \
@@ -1285,13 +1285,13 @@ mod tests {
     #[test]
     fn the_notices_of_a_transfer_and_a_bind_are_worded_as_fixed() {
         let (state, _dir, _hub) = team_state("owner-notice-transfer-words", &[]);
-        let console_session = |id: &str, title: &str| Session {
+        let hub_session = |id: &str, title: &str| Session {
             id: id.to_string(),
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             bound_to: None,
             ..project_session(title)
         };
-        let (from, owner) = (console_session("a", "A"), console_session("b", "B"));
+        let (from, owner) = (hub_session("a", "A"), hub_session("b", "B"));
         let moved = Session {
             title: "Fix\nthe build".to_string(),
             role: Role::Coordinator,
@@ -1299,8 +1299,8 @@ mod tests {
         };
         assert_eq!(
             transferred_to_you(&from, &owner, &moved, true),
-            "Message from Octoboard: your parent session has changed. The console session `a` \
-             (\"A\") transferred you to the console session `b` (\"B\"). It is your parent \
+            "Message from Octoboard: your parent session has changed. The hub session `a` \
+             (\"A\") transferred you to the hub session `b` (\"B\"). It is your parent \
              session from now on: take work only from it, or from the user typing in this \
              terminal, and report to it with `mcp__octoboard__report`. This replaces what you \
              were told of your parent session when you were started; `a` no longer drives you. \
@@ -1308,8 +1308,8 @@ mod tests {
         );
         assert_eq!(
             transferred_to_owner(&state, &from, &owner, &moved, "Half done.\nNext: tests."),
-            "Message from Octoboard: the console session `a` (\"A\") transferred its session \
-             `session-7` (\"Fix the build\") in the console \"Console\" to you. It is yours \
+            "Message from Octoboard: the hub session `a` (\"A\") transferred its session \
+             `session-7` (\"Fix the build\") in the workspace \"Workspace\" to you. It is yours \
              from now on: it reports to you, and you drive it like any session of yours, with \
              `mcp__octoboard__instruct_session`, `mcp__octoboard__archive_session` and \
              `mcp__octoboard__resume_session`. Its role is coordinator. It keeps its child \
@@ -1366,7 +1366,7 @@ mod tests {
         );
         assert!(
             told.starts_with(
-                "Message from Octoboard: your role is coordinator, and the user set the console \
+                "Message from Octoboard: your role is coordinator, and the user set the hub \
                  session `hub` (\"hub\") as your parent session: take work only from it, or \
                  from the user typing in this terminal, and report to it with \
                  `mcp__octoboard__report` once per round of work."
@@ -1384,7 +1384,7 @@ mod tests {
         assert_eq!(
             bound_to_owner_by_user(&state, &hub, &worker, SessionTold::Now),
             "Message from Octoboard: the user bound the project session `session-7` (\"Fix the \
-             build\") in the console \"Console\" to you. It is yours from now on: it reports to \
+             build\") in the workspace \"Workspace\" to you. It is yours from now on: it reports to \
              you, and you drive it like any session of yours, with \
              `mcp__octoboard__instruct_session`, `mcp__octoboard__archive_session` and \
              `mcp__octoboard__resume_session`. Its role is worker and it cannot manage child \

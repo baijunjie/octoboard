@@ -126,7 +126,7 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   react-aria drops). `native` validation locks the dialog out of submitting. A `SearchField` takes that message through
   its `error` prop, drawn under the whole field, its trailing toggles included; a `TextField` holding a `FieldRow` puts
   the `FieldErrorMessage` after the row, so it sits under the input and the button beside it.
-- **A form that edits a console, project or account uses `useCheckedEdit` and sends only the changed fields with their
+- **A form that edits a workspace, project or account uses `useCheckedEdit` and sends only the changed fields with their
   `base_versions`**; a field the store moved past shows the store's value (announced through
   `ChangedElsewhereAnnouncer` if the user had edited it), and only the race the window cannot foresee is refused at
   submit (`write_conflict`). A dialog saving a whole list in one write instead keeps the edits, holds its submit, says

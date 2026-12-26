@@ -9,13 +9,13 @@ export type OwnerKind = AsideOwner["kind"];
 export const OWNER_KINDS: Record<OwnerKind, readonly PanelKind[]> = {
   project: ["report", "terminal", "files", "processes"],
   report: ["report", "terminal", "processes"],
-  console: ["terminal"],
+  workspace: ["terminal"],
 };
 
 /** The kinds of an owner's stack that belong to a session rather than to the owner: whether one is
  * open is kept per session, not in the stack every session of the owner shares, and the stored stack
  * never holds one. */
-export const SESSION_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["report"], report: [], console: [] };
+export const SESSION_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["report"], report: [], workspace: [] };
 
 const NO_KINDS: readonly string[] = [];
 
@@ -24,7 +24,7 @@ const NO_KINDS: readonly string[] = [];
 const UNAVAILABLE_KINDS: Record<OwnerKind, readonly (readonly PanelKind[])[]> = {
   project: unavailableTable("project"),
   report: unavailableTable("report"),
-  console: unavailableTable("console"),
+  workspace: unavailableTable("workspace"),
 };
 
 function unavailableTable(owner: OwnerKind): (readonly PanelKind[])[] {
@@ -39,9 +39,9 @@ export function unavailableKinds(owner: OwnerKind | undefined, reportSessionId: 
 }
 
 /** The kinds open in an owner's stack until the user changes it. The Terminal panel is not among
- * them: opening it starts a shell when the project or console has none, which only the user's own
- * opening should do; so a console's stack, which has nothing else, starts closed. */
-const DEFAULT_OPEN: Record<OwnerKind, readonly PanelKind[]> = { project: ["files"], report: ["report"], console: [] };
+ * them: opening it starts a shell when the project or workspace has none, which only the user's own
+ * opening should do; so a workspace's stack, which has nothing else, starts closed. */
+const DEFAULT_OPEN: Record<OwnerKind, readonly PanelKind[]> = { project: ["files"], report: ["report"], workspace: [] };
 
 /** The F6 region a kind's panel is: the `data-region` its card carries. */
 export type PanelRegion = `panel-${PanelKind}`;
@@ -215,14 +215,14 @@ export function parseStacks(raw: string | null, legacyHidden = false): PanelStac
   const defaults = (): PanelStacks => ({
     project: legacyHidden ? { open: [], shares: {} } : defaultStack("project"),
     report: legacyHidden ? { open: [], shares: {} } : defaultStack("report"),
-    console: defaultStack("console"),
+    workspace: defaultStack("workspace"),
   });
   if (raw === null) return defaults();
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return defaults();
     const record = value as Record<string, unknown>;
-    return { project: parseOne(record.project, "project"), report: parseOne(record.report, "report"), console: parseOne(record.console, "console") };
+    return { project: parseOne(record.project, "project"), report: parseOne(record.report, "report"), workspace: parseOne(record.workspace, "workspace") };
   } catch {
     return defaults();
   }
@@ -231,7 +231,7 @@ export function parseStacks(raw: string | null, legacyHidden = false): PanelStac
 /** The text to store: each owner's open kinds and their shares, not the maximized one. */
 export function serializeStacks(stacks: PanelStacks): string {
   const one = ({ open, shares, columnShare }: PanelStack) => ({ open, shares, columnShare });
-  return JSON.stringify({ project: one(stacks.project), report: one(stacks.report), console: one(stacks.console) });
+  return JSON.stringify({ project: one(stacks.project), report: one(stacks.report), workspace: one(stacks.workspace) });
 }
 
 /** Which of the F6 regions the panels are, in the order F6 visits them: the open ones are shown. A

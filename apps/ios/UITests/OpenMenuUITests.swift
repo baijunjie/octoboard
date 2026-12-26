@@ -92,16 +92,16 @@ final class OpenMenuUITests: UITestCase {
     }
   }
 
-  /// The changes leave what the switcher shows of its consoles as it was.
+  /// The changes leave what the switcher shows of its workspaces as it was.
   @MainActor
-  func testTheConsoleSwitcherKeepsItsPlaceAsASessionChanges() throws {
+  func testTheWorkspaceSwitcherKeepsItsPlaceAsASessionChanges() throws {
     try XCTSkipIf(isPad, menuFits)
     XCUIDevice.shared.orientation = .landscapeLeft
     addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
     launch(changing + largestText)
-    tap("Switch console")
+    tap("Switch workspace")
     // The menu makes its last item only once scrolled to it, and drops it again back at its top.
-    let item = button("New console")
+    let item = button("New workspace")
     let list = app.collectionViews.containing(NSPredicate(format: "label == %@", "Personal, 1")).firstMatch
     _ = button("Personal, 1").waitOrFail().restingFrame()
     XCTAssertFalse(item.exists, "The menu is too short to scroll")

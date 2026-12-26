@@ -161,7 +161,7 @@ async fn a_turned_off_account_loses_its_reading_and_is_read_at_once_when_turned_
 #[tokio::test]
 async fn a_turned_off_account_with_a_running_session_is_still_read_until_the_session_stops() {
     let (state, dir) =
-        crate::test_support::app::console_with_project_and_accounts("quota-scope-in-use");
+        crate::test_support::app::workspace_with_project_and_accounts("quota-scope-in-use");
     state.set_agent_availability(vec![crate::protocol::AgentAvailability {
         agent: AgentId::CODEX,
         availability: Availability::Available,

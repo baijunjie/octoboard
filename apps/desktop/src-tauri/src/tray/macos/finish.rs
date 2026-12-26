@@ -60,7 +60,7 @@ pub(super) fn finish_opening_menu(
 /// order `finish_order` gives; gives the row of tabs its control; gives the lines that are a
 /// section's heading their row, with the picture just made a template where it is one; then
 /// dresses each quota submenu's lines as the rows they stand for (`dress_submenu`). Opening lines
-/// keep their native menu item and receive title attachments for available console-account
+/// keep their native menu item and receive title attachments for available workspace-account
 /// quotas. The quota submenus come before any other submenu, so they are the first ones.
 fn dress_menu(
     menu: &objc2_app_kit::NSMenu,

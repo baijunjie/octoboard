@@ -23,11 +23,11 @@ fn launcher(started: &StandIns) -> Launcher {
 /// Where the session a run starts reports to.
 #[derive(Clone, Copy, PartialEq)]
 enum ReportsTo {
-    /// The user: the task names no console session.
+    /// The user: the task names no hub session.
     User,
-    /// The console session `hub`, which can take it.
+    /// The hub session `hub`, which can take it.
     Hub,
-    /// The console session `hub`, archived, so that the session starts independent.
+    /// The hub session `hub`, archived, so that the session starts independent.
     ArchivedHub,
 }
 
@@ -47,17 +47,17 @@ async fn started(
 ) -> (Arc<AppState>, String, Kept) {
     let stand_ins = StandIns::default();
     let (state, dir) = state_for_opening(name);
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     project.path = dir.to_string_lossy().into_owned();
     state.store.insert_project(&project).unwrap();
-    let mut hub = crate::test_support::bare_session("hub", crate::protocol::SessionKind::Console);
+    let mut hub = crate::test_support::bare_session("hub", crate::protocol::SessionKind::Hub);
     if reports_to == ReportsTo::ArchivedHub {
         hub.status = SessionStatus::Archived;
     }
     state.store.insert_session(&hub).unwrap();
     let mut task = ScheduledTask {
         id: "t".to_string(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: Some("project-1".to_string()),
         launch: Default::default(),
         prompt: "Check the build".to_string(),
@@ -204,10 +204,10 @@ async fn an_abnormal_first_turn_is_not_archived_and_neither_is_a_later_one() {
     assert!(stays(&state, &id).await);
 }
 
-/// A session reporting to a console session is left to the rule that archives it on its `done`
+/// A session reporting to a hub session is left to the rule that archives it on its `done`
 /// report, whatever the switch says.
 #[tokio::test]
-async fn a_session_reporting_to_a_console_session_is_left_alone() {
+async fn a_session_reporting_to_a_hub_session_is_left_alone() {
     let (state, id, _dir) =
         started("auto-archive-bound", true, ReportsTo::Hub, AgentId::CLAUDE).await;
     assert_eq!(
@@ -246,7 +246,7 @@ async fn a_first_turn_ending_at_a_usage_limit_dialog_is_not_archived() {
     assert!(stays(&state, &id).await);
 }
 
-/// A session that could not report to the console session its task names starts independent and
+/// A session that could not report to the hub session its task names starts independent and
 /// is archived like any other.
 #[tokio::test]
 async fn a_session_started_independent_is_archived_like_any_other() {

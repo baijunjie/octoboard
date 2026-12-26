@@ -26,7 +26,7 @@
 //!   text passed on a later launch is silently ignored; Grok persists `--rules` into the session
 //!   record. The role text is therefore a function of the session's kind, the owner it had at
 //!   launch and its agent alone, and names that owner: a later change of owner is told to the
-//!   session in prose and replaces what the text says (a coordinator that sets a console parent
+//!   session in prose and replaces what the text says (a coordinator that sets a hub parent
 //!   only after it was launched independent is launched with that parent named from then on). It
 //!   is still passed on every launch, because Claude Code re-renders its snapshot from whatever
 //!   *that* launch passed after a compaction.
@@ -106,14 +106,14 @@ pub struct LaunchSpec<'a> {
     /// Octoboard's own session id. Not the agent's — it identifies the session to the daemon, and
     /// is what the injected MCP server is launched with.
     pub session_id: &'a str,
-    /// Whether this is a console or a project session, which decides both the role text and the
+    /// Whether this is a hub or a project session, which decides both the role text and the
     /// tools its MCP server announces.
     pub kind: SessionKind,
     /// Who this session reports to, if anyone, which decides what its role text tells it is
-    /// waiting on it and which tools its MCP server announces. Never set for a console session.
+    /// waiting on it and which tools its MCP server announces. Never set for a hub session.
     pub owner: Option<Owner>,
     /// The project's effective git workflow settings, read when the launch was assembled, which
-    /// shape the development rule in the role text. Never set for a console session.
+    /// shape the development rule in the role text. Never set for a hub session.
     pub git_workflow: Option<GitWorkflowSettings>,
     /// The application setting `ask_questions_as_choices` as it stood when the launch was
     /// assembled, which decides whether a project session's role text asks it to put questions
@@ -177,7 +177,7 @@ pub struct LaunchSpec<'a> {
     /// (`AppState::agent_query_homes`), for an adapter to read what such a run left of the account.
     pub run_homes: &'a Path,
     /// The model to launch with, in the agent's own spelling; `None` leaves it to the agent. Read
-    /// from the setting for this agent of the session's console (a console session) or of its
+    /// from the setting for this agent of the session's workspace (a hub session) or of its
     /// project (a project session), and `None` when that setting is unset.
     pub model: Option<&'a str>,
     /// The reasoning effort to launch with, in the agent's own spelling; `None` leaves it to the
@@ -206,7 +206,7 @@ pub struct LaunchSpec<'a> {
     /// The token that session's MCP server authenticates to the daemon with.
     pub mcp_token: &'a str,
     /// The cross-project guard to inject, which the launch wrote the list of; absent for a
-    /// console session and while the setting that keeps sessions to their own project is off.
+    /// hub session and while the setting that keeps sessions to their own project is off.
     pub guard: Option<GuardHook<'a>>,
     /// Whether this launch turns the agent's own memory across sessions off. Set by generic code
     /// through [`turns_native_memory_off`], never by an adapter; a provider whose descriptor
@@ -215,7 +215,7 @@ pub struct LaunchSpec<'a> {
     pub native_memory_off: bool,
     /// The index of the session's Octoboard memory at this launch, the most recently updated
     /// first: a project session's place's, which its role description carries as a launch
-    /// snapshot. Empty for a console session, whose index is in its instruction file instead, and
+    /// snapshot. Empty for a hub session, whose index is in its instruction file instead, and
     /// while `memory_enabled` is off.
     pub memory: &'a [crate::protocol::MemoryIndexEntry],
     /// The application setting `memory_enabled` at this launch: whether the session is offered
@@ -244,7 +244,7 @@ pub struct LaunchSpec<'a> {
 /// Whether a launch for a provider described by `descriptor` turns the agent's own memory across
 /// sessions off: while Octoboard's memory is on (`memory_enabled`, the application setting at the
 /// launch), wherever the provider declares a per-launch switch for it, for every session. A
-/// console session keeps what it learns in its console's Octoboard memory, and a project session
+/// hub session keeps what it learns in its workspace's Octoboard memory, and a project session
 /// in the memory shared at its project's location, each read by every agent and
 /// account; the agent's own memory is split by agent and account, and a second place to save
 /// would compete with it. While Octoboard's memory is off, the agent's own memory is left as the
@@ -315,6 +315,7 @@ const _: () = assert!(MCP_TOOL_TIMEOUT_SECS > crate::session_tools::CALL_TIMEOUT
 pub fn mcp_server_command(spec: &LaunchSpec<'_>) -> (String, Vec<String>) {
     let mut args = vec![
         "mcp".to_string(),
+        "--workspace-tools".to_string(),
         "--session".to_string(),
         spec.session_id.to_string(),
         "--kind".to_string(),
@@ -1526,7 +1527,7 @@ pub mod tests {
     }
 
     /// While Octoboard's memory is on, every session's launch turns the agent's own memory off,
-    /// console and project alike, for a provider that declares a per-launch switch for it; while
+    /// workspace and project alike, for a provider that declares a per-launch switch for it; while
     /// it is off, no launch does. Which provider it is decides nothing else.
     #[test]
     fn a_launch_turns_native_memory_off_only_while_memory_is_on_and_a_switch_is_declared() {
@@ -1757,7 +1758,7 @@ pub mod tests {
         SpecFixture {
             session_id: "session-1".to_string(),
             kind: crate::protocol::SessionKind::Project,
-            owner: Some(Owner::Console),
+            owner: Some(Owner::Hub),
             git_workflow: Some(crate::protocol::GitWorkflowSettings::default()),
             ask_questions_as_choices: true,
             user_language: None,
@@ -2242,7 +2243,7 @@ pub mod tests {
     }
 
     /// The child starts its catalogue from its own arguments, so a worker has to say so there, and
-    /// a coordinator, with a console parent or without a parent, must not; after launch it follows
+    /// a coordinator, with a hub parent or without a parent, must not; after launch it follows
     /// the daemon's answers.
     #[test]
     fn the_mcp_child_is_told_whether_the_session_is_a_worker() {
@@ -2259,7 +2260,7 @@ pub mod tests {
         assert!(!owned
             .iter()
             .any(|arg| arg == "--key" || arg.contains("feedface")));
-        fixture.owner = Some(Owner::ConsoleOfCoordinator);
+        fixture.owner = Some(Owner::HubOfCoordinator);
         let (_, coordinator) = super::mcp_server_command(&fixture.spec());
         assert!(!coordinator.contains(&"--worker".to_string()));
         fixture.owner = None;
@@ -2364,7 +2365,7 @@ pub mod tests {
     /// Every registered provider takes skills, plugins and plugin MCP servers as its descriptor
     /// declares, given what generic code hands it (`LaunchExtensions::for_provider`): a session of
     /// a provider that takes skills through the fallback has the skill index in its role
-    /// description, a console session as well as a project session, and one that takes them
+    /// description, a hub session as well as a project session, and one that takes them
     /// natively is given the skill's directory instead; one that loads plugins whole is given the
     /// plugin, and otherwise the plugin's MCP servers are in the MCP configuration its launch
     /// injects.
@@ -2430,7 +2431,7 @@ pub mod tests {
                 .for_provider(support, agent.descriptor().capabilities.connector_cwd);
             for kind in [
                 crate::protocol::SessionKind::Project,
-                crate::protocol::SessionKind::Console,
+                crate::protocol::SessionKind::Hub,
             ] {
                 let mut fixture = fixture_with_home(*agent);
                 fixture.kind = kind;
@@ -2521,8 +2522,8 @@ pub mod tests {
             .collect();
         let owners = [
             None,
-            Some(Owner::Console),
-            Some(Owner::ConsoleOfCoordinator),
+            Some(Owner::Hub),
+            Some(Owner::HubOfCoordinator),
             Some(Owner::Project {
                 session_id: "0".repeat(36),
             }),

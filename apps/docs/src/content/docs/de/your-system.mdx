@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/de/windows-uninstaller.mdx";
 ## Die Regel
 
 - <strong>Was {productName} einem Agenten mitgibt, erreicht ihn bei jedem Start, und nur dort.</strong> Seine Status-Hooks, sein eigener MCP-Server und die Rolle, die es einer Sitzung beschreibt, werden beim Start des Agenten übergeben oder liegen im eigenen Ordner von {productName}. Dafür wird keine Datei von dir und keine eines Agenten bearbeitet; ein Agent, den du allein startest, läuft also ohne all das.
-- <strong>{productName} fügt deinen Einstellungen keinen eigenen Hook hinzu und entscheidet für dich nichts über den Ordner eines Projekts.</strong> Ob dem Ordner eines Projekts vertraut wird, sagst du, und der Agent hält es fest. Der einzige Ordner, für den {productName} selbst antwortet, ist der eigene Ordner einer Konsole, der {productName} gehört (siehe unten).
+- <strong>{productName} fügt deinen Einstellungen keinen eigenen Hook hinzu und entscheidet für dich nichts über den Ordner eines Projekts.</strong> Ob dem Ordner eines Projekts vertraut wird, sagst du, und der Agent hält es fest. Der einzige Ordner, für den {productName} selbst antwortet, ist der eigene Ordner eines Arbeitsbereichs, der {productName} gehört (siehe unten).
 - <strong>Was ein Agent für sich selbst schreibt, gehört dem Agenten.</strong> Seine Gesprächsaufzeichnungen, Caches und Protokolle, die Anmeldedaten und das Vertrauen, das er festhält, wenn seine eigene Frage beantwortet wird, schreibt er so, wie wenn du ihn ohne {productName} benutzt. Das gilt auch für die Ersteinrichtung, die das eigene Programm eines Agenten vornimmt, wenn es zum ersten Mal in einem Konfigurationsordner läuft; eine Abfrage von {productName} im Hintergrund kann sie auslösen, bevor du selbst zum ersten Mal startest (siehe unten).
 - <strong>Um die Arbeit in deinen Projekten geht es auf dieser Seite nicht.</strong> Dateien eines Projekts bearbeiten, Git-Vorgänge, Branches und Worktrees sind die Entwicklungsarbeit, für die du ein Projekt hinzufügst.
 
@@ -51,13 +51,15 @@ Die in den Agentenkonten gespeicherten Gespräche, Einstellungen und Vertrauense
 - <strong>Einstellungen und Plugins, die du in einer Grok-Build-Sitzung änderst.</strong> Ist deine <code dir="ltr">config.toml</code> ein Link auf eine Datei, wird ein Design, ein Plugin-Schalter oder ein Standardmodell, das du in einer Sitzung änderst, beim Ende der Sitzung in diese Datei geschrieben, so wie Grok es selbst gespeichert hätte. Ein Plugin, das du in einer Sitzung installierst, wird in der eigenen Plugin-Registrierung deines Grok-Ordners festgehalten, sofern er eine hat.
 - <strong>Das Vertrauen von Grok Build in den Ordner eines Projekts.</strong> Sobald du zugestimmt hast, dem Ordner eines Projekts zu vertrauen (<strong>Vertrauen und fortfahren</strong> oder deine eigene Antwort im Terminal), wird der eine Eintrag, den Grok geschrieben hat, unverändert in die Vertrauensliste in deinem Grok-Ordner übernommen.
 
-#### Vertrauenseinträge für Konsolenordner
+<span id="vertrauenseinträge-für-konsolenordner"></span>
 
-Konsolensitzungen verwenden einen Arbeitsordner von {productName}. Die App beantwortet die Vertrauensabfrage für diesen Ordner automatisch. Ob du einem Projektordner vertraust, entscheidest du selbst.
+#### Vertrauenseinträge für Arbeitsbereichsordner
 
-| Agent | Was bleibt nach der Konsolensitzung? |
+Hub-Sitzungen verwenden einen Arbeitsordner von {productName}. Die App beantwortet die Vertrauensabfrage für diesen Ordner automatisch. Ob du einem Projektordner vertraust, entscheidest du selbst.
+
+| Agent | Was bleibt nach der Hub-Sitzung? |
 | --- | --- |
-| Claude Code | Der Konsolenordner behält seinen Eintrag in der Vertrauensliste. |
+| Claude Code | Der Arbeitsbereichsordner behält seinen Eintrag in der Vertrauensliste. |
 | Codex | Üblicherweise bleibt kein Eintrag. Liegt der Ordner in einem Git-Repository, gilt das Vertrauen für das gesamte Repository. Wenn dein gesamter Benutzerordner in Git liegt, gilt es für diesen ganzen Ordner. |
 | Grok Build, Antigravity CLI, Qwen Code | Die Sitzung verwendet eine eigene Konfiguration oder temporäre Dateien. In deiner Vertrauensliste kommt kein Eintrag hinzu. |
 | GitHub Copilot CLI, Pi | Der Ordner gilt nur während der Sitzung als vertrauenswürdig. |
@@ -66,11 +68,11 @@ Konsolensitzungen verwenden einen Arbeitsordner von {productName}. Die App beant
 <details>
 <summary>Wo finde und lösche ich bestehende Vertrauenseinträge?</summary>
 
-Einträge bleiben nach dem Löschen der Konsole oder der Deinstallation von {productName} erhalten. Du kannst den passenden Eintrag in der Konfigurationsdatei des Kontos finden und entfernen.
+Einträge bleiben nach dem Löschen des Arbeitsbereichs oder der Deinstallation von {productName} erhalten. Du kannst den passenden Eintrag in der Konfigurationsdatei des Kontos finden und entfernen.
 
-- Claude Code: Suche in <code dir="ltr">.claude.json</code> unter <code dir="ltr">projects</code> nach dem Eintrag zum Konsolenordner.
+- Claude Code: Suche in <code dir="ltr">.claude.json</code> unter <code dir="ltr">projects</code> nach dem Eintrag zum Arbeitsbereichsordner.
 - Codex: Suche in <code dir="ltr">config.toml</code> nach <code dir="ltr">[projects."&lt;repository root&gt;"]</code>. Der Pfad ist das Stammverzeichnis des Repositorys.
-- Ältere Versionen haben möglicherweise einen Eintrag <code dir="ltr">[folders."&lt;path&gt;"]</code> für den Konsolenordner in Grok Builds <code dir="ltr">trusted_folders.toml</code> hinterlassen.
+- Ältere Versionen haben möglicherweise einen Eintrag <code dir="ltr">[folders."&lt;path&gt;"]</code> für den Arbeitsbereichsordner in Grok Builds <code dir="ltr">trusted_folders.toml</code> hinterlassen.
 
 </details>
 
@@ -114,7 +116,7 @@ Der Ordner, in den das Programm installiert wurde, bleibt, ebenso jede Zeile, di
 
 ### Was bleibt
 
-Die eigenen Ordner von {productName} bleiben, sodass eine spätere Installation deine Konsolen, Sitzungen und Einstellungen wiederfindet. Um auch sie zu entfernen, lösche sie: Du verlierst dann jede Konsole, jede Sitzungsaufzeichnung und jede Einstellung.
+Die eigenen Ordner von {productName} bleiben, sodass eine spätere Installation deine Arbeitsbereiche, Sitzungen und Einstellungen wiederfindet. Um auch sie zu entfernen, lösche sie: Du verlierst dann jeden Arbeitsbereich, jede Sitzungsaufzeichnung und jede Einstellung.
 
 - <strong>Der Datenordner</strong>, auf dem Computer oder Server, auf dem die Sitzungen liefen: <code dir="ltr">{system.dataDir}</code> (<code dir="ltr">{system.dataDirWindows}</code> unter Windows). Unter macOS und Linux entfernt ihn <code dir="ltr">{system.removeDataDir}</code>.
 - <strong>Der eigene Ordner der Desktop-App:</strong> <code dir="ltr">{system.appDataMac}</code> unter macOS; <code dir="ltr">{system.appDataWindows}</code> und <code dir="ltr">{system.appLocalDataWindows}</code> unter Windows.

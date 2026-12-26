@@ -24,7 +24,7 @@ private func sessionRequest(
     F.merged(
       [
         "type": "session_request", "request_id": id, "session": session, "action": action, "kind": "project",
-        "console": "c1", "project": "p1", "agent": "claude", "target": NSNull(), "owner": NSNull(),
+        "workspace": "c1", "project": "p1", "agent": "claude", "target": NSNull(), "owner": NSNull(),
         "reopened_owners": [String](), "account": NSNull(), "conversation": NSNull(), "branches": [String](),
         "compatibility": F.Fields(), "requested_at": at,
       ], fields))
@@ -32,13 +32,13 @@ private func sessionRequest(
 
 @MainActor
 @Suite struct PromptStoreTests {
-  private func store(projects: [F.Fields] = [F.project(id: "p1", console: "c1", name: "api")]) throws -> PromptStore {
+  private func store(projects: [F.Fields] = [F.project(id: "p1", workspace: "c1", name: "api")]) throws -> PromptStore {
     let prompts = PromptStore()
     prompts.apply(
       try event(
         F.snapshot(
-          consoles: [F.console(id: "c1", name: "Work")], projects: projects,
-          sessions: [F.session(id: "s1", console: "c1", project: "p1", title: "Fix", status: "waiting_user")])))
+          workspaces: [F.workspace(id: "c1", name: "Work")], projects: projects,
+          sessions: [F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix", status: "waiting_user")])))
     return prompts
   }
 
@@ -57,13 +57,13 @@ private func sessionRequest(
   }
 
   @Test func aProjectThatHasThePermissionNeedsNoAnswer() throws {
-    let prompts = try store(projects: [F.project(id: "p1", console: "c1", name: "api", ["trust_consent": true])])
+    let prompts = try store(projects: [F.project(id: "p1", workspace: "c1", name: "api", ["trust_consent": true])])
     prompts.apply(try event(trustPrompt(session: "s1")))
     #expect(prompts.trustPrompts.isEmpty)
     let waiting = try store()
     waiting.apply(try event(trustPrompt(session: "s1")))
     waiting.apply(
-      try event(F.projectUpserted(F.project(id: "p1", console: "c1", name: "api", ["trust_consent": true]))))
+      try event(F.projectUpserted(F.project(id: "p1", workspace: "c1", name: "api", ["trust_consent": true]))))
     #expect(waiting.trustPrompts.isEmpty)
   }
 
@@ -71,7 +71,8 @@ private func sessionRequest(
     let prompts = try store()
     prompts.apply(try event(trustPrompt(session: "s1")))
     prompts.apply(
-      try event(F.sessionUpserted(F.session(id: "s1", console: "c1", project: "p1", title: "Fix", status: "working"))))
+      try event(F.sessionUpserted(F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix", status: "working")))
+    )
     #expect(prompts.trustPrompts.isEmpty)
     prompts.apply(try event(trustPrompt(session: "s1")))
     prompts.apply(try event(F.sessionDeleted("s1")))

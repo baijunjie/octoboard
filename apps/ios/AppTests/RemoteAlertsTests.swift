@@ -34,9 +34,9 @@ import UserNotifications
     let link = ScriptedLink(deviceID: "mac") {
       $0.deliver(
         ProtocolFixtures.snapshot(
-          consoles: [ProtocolFixtures.console(id: "c", name: "Work")],
+          workspaces: [ProtocolFixtures.workspace(id: "c", name: "Work")],
           sessions: ["one", "two"].map {
-            ProtocolFixtures.session(id: $0, console: "c", title: $0, status: "working")
+            ProtocolFixtures.session(id: $0, workspace: "c", title: $0, status: "working")
           }))
     }
     let client = DeviceClient(id: "mac", name: "Mac", link: link, errors: ErrorCenter())
@@ -76,7 +76,7 @@ import UserNotifications
 
   private static func waits(_ id: String) -> String {
     ProtocolFixtures.sessionUpserted(
-      ProtocolFixtures.session(id: id, console: "c", title: id, status: "waiting_user"))
+      ProtocolFixtures.session(id: id, workspace: "c", title: id, status: "waiting_user"))
   }
 
   private func until(_ condition: @MainActor () -> Bool) async {

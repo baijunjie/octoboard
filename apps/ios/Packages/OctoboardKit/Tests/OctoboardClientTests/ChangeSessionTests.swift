@@ -19,14 +19,14 @@ private typealias Fields = ProtocolFixtures.Fields
   @Test func theReceivingAgentIsNeverTheSessionsOwn() throws {
     let ctx = LaunchContext(providers: [try provider("claude"), try provider("codex")], now: 0)
     let input = LaunchChoiceInput(
-      console: try console(), project: try project(), exclude: "claude", context: ctx,
+      workspace: try workspace(), project: try project(), exclude: "claude", context: ctx,
       defaultName: "Default")
     let result = LaunchChoices.resolve(LaunchPicks(), input)
     #expect(result.choice.agent == "codex")
     #expect(!result.agentOptions.contains { $0.agent == "claude" })
     let alone = LaunchContext(providers: [try provider("claude")], now: 0)
     let blocked = LaunchChoiceInput(
-      console: try console(), project: nil, projectSession: true, exclude: "claude", context: alone,
+      workspace: try workspace(), project: nil, projectSession: true, exclude: "claude", context: alone,
       defaultName: "Default")
     #expect(LaunchChoices.resolve(LaunchPicks(), blocked).blocked)
   }
@@ -47,11 +47,11 @@ private typealias Fields = ProtocolFixtures.Fields
   @Test func theMovesCountOwnedSessionsAndNameTheOwner() throws {
     let store = DeviceStore()
     let frame = ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "c1", name: "Work")],
+      workspaces: [ProtocolFixtures.workspace(id: "c1", name: "Work")],
       sessions: [
-        ProtocolFixtures.session(id: "boss", console: "c1", title: "Boss"),
-        ProtocolFixtures.session(id: "me", console: "c1", title: "Me", ["bound_to": "boss"]),
-        ProtocolFixtures.session(id: "w1", console: "c1", title: "W", ["bound_to": "me"]),
+        ProtocolFixtures.session(id: "boss", workspace: "c1", title: "Boss"),
+        ProtocolFixtures.session(id: "me", workspace: "c1", title: "Me", ["bound_to": "boss"]),
+        ProtocolFixtures.session(id: "w1", workspace: "c1", title: "W", ["bound_to": "me"]),
       ])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(frame.utf8)))
     let moves = HandoffRules.moves(of: try #require(store.sessions["me"]), store: store)
@@ -115,7 +115,7 @@ private typealias Fields = ProtocolFixtures.Fields
     #expect(AccountSwitching.refusal(off) == .disabled)
   }
 
-  @Test func theTargetsAreTheSessionWithItsDescendantsOrEveryOneOfItsAgentInTheConsole() throws {
+  @Test func theTargetsAreTheSessionWithItsDescendantsOrEveryOneOfItsAgentInTheWorkspace() throws {
     let all = try [
       session("root"), session("child", ["bound_to": "root"]), session("grand", ["bound_to": "child"]),
       session("other"), session("archived", status: "archived"), session("moved", ["account_id": "a"]),
@@ -128,7 +128,7 @@ private typealias Fields = ProtocolFixtures.Fields
       AccountSwitching.targets(session: root, account: "a", scope: .session, sessions: sessions).map(\.id)
         == ["root", "child", "grand"])
     #expect(
-      Set(AccountSwitching.targets(session: root, account: "a", scope: .console, sessions: sessions).map(\.id))
+      Set(AccountSwitching.targets(session: root, account: "a", scope: .workspace, sessions: sessions).map(\.id))
         == ["root", "child", "grand", "other"])
   }
 

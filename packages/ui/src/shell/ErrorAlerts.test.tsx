@@ -352,10 +352,10 @@ describe("the session an alert is about", () => {
   const alertText = () => document.querySelector('[role="alertdialog"]')?.textContent ?? "";
 
   it("is named with its project as the store has them while the alert shows, so a rename after the alert was raised shows", async () => {
-    const { consoleOf, projectOf, sessionOf } = await import("../fixtures/builders");
+    const { workspaceOf, projectOf, sessionOf } = await import("../fixtures/builders");
     const daemon = testDaemon({
       state: {
-        consoles: new Map([["c", consoleOf("c", "Main")]]),
+        workspaces: new Map([["c", workspaceOf("c", "Main")]]),
         projects: new Map([["p", projectOf("p", "c", "Octoboard")]]),
         sessions: new Map([["s", sessionOf("s", "c", "p", "Fix login", "idle")]]),
       },
@@ -370,10 +370,10 @@ describe("the session an alert is about", () => {
   });
 
   it("keeps the name and place it showed when the session leaves the store while the alert is on screen", async () => {
-    const { consoleOf, projectOf, sessionOf } = await import("../fixtures/builders");
+    const { workspaceOf, projectOf, sessionOf } = await import("../fixtures/builders");
     const daemon = testDaemon({
       state: {
-        consoles: new Map([["c", consoleOf("c", "Main")]]),
+        workspaces: new Map([["c", workspaceOf("c", "Main")]]),
         projects: new Map([["p", projectOf("p", "c", "Octoboard")]]),
         sessions: new Map([["s", sessionOf("s", "c", "p", "Fix login", "idle")]]),
       },
@@ -386,12 +386,12 @@ describe("the session an alert is about", () => {
     expect(alertText()).toContain("Project: Octoboard");
   });
 
-  it("is named by its console for a console session, and its place is unknown when the store lacks it", async () => {
-    const { consoleOf, sessionOf } = await import("../fixtures/builders");
-    const daemon = testDaemon({ state: { consoles: new Map([["c", consoleOf("c", "Main")]]), sessions: new Map([["s", sessionOf("s", "c", undefined, "Notes", "idle")], ["t", sessionOf("t", "c", "p-gone", "Draft", "idle")]]) } });
+  it("is named by its workspace for a hub session, and its place is unknown when the store lacks it", async () => {
+    const { workspaceOf, sessionOf } = await import("../fixtures/builders");
+    const daemon = testDaemon({ state: { workspaces: new Map([["c", workspaceOf("c", "Main")]]), sessions: new Map([["s", sessionOf("s", "c", undefined, "Notes", "idle")], ["t", sessionOf("t", "c", "p-gone", "Draft", "idle")]]) } });
     mount(undefined, undefined, daemon);
     act(() => raiseError(new Error("boom"), { title: "Could not lock the session", session: "s" }));
-    expect(alertText()).toContain("Console: Main");
+    expect(alertText()).toContain("Workspace: Main");
     act(() => errorAlerts.acknowledge());
     act(() => raiseError(new Error("boom"), { title: "Could not lock the session", session: "t" }));
     expect(alertText()).toContain("Project: Unknown");

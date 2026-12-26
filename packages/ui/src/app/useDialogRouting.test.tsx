@@ -6,25 +6,25 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { fakeTimers } from "../test/clock";
 import type { DialogRequest } from "../dialogs/dialogRequest";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { consoleOf, projectOf, snapshotState } from "../fixtures/builders";
+import { workspaceOf, projectOf, snapshotState } from "../fixtures/builders";
 import { DaemonProvider } from "../store";
 import { testDaemon } from "../test/testDaemon";
-import { CREATED_CONSOLE_WAIT_MS, useDialogRouting } from "./useDialogRouting";
+import { CREATED_WORKSPACE_WAIT_MS, useDialogRouting } from "./useDialogRouting";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const first = consoleOf("c1", "First");
-const created = consoleOf("c2", "Created");
+const first = workspaceOf("c1", "First");
+const created = workspaceOf("c2", "Created");
 
 function mount() {
   fakeTimers();
-  const switchConsole = vi.fn();
+  const switchWorkspace = vi.fn();
   const setDialogRequest = vi.fn();
   const daemon = testDaemon();
   let routing!: ReturnType<typeof useDialogRouting>;
-  let consoleList = [first];
+  let workspaceList = [first];
   const Probe = () => {
-    routing = useDialogRouting({ dialogRequest: undefined, windowModalOpen: false, consoles: new Map(consoleList.map((c) => [c.id, c])), consoleList, sidebarOpen: false, setDialogRequest, switchConsole });
+    routing = useDialogRouting({ dialogRequest: undefined, windowModalOpen: false, workspaces: new Map(workspaceList.map((c) => [c.id, c])), workspaceList, sidebarOpen: false, setDialogRequest, switchWorkspace });
     return null;
   };
   const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -35,44 +35,44 @@ function mount() {
   });
   return {
     routing: () => routing,
-    switchConsole,
+    switchWorkspace,
     appear: () => {
-      consoleList = [first, created];
+      workspaceList = [first, created];
       render();
     },
   };
 }
 
-const newConsole: DialogRequest = { kind: "new-console" };
+const newWorkspace: DialogRequest = { kind: "new-workspace" };
 
-it("switches to the console the new-console dialog created, when its broadcast trails the close within the wait", () => {
+it("switches to the workspace the new-workspace dialog created, when its broadcast trails the close within the wait", () => {
   const hook = mount();
-  act(() => hook.routing().openDialog(newConsole));
+  act(() => hook.routing().openDialog(newWorkspace));
   act(() => hook.routing().closeDialog());
-  act(() => void vi.advanceTimersByTime(CREATED_CONSOLE_WAIT_MS - 1));
+  act(() => void vi.advanceTimersByTime(CREATED_WORKSPACE_WAIT_MS - 1));
   hook.appear();
-  expect(hook.switchConsole).toHaveBeenCalledWith(created.id);
+  expect(hook.switchWorkspace).toHaveBeenCalledWith(created.id);
 });
 
-it("keeps looking for the created console when another dialog is opened before the wait after the close ends", () => {
+it("keeps looking for the created workspace when another dialog is opened before the wait after the close ends", () => {
   const hook = mount();
-  act(() => hook.routing().openDialog(newConsole));
+  act(() => hook.routing().openDialog(newWorkspace));
   act(() => hook.routing().closeDialog());
-  act(() => void vi.advanceTimersByTime(CREATED_CONSOLE_WAIT_MS - 1));
-  act(() => hook.routing().openDialog({ kind: "edit-console", console: first }));
+  act(() => void vi.advanceTimersByTime(CREATED_WORKSPACE_WAIT_MS - 1));
+  act(() => hook.routing().openDialog({ kind: "edit-workspace", workspace: first }));
   // The wait that started at the close would have ended by now, and the one the other dialog's opening restarted has not.
-  act(() => void vi.advanceTimersByTime(CREATED_CONSOLE_WAIT_MS - 1));
+  act(() => void vi.advanceTimersByTime(CREATED_WORKSPACE_WAIT_MS - 1));
   hook.appear();
-  expect(hook.switchConsole).toHaveBeenCalledWith(created.id);
+  expect(hook.switchWorkspace).toHaveBeenCalledWith(created.id);
 });
 
-it("stops looking for the created console once the wait after the close has ended", () => {
+it("stops looking for the created workspace once the wait after the close has ended", () => {
   const hook = mount();
-  act(() => hook.routing().openDialog(newConsole));
+  act(() => hook.routing().openDialog(newWorkspace));
   act(() => hook.routing().closeDialog());
-  act(() => void vi.advanceTimersByTime(CREATED_CONSOLE_WAIT_MS));
+  act(() => void vi.advanceTimersByTime(CREATED_WORKSPACE_WAIT_MS));
   hook.appear();
-  expect(hook.switchConsole).not.toHaveBeenCalled();
+  expect(hook.switchWorkspace).not.toHaveBeenCalled();
 });
 
 /** The hook over the window's own state for the open dialog, as `App` holds it, with every value that state had at a
@@ -88,7 +88,7 @@ function mountWithState(afterCommit?: (dialogRequest: DialogRequest | undefined)
     const [windowModalOpen, setModal] = useState(false);
     setWindowModal = setModal;
     rendered.push(dialogRequest);
-    routing = useDialogRouting({ dialogRequest, windowModalOpen, consoles: new Map([[first.id, first]]), consoleList: [first], sidebarOpen: false, setDialogRequest, switchConsole: vi.fn() });
+    routing = useDialogRouting({ dialogRequest, windowModalOpen, workspaces: new Map([[first.id, first]]), workspaceList: [first], sidebarOpen: false, setDialogRequest, switchWorkspace: vi.fn() });
     // Runs in the commit that shows `dialogRequest`: after its render and before the passive effects of that commit,
     // where the hook's release effect runs.
     useLayoutEffect(() => {
@@ -113,7 +113,7 @@ function mountWithState(afterCommit?: (dialogRequest: DialogRequest | undefined)
   };
 }
 
-const edit: DialogRequest = { kind: "edit-console", console: first };
+const edit: DialogRequest = { kind: "edit-workspace", workspace: first };
 const pullOf = (name: string): DialogRequest => ({ kind: "pull-merge-project-branch", project: projectOf(name.toLowerCase(), first.id, name), ahead: 1, behind: 1 });
 const website = pullOf("Website");
 const api = pullOf("API");
@@ -171,8 +171,8 @@ it("keeps a dialog waiting behind one that another dialog replaced, and queues a
   const hook = mountWithState();
   hook.open(edit);
   hook.openWhenFree(website);
-  hook.open({ kind: "new-console" });
-  expect(hook.shown()).toEqual({ kind: "new-console" });
+  hook.open({ kind: "new-workspace" });
+  expect(hook.shown()).toEqual({ kind: "new-workspace" });
   hook.openWhenFree(api);
   hook.close();
   expect(hook.shown()).toBe(website);
@@ -325,7 +325,7 @@ function mountWithLateEffects() {
   const setDialogRequest = vi.fn();
   let routing!: ReturnType<typeof useDialogRouting>;
   const Probe = ({ windowModalOpen }: { windowModalOpen: boolean }) => {
-    routing = useDialogRouting({ dialogRequest: undefined, windowModalOpen, consoles: new Map([[first.id, first]]), consoleList: [first], sidebarOpen: false, setDialogRequest, switchConsole: vi.fn() });
+    routing = useDialogRouting({ dialogRequest: undefined, windowModalOpen, workspaces: new Map([[first.id, first]]), workspaceList: [first], sidebarOpen: false, setDialogRequest, switchWorkspace: vi.fn() });
     return null;
   };
   const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -355,7 +355,7 @@ it("lets a late release effect neither forget the dialog opened in the gap nor l
 
 it("lets a late release effect leave a dialog opened after a close in place, held confirmations and all, and lets that dialog close", () => {
   const hook = mountWithLateEffects();
-  const other: DialogRequest = { kind: "new-console" };
+  const other: DialogRequest = { kind: "new-workspace" };
   act(() => hook.routing().openDialog(edit));
   act(() => hook.routing().stableOpenDialogWhenFree(website));
   act(() => hook.routing().closeDialog(edit));
@@ -375,7 +375,7 @@ it("keeps a held confirmation for the release after the gap's dialog closes", ()
   act(() => hook.routing().openDialog(edit));
   act(() => hook.routing().stableOpenDialogWhenFree(website));
   act(() => hook.routing().closeDialog(edit));
-  act(() => hook.routing().openDialog({ kind: "new-console" }));
+  act(() => hook.routing().openDialog({ kind: "new-workspace" }));
   hook.toggleModal();
   expect(hook.setDialogRequest).not.toHaveBeenCalledWith(website);
   act(() => hook.routing().closeDialog());
@@ -400,9 +400,9 @@ it("ignores the stale close of a replaced dialog, keeping the held confirmation 
   const hook = mountWithState();
   hook.open(edit);
   hook.openWhenFree(website);
-  hook.open({ kind: "new-console" });
+  hook.open({ kind: "new-workspace" });
   act(() => hook.routing().closeDialog(edit));
-  expect(hook.shown()).toEqual({ kind: "new-console" });
+  expect(hook.shown()).toEqual({ kind: "new-workspace" });
   hook.close();
   expect(hook.shown()).toBe(website);
 });

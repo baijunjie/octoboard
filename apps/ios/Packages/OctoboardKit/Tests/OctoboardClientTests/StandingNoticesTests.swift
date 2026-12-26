@@ -182,7 +182,7 @@ extension BannerItem {
     let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter())
     // A session that shows the composer: one that shows none tells a plain notice as a toast instead.
     let snapshot = F.snapshot(
-      sessions: [F.session(id: "s1", console: "c1", title: "A", status: "idle")], messageQueues: [])
+      sessions: [F.session(id: "s1", workspace: "c1", title: "A", status: "idle")], messageQueues: [])
     client.store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     let terminals = DeviceTerminals(client: client)
     terminals.handle(

@@ -13,7 +13,7 @@ private func session(_ fields: F.Fields) throws -> ControlOutput.Session {
 @Suite struct OpenPanelTests {
   private func viewing(_ project: String) throws -> NavigationState {
     var state = NavigationState()
-    state.select(try session(F.session(id: "s1", console: "c1", project: project, title: "")))
+    state.select(try session(F.session(id: "s1", workspace: "c1", project: project, title: "")))
     return state
   }
 
@@ -38,8 +38,8 @@ private func session(_ fields: F.Fields) throws -> ControlOutput.Session {
     #expect(state.panelsToOffer(for: "p2") == [.terminal, .files, .processes])
     state.openPanel(.processes, for: "p1")
     #expect(state.panelsToOffer(for: "p1") == [.terminal, .files])
-    #expect(state.panelWorkspace)
-    state.closeWorkspace()
-    #expect(!state.showsWorkspace)
+    #expect(state.panelDetail)
+    state.closeDetail()
+    #expect(!state.showsDetail)
   }
 }

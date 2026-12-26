@@ -30,7 +30,7 @@ pub(crate) fn exported_provider_settings<'a>(
 
 /// `launches` with the compatibility switches cut down to the ones a configuration document
 /// carries (`SettingDescriptor::exported`) that the agent lets a launch hold. What an export writes
-/// for a project's and a console's launch settings and an import reads: a switch this build does
+/// for a project's and a workspace's launch settings and an import reads: a switch this build does
 /// not know, or one that stays on its machine, is dropped.
 pub(crate) fn exported_launches(launches: PerAgent<Launch>) -> PerAgent<Launch> {
     launches.map(|agent, mut launch| {

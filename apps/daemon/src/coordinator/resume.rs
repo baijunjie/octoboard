@@ -27,7 +27,7 @@ use super::launch::{
 use crate::accounts::choice::{account_dir, agent_can_open};
 
 /// The conversation id `requested` to resume, trimmed, or `None` for none (blank counting as
-/// none), refused before anything is launched or written. A console session takes none, and a
+/// none), refused before anything is launched or written. A hub session takes none, and a
 /// session reporting to another takes none: a resumed session is a plain project session. The id
 /// must be a UUID, which every agent's conversation ids are (Grok reads anything else as a
 /// title), and no session may record it already, in any project, because two processes must
@@ -42,10 +42,10 @@ pub(super) fn checked_resume_id(
     let Some(id) = trimmed_or_none(requested.as_deref()) else {
         return Ok(None);
     };
-    if kind == SessionKind::Console {
+    if kind == SessionKind::Hub {
         return Err(CodedError::raised(
-            error_code::RESUME_FOR_CONSOLE_SESSION,
-            "a console session cannot resume a conversation",
+            error_code::RESUME_FOR_HUB_SESSION,
+            "a hub session cannot resume a conversation",
             &[],
         ));
     }
@@ -77,7 +77,7 @@ pub(crate) fn parse_conversation_id(id: &str) -> Result<String> {
 
 /// Refuses `id` when a session other than `except` records it as its agent's conversation id, in
 /// any project and in any state: two processes must never share one transcript. A session of
-/// `project_id` is named so the user can resume it instead; any other, a console session
+/// `project_id` is named so the user can resume it instead; any other, a hub session
 /// included, is said to be outside the project, with its id for the UI to name.
 pub(super) fn refuse_if_conversation_recorded(
     state: &Arc<AppState>,
@@ -170,7 +170,7 @@ pub(crate) async fn locate_conversation(
 
 /// Where a conversation is held that `holder` records, for the project `project` asking: an
 /// archived session of it can be reopened, any other session of it is running already, and one
-/// outside it (another project's, or a console session) belongs elsewhere whatever its state.
+/// outside it (another project's, or a hub session) belongs elsewhere whatever its state.
 fn held_conversation(holder: &Session, project: &str) -> ConversationLocation {
     if holder.project_id.as_deref() != Some(project) {
         ConversationLocation::OutsideProject {
@@ -243,9 +243,9 @@ fn find_conversation_to_resume(
 /// agent starts, so it has to be in the queue before the launch and out again if the launch never
 /// happens.
 ///
-/// A session bound to an archived owner (a console session, or a project session that started it)
+/// A session bound to an archived owner (a hub session, or a project session that started it)
 /// brings its archived owners back first, level by level from the topmost down — a session bound to
-/// an archived bound coordinator brings back the bound coordinator's archived console session, then
+/// an archived bound coordinator brings back the bound coordinator's archived hub session, then
 /// the bound coordinator — so what it reports reaches a process. The walk stops at the first owner
 /// that is not archived; one that is only interrupted is not relaunched. If an owner cannot be
 /// relaunched the whole resume fails with its reason: the owners already brought back stay

@@ -8,7 +8,7 @@ import { panelId } from "./stackState";
 export const LANDING_MS = 3000;
 
 /** Sends focus into the `kind` panel, where F6 would land in it, once its card is on screen and has a control to take
- * it: a panel the user opened deliberately, docked or floating, whose card may not be rendered yet (the console it
+ * it: a panel the user opened deliberately, docked or floating, whose card may not be rendered yet (the workspace it
  * belongs to is only now becoming current) or may fill in later. A tap lands where no on-screen keyboard is raised
  * (`interactionIsTouch`). Focus the user moves elsewhere meanwhile stays there; focus that only fell to `<body>`, as
  * it does from the agent terminal the panel has just made inert, or that a focus handoff moved on, after this wait began and with no key or press since, as the control that had it

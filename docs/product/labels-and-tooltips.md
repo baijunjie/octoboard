@@ -94,15 +94,15 @@ below. These are:
   toggle's tooltip follows its "Show …" / "Hide …" label (see "The sidebar toggle and the panel toggles" in
   `docs/product/window-layout.md`), and each panel toggle's also names its panel (see "The panel toggles in the top bar"
   in `docs/product/right-pane-panels.md`);
-- the rail's buttons — each console's avatar, whose tooltip lists the same session status counts as its accessible name
-  (see "The console switcher" in `docs/product/console-switcher.md`), New
-  console, the waiting count, whose tooltip says how many sessions are waiting and that pressing it goes to the next
+- the rail's buttons — each workspace's avatar, whose tooltip lists the same session status counts as its accessible name
+  (see "The workspace switcher" in `docs/product/workspace-switcher.md`), New
+  workspace, the waiting count, whose tooltip says how many sessions are waiting and that pressing it goes to the next
   one, Turn on notifications, Settings, the Scheduled tasks button, whose tooltip adds how many scheduled tasks are
   enabled while any is (see "Opening and leaving the page" in `docs/product/scheduled-tasks-page.md`), and the main
   window's Remote devices button, whose tooltip adds how many remote
   daemons are connected while any is (see "Opening and leaving the page" in `docs/product/remote-devices-page.md`) (the
   rail's Account usage, Processes and Forwarded ports buttons have none, as said below this list);
-- the ⋮ button that opens an action menu — a sidebar row's, the console's in the sidebar's header, the project's in
+- the ⋮ button that opens an action menu — a sidebar row's, the workspace's in the sidebar's header, the project's in
   focus mode, a file or folder's in the Files mode's tree or a file's in the Git mode's change list (see "A row's
   actions" in `docs/product/project-pane.md`), and, in Settings' Agent accounts section, an account's and each agent
   tab's (see "The agent strip" in `docs/product/agent-accounts.md`). Its tooltip is a short "More actions", while the
@@ -161,11 +161,11 @@ below. These are:
 - the buttons of an image's zoom bar in the file viewer — Zoom out, Zoom in and the fit button, whose name alternates
   between "Actual size" and "Zoom to fit" to say what pressing it does (see "The zoom bar" in
   `docs/product/zooming-images-in-the-file-viewer.md`);
-- the two controls of the console dialog's Avatar field (see "Avatar" in `docs/product/consoles.md`) — the round control
+- the two controls of the workspace dialog's Avatar field (see "Avatar" in `docs/product/workspaces.md`) — the round control
   itself, named for choosing an image while it is empty and for replacing it once one is picked, and the delete button
   over its corner, named for removing the image;
-- the console dialog's Manage accounts button, beside the title of its Agent default accounts section (see "Agent config
-  directories" in `docs/product/consoles.md`);
+- the workspace dialog's Manage accounts button, beside the title of its Agent default accounts section (see "Agent config
+  directories" in `docs/product/workspaces.md`);
 - the message composer's Attach files, queue button and When to send while its toolbar is too narrow for their texts
   (see "The editor" in `docs/product/message-composer.md`): the queue button's tooltip says how many messages are queued
   and how many were not delivered, and When to send's is the mode's name, while the name announced for it adds "When to
@@ -178,8 +178,8 @@ app button has one while the application may not see the conversation (see "Whet
 in `docs/product/opening-a-session-in-its-agents-app.md`); otherwise its tooltip is its name alone. A warning's
 sentence is also the control's description for assistive technology. Why a control is unavailable is not such a
 sentence: while it lasts, it replaces the control's tooltip, headed or not, as plain text (see "How such a control
-behaves" in `docs/product/controls-unavailable-for-a-reason.md`). The console avatar's tooltip on the rail is laid out the
-same way, with its status counts under the console's name.
+behaves" in `docs/product/controls-unavailable-for-a-reason.md`). The workspace avatar's tooltip on the rail is laid out the
+same way, with its status counts under the workspace's name.
 
 The rail's **Account usage** button is an exception: it has **no tooltip**, on hover or on keyboard focus. Resting the
 mouse on it floats its panel in instead (see "Opening the panel" in `docs/product/account-quota-panel.md`), and its
@@ -206,9 +206,9 @@ panels or columns — have a tooltip too, a short "Resize" shown beside the grip
 the handle, not on keyboard focus; the name announced for each says what it resizes (see "Resizing the sidebar and
 the right pane" in `docs/product/pane-docking.md` and "Resizing panels" in `docs/product/right-pane-panels.md`).
 
-While the sidebar can reveal on hover, a console's avatar opens its tooltip on keyboard focus only:
-resting the mouse on it floats the sidebar in instead (see "Previewing a console from the rail" in
-`docs/product/console-switcher.md`). That card names the console at its top but not what is going on in it, so **a mouse
+While the sidebar can reveal on hover, a workspace's avatar opens its tooltip on keyboard focus only:
+resting the mouse on it floats the sidebar in instead (see "Previewing a workspace from the rail" in
+`docs/product/workspace-switcher.md`). That card names the workspace at its top but not what is going on in it, so **a mouse
 user with the docked sidebar hidden never reads the avatar's tooltip**; what is going on is then read from the sessions
 the card lists, each with its own status glyph and that glyph's tooltip (see "Tooltips on indicators" below).
 
@@ -388,14 +388,14 @@ These are:
   confirmation lists among the ones it affects, whose tooltip says the status in the same words as everywhere else it is
   named — the placements where no status text sits beside the glyph (see `docs/product/session-statuses.md`);
 - the status marker, the glyph of the top status of the sessions beneath a **collapsed project's row** in the sidebar
-  (see "Project rows" in `docs/product/sidebar-project-rows.md`) or inside focus mode's **console-switch chip** (see
+  (see "Project rows" in `docs/product/sidebar-project-rows.md`) or inside focus mode's **workspace-switch chip** (see
   "The switch strip" in `docs/product/focus-mode.md`), whose tooltip says that status in the same words as everywhere
-  else it is named, the words the name of the row or chip around it says after the project's or console session's own
-  name (see "The top status" in `docs/product/session-statuses.md`). The rail's console avatar carries a decorative badge,
-  the waving hand or the count of its unarchived sessions (see "The console switcher" in
-  `docs/product/console-switcher.md`), which has no tooltip of its own;
-- the binding badge, the coloured dot on a project session's row bound to a console session, whose tooltip names that
-  console session (see "The binding badge" in `docs/product/sidebar-session-rows.md`);
+  else it is named, the words the name of the row or chip around it says after the project's or hub session's own
+  name (see "The top status" in `docs/product/session-statuses.md`). The rail's workspace avatar carries a decorative badge,
+  the waving hand or the count of its unarchived sessions (see "The workspace switcher" in
+  `docs/product/workspace-switcher.md`), which has no tooltip of its own;
+- the binding badge, the coloured dot on a project session's row bound to a hub session, whose tooltip names that
+  hub session (see "The binding badge" in `docs/product/sidebar-session-rows.md`);
 - a session's agent icon on its row, on a focus mode's card or archived row, on the archive view's row and on each
   session a confirmation lists among the ones it affects, whose tooltip names the agent and the account the session runs
   under, and everywhere but in a confirmation also the model and effort it runs with, as a labelled list (see
@@ -449,18 +449,18 @@ its commit row there, a branch's name in its branch selector, a picked tag's lab
 `docs/product/project-tags.md`) and the project filter's strip of conditions in the sidebar's Projects heading, which
 counts as one label (see "Filtering the project list" in `docs/product/sidebar.md`) — fades out where it is cut off
 rather than ending in an ellipsis. The same holds for action-menu items and submenu names, a select's current choice or
-placeholder and its listed options, directory-picker rows, each line of a focus mode's header — the console's name and
-the project's name in a project's focus mode, the console's name alone in a console session's — the archive view's
+placeholder and its listed options, directory-picker rows, each line of a focus mode's header — the workspace's name and
+the project's name in a project's focus mode, the workspace's name alone in a hub session's — the archive view's
 heading and count, the model line on a focus mode card and on a full archive row, the owner link in a session history's
 header (see "The owner the session reports to" in `docs/product/session-history.md`), a process tree's command on a
 Processes panel card and in an archive's or a removal's confirmation, and a session group's heading in the Processes
-panel (see `docs/product/processes-panel.md`), and a project's name in the export dialog's choice of the console's
-projects (see "Choosing the console's projects" in `docs/product/configuration-export-and-import-dialogs.md`). A fixed session-owner label and a diff's collapsed-line label follow the
+panel (see `docs/product/processes-panel.md`), and a project's name in the export dialog's choice of the workspace's
+projects (see "Choosing the workspace's projects" in `docs/product/configuration-export-and-import-dialogs.md`). A fixed session-owner label and a diff's collapsed-line label follow the
 same fade and marquee rules.
 
 Except for the report timestamp, clipped text then has its full text as its tooltip — for the project filter's strip,
 its conditions as the strip shows them, wrapped (see "Filtering the project list" in `docs/product/sidebar.md`),
-and for the archive view's heading, the longer title that also names the project, console session or console the
+and for the archive view's heading, the longer title that also names the project, hub session or workspace the
 archive is for — shown while the pointer is on the label and not on keyboard focus; the label's whole text is in the
 document whether or not it is cut, so assistive technology is given it either way. This holds for an action-menu
 item that cannot be chosen too — one that is disabled, with or without a reason under its name, such as a signed-out
@@ -491,7 +491,7 @@ or not the branch name is cut (see "The branch badge" in `docs/product/project-g
 **While the pointer is over it, such a label runs as a marquee**, so all of it can be read:
 
 - The pointer has to be over the label itself. In sidebar rows, focus headers and session cards, and archive headers
-  and rows, each text label runs independently: a project's name and branch name, a console name and focus
+  and rows, each text label runs independently: a project's name and branch name, a workspace name and focus
   title, a session title and its model line, or an archive heading and count do not start one another's
   marquee.
   Pointing at a status or agent icon, a branch glyph or upstream count, a row or header button, or the surrounding

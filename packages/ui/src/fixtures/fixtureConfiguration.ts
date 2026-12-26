@@ -1,6 +1,6 @@
 // What the fixture daemon answers exporting and importing configuration with. An export is built
 // from the scenario's own state, as the daemon builds one from what it stores, so the document a
-// scenario saves is the one its consoles and projects would export. An inspection and an import
+// scenario saves is the one its workspaces and projects would export. An inspection and an import
 // result are what the scenario says: they depend on the filesystem and on the clones the real
 // daemon makes, which the gallery has none of, so a scenario that needs one gives it (and one that
 // does not give it is refused rather than answered with a made-up one). What a result says of the
@@ -12,7 +12,7 @@ import type {
   Agent,
   ConfigurationDocument,
   DocumentAccounts,
-  DocumentConsole,
+  DocumentWorkspace,
   DocumentProject,
   ProjectAccountRef,
   DocumentSettings,
@@ -45,24 +45,24 @@ type ExportRequest = Extract<ClientRequestBody, { type: "export_configuration" }
 type ImportRequest = Extract<ClientRequestBody, { type: "import_configuration" }>;
 type ImportResult = Omit<Extract<Event, { type: "configuration_imported" }>, "type">;
 
-/** The regions an export holds, settled as the daemon settles them: `consoles` absent is `one` when a console is named
- * and `all` otherwise, the settings sections are every one exactly when every console is unless said, and the accounts
+/** The regions an export holds, settled as the daemon settles them: `workspaces` absent is `one` when a workspace is named
+ * and `all` otherwise, the settings sections are every one exactly when every workspace is unless said, and the accounts
  * only when asked. */
-function exportedRegions(request: ExportRequest): { consoles: NonNullable<ExportRequest["consoles"]>; settings: readonly SettingsSection[]; accounts: boolean } {
-  const consoles = request.consoles ?? (request.console !== undefined ? "one" : "all");
-  return { consoles, settings: request.settings_sections ?? (consoles === "all" ? SETTINGS_SECTIONS : []), accounts: request.include_accounts ?? false };
+function exportedRegions(request: ExportRequest): { workspaces: NonNullable<ExportRequest["workspaces"]>; settings: readonly SettingsSection[]; accounts: boolean } {
+  const workspaces = request.workspaces ?? (request.workspace !== undefined ? "one" : "all");
+  return { workspaces, settings: request.settings_sections ?? (workspaces === "all" ? SETTINGS_SECTIONS : []), accounts: request.include_accounts ?? false };
 }
 
-/** Why the daemon refuses an export request, before it reads anything: nothing selected, `one` with no console named, a
- * console it does not have, or (for the one console) a `projects` id that is none of that console's projects, which is
+/** Why the daemon refuses an export request, before it reads anything: nothing selected, `one` with no workspace named, a
+ * workspace it does not have, or (for the one workspace) a `projects` id that is none of that workspace's projects, which is
  * `unknown_project` naming the first such id. `undefined` for one it answers. */
 export function exportRefusal(state: State, request: ExportRequest): FixtureError | undefined {
-  const { consoles, settings, accounts } = exportedRegions(request);
-  if (consoles === "none" && settings.length === 0 && !accounts) return { code: "export_empty", params: {}, message: "nothing is selected to export" };
-  if (consoles !== "one") return undefined;
-  if (request.console === undefined) return { code: "field_required", params: { field: "console" }, message: "console is required" };
-  if (!state.consoles.has(request.console)) return { code: "unknown_console", params: { console: request.console }, message: `unknown console ${request.console}` };
-  const unknown = request.projects?.find((id) => state.projects.get(id)?.console_id !== request.console);
+  const { workspaces, settings, accounts } = exportedRegions(request);
+  if (workspaces === "none" && settings.length === 0 && !accounts) return { code: "export_empty", params: {}, message: "nothing is selected to export" };
+  if (workspaces !== "one") return undefined;
+  if (request.workspace === undefined) return { code: "field_required", params: { field: "workspace" }, message: "workspace is required" };
+  if (!state.workspaces.has(request.workspace)) return { code: "unknown_workspace", params: { workspace: request.workspace }, message: `unknown workspace ${request.workspace}` };
+  const unknown = request.projects?.find((id) => state.projects.get(id)?.workspace_id !== request.workspace);
   if (unknown !== undefined) return { code: "unknown_project", params: { project: unknown }, message: `unknown project ${unknown}` };
   return undefined;
 }
@@ -160,13 +160,13 @@ function exportedSettings(state: State, sections: readonly SettingsSection[]): D
   };
 }
 
-/** The document `export_configuration` answers: the regions the request chooses (see `exportedRegions`): the console
- * named or every console or none, the settings of the sections chosen, the accounts; consoles by creation time and a console's
- * projects by name, with no id and no console working directory in it, and an account carried by its name alone.
- * Of the one console a request names, `projects` (when present) keeps only the projects with the ids it lists, none
+/** The document `export_configuration` answers: the regions the request chooses (see `exportedRegions`): the workspace
+ * named or every workspace or none, the settings of the sections chosen, the accounts; workspaces by creation time and a workspace's
+ * projects by name, with no id and no workspace working directory in it, and an account carried by its name alone.
+ * Of the one workspace a request names, `projects` (when present) keeps only the projects with the ids it lists, none
  * for an empty list; the other regions ignore it. Without `include_paths` a project's path is only its last segment and a project's remote is kept only where it can
  * be cloned from; an account directory is written whatever it says. Without the accounts region no account is named:
- * every console's reference is `null` and a project's reference to an account is `inherit`. A document with the
+ * every workspace's reference is `null` and a project's reference to an account is `inherit`. A document with the
  * accounts carries the user's explicit provider setting `choices` of the settings that are exported (not the values
  * in effect, which `state.settings` holds), `{}` when the user chose for none. The settings region holds the keys the
  * daemon holds of the sections chosen: for General the language it holds when a window has reported one, for Git the
@@ -178,7 +178,7 @@ export function exportedDocument(
 ): ConfigurationDocument {
   const regions = exportedRegions({ type: "export_configuration", ...request });
   const includePaths = request.include_paths ?? true;
-  // Without the accounts region the document names no account: a console's reference is the default account and a
+  // Without the accounts region the document names no account: a workspace's reference is the default account and a
   // project's `account` reference is `inherit` (its `default` is kept, since it names none).
   const accountName = (agent: Agent, id: string | null | undefined): AccountName | null => {
     if (!regions.accounts) return null;
@@ -203,54 +203,54 @@ export function exportedDocument(
     launch: project.launch,
     git_workflow: project.git_workflow,
   });
-  const consoles = Array.from(state.consoles.values())
-    .filter((console) => regions.consoles === "all" || (regions.consoles === "one" && console.id === request.console))
+  const workspaces = Array.from(state.workspaces.values())
+    .filter((workspace) => regions.workspaces === "all" || (regions.workspaces === "one" && workspace.id === request.workspace))
     .sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1))
     .map(
-      (console): DocumentConsole => ({
-        name: console.name,
-        icon: console.icon,
-        default_agent: console.default_agent,
-        project_session_agent: console.project_session_agent ?? null,
-        accounts: mappedAgents(console.accounts, (id, agent) => accountName(agent, id)),
-        launch: console.launch,
-        project_session_launch: console.project_session_launch,
-        console_session_prompt: console.console_session_prompt,
+      (workspace): DocumentWorkspace => ({
+        name: workspace.name,
+        icon: workspace.icon,
+        default_agent: workspace.default_agent,
+        project_session_agent: workspace.project_session_agent ?? null,
+        accounts: mappedAgents(workspace.accounts, (id, agent) => accountName(agent, id)),
+        launch: workspace.launch,
+        project_session_launch: workspace.project_session_launch,
+        hub_session_prompt: workspace.hub_session_prompt,
         // The fixture export leaves memory out: no scenario reads the memory of an exported document.
         memories: [],
         projects: Array.from(state.projects.values())
-          .filter((project) => project.console_id === console.id && (regions.consoles !== "one" || !request.projects || request.projects.includes(project.id)))
+          .filter((project) => project.workspace_id === workspace.id && (regions.workspaces !== "one" || !request.projects || request.projects.includes(project.id)))
           .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1))
           .map(documentProject),
       }),
     );
   return {
     format: "octoboard-configuration",
-    version: 1,
+    version: 6,
     exported_by: null,
     settings: regions.settings.length > 0 ? exportedSettings(state, regions.settings) : null,
     ...(regions.accounts && { accounts: exportedAccounts(state, choices) }),
-    consoles,
+    workspaces,
   };
 }
 
 /** What an import's result says that its request did not ask for, or the other way about: a project left out that was
- * given a resolution, one placed or tried that was given none, consoles reported though none were to be created, a
+ * given a resolution, one placed or tried that was given none, workspaces reported though none were to be created, a
  * created one placed another way than the one asked for, an account left out that was not given the resolution to
  * leave it out (or the other way about), accounts or connectors reported without being asked for or asked for and not reported,
  * settings reported without any section being asked for or asked for and not reported, and a default clone directory
- * reported written without the Git section or against the request keeping this machine's own. A console that could not
+ * reported written without the Git section or against the request keeping this machine's own. A workspace that could not
  * be created is not looked into, since its projects are all not tried whatever was asked. `undefined` where the two
  * agree. */
 export function importDisagreement(request: ImportRequest, result: ImportResult): string | undefined {
-  // Without `apply_consoles` the daemon creates no console or project and reads no resolution.
-  if (request.apply_consoles === false && result.consoles.length > 0) return "the result reports consoles, but the request asked for none to be created";
-  const asked = new Map((request.apply_consoles === false ? [] : (request.resolutions ?? [])).map((r) => [`${r.console}:${r.project}`, r.choice.kind]));
-  for (const [c, console] of result.consoles.entries()) {
-    // A console that could not be created has all its projects not tried, whatever was asked of
+  // Without `apply_workspaces` the daemon creates no workspace or project and reads no resolution.
+  if (request.apply_workspaces === false && result.workspaces.length > 0) return "the result reports workspaces, but the request asked for none to be created";
+  const asked = new Map((request.apply_workspaces === false ? [] : (request.resolutions ?? [])).map((r) => [`${r.workspace}:${r.project}`, r.choice.kind]));
+  for (const [c, workspace] of result.workspaces.entries()) {
+    // A workspace that could not be created has all its projects not tried, whatever was asked of
     // them.
-    if (console.status === "failed") continue;
-    for (const [p, project] of console.projects.entries()) {
+    if (workspace.status === "failed") continue;
+    for (const [p, project] of workspace.projects.entries()) {
       const choice = asked.get(`${c}:${p}`);
       if (project.status === "left_out") {
         if (choice !== undefined) return `${project.name} is reported left out, but the request resolves it as ${choice}`;
@@ -347,8 +347,8 @@ function resultOfAgents(result: ImportResult, agents: readonly Agent[]): ImportR
  * request does not keep this machine's own), the accounts (when asked for) of the agents `apply_agents` lists (every
  * agent when absent) other than those left out, an account that exists already included whatever was chosen for it,
  * since it is used as it is and the choice is never read,
- * the Agent accounts settings (when the accounts are asked for and the document carries them), then each console
- * with the projects that have a resolution (unless the request asks for no consoles), then every connector of the
+ * the Agent accounts settings (when the accounts are asked for and the document carries them), then each workspace
+ * with the projects that have a resolution (unless the request asks for no workspaces), then every connector of the
  * document (when they are asked for), then the settings (when any section is asked for). */
 export function handledImportItems(request: ImportRequest, inspection: Omit<Inspection, "type">): ImportItem[] {
   const items: ImportItem[] = [];
@@ -363,12 +363,12 @@ export function handledImportItems(request: ImportRequest, inspection: Omit<Insp
     }
     if (inspection.accounts?.agent_settings) items.push({ kind: "agent_settings" });
   }
-  if (request.apply_consoles !== false) {
-    const resolved = new Set((request.resolutions ?? []).map((r) => `${r.console}:${r.project}`));
-    inspection.consoles.forEach((console, c) => {
-      items.push({ kind: "console", console: c });
-      console.projects.forEach((_, p) => {
-        if (resolved.has(`${c}:${p}`)) items.push({ kind: "project", console: c, project: p });
+  if (request.apply_workspaces !== false) {
+    const resolved = new Set((request.resolutions ?? []).map((r) => `${r.workspace}:${r.project}`));
+    inspection.workspaces.forEach((workspace, c) => {
+      items.push({ kind: "workspace", workspace: c });
+      workspace.projects.forEach((_, p) => {
+        if (resolved.has(`${c}:${p}`)) items.push({ kind: "project", workspace: c, project: p });
       });
     });
   }
@@ -382,8 +382,8 @@ const describeItem = (item: ImportItem): string => Object.values(item).join(" ")
 
 /** What a progress list says that the daemon's work cannot have produced, or `undefined` where it can. The daemon handles
  * the items in the order `handled` has them, one at a time, so once an item still waits every later one waits too; a
- * console is `done` as soon as it is created, its projects following for themselves, or `failed` with every project it
- * announced `not_attempted`, so a project that has left `waiting` (and is not `not_attempted`) has a `done` console;
+ * workspace is `done` as soon as it is created, its projects following for themselves, or `failed` with every project it
+ * announced `not_attempted`, so a project that has left `waiting` (and is not `not_attempted`) has a `done` workspace;
  * only a project that is cloned is `cloning`; and an item that is not handled has no report. */
 export function importProgressDisagreement(handled: ImportItem[], progress: ImportProgressFixture[]): string | undefined {
   const reports = new Map<number, ImportProgressFixture>();
@@ -401,11 +401,11 @@ export function importProgressDisagreement(handled: ImportItem[], progress: Impo
     if (state === "waiting") waiting = true;
     if ((state === "cloning" || state === "not_attempted") && item.kind !== "project") return `${describeItem(item)} cannot be ${state}`;
     if (item.kind !== "project") continue;
-    const consoleAt = handled.findIndex((other) => other.kind === "console" && other.console === item.console);
-    const consoleState = stateOf(consoleAt);
-    if ((state === "not_attempted") !== (consoleState === "failed") && state !== "waiting") return `${describeItem(item)} is ${state} but its console is ${consoleState}`;
-    if (consoleState === "failed" && state === "waiting") return `${describeItem(item)} still waits though its console failed`;
-    if (state !== "waiting" && state !== "not_attempted" && consoleState !== "done") return `${describeItem(item)} is ${state} but its console is ${consoleState}`;
+    const workspaceAt = handled.findIndex((other) => other.kind === "workspace" && other.workspace === item.workspace);
+    const workspaceState = stateOf(workspaceAt);
+    if ((state === "not_attempted") !== (workspaceState === "failed") && state !== "waiting") return `${describeItem(item)} is ${state} but its workspace is ${workspaceState}`;
+    if (workspaceState === "failed" && state === "waiting") return `${describeItem(item)} still waits though its workspace failed`;
+    if (state !== "waiting" && state !== "not_attempted" && workspaceState !== "done") return `${describeItem(item)} is ${state} but its workspace is ${workspaceState}`;
   }
   return undefined;
 }

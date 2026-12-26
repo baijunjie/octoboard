@@ -1,8 +1,8 @@
 # Daemon structure (`apps/daemon/`)
 
 `octoboardd`: a headless Rust binary (edition 2021) that plays two roles in one process. The host role owns PTYs, agent
-processes and the shell terminals of projects and consoles and works on the machine's files and repositories; the coordinator role stores
-consoles, projects, sessions, report pages and agent accounts in SQLite, routes requests to the host role and carries
+processes and the shell terminals of projects and workspaces and works on the machine's files and repositories; the coordinator role stores
+workspaces, projects, sessions, report pages and agent accounts in SQLite, routes requests to the host role and carries
 the stored configuration between devices. Every client reaches it only through the WebSocket/HTTP protocol specified in
 [`PROTOCOL.md`](../../apps/daemon/PROTOCOL.md); the product behavior is described in the product docs, not here.
 
@@ -345,7 +345,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 ### Coordinator role
 
 - `src/coordinator/` — what each control-socket request does to the stored records and which host-role work it triggers:
-  `mod.rs` the dispatcher, then one file per request family (`consoles`, `projects`, `open`, `resume`, `launch`
+  `mod.rs` the dispatcher, then one file per request family (`workspaces`, `projects`, `open`, `resume`, `launch`
   (`route_instruction` says whether the instruction of a launch that is not a new session's goes in as the agent's
   launch prompt, for a provider that declares `resume_instruction_as_launch_prompt`, or is queued as a message; `open`
   goes through it too),
@@ -365,15 +365,15 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   account whose usage limit stopped a turn; lower layers reach it through `AppState`'s hooks), `validate` for the checks
   of request text fields (`required_prompt` refuses a prompt that is blank once its control and invisible characters
   are stripped, as a launch reads it as none, `session::term::is_blank_once_stripped`; the UI's
-  `scheduledTasks/blankPrompt.ts` and the iOS app's `BlankPrompt` are the same rule, and `testdata/blank_prompt_cases.json` holds the three together); the requests that edit settings, a console, a project or an account carry `base_versions` and
-  run through `settings::update_settings_checked`, `consoles::update_console_checked`,
+  `scheduledTasks/blankPrompt.ts` and the iOS app's `BlankPrompt` are the same rule, and `testdata/blank_prompt_cases.json` holds the three together); the requests that edit settings, a workspace, a project or an account carry `base_versions` and
+  run through `settings::update_settings_checked`, `workspaces::update_workspace_checked`,
   `projects::update_project_checked` and `accounts::update_account_requested`, which check under
   `AppState::checked_write`), plus `conversation_feed.rs` (following a session's conversation from a control connection: a `Connection`, the worker
   that serves one connection's `subscribe_session_conversation`, `read_session_conversation` and
   `unsubscribe_session_conversation` in order and forwards the feed's events to it, and in `conversation_feed/follow.rs`
   the task per followed session that polls the conversation's files, finds them again when they move and rebuilds or
-  replaces the feed; `mod.rs`'s dispatcher refuses these three, which the connection serves), `console_workdir.rs` (a console's working directory: the canonical
-  `octoboard-instructions.md` content, with the console's memory index while the memory setting is on, exposed under each provider's declared instruction filename by a link, import or
+  replaces the feed; `mod.rs`'s dispatcher refuses these three, which the connection serves), `workspace_workdir.rs` (a workspace's working directory: the canonical
+  `octoboard-instructions.md` content, with the workspace's memory index while the memory setting is on, exposed under each provider's declared instruction filename by a link, import or
   copy, and its removal), `exit_watch.rs` (the exit watcher every launch starts, and `unregister_live`), `early_exit.rs` (the early-exit relaunch: the exit watcher asks `relaunch_if_early` before it records an exit, and a CLI that exited by itself within a short window of its start, with no sign of an interactive program and no key typed into it by a client, is started again one tier down, once per tier, with the lower tier's notices raised once it is up and a lower tier that stayed up remembered per agent, program and version), `adopt.rs` (at
   start, matches the terminals the holders kept running with the store: a session's is adopted into a rebuilt
   `LiveSession` and watched like a launch of the daemon's own, with its messages going through the private server its
@@ -484,7 +484,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   a push, `report.rs` words a rejection, `content.rs` the content criteria, `git.rs` the gate's own `git`.
 - `src/config_document/` — export and import of the configuration document that carries state between devices, selectable by Settings section (`protocol::SettingsSection`) and, for accounts, by agent (`import/accounts.rs`)
   (`upgrade.rs` brings a document of an older version up to the current one before it is read, so an inspection and an import see the same document; `connectors.rs` and `import/connectors.rs` the extension library's connectors in a document (only connectors travel, never a secret's value or a sign-in) and their import, `import/projects.rs` places an imported project, `import/progress.rs` broadcasts the `configuration_import_progress` events of a running import); provider settings travel as the explicit choices of the settings
-  their descriptor marks `exported`; a console's memory entries travel in the document too (the entries that are not
+  their descriptor marks `exported`; a workspace's memory entries travel in the document too (the entries that are not
   local), each stored again as a new entry at import.
 
 ### Storage and state
@@ -492,7 +492,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 - `src/store/` — the coordinator's SQLite `Store`: `schema.rs` (the current schema, the `MIGRATIONS` that bring an older
   database up to it and the checks on a file before it is opened, `Store::SCHEMA_VERSION` and the reads of a file's schema version and of the copies a migration kept (`Store::peek_schema_version`, `Store::migration_backups`) that the self-update's rollback checks use, and `Store::open_unchanged`, a store read as it is, which `uninstall --dry-run` reads; `schema/v{N}.sql` keeps each released past version's
   schema for the migration tests once there is one), `rows.rs`, one file per table family (`settings.rs` the application
-  settings, `memory.rs` the entries of each console's memory and of each place's (a host and a directory), `provider_settings.rs` the user's explicit choices of each provider's settings and the value in effect of
+  settings, `memory.rs` the entries of each workspace's memory and of each place's (a host and a directory), `provider_settings.rs` the user's explicit choices of each provider's settings and the value in effect of
   every one, `held_terminals.rs` which holder runs each session's launch and each shell terminal, and the names users
   gave shell terminals, `scheduled_tasks.rs` the scheduled tasks and the last runs kept of each, `extensions.rs` the extension library's records (packages and their stored versions, a connector's server and revision, the references to its secrets and its OAuth sign-in, marketplaces, and which versions each session's launch was given), `plugin_servers.rs` what the user gave each MCP server a plugin declares, kept by package and server name so that it outlives the plugin's updates, and `extension_rules.rs` the assignment rules and their resolution for a launch (`resolve_extensions`), `questions.rs` the question sets sessions wait to have answered (at most one per session, replaced as a whole, with the mark that one submission is being delivered), `queued_messages.rs` the session composer's queue of unsent messages, `queued_messages`, each message's content stored as its `segments` alone, written a session's whole queue at a time, or two sessions' together for a transfer (`replace_two_queues_owning`), and each session's default send mode, `sessions.send_mode`), and `failure.rs`, the store's own `Result` and `StoreError`, which codes the SQLite failures to read or
   write Octoboard's database the user can fix (read-only data folder, full disk, a file that cannot be opened or read)
@@ -517,7 +517,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   versioned file and consumed per holder once the adoption is committed or a gone holder's preview is written
   (`restart_screens.rs`), the colours last reported by any terminal client, stored in the settings and restored into
   `AppState::display_fallback` at start (`display_fallback.rs`: `AppState::restore_display_fallback`, whose writer
-  task `run_daemon` closes and awaits at the stop), and `field_versions.rs`, the version of each field of the settings, consoles, projects and
+  task `run_daemon` closes and awaits at the stop), and `field_versions.rs`, the version of each field of the settings, workspaces, projects and
   accounts a form edits, with the lock of checked writes; `field_versions/paths.rs` lists the versioned paths),
   `composer.rs` (`ComposerQueues`, `AppState::composer_*`: the session composer's queues, kept in the store and mirrored in memory with what each message's hand-over to delivery stands at, every change made and the whole queue broadcast as `session_message_queue` under one lock; the dispatch rules for a message by its mode and the session's idle, what delivery later reports of a message put back in its place by its ticket, and `AppState::composer_dir`, the directory of a session's queued files, `paths::composer_dir`), `conversation_feeds.rs` (`ConversationFeeds`, `AppState::conversation_feeds`: one `FeedChannel` per session a
   connection follows, holding its entries as last published, epoch and broadcast of changes, made for the first
@@ -641,7 +641,7 @@ and deadline in `adapter/copilot/models.rs`.
   credential store (`secret_store::available`) or the store refuses the item, in the data directory's `secrets.json`
   (`secrets/file.rs`, `SecretFile`: owner-only, in plain text; `Secrets::clear_leftovers`, called at startup from `main.rs`,
   removes the staged copies a crashed write left), `mcp_json.rs` the one reader
-  of MCP JSON (a connector's definition from a pasted text, a console session's `create_connector` or an account's configured
+  of MCP JSON (a connector's definition from a pasted text, a hub session's `create_connector` or an account's configured
   server), and `oauth.rs` with `oauth/` Octoboard as the OAuth client of a connector's remote server (discovery, client
   registration, the PKCE sign-in address, the token requests, `forward.rs` the streamable-HTTP forwarding, `live.rs` what is
   held in memory: sign-ins waiting and the connectors each launch may forward to). The MCP servers a plugin declares have
@@ -749,7 +749,7 @@ and deadline in `adapter/copilot/models.rs`.
   hold the two readings to the same titles over the captures, as `testdata/titles_before_drawing/<owner>.tsv` declares them) and the spinner glyphs they start with, `reply_route.rs`
   which client's answer to a query passed through to clients reaches the program, `query_log.rs` the log of how long the
   queries an agent's host waits on took to be answered, `input_class.rs` input that is only the terminal's own protocol
-  traffic, `shell/` the shell terminals of projects and consoles).
+  traffic, `shell/` the shell terminals of projects and workspaces).
 - `src/session/` — one running agent process (`LiveSession`; `LiveSession::host_renders` says whether its titles come
   off the parsed screen's title changes and a provider's placeholder reads as an empty input box), input and
   message-write gates (`LiveSession::takes_automatic_keys` is the one check an automatic key or message goes in under;
@@ -987,7 +987,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   process that outlives the daemon, with no stdio on Unix, in a session of its own), `windows/create.rs`, the Windows
   layer that creates a process with an explicit attribute list: the attribute list and the inheritable handle copy, the
   creation with three standard handles and the output pipe that the background start and the server start share, and the
-  Windows `start_detached`, which uses only the attribute list, for its parent process (no console or inherited handle
+  Windows `start_detached`, which uses only the attribute list, for its parent process (no workspace or inherited handle
   and outside the daemon's jobs, by breakaway or else as a child of the desktop application's process, or with a warning
   in the job when there is none to name or a child of it cannot be created), `server.rs`, a server started as a plain
   child with no terminal (`ServerChild`: a session of its own, in a launch's containment and the crash table, waited on
@@ -1049,7 +1049,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   configuration export carries it (`exported`), whether the agents' `get_settings` shows it (`shown_to_agents`), and
   which provider's configuration it makes the provider read (`compatibility_with`, which also makes the setting
   overridable: `SettingDescriptor::overridable`, asked through `ProviderDescriptor::is_overridable` and
-  `overridable_settings`, is the one rule for which settings a console, a project or a session may hold its own value
+  `overridable_settings`, is the one rule for which settings a workspace, a project or a session may hold its own value
   for); `ProviderSettings` and `SettingValue` are the values in effect, and the provider reads its own from
   `LaunchSpec.settings`. A `ProviderCode` is a code only that provider raises, named `provider.<id>.<code>` and declared
   as a `pub const` of its file; `claude.rs`, `codex.rs`, `grok.rs` and `antigravity.rs`, `copilot.rs`, `opencode.rs`, `qwen.rs` and `pi.rs` are the eight release descriptors, in registry order.
@@ -1302,18 +1302,18 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   the change it makes to each (`patch_changes`, for the feed)
   (`codex/claude_mcp.rs` only translates a compatibility source's MCP servers into Codex's launch overrides). The
   instruction file, tool-name prefix, ask-question tool and detection markers are read from the descriptors by
-  `session_tools/`, `coordinator/console_workdir.rs` and `agents/detect.rs`.
+  `session_tools/`, `coordinator/workspace_workdir.rs` and `agents/detect.rs`.
 - `src/session_tools/` — the static description of the Octoboard MCP tools and what sessions are told of them:
   `catalogue/` the tool catalogue (`mod.rs` which tools a role sees, `tools_offered`, which also withholds the memory
   tools while memory is off, and `qualified_tool_name`, the one place that assembles a tool's name as a provider
   presents it, from the prefix, server, separator and tool; then one file per tool family, `memory.rs` among them with
-  its console and project wording, `questions.rs` the `ask_questions` and `withdraw_questions` tools and the schemas of a question and of its fields (`question_schema`, `general_question_schema`, `field_schema`), and `schemas.rs` the shared schema builders; `extensions.rs` the extension library's tools), `role.rs` the role description (with a
+  its workspace and project wording, `questions.rs` the `ask_questions` and `withdraw_questions` tools and the schemas of a question and of its fields (`question_schema`, `general_question_schema`, `field_schema`), and `schemas.rs` the shared schema builders; `extensions.rs` the extension library's tools), `role.rs` the role description (with a
   project session's memory section, which `memory_section` also gives alone, and the skill index), `skill_index.rs` the
   skill index, the fallback that lists the library's skills for an agent that takes none per launch,
   `extensions_guide.rs` and `tool_guides.rs` the guides a session reads before it uses a family of tools (the extension
-  library; moving sessions, scheduled tasks and settings), which the console
-  instruction file and the role descriptions name instead of listing the tools, held to the catalogue by tests, `console_instructions.rs` the console session's instruction text (written to the
-  console's directory by `coordinator/console_workdir.rs`; with its memory section), `memory_index.rs` the index of a
+  library; moving sessions, scheduled tasks and settings), which the workspace
+  instruction file and the role descriptions name instead of listing the tools, held to the catalogue by tests, `workspace_instructions.rs` the hub session's instruction text (written to the
+  workspace's directory by `coordinator/workspace_workdir.rs`; with its memory section), `memory_index.rs` the index of a
   memory as a session is given it at launch, which both of those embed, `page_guide.rs` the
   topics of the `page_guide` tool (the component schemas from `protocol/page_content/` and the tool-only
   image file bindings; its `forms` topic says a page takes no form and points to `ask_questions`), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
@@ -1325,15 +1325,15 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     unless `auto_approve_branch_claims` is on), `pages.rs` (report pages: `show_page` stores each revision as a new page
     through `Store::insert_page_unless_worker`. Its validator `images::content` refuses a page holding an input field, a submitter or a decision question (`holds_question`) and points to `ask_questions`. `pages/images.rs` resolves block-local
     file bindings into self-contained Markdown before storage, reading each file through `local_images.rs`'s `ImageSource`),
-    `questions.rs` (`ask_questions` and `withdraw_questions`; `ask_questions` expands a question in its short form, one decision, into a choice field with an Other option, a note and a written answer at the top of the page, and a question in its general form into a top-level `section` of its fields, with the questions' conditions (`visible_when`) checked against the fields before them, stored as the fields of a page, and embeds the images each question shows, through `local_images.rs`, before `coordinator::questions` stores the set), `local_images.rs` (reading the local image files a call attaches, shared by pages and questions, with their limits: `ImageSource` reads each file, where `path_links::joined_to` starts a relative path at the session's working directory, `path_links::locate` finds it by the terminal path-link rules and `browse::live::read_resolved` reads it), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` with `extensions/connectors.rs` and `extensions/plugin_servers.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on; `connectors.rs` the connector tools `create_connector` and `update_connector` and `plugin_servers.rs` `update_plugin_server`, which never take a secret's value),
+    `questions.rs` (`ask_questions` and `withdraw_questions`; `ask_questions` expands a question in its short form, one decision, into a choice field with an Other option, a note and a written answer at the top of the page, and a question in its general form into a top-level `section` of its fields, with the questions' conditions (`visible_when`) checked against the fields before them, stored as the fields of a page, and embeds the images each question shows, through `local_images.rs`, before `coordinator::questions` stores the set), `local_images.rs` (reading the local image files a call attaches, shared by pages and questions, with their limits: `ImageSource` reads each file, where `path_links::joined_to` starts a relative path at the session's working directory, `path_links::locate` finds it by the terminal path-link rules and `browse::live::read_resolved` reads it), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` with `extensions/connectors.rs` and `extensions/plugin_servers.rs` (the extension library's tools: reads for every session, writes for hub sessions, through `session_request` unless `auto_approve_extension_changes` is on; `connectors.rs` the connector tools `create_connector` and `update_connector` and `plugin_servers.rs` `update_plugin_server`, which never take a secret's value),
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
-    scheduled task tools of a console session and a project coordinator, whose five writes go through
+    scheduled task tools of a hub session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads
     (`reads.rs`, `project_changes.rs`, `project_branches.rs`, `session_branches.rs`). Two files are shared wording and
     helpers rather than tools: `relaunch.rs` (what the tools that relaunch a session tell the caller) and
     `project_browse.rs` (which project a repository read may touch, and running its browse request).
   - `lookup.rs` reads the arguments of a call (including the per-agent ones) and finds the records they name,
-    `resolve_account` and `page_bounds` among them; `views.rs` describes a session, project or console back to the
+    `resolve_account` and `page_bounds` among them; `views.rs` describes a session, project or workspace back to the
     agent and holds the result fields tools share.
   - `stdio.rs` is the `mcp` mode (its `--memory` flag, set at launch while memory is on, makes it announce the memory
     tools), `connector_bridge.rs` the `connector` mode and `test_support.rs` the tests' shared fixtures.
@@ -1483,7 +1483,7 @@ them is `docs/README.md`, "Coding conventions".
   `LaunchSpec.settings`; the store (`src/store/provider_settings.rs`), the wire (`provider_settings`,
   `set_provider_setting`), the configuration document, the MCP `get_settings` tool and the UI's provider settings read
   the declaration (the rule: `docs/standards/provider-neutral-core.md`, "Daemon"). A switch that declares
-  `compatibility_with` is also held per console, project and session, validated and shown from the same declaration.
+  `compatibility_with` is also held per workspace, project and session, validated and shown from the same declaration.
 - A new provider's live conversation feed: a `FeedReader` in `src/adapter/<id>/feed.rs`, returned by its `RecordStore::feed_reader` (and
   `feed_companion` when the agent writes what it is still producing to a file beside the record); the generic code in
   `src/records/feed/`, `src/state/conversation_feeds.rs` and `src/coordinator/conversation_feed.rs` never branches on the
@@ -1493,7 +1493,7 @@ them is `docs/README.md`, "Coding conventions".
 - A change to what Octoboard's memory holds or how an entry is checked: `src/coordinator/memory.rs` (the rules and the
   operations every caller shares), its rows in `src/store/memory.rs` and its wire types in `src/protocol/memory.rs`; the
   sessions' tools are `src/mcp/tools/memory.rs` over the catalogue's `memory.rs`, and the text a session is told is
-  `src/session_tools/console_instructions.rs`, `role.rs` and `memory_index.rs`.
+  `src/session_tools/workspace_instructions.rs`, `role.rs` and `memory_index.rs`.
 - A change to the extension library or to what a launch is given of it: the files and records are `src/extensions/` and
   `src/store/extensions.rs`, the requests `src/coordinator/extensions.rs` (marketplaces in `extensions/marketplaces.rs`, reading a source in `extensions/source.rs`, importing skills out of one in `extensions/skills.rs`) and
   `extension_rules.rs`, the tools `src/mcp/tools/extensions.rs` over the catalogue's `extensions.rs`, with the guide
@@ -1533,9 +1533,9 @@ them is `docs/README.md`, "Coding conventions".
   `config_document/import/mod.rs`; an Agent accounts setting is in `DocumentAgentSettings` and `InspectedAgentSettings`
   (`config_document/import/accounts.rs`), never in `DocumentSettings` (the rules: `docs/standards/protocol-and-contracts.md`,
   "The configuration document").
-- A record that a form edits (the settings, a console, a project, an account in the settings): versioned in
+- A record that a form edits (the settings, a workspace, a project, an account in the settings): versioned in
   `src/state/field_versions/` (paths in `paths.rs`) and `src/state/field_versions.rs` (the guarded write and the
-  publishers `AppState::publish_settings`, `publish_console` and `publish_project`); the rules for publishing it and for
+  publishers `AppState::publish_settings`, `publish_workspace` and `publish_project`); the rules for publishing it and for
   a new field are in `docs/standards/protocol-and-contracts.md`, "The envelope and field conventions".
 - What is specific to one provider lives in the provider: its descriptor (`src/providers/<id>.rs`) for its facts and
   declared capabilities, and its behavior (`src/adapter/<id>/`), including its accounts (quota, sign-in, reset credits,
@@ -1591,7 +1591,7 @@ helpers' doc comments.
 | Run an agent's CLI for an account in the background, on pipes or on a pseudo-terminal of its own | `accounts::background_cli` (`Process`; `TerminalProcess` for a CLI that asks only a terminal) |
 | Ask whether the host's credential store holds an item, never reading it | `accounts::credential_presence::item_present` (the host's query is `platform::credential_store`) |
 | Keep, read or remove a secret of the daemon's own in the host's credential store | `extensions::Secrets` (`src/extensions/secrets.rs`) for a connector's secrets, over `platform::secret_store` (`src/platform/secret_store.rs`) and, where the host has no store or it refuses, the secrets file (`src/extensions/secrets/file.rs`; built by `AppState::new` from the path it is given, `paths::secrets_path` live), never `credential_store` or `credential_presence`, which only ask whether an agent's item is there; calls wait on the store, so they run off the async runtime; a test build's `Secrets` is a store in memory |
-| Read MCP servers written as MCP JSON as connector definitions | `extensions::mcp_json` (`src/extensions/mcp_json.rs`), the one reader: `parse_mcp_json`, the console tool `create_connector` and an account server's copy all go through it |
+| Read MCP servers written as MCP JSON as connector definitions | `extensions::mcp_json` (`src/extensions/mcp_json.rs`), the one reader: `parse_mcp_json`, the workspace tool `create_connector` and an account server's copy all go through it |
 | Complete a sign-in whose browser ran on another computer, from the callback address the user pasted; read the loopback callback a sign-in page names | `src/sign_in_callback.rs` (`submit`, `no_callback`, `loopback_callback_in`), the one place for it: an account's login (`accounts::login`) and a connector's sign-in (`coordinator::extensions`, `connectors/sign_in.rs`) both call it and never request the pasted address themselves |
 | Sign in to a connector's remote server, or send its messages on with the token | `extensions::oauth` (`src/extensions/oauth.rs`, `oauth/forward.rs`) for the protocol and `coordinator::extensions` (`connectors/sign_in.rs`, `connectors/forward.rs`) for the requests; a launch gives an agent the bridge `octoboardd connector` instead of the server, never the token |
 | Lead a session, signal a process or a group, sweep a session; wait for the host's request to end the daemon, watch the application's process; tell a launch's processes apart (`Containment`) and stop or kill a child (`ChildHandle`) | `platform::proc` |
@@ -1617,7 +1617,7 @@ helpers' doc comments.
 | Name an MCP tool as a provider presents it | `qualified_tool_name` (`src/session_tools/catalogue/mod.rs`), from the descriptor's tool-name prefix and separator |
 | Refuse to add, import or repoint an account for an agent that has the default account only | `coordinator::accounts::require_owned_accounts` (`src/coordinator/accounts.rs`), reading `Capabilities::owned_accounts` |
 | A provider's settings, and the codes only it raises | the descriptor's `settings` and `codes` (`src/providers/mod.rs`); stored by `src/store/provider_settings.rs` |
-| Which settings a console, a project or a session may hold its own value for | `SettingDescriptor::overridable` is the rule; `ProviderDescriptor::is_overridable`, `overridable_settings` and `known_compatibility` (`src/providers/mod.rs`) query it or filter held values; requests are checked by `check_compatibility` (`src/agents/launch_settings.rs`) |
+| Which settings a workspace, a project or a session may hold its own value for | `SettingDescriptor::overridable` is the rule; `ProviderDescriptor::is_overridable`, `overridable_settings` and `known_compatibility` (`src/providers/mod.rs`) query it or filter held values; requests are checked by `check_compatibility` (`src/agents/launch_settings.rs`) |
 | The provider settings a launch reads (the application-wide values with the switches some launch level holds on top) | `coordinator::launch::launch_provider_settings` for a session, `provider_settings_with_compatibility` for a chain not yet a session (`src/coordinator/launch.rs`) |
 | Refuse an operation a provider does not offer (sign-in, MCP server sign-in, kick, reset credits, configuration sharing) | `CodedError::require_offered` (`src/protocol/errors.rs`), giving `provider_unsupported` |
 | What a provider offers one made compatible with it (MCP servers, skills, prompts, commands, agents, instructions) | `CompatibilitySource` (`src/adapter/mod.rs`), reached through `LaunchSpec::compatibility_source` (the sources are set by `adapter::compatibility_sources_of`); Claude Code's is `src/adapter/claude/compatibility.rs`, Codex's `src/adapter/codex/compatibility.rs` |
@@ -1629,7 +1629,7 @@ helpers' doc comments.
 | A value for every provider (a setting per provider, a model and effort per provider) | `protocol::PerAgent<T>` (`src/protocol/agents.rs`), indexed by `AgentId` and serialised in registry order |
 | A provider's behavior (launch plan, work before the terminal starts, installed version, titles, terminal screens and dialogs, accounts, model catalogue, status line, what marks a background task's processes: `task_process_marker`) | `adapter::provider(agent)` giving the `AgentProvider` (`src/adapter/mod.rs`); its accounts through `AccountOps` (`src/accounts/ops.rs`), its models through `ModelCatalogue` (`src/agents/models.rs`) |
 | Open a session's conversation in its agent's desktop application | `coordinator::native_app::open_session_in_app` (`src/coordinator/native_app.rs`) checks the session and the host, archives a session that is not archived first (`lifecycle::archive_keeping_branches`, which removes no branch or worktree, after `lifecycle::ensure_group_unlocked`) and keeps the trees the user chose (`processes::keep_chosen`, shared with `lifecycle::archive_requested`); what each agent's application is asked is `AgentProvider::native_app` giving a `NativeApp` (`src/adapter/mod.rs`), which an agent declares through `Capabilities::native_app_scheme` (`src/providers/mod.rs`), and a refusal is `adapter::native_app_unavailable`; whether the application is installed comes from `platform::open::native_app`, the URL is opened by `host_open::native_app::open_url` |
-| Save, read, delete or announce an entry of a console's or a place's memory; check a draft against the entry rules | `coordinator::memory` (`src/coordinator/memory.rs`: `save_memory`, `read_memory`, `delete_memory`, the `*_and_announce` writes, `checked_draft`, `place_of`, `refuse_while_place_in_use`); a refusal is a `MemoryRefusal` that each caller words for itself |
+| Save, read, delete or announce an entry of a workspace's or a place's memory; check a draft against the entry rules | `coordinator::memory` (`src/coordinator/memory.rs`: `save_memory`, `read_memory`, `delete_memory`, the `*_and_announce` writes, `checked_draft`, `place_of`, `refuse_while_place_in_use`); a refusal is a `MemoryRefusal` that each caller words for itself |
 | Whether a launch turns an agent's own memory across sessions off | `adapter::turns_native_memory_off` (`src/adapter/mod.rs`) sets `LaunchSpec::native_memory_off` for every session while memory is on, for a provider whose descriptor declares its `native_memory` `NativeMemory::Switchable` (`src/providers/mod.rs`), which `ProviderInfo` also serves; the provider applies its own switch |
 | Call CoreFoundation on macOS | `src/platform/cf.rs` (`Object`, `string`, `url`), not a second set of declarations |
 | Whether a session with a process is at rest, or what it is busy with (an open in the agent's application judges by `AppState::what_it_is_doing`, a handoff by `AppState::what_stops_a_handoff`, which counts a session idle with background tasks as at rest) | `src/state/status.rs` |
@@ -1641,7 +1641,7 @@ helpers' doc comments.
 | Codex's thread state database (its location, repointing rows, carrying or forgetting threads) | `src/adapter/codex/threads.rs` (through `ThreadRegistry`, `src/accounts/thread_registry.rs`) |
 | The executable a launch's helpers (hook, MCP server, status line) run | `self_update::helpers::helper_exe` (`src/self_update/helpers.rs`), used by `coordinator::launch`: the holder's copy of the build under a holder, else a copy of the running build rather than the daemon's own path, which an update replaces |
 | Open a session on someone's behalf rather than from a request (a scheduled run) | the opening path of `open_session`: `resolve_open_with` and `open_session_with` (`src/coordinator/open.rs`), with `AccountGate` (`src/coordinator/accounts.rs`) choosing which account states refuse; settings saved to be opened later are checked by `check_saved_open` (the account's quota and sign-in are then judged when the session opens, and settings that name no account are checked with `AccountGate::Unchecked`, under which no account's state refuses them). A scheduled task's next run is `scheduled_tasks::next_run` in `scheduled_tasks::local_zone()` (`src/coordinator/scheduled_tasks/next_run.rs`) |
-| Look up a known record or fail with its `unknown_*` error | `Store::require_project`, `require_console`, `require_account`, `require_session` |
+| Look up a known record or fail with its `unknown_*` error | `Store::require_project`, `require_workspace`, `require_account`, `require_session` |
 | Whether an agent is on the added list (every agent is while the list is undecided) | `Store::agent_is_added` (`src/store/agents.rs`); refusing a request for an agent that is not: `refuse_unless_agent_added` (opening a session) and `refuse_unless_agent_added_to` (any other purpose), `src/accounts/choice/refusals.rs` |
 | Clean a project's or an agent's tag list before storing it | `normalise_tags` (`src/coordinator/validate.rs`) |
 | Word what became of a delivery | `Delivery::note` (`src/messaging/delivery.rs`) |
@@ -1650,7 +1650,7 @@ helpers' doc comments.
 | Which agent and account a session started for another opens with; the accounts of an agent as a listing shows them; why one cannot open a session | `src/accounts/choice/` (`started.rs`: `choice_for_started_session`; `automatic.rs`: `candidate_accounts`; `standing.rs`: `cannot_open`) |
 | Refuse an operation on a locked or an archived session | `state::refusals::ensure_unlocked`, `refuse_if_archived` (`src/state/refusals.rs`) |
 | Walk which sessions are bound to which (an owner's sessions, its team, a group, owned counts) | `src/state/bindings.rs` (`bound_sessions`, `team`, `group_in`, `owned_counts`) |
-| Serialize adding projects to one console | `AppState::claim_project_association` (`src/state/claims.rs`) |
+| Serialize adding projects to one workspace | `AppState::claim_project_association` (`src/state/claims.rs`) |
 | Word what a session taking over another's work is told | `TAKEOVER_OPENING` and `takeover_prompt` (`src/messaging/texts.rs`); the handoff package itself is `src/handoff/` |
 | Archive a session whose work is finished (an owner archiving itself, a `done` report) | `coordinator::lifecycle::archive_finished` with its `Finished` rule (`src/coordinator/lifecycle/finished.rs`) |
 | Strip escape sequences from a program's output | `text::escapes::strip_escapes` |
@@ -1667,8 +1667,8 @@ helpers' doc comments.
 | Call the running daemon from another process (CLI modes, git hook modes, the MCP stdio bridge) | `src/loopback.rs` (`post`, `connect`, `exchange`; a non-2xx answer is an error whose status `error_status` and body `error_body` give) |
 | Store free text trimmed, blank as unset | `text::trimmed_or_none` |
 | Read the clock; format a timestamp | `src/time.rs` (`now_millis`, `now_micros`, `now_secs`, the RFC 3339, compact and readable stamps) |
-| Send the settings, a console or a project to clients | `AppState::publish_settings` (or `broadcast_settings`), `publish_console`, `publish_project` (`src/state/field_versions.rs`), which stamp the field versions |
-| Refuse a write based on a field another client changed since | `AppState::checked_write` with a `RecordKey` (`src/state/field_versions.rs`), taken by `update_settings_checked`, `update_console_checked`, `update_project_checked` and `update_account_requested` and held until the change is published; it raises `write_conflict` |
+| Send the settings, a workspace or a project to clients | `AppState::publish_settings` (or `broadcast_settings`), `publish_workspace`, `publish_project` (`src/state/field_versions.rs`), which stamp the field versions |
+| Refuse a write based on a field another client changed since | `AppState::checked_write` with a `RecordKey` (`src/state/field_versions.rs`), taken by `update_settings_checked`, `update_workspace_checked`, `update_project_checked` and `update_account_requested` and held until the change is published; it raises `write_conflict` |
 | Poll a condition, or wait for a session's output to go quiet | `src/session/wait.rs` (`wait_for`, `wait_quiet`) |
 | Compare two readings of a text whatever their wrapping (a terminal row, the input box) | `src/session/text.rs`: `bare`, a text without its whitespace; the one entry point for any whitespace-insensitive comparison in `src/session/` |
 | Resolve the user's shell environment and binaries | `src/env_shell/` (`resolve_binary`; `capture_failed` words the refusal of a request that needed the environment and could not take it) |
@@ -1706,7 +1706,7 @@ The helpers tests use rather than a hand-rolled version (the rules are in `docs/
 | A loopback stand-in's connections | `is_port_probe`, `probe_port`, `accept_past_probes`, `accepted_past_probes`, `accept_from`, `assert_only_probes_connected` | The running daemon sends `HEAD /` to every port a session's tree listens on |
 | Waiting for a status or hook effect applied later | `reports_applied`, `hook_applied`, `LiveSession::settle_program_status`, `HookQueues::settled` | Applied on a queue or task of its own |
 | Asserting a stand-in session was sent nothing or something | `running`, `heard_after_marker`, `output_containing`, `exit_settled` | The marker orders only against writes already made |
-| Models and efforts of a console, project or session | `offer_models` | The check runs against the CLI installed on the machine |
+| Models and efforts of a workspace, project or session | `offer_models` | The check runs against the CLI installed on the machine |
 | Shortening a production window | `#[cfg(test)]` getters returning `PATIENCE` with `thread_local!` overrides (`settle`/`SETTLE_OVERRIDE`) | Asserting or widening the figure hides a real defect |
 | Lowering a production budget | `TREE_DIFF_STDOUT_OVERRIDE`, or `Bounds` passed in where the work runs on threads of its own | A `thread_local!` override does not reach those threads |
 | A paused-clock advance | `runtime_advanced`, `tasks_idle`, `runtime_settled`, `within` | Nothing on a paused clock blocks on real I/O |

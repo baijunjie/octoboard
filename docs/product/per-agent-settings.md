@@ -42,7 +42,7 @@ reaches them at once; they survive a restart. **Removing an agent keeps its tags
 again (see "Reordering and removing an agent" in `docs/product/agent-accounts.md`); a removed agent's tags are not
 offered for the other agents. Every session reads the tags of the agents a session could be opened on, with their
 accounts, through `list_agents`, which does not list a removed agent (see
-`docs/product/listing-agents-from-a-session.md`). Like the compatibility switches, a console session may read them but not
+`docs/product/listing-agents-from-a-session.md`). Like the compatibility switches, a hub session may read them but not
 change them (see "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), and a
 configuration export that includes the accounts carries them (see "The agent account settings an export carries" in
 `docs/product/settings-in-a-configuration.md`).
@@ -51,7 +51,7 @@ configuration export that includes the accounts carries them (see "The agent acc
 
 Each agent's provider declares the settings the user can make for it. Each is **one setting per agent**, applied to
 every account of that agent, the default account included. The compatibility switches among them can besides be held,
-for the sessions they cover, by a console, a project or a session, whose value wins over the agent's (see
+for the sessions they cover, by a workspace, a project or a session, whose value wins over the agent's (see
 `docs/product/compatibility-switches-in-launch-settings.md`). Today they are:
 
 | Agent | Row | Setting id | Kind | Carried by a configuration export | Readable by sessions |
@@ -133,7 +133,7 @@ settings an export carries" in `docs/product/settings-in-a-configuration.md`); o
 machine. A setting whose turning on itself changes files outside Octoboard's own directory is not carried (see "What is
 not configuration and never travels" in `docs/product/configuration-export-and-import.md`); none of today's does, since
 Octoboard writes none of the agents' configuration files for them. Whether sessions may read a setting's value in effect is declared the same way; no session changes any of them, though
-a console session may hold the compatibility switches at a console's, a project's or a session's level (see "Who reads
+a hub session may hold the compatibility switches at a workspace's, a project's or a session's level (see "Who reads
 and changes what" and "Application settings: `get_settings` and `update_settings`" in
 `docs/product/agent-settings-tools.md`).
 
@@ -356,12 +356,12 @@ off, and turning the switch on makes sure it does. Agents are the one part Grok'
 Build starts those in Claude Code's `agents` directories whatever its own setting for them says, and with the switch off
 they run on the model of the agent that starts them.
 
-This row is the agent-level value: a console, a project or a session can hold its own value for the switch, which wins
+This row is the agent-level value: a workspace, a project or a session can hold its own value for the switch, which wins
 over this one for the sessions it covers (see `docs/product/compatibility-switches-in-launch-settings.md`). What a
 launch is given for it is in "Claude compatibility for Codex", "Claude compatibility for Grok Build" and "Claude Code's
 agents in OpenCode" in `docs/product/compatibility-between-agents.md`.
 
-A console session may read the agent-level value in effect, unlike the approval modes, but not change it (see
+A hub session may read the agent-level value in effect, unlike the approval modes, but not change it (see
 "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), and a
 configuration export that includes the accounts carries the explicit choices (see "The agent account settings an export
 carries" in `docs/product/settings-in-a-configuration.md`).
@@ -385,12 +385,12 @@ MCP servers, skills and agents only.
 **Until the user chooses** for an agent, it is **off**, for Claude Code and Grok Build alike, whichever agents are
 added. Off, Octoboard passes nothing for it.
 
-This row is the agent-level value: a console, a project or a session can hold its own value for the switch, which
+This row is the agent-level value: a workspace, a project or a session can hold its own value for the switch, which
 wins over this one for the sessions it covers (see `docs/product/compatibility-switches-in-launch-settings.md`). What a
 launch is given for it is in "Codex compatibility for Claude Code" and "Codex compatibility for Grok Build" in
 `docs/product/compatibility-between-agents.md`.
 
-Like Claude compatibility, a console session may read the agent-level value in effect but not change it (see "Application settings:
+Like Claude compatibility, a hub session may read the agent-level value in effect but not change it (see "Application settings:
 `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), and a configuration export that
 includes the accounts carries the explicit choices (see "The agent account settings an export carries" in
 `docs/product/settings-in-a-configuration.md`).
@@ -419,8 +419,8 @@ the Write tool instead of a heredoc, run them by absolute path, and avoid `cd â€
 session and nothing else: the launch is otherwise the same, no permission rule or approval mode changes, and a command
 Claude Code cannot read still asks for approval.
 
-It is not a compatibility switch, so no console, project or session holds a value of its own for it: the agent-level
-value is the only one. Like the compatibility switches, a console session may read the value in effect but not change
+It is not a compatibility switch, so no workspace, project or session holds a value of its own for it: the agent-level
+value is the only one. Like the compatibility switches, a hub session may read the value in effect but not change
 it (see "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), and a
 configuration export that includes the accounts carries the explicit choice (see "The agent account settings an export
 carries" in `docs/product/settings-in-a-configuration.md`).

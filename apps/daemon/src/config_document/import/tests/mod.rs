@@ -43,8 +43,8 @@ pub(super) fn foreign_path() -> &'static str {
     }
 }
 
-pub(super) fn console(name: &str, projects: Vec<DocumentProject>) -> DocumentConsole {
-    DocumentConsole {
+pub(super) fn workspace(name: &str, projects: Vec<DocumentProject>) -> DocumentWorkspace {
+    DocumentWorkspace {
         name: name.to_string(),
         icon: None,
         default_agent: AgentId::CODEX,
@@ -52,13 +52,13 @@ pub(super) fn console(name: &str, projects: Vec<DocumentProject>) -> DocumentCon
         project_session_launch: Default::default(),
         accounts: Default::default(),
         launch: Default::default(),
-        console_session_prompt: None,
+        hub_session_prompt: None,
         memories: None,
         projects,
     }
 }
 
-pub(super) fn document(consoles: Vec<DocumentConsole>) -> serde_json::Value {
+pub(super) fn document(workspaces: Vec<DocumentWorkspace>) -> serde_json::Value {
     serde_json::to_value(ConfigurationDocument {
         format: CONFIGURATION_FORMAT.to_string(),
         version: CONFIGURATION_VERSION,
@@ -66,7 +66,7 @@ pub(super) fn document(consoles: Vec<DocumentConsole>) -> serde_json::Value {
         settings: None,
         accounts: None,
         connectors: None,
-        consoles,
+        workspaces,
     })
     .unwrap()
 }
@@ -93,9 +93,9 @@ pub(super) fn directory(parent: &Path, name: &str) -> PathBuf {
     path
 }
 
-pub(super) fn at(console: usize, project: usize, choice: DirectoryChoice) -> ProjectResolution {
+pub(super) fn at(workspace: usize, project: usize, choice: DirectoryChoice) -> ProjectResolution {
     ProjectResolution {
-        console,
+        workspace,
         project,
         choice,
     }
@@ -107,7 +107,7 @@ async fn import(
     state: &Arc<AppState>,
     document: &serde_json::Value,
     resolutions: Vec<ProjectResolution>,
-) -> Result<Vec<ImportedConsole>> {
+) -> Result<Vec<ImportedWorkspace>> {
     Ok(apply(
         state,
         document,
@@ -115,14 +115,14 @@ async fn import(
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
         },
     )
     .await?
-    .consoles)
+    .workspaces)
 }
 
 /// The sections `document` carries: what an import of all of its settings lists.
@@ -156,7 +156,7 @@ fn with_settings(
 /// The document an export of everything, accounts included, makes of `state`.
 fn export_everything(state: &Arc<AppState>) -> serde_json::Value {
     let selection = export::Selection {
-        consoles: export::ConsoleScope::All,
+        workspaces: export::WorkspaceScope::All,
         settings: SettingsSection::ALL.to_vec(),
         accounts: true,
         connectors: false,

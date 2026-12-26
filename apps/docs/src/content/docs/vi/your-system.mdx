@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/vi/windows-uninstaller.mdx";
 ## Quy tắc
 
 - <strong>Những gì {productName} đưa cho tác tử đến với nó ở mỗi lần khởi chạy, và chỉ ở đó.</strong> Các hook trạng thái, máy chủ MCP riêng và vai trò mà {productName} mô tả cho phiên được truyền vào khi tác tử khởi động, hoặc được giữ trong thư mục riêng của {productName}. Không tệp nào của bạn hay của tác tử bị chỉnh sửa vì việc đó, nên một tác tử bạn tự chạy riêng sẽ khởi động mà không có thứ nào trong số này.
-- <strong>{productName} không thêm hook nào của riêng nó vào cài đặt của bạn, và không quyết định thay bạn điều gì về thư mục của một dự án.</strong> Có tin cậy thư mục của một dự án hay không là do bạn nói, còn tác tử ghi lại. Thư mục duy nhất mà {productName} tự trả lời là thư mục riêng của bảng điều khiển, vốn là của {productName} (xem bên dưới).
+- <strong>{productName} không thêm hook nào của riêng nó vào cài đặt của bạn, và không quyết định thay bạn điều gì về thư mục của một dự án.</strong> Có tin cậy thư mục của một dự án hay không là do bạn nói, còn tác tử ghi lại. Thư mục duy nhất mà {productName} tự trả lời là thư mục riêng của không gian làm việc, vốn là của {productName} (xem bên dưới).
 - <strong>Những gì tác tử tự ghi cho mình là của tác tử.</strong> Bản ghi hội thoại, bộ nhớ đệm và nhật ký, thông tin đăng nhập, và sự tin cậy mà nó ghi lại khi câu hỏi của chính nó được trả lời đều được ghi giống như khi bạn dùng tác tử mà không có {productName}. Việc thiết lập ban đầu mà chương trình của chính tác tử thực hiện khi chạy lần đầu trong một thư mục cấu hình cũng vậy; một lần đọc do {productName} thực hiện ở chế độ nền có thể khiến việc này diễn ra trước lần khởi chạy đầu tiên của chính bạn (xem bên dưới).
 - <strong>Công việc bên trong dự án của bạn không phải là chủ đề của trang này.</strong> Chỉnh sửa tệp của dự án, các thao tác Git, nhánh và cây làm việc chính là công việc phát triển mà bạn thêm dự án để làm.
 
@@ -51,13 +51,15 @@ Cuộc trò chuyện, cài đặt và bản ghi tin cậy tác tử lưu trong t
 - <strong>Cài đặt và plugin bạn thay đổi trong một phiên Grok Build.</strong> Khi <code dir="ltr">config.toml</code> của bạn là liên kết đến một tệp, thì chủ đề, công tắc plugin hoặc mô hình mặc định mà bạn thay đổi trong phiên sẽ được ghi vào tệp ấy khi phiên kết thúc, giống như Grok tự lưu. Plugin bạn cài trong phiên được ghi vào sổ đăng ký plugin riêng của thư mục Grok của bạn, nếu có.
 - <strong>Sự tin cậy của Grok Build đối với thư mục của một dự án.</strong> Sau khi bạn đồng ý tin cậy thư mục của một dự án (chọn <strong>Tin cậy và tiếp tục</strong>, hoặc tự trả lời trong terminal), đúng một mục mà Grok đã ghi được mang nguyên vẹn sang danh sách tin cậy trong thư mục Grok của bạn.
 
-#### Bản ghi tin cậy cho thư mục bảng điều khiển
+<span id="bản-ghi-tin-cậy-cho-thư-mục-bảng-điều-khiển"></span>
 
-Phiên bảng điều khiển dùng thư mục làm việc riêng của {productName}. Ứng dụng tự trả lời yêu cầu tin cậy thư mục này. Bạn vẫn quyết định có tin cậy từng thư mục dự án đã thêm hay không.
+#### Bản ghi tin cậy cho thư mục không gian làm việc
 
-| Tác tử | Điều gì còn lại khi phiên bảng điều khiển kết thúc? |
+Phiên trung tâm dùng thư mục làm việc riêng của {productName}. Ứng dụng tự trả lời yêu cầu tin cậy thư mục này. Bạn vẫn quyết định có tin cậy từng thư mục dự án đã thêm hay không.
+
+| Tác tử | Điều gì còn lại khi phiên trung tâm kết thúc? |
 | --- | --- |
-| Claude Code | Mục của thư mục bảng điều khiển vẫn nằm trong danh sách tin cậy. |
+| Claude Code | Mục của thư mục không gian làm việc vẫn nằm trong danh sách tin cậy. |
 | Codex | Thường không có mục nào. Nếu thư mục nằm trong kho Git, toàn bộ kho được tin cậy. Nếu dùng Git cho cả thư mục nhà, thư mục đó cũng được tin cậy toàn bộ. |
 | Grok Build, Antigravity CLI, Qwen Code | Phiên dùng cấu hình riêng hoặc tệp tạm. Danh sách tin cậy cá nhân không có mục mới. |
 | GitHub Copilot CLI, Pi | Thư mục chỉ được tin cậy trong phiên hiện tại. |
@@ -66,11 +68,11 @@ Phiên bảng điều khiển dùng thư mục làm việc riêng của {product
 <details>
 <summary>Xem hoặc xóa bản ghi tin cậy hiện có ở đâu?</summary>
 
-Các bản ghi hiện có vẫn còn khi xóa bảng điều khiển hoặc gỡ {productName}. Có thể tìm và xóa mục liên quan trong tệp cấu hình của tài khoản tương ứng.
+Các bản ghi hiện có vẫn còn khi xóa không gian làm việc hoặc gỡ {productName}. Có thể tìm và xóa mục liên quan trong tệp cấu hình của tài khoản tương ứng.
 
-- Với Claude Code, tìm mục của thư mục bảng điều khiển dưới <code dir="ltr">projects</code> trong <code dir="ltr">.claude.json</code>.
+- Với Claude Code, tìm mục của thư mục không gian làm việc dưới <code dir="ltr">projects</code> trong <code dir="ltr">.claude.json</code>.
 - Với Codex, tìm <code dir="ltr">[projects."&lt;repository root&gt;"]</code> trong <code dir="ltr">config.toml</code>. Đường dẫn là thư mục gốc của kho.
-- Phiên bản cũ có thể để lại mục <code dir="ltr">[folders."&lt;path&gt;"]</code> cho thư mục bảng điều khiển trong <code dir="ltr">trusted_folders.toml</code> của Grok Build.
+- Phiên bản cũ có thể để lại mục <code dir="ltr">[folders."&lt;path&gt;"]</code> cho thư mục không gian làm việc trong <code dir="ltr">trusted_folders.toml</code> của Grok Build.
 
 </details>
 
@@ -114,7 +116,7 @@ Thư mục đã cài chương trình vẫn còn, và mọi dòng bạn đã thê
 
 ### Những gì còn lại
 
-Các thư mục riêng của {productName} được giữ lại, nên lần cài đặt sau sẽ thấy lại các bảng điều khiển, phiên và cài đặt của bạn. Để xóa cả chúng, hãy xóa các thư mục này: bạn sẽ mất mọi bảng điều khiển, bản ghi phiên và cài đặt.
+Các thư mục riêng của {productName} được giữ lại, nên lần cài đặt sau sẽ thấy lại các không gian làm việc, phiên và cài đặt của bạn. Để xóa cả chúng, hãy xóa các thư mục này: bạn sẽ mất mọi không gian làm việc, bản ghi phiên và cài đặt.
 
 - <strong>Thư mục dữ liệu</strong>, trên máy tính hoặc máy chủ nơi các phiên đã chạy: <code dir="ltr">{system.dataDir}</code> (<code dir="ltr">{system.dataDirWindows}</code> trên Windows). Trên macOS và Linux, <code dir="ltr">{system.removeDataDir}</code> sẽ xóa nó.
 - <strong>Thư mục riêng của ứng dụng máy tính:</strong> <code dir="ltr">{system.appDataMac}</code> trên macOS; <code dir="ltr">{system.appDataWindows}</code> và <code dir="ltr">{system.appLocalDataWindows}</code> trên Windows.

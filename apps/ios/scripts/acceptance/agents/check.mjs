@@ -56,13 +56,13 @@ try {
     join(project, ".claude/skills/accept-me/SKILL.md"),
     "---\nname: accept-me\ndescription: Acceptance skill\n---\nReply OK.\n",
   );
-  await ok("create_console", { name: "Acceptance", default_agent: "claude" });
+  await ok("create_workspace", { name: "Acceptance", default_agent: "claude" });
   const upserted = (type) => app.until((all) => all.find((event) => event.type === type), type);
-  const console_id = (await upserted("console_upserted")).console.id;
-  await ok("add_project", { console_id, source: "local", path: project, name: "Sample" });
+  const workspace_id = (await upserted("workspace_upserted")).workspace.id;
+  await ok("add_project", { workspace_id, source: "local", path: project, name: "Sample" });
   const project_id = (await upserted("project_upserted")).project.id;
   const open = async (fields = {}) =>
-    (await ok("open_session", { console_id, project_id, agent: "claude", model: "haiku", effort: "low", ...fields }))
+    (await ok("open_session", { workspace_id, project_id, agent: "claude", model: "haiku", effort: "low", ...fields }))
       .session.id;
 
   const first = await open({ title: "First" });
@@ -253,7 +253,7 @@ try {
   await check("E9", "a scheduled task run now opens a session and is in the run history of both clients", async () => {
     const schedule = { kind: "once", run_at: Date.now() + 86_400_000 };
     const launch = { agent: "claude", model: "haiku", effort: "low", compatibility: {} };
-    const asked = { console_id, project_id, launch, prompt: "Acceptance task", schedule, enabled: false };
+    const asked = { workspace_id, project_id, launch, prompt: "Acceptance task", schedule, enabled: false };
     const task = (await ok("create_scheduled_task", asked)).task.id;
     await ok("run_scheduled_task", { task });
     const added = (all) => all.find((event) => event.type === "scheduled_task_run_added" && event.run.task_id === task);

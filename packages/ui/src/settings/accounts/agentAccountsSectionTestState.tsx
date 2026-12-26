@@ -7,7 +7,7 @@ import { vi } from "vitest";
 import { DEFAULT_SETTINGS, type Daemon } from "../../store";
 import { accountOf } from "../../fixtures/builders";
 import { testDaemon } from "../../test/testDaemon";
-import type { Account, AccountLogin, AccountQuota, AccountSharing, Agent, AgentAvailability, AgentCliStatus, Console, Event, Project, ClientRequestBody, Session, Settings } from "../../protocol";
+import type { Account, AccountLogin, AccountQuota, AccountSharing, Agent, AgentAvailability, AgentCliStatus, Workspace, Event, Project, ClientRequestBody, Session, Settings } from "../../protocol";
 
 export const request = vi.fn((_body: ClientRequestBody): Promise<object> => Promise.resolve({}));
 /** The answer to an account's MCP inventory reading, kept apart from `request` so that the tests stubbing every other
@@ -20,7 +20,7 @@ export const accountLogins: AccountLogin[] = [];
 export const accountSharing = new Map<string, AccountSharing>();
 export const availability = new Map<Agent, AgentAvailability>();
 export const cliStatuses = new Map<Agent, AgentCliStatus>();
-export const consoles = new Map<string, Console>();
+export const workspaces = new Map<string, Workspace>();
 export const projects = new Map<string, Project>();
 export const sessions = new Map<string, Session>();
 
@@ -28,7 +28,7 @@ export const sessions = new Map<string, Session>();
  * the section opens on by changing that state before it mounts, and changes the store itself afterwards. */
 export const startDaemon = (): Daemon =>
   testDaemon({
-    state: structuredClone({ settings, agentAvailability: availability, agentCliStatuses: cliStatuses, accountQuotas, accountLogins, accountSharing, consoles, projects, sessions }),
+    state: structuredClone({ settings, agentAvailability: availability, agentCliStatuses: cliStatuses, accountQuotas, accountLogins, accountSharing, workspaces, projects, sessions }),
     request: (body) => (body.type === "read_account_mcp_inventory" ? readMcpInventory(body) : request(body)) as Promise<Event>,
     showNotice,
   });

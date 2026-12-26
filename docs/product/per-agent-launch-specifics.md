@@ -123,7 +123,7 @@ alone, and nothing is written into the account's configuration files. The choice
 `docs/product/per-agent-settings.md`.
 
 Octoboard's own tools are pre-approved for the session on every launch, a resume included, under every approval mode,
-following the account's configuration included, so a session's calls to them, a console session's orchestration
+following the account's configuration included, so a session's calls to them, a hub session's orchestration
 included, raise no Claude Code permission prompt. The launch carries one `allow` permission rule naming Octoboard's MCP
 server, `mcp__octoboard`; like the acceptance of the warning above, it holds for that launch alone and nothing is
 written into any settings file. The rule covers that one server's tools alone: every other MCP server, whatever its
@@ -188,7 +188,7 @@ it with Octoboard's additions again. A `codex.exe` found in none of the layouts 
 The launch conditions that are visible:
 
 - project trust is not passed: in a git repository Codex has not been told to trust, its own folder-trust confirmation
-  appears, and Octoboard presses it under the user's permission, or, in a console session, without asking (see
+  appears, and Octoboard presses it under the user's permission, or, in a hub session, without asking (see
   `docs/product/folder-trust.md`);
 - Codex's check for a newer version at startup is turned off for that launch (`check_for_update_on_startup=false`), so
   that its update prompt does not come up ahead of the trust confirmation; the user's own setting is left as it is;
@@ -213,7 +213,7 @@ The launch conditions that are visible:
   output; a resume with the private app server, where Codex does not honour that bypass, trusts Octoboard's hooks as
   described in "Codex's private app server" below. Nothing is recorded as trusted in the user's files. The bypass
   covers hook review only; it does not weaken the sandbox or the approval policy.
-- Octoboard's own tools are pre-approved for the session, so a console session's orchestration calls raise no approval
+- Octoboard's own tools are pre-approved for the session, so a hub session's orchestration calls raise no approval
   dialog. This covers Octoboard's tools alone; every other tool, the sandbox and the approval policy are untouched.
 - Codex's own time limit on a call to Octoboard's tools (300 s by default) is raised to 660 seconds, above Octoboard's
   own limit on a forwarded call (the 10 minutes in "Waiting for the answer" of `docs/product/session-requests.md`), so
@@ -465,7 +465,7 @@ A Grok session runs against a per-session Grok home that Octoboard builds afresh
 the session's Grok Build config directory when it holds one, else a `GROK_HOME` the user's shell exports, else
 `~/.grok`. The per-session home links back to the source home's entries, so the login and the session records are the
 source home's own, and a session Octoboard started stays resumable from the user's own `grok` command run against that
-same home — for a console's Grok Build config directory, `GROK_HOME=<that directory> grok`. Each link points at the
+same home — for a workspace's Grok Build config directory, `GROK_HOME=<that directory> grok`. Each link points at the
 source entry's fully resolved target. When the source entry is itself a link, that target is the final file or
 directory, not the link, so the session reaches it through one link. For an account that shares the default
 configuration, a save from the session of a linked shared file — `AGENTS.md`, `pager.toml` or `disabled-hooks` — updates
@@ -500,8 +500,8 @@ knowing:
 - the trust store, `trusted_folders.toml`: for a project session copied as it is, with nothing added, so a folder the
   user has not trusted Grok with shows Grok's own trust confirmation. The one entry Grok writes into the copy when that
   confirmation is accepted is the exception to its being lost: it is carried into the source home's store (see
-  "Carrying Grok Build's trust record" in `docs/product/folder-trust.md`). For a console session the copy is given an
-  entry for the console's directory, so Grok does not ask, and nothing is carried (see "Console sessions' trust
+  "Carrying Grok Build's trust record" in `docs/product/folder-trust.md`). For a hub session the copy is given an
+  entry for the workspace's directory, so Grok does not ask, and nothing is carried (see "Hub sessions' trust
   confirmations" in `docs/product/folder-trust.md`).
 
 Grok's built-in bundles and its sandbox files — `bundled/`, `bundles/`, `hooks-paths` and `sandbox.toml` — are copies
@@ -701,8 +701,8 @@ since that directory is the user's own existing setup.
 Grok Build loads **a project's own hooks only inside a git repository**: it locates a project by walking up for a `.git`
 directory, and in a directory without one it loads none of the project's hooks. Its instruction files need no repository
 — in a directory that is not one, Grok reads those in the working directory alone — but, like the project's hooks and
-MCP servers, they load only once the folder is trusted (see `docs/product/folder-trust.md`). That is how a Grok console
-session reads the console's instruction file (see "The console session's instruction file" in
+MCP servers, they load only once the folder is trusted (see `docs/product/folder-trust.md`). That is how a Grok hub
+session reads the workspace's instruction file (see "The hub session's instruction file" in
 `docs/product/launching-agents.md`).
 
 ## Windows and Linux hosts

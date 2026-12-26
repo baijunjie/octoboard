@@ -3,7 +3,7 @@ import React from "react";
 import { providerLabel } from "../agents/providers";
 import { Message, useT } from "../i18n/react";
 import type { Translate } from "../i18n/catalog";
-import type { ConnectorServer, ConnectorValue, Console, ExtensionRule, PluginServerAsked, ProviderInfo } from "../protocol";
+import type { ConnectorServer, ConnectorValue, Workspace, ExtensionRule, PluginServerAsked, ProviderInfo } from "../protocol";
 import { commandLine, isKnownServer } from "../settings/extensions/connectorWords";
 import { kindWords, ruleWords } from "../settings/extensions/extensionWords";
 import { usePackageRules } from "../settings/extensions/usePackageRules";
@@ -12,19 +12,19 @@ import { recordReference, requesterOf } from "./sessionRequestReferences";
 
 /** The rules of a package as a list, one rule a line as the Skills and plugins section words it (`ruleWords`), or, with
  * none, that the package reaches no session. */
-function RuleList({ rules, consoles, providers, t }: { rules: readonly ExtensionRule[]; consoles: ReadonlyMap<string, Console>; providers: readonly ProviderInfo[]; t: Translate }): React.ReactElement {
+function RuleList({ rules, workspaces, providers, t }: { rules: readonly ExtensionRule[]; workspaces: ReadonlyMap<string, Workspace>; providers: readonly ProviderInfo[]; t: Translate }): React.ReactElement {
   if (rules.length === 0) return <>{t("settings.extensions.rules.reachesNone")}</>;
-  return <ul className="flex flex-col gap-0.5">{rules.map((rule, index) => <li key={index} dir="auto">{ruleWords(t, rule, consoles, providers)}</li>)}</ul>;
+  return <ul className="flex flex-col gap-0.5">{rules.map((rule, index) => <li key={index} dir="auto">{ruleWords(t, rule, workspaces, providers)}</li>)}</ul>;
 }
 
 /** The current rules of the package a rules request replaces, read from the library as they stand now: the rules, else
  * that they are being read, or that they could not be. */
-function CurrentRules({ extension, consoles, providers }: { extension: string; consoles: ReadonlyMap<string, Console>; providers: readonly ProviderInfo[] }): React.ReactElement {
+function CurrentRules({ extension, workspaces, providers }: { extension: string; workspaces: ReadonlyMap<string, Workspace>; providers: readonly ProviderInfo[] }): React.ReactElement {
   const t = useT();
   const held = usePackageRules(extension);
   if (held.status === "loading") return <span className="text-app-muted">{t("dialog.sessionRequest.extension.rulesLoading")}</span>;
   if (held.status === "failed") return <span className="text-app-muted">{t("dialog.sessionRequest.extension.rulesFailed")}</span>;
-  return <RuleList rules={held.rules} consoles={consoles} providers={providers} t={t} />;
+  return <RuleList rules={held.rules} workspaces={workspaces} providers={providers} t={t} />;
 }
 
 /** A path or source as the call gave it, which reads left to right in monospace and wraps anywhere. */
@@ -121,11 +121,11 @@ function pluginServerRows(asked: PluginServerAsked, t: Translate): { label: stri
 export function ExtensionRequestMessage({ request }: { request: ExtensionRequest }): React.ReactElement {
   const t = useT();
   const requesting = useDaemonStore((s) => s.sessions.get(request.session));
-  const consoles = useDaemonStore((s) => s.consoles);
+  const workspaces = useDaemonStore((s) => s.workspaces);
   const projects = useDaemonStore((s) => s.projects);
   const providers = useProviders();
-  const requester = requesterOf(t, request, requesting, consoles, projects);
-  const rules = (list: readonly ExtensionRule[]) => <RuleList rules={list} consoles={consoles} providers={providers} t={t} />;
+  const requester = requesterOf(t, request, requesting, workspaces, projects);
+  const rules = (list: readonly ExtensionRule[]) => <RuleList rules={list} workspaces={workspaces} providers={providers} t={t} />;
 
   let question: React.ReactNode;
   let note: string | undefined;
@@ -199,7 +199,7 @@ export function ExtensionRequestMessage({ request }: { request: ExtensionRequest
       if (request.packageKind) rows.push({ label: t("dialog.sessionRequest.extension.kind"), value: kindWords(t, request.packageKind) });
       if (request.marketplaceName) rows.push({ label: t("dialog.sessionRequest.extension.marketplace"), value: <span dir="auto">{request.marketplaceName}</span> });
       if (request.action === "set_extension_rules") {
-        rows.push({ label: t("dialog.sessionRequest.extension.currentRules"), value: <CurrentRules extension={request.extension} consoles={consoles} providers={providers} /> });
+        rows.push({ label: t("dialog.sessionRequest.extension.currentRules"), value: <CurrentRules extension={request.extension} workspaces={workspaces} providers={providers} /> });
         rows.push({ label: t("dialog.sessionRequest.extension.newRules"), value: rules(request.rules) });
       }
     }

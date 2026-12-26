@@ -31,7 +31,7 @@ const imported: Shown<{ inspection: Omit<Inspection, "type">; result: Omit<Impor
     ? [{ id: s.id, providers: s.state?.providers ?? FIXTURE_PROVIDERS, machine: s.state?.settings, inspection, result }]
     : [];
 });
-const projectsOf = (inspection: Omit<Inspection, "type">) => inspection.consoles.flatMap((console) => console.projects);
+const projectsOf = (inspection: Omit<Inspection, "type">) => inspection.workspaces.flatMap((workspace) => workspace.projects);
 
 /** What a clone of `url` is named, as the daemon names it: the last segment of its path without
  * `.git`. */
@@ -128,9 +128,9 @@ it("turns a default account off or on only where the file says so and this machi
 
 it("lets an account fall back only where this machine has no account of that agent by that name, whatever its case", () => {
   for (const { id, machine, inspection } of inspected) {
-    const fallbacks: AccountFallback[] = inspection.consoles.flatMap((console) => [
-      ...console.account_fallbacks,
-      ...console.projects.flatMap((project) => project.account_fallbacks),
+    const fallbacks: AccountFallback[] = inspection.workspaces.flatMap((workspace) => [
+      ...workspace.account_fallbacks,
+      ...workspace.projects.flatMap((project) => project.account_fallbacks),
     ]);
     for (const { agent, name } of fallbacks) {
       expect(machine!.accounts.some((account) => account.agent === agent && sameName(account.name, name)), `${id}: ${agent} ${name}`).toBe(false);
@@ -139,43 +139,43 @@ it("lets an account fall back only where this machine has no account of that age
 });
 
 it("reports a result as the daemon does: what placed a created project, why a failed one failed, and fallbacks only for what was created", () => {
-  const projects = imported.flatMap(({ result }) => result.consoles.flatMap((console) => console.projects.map((project) => ({ console, project }))));
+  const projects = imported.flatMap(({ result }) => result.workspaces.flatMap((workspace) => workspace.projects.map((project) => ({ workspace, project }))));
   expect(projects.length).toBeGreaterThan(0);
-  for (const { console, project } of projects) {
+  for (const { workspace, project } of projects) {
     expect(project.status === "created", project.name).toBe(project.via !== null && project.project !== null);
     expect(project.status === "failed", project.name).toBe(project.error !== null);
     if (project.status !== "created") expect(project.account_fallbacks, project.name).toEqual([]);
-    if (console.status === "failed") expect(project.status, project.name).toBe("not_attempted");
+    if (workspace.status === "failed") expect(project.status, project.name).toBe("not_attempted");
   }
 });
 
-it("reports a console that could not be created with its reason, no id and no fallbacks, and a created one with its id", () => {
+it("reports a workspace that could not be created with its reason, no id and no fallbacks, and a created one with its id", () => {
   for (const { result } of imported) {
-    for (const console of result.consoles) {
-      expect(console.status === "failed", console.name).toBe(console.error !== null);
-      expect(console.console === null, console.name).toBe(console.status === "failed");
-      if (console.status === "failed") expect(console.account_fallbacks, console.name).toEqual([]);
+    for (const workspace of result.workspaces) {
+      expect(workspace.status === "failed", workspace.name).toBe(workspace.error !== null);
+      expect(workspace.workspace === null, workspace.name).toBe(workspace.status === "failed");
+      if (workspace.status === "failed") expect(workspace.account_fallbacks, workspace.name).toEqual([]);
     }
   }
 });
 
-it("reports a result for the consoles and projects of the inspection it follows, in its order, or for none where the import was asked to create none", () => {
+it("reports a result for the workspaces and projects of the inspection it follows, in its order, or for none where the import was asked to create none", () => {
   expect(imported.length).toBeGreaterThan(0);
   for (const { id, inspection, result } of imported) {
-    // An import without consoles (`apply_consoles` false, which the fixture daemon holds the request to) creates none.
-    if (result.consoles.length === 0) continue;
-    const shape = (consoles: { name: string; projects: { name: string }[] }[]) =>
-      consoles.map((console) => [console.name, console.projects.map((project) => project.name)]);
-    expect(shape(result.consoles), id).toEqual(shape(inspection.consoles));
+    // An import without workspaces (`apply_workspaces` false, which the fixture daemon holds the request to) creates none.
+    if (result.workspaces.length === 0) continue;
+    const shape = (workspaces: { name: string; projects: { name: string }[] }[]) =>
+      workspaces.map((workspace) => [workspace.name, workspace.projects.map((project) => project.name)]);
+    expect(shape(result.workspaces), id).toEqual(shape(inspection.workspaces));
   }
 });
 
 it("reports a created project as placed the way it was offered, or in a directory the user gave", () => {
   for (const { inspection, result } of imported) {
-    result.consoles.forEach((console, c) =>
-      console.projects.forEach((project, p) => {
+    result.workspaces.forEach((workspace, c) =>
+      workspace.projects.forEach((project, p) => {
         if (project.via === null || project.via === "directory") return;
-        expect(inspection.consoles[c].projects[p].offers[project.via as "exported_path" | "default_clone_dir" | "clone"], project.name).not.toBeNull();
+        expect(inspection.workspaces[c].projects[p].offers[project.via as "exported_path" | "default_clone_dir" | "clone"], project.name).not.toBeNull();
       }),
     );
   }
@@ -189,10 +189,10 @@ it("reports the account fallbacks the inspection announced, for what was created
     const stands = (fallback: AccountFallback) =>
       !result.accounts?.agents.some((agent) => agent.agent === fallback.agent && agent.accounts.some((account) => account.status === "created" && sameName(account.name, fallback.name)));
     const reported = (fallbacks: AccountFallback[]) => fallbacks.filter(stands);
-    result.consoles.forEach((console, c) => {
-      if (console.status === "created") expect(console.account_fallbacks, console.name).toEqual(reported(inspection.consoles[c].account_fallbacks));
-      console.projects.forEach((project, p) => {
-        if (project.status === "created") expect(project.account_fallbacks, project.name).toEqual(reported(inspection.consoles[c].projects[p].account_fallbacks));
+    result.workspaces.forEach((workspace, c) => {
+      if (workspace.status === "created") expect(workspace.account_fallbacks, workspace.name).toEqual(reported(inspection.workspaces[c].account_fallbacks));
+      workspace.projects.forEach((project, p) => {
+        if (project.status === "created") expect(project.account_fallbacks, project.name).toEqual(reported(inspection.workspaces[c].projects[p].account_fallbacks));
       });
     });
   }

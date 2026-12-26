@@ -16,7 +16,7 @@ fn claude_session(config_dir: Option<&Path>) -> Session {
         has_conversation: true,
         agent_session_id: Some(CONVERSATION.to_string()),
         config_dir: config_dir.map(|dir| dir.to_string_lossy().into_owned()),
-        ..bare_session("s", crate::protocol::SessionKind::Console)
+        ..bare_session("s", crate::protocol::SessionKind::Hub)
     }
 }
 
@@ -190,7 +190,7 @@ fn not_installed(_: &str) -> bool {
     false
 }
 
-/// A Claude console session `id` with a conversation and the status `status`, and, for one with a
+/// A Claude hub session `id` with a conversation and the status `status`, and, for one with a
 /// process, a live stand-in that the exit watcher watches.
 fn with_process(
     state: &Arc<AppState>,
@@ -199,7 +199,7 @@ fn with_process(
 ) -> crate::test_support::StandIn {
     state
         .store
-        .insert_console(&crate::test_support::console(dir))
+        .insert_workspace(&crate::test_support::workspace(dir))
         .unwrap();
     state
         .store
@@ -243,7 +243,7 @@ async fn an_interrupted_session_is_archived_and_an_archived_one_is_opened_as_it_
     let (state, dir) = app_state("native-app-no-process");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     for status in [SessionStatus::Interrupted, SessionStatus::Archived] {
         let id = format!("{status:?}");
@@ -385,8 +385,8 @@ async fn listed_tree_of(state: &Arc<AppState>, session: &str, child: i32) -> Str
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn the_trees_the_user_chose_to_keep_outlive_the_archive_an_open_makes() {
-    // A project session: a console session keeps no trees.
-    let (state, dir) = crate::test_support::console_with_project_and_accounts("native-app-keep");
+    // A project session: a hub session keeps no trees.
+    let (state, dir) = crate::test_support::workspace_with_project_and_accounts("native-app-keep");
     state
         .store
         .insert_session(&Session {
@@ -417,7 +417,7 @@ async fn the_trees_the_user_chose_to_keep_outlive_the_archive_an_open_makes() {
 }
 
 /// A project session `id` with a conversation, in `status`, of the project
-/// `console_with_project_and_accounts` stores.
+/// `workspace_with_project_and_accounts` stores.
 fn project_session_with_conversation(id: &str, status: SessionStatus) -> Session {
     Session {
         has_conversation: true,
@@ -432,7 +432,7 @@ fn project_session_with_conversation(id: &str, status: SessionStatus) -> Session
 #[tokio::test(flavor = "multi_thread")]
 async fn the_trees_that_were_not_chosen_are_stopped_with_the_process() {
     let (state, dir) =
-        crate::test_support::console_with_project_and_accounts("native-app-stop-rest");
+        crate::test_support::workspace_with_project_and_accounts("native-app-stop-rest");
     state
         .store
         .insert_session(&project_session_with_conversation("s", SessionStatus::Idle))
@@ -475,7 +475,7 @@ async fn the_trees_that_were_not_chosen_are_stopped_with_the_process() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_trees_named_for_an_archived_session_are_not_kept() {
     let (state, dir) =
-        crate::test_support::console_with_project_and_accounts("native-app-archived-keep");
+        crate::test_support::workspace_with_project_and_accounts("native-app-archived-keep");
     for (id, status) in [
         ("s", SessionStatus::Archived),
         ("other", SessionStatus::Idle),
@@ -520,7 +520,7 @@ fn with_process_showing(
 ) -> crate::test_support::StandIn {
     state
         .store
-        .insert_console(&crate::test_support::console(dir))
+        .insert_workspace(&crate::test_support::workspace(dir))
         .unwrap();
     state
         .store
@@ -708,7 +708,8 @@ async fn a_tree_that_cannot_be_kept_refuses_the_open_and_leaves_the_session_runn
         }
     }
 
-    let (state, dir) = crate::test_support::console_with_project_and_accounts("native-app-unkeep");
+    let (state, dir) =
+        crate::test_support::workspace_with_project_and_accounts("native-app-unkeep");
     state
         .store
         .insert_session(&Session {
@@ -927,7 +928,7 @@ async fn a_session_with_nothing_to_open_in_an_app_is_refused_as_unavailable() {
     let (state, dir) = app_state("native-app-unavailable");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     for (id, agent, status, conversation) in [
         ("grok", AgentId::GROK, SessionStatus::Interrupted, true),
@@ -1009,7 +1010,7 @@ async fn opening_is_refused_while_a_launch_or_a_switch_holds_the_session() {
     let (state, dir) = app_state("native-app-claimed");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     let session = Session {
         status: SessionStatus::Interrupted,
@@ -1042,7 +1043,7 @@ async fn a_refused_open_leaves_the_session_free() {
     let (state, dir) = app_state("native-app-claim-released");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     for (id, agent, conversation, code) in [
         (
@@ -1087,7 +1088,7 @@ async fn a_conversation_id_that_is_not_one_is_refused_as_unavailable() {
     let (state, dir) = app_state("native-app-bad-id");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     for agent in AgentId::ALL
         .into_iter()
@@ -1125,7 +1126,7 @@ fn a_probe_judges_only_sessions_of_agents_with_an_app() {
     let (state, dir) = app_state("native-app-probe-judging");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     for (id, agent) in [("claude", AgentId::CLAUDE), ("grok", AgentId::GROK)] {
         let session = Session {
@@ -1169,7 +1170,7 @@ fn a_probe_judges_the_first_sessions_asked_up_to_its_limit() {
     let (state, dir) = app_state("native-app-probe-limit");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     let ids: Vec<String> = (0..PROBED_SESSIONS_LIMIT + 1)
         .map(|n| format!("s-{n:03}"))
@@ -1223,7 +1224,7 @@ fn only_a_launch_claim_cancels_the_pending_recoveries() {
     let (state, dir) = app_state("native-app-claims-recoveries");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     parked(&state, "s", |_| {});
 
@@ -1240,7 +1241,7 @@ async fn a_refused_open_leaves_a_pending_recovery_alone() {
     let (state, dir) = app_state("native-app-refused-recoveries");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     parked(&state, "running", |session| {
         session.status = SessionStatus::Working
@@ -1300,7 +1301,7 @@ async fn opening_is_refused_while_the_accounts_sharing_is_changing() {
     let (state, dir) = app_state("native-app-sharing-change");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     let account = crate::protocol::Account {
         id: "work".to_string(),
@@ -1458,7 +1459,7 @@ async fn asking_the_app_cancels_the_pending_recoveries_first() {
     let (state, dir) = app_state("native-app-asks-cancels");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     parked(&state, "s", |_| {});
     let app = ShowingApp {
@@ -1491,7 +1492,7 @@ async fn the_archive_of_an_open_cancels_the_pending_recoveries() {
     let (state, dir) = app_state("native-app-archive-recoveries");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     parked(&state, "s", |_| {});
     let waiting_when_asked = Arc::new(AtomicBool::new(true));
@@ -1523,7 +1524,7 @@ async fn a_process_that_does_not_stop_refuses_the_open_and_leaves_the_session_ar
     let (state, dir) = app_state("native-app-did-not-stop");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
@@ -1571,7 +1572,7 @@ async fn a_process_that_does_not_stop_refuses_the_open_and_leaves_the_session_ar
 async fn a_locked_session_or_descendant_keeps_nothing_when_it_refuses_the_open() {
     for locked in ["s", "worker"] {
         let (state, dir) =
-            crate::test_support::console_with_project_and_accounts("native-app-locked-keep");
+            crate::test_support::workspace_with_project_and_accounts("native-app-locked-keep");
         for (id, status, owner) in [
             ("s", SessionStatus::Idle, None),
             ("worker", SessionStatus::Interrupted, Some("s")),
@@ -1651,7 +1652,7 @@ async fn a_shell_environment_that_cannot_be_captured_refuses_the_open_before_the
         } else {
             state
                 .store
-                .insert_console(&crate::test_support::console(&dir))
+                .insert_workspace(&crate::test_support::workspace(&dir))
                 .unwrap();
             state
                 .store
@@ -1700,7 +1701,7 @@ async fn the_captured_shell_environment_reaches_the_application() {
     let (state, dir) = app_state("native-app-shell-reaches");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store

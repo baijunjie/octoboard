@@ -6,7 +6,7 @@ import { App } from "./App";
 import { PanelHeader } from "./components/panel/PanelHeader";
 import { framesAsTimers, settleFrames } from "./components/dialog/dialogTestSupport";
 import { mountForTooltip, openTooltip } from "./components/hint/tooltipTestSupport";
-import { consoleOf, projectOf, sessionOf, shellTerminalOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, shellTerminalOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import { touchEvent } from "./layout/touchTestSupport";
 import { resetAppPreferences } from "./appTestSupport";
@@ -118,12 +118,12 @@ function mountApp(width: number, touch = false, agents = false, waiting = false)
       // No storage: nothing was kept.
     }
   });
-  const console_ = consoleOf("c-float", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
-  const sessions = [sessionOf("s-site", console_.id, project.id, "Fix header", "idle"), sessionOf("s-console", console_.id, undefined, "Plan release", waiting ? "waiting_user" : "idle"), sessionOf("s-old", console_.id, project.id, "Old work", "archived")];
+  const workspace_ = workspaceOf("c-float", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
+  const sessions = [sessionOf("s-site", workspace_.id, project.id, "Fix header", "idle"), sessionOf("s-workspace", workspace_.id, undefined, "Plan release", waiting ? "waiting_user" : "idle"), sessionOf("s-old", workspace_.id, project.id, "Old work", "archived")];
   const daemon = testDaemon({
     state: {
-      ...snapshotState({ consoles: [console_], projects: [project], sessions }),
+      ...snapshotState({ workspaces: [workspace_], projects: [project], sessions }),
       ...(agents ? { agentAvailability: new Map(TEST_AGENTS.map((agent) => [agent, { agent, availability: "available" as const, default_account_dir: `/Users/dev/.${agent}` }])) } : {}),
     },
     request: vi.fn(async (body: ClientRequestBody) => body.type === "list_processes" ? { type: "processes_listed", id: null, trees: [] } : defaultDaemonReply(body)) as Daemon["request"],
@@ -353,7 +353,7 @@ it("closes the drawer as a session is picked in it on a phone, handing focus to 
 it("hands focus back, as a dialog opened from the open drawer closes, to the control that opened it there", async () => {
   mountApp(390, false, true);
   await pressElement(toggle("Show sessions"));
-  const plus = byLabel("New console session", document.querySelector("[data-region=sidebar]")!)!;
+  const plus = byLabel("New hub session", document.querySelector("[data-region=sidebar]")!)!;
   // A tap presses the control without focusing it.
   await act(async () => {
     plus.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
@@ -388,7 +388,7 @@ it("records no drawer control for a dialog from a pointer that went down only to
     sessionRow.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
   });
   // The dialog opens from a press that reports no pointer of its own.
-  await pressElement(byLabel("New console session", document.querySelector("[data-region=sidebar]")!));
+  await pressElement(byLabel("New hub session", document.querySelector("[data-region=sidebar]")!));
   expect(document.querySelector("[role=dialog]")).not.toBeNull();
   await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
   await settleFrames();
@@ -572,7 +572,7 @@ it("closes the drawer on a swipe towards the start from a top bar control, dismi
   expect(document.activeElement).toBe(hideToggle);
 });
 
-it.each(["Settings", "New console"])("hands focus on when a swipe closes the drawer from the rail's %s with its tooltip shown", async (label) => {
+it.each(["Settings", "New workspace"])("hands focus on when a swipe closes the drawer from the rail's %s with its tooltip shown", async (label) => {
   mountApp(390);
   await pressElement(toggle("Show sessions"));
   const control = byLabel(label, rail())!;
@@ -683,7 +683,7 @@ it("keeps a process panel reachable by swipe while its list is loading or failed
 
 it("updates swipe availability with the selected session's filtered processes", async () => {
   const { daemon, project } = mountApp(390, true);
-  const other = sessionOf("s-other", project.console_id, project.id, "Other work", "idle");
+  const other = sessionOf("s-other", project.workspace_id, project.id, "Other work", "idle");
   await act(async () => daemon.store.setState((state) => ({ sessions: new Map([...state.sessions, [other.id, other]]) })));
   vi.mocked(daemon.request).mockImplementation(async (body) => body.type === "list_processes" ? {
     type: "processes_listed",

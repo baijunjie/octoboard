@@ -7,7 +7,7 @@ import { waitingMessageKey } from "./standingNotices";
 import { createStateStore } from "./state";
 
 const snapshot = (queues?: Array<{ session: string; messages: QueuedMessage[] }>, held?: Array<{ session: string; messages: HeldMessage[] }>) => ({
-  type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [sessionOf("s", "c", "p", "Work", "idle")], trusted_directories: [], settings: {}, git_statuses: [],
+  type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [sessionOf("s", "c", "p", "Work", "idle")], trusted_directories: [], settings: {}, git_statuses: [],
   agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null,
   host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   ...(queues && { message_queues: queues }),

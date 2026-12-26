@@ -156,31 +156,32 @@ public enum ExtensionModel {
   }
 
   /// The session kinds a rule matches, as the rules editor offers them, in its order.
-  public static let sessionKinds: [ControlOutput.ExtensionSessionKinds] = [.both, .console, .project]
+  public static let sessionKinds: [ControlOutput.ExtensionSessionKinds] = [.both, .hub, .project]
 
   /// The message key of the sessions a rule matches; a kind this build does not know is worded as both.
   public static func sessionKindKey(_ kinds: ControlOutput.ExtensionSessionKinds) -> String {
     switch kinds {
-    case .console: "settings.extensions.rule.sessions.console"
+    case .hub: "settings.extensions.rule.sessions.hub"
     case .project: "settings.extensions.rule.sessions.project"
     default: "settings.extensions.rule.sessions.both"
     }
   }
 
-  /// One rule in a line: the sessions, the consoles and the agents it matches, joined by `·`. Consoles the daemon does
-  /// not hold any more are named once as gone, after those it holds; each console name is isolated, so names in
+  /// One rule in a line: the sessions, the workspaces and the agents it matches, joined by `·`. Workspaces the daemon does
+  /// not hold any more are named once as gone, after those it holds; each workspace name is isolated, so names in
   /// another direction keep the separators where they belong. An agent is named by `agentName`.
   public static func ruleLine(
-    _ rule: ControlOutput.ExtensionRule, consoles: [String: ControlOutput.Console], words: RequestSentence.Words,
+    _ rule: ControlOutput.ExtensionRule, workspaces: [String: ControlOutput.Workspace], words: RequestSentence.Words,
     agentName: (String) -> String
   ) -> String {
     let separator = words.shared("settings.extensions.rule.separator", [])
-    let console =
-      rule.consoleIds.map { ids in
-        (ids.compactMap { consoles[$0].map { words.isolate($0.name) } }
-          + (ids.contains { consoles[$0] == nil } ? [words.shared("settings.extensions.rule.console.gone", [])] : []))
+    let workspace =
+      rule.workspaceIds.map { ids in
+        (ids.compactMap { workspaces[$0].map { words.isolate($0.name) } }
+          + (ids.contains { workspaces[$0] == nil }
+            ? [words.shared("settings.extensions.rule.workspace.gone", [])] : []))
           .joined(separator: separator)
-      } ?? words.shared("settings.extensions.rule.console.every", [])
+      } ?? words.shared("settings.extensions.rule.workspace.every", [])
     let agents: String
     if let chosen = rule.agents {
       agents =
@@ -190,7 +191,7 @@ public enum ExtensionModel {
     } else {
       agents = words.shared("settings.extensions.rule.agents.every", [])
     }
-    return [words.shared(sessionKindKey(rule.sessionKinds), []), console, agents].joined(separator: " · ")
+    return [words.shared(sessionKindKey(rule.sessionKinds), []), workspace, agents].joined(separator: " · ")
   }
 
   /// A section of a package's files: the files of a plugin outside its skills' folders, or one skill's, listed by

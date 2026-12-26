@@ -9,7 +9,7 @@ import { isolate } from "./i18n/isolate";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
 import { PanelHeader } from "./components/panel/PanelHeader";
 import { createFixtureDaemon } from "./fixtures/fixtureDaemon";
-import { consoleOf, projectOf, questionSetContent, questionSetOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, questionSetContent, questionSetOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { PlatformProvider } from "./platform/react";
 import type { Project, Session } from "./protocol";
 import { DaemonProvider, type Daemon } from "./store";
@@ -56,7 +56,7 @@ beforeEach(() => resetAppPreferences());
 
 const asking = (id: string, session: Session): Session => ({ ...session, status: "waiting_user", pending_question_set: { id, status_beneath: "idle" } });
 
-function mountApp(sessionsOf: (console: string, project: string) => Session[], width = 1400) {
+function mountApp(sessionsOf: (workspace: string, project: string) => Session[], width = 1400) {
   stubWindow(width);
   document.documentElement.style.setProperty("--breakpoint-tablet", "768px");
   document.documentElement.style.setProperty("--breakpoint-phone", "390px");
@@ -65,10 +65,10 @@ function mountApp(sessionsOf: (console: string, project: string) => Session[], w
     document.documentElement.style.removeProperty("--breakpoint-phone");
   });
   fakeTimers();
-  const console_ = consoleOf("c-q", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
+  const workspace_ = workspaceOf("c-q", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
   const daemon = testDaemon({
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: sessionsOf(console_.id, project.id) }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: sessionsOf(workspace_.id, project.id) }),
     request: vi.fn(async (body: Parameters<typeof defaultDaemonReply>[0]) => defaultDaemonReply(body)) as Daemon["request"],
   });
   mountForTooltip(
@@ -99,10 +99,10 @@ const terminalCard = () => document.getElementById("panel-terminal");
 const setSession = (daemon: Daemon, id: string, change: (session: Session) => Session) =>
   act(async () => daemon.store.setState({ sessions: new Map(daemon.store.getState().sessions).set(id, change(daemon.store.getState().sessions.get(id)!)) }));
 
-const sessions = (console_: string, project: string) => [
-  asking("q1", sessionOf("s-ask", console_, project, "Needs answers", "idle")),
-  sessionOf("s-plain", console_, project, "Plain work", "idle"),
-  asking("q9", sessionOf("s-other", console_, project, "Also asks", "idle")),
+const sessions = (workspace_: string, project: string) => [
+  asking("q1", sessionOf("s-ask", workspace_, project, "Needs answers", "idle")),
+  sessionOf("s-plain", workspace_, project, "Plain work", "idle"),
+  asking("q9", sessionOf("s-other", workspace_, project, "Also asks", "idle")),
 ];
 
 it("floats the card over the terminal's top for a selected session with a pending set, leaving the area, the column and the top bar usable", async () => {
@@ -203,7 +203,7 @@ it.each([
   ["expanded", false],
   ["collapsed", true],
 ])("shows neither the %s card nor its banner under the archive view, and again once the view closes", async (_, collapsed) => {
-  mountApp((console_, project) => [...sessions(console_, project), sessionOf("s-old", console_, project, "Old fix", "archived")]);
+  mountApp((workspace_, project) => [...sessions(workspace_, project), sessionOf("s-old", workspace_, project, "Old fix", "archived")]);
   await pressElement(row("Needs answers"));
   if (collapsed) await pressElement(byLabel("Collapse questions", card()!));
   expect(collapsed ? showButton() : card()).toBeTruthy();
@@ -228,7 +228,7 @@ it("takes the card away when the set is answered, handing focus held in it to th
 });
 
 it("offers nothing for a session with no running process, which keeps its Resume reachable", async () => {
-  mountApp((console_, project) => [{ ...sessionOf("s-dead", console_, project, "Stopped", "interrupted"), pending_question_set: { id: "q1" } }]);
+  mountApp((workspace_, project) => [{ ...sessionOf("s-dead", workspace_, project, "Stopped", "interrupted"), pending_question_set: { id: "q1" } }]);
   await pressElement(row("Stopped"));
   expect(card()).toBeNull();
   expect(banner()).toBeNull();
@@ -261,7 +261,7 @@ it("visits the banner in the F6 cycle in the card's place while collapsed", asyn
 });
 
 it("leaves the card out of the F6 cycle while a maximized panel covers it", async () => {
-  mountApp((console_, project) => [asking("q1", sessionOf("s-ask", console_, project, "Needs answers", "idle"))]);
+  mountApp((workspace_, project) => [asking("q1", sessionOf("s-ask", workspace_, project, "Needs answers", "idle"))]);
   await pressElement(row("Needs answers"));
   await pressElement(toggle("Show terminal panel"));
   await pressElement(byLabel("Maximize panel", terminalCard()!));
@@ -277,7 +277,7 @@ it("leaves the card out of the F6 cycle while a maximized panel covers it", asyn
 });
 
 it("does not take focus as it appears", async () => {
-  const daemon = mountApp((console_, project) => [sessionOf("s-ask", console_, project, "Needs answers", "idle")]);
+  const daemon = mountApp((workspace_, project) => [sessionOf("s-ask", workspace_, project, "Needs answers", "idle")]);
   await pressElement(row("Needs answers"));
   await act(async () => row("Needs answers")!.focus());
   await setSession(daemon, "s-ask", (before) => asking("q1", before));
@@ -286,7 +286,7 @@ it("does not take focus as it appears", async () => {
 });
 
 it("puts a maximized Terminal panel back in the column once when a set arrives, and lets it be maximized again over the card", async () => {
-  const daemon = mountApp((console_, project) => [sessionOf("s-ask", console_, project, "Needs answers", "idle")]);
+  const daemon = mountApp((workspace_, project) => [sessionOf("s-ask", workspace_, project, "Needs answers", "idle")]);
   await pressElement(row("Needs answers"));
   await pressElement(toggle("Show terminal panel"));
   await pressElement(byLabel("Maximize panel", terminalCard()!));
@@ -302,7 +302,7 @@ it("puts a maximized Terminal panel back in the column once when a set arrives, 
 });
 
 it("keeps its card at 768px and narrower, a panel floating over it making it inert meanwhile", async () => {
-  const daemon = mountApp((console_, project) => [sessionOf("s-ask", console_, project, "Needs answers", "idle")], 768);
+  const daemon = mountApp((workspace_, project) => [sessionOf("s-ask", workspace_, project, "Needs answers", "idle")], 768);
   await pressElement(row("Needs answers"));
   await setSession(daemon, "s-ask", (before) => asking("q1", before));
   const floating = () => document.querySelector("[data-floating-panel]");
@@ -318,10 +318,10 @@ it("keeps its card at 768px and narrower, a panel floating over it making it ine
 function mountOverFixtureDaemon() {
   stubWindow();
   fakeTimers();
-  const console_ = consoleOf("c-q", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
+  const workspace_ = workspaceOf("c-q", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
   const daemon = createFixtureDaemon({
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [sessionOf("s-ask", console_.id, project.id, "Needs answers", "idle")] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [sessionOf("s-ask", workspace_.id, project.id, "Needs answers", "idle")] }),
   });
   const content = (label: string) => questionSetContent([{ name: "color", label, options: [{ value: "red", label: "Red" }, { value: "blue", label: "Blue" }] }]);
   mountForTooltip(

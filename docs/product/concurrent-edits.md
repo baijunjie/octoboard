@@ -1,7 +1,7 @@
 # Concurrent edits
 
 The same setting can be changed from several places at once: two windows (or a window and a browser) on the same
-daemon, a console session through the settings tools, a single action such as a rename or a pin, and a configuration
+daemon, a hub session through the settings tools, a single action such as a rename or a pin, and a configuration
 import. A change made through a form is based on what the form read, and the daemon refuses it when a field it changes
 has been changed since, so that nobody overwrites a change they never saw. Two changes to different fields of the same
 record both succeed.
@@ -13,8 +13,8 @@ Four kinds of record are edited through a form, and each keeps a version for eve
 - **the application settings**: every setting Settings stores in the daemon — each switch, the language, when
   Prevent sleep holds, the default clone directory, each of the five git workflow settings, each agent's tags and each setting an agent's
   provider declares;
-- **a console**: its name, both default agents, its avatar, its console session instructions, and for each agent its
-  account and its console session and project session model, reasoning effort and each compatibility switch;
+- **a workspace**: its name, both default agents, its avatar, its hub session instructions, and for each agent its
+  account and its hub session and project session model, reasoning effort and each compatibility switch;
 - **a project**: its name, default agent, pin, tags, description, its own git workflow settings item by item, and for
   each agent its account, model, reasoning effort and each compatibility switch;
 - **an account**: its name, its directory, whether it is turned off and whether it shares the default configuration.
@@ -24,7 +24,7 @@ settings tool or an import.
 
 **Checked** — refused when a field they change has moved past the version they were based on:
 
-- the console dialog, the project dialog when editing a project, and the account dialog when editing an account;
+- the workspace dialog, the project dialog when editing a project, and the account dialog when editing an account;
 - the Settings switches whose value the daemon holds, the Language, When to prevent sleep, Where sessions develop
   and Delivery choices, the default clone directory and each agent's tags;
 - a configuration import that applies settings (see "Applying the import" in
@@ -36,7 +36,7 @@ on the old value is refused afterwards:
 - single actions: renaming a project with Rename, pinning or unpinning it, naming a default account, turning an
   account off or on, changing an account's sharing, changing a provider setting (an agent's permission approval or
   Claude compatibility);
-- every change a console session makes through the settings tools (see `docs/product/agent-settings-tools.md`).
+- every change a hub session makes through the settings tools (see `docs/product/agent-settings-tools.md`).
 
 An entry of Octoboard's memory is checked by a version of its own, one for the whole entry, whether a session's memory
 tool or the window's form saves it (see "Entries" in `docs/product/memory.md`).
@@ -62,7 +62,7 @@ keeps its versions, so a write based on it from before the deletion cannot recre
 
 ## A form while its record changes elsewhere
 
-A form — the console, project and account dialogs, and a Settings field — sends only the fields the user changed, so
+A form — the workspace, project and account dialogs, and a Settings field — sends only the fields the user changed, so
 a change made elsewhere to a field the user left alone is neither overwritten nor a conflict.
 
 While the form is open, a field that changes elsewhere to a value other than the one the form read **shows the current

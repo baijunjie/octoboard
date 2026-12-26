@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CodedError } from "../errors/codedError";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
 import type { BrowseEntry, ClientRequestBody, Event, ProviderInfo, Session, SessionSkill, SkillMention } from "../protocol";
 import type { Daemon } from "../store";
 import { fakeTimers } from "../test/clock";
@@ -34,7 +34,7 @@ const me = sessionOf("me", "c1", "p1", "Me", "idle", { started_at: 50 });
 const others = [
   sessionOf("far", "c2", "p9", "Far away", "idle", { started_at: 90 }),
   sessionOf("near", "c1", "p1", "Near work", "working", { started_at: 20 }),
-  sessionOf("console", "c1", undefined, "Console helper", "idle", { started_at: 30 }),
+  sessionOf("workspace", "c1", undefined, "Workspace helper", "idle", { started_at: 30 }),
   sessionOf("gone", "c1", "p1", "Gone", "archived", { started_at: 99 }),
 ];
 
@@ -50,7 +50,7 @@ function setUp({ root = ROOT, src = SRC, incomplete = false, session = me, failS
   const daemon: Daemon = testDaemon({
     state: {
       ...snapshotState({
-        consoles: [consoleOf("c1", "Main"), consoleOf("c2", "Second")],
+        workspaces: [workspaceOf("c1", "Main"), workspaceOf("c2", "Second")],
         projects: [projectOf("p1", "c1", "app"), projectOf("p9", "c2", "other")],
         sessions: [me, ...others, ...(session === me ? [] : [session])],
         messageQueues: {},
@@ -138,7 +138,7 @@ describe("the composer's @ picker", () => {
     await typeText(field, "look at @");
     expect(listbox()).not.toBeNull();
     expect(groups()).toEqual(["Sessions", "Files"]);
-    expect(optionTexts()).toEqual(["Near workapp", "Console helperMain's console session", "Far awayother", "src", "README.md"]);
+    expect(optionTexts()).toEqual(["Near workapp", "Workspace helperMain's hub session", "Far awayother", "src", "README.md"]);
     const [sessions, files] = [...document.querySelectorAll<HTMLElement>("[role=listbox] [role=group]")];
     expect([...sessions.querySelectorAll("[role=option]")]).toHaveLength(3);
     expect([...files.querySelectorAll("[role=option]")].map((option) => option.textContent)).toEqual(["src", "README.md"]);
@@ -295,9 +295,9 @@ describe("the composer's @ picker", () => {
     expect(listbox()).toBeNull();
   });
 
-  it("lists no files in a console session's composer, and says so when no session matches", async () => {
-    const consoleSession = sessionOf("cs", "c1", undefined, "Console", "idle");
-    const { field, sent } = setUp({ session: consoleSession });
+  it("lists no files in a hub session's composer, and says so when no session matches", async () => {
+    const hubSession = sessionOf("cs", "c1", undefined, "Workspace", "idle");
+    const { field, sent } = setUp({ session: hubSession });
     await typeText(field, "@");
     expect(groups()).toEqual(["Sessions"]);
     expect(sent.some((body) => body.type === "list_project_dir")).toBe(false);
@@ -377,8 +377,8 @@ describe("the composer's @ picker", () => {
       expect(alert()!.textContent).toBe("Could not search project files");
     });
 
-    it("says no session matches in a console session's composer", async () => {
-      const { field } = setUp({ session: sessionOf("cs", "c1", undefined, "Console", "idle") });
+    it("says no session matches in a hub session's composer", async () => {
+      const { field } = setUp({ session: sessionOf("cs", "c1", undefined, "Workspace", "idle") });
       await typeText(field, "@nothing-like-it");
       await afterFirstWrite();
       expect(status().textContent).toBe("No matching sessions");
@@ -439,7 +439,7 @@ describe("the composer's @ picker, further", () => {
   });
 
   it.each([
-    ["a bare @, which names no folder", "@", ["Near workapp", "Console helperMain's console session", "Far awayother", "src", "README.md"]],
+    ["a bare @, which names no folder", "@", ["Near workapp", "Workspace helperMain's hub session", "Far awayother", "src", "README.md"]],
     ["a query that is not a folder, still being typed", "@src/ap", ["src/app.ts", "src/apple.ts"]],
   ])("offers no row for the folder itself for %s", async (_name, query, expected) => {
     const { field } = setUp();

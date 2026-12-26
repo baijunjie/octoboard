@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { consoleOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, sessionOf } from "../fixtures/builders";
 import type { PlatformAdapter } from "../platform";
 import { PlatformProvider } from "../platform/react";
 import type { Session } from "../protocol";
@@ -14,7 +14,7 @@ import { useSwitchShortcut } from "./switchShortcut";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-1", "Main");
+const main = workspaceOf("c-1", "Main");
 const hubs = ["a", "b", "c"].map((id) => sessionOf(`s-${id}`, main.id, undefined, id, "idle", { colour: "teal" }));
 const desktop: PlatformAdapter = { kind: "tauri", host: BROWSER_HOST };
 
@@ -30,7 +30,7 @@ afterEach(() => {
 
 function mount({
   platform = desktop,
-  focus = { consoleSession: hubs[0] },
+  focus = { hubSession: hubs[0] },
   strip = hubs,
   shown = true,
 }: { platform?: PlatformAdapter; focus?: FocusTarget; strip?: Session[]; shown?: boolean } = {}) {
@@ -93,7 +93,7 @@ describe.each<[string, HostFacts]>([["macOS", MAC_HOST], ["Windows", WINDOWS_HOS
 });
 
 describe("useSwitchShortcut", () => {
-  it("moves to the next console session on Ctrl+Tab and the previous on Ctrl+Shift+Tab, going round", () => {
+  it("moves to the next hub session on Ctrl+Tab and the previous on Ctrl+Shift+Tab, going round", () => {
     const { onSwitch } = mount();
     expect(press({ ...control }).defaultPrevented).toBe(true);
     expect(onSwitch).toHaveBeenLastCalledWith(hubs[1]);

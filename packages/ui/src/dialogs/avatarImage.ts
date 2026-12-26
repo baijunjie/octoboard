@@ -1,4 +1,4 @@
-/** The side, in pixels, of the square a console's avatar is stored at: sharp enough for the largest
+/** The side, in pixels, of the square a workspace's avatar is stored at: sharp enough for the largest
  * place it is drawn, with room for a high-density screen, and small enough to keep the stored
  * value short. */
 const AVATAR_SIZE = 128;

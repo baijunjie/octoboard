@@ -344,7 +344,7 @@ public final class DeviceClient: Identifiable {
   }
 
   /// Calls `observer` with every event the daemon sends from now on, after the store and the prompts took it (and, after
-  /// a console's or project's deletion, a session deletion for each session it took with it), until the returned token
+  /// a workspace's or project's deletion, a session deletion for each session it took with it), until the returned token
   /// is passed to `removeObserver`. For replies and announcements that no store keeps (a page list, a notice, an
   /// import's progress).
   @discardableResult
@@ -376,7 +376,7 @@ public final class DeviceClient: Identifiable {
   private func handle(_ event: ControlOutput.Event) {
     let taken = store.sessionsTaken(by: event)
     deliver(event)
-    // The daemon says that a deleted console or project took its sessions with it only through that one event:
+    // The daemon says that a deleted workspace or project took its sessions with it only through that one event:
     // everything that keeps something per session (prompts, pages, terminals, conversations) hears of each as deleted,
     // as the desktop window's store drops them all (`withoutSessions`).
     for session in taken { deliver(.sessionDeleted(.init(session: session))) }

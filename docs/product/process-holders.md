@@ -73,13 +73,13 @@ answer so that the start never waits long on a holder, and decides, for each ter
   preview of an earlier process is discarded. A Codex session's private app server, where the holder runs one beside
   the terminal, is linked to again (see "Codex's private app server" in
   `docs/product/per-agent-launch-specifics.md`).
-- **A shell terminal** whose project or console is still on record is **restored** among that project's or console's
+- **A shell terminal** whose project or workspace is still on record is **restored** among that project's or workspace's
   shell terminals, with its directory, worktree and place in the order, and with the name the user gave it, which is
   kept with the terminal; one the user never named shows the shell's name until the shell sets a title again (see
   "Terminal title" in `docs/product/shell-terminals.md`).
 - **Any other terminal is ended** — one whose session is archived, stored as interrupted or no longer on record, one
-  whose project or console is gone, a console's shell terminal found by a daemon of an earlier build, which knows no
-  console's terminals, a second terminal of a session or shell terminal already taken or already running, or one the
+  whose project or workspace is gone, a workspace's shell terminal found by a daemon of an earlier build, which knows no
+  workspace's terminals, a second terminal of a session or shell terminal already taken or already running, or one the
   daemon cannot read. Its program is killed and what it started is stopped.
 
 Then every session no holder runs is marked *interrupted*. Resume sessions on start resumes the interrupted
@@ -407,7 +407,7 @@ git command waits on it, and a Windows update renames a file in use aside as it 
   the sessions anyway and is not affected. The refusal is decided together with admitting new programs there: once a
   restart is accepted, a new session or terminal that would run inside the service is refused until the restart
   completes.
-- **Windows**: a holder runs detached, with no console, outside the jobs the daemon is in. Where a job does not let it
+- **Windows**: a holder runs detached, with no workspace, outside the jobs the daemon is in. Where a job does not let it
   break away, it is started as a child of the desktop application instead; that keeps it running only while the
   application is not in the same job. Where neither is possible it starts inside the daemon's job, and its terminals
   end when that job does.

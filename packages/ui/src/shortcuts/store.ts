@@ -1,3 +1,4 @@
+import { renamedShortcuts } from "../preferences/workspaceMigration";
 import { useState } from "react";
 
 import { readHost } from "../platform/host";
@@ -18,7 +19,7 @@ export function effectiveBindings(overrides: Overrides): Record<CommandId, Bindi
 /** Command ids an older client wrote, each with the command its binding now belongs to. `focusMode` toggled focus
  * mode on one key, which entering and leaving now have one each: its key goes on entering, the way into focus mode
  * from anywhere, while leaving keeps its default and the focus view's exit button. */
-const RENAMED_IDS: Readonly<Record<string, CommandId>> = { focusMode: "enterFocusMode" };
+const RENAMED_IDS: Readonly<Record<string, CommandId>> = { ...renamedShortcuts, focusMode: "enterFocusMode" };
 
 /** `record` with each entry under an id in `RENAMED_IDS` moved to the command it names, unless the record already
  * has an entry for that command, which then wins and the old one is dropped. */

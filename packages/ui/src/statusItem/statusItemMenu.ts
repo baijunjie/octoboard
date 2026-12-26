@@ -1,6 +1,6 @@
 import type { Translate } from "../i18n/catalog";
 import type { HostFacts, StatusItemAppLabels, StatusItemEntry, StatusItemMenu, StatusItemSection, StatusItemSubmenuDraft } from "../platform";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { joinPhrases } from "../i18n/joinPhrases";
 import { remainingPercentAt } from "../accounts/quotaFormat";
 import { accountInUse, accountQuotaLabel, sessionQuotaBarOf } from "../quota/sessionQuota";
@@ -26,10 +26,10 @@ export const MAX_SESSION_LABEL_COLUMNS = 60;
 export type StatusItemMenuDraft = Omit<StatusItemMenu, "icons" | "submenus"> & { submenus: StatusItemSubmenuDraft[] };
 
 export interface StatusItemMenuSource {
-  consoles: Console[];
+  workspaces: Workspace[];
   projects: Project[];
   sessions: Session[];
-  consoleMap: Map<string, Console>;
+  workspaceMap: Map<string, Workspace>;
   projectMap: Map<string, Project>;
   /** What ranks the sessions in this window: delegated work, queued account switches and rank entry times. */
   ranking: SessionRanking;
@@ -37,7 +37,7 @@ export interface StatusItemMenuSource {
   order: SessionOrder;
   quota: StatusItemQuotaSource;
   selectedSessionId?: string;
-  currentConsoleId?: string;
+  currentWorkspaceId?: string;
   /** The operating system the window runs on, whose words name this computer; macOS when not given. */
   os?: HostFacts["os"];
 }
@@ -55,11 +55,11 @@ export function statusItemAppLabels(t: Translate, os: StatusItemMenuSource["os"]
  * attention dot (`attention`) while any session waits for the user or is dormant, and carries the icon's
  * accessible name for while the daemon holds the computer awake (`keep_awake_label`). */
 export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource): StatusItemMenuDraft {
-  const { consoles, projects, sessions, consoleMap, projectMap, quota } = source;
+  const { workspaces, projects, sessions, workspaceMap, projectMap, quota } = source;
   const macos = (source.os ?? "macos") === "macos";
   const statuses = new Map(sessions.map((session) => [session, sessionShownStatusKind(session, source.ranking.delegating, source.ranking.queuedSwitches)]));
   const inOrder = (listed: (status: ShownStatusKind) => boolean) =>
-    sessionsInTreeOrder(consoles, projects, sessions, (session) => listed(statuses.get(session)!), source.ranking, source.order);
+    sessionsInTreeOrder(workspaces, projects, sessions, (session) => listed(statuses.get(session)!), source.ranking, source.order);
   // Each section is ordered with only its own status present, as the sidebar orders a list of them alone.
   const perStatus = SUMMARY_STATUSES.map((status) => ({ status, listed: inOrder((shown) => shown === status) }));
   const sections = perStatus.flatMap(({ status, listed }): StatusItemSection[] => {
@@ -67,7 +67,7 @@ export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource):
     const items: StatusItemEntry[] = listed
       .slice(0, MAX_PER_SECTION)
       .map((session) => ({
-        label: sessionWithLocation(t, session, consoleMap, projectMap, MAX_SESSION_LABEL_COLUMNS),
+        label: sessionWithLocation(t, session, workspaceMap, projectMap, MAX_SESSION_LABEL_COLUMNS),
         icon: agentIconKey(session.agent),
         session: session.id,
       }));
@@ -87,7 +87,7 @@ export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource):
     } : {}),
     keep_awake_label: quotaLabel === undefined ? keepAwake : joinPhrases(quota.language, [quotaLabel, keepAwake]),
     sections: sections.length > 0 ? sections : [{ heading: t(menuKey(macos, "statusItem.noListedSessions")), items: [] }],
-    submenus: buildQuotaSubmenus(t, { ...quota, os: source.os }, consoleMap.get(source.currentConsoleId ?? ""), accountInUse(selected)),
+    submenus: buildQuotaSubmenus(t, { ...quota, os: source.os }, workspaceMap.get(source.currentWorkspaceId ?? ""), accountInUse(selected)),
     // The macOS menu takes Apple's Title Case, the Windows flyout and the Linux popup the UI's sentence case.
     open: t(menuKey(macos, "statusItem.open")),
     restart: t(menuKey(macos, "statusItem.restart")),

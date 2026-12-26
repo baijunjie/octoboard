@@ -118,7 +118,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         reset_credits: false,
         native_app_scheme: None,
         per_session_trust: false,
-        console_trust: super::ConsoleTrust::Answered,
+        workspace_trust: super::HubDirectoryTrust::Answered,
         config_sharing: false,
         // No variable moves its data directory, so it has the default account only.
         owned_accounts: false,
@@ -292,7 +292,7 @@ mod tests {
                 reset_credits: false,
                 native_app_scheme: None,
                 per_session_trust: false,
-                console_trust: super::super::ConsoleTrust::Answered,
+                workspace_trust: super::super::HubDirectoryTrust::Answered,
                 config_sharing: false,
                 owned_accounts: false,
                 login_flow: true,

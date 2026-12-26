@@ -485,8 +485,8 @@ mod tests {
         write(&home, false);
         assert!(!warns(&fixture));
 
-        // A directory the user's own shell exports is followed when the console pins nothing, and
-        // the console's wins when it does.
+        // A directory the user's own shell exports is followed when the workspace pins nothing, and
+        // the workspace's wins when it does.
         fixture.config_dir = None;
         fixture.shell_env.insert(
             "CLAUDE_CONFIG_DIR".to_string(),

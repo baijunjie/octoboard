@@ -1,8 +1,8 @@
 use super::*;
 use crate::coordinator::handle;
 use crate::coordinator::test_support::{
-    binding_fixture, bound_coordinator, bound_session, console, no_process_with_conversation,
-    relaunch_stand_in, relaunch_stand_in_with, resolve_bound_to,
+    binding_fixture, bound_coordinator, bound_session, no_process_with_conversation,
+    relaunch_stand_in, relaunch_stand_in_with, resolve_bound_to, workspace,
 };
 use crate::mcp;
 use crate::messaging::owner_notices;
@@ -13,21 +13,21 @@ use crate::protocol::{
 use crate::session_tools;
 use crate::store::LOCAL_HOST_ID;
 use crate::test_support::{
-    bare_session, code_of, console_session, console_with_project_and_accounts, project_session,
-    running, within, ScratchDir, StandIn, PATIENCE,
+    bare_session, code_of, hub_session, project_session, running, within,
+    workspace_with_project_and_accounts, ScratchDir, StandIn, PATIENCE,
 };
 use std::path::Path;
 
-/// A console session is never bound, whatever the request named — `resolve_owner` does not
+/// A hub session is never bound, whatever the request named — `resolve_owner` does not
 /// even look at `requested` for one.
 #[test]
-fn a_console_session_is_never_bound() {
-    let (state, _dir) = crate::test_support::app_state("coordinator-resolve-bound-to-console");
+fn a_hub_session_is_never_bound() {
+    let (state, _dir) = crate::test_support::app_state("coordinator-resolve-bound-to-workspace");
     let bound = resolve_bound_to(
         &state,
-        "console-1",
+        "workspace-1",
         None,
-        SessionKind::Console,
+        SessionKind::Hub,
         Some("anything".into()),
     )
     .expect("resolved");
@@ -39,37 +39,37 @@ fn a_console_session_is_never_bound() {
 #[test]
 fn a_project_session_named_nothing_to_bind_to_opens_unbound() {
     let (state, _dir) = crate::test_support::app_state("coordinator-resolve-bound-to-none");
-    let bound =
-        resolve_bound_to(&state, "console-1", None, SessionKind::Project, None).expect("resolved");
+    let bound = resolve_bound_to(&state, "workspace-1", None, SessionKind::Project, None)
+        .expect("resolved");
     assert_eq!(bound, None);
 }
 
-/// Naming a real console session of the same console is honoured.
+/// Naming a real hub session of the same workspace is honoured.
 #[test]
-fn a_project_session_binds_to_the_console_session_it_names() {
+fn a_project_session_binds_to_the_hub_session_it_names() {
     let (state, _dir) = crate::test_support::app_state("coordinator-resolve-bound-to-valid");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, Path::new("/tmp/unused")))
+        .insert_workspace(&workspace(AgentId::CLAUDE, Path::new("/tmp/unused")))
         .unwrap();
     state
         .store
-        .insert_session(&bare_session("console-session-1", SessionKind::Console))
+        .insert_session(&bare_session("hub-session-1", SessionKind::Hub))
         .unwrap();
 
     let bound = resolve_bound_to(
         &state,
-        "console-1",
+        "workspace-1",
         None,
         SessionKind::Project,
-        Some("console-session-1".to_string()),
+        Some("hub-session-1".to_string()),
     )
     .expect("resolved");
-    assert_eq!(bound, Some("console-session-1".to_string()));
+    assert_eq!(bound, Some("hub-session-1".to_string()));
 }
 
 /// A binding changes afterwards only at the session's or its owner's request, so naming one
-/// that turns out not to exist, to belong to another console, to be archived, or to be a project
+/// that turns out not to exist, to belong to another workspace, to be archived, or to be a project
 /// session outside the new session's own project must be refused outright rather than silently
 /// dropped or discovered later.
 #[test]
@@ -77,20 +77,20 @@ fn binding_to_an_invalid_target_is_refused() {
     let (state, _dir) = crate::test_support::app_state("coordinator-resolve-bound-to-invalid");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, Path::new("/tmp/unused")))
+        .insert_workspace(&workspace(AgentId::CLAUDE, Path::new("/tmp/unused")))
         .unwrap();
-    let mut other_console = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
-    other_console.id = "console-2".to_string();
-    state.store.insert_console(&other_console).unwrap();
+    let mut other_workspace = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    other_workspace.id = "workspace-2".to_string();
+    state.store.insert_workspace(&other_workspace).unwrap();
 
-    let mut elsewhere = bare_session("console-session-elsewhere", SessionKind::Console);
-    elsewhere.console_id = "console-2".to_string();
+    let mut elsewhere = bare_session("hub-session-elsewhere", SessionKind::Hub);
+    elsewhere.workspace_id = "workspace-2".to_string();
     state.store.insert_session(&elsewhere).unwrap();
     state
         .store
         .insert_session(&bare_session("project-session-1", SessionKind::Project))
         .unwrap();
-    let mut archived = bare_session("console-session-archived", SessionKind::Console);
+    let mut archived = bare_session("hub-session-archived", SessionKind::Hub);
     archived.status = SessionStatus::Archived;
     state.store.insert_session(&archived).unwrap();
 
@@ -98,19 +98,19 @@ fn binding_to_an_invalid_target_is_refused() {
     let cases = [
         ("does-not-exist", "no such session at all"),
         (
-            "console-session-elsewhere",
-            "a console session of another console",
+            "hub-session-elsewhere",
+            "a hub session of another workspace",
         ),
         (
             "project-session-1",
             "a project session when the new session has no project",
         ),
-        ("console-session-archived", "an archived console session"),
+        ("hub-session-archived", "an archived hub session"),
     ];
     for (target, why) in cases {
         let err = resolve_bound_to(
             &state,
-            "console-1",
+            "workspace-1",
             None,
             SessionKind::Project,
             Some(target.to_string()),
@@ -129,18 +129,18 @@ fn a_project_session_binds_only_to_an_unbound_or_bound_coordinator_of_its_own_pr
     let (state, _dir) = crate::test_support::app_state("coordinator-resolve-bound-to-project");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, Path::new("/tmp/unused")))
+        .insert_workspace(&workspace(AgentId::CLAUDE, Path::new("/tmp/unused")))
         .unwrap();
     state
         .store
-        .insert_session(&bare_session("console-session-1", SessionKind::Console))
+        .insert_session(&bare_session("hub-session-1", SessionKind::Hub))
         .unwrap();
     for id in ["project-1", "project-2"] {
         state
             .store
             .insert_project(&Project {
                 id: id.to_string(),
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 host_id: LOCAL_HOST_ID.to_string(),
                 name: id.to_string(),
                 path: format!("/tmp/{id}"),
@@ -161,13 +161,8 @@ fn a_project_session_binds_only_to_an_unbound_or_bound_coordinator_of_its_own_pr
     for (id, project, owner, coordinator) in [
         ("starter", "project-1", None, false),
         ("elsewhere", "project-2", None, false),
-        (
-            "bound-starter",
-            "project-1",
-            Some("console-session-1"),
-            false,
-        ),
-        ("coordinator", "project-1", Some("console-session-1"), true),
+        ("bound-starter", "project-1", Some("hub-session-1"), false),
+        ("coordinator", "project-1", Some("hub-session-1"), true),
         ("of-coordinator", "project-1", Some("coordinator"), false),
     ] {
         let mut session = bare_session(id, SessionKind::Project);
@@ -181,7 +176,7 @@ fn a_project_session_binds_only_to_an_unbound_or_bound_coordinator_of_its_own_pr
     let resolve = |target: &str| {
         resolve_bound_to(
             &state,
-            "console-1",
+            "workspace-1",
             Some("project-1"),
             SessionKind::Project,
             Some(target.to_string()),
@@ -200,7 +195,7 @@ fn a_project_session_binds_only_to_an_unbound_or_bound_coordinator_of_its_own_pr
     }
 }
 
-/// An unbound project session binds itself to a running console session of its console and
+/// An unbound project session binds itself to a running hub session of its workspace and
 /// becomes a bound coordinator keeping its own sessions, or, with none of its own, to a running
 /// project session of its project that can own sessions and becomes an ordinary bound one.
 /// Each refusal names its reason, carries its own code and the session (the owner too, for an owner
@@ -211,15 +206,15 @@ async fn a_session_binds_itself_only_where_orchestration_stays_two_levels_deep()
     let (state, _dir, _live) = binding_fixture(
         "bind",
         vec![
-            console_session("hub", Idle),
-            console_session("sleeping-hub", Interrupted),
-            console_session("starting-hub", Starting),
+            hub_session("hub", Idle),
+            hub_session("sleeping-hub", Interrupted),
+            hub_session("starting-hub", Starting),
             // Reads running, but has no process behind it.
-            console_session("ghost-hub", Idle),
-            console_session("archived-hub", Archived),
+            hub_session("ghost-hub", Idle),
+            hub_session("archived-hub", Archived),
             Session {
-                console_id: "console-2".to_string(),
-                ..console_session("foreign-hub", Idle)
+                workspace_id: "workspace-2".to_string(),
+                ..hub_session("foreign-hub", Idle)
             },
             project_session("starter", AgentId::CLAUDE, Idle),
             project_session("other-starter", AgentId::CLAUDE, Idle),
@@ -258,8 +253,8 @@ async fn a_session_binds_itself_only_where_orchestration_stays_two_levels_deep()
         (
             "hub",
             "starter",
-            "console session cannot be bound",
-            error_code::CONSOLE_SESSION_NEVER_BOUND,
+            "hub session cannot be bound",
+            error_code::HUB_SESSION_NEVER_BOUND,
             false,
         ),
         (
@@ -300,7 +295,7 @@ async fn a_session_binds_itself_only_where_orchestration_stays_two_levels_deep()
         (
             "loner",
             "foreign-hub",
-            "another console",
+            "another workspace",
             owner_cannot_own,
             true,
         ),
@@ -373,7 +368,7 @@ async fn a_session_binds_itself_only_where_orchestration_stays_two_levels_deep()
 }
 
 /// An owner hands a running session of its own to another running owner under the same rules: a
-/// bound coordinator keeps being one under another console session, goes to a project session only
+/// bound coordinator keeps being one under another hub session, goes to a project session only
 /// once it has no sessions of its own, and then can own none. Each refusal names its reason and
 /// changes nothing.
 #[tokio::test]
@@ -382,13 +377,13 @@ async fn an_owner_transfers_a_session_only_where_orchestration_stays_two_levels_
     let (state, _dir, _live) = binding_fixture(
         "transfer",
         vec![
-            console_session("hub", Idle),
-            console_session("hub-2", Idle),
-            console_session("sleeping-hub", Interrupted),
-            console_session("starting-hub", Starting),
+            hub_session("hub", Idle),
+            hub_session("hub-2", Idle),
+            hub_session("sleeping-hub", Interrupted),
+            hub_session("starting-hub", Starting),
             Session {
-                console_id: "console-2".to_string(),
-                ..console_session("foreign-hub", Idle)
+                workspace_id: "workspace-2".to_string(),
+                ..hub_session("foreign-hub", Idle)
             },
             bound_coordinator("coordinator", Idle, "hub"),
             bound_session("child", Idle, "coordinator"),
@@ -420,7 +415,7 @@ async fn an_owner_transfers_a_session_only_where_orchestration_stays_two_levels_
             "has sessions of its own (`child`)",
         ),
         ("plain", "hub", "child", "cannot own sessions"),
-        ("plain", "hub", "foreign-hub", "another console"),
+        ("plain", "hub", "foreign-hub", "another workspace"),
         ("plain", "hub", "sleeping-hub", "not running"),
         ("plain", "hub", "starting-hub", "not running"),
         ("plain", "hub", "hub", "already bound"),
@@ -495,8 +490,8 @@ async fn a_claimed_session_or_owner_is_not_bound_to_or_from() {
     let (state, _dir, _live) = binding_fixture(
         "binding-claimed",
         vec![
-            console_session("hub", Idle),
-            console_session("hub-2", Idle),
+            hub_session("hub", Idle),
+            hub_session("hub-2", Idle),
             project_session("loner", AgentId::CLAUDE, Idle),
             bound_session("plain", Idle, "hub"),
         ],
@@ -564,7 +559,7 @@ async fn a_session_is_released_into_an_unbound_one_that_keeps_its_own_sessions()
     let (state, _dir, _live) = binding_fixture(
         "release",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             bound_coordinator("coordinator", Idle, "hub"),
             bound_session("child", Idle, "coordinator"),
             bound_session("plain", Idle, "hub"),
@@ -576,7 +571,7 @@ async fn a_session_is_released_into_an_unbound_one_that_keeps_its_own_sessions()
     );
 
     for (session, owner, code) in [
-        ("hub", Some("hub"), error_code::CONSOLE_SESSION_NEVER_BOUND),
+        ("hub", Some("hub"), error_code::HUB_SESSION_NEVER_BOUND),
         ("loner", Some("hub"), error_code::SESSION_NOT_BOUND),
         ("loner", None, error_code::SESSION_NOT_BOUND),
         (
@@ -634,8 +629,8 @@ async fn a_no_process_session_is_told_of_its_new_owner_when_it_next_starts() {
     let (state, _dir, _live) = binding_fixture(
         "owner-notice",
         vec![
-            console_session("hub", Idle),
-            console_session("hub-2", Idle),
+            hub_session("hub", Idle),
+            hub_session("hub-2", Idle),
             no_process_with_conversation("released", AgentId::CLAUDE, "hub"),
             no_process_with_conversation("handed", AgentId::CLAUDE, "hub"),
             no_process_with_conversation("replaced", AgentId::CLAUDE, "hub"),
@@ -718,7 +713,7 @@ async fn a_failed_launch_keeps_the_notice_and_a_resumed_launch_delivers_it() {
         .unwrap();
     let (state, _dir, _live) = binding_fixture(
         "owner-notice-launch",
-        std::iter::once(console_session("hub", Idle))
+        std::iter::once(hub_session("hub", Idle))
             .chain(
                 AgentId::ALL
                     .into_iter()
@@ -775,8 +770,8 @@ async fn a_no_process_release_keeps_the_parting_note_for_the_next_launch() {
     let (state, _dir, _live) = binding_fixture(
         "release-note",
         vec![
-            console_session("hub", Idle),
-            console_session("hub-2", Idle),
+            hub_session("hub", Idle),
+            hub_session("hub-2", Idle),
             no_process_with_conversation("noted", AgentId::CLAUDE, "hub"),
             no_process_with_conversation("blank", AgentId::CLAUDE, "hub"),
             no_process_with_conversation("moved", AgentId::CLAUDE, "hub"),
@@ -821,7 +816,7 @@ async fn a_no_process_release_keeps_the_parting_note_for_the_next_launch() {
     assert!(
         prompt.contains(
             "Message from Octoboard: you have no parent session now. Your role is coordinator \
-             and your reporting relationship is independent. You were released from the console \
+             and your reporting relationship is independent. You were released from the hub \
              session `hub` (\"hub\"), the session you reported to, and you are the user's own \
              session: take work only from the user typing in this terminal, and do not call \
              `mcp__octoboard__report`, which is refused for a session with no parent session. \
@@ -899,7 +894,7 @@ async fn a_failed_write_after_a_release_keeps_the_note_owed() {
     let (state, _dir, _live) = binding_fixture(
         "release-note-failed-write",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             no_process_with_conversation("gone", AgentId::CLAUDE, "hub"),
         ],
         &["hub"],
@@ -921,7 +916,7 @@ async fn a_failed_write_after_a_release_keeps_the_note_owed() {
     let prompt = prompt.unwrap();
     assert!(prompt.contains("> Mind step 3."), "{prompt}");
     assert!(
-        prompt.contains("released from the console session `hub` (\"hub\"), the session"),
+        prompt.contains("released from the hub session `hub` (\"hub\"), the session"),
         "{prompt}"
     );
 }
@@ -936,8 +931,8 @@ async fn a_release_by_the_user_tells_a_running_owner() {
     let (state, _dir, _live) = binding_fixture(
         "release-by-user",
         vec![
-            console_session("hub", Idle),
-            console_session("hub-2", Interrupted),
+            hub_session("hub", Idle),
+            hub_session("hub-2", Interrupted),
             Session {
                 title: "Retry audit".to_string(),
                 ..bound_session("plain", Idle, "hub")
@@ -963,7 +958,7 @@ async fn a_release_by_the_user_tells_a_running_owner() {
     // The released session is told which session it was released from.
     let heard = output_containing(&plain, "the session you reported to");
     assert!(
-        heard.contains("You were released from the console session `hub` ("),
+        heard.contains("You were released from the hub session `hub` ("),
         "{heard}"
     );
     let told = output_containing(&hub, "released");
@@ -1001,7 +996,7 @@ async fn a_claimed_session_or_owner_is_not_released() {
     let (state, _dir, _live) = binding_fixture(
         "release-claimed",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             bound_session("plain", Idle, "hub"),
         ],
         &["hub", "plain"],
@@ -1039,15 +1034,15 @@ async fn a_claimed_session_or_owner_is_not_released() {
 }
 
 /// Every launch of a session — opening, resuming, reopening, a switch of its account — tells it
-/// who it reports to through `owner_of`: a coordinator is told its console session, which makes
+/// who it reports to through `owner_of`: a coordinator is told its hub session, which makes
 /// its role description name it, while a session bound to it is told the bound coordinator owns it.
 #[test]
-fn a_bound_coordinator_is_told_its_console_session_at_launch() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-bound-launch");
+fn a_bound_coordinator_is_told_its_hub_session_at_launch() {
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-bound-launch");
     let coordinator = bound_coordinator("coordinator", SessionStatus::Interrupted, "hub");
     let of_coordinator = bound_session("of-coordinator", SessionStatus::Interrupted, "coordinator");
     for session in [
-        console_session("hub", SessionStatus::Idle),
+        hub_session("hub", SessionStatus::Idle),
         coordinator.clone(),
         of_coordinator.clone(),
     ] {
@@ -1056,10 +1051,10 @@ fn a_bound_coordinator_is_told_its_console_session_at_launch() {
 
     assert_eq!(
         owner_of(&state, &coordinator).unwrap(),
-        Some(session_tools::Owner::ConsoleOfCoordinator)
+        Some(session_tools::Owner::HubOfCoordinator)
     );
     assert_eq!(
-        owner_of(&state, &console_session("hub", SessionStatus::Idle)).unwrap(),
+        owner_of(&state, &hub_session("hub", SessionStatus::Idle)).unwrap(),
         None
     );
     assert_eq!(
@@ -1079,7 +1074,7 @@ async fn an_instruction_after_an_owed_notice_keeps_who_sent_it() {
     let (state, _dir, _live) = binding_fixture(
         "owner-notice-instruction",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             no_process_with_conversation("owned", AgentId::CLAUDE, "hub"),
         ],
         &["hub"],
@@ -1096,7 +1091,7 @@ async fn an_instruction_after_an_owed_notice_keeps_who_sent_it() {
     assert!(notice.starts_with(texts::NOTICE_PREFIX), "{prompt}");
 }
 
-/// Bound to a console session a session stays the coordinator it is, with its report-panel pages;
+/// Bound to a hub session a session stays the coordinator it is, with its report-panel pages;
 /// bound to a project coordinator it becomes a worker, and its pages are withdrawn.
 #[tokio::test]
 async fn a_bind_sets_the_role_the_owner_makes_it_and_withdraws_a_new_workers_pages() {
@@ -1104,27 +1099,27 @@ async fn a_bind_sets_the_role_the_owner_makes_it_and_withdraws_a_new_workers_pag
     let (state, _dir, _live) = binding_fixture(
         "bind-roles",
         vec![
-            console_session("hub", Idle),
-            project_session("under-console", AgentId::CLAUDE, Idle),
+            hub_session("hub", Idle),
+            project_session("under-workspace", AgentId::CLAUDE, Idle),
             project_session("under-project", AgentId::CLAUDE, Idle),
             project_session("coordinator", AgentId::CLAUDE, Idle),
         ],
-        &["hub", "coordinator", "under-console", "under-project"],
+        &["hub", "coordinator", "under-workspace", "under-project"],
     );
-    for (page, session) in [("c-1", "under-console"), ("p-1", "under-project")] {
+    for (page, session) in [("c-1", "under-workspace"), ("p-1", "under-project")] {
         state
             .store
             .insert_page(&crate::test_support::test_page(page, session, 1))
             .unwrap();
     }
 
-    let (kept, owner, _) = bind_session(&state, "under-console", "hub").unwrap();
+    let (kept, owner, _) = bind_session(&state, "under-workspace", "hub").unwrap();
     assert_eq!(owner.id, "hub");
     assert_eq!(
         (kept.bound_to.as_deref(), kept.role),
         (Some("hub"), Role::Coordinator)
     );
-    assert_eq!(state.store.list_pages("under-console").unwrap().len(), 1);
+    assert_eq!(state.store.list_pages("under-workspace").unwrap().len(), 1);
 
     let (worker, owner, _) = bind_session(&state, "under-project", "coordinator").unwrap();
     assert_eq!(owner.id, "coordinator");
@@ -1149,7 +1144,7 @@ async fn a_bind_leaves_a_session_with_no_process_owed_its_notice() {
     let (state, _dir, _live) = binding_fixture(
         "bind-running",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             project_session("live", AgentId::CLAUDE, Idle),
             Session {
                 bound_to: None,
@@ -1197,7 +1192,7 @@ async fn a_bind_by_the_user_tells_the_session_and_its_owner() {
     let (state, _dir, _live) = binding_fixture(
         "bind-by-user",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             Session {
                 title: "Retry audit".to_string(),
                 ..project_session("loner", AgentId::CLAUDE, Idle)
@@ -1274,9 +1269,9 @@ async fn a_bind_by_the_user_tells_the_session_and_its_owner() {
     assert!(!hub_heard(&state, &hub).await.contains("`bound`"));
 }
 
-/// The sessions a bind by the user is about to tell: the console session `hub` and the project
+/// The sessions a bind by the user is about to tell: the hub session `hub` and the project
 /// session `loner`, both idle with a process of their own that hears what it is written. Another
-/// console session, `hub2`, is on record without a process.
+/// hub session, `hub2`, is on record without a process.
 fn hub_and_loner(name: &str) -> (Arc<AppState>, ScratchDir, [StandIn; 2]) {
     use SessionStatus::Idle;
     let (state, dir, _live) = binding_fixture(
@@ -1286,8 +1281,8 @@ fn hub_and_loner(name: &str) -> (Arc<AppState>, ScratchDir, [StandIn; 2]) {
                 title: "Retry audit".to_string(),
                 ..project_session("loner", AgentId::CLAUDE, Idle)
             },
-            console_session("hub", Idle),
-            console_session("hub2", Idle),
+            hub_session("hub", Idle),
+            hub_session("hub2", Idle),
         ],
         &[],
     );
@@ -1529,7 +1524,7 @@ async fn a_bind_by_the_user_leaves_a_session_owed_the_notice_it_could_not_be_tol
 }
 
 /// An owner that stops being able to own sessions between the check and the write (here, one whose
-/// record is no coordinator, which the check does not look at for a console session) refuses the
+/// record is no coordinator, which the check does not look at for a hub session) refuses the
 /// bind as an owner that cannot own it, naming the session and the owner, and changes nothing; the
 /// session's own binding cannot have changed under its claim, so it is never reported as already
 /// bound.
@@ -1541,7 +1536,7 @@ async fn an_owner_that_cannot_own_by_the_time_of_the_write_is_refused_as_such() 
         vec![
             Session {
                 role: Role::Worker,
-                ..console_session("hub", Idle)
+                ..hub_session("hub", Idle)
             },
             project_session("loner", AgentId::CLAUDE, Idle),
         ],

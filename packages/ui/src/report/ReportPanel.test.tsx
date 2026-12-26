@@ -135,19 +135,19 @@ it.each(["Copy", "Quote"])("offers %s for selected report text without sending i
 });
 
 function renderReport(pageCount = 2) {
-  const pages = Array.from({ length: pageCount }, (_, i) => pageOf(`page-${i}`, "console-session", formContent(`Page ${i}`), pageCount - i));
-  const store = createStateStore({ pages: new Map([["console-session", pages]]) });
+  const pages = Array.from({ length: pageCount }, (_, i) => pageOf(`page-${i}`, "hub-session", formContent(`Page ${i}`), pageCount - i));
+  const store = createStateStore({ pages: new Map([["hub-session", pages]]) });
   const daemon = testDaemon({ store, request: vi.fn(), showNotice: vi.fn() });
-  const { container } = mountPanel(daemon, "console-session");
+  const { container } = mountPanel(daemon, "hub-session");
   return {
     container,
-    append: (session = "console-session") => act(async () => {
+    append: (session = "hub-session") => act(async () => {
       applyDaemonEvent(store, {
         type: "page_created", page: pageOf("new-page", session, formContent("New page"), 0),
       });
     }),
     remove: (...ids: string[]) => act(async () => {
-      applyDaemonEvent(store, { type: "pages_deleted", session_id: "console-session", pages: ids });
+      applyDaemonEvent(store, { type: "pages_deleted", session_id: "hub-session", pages: ids });
     }),
   };
 }
@@ -224,7 +224,7 @@ it("shows a failed page listing in the panel with its reason and Try again, and 
     <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
       <DaemonProvider value={daemon}>
         <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-          <ReportPanel sessionId="console-session" />
+          <ReportPanel sessionId="hub-session" />
         </PanelFrameProvider>
       </DaemonProvider>
     </PlatformProvider>,
@@ -244,8 +244,8 @@ const MARK = 'button[aria-label="Could not load the pages of this session"]';
 
 /** The panel with two pages in hand, whose first listing is answered by `request`'s first reply. */
 async function renderListed(request: Daemon["request"]) {
-  const pages = [pageOf("page-0", "console-session", markdownContent("Page 0"), 0), pageOf("page-1", "console-session", markdownContent("Page 1"), 1)];
-  return renderWith(request, createStateStore({ connectionState: "open", pages: new Map([["console-session", pages]]) }));
+  const pages = [pageOf("page-0", "hub-session", markdownContent("Page 0"), 0), pageOf("page-1", "hub-session", markdownContent("Page 1"), 1)];
+  return renderWith(request, createStateStore({ connectionState: "open", pages: new Map([["hub-session", pages]]) }));
 }
 
 async function renderWith(request: Daemon["request"], store: ReturnType<typeof createStateStore>) {
@@ -261,7 +261,7 @@ async function renderWith(request: Daemon["request"], store: ReturnType<typeof c
     <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
       <DaemonProvider value={daemon}>
         <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-          <ReportPanel sessionId="console-session" />
+          <ReportPanel sessionId="hub-session" />
         </PanelFrameProvider>
       </DaemonProvider>
     </PlatformProvider>,
@@ -309,7 +309,7 @@ it("does not say the listing failure again when pages arrive after the whole car
   const container = await renderWith(request, store);
   expect(container.querySelector(partSelector.emptyState)).not.toBeNull();
   expect(container.querySelector(MARK)).toBeNull();
-  await act(async () => store.setState({ pages: new Map([["console-session", [pageOf("page-0", "console-session", markdownContent("Page 0"), 0)]]]) }));
+  await act(async () => store.setState({ pages: new Map([["hub-session", [pageOf("page-0", "hub-session", markdownContent("Page 0"), 0)]]]) }));
   expect(container.querySelector(MARK)).not.toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
   expect(announcement(container)).toBe("");
@@ -352,7 +352,7 @@ it("keeps focus on the header's button when the first listing arrives and the pa
   const button = container.querySelector("button")!;
   act(() => button.focus());
   await act(async () => {
-    applyDaemonEvent(store, { type: "page_created", page: pageOf("page-0", "console-session", markdownContent("Page 0"), 0) });
+    applyDaemonEvent(store, { type: "page_created", page: pageOf("page-0", "hub-session", markdownContent("Page 0"), 0) });
   });
   expect(button.isConnected).toBe(true);
   expect(document.activeElement).toBe(button);
@@ -411,8 +411,8 @@ const sendButton = (container: ParentNode) => [...container.querySelectorAll("bu
 
 it("shows the newest page stored with a form read-only, with no submitter, and sends nothing", async () => {
   const request = vi.fn<Daemon["request"]>();
-  const daemon = testDaemon({ state: { pages: new Map([["console-session", [pageOf("page-0", "console-session", SURVEY, 0)]]]) }, request });
-  const { container } = mountPanel(daemon, "console-session");
+  const daemon = testDaemon({ state: { pages: new Map([["hub-session", [pageOf("page-0", "hub-session", SURVEY, 0)]]]) }, request });
+  const { container } = mountPanel(daemon, "hub-session");
   await act(async () => {});
   expect(noteField(container).readOnly).toBe(true);
   expect(sendButton(container)).toBeUndefined();
@@ -423,8 +423,8 @@ it("shows the newest page stored with a form read-only, with no submitter, and s
 });
 
 it("shows a page submitted before pages became read-only with what it was submitted with, marked Submitted", () => {
-  const daemon = testDaemon({ state: { pages: new Map([["console-session", [pageOf("page-0", "console-session", SURVEY, 0, { note: "Ada" })]]]) } });
-  const { container } = mountPanel(daemon, "console-session");
+  const daemon = testDaemon({ state: { pages: new Map([["hub-session", [pageOf("page-0", "hub-session", SURVEY, 0, { note: "Ada" })]]]) } });
+  const { container } = mountPanel(daemon, "hub-session");
   expect(noteField(container).value).toBe("Ada");
   expect(noteField(container).readOnly).toBe(true);
   expect(sendButton(container)?.disabled).toBe(true);
@@ -473,14 +473,14 @@ it("shows all rows when an update disables filtering and leaves the query empty 
 it("announces an update of the page in view, and stays silent for a new page", async () => {
   fakeTimers();
   windowAttention();
-  const daemon = testDaemon({ state: { pages: new Map([["console-session", [pageOf("page-0", "console-session", SURVEY, 0)]]]) } });
-  const { container } = mountPanel(daemon, "console-session");
+  const daemon = testDaemon({ state: { pages: new Map([["hub-session", [pageOf("page-0", "hub-session", SURVEY, 0)]]]) } });
+  const { container } = mountPanel(daemon, "hub-session");
   const spoken = async () => {
     await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
     return [...container.querySelectorAll('[role="status"]')].map((region) => withoutIsolates(region.textContent)).filter(Boolean);
   };
   expect(await spoken()).toEqual([]);
-  const page = pageOf("page-1", "console-session", SURVEY, 0);
+  const page = pageOf("page-1", "hub-session", SURVEY, 0);
   await act(async () => applyDaemonEvent(daemon.store, { type: "page_created", page }));
   expect(position(container)).toBe("2 / 2");
   expect(await spoken()).toEqual([]);
@@ -492,9 +492,9 @@ it("announces an update of the page in view, and stays silent for a new page", a
 
 it("puts the page's timestamp and its Submitted badge after the pager in the panel header", async () => {
   fakeTimers({ now: new Date(2026, 10, 11, 22, 30) });
-  const stamped = (id: string, at: Date, submission: Page["submission"] = null): Page => ({ ...pageOf(id, "console-session", SURVEY, 0, submission), created_at: at.getTime() });
+  const stamped = (id: string, at: Date, submission: Page["submission"] = null): Page => ({ ...pageOf(id, "hub-session", SURVEY, 0, submission), created_at: at.getTime() });
   const pages = [stamped("page-0", new Date(2026, 10, 10, 21, 7)), stamped("page-1", new Date(2026, 10, 11, 9, 5), { note: "Ada" })];
-  const store = createStateStore({ pages: new Map([["console-session", pages]]) });
+  const store = createStateStore({ pages: new Map([["hub-session", pages]]) });
   const daemon = testDaemon({ store, request: vi.fn(), showNotice: vi.fn() });
   const container = document.body.appendChild(document.createElement("section"));
   container.dataset.region = "panel-report";
@@ -507,7 +507,7 @@ it("puts the page's timestamp and its Submitted badge after the pager in the pan
     <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
       <DaemonProvider value={daemon}>
         <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-          <ReportPanel sessionId="console-session" />
+          <ReportPanel sessionId="hub-session" />
         </PanelFrameProvider>
       </DaemonProvider>
     </PlatformProvider>,

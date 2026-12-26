@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { FOLLOWING_GIT_WORKFLOW, GIT_WORKFLOW_ITEM_KEYS } from "../git/gitWorkflow";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
-import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type HeldMessage, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice, type VisibleWhen } from "../protocol";
+import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Workspace, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type HeldMessage, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice, type VisibleWhen } from "../protocol";
 import { type MessageParams } from "../errors/codedError";
 import type { SessionRequest, State, TrustPrompt } from "../store";
 import { withShownWaits } from "../store/boxWaits";
@@ -36,10 +36,10 @@ function layered<T extends object>(base: PerAgent<T>, over: Partial<PerAgent<Par
 const versionsOf = (paths: string[]): Record<string, number> => Object.fromEntries(paths.map((path) => [path, 1]));
 const forEachAgent = (paths: (agent: Agent) => string[]): string[] => FIXTURE_AGENTS.flatMap(paths);
 
-/** The `versions` of a console, a project, an account and the settings a builder here gives: one for every path the
+/** The `versions` of a workspace, a project, an account and the settings a builder here gives: one for every path the
  * daemon versions. */
-export const CONSOLE_VERSIONS = versionsOf([
-  "name", "default_agent", "project_session_agent", "icon", "console_session_prompt",
+export const WORKSPACE_VERSIONS = versionsOf([
+  "name", "default_agent", "project_session_agent", "icon", "hub_session_prompt",
   ...FIXTURE_PROVIDERS.flatMap(({ id, settings }) => settings.filter((setting) => setting.compatibility_with !== null).flatMap((setting) => [`launch.${id}.compatibility.${setting.id}`, `project_session_launch.${id}.compatibility.${setting.id}`])),
   ...forEachAgent((agent) => [`accounts.${agent}`, `launch.${agent}.model`, `launch.${agent}.effort`, `project_session_launch.${agent}.model`, `project_session_launch.${agent}.effort`]),
 ]);
@@ -63,8 +63,8 @@ export const SETTINGS_VERSIONS = versionsOf([
   ...FIXTURE_PROVIDERS.flatMap(({ id, settings }) => settings.map((setting) => `provider_settings.${id}.${setting.id}`)),
 ]);
 
-/** What a test or scenario may set on a console: the per-agent settings may name only the agents (and launch fields) they set. */
-export type ConsoleExtra = Partial<Omit<Console, "accounts" | "launch" | "project_session_launch">> & {
+/** What a test or scenario may set on a workspace: the per-agent settings may name only the agents (and launch fields) they set. */
+export type WorkspaceExtra = Partial<Omit<Workspace, "accounts" | "launch" | "project_session_launch">> & {
   accounts?: Partial<PerAgent<string | null>>;
   launch?: Partial<PerAgent<Partial<Launch>>>;
   project_session_launch?: Partial<PerAgent<Partial<Launch>>>;
@@ -77,18 +77,18 @@ export type ProjectExtra = Partial<Omit<Project, "accounts" | "launch">> & {
 };
 
 /** `base` with what `extra` sets laid over it: a per-agent group changes only the agents (and launch fields) it names. */
-export function consoleWith(base: Console, extra: ConsoleExtra): Console {
+export function workspaceWith(base: Workspace, extra: WorkspaceExtra): Workspace {
   const { accounts, launch, project_session_launch, ...rest } = extra;
   return {
     ...base,
     ...rest,
-    accounts: { ...base.accounts, ...accounts } as Console["accounts"],
+    accounts: { ...base.accounts, ...accounts } as Workspace["accounts"],
     launch: layered(base.launch, launch),
     project_session_launch: layered(base.project_session_launch, project_session_launch),
   };
 }
 
-/** `base` with what `extra` sets laid over it, as `consoleWith` does for a console. */
+/** `base` with what `extra` sets laid over it, as `workspaceWith` does for a workspace. */
 export function projectWith(base: Project, extra: ProjectExtra): Project {
   const { accounts, launch, ...rest } = extra;
   return {
@@ -127,8 +127,8 @@ export function sameForEveryAgent<T>(value: T): PerAgent<T> {
   return Object.fromEntries(FIXTURE_AGENTS.map((agent) => [agent, value])) as PerAgent<T>;
 }
 
-export function consoleOf(id: string, name: string, extra: ConsoleExtra = {}): Console {
-  return consoleWith({
+export function workspaceOf(id: string, name: string, extra: WorkspaceExtra = {}): Workspace {
+  return workspaceWith({
     id,
     name,
     workdir: `/Users/dev/octoboard/${id}`,
@@ -138,16 +138,16 @@ export function consoleOf(id: string, name: string, extra: ConsoleExtra = {}): C
     launch: sameForEveryAgent(NO_LAUNCH),
     project_session_launch: sameForEveryAgent(NO_LAUNCH),
     icon: null,
-    console_session_prompt: null,
+    hub_session_prompt: null,
     created_at: minutesAgo(60 * 24 * 30),
-    versions: CONSOLE_VERSIONS,
+    versions: WORKSPACE_VERSIONS,
   }, extra);
 }
 
-export function projectOf(id: string, consoleId: string, name: string, extra: ProjectExtra = {}): Project {
+export function projectOf(id: string, workspaceId: string, name: string, extra: ProjectExtra = {}): Project {
   return projectWith({
     id,
-    console_id: consoleId,
+    workspace_id: workspaceId,
     host_id: LOCAL_HOST.id,
     name,
     path: `/Users/dev/code/${name.toLowerCase().replaceAll(" ", "-")}`,
@@ -184,7 +184,7 @@ export function withStatus(session: Session, status: Session["status"], changes:
 
 export function sessionOf(
   id: string,
-  consoleId: string,
+  workspaceId: string,
   projectId: string | undefined,
   title: string,
   // Open like the wire's, so a scenario can show a status a newer daemon sends that this client does not know.
@@ -196,11 +196,11 @@ export function sessionOf(
     id,
     agent: "claude" satisfies Agent,
     agent_session_id: null,
-    console_id: consoleId,
+    workspace_id: workspaceId,
     project_id: projectId ?? null,
     host_id: LOCAL_HOST.id,
-    kind: projectId ? "project" : "console",
-    origin: projectId ? "user" : "console",
+    kind: projectId ? "project" : "hub",
+    origin: projectId ? "user" : "session",
     title,
     status,
     has_conversation: true,
@@ -223,8 +223,8 @@ export function sessionOf(
   };
 }
 
-/** The home directory a console-level shell terminal starts in, in the fixture. */
-export const CONSOLE_SHELL_CWD = "/home/user";
+/** The home directory a workspace-level shell terminal starts in, in the fixture. */
+export const WORKSPACE_SHELL_CWD = "/home/user";
 
 /** A shell terminal of `project`, running and idle in the project's own directory, titled `title`
  * as the shell last set it. `created_at` follows `order`, so terminals are listed in the tab strip
@@ -244,15 +244,15 @@ export function shellTerminalOf(id: string, project: Project, title: string, ord
   };
 }
 
-/** A console-level shell terminal of `console`, the user-level terminal that starts in the daemon user's home
- * directory: it belongs to the console, not to a project, so it has `console_id` and no `project_id`. */
-export function consoleShellTerminalOf(id: string, console: Console, title: string, order: number, extra: Partial<ShellTerminal> = {}): ShellTerminal {
+/** A workspace-level shell terminal of `workspace`, the user-level terminal that starts in the daemon user's home
+ * directory: it belongs to the workspace, not to a project, so it has `workspace_id` and no `project_id`. */
+export function workspaceShellTerminalOf(id: string, workspace: Workspace, title: string, order: number, extra: Partial<ShellTerminal> = {}): ShellTerminal {
   return {
     id,
     project_id: null,
-    console_id: console.id,
+    workspace_id: workspace.id,
     worktree: null,
-    cwd: CONSOLE_SHELL_CWD,
+    cwd: WORKSPACE_SHELL_CWD,
     title,
     renamed: false,
     state: "running",
@@ -440,7 +440,7 @@ export function remoteAccessOf(parts: Partial<RemoteAccess> = {}): RemoteAccess 
  * in. Only what is given is set; the rest is the empty state. The daemon greeted it with a hello of the window's own
  * generation unless `daemon` says otherwise. */
 export function snapshotState(parts: {
-  consoles?: Console[];
+  workspaces?: Workspace[];
   projects?: Project[];
   sessions?: Session[];
   pages?: Record<string, Page[]>;
@@ -479,7 +479,7 @@ export function snapshotState(parts: {
     daemonUpdate: parts.daemonUpdate ?? null,
     remoteAccess: parts.remoteAccess ?? null,
     hosts: new Map([[LOCAL_HOST.id, LOCAL_HOST]]),
-    consoles: new Map((parts.consoles ?? []).map((c) => [c.id, c])),
+    workspaces: new Map((parts.workspaces ?? []).map((c) => [c.id, c])),
     projects: new Map((parts.projects ?? []).map((p) => [p.id, p])),
     sessions: new Map((parts.sessions ?? []).map((s) => [s.id, s])),
     pages: new Map(Object.entries(parts.pages ?? {})),
@@ -529,20 +529,20 @@ export function switchingAccount(state: Partial<State>, ids: string[]): Partial<
   return { ...state, sessions };
 }
 
-/** A small, ordinary console to build a scenario on: one console, two projects, a console session
+/** A small, ordinary workspace to build a scenario on: one workspace, two projects, a hub session
  * and a few sessions. */
 export const SAMPLE = (() => {
-  const console_ = consoleOf("c-main", "Main");
-  const web = projectOf("p-web", console_.id, "Website");
-  const api = projectOf("p-api", console_.id, "Search API");
-  const consoleSession = sessionOf("s-console", console_.id, undefined, "Hub", "idle", { colour: "teal" });
+  const workspace_ = workspaceOf("c-main", "Main");
+  const web = projectOf("p-web", workspace_.id, "Website");
+  const api = projectOf("p-api", workspace_.id, "Search API");
+  const hubSession = sessionOf("s-workspace", workspace_.id, undefined, "Hub", "idle", { colour: "teal" });
   const sessions = [
-    consoleSession,
-    sessionOf("s-web-1", console_.id, web.id, "Fix the summary layout", "working"),
-    sessionOf("s-web-2", console_.id, web.id, "Update the dependencies", "idle"),
-    sessionOf("s-api-1", console_.id, api.id, "Add idempotency keys", "waiting_user"),
+    hubSession,
+    sessionOf("s-web-1", workspace_.id, web.id, "Fix the summary layout", "working"),
+    sessionOf("s-web-2", workspace_.id, web.id, "Update the dependencies", "idle"),
+    sessionOf("s-api-1", workspace_.id, api.id, "Add idempotency keys", "waiting_user"),
   ];
-  return { console: console_, web, api, consoleSession, sessions };
+  return { workspace: workspace_, web, api, hubSession, sessions };
 })();
 
 /** A notice the daemon sends about a session (`session_notice`), shown as the app shows the real one: a failure, or a

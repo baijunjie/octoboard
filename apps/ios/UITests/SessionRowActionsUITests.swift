@@ -2,15 +2,15 @@ import XCTest
 
 final class SessionRowActionsUITests: UITestCase {
   @MainActor
-  func testLeadingDeleteConfirmsTheOnlySelectedUnusedConsoleSession() {
-    launch(["-demoDevice", "0", "-demoConsoleSession", "unused", "-demoSession", "s-coord"])
+  func testLeadingDeleteConfirmsTheOnlySelectedUnusedHubSession() {
+    launch(["-demoDevice", "0", "-demoHubSession", "unused", "-demoSession", "s-coord"])
     let title = "Coordinate the iOS app"
     let row = button(startingWith: "\(title),").waitOrFail()
     XCTAssertTrue(row.isSelected)
     let delete = action("Delete session", for: title)
     row.swipeRight()
     delete.waitOrFail().tap()
-    cancelConsoleDeletion()
+    cancelWorkspaceDeletion()
     XCTAssertTrue(row.waitOrFail().isSelected)
     row.swipeRight()
     delete.waitOrFail().tap()
@@ -20,15 +20,15 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  func testLeadingDeleteOnUnselectedConsoleSessionRespectsLock() {
-    launch(["-demoDevice", "0", "-demoConsoleSession", "unused", "-demoSession", "s-sidebar"])
+  func testLeadingDeleteOnUnselectedHubSessionRespectsLock() {
+    launch(["-demoDevice", "0", "-demoHubSession", "unused", "-demoSession", "s-sidebar"])
     let title = "Coordinate the iOS app"
     let row = button(startingWith: "\(title),").waitOrFail()
     XCTAssertFalse(row.isSelected)
     let delete = action("Delete session", for: title)
     row.swipeRight()
     delete.waitOrFail().tap()
-    cancelConsoleDeletion()
+    cancelWorkspaceDeletion()
     menu(on: row)
     tapMenuItem("Lock")
     expectMarks("Locked", on: row)
@@ -40,7 +40,7 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  private func cancelConsoleDeletion() {
+  private func cancelWorkspaceDeletion() {
     let message = text(containing: "will be deleted permanently").waitOrFail()
     // A native popover dismisses on an outside tap instead of showing Cancel.
     if button("Cancel").exists {
@@ -168,8 +168,8 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  func testLeadingArchiveOnTheOnlySelectedCompletedConsoleSession() {
-    launch(["-demoDevice", "0", "-demoConsoleSession", "used", "-demoSession", "s-coord"])
+  func testLeadingArchiveOnTheOnlySelectedCompletedHubSession() {
+    launch(["-demoDevice", "0", "-demoHubSession", "used", "-demoSession", "s-coord"])
     let title = "Coordinate the iOS app"
     let row = button(startingWith: "\(title), Codex, Done").waitOrFail()
     XCTAssertTrue(row.isSelected)
@@ -274,8 +274,8 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  func testWorkingConsoleArchiveConfirmsFromEitherEdge() {
-    launch(["-demoDevice", "0", "-demoConsoleSession", "working", "-demoSession", "s-coord"])
+  func testWorkingWorkspaceArchiveConfirmsFromEitherEdge() {
+    launch(["-demoDevice", "0", "-demoHubSession", "working", "-demoSession", "s-coord"])
     let title = "Coordinate the iOS app"
     let row = button(startingWith: "\(title),").waitOrFail()
     let archive = action("Archive session", for: title)

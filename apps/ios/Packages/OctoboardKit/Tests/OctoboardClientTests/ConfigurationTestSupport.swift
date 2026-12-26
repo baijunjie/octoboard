@@ -29,7 +29,7 @@ enum ConfigurationFixtures {
     return project
   }
 
-  static func console(_ name: String, projects: [Fields], fallbacks: [Fields] = []) -> Fields {
+  static func workspace(_ name: String, projects: [Fields], fallbacks: [Fields] = []) -> Fields {
     ["name": name, "projects": projects, "account_fallbacks": fallbacks]
   }
 
@@ -91,11 +91,11 @@ enum ConfigurationFixtures {
   }
 
   static func inspection(
-    consoles: [Fields] = [], sections: [String] = [], settings: Fields? = nil, accounts: Fields? = nil,
+    workspaces: [Fields] = [], sections: [String] = [], settings: Fields? = nil, accounts: Fields? = nil,
     connectors: [Fields]? = nil
   ) throws -> ImportReviewState.Inspection {
     var fields: Fields = [
-      "consoles": consoles, "settings_sections": sections, "settings_versions": ["resume_sessions_on_start": 3],
+      "workspaces": workspaces, "settings_sections": sections, "settings_versions": ["resume_sessions_on_start": 3],
     ]
     if let settings { fields["settings"] = settings }
     if let accounts { fields["accounts"] = accounts }

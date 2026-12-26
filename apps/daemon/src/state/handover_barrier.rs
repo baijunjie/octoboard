@@ -5,7 +5,7 @@
 //!
 //! An operation that can do so takes an admission ([`AppState::admit_change`]) at its shared entry
 //! point, before it changes any record or touches the file system, and keeps it until it is done:
-//! archiving or deleting sessions, removing a project or a console, a restart for a change of
+//! archiving or deleting sessions, removing a project or a workspace, a restart for a change of
 //! account, model or sharing, a handoff, an explicit stop of processes, creating or closing a shell
 //! terminal, an interrupt, a write from the outbox. Once the barrier is raised a new admission is
 //! refused with `daemon_shutting_down`, including one an operation already admitted asks for at a

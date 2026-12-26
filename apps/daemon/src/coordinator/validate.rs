@@ -78,11 +78,11 @@ pub(super) fn normalise_tags(tags: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// The longest avatar `data:` URL a console may carry. The UI sends a 128x128 image, which is
-/// far smaller; the bound is there because the value goes to every client with each console.
+/// The longest avatar `data:` URL a workspace may carry. The UI sends a 128x128 image, which is
+/// far smaller; the bound is there because the value goes to every client with each workspace.
 const MAX_ICON_BYTES: usize = 256 * 1024;
 
-/// A console's avatar as it is stored. Blank means unset. Checked lightly: it has to be an image
+/// A workspace's avatar as it is stored. Blank means unset. Checked lightly: it has to be an image
 /// `data:` URL and not too long; whether it decodes is left to the client that draws it.
 pub(super) fn normalize_icon(text: Option<&str>) -> Result<Option<String>> {
     let Some(text) = trimmed_or_none(text) else {
@@ -91,7 +91,7 @@ pub(super) fn normalize_icon(text: Option<&str>) -> Result<Option<String>> {
     if !text.starts_with("data:image/") {
         return Err(CodedError::raised(
             error_code::ICON_NOT_AN_IMAGE,
-            "the console avatar must be an image `data:` URL",
+            "the workspace avatar must be an image `data:` URL",
             &[],
         ));
     }
@@ -99,7 +99,7 @@ pub(super) fn normalize_icon(text: Option<&str>) -> Result<Option<String>> {
         return Err(CodedError::raised(
             error_code::ICON_TOO_LARGE,
             format!(
-                "the console avatar is larger than {} KiB",
+                "the workspace avatar is larger than {} KiB",
                 MAX_ICON_BYTES / 1024
             ),
             &[("limit_kib", &(MAX_ICON_BYTES / 1024).to_string())],
@@ -125,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn a_console_icon_is_an_image_data_url_of_bounded_size() {
+    fn a_workspace_icon_is_an_image_data_url_of_bounded_size() {
         assert_eq!(normalize_icon(None).unwrap(), None);
         assert_eq!(normalize_icon(Some("  ")).unwrap(), None);
         assert_eq!(

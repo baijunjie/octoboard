@@ -147,7 +147,7 @@ final class AcceptanceSkillsUITests: AcceptanceTestCase {
       for skill in names { try write(skill: skill, of: owner, in: host.fixture(name)) }
     }
     let project = try addProject(name, name: name)
-    let fields = ["console_id": consoleID, "project_id": project, "agent": agent.id, "title": "Picking skills"]
+    let fields = ["workspace_id": workspaceID, "project_id": project, "agent": agent.id, "title": "Picking skills"]
     let opened = try peer.ask("open_session", fields)["session"] as? DaemonPeer.Record
     let session = try XCTUnwrap(opened?["id"] as? String)
     let status = { self.peer.record("sessions", session)?["status"] as? String ?? "" }

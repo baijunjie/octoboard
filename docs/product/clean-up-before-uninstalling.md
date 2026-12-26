@@ -79,7 +79,7 @@ Where something could not be read it stays available, even with nothing listed, 
 
 **What has nothing to undo is not an item**: the conversation an account switch copied, the conversation history
 sharing moved into the default account's directory, Grok Build's settings and plugin paths written back from a session,
-agent records moved to the Trash, the entries the agents record in their own trust lists for consoles' directories, and
+agent records moved to the Trash, the entries the agents record in their own trust lists for workspaces' directories, and
 the empty directories turning sharing on created. Each is the user's or the agent's own once written, and removing it
 would lose data or undo nothing (see "What stays among the agents' files" in
 `docs/product/what-remains-after-uninstalling.md`).
@@ -115,8 +115,8 @@ to bottom it holds:
   could not be read and something is listed, the conversation history that sharing moved into the default account's
   directory, which removing would lose the user's conversations;
 - **the field the action's word is typed into**, then **Cancel** and the confirm button, **Remove all**. It is enabled
-  only once the word for "remove" in the current language has been typed, as deleting a console asks for the word for
-  "delete" (see "Deleting a console" in `docs/product/consoles.md`), and only while something is listed.
+  only once the word for "remove" in the current language has been typed, as deleting a workspace asks for the word for
+  "delete" (see "Deleting a workspace" in `docs/product/workspaces.md`), and only while something is listed.
 
 ### The items
 

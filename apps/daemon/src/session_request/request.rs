@@ -82,7 +82,7 @@ pub(super) struct Request {
     /// receiving agent.
     pub(super) agent: AgentId,
     /// Where the session is, or would be.
-    pub(super) console: String,
+    pub(super) workspace: String,
     pub(super) project: Option<String>,
     pub(super) ask: Ask,
     /// Whether the approval is Octoboard's own, under the user's setting, rather than the user's
@@ -94,7 +94,7 @@ impl Request {
     pub(super) fn new(
         caller: &Session,
         agent: AgentId,
-        console: String,
+        workspace: String,
         project: Option<String>,
         ask: Ask,
         automatic: bool,
@@ -104,18 +104,18 @@ impl Request {
             session: caller.id.clone(),
             requested_at: now_millis(),
             agent,
-            console,
+            workspace,
             project,
             ask,
             automatic,
         }
     }
 
-    /// Whether the session asked for is a console session, which is opened without a project.
+    /// Whether the session asked for is a hub session, which is opened without a project.
     fn kind(&self) -> SessionKind {
         match self.project {
             Some(_) => SessionKind::Project,
-            None => SessionKind::Console,
+            None => SessionKind::Hub,
         }
     }
 
@@ -299,7 +299,7 @@ impl Request {
             session: self.session.clone(),
             action,
             kind: self.kind(),
-            console: self.console.clone(),
+            workspace: self.workspace.clone(),
             project: self.project.clone(),
             agent: self.agent,
             target,

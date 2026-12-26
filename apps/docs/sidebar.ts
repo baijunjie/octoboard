@@ -288,7 +288,7 @@ export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
       {
         label: automation.en,
         translations: automation,
-        items: ["features/console-extensions", "features/scheduled-tasks", "features/keep-awake"],
+        items: ["features/workspace-extensions", "features/scheduled-tasks", "features/keep-awake"],
       },
     ],
   },

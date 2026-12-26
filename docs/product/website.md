@@ -96,19 +96,19 @@ Section 01 introduces a restaurant promotion that spans several projects. Visito
 its assigned task and example report.
 
 The workflow illustration places Octoboard's mascot and coordinating agent at the center of eight distinct
-project-agent nodes: Promotion console, Store management console, Customer ordering website, Restaurant order API,
+project-agent nodes: Promotion workspace, Store management workspace, Customer ordering website, Restaurant order API,
 Mobile ordering app, Staff ordering tablet, Checkout register and Kitchen display. Every node identifies its agent
-provider, concrete example project and directory. Codex handles Promotion console, Restaurant order API and Checkout
-register; Claude Code handles Store management console, Mobile ordering app and Kitchen display; Grok Build handles
+provider, concrete example project and directory. Codex handles Promotion workspace, Restaurant order API and Checkout
+register; Claude Code handles Store management workspace, Mobile ordering app and Kitchen display; Grok Build handles
 Customer ordering website and Staff ordering tablet. The nodes surround the coordinator on wide screens and form
 two columns below it on small screens. Curved connections carry outgoing task signals and incoming report signals.
 
 Selecting a node by pointer or keyboard highlights it and shows its directory, native project context, instructions,
-Skills and hooks, assigned task, and report below the diagram. Promotion console at `apps/admin-web` is selected
+Skills and hooks, assigned task, and report below the diagram. Promotion workspace at `apps/admin-web` is selected
 initially.
 Each project has its own development task and report in the example of adding a meal deal promotion to restaurant
 ordering, checkout and operations software. Agents implement promotion controls for prices, dates and eligible
-locations in Promotion console; listings, stock management and order redemption in Store management console;
+locations in Promotion workspace; listings, stock management and order redemption in Store management workspace;
 browsing, ordering and order details in Customer ordering website; and promotion validation, pricing, stock
 deductions and duplicate-order protection in Restaurant order API. Mobile ordering app gains browsing, ordering and
 redemption-code features; Staff ordering tablet gains table orders, meal-deal add-ons and order synchronization;
@@ -136,7 +136,7 @@ Section 03 follows the work from delegation to review. Its 22 feature cards appe
   Process monitoring shows memory use, listening ports and local web links. When a session ends, Octoboard tries
   to stop processes the user has not chosen to keep.
 - Context and continuity (four cards). When shared memory is enabled, later sessions in a project can read notes
-  across agents and accounts. Console sessions have their own memory. The other cards cover context usage where
+  across agents and accounts. Hub sessions have their own memory. The other cards cover context usage where
   available, continuing in a fresh session while earlier records remain accessible, handing work to another
   provider with a record of progress and remaining work, and resuming a stopped session in its agent's desktop
   app where available.

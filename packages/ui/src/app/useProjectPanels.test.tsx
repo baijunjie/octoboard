@@ -12,7 +12,7 @@ vi.mock("../terminal/shell/shellTerminals", () => ({ startShellTerminal: shells.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const STACKS: PanelStacks = { project: { open: ["files"], shares: {} }, report: defaultStack("report"), console: defaultStack("console") };
+const STACKS: PanelStacks = { project: { open: ["files"], shares: {} }, report: defaultStack("report"), workspace: defaultStack("workspace") };
 
 const PROJECT = projectOf("p", "c", "App");
 

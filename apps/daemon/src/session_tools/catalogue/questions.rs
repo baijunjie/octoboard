@@ -89,7 +89,7 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
                   WebP, BMP, ICO, AVIF or SVG, identified from their contents. A `file` that is \
                   an absolute path, or one starting with `~/`, names a file anywhere on this \
                   machine; a relative one starts at this session's working directory (the \
-                  project directory, or the console's own), not your shell's, so name a file in a \
+                  project directory, or the workspace's own), not your shell's, so name a file in a \
                   worktree by absolute path. A file reached through a network or device path is \
                   refused, and one under a shared temporary directory such as `/tmp` is accepted \
                   only when it, and every folder below that directory leading to it, is yours and \

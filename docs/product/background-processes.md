@@ -5,7 +5,7 @@ They belong to that launch even when the agent is at its prompt, the command tha
 they have detached into another terminal session. This does not depend on the agent reporting background tasks or
 remembering to clean them up. The status an agent reports is separate (see "Working in background" in
 `docs/product/session-statuses.md`). The user sees, stops and keeps these processes in the right pane's Processes panel
-(see `docs/product/processes-panel.md`); the rail's Processes button counts them across every project and console
+(see `docs/product/processes-panel.md`); the rail's Processes button counts them across every project and hub
 session (see `docs/product/processes-on-the-rail.md`).
 
 ## Which processes belong to a launch
@@ -106,7 +106,7 @@ and a model change (whose relaunch is watched coming up), the relaunched process
 keeps what it carried running as if the user had kept it: listed among the project processes of the session's project
 (see "Keeping" below), what the relaunch had started in the moment it ran included, even where the session is then
 brought back up on the account it had (see "When the switch fails" in `docs/product/automatic-account-switch.md`). A
-console session's, which keeps nothing, is stopped, and so is a session's that was archived meanwhile. A failed restart
+hub session's, which keeps nothing, is stopped, and so is a session's that was archived meanwhile. A failed restart
 whose agent had already exited on its own before the restart ended anything keeps nothing either: what it left is
 stopped, as for any agent that exits on its own.
 
@@ -191,7 +191,7 @@ running elevated may not be readable, and where it is not, no directory is shown
 
 **An automatic stop does not tell the user what it left running**, a known limit accepted for this release. This holds
 for every stop the user did not ask for with **Stop** in the Processes panel: when an agent's process ends, when a
-session is archived, when a project is removed or a console deleted, when a working directory is removed, and the
+session is archived, when a project is removed or a workspace deleted, when a working directory is removed, and the
 cleanup after a daemon restart. A process such a stop leaves running — one still alive after it was killed, or one the
 system refused to end — is recorded only as a warning in the daemon's log, and is tried again only as described above:
 after **5 minutes**, or when another launch ends. Only Stop in the Processes panel reports the processes it left running
@@ -240,7 +240,7 @@ background command running the same git command included, stays subject to the r
 no longer stopped automatically, and remains kept across daemon restarts. It stays listed in its project's list among
 the **project processes**, the trees of the project no session owns, marked kept: under the project of the session it
 was kept from, or, for a tree left behind, the project it was left in. The user can still stop it there, and removing
-the project stops it (see "Removing a project" below). A console session belongs to no project and keeps nothing: Keep
+the project stops it (see "Removing a project" below). A hub session belongs to no project and keeps nothing: Keep
 is not offered for its trees, and a request to keep one keeps nothing. Processes kept before a record of their project
 was kept, or kept because the saved records could not be read after a restart, belong to no project and are listed
 nowhere. There is no action to undo Keep. Octoboard follows descendants of kept processes, and processes found in a kept
@@ -431,9 +431,9 @@ directory is gone; the Processes panel shows them alike.
 ## Removing a project
 
 Removing a project stops its project processes, kept and left behind alike, whether or not its folder goes to the
-Trash, before the folder is moved; deleting a console does the same for each of its projects. Both confirmations list
-them, read from each project's process list (see `docs/product/removing-projects.md` and "Deleting a console" in
-`docs/product/consoles.md`).
+Trash, before the folder is moved; deleting a workspace does the same for each of its projects. Both confirmations list
+them, read from each project's process list (see `docs/product/removing-projects.md` and "Deleting a workspace" in
+`docs/product/workspaces.md`).
 
 ## Processes in an archive confirmation
 
@@ -451,8 +451,8 @@ shows the tree's working directory and its facts, as on a Processes panel card (
 `docs/product/processes-panel.md`).
 
 Each checkbox starts **checked, meaning Stop**. Unchecking it means Keep running. A newly listed tree starts checked;
-existing choices follow the tree across inspections. **A console session's trees**, which cannot be kept, are listed
-apart, after a line saying that a console session's processes are always stopped, each as a plain row with the
+existing choices follow the tree across inspections. **A hub session's trees**, which cannot be kept, are listed
+apart, after a line saying that a hub session's processes are always stopped, each as a plain row with the
 crossed-out glyph and its own Details disclosure, and no checkbox. **A tree listed as not keepable** (see "Processes
 that cannot be kept" above) is a checkbox that stays checked and is unavailable: it is always stopped, counted among
 the processes stopped, and never kept. Only its box looks faded — its command and glyph keep their usual look — and only
@@ -460,7 +460,7 @@ the box carries why the tree cannot be kept, as its tooltip and its description 
 under its command; a press on it does nothing (see "How such a control behaves" in
 `docs/product/controls-unavailable-for-a-reason.md`). Beside trees that can be kept, these checkboxes close the list,
 under the same leading line; with no tree that can be kept they stand alone, without that line. Either way they come
-before a console session's trees. Under the trees, lines say how many processes are stopped and, while any is
+before a hub session's trees. Under the trees, lines say how many processes are stopped and, while any is
 unchecked, that the ones kept stay running. Younger trees are not offered, but are still
 stopped when the launch ends unless already kept. Keeping a process does not keep its working directory or prevent the
 archive's branch and worktree cleanup.

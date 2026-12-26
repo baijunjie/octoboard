@@ -1,11 +1,11 @@
 // Generates daemon broadcasts the way a busy board does: renames the extra-project sessions of one
-// console in turn (each a `session_upserted`) every <intervalMs> for <seconds>, then restores the titles.
+// workspace in turn (each a `session_upserted`) every <intervalMs> for <seconds>, then restores the titles.
 // SIGTERM or SIGINT ends the renaming early; the titles are restored all the same.
 //
-//   node event-pump.mjs <port> <key> <consoleName> <intervalMs> <seconds>
-const [port, key, consoleName, intervalArg, secondsArg] = process.argv.slice(2);
-if (!port || !key || !consoleName || !intervalArg || !secondsArg) {
-  console.error("usage: node event-pump.mjs <port> <key> <consoleName> <intervalMs> <seconds>");
+//   node event-pump.mjs <port> <key> <workspaceName> <intervalMs> <seconds>
+const [port, key, workspaceName, intervalArg, secondsArg] = process.argv.slice(2);
+if (!port || !key || !workspaceName || !intervalArg || !secondsArg) {
+  console.error("usage: node event-pump.mjs <port> <key> <workspaceName> <intervalMs> <seconds>");
   process.exit(2);
 }
 const replies = new Map();
@@ -18,11 +18,11 @@ ws.onmessage = (ev) => {
 };
 await new Promise((resolve) => (ws.onopen = resolve));
 while (!snapshot) await new Promise((resolve) => setTimeout(resolve, 50));
-const target = snapshot.consoles.find((c) => c.name === consoleName);
+const target = snapshot.workspaces.find((c) => c.name === workspaceName);
 // The main projects' sessions ("p1-s1") are the ones the scenarios drive; only the others are renamed.
-const sessions = snapshot.sessions.filter((s) => s.console_id === target?.id && !/^p\d-s\d$/.test(s.title));
+const sessions = snapshot.sessions.filter((s) => s.workspace_id === target?.id && !/^p\d-s\d$/.test(s.title));
 if (sessions.length === 0) {
-  console.error(`console "${consoleName}" has no extra-project session to rename`);
+  console.error(`workspace "${workspaceName}" has no extra-project session to rename`);
   process.exit(1);
 }
 const titles = new Map(sessions.map((s) => [s.id, s.title]));

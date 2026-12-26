@@ -21,7 +21,7 @@ use crate::mcp::lookup::session_or_caller;
 /// The branches `session` (any session; the caller's own when it is left out) is responsible for,
 /// each with the project it is in, its worktree, the target branch and fork point recorded for it,
 /// since when the session has been responsible, and what archiving the session would do with it
-/// (`archive`, `null` when that could not be judged). A console session is in no project and is
+/// (`archive`, `null` when that could not be judged). A hub session is in no project and is
 /// responsible for none, so its list is empty. Reading only; git runs on the blocking pool, and
 /// only when the session is responsible for a branch.
 pub(in crate::mcp) async fn list_session_branches(
@@ -95,7 +95,7 @@ mod tests {
 
     /// Each kind of caller reads a session's branches with their worktrees: its own by default,
     /// another session's by id; a checked-out worktree says whether it holds uncommitted changes,
-    /// and a console session has none.
+    /// and a hub session has none.
     #[tokio::test]
     async fn the_branches_of_a_session_are_read_with_their_worktrees() {
         let fixture = RepoState::new("session-branches");
@@ -133,7 +133,7 @@ mod tests {
         assert!(entry(&own, "bare")["uncommitted_changes"].is_null());
         assert_eq!(entry(&own, "bare")["project"], "repo");
 
-        // Another session's, read by a console session, by its owner, and by a bound project
+        // Another session's, read by a hub session, by its owner, and by a bound project
         // session that owns nobody.
         for caller in ["a", "coordinator", "coordinator-kid"] {
             let theirs = read(&fixture, caller, json!({ "session": "coordinator-kid" })).await;
@@ -149,7 +149,7 @@ mod tests {
         let kid = read(&fixture, "coordinator-kid", json!({})).await;
         assert_eq!(kid["branches"][0]["branch"], "kids");
 
-        // A console session is responsible for no branch, and neither is a project session with
+        // A hub session is responsible for no branch, and neither is a project session with
         // none.
         assert_eq!(read(&fixture, "a", json!({})).await["branches"], json!([]));
         for session in ["b", "kid"] {

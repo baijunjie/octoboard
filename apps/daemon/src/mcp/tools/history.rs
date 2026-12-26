@@ -94,7 +94,7 @@ fn page(
 mod tests {
     use super::*;
     use crate::mcp::dispatch::call;
-    use crate::mcp::test_support::{account, arguments, shared_console_state};
+    use crate::mcp::test_support::{account, arguments, shared_workspace_state};
     use crate::protocol::{AgentId, HistorySpeaker};
 
     fn messages(count: usize) -> Vec<HistoryMessage> {
@@ -152,7 +152,7 @@ mod tests {
     /// be found says so rather than answering empty.
     #[tokio::test]
     async fn a_history_that_is_empty_differs_from_one_that_cannot_be_read() {
-        let (state, _dir) = shared_console_state("read-session-history");
+        let (state, _dir) = shared_workspace_state("read-session-history");
         let empty = read(&state, "a", json!({ "session": "of-b" }))
             .await
             .unwrap();
@@ -177,7 +177,7 @@ mod tests {
     /// With `session` left out, a session reads its own history, as it reads its own record.
     #[tokio::test]
     async fn a_session_reads_its_own_history_by_leaving_the_session_out() {
-        let (state, _dir) = shared_console_state("read-session-history-own");
+        let (state, _dir) = shared_workspace_state("read-session-history-own");
         for caller in ["a", "of-b"] {
             let own = read(&state, caller, json!({})).await.unwrap();
             assert_eq!(own["session"], caller);
@@ -192,7 +192,7 @@ mod tests {
     /// A history is read from the agent's own record and paged from the most recent entry back.
     #[tokio::test]
     async fn the_history_of_a_session_is_read_from_its_record_in_pages() {
-        let (state, dir) = shared_console_state("read-session-history-record");
+        let (state, dir) = shared_workspace_state("read-session-history-record");
         let thread = "019a0000-0000-7000-8000-000000000001";
         let records = dir.join("codex").join("sessions/2026/10/25");
         std::fs::create_dir_all(&records).unwrap();
@@ -252,7 +252,7 @@ mod tests {
     /// number, are refused.
     #[tokio::test]
     async fn an_unknown_session_and_a_bad_page_are_refused() {
-        let (state, _dir) = shared_console_state("read-session-history-refused");
+        let (state, _dir) = shared_workspace_state("read-session-history-refused");
         for (input, reason) in [
             (json!({ "session": "absent" }), "there is no session"),
             (

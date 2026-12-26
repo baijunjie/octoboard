@@ -118,7 +118,7 @@ final class AcceptanceScheduledRunsUITests: AcceptanceTestCase {
     let opened = try peer.ask(
       "open_session",
       [
-        "console_id": consoleID, "project_id": project, "agent": "codex", "title": "Has notices",
+        "workspace_id": workspaceID, "project_id": project, "agent": "codex", "title": "Has notices",
         "compatibility": ["claude_compatibility": true],
       ])
     let session = try XCTUnwrap((opened["session"] as? DaemonPeer.Record)?["id"] as? String)
@@ -168,10 +168,10 @@ final class AcceptanceScheduledRunsUITests: AcceptanceTestCase {
     }
   }
 
-  /// Adds a Codex task to the test's console, turned off, and returns its ID. It goes with the console.
+  /// Adds a Codex task to the test's workspace, turned off, and returns its ID. It goes with the workspace.
   private func makeTask(_ name: String, _ fields: DaemonPeer.Record) throws -> String {
     let task: DaemonPeer.Record = [
-      "console_id": consoleID, "prompt": "Reply with the word ready.", "enabled": false,
+      "workspace_id": workspaceID, "prompt": "Reply with the word ready.", "enabled": false,
       "launch": ["title": name, "agent": "codex", "compatibility": [String: Bool]()] as DaemonPeer.Record,
     ]
     let saved = try peer.ask("create_scheduled_task", task.merging(fields) { $1 })["task"] as? DaemonPeer.Record
@@ -194,7 +194,7 @@ final class AcceptanceScheduledRunsUITests: AcceptanceTestCase {
   }
 
   private func sessions() -> [DaemonPeer.Record] {
-    peer.all("sessions").filter { $0["console_id"] as? String == consoleID }
+    peer.all("sessions").filter { $0["workspace_id"] as? String == workspaceID }
   }
 
   private func standingNotices(_ session: String) -> [DaemonPeer.Record] {

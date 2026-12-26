@@ -6,23 +6,23 @@ import OctoboardProtocol
 /// `transferQueued` (`composer/composerActions.ts`) decide it.
 public enum QueueTransfer {
   /// Whether a message of `from` may go to `to` by level alone: a project session's to a session of the same project,
-  /// a console session's to a console session of the same console. A level this build does not know goes nowhere. The
+  /// a hub session's to a hub session of the same workspace. A level this build does not know goes nowhere. The
   /// daemon (`in_transfer_scope`) and the desktop window (`transferableBetween`) keep the same rule, and
   /// `apps/daemon/testdata/transfer_scope_cases.json` pins all three.
   public static func transferable(from: ControlOutput.Session, to: ControlOutput.Session) -> Bool {
     transferable(
-      from: (from.kind, from.consoleId, from.projectId), to: (to.kind, to.consoleId, to.projectId))
+      from: (from.kind, from.workspaceId, from.projectId), to: (to.kind, to.workspaceId, to.projectId))
   }
 
-  /// `transferable(from:to:)` on a session's level, console and project alone.
+  /// `transferable(from:to:)` on a session's level, workspace and project alone.
   static func transferable(
-    from: (kind: ControlOutput.SessionKind, console: String, project: String?),
-    to: (kind: ControlOutput.SessionKind, console: String, project: String?)
+    from: (kind: ControlOutput.SessionKind, workspace: String, project: String?),
+    to: (kind: ControlOutput.SessionKind, workspace: String, project: String?)
   ) -> Bool {
     switch from.kind {
-    case .console: to.kind == .console && from.console == to.console
+    case .hub: to.kind == .hub && from.workspace == to.workspace
     case .project:
-      to.kind == .project && from.console == to.console && from.project != nil && from.project == to.project
+      to.kind == .project && from.workspace == to.workspace && from.project != nil && from.project == to.project
     case .unrecognized: false
     }
   }

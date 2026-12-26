@@ -117,7 +117,7 @@
       """
 
     static let readmeOrigin = readmeNow.replacingOccurrences(
-      of: "- Sessions grouped by project\n", with: "- Sessions grouped by project and console\n")
+      of: "- Sessions grouped by project\n", with: "- Sessions grouped by project and workspace\n")
     static let readmeWorktree = readmeNow.replacingOccurrences(of: "- [ ] Write a report", with: "- [x] Write a report")
 
     /// The versions of `SidebarView.swift`: the base of the branch, the three commits, the index and the disk.
@@ -168,11 +168,11 @@
         with: "    project.sessions.filter { showsArchived || !$0.archived }.count\n")
       let v4 = v3.replacingOccurrences(of: "import SwiftUI\n", with: "import OctoboardClient\nimport SwiftUI\n")
       let v5 = v4.replacingOccurrences(
-        of: ".navigationTitle(\"Sessions\")", with: ".navigationTitle(\"Sessions and consoles\")"
+        of: ".navigationTitle(\"Sessions\")", with: ".navigationTitle(\"Sessions and workspaces\")"
       )
       .replacingOccurrences(
         of: "/// The sidebar: projects and their sessions.\n",
-        with: "/// The sidebar: projects, their sessions and the consoles.\n")
+        with: "/// The sidebar: projects, their sessions and the workspaces.\n")
       return [v0, v1, v2, v3, v4, v5]
     }()
 
@@ -242,7 +242,7 @@
       <<<<<<< HEAD
       The sidebar groups sessions by project.
       =======
-      The sidebar groups sessions by console.
+      The sidebar groups sessions by workspace.
       >>>>>>> feat/files
 
       Both are fine for now.

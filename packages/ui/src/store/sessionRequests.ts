@@ -1,4 +1,4 @@
-import type { Agent, ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionRule, PluginServerAsked, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
+import type { Agent, ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionRule, ExtensionSessionKinds, PluginServerAsked, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
 import { isSessionKind } from "../sessions/sessionKind";
 import { knownValues } from "../values/knownValue";
 import { isKnownScheduleKind } from "../values/scheduleKind";
@@ -11,7 +11,7 @@ const isServerType = knownValues<ConnectorServer["type"]>({ local: true, remote:
 const isTransport = knownValues<ConnectorTransport>({ streamable_http: true, sse: true });
 const isValueKind = knownValues<ConnectorValue["kind"]>({ plain: true, env: true, secret: true });
 /** The session kinds a rule may match that this client words. */
-const isRuleSessionKinds = knownValues<ExtensionRule["session_kinds"] & string>({ console: true, project: true, both: true });
+const isRuleSessionKinds = knownValues<ExtensionSessionKinds>({ hub: true, project: true, both: true });
 
 /** What approving a `session_request` does, every value this client knows. A request with a value it does not know is
  * not offered, and the daemon's timeout ends the call. */
@@ -28,12 +28,12 @@ interface SessionRequestBase {
   requestId: string;
   /** The requesting session. */
   session: string;
-  /** Whether the session asked for would be a console session or a project session. */
+  /** Whether the session asked for would be a hub session or a project session. */
   kind: SessionKind;
-  /** The console the new session would be in, or the console of the session to bring back. */
-  console: string;
+  /** The workspace the new session would be in, or the workspace of the session to bring back. */
+  workspace: string;
   /** The project the new session would be in, or the project of the session to bring back; null
-   * for a console session. */
+   * for a hub session. */
   project: string | null;
   /** The agent the new session would run, or the agent of the session to bring back. Without meaning for a
    * scheduled task request, whose own launch settings name the agent. */
@@ -250,7 +250,7 @@ function askedKnown(asked: PluginServerAsked): boolean {
   return [asked.variables, asked.env, asked.headers].every((values) => Object.values(values ?? {}).every((value) => isValueKind(value.kind)));
 }
 
-/** The requests that act on a scheduled task, whose `kind`, `console` and `project` are the task's target after the change. */
+/** The requests that act on a scheduled task, whose `kind`, `workspace` and `project` are the task's target after the change. */
 export type ScheduledTaskRequest = Extract<SessionRequest, { action: (typeof TASK_ACTIONS)[number] }>;
 
 /** Whether the request is to create, change, turn on or off, delete or run a scheduled task. */
@@ -275,7 +275,7 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
     requestId: event.request_id,
     session: event.session,
     kind,
-    console: event.console,
+    workspace: event.workspace,
     project: event.project,
     agent: event.agent,
     branches: event.branches,

@@ -145,11 +145,11 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         reset_credits: false,
         native_app_scheme: None,
         per_session_trust: true,
-        // A console session's launch writes the console's directory into the session's own copy
+        // A hub session's launch writes the workspace's directory into the session's own copy
         // of the trust store (`crate::adapter::grok`), which Grok Build 1.0.92 takes without
         // asking and which goes with the session's home. Measured in
         // `docs/agent-cli-reference.md`, "Folder-trust confirmations".
-        console_trust: super::ConsoleTrust::PerLaunch,
+        workspace_trust: super::HubDirectoryTrust::PerLaunch,
         config_sharing: true,
         owned_accounts: true,
         login_flow: true,

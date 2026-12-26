@@ -54,7 +54,7 @@ and prints a table. Stops everything it started when it ends. A window opens and
   --key <key>           The key that daemon printed on its startup line, which it requires of every
                         connection. Only with --port.
   --skip-build          Reuse the bundle and the host binary a previous run left in the scratch directory.
-  --extra-projects <n>  Projects per console besides the driven one, with sessions that stop drawing a few
+  --extra-projects <n>  Projects per workspace besides the driven one, with sessions that stop drawing a few
                         seconds after they start, to give the sidebar a realistic size (default: 5).
   --extra-sessions <n>  Sessions in each of them (default: 3).
   --engine <name>       wkwebview (default), webkit or chromium: the Playwright engines run the same
@@ -435,7 +435,7 @@ async function main() {
     if (options.probe) query.set("probe", "1");
     let pump;
     if (scenario === "idle") {
-      pump = start(process.execPath, [path.join(HERE, "event-pump.mjs"), String(port), key, "Console 2", "33", "30"], { stdio: ["ignore", "ignore", "inherit"] });
+      pump = start(process.execPath, [path.join(HERE, "event-pump.mjs"), String(port), key, "Workspace 2", "33", "30"], { stdio: ["ignore", "ignore", "inherit"] });
     }
     const results = await runScenario({ options, hostBinary, scenario, url: `http://127.0.0.1:${uiPort}/?${query}`, script: scenario === "restyle" ? "domcost.js" : "driver.js" });
     if (pump) {

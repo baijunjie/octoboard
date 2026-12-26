@@ -7,7 +7,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { TEST_AGENTS } from "../test/testProviders";
 import type { NewSessionRequest } from "../dialogs/dialogRequest";
-import { consoleOf } from "../fixtures/builders";
+import { workspaceOf } from "../fixtures/builders";
 import type { State } from "../store";
 import { TestHost } from "../test/TestHost";
 import { testDaemon } from "../test/testDaemon";
@@ -16,7 +16,7 @@ import { NewSessionButton } from "./NewSessionButton";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const request: NewSessionRequest = { kind: "new-console-session", console: consoleOf("c-1", "Main") };
+const request: NewSessionRequest = { kind: "new-hub-session", workspace: workspaceOf("c-1", "Main") };
 
 /** The platform's shortcut modifier, as a keyboard event's init. */
 const MODIFIER = IS_MAC ? { metaKey: true } : { ctrlKey: true };

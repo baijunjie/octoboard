@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/id/windows-uninstaller.mdx";
 ## Aturannya
 
 - <strong>Apa yang diberikan {productName} kepada agen sampai kepadanya di setiap peluncuran, dan hanya di situ.</strong> Hook statusnya, server MCP miliknya sendiri, dan peran yang dijelaskannya kepada sesi diteruskan saat agen dimulai, atau disimpan di folder milik {productName} sendiri. Tidak ada file milik Anda atau milik agen yang diedit untuk itu, sehingga agen yang Anda jalankan sendiri dimulai tanpa semua itu.
-- <strong>{productName} tidak menambahkan hook miliknya sendiri ke pengaturan Anda, dan tidak memutuskan apa pun untuk Anda tentang folder sebuah proyek.</strong> Apakah folder sebuah proyek dipercaya, Anda yang menentukan dan agen yang mencatatnya. Satu-satunya folder yang dijawab oleh {productName} sendiri adalah folder milik konsol, yang merupakan milik {productName} (lihat di bawah).
+- <strong>{productName} tidak menambahkan hook miliknya sendiri ke pengaturan Anda, dan tidak memutuskan apa pun untuk Anda tentang folder sebuah proyek.</strong> Apakah folder sebuah proyek dipercaya, Anda yang menentukan dan agen yang mencatatnya. Satu-satunya folder yang dijawab oleh {productName} sendiri adalah folder milik ruang kerja, yang merupakan milik {productName} (lihat di bawah).
 - <strong>Apa yang ditulis agen untuk dirinya sendiri adalah milik agen.</strong> Catatan percakapannya, cache dan log, kredensial login, dan kepercayaan yang dicatatnya ketika pertanyaannya sendiri dijawab ditulis sama seperti ketika Anda memakai agen tanpa {productName}. Begitu pula penyiapan awal yang dilakukan program milik agen saat pertama kali berjalan di sebuah folder konfigurasi; pembacaan yang dilakukan {productName} di latar belakang dapat memicunya sebelum peluncuran pertama Anda sendiri (lihat di bawah).
 - <strong>Pekerjaan di dalam proyek Anda bukan bahasan halaman ini.</strong> Mengedit file proyek, operasi Git, branch, dan worktree adalah pekerjaan pengembangan yang menjadi tujuan Anda menambahkan proyek.
 
@@ -51,14 +51,16 @@ Percakapan, pengaturan, dan catatan kepercayaan yang disimpan di akun agen biasa
 - <strong>Pengaturan dan plugin yang Anda ubah di dalam sesi Grok Build.</strong> Jika <code dir="ltr">config.toml</code> Anda adalah tautan ke sebuah file, tema, sakelar plugin, atau model default yang Anda ubah di dalam sesi ditulis ke file itu saat sesi berakhir, sebagaimana Grok sendiri akan menyimpannya. Plugin yang Anda pasang di dalam sesi dicatat di registri plugin milik folder Grok Anda sendiri, jika ada.
 - <strong>Kepercayaan Grok Build pada folder sebuah proyek.</strong> Setelah Anda setuju memercayai folder sebuah proyek (<strong>Percayai dan lanjutkan</strong>, atau jawaban Anda sendiri di terminal), satu entri yang ditulis Grok dibawa, tanpa diubah, ke daftar kepercayaan di folder Grok Anda.
 
-#### Catatan kepercayaan folder konsol
+<span id="catatan-kepercayaan-folder-konsol"></span>
 
-Sesi konsol menggunakan folder kerja {productName}. Aplikasi otomatis menjawab permintaan kepercayaan folder itu. Anda tetap memutuskan apakah mempercayai folder proyek yang Anda tambahkan.
+#### Catatan kepercayaan folder ruang kerja
 
-| Agen | Apa yang tersisa setelah sesi konsol berakhir? |
+Sesi hub menggunakan folder kerja {productName}. Aplikasi otomatis menjawab permintaan kepercayaan folder itu. Anda tetap memutuskan apakah mempercayai folder proyek yang Anda tambahkan.
+
+| Agen | Apa yang tersisa setelah sesi hub berakhir? |
 | --- | --- |
-| Claude Code | Entri folder konsol tetap ada di daftar kepercayaan. |
-| Codex | Biasanya tidak ada catatan. Jika folder konsol berada di repositori Git, kepercayaan mencakup seluruh repositori. Jika seluruh folder rumah Anda berada di dalam Git, semuanya tercakup. |
+| Claude Code | Entri folder ruang kerja tetap ada di daftar kepercayaan. |
+| Codex | Biasanya tidak ada catatan. Jika folder ruang kerja berada di repositori Git, kepercayaan mencakup seluruh repositori. Jika seluruh folder rumah Anda berada di dalam Git, semuanya tercakup. |
 | Grok Build, Antigravity CLI, Qwen Code | Sesi memakai konfigurasi khusus atau berkas sementara. Tidak ada entri baru dalam daftar kepercayaan pribadi. |
 | GitHub Copilot CLI, Pi | Folder hanya dipercaya dalam sesi itu. |
 | OpenCode | Agen tidak menanyakan apakah folder dipercaya. |
@@ -66,11 +68,11 @@ Sesi konsol menggunakan folder kerja {productName}. Aplikasi otomatis menjawab p
 <details>
 <summary>Di mana saya dapat melihat atau menghapus catatan kepercayaan?</summary>
 
-Catatan yang ada tetap tersimpan setelah konsol atau {productName} dihapus. Cari dan hapus entri terkait dari berkas konfigurasi akun.
+Catatan yang ada tetap tersimpan setelah ruang kerja atau {productName} dihapus. Cari dan hapus entri terkait dari berkas konfigurasi akun.
 
-- Di Claude Code, lihat entri folder konsol di bawah <code dir="ltr">projects</code> dalam <code dir="ltr">.claude.json</code>.
+- Di Claude Code, lihat entri folder ruang kerja di bawah <code dir="ltr">projects</code> dalam <code dir="ltr">.claude.json</code>.
 - Di Codex, cari <code dir="ltr">[projects."&lt;repository root&gt;"]</code> dalam <code dir="ltr">config.toml</code>. Jalur ini adalah akar repositori.
-- Versi lama mungkin meninggalkan entri <code dir="ltr">[folders."&lt;path&gt;"]</code> untuk folder konsol di <code dir="ltr">trusted_folders.toml</code> milik Grok Build.
+- Versi lama mungkin meninggalkan entri <code dir="ltr">[folders."&lt;path&gt;"]</code> untuk folder ruang kerja di <code dir="ltr">trusted_folders.toml</code> milik Grok Build.
 
 </details>
 
@@ -114,7 +116,7 @@ Folder tempat program dipasang tetap ada, begitu pula baris apa pun yang Anda ta
 
 ### Yang tersisa
 
-Folder milik {productName} sendiri dibiarkan, sehingga pemasangan berikutnya menemukan kembali konsol, sesi, dan pengaturan Anda. Untuk menghapusnya juga, hapus folder-folder itu: Anda kehilangan semua konsol, catatan sesi, dan pengaturan.
+Folder milik {productName} sendiri dibiarkan, sehingga pemasangan berikutnya menemukan kembali ruang kerja, sesi, dan pengaturan Anda. Untuk menghapusnya juga, hapus folder-folder itu: Anda kehilangan semua ruang kerja, catatan sesi, dan pengaturan.
 
 - <strong>Folder datanya</strong>, di komputer atau server tempat sesi berjalan: <code dir="ltr">{system.dataDir}</code> (<code dir="ltr">{system.dataDirWindows}</code> di Windows). Di macOS dan Linux, <code dir="ltr">{system.removeDataDir}</code> menghapusnya.
 - <strong>Folder milik aplikasi desktop sendiri:</strong> <code dir="ltr">{system.appDataMac}</code> di macOS; <code dir="ltr">{system.appDataWindows}</code> dan <code dir="ltr">{system.appLocalDataWindows}</code> di Windows.

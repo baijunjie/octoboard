@@ -7,7 +7,7 @@ import Testing
 private typealias F = ProtocolFixtures
 
 private func running(_ id: String, status: String = "working") throws -> ControlOutput.Session {
-  try decoded(F.session(id: id, console: "c1", project: "p1", title: id, status: status, startedAt: 0))
+  try decoded(F.session(id: id, workspace: "c1", project: "p1", title: id, status: status, startedAt: 0))
 }
 
 private func terminal(_ id: String, running: Bool = true, busy: Bool) throws -> ControlOutput.ShellTerminal {

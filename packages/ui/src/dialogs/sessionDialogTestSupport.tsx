@@ -5,7 +5,7 @@ import { vi } from "vitest";
 
 import type { Session } from "../protocol";
 import type { NewSessionBinding } from "./dialogRequest";
-import { type ConsoleExtra, consoleOf, type ProjectExtra, projectOf, sessionOf } from "../fixtures/builders";
+import { type WorkspaceExtra, workspaceOf, type ProjectExtra, projectOf, sessionOf } from "../fixtures/builders";
 import { DaemonProvider, type Daemon, type State } from "../store";
 import { buttons, optionElements, pickerNamed } from "../test/dom";
 import { testDaemon } from "../test/testDaemon";
@@ -16,8 +16,8 @@ export { LOCATE_DELAY_MS } from "./useResumeTarget";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-export const parentConsole = consoleOf("c-1", "Main");
-export const project = projectOf("p-1", parentConsole.id, "Search API");
+export const parentWorkspace = workspaceOf("c-1", "Main");
+export const project = projectOf("p-1", parentWorkspace.id, "Search API");
 
 function fakeDaemon(initial: Partial<State> = {}): Daemon {
   return testDaemon({
@@ -33,7 +33,7 @@ function fakeDaemon(initial: Partial<State> = {}): Daemon {
 export function renderDialog(
   sessions: Session[],
   initial: Partial<State> = {},
-  consoleOverride: ConsoleExtra = {},
+  workspaceOverride: WorkspaceExtra = {},
   binding: NewSessionBinding = { kind: "choose" },
   projectOverride: ProjectExtra | null = {},
 ): { container: HTMLElement; root: ReturnType<typeof createRoot>; daemon: Daemon; onClose: () => void; onOpened: (sessionId: string) => void; onResume: ReturnType<typeof vi.fn<(sessionId: string) => Promise<void>>>; pastMountRefocus: () => Promise<void> } {
@@ -47,8 +47,8 @@ export function renderDialog(
     root.render(
       <DaemonProvider value={daemon}>
         <SessionDialog
-          console={consoleOf(parentConsole.id, parentConsole.name, consoleOverride)}
-          project={projectOverride === null ? undefined : projectOf(project.id, parentConsole.id, project.name, projectOverride)}
+          workspace={workspaceOf(parentWorkspace.id, parentWorkspace.name, workspaceOverride)}
+          project={projectOverride === null ? undefined : projectOf(project.id, parentWorkspace.id, project.name, projectOverride)}
           binding={binding}
           sessions={sessions}
           onClose={onClose}
@@ -61,7 +61,7 @@ export function renderDialog(
   return { container, root, daemon, onClose, onOpened, onResume, pastMountRefocus: trackMountRefocus() };
 }
 
-export const hub1 = sessionOf("s-hub-1", parentConsole.id, undefined, "Hub", "idle", { colour: "teal", started_at: 100 });
+export const hub1 = sessionOf("s-hub-1", parentWorkspace.id, undefined, "Hub", "idle", { colour: "teal", started_at: 100 });
 
 export { buttons, optionElements, pickerNamed };
 

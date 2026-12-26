@@ -1,42 +1,42 @@
 use super::*;
 use crate::agents::launch_settings::normalize_session_launch_setting;
-use crate::coordinator::test_support::{console, project_of};
+use crate::coordinator::test_support::{project_of, workspace};
 use crate::protocol::{
     error_code, AgentId, Event, GitWorkflowSettings, GitWorkflowSettingsChanges, Session,
     SessionKind, SessionStatus,
 };
 use crate::session::term;
-use crate::session_tools::console_instructions::INSTRUCTION_FILE;
+use crate::session_tools::workspace_instructions::INSTRUCTION_FILE;
 use crate::test_support::code_of;
 use crate::test_support::{
-    bare_session, console_with_project_and_accounts, fake_live_session, idle_stand_in,
-    output_containing, project_session,
+    bare_session, fake_live_session, idle_stand_in, output_containing, project_session,
+    workspace_with_project_and_accounts,
 };
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// A project session reads its project's pair for its own agent and never the console's; a
-/// console session reads the console's pair and never a project's. A project that sets nothing
-/// leaves its sessions launching exactly as the agent would unasked, whatever the console sets.
+/// A project session reads its project's pair for its own agent and never the workspace's; a
+/// hub session reads the workspace's pair and never a project's. A project that sets nothing
+/// leaves its sessions launching exactly as the agent would unasked, whatever the workspace sets.
 #[test]
 fn a_session_launches_with_the_pair_of_the_record_that_owns_it() {
     let (state, _dir) = crate::test_support::app_state("coordinator-launch-settings");
-    let mut owner = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
-    owner.launch[AgentId::CLAUDE].model = Some("console-opus".to_string());
-    owner.launch[AgentId::CODEX].effort = Some("console-high".to_string());
-    owner.launch[AgentId::GROK].model = Some("console-grok".to_string());
-    owner.launch[AgentId::GROK].effort = Some("console-low".to_string());
-    state.store.insert_console(&owner).unwrap();
-    let mut configured = project_of("console-1", "configured");
+    let mut owner = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    owner.launch[AgentId::CLAUDE].model = Some("workspace-opus".to_string());
+    owner.launch[AgentId::CODEX].effort = Some("workspace-high".to_string());
+    owner.launch[AgentId::GROK].model = Some("workspace-grok".to_string());
+    owner.launch[AgentId::GROK].effort = Some("workspace-low".to_string());
+    state.store.insert_workspace(&owner).unwrap();
+    let mut configured = project_of("workspace-1", "configured");
     configured.launch[AgentId::CLAUDE].model = Some("project-sonnet".to_string());
     configured.launch[AgentId::CLAUDE].effort = Some("project-low".to_string());
     configured.launch[AgentId::CODEX].model = Some("project-gpt".to_string());
     state.store.insert_project(&configured).unwrap();
     state
         .store
-        .insert_project(&project_of("console-1", "plain"))
+        .insert_project(&project_of("workspace-1", "plain"))
         .unwrap();
 
     let launched = |kind: SessionKind, project_id: Option<&str>, agent: AgentId| {
@@ -50,16 +50,16 @@ fn a_session_launches_with_the_pair_of_the_record_that_owns_it() {
     };
 
     assert_eq!(
-        launched(SessionKind::Console, None, AgentId::CLAUDE),
-        pair(Some("console-opus"), None)
+        launched(SessionKind::Hub, None, AgentId::CLAUDE),
+        pair(Some("workspace-opus"), None)
     );
     assert_eq!(
-        launched(SessionKind::Console, None, AgentId::CODEX),
-        pair(None, Some("console-high"))
+        launched(SessionKind::Hub, None, AgentId::CODEX),
+        pair(None, Some("workspace-high"))
     );
     assert_eq!(
-        launched(SessionKind::Console, None, AgentId::GROK),
-        pair(Some("console-grok"), Some("console-low"))
+        launched(SessionKind::Hub, None, AgentId::GROK),
+        pair(Some("workspace-grok"), Some("workspace-low"))
     );
     assert_eq!(
         launched(SessionKind::Project, Some("configured"), AgentId::CLAUDE),
@@ -84,17 +84,17 @@ fn a_session_launches_with_the_pair_of_the_record_that_owns_it() {
 }
 
 /// The retired Claude alias `best` is read as no model at every level: a project's falls through
-/// to its console's, a console's and a session's own leave the choice open, and another agent's
+/// to its workspace's, a workspace's and a session's own leave the choice open, and another agent's
 /// model of that name is left alone.
 #[test]
 fn a_stored_best_model_is_read_as_unset_for_claude_only() {
     let (state, _dir) = crate::test_support::app_state("coordinator-launch-best");
-    let mut owner = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    let mut owner = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
     owner.launch[AgentId::CLAUDE].model = Some("best".to_string());
     owner.launch[AgentId::CODEX].model = Some("best".to_string());
     owner.project_session_launch[AgentId::CLAUDE].model = Some("sonnet".to_string());
-    state.store.insert_console(&owner).unwrap();
-    let mut project = project_of("console-1", "project-1");
+    state.store.insert_workspace(&owner).unwrap();
+    let mut project = project_of("workspace-1", "project-1");
     project.launch[AgentId::CLAUDE].model = Some("best".to_string());
     state.store.insert_project(&project).unwrap();
 
@@ -107,12 +107,9 @@ fn a_stored_best_model_is_read_as_unset_for_claude_only() {
             launch_settings(&state, &session).unwrap().0
         };
     let some = |model: &str| Some(model.to_string());
+    assert_eq!(model(SessionKind::Hub, None, AgentId::CLAUDE, None), None);
     assert_eq!(
-        model(SessionKind::Console, None, AgentId::CLAUDE, None),
-        None
-    );
-    assert_eq!(
-        model(SessionKind::Console, None, AgentId::CODEX, None),
+        model(SessionKind::Hub, None, AgentId::CODEX, None),
         some("best")
     );
     assert_eq!(
@@ -125,21 +122,11 @@ fn a_stored_best_model_is_read_as_unset_for_claude_only() {
         some("sonnet")
     );
     assert_eq!(
-        model(
-            SessionKind::Console,
-            None,
-            AgentId::CLAUDE,
-            Some(Some("best"))
-        ),
+        model(SessionKind::Hub, None, AgentId::CLAUDE, Some(Some("best"))),
         None
     );
     assert_eq!(
-        model(
-            SessionKind::Console,
-            None,
-            AgentId::CLAUDE,
-            Some(Some("opus"))
-        ),
+        model(SessionKind::Hub, None, AgentId::CLAUDE, Some(Some("opus"))),
         some("opus")
     );
 }
@@ -153,7 +140,7 @@ async fn an_unset_claude_model_is_launched_as_the_default_unless_claude_code_nam
     use crate::adapter::claude::models::fixtures::{claude_home, CLAUDE_CATALOGUE};
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
-    let (state, dir) = console_with_project_and_accounts("coordinator-launch-default-model");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-launch-default-model");
     let env = claude_home(&dir, "[]", Some(CLAUDE_CATALOGUE));
     let launch_model =
         |id: &str, agent: AgentId, own: Option<Option<&str>>, env: &HashMap<String, String>| {
@@ -232,9 +219,9 @@ async fn a_stored_best_model_is_not_refused_when_only_the_effort_changes() {
     let (state, _dir) = crate::test_support::app_state("coordinator-launch-best-effort");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, Path::new("/tmp/unused")))
+        .insert_workspace(&workspace(AgentId::CLAUDE, Path::new("/tmp/unused")))
         .unwrap();
-    let owner = state.store.require_console("console-1").unwrap();
+    let owner = state.store.require_workspace("workspace-1").unwrap();
     let checked = check_launch_settings(
         &state,
         AgentId::CLAUDE,
@@ -255,21 +242,21 @@ async fn a_stored_best_model_is_not_refused_when_only_the_effort_changes() {
 #[test]
 fn session_launch_overrides_take_precedence_over_live_defaults() {
     let (state, _dir) = crate::test_support::app_state("coordinator-session-overrides");
-    let mut owner = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
-    owner.launch[AgentId::CLAUDE].model = Some("console-model".to_string());
-    owner.launch[AgentId::CLAUDE].effort = Some("console-effort".to_string());
-    state.store.insert_console(&owner).unwrap();
-    let mut project = project_of("console-1", "project-1");
+    let mut owner = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    owner.launch[AgentId::CLAUDE].model = Some("workspace-model".to_string());
+    owner.launch[AgentId::CLAUDE].effort = Some("workspace-effort".to_string());
+    state.store.insert_workspace(&owner).unwrap();
+    let mut project = project_of("workspace-1", "project-1");
     project.launch[AgentId::CLAUDE].model = Some("project-model".to_string());
     project.launch[AgentId::CLAUDE].effort = Some("project-effort".to_string());
     state.store.insert_project(&project).unwrap();
     for (kind, project_id) in [
-        (SessionKind::Console, None),
+        (SessionKind::Hub, None),
         (SessionKind::Project, Some("project-1")),
     ] {
         let mut session = bare_session("s", kind);
         session.project_id = project_id.map(str::to_string);
-        let defaults = if kind == SessionKind::Console {
+        let defaults = if kind == SessionKind::Hub {
             (
                 owner.launch[AgentId::CLAUDE].model.clone(),
                 owner.launch[AgentId::CLAUDE].effort.clone(),
@@ -313,16 +300,16 @@ fn session_launch_overrides_take_precedence_over_live_defaults() {
 }
 
 /// A project session launches with its project's git workflow settings as they are at that
-/// launch, the project's own value winning; a console session, which is given no rule, with
+/// launch, the project's own value winning; a hub session, which is given no rule, with
 /// none.
 #[test]
 fn a_project_session_launches_with_its_projects_git_workflow_settings() {
     let (state, _dir) = crate::test_support::app_state("coordinator-git-workflow-settings");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, Path::new("/tmp/unused")))
+        .insert_workspace(&workspace(AgentId::CLAUDE, Path::new("/tmp/unused")))
         .unwrap();
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     state.store.insert_project(&project).unwrap();
     let mut session = bare_session("s", SessionKind::Project);
     session.project_id = Some("project-1".to_string());
@@ -347,35 +334,35 @@ fn a_project_session_launches_with_its_projects_git_workflow_settings() {
             ..GitWorkflowSettings::default()
         })
     );
-    let mut console_session = bare_session("c", SessionKind::Console);
-    console_session.project_id = Some("project-1".to_string());
+    let mut hub_session = bare_session("c", SessionKind::Hub);
+    hub_session.project_id = Some("project-1".to_string());
     assert_eq!(
-        launch_git_workflow_settings(&state, &console_session).unwrap(),
+        launch_git_workflow_settings(&state, &hub_session).unwrap(),
         None
     );
 }
 
-/// A project session takes each value from its project, else from its console's project
+/// A project session takes each value from its project, else from its workspace's project
 /// session pair, else leaves it to the agent, independently per value and per agent; a
-/// console that names no pair leaves it to the agent, and a console session never reads it.
+/// workspace that names no pair leaves it to the agent, and a hub session never reads it.
 #[test]
-fn a_project_session_falls_back_to_the_consoles_project_session_pair_per_value() {
+fn a_project_session_falls_back_to_the_workspaces_project_session_pair_per_value() {
     let (state, _dir) = crate::test_support::app_state("coordinator-project-session-pair");
-    let mut owner = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
-    owner.launch[AgentId::CLAUDE].model = Some("console-session-model".to_string());
-    state.store.insert_console(&owner).unwrap();
-    let mut project = project_of("console-1", "project-1");
+    let mut owner = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    owner.launch[AgentId::CLAUDE].model = Some("hub-session-model".to_string());
+    state.store.insert_workspace(&owner).unwrap();
+    let mut project = project_of("workspace-1", "project-1");
     state.store.insert_project(&project).unwrap();
     let mut session = bare_session("s", SessionKind::Project);
     session.project_id = Some("project-1".to_string());
 
-    // A console that names no pair: nothing to fall back to.
+    // A workspace that names no pair: nothing to fall back to.
     assert_eq!(launch_settings(&state, &session).unwrap(), (None, None));
 
     owner.project_session_launch[AgentId::CLAUDE].model = Some("fallback-model".to_string());
     owner.project_session_launch[AgentId::CLAUDE].effort = Some("fallback-effort".to_string());
     owner.project_session_launch[AgentId::CODEX].model = Some("codex-fallback".to_string());
-    state.store.update_console(&owner).unwrap();
+    state.store.update_workspace(&owner).unwrap();
     assert_eq!(
         launch_settings(&state, &session).unwrap(),
         (
@@ -411,11 +398,11 @@ fn a_project_session_falls_back_to_the_consoles_project_session_pair_per_value()
         (None, Some("high".to_string()))
     );
 
-    // A console session reads only the console session pair.
-    let console_session = bare_session("c", SessionKind::Console);
+    // A hub session reads only the hub session pair.
+    let hub_session = bare_session("c", SessionKind::Hub);
     assert_eq!(
-        launch_settings(&state, &console_session).unwrap(),
-        (Some("console-session-model".to_string()), None)
+        launch_settings(&state, &hub_session).unwrap(),
+        (Some("hub-session-model".to_string()), None)
     );
 }
 
@@ -469,7 +456,7 @@ async fn watching_a_relaunch_come_up_runs_its_exit_cleanup_off_the_runtime() {
 /// archived.
 #[tokio::test]
 async fn a_relaunch_for_a_switch_never_reopens_an_archived_session() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-switch-archived-late");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-switch-archived-late");
     state
         .store
         .insert_session(&project_session(
@@ -490,17 +477,17 @@ async fn a_relaunch_for_a_switch_never_reopens_an_archived_session() {
     );
 }
 
-/// A console session's launch writes its console's instruction files before the agent starts, as
+/// A hub session's launch writes its workspace's instruction files before the agent starts, as
 /// regular files where the host makes no file links, in place of the links an earlier run left.
 #[tokio::test]
-async fn a_console_session_launch_writes_its_instruction_files_without_file_links() {
-    use crate::test_support::{console_session, stand_in_launch, Launched, StandIn};
+async fn a_hub_session_launch_writes_its_instruction_files_without_file_links() {
+    use crate::test_support::{hub_session, stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
     let (state, dir) = crate::test_support::app_state("coordinator-launch-no-file-links");
-    let workdir = crate::coordinator::test_support::console_workdir_in(&dir);
+    let workdir = crate::coordinator::test_support::workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CODEX, &workdir))
+        .insert_workspace(&workspace(AgentId::CODEX, &workdir))
         .unwrap();
     std::fs::write(workdir.join("AGENTS.md"), "an earlier run's text").unwrap();
     crate::test_support::symlink("AGENTS.md", workdir.join("CLAUDE.md")).unwrap();
@@ -508,10 +495,10 @@ async fn a_console_session_launch_writes_its_instruction_files_without_file_link
         .store
         .insert_session(&Session {
             agent: AgentId::CODEX,
-            ..console_session("hub", SessionStatus::Interrupted)
+            ..hub_session("hub", SessionStatus::Interrupted)
         })
         .unwrap();
-    crate::coordinator::console_workdir::FILE_LINKS_OVERRIDE.set(Some(false));
+    crate::coordinator::workspace_workdir::FILE_LINKS_OVERRIDE.set(Some(false));
     let launches = Arc::new(Mutex::new(Vec::<Launched>::new()));
     let started = Arc::new(Mutex::new(Vec::<StandIn>::new()));
     let claim = state.begin_launch("hub").unwrap();
@@ -538,7 +525,7 @@ async fn a_console_session_launch_writes_its_instruction_files_without_file_link
     };
     assert_eq!(
         regular_file("AGENTS.md"),
-        crate::session_tools::console_instructions::console_session_instructions(
+        crate::session_tools::workspace_instructions::hub_session_instructions(
             None,
             &crate::session_tools::role::RoleOptions {
                 ask_as_choices: true,
@@ -588,7 +575,7 @@ fn an_instruction_is_the_launch_prompt_only_where_the_provider_declares_it_and_t
 async fn a_claude_resume_takes_its_instruction_as_the_launch_prompt() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
-    let (state, _dir) = console_with_project_and_accounts("coordinator-resume-prompt");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-resume-prompt");
     for (id, agent, instruction, prompt, queued) in [
         (
             "claude",
@@ -641,7 +628,7 @@ async fn a_project_sessions_launch_carries_the_setting_and_its_places_index() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, _dir) = console_with_project_and_accounts("coordinator-launch-memory");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-launch-memory");
     let place = place_of(&state.store.require_project("project-1").unwrap());
     let ids: Vec<String> = ["older", "newer"]
         .into_iter()
@@ -700,32 +687,32 @@ async fn a_project_sessions_launch_carries_the_setting_and_its_places_index() {
     }
 }
 
-/// A console session's launch carries the setting but no index of its own: its index is in its
-/// instruction file, written at the launch from the console's memory as it stands.
+/// A hub session's launch carries the setting but no index of its own: its index is in its
+/// instruction file, written at the launch from the workspace's memory as it stands.
 #[tokio::test]
-async fn a_console_sessions_launch_carries_the_setting_and_writes_its_index_to_the_file() {
+async fn a_hub_sessions_launch_carries_the_setting_and_writes_its_index_to_the_file() {
     use crate::coordinator::memory::save_memory;
     use crate::protocol::{MemoryDraft, MemoryScope, MemoryTarget, MemoryWriter};
-    use crate::test_support::{console_session, stand_in_launch, Launched, StandIn};
+    use crate::test_support::{hub_session, stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, dir) = crate::test_support::app_state("coordinator-launch-console-memory");
-    let workdir = crate::coordinator::test_support::console_workdir_in(&dir);
+    let (state, dir) = crate::test_support::app_state("coordinator-launch-workspace-memory");
+    let workdir = crate::coordinator::test_support::workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CODEX, &workdir))
+        .insert_workspace(&workspace(AgentId::CODEX, &workdir))
         .unwrap();
     state
         .store
         .insert_session(&Session {
             agent: AgentId::CODEX,
-            ..console_session("hub", SessionStatus::Interrupted)
+            ..hub_session("hub", SessionStatus::Interrupted)
         })
         .unwrap();
     let saved = save_memory(
         &state.store,
-        &MemoryScope::Console {
-            console_id: "console-1".to_string(),
+        &MemoryScope::Workspace {
+            workspace_id: "workspace-1".to_string(),
         },
         &MemoryTarget::Create,
         MemoryDraft {
@@ -738,7 +725,7 @@ async fn a_console_sessions_launch_carries_the_setting_and_writes_its_index_to_t
     .unwrap()
     .unwrap();
     state.store.set_memory_enabled(true).unwrap();
-    crate::coordinator::console_workdir::FILE_LINKS_OVERRIDE.set(Some(false));
+    crate::coordinator::workspace_workdir::FILE_LINKS_OVERRIDE.set(Some(false));
     let seen = Arc::new(Mutex::new(Vec::<(bool, usize)>::new()));
     let launches = Arc::new(Mutex::new(Vec::<Launched>::new()));
     let started = Arc::new(Mutex::new(Vec::<StandIn>::new()));
@@ -765,7 +752,7 @@ async fn a_console_sessions_launch_carries_the_setting_and_writes_its_index_to_t
     .unwrap();
     assert_eq!(*seen.lock().unwrap(), [(true, 0)]);
     let file = std::fs::read_to_string(workdir.join("AGENTS.md")).unwrap();
-    assert!(file.contains("<console_memory>"), "{file}");
+    assert!(file.contains("<workspace_memory>"), "{file}");
     assert!(file.contains(&saved.id), "{file}");
     assert!(file.contains("Web requests go to site"), "{file}");
     assert!(!file.contains("the entry's own body"));
@@ -777,7 +764,7 @@ async fn a_console_sessions_launch_carries_the_setting_and_writes_its_index_to_t
 async fn a_relaunch_shows_as_prompting_only_while_it_is_given_an_instruction() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
-    let (state, _dir) = console_with_project_and_accounts("coordinator-relaunch-prompting");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-relaunch-prompting");
     for (id, instruction) in [("carried", Some("carry on")), ("plain", None)] {
         state
             .store
@@ -871,7 +858,7 @@ async fn relaunch_dropped_while_unconfirmed(
 async fn a_late_confirmation_registers_the_session_after_its_request_was_dropped() {
     use crate::test_support::{stand_in_launch, within, Launched, StandIn, PATIENCE};
     use std::sync::Mutex;
-    let (state, _dir) = console_with_project_and_accounts("coordinator-launch-late-confirm");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-launch-late-confirm");
     state
         .store
         .insert_session(&project_session(
@@ -930,7 +917,7 @@ async fn a_late_confirmation_registers_the_session_after_its_request_was_dropped
 #[tokio::test(flavor = "multi_thread")]
 async fn a_late_failure_releases_the_session_after_its_request_was_dropped() {
     use crate::test_support::{within, PATIENCE};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-launch-late-failure");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-launch-late-failure");
     state
         .store
         .insert_session(&project_session(
@@ -974,9 +961,9 @@ mod compatibility {
     fn launch_resolution_obeys_every_level_for_each_agent_and_session_kind() {
         let (state, dir) = crate::test_support::app_state("compatibility-resolution");
         let key = "claude_compatibility";
-        let mut console = console(AgentId::CODEX, &dir);
-        let mut project = project_of("console-1", "project-1");
-        state.store.insert_console(&console).unwrap();
+        let mut workspace = workspace(AgentId::CODEX, &dir);
+        let mut project = project_of("workspace-1", "project-1");
+        state.store.insert_workspace(&workspace).unwrap();
         state.store.insert_project(&project).unwrap();
         // All combinations prove both held values, following, and independence of the two sets.
         for agent in [AgentId::CODEX, AgentId::GROK] {
@@ -985,20 +972,20 @@ mod compatibility {
                     .store
                     .set_provider_setting(agent, key, Some(&SettingValue::Switch(global)))
                     .unwrap();
-                for console_value in [None, Some(false), Some(true)] {
+                for workspace_value in [None, Some(false), Some(true)] {
                     for project_value in [None, Some(false), Some(true)] {
                         for session_value in [None, Some(false), Some(true)] {
-                            console.project_session_launch[agent].compatibility = console_value
+                            workspace.project_session_launch[agent].compatibility = workspace_value
                                 .map(|v| (key.to_string(), v))
                                 .into_iter()
                                 .collect();
-                            console.launch[agent].compatibility =
+                            workspace.launch[agent].compatibility =
                                 [(key.to_string(), !global)].into();
                             project.launch[agent].compatibility = project_value
                                 .map(|v| (key.to_string(), v))
                                 .into_iter()
                                 .collect();
-                            state.store.update_console(&console).unwrap();
+                            state.store.update_workspace(&workspace).unwrap();
                             state.store.update_project(&project).unwrap();
                             let mut session = bare_session("s", SessionKind::Project);
                             session.agent = agent;
@@ -1013,10 +1000,10 @@ mod compatibility {
                                     .switch(key),
                                 session_value
                                     .or(project_value)
-                                    .or(console_value)
+                                    .or(workspace_value)
                                     .unwrap_or(global)
                             );
-                            session.kind = SessionKind::Console;
+                            session.kind = SessionKind::Hub;
                             session.project_id = None;
                             assert_eq!(
                                 launch_provider_settings(&state, &session)
@@ -1034,9 +1021,9 @@ mod compatibility {
     #[test]
     fn compatibility_following_reads_the_current_agent_setting_at_each_launch() {
         let (state, dir) = crate::test_support::app_state("compatibility-agent-refresh");
-        let mut console = console(AgentId::CODEX, &dir);
-        let mut project = project_of("console-1", "project-1");
-        state.store.insert_console(&console).unwrap();
+        let mut workspace = workspace(AgentId::CODEX, &dir);
+        let mut project = project_of("workspace-1", "project-1");
+        state.store.insert_workspace(&workspace).unwrap();
         state.store.insert_project(&project).unwrap();
         let key = "claude_compatibility";
         for agent in [AgentId::CODEX, AgentId::GROK] {
@@ -1045,9 +1032,11 @@ mod compatibility {
                 let mut session = bare_session("s", SessionKind::Project);
                 session.agent = agent;
                 session.project_id = Some(project.id.clone());
-                console.project_session_launch[agent].compatibility.clear();
+                workspace.project_session_launch[agent]
+                    .compatibility
+                    .clear();
                 project.launch[agent].compatibility.clear();
-                state.store.update_console(&console).unwrap();
+                state.store.update_workspace(&workspace).unwrap();
                 state.store.update_project(&project).unwrap();
                 state
                     .store
@@ -1066,9 +1055,9 @@ mod compatibility {
         let (state, dir) = crate::test_support::app_state("compatibility-choices");
         state
             .store
-            .insert_console(&console(AgentId::CODEX, &dir))
+            .insert_workspace(&workspace(AgentId::CODEX, &dir))
             .unwrap();
-        let mut session = bare_session("s", SessionKind::Console);
+        let mut session = bare_session("s", SessionKind::Hub);
         session.agent = AgentId::CODEX;
         session
             .compatibility
@@ -1101,9 +1090,9 @@ mod compatibility {
         let (state, dir) = crate::test_support::app_state("compatibility-relaunch-read");
         state
             .store
-            .insert_console(&console(AgentId::CODEX, &dir))
+            .insert_workspace(&workspace(AgentId::CODEX, &dir))
             .unwrap();
-        let mut project = project_of("console-1", "project-1");
+        let mut project = project_of("workspace-1", "project-1");
         project.path = dir.to_string_lossy().into_owned();
         state.store.insert_project(&project).unwrap();
         let mut session = bare_session("s", SessionKind::Project);
@@ -1188,8 +1177,8 @@ mod compatibility {
     #[test]
     fn a_hold_for_one_switch_or_agent_does_not_hide_another_switch() {
         let (state, dir) = crate::test_support::app_state("compatibility-independent");
-        let mut hub = console(AgentId::GROK, &dir);
-        let mut project = project_of("console-1", "project-1");
+        let mut hub = workspace(AgentId::GROK, &dir);
+        let mut project = project_of("workspace-1", "project-1");
         hub.project_session_launch[AgentId::GROK]
             .compatibility
             .insert("codex_compatibility".into(), true);
@@ -1199,7 +1188,7 @@ mod compatibility {
         project.launch[AgentId::CODEX]
             .compatibility
             .insert("claude_compatibility".into(), false);
-        state.store.insert_console(&hub).unwrap();
+        state.store.insert_workspace(&hub).unwrap();
         state.store.insert_project(&project).unwrap();
         let mut session = bare_session("s", SessionKind::Project);
         session.agent = AgentId::GROK;
@@ -1231,9 +1220,9 @@ fn launch_overrides_are_written_and_published_together_once() {
     let (state, dir) = crate::test_support::app_state("launch-overrides-record");
     state
         .store
-        .insert_console(&console(AgentId::CODEX, &dir))
+        .insert_workspace(&workspace(AgentId::CODEX, &dir))
         .unwrap();
-    let mut session = bare_session("s", SessionKind::Console);
+    let mut session = bare_session("s", SessionKind::Hub);
     session.agent = AgentId::CODEX;
     state.store.insert_session(&session).unwrap();
     let audit = rusqlite::Connection::open(dir.join("octoboard.db")).unwrap();
@@ -1276,9 +1265,9 @@ async fn a_launch_names_the_installation_for_the_git_hooks() {
     let (state, dir) = crate::test_support::app_state("launch-install-exe");
     state
         .store
-        .insert_console(&console(AgentId::CODEX, &dir))
+        .insert_workspace(&workspace(AgentId::CODEX, &dir))
         .unwrap();
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     project.path = dir.to_string_lossy().into_owned();
     state.store.insert_project(&project).unwrap();
     let mut session = bare_session("s", SessionKind::Project);
@@ -1318,7 +1307,7 @@ async fn a_launch_names_the_installation_for_the_git_hooks() {
 #[tokio::test(flavor = "multi_thread")]
 async fn waiting_for_a_stopped_session_gives_up_at_the_overridden_timeout_and_ends_once_it_is_down()
 {
-    let (state, _dir) = console_with_project_and_accounts("launch-wait-stopped");
+    let (state, _dir) = workspace_with_project_and_accounts("launch-wait-stopped");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -1397,7 +1386,7 @@ mod first_message {
     /// A session of the test-only provider at its prompt, as the first hook leaves it, with the
     /// stand-in process of a launch that has not been registered yet.
     fn launched(name: &str) -> (Arc<crate::state::AppState>, ScratchDir, StandIn) {
-        let (state, dir) = console_with_project_and_accounts(name);
+        let (state, dir) = workspace_with_project_and_accounts(name);
         state
             .store
             .insert_session(&project_session("s", AgentId::TEST, SessionStatus::Idle))
@@ -1525,7 +1514,7 @@ mod first_message {
     async fn a_launchs_first_message_is_queued_once_and_written_after_the_trust_hold() {
         // At its prompt, as the first hook leaves the session: the queue is written only to a
         // session reading as working or idle.
-        let (state, _dir) = console_with_project_and_accounts("coordinator-launch-first-message");
+        let (state, _dir) = workspace_with_project_and_accounts("coordinator-launch-first-message");
         state
             .store
             .insert_session(&project_session("s", AgentId::TEST, SessionStatus::Idle))
@@ -1566,7 +1555,7 @@ mod first_message {
     /// A launch whose plan gave none queues nothing.
     #[tokio::test]
     async fn a_launch_without_a_first_message_queues_nothing() {
-        let (state, _dir) = console_with_project_and_accounts("coordinator-launch-no-first");
+        let (state, _dir) = workspace_with_project_and_accounts("coordinator-launch-no-first");
         state
             .store
             .insert_session(&project_session("s", AgentId::TEST, SessionStatus::Idle))
@@ -1583,7 +1572,7 @@ mod first_message {
     /// cannot be recorded) queues no first message.
     #[tokio::test]
     async fn a_launch_that_fails_to_register_queues_no_first_message() {
-        let (state, _dir) = console_with_project_and_accounts("coordinator-launch-failed-first");
+        let (state, _dir) = workspace_with_project_and_accounts("coordinator-launch-failed-first");
         let live = watched_live_session("s", AgentId::TEST, 80, 24, "sleep 30", None);
 
         let failed = register(&state, &live, Some("the first task"), Some("agent-1"));
@@ -1603,7 +1592,7 @@ mod first_message {
 /// selects another or none.
 #[tokio::test]
 async fn a_launch_keeps_the_records_directory_its_environment_selected() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-launch-record-root");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-launch-record-root");
     let earlier = dir.join("earlier records");
     state
         .store
@@ -1657,7 +1646,7 @@ mod notices_and_tool_listing {
         crate::test_support::ScratchDir,
         StandIn,
     ) {
-        let (state, dir) = console_with_project_and_accounts(name);
+        let (state, dir) = workspace_with_project_and_accounts(name);
         state
             .store
             .insert_session(&project_session("s", AgentId::TEST, SessionStatus::Idle))

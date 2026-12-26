@@ -17,7 +17,7 @@ private func located(_ location: F.Fields) throws -> ControlOutput.Event {
 }
 
 private func session(_ id: String) throws -> ControlOutput.Session {
-  try decoded(F.session(id: id, console: "c1", project: "p1", title: id))
+  try decoded(F.session(id: id, workspace: "c1", project: "p1", title: id))
 }
 
 @MainActor

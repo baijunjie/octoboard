@@ -108,7 +108,7 @@ public final class RemoteAlertRoute {
       }
       pending = nil
       switch answer {
-      case .session(let id) where client.store.workspaceSession(id) != nil:
+      case .session(let id) where client.store.visibleSession(id) != nil:
         return .session(device: target.device, id)
       // The tasks are listed only after the snapshot; until then the daemon's word stands.
       case .task(let id) where client.scheduledTasks.tasks == nil || client.scheduledTasks.task(id) != nil:

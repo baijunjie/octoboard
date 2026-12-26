@@ -208,10 +208,10 @@ import UserNotifications
     desktopNotifications: Bool, initialStatus: String = "working"
   ) -> String {
     ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "console", name: "Work")],
+      workspaces: [ProtocolFixtures.workspace(id: "workspace", name: "Work")],
       sessions: [
-        ProtocolFixtures.session(id: "initial", console: "console", title: "Initial", status: initialStatus),
-        ProtocolFixtures.session(id: "second", console: "console", title: "Second", status: "working"),
+        ProtocolFixtures.session(id: "initial", workspace: "workspace", title: "Initial", status: initialStatus),
+        ProtocolFixtures.session(id: "second", workspace: "workspace", title: "Second", status: "working"),
       ],
       settings: [
         "notify_session_waiting": desktopNotifications,
@@ -223,7 +223,7 @@ import UserNotifications
 
   private static func session(id: String, status: String) -> String {
     ProtocolFixtures.sessionUpserted(
-      ProtocolFixtures.session(id: id, console: "console", title: id, status: status))
+      ProtocolFixtures.session(id: id, workspace: "workspace", title: id, status: status))
   }
 
   private static func run(id: String) -> String {

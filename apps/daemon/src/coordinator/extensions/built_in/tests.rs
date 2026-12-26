@@ -15,7 +15,7 @@ use crate::protocol::{
     ExtensionSessionKinds, RequestBody, SessionKind, SessionStatus,
 };
 use crate::state::AppState;
-use crate::test_support::{code_of, console_session, console_with_project_and_accounts};
+use crate::test_support::{code_of, hub_session, workspace_with_project_and_accounts};
 
 const SKILL: &str = "orchestrate-child-sessions";
 
@@ -38,11 +38,11 @@ fn current_dir(package: &ExtensionPackage) -> PathBuf {
     )
 }
 
-/// The skills a project session of `agent` in `console-1` is given.
+/// The skills a project session of `agent` in `workspace-1` is given.
 fn project_session_skills(state: &AppState, agent: AgentId) -> Vec<String> {
     let resolved = state
         .store
-        .resolve_extensions("console-1", SessionKind::Project, agent)
+        .resolve_extensions("workspace-1", SessionKind::Project, agent)
         .unwrap();
     LaunchExtensions::gather(&resolved)
         .skills
@@ -51,10 +51,10 @@ fn project_session_skills(state: &AppState, agent: AgentId) -> Vec<String> {
         .collect()
 }
 
-fn console_session_skills(state: &AppState) -> Vec<String> {
+fn hub_session_skills(state: &AppState) -> Vec<String> {
     let resolved = state
         .store
-        .resolve_extensions("console-1", SessionKind::Console, AgentId::TEST)
+        .resolve_extensions("workspace-1", SessionKind::Hub, AgentId::TEST)
         .unwrap();
     LaunchExtensions::gather(&resolved)
         .skills
@@ -65,7 +65,7 @@ fn console_session_skills(state: &AppState) -> Vec<String> {
 
 #[test]
 fn a_fresh_library_gets_the_plugin_with_its_default_rule_and_a_project_session_its_skill() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-built-in-fresh");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-built-in-fresh");
     let package = install_orchestration(&state, "1.0.0").unwrap();
     assert_eq!(
         (
@@ -95,7 +95,7 @@ fn a_fresh_library_gets_the_plugin_with_its_default_rule_and_a_project_session_i
     assert_eq!(
         state.store.extension_rules(&package.id).unwrap(),
         vec![ExtensionRule {
-            console_ids: None,
+            workspace_ids: None,
             session_kinds: ExtensionSessionKinds::Project,
             agents: None,
         }]
@@ -108,8 +108,8 @@ fn a_fresh_library_gets_the_plugin_with_its_default_rule_and_a_project_session_i
         );
     }
     assert!(
-        console_session_skills(&state).is_empty(),
-        "console sessions are not in the default rule"
+        hub_session_skills(&state).is_empty(),
+        "hub sessions are not in the default rule"
     );
     let listed = state.store.list_extensions().unwrap();
     assert_eq!(listed.len(), 1);
@@ -117,7 +117,7 @@ fn a_fresh_library_gets_the_plugin_with_its_default_rule_and_a_project_session_i
 
 #[test]
 fn the_same_version_is_left_as_it_is() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-built-in-same");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-built-in-same");
     let first = install_orchestration(&state, "1.0.0").unwrap();
     let again = install_orchestration(&state, "1.0.0").unwrap();
     assert_eq!(again, first);
@@ -127,17 +127,17 @@ fn the_same_version_is_left_as_it_is() {
 /// rules the user set, and the old version goes once that session is archived.
 #[test]
 fn an_upgrade_keeps_the_users_rules_and_the_running_sessions_version() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-built-in-upgrade");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-built-in-upgrade");
     let first = install_orchestration(&state, "1.0.0").unwrap();
     let rules = vec![ExtensionRule {
-        console_ids: Some(vec!["console-1".to_string()]),
+        workspace_ids: Some(vec!["workspace-1".to_string()]),
         session_kinds: ExtensionSessionKinds::Both,
         agents: Some(vec![other_agent()]),
     }];
     state.store.set_extension_rules(&first.id, &rules).unwrap();
     state
         .store
-        .insert_session(&console_session("running", SessionStatus::Idle))
+        .insert_session(&hub_session("running", SessionStatus::Idle))
         .unwrap();
     state
         .store
@@ -169,7 +169,7 @@ fn an_upgrade_keeps_the_users_rules_and_the_running_sessions_version() {
 /// again.
 #[test]
 fn a_plugin_switched_off_stays_off_across_an_upgrade() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-built-in-off");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-built-in-off");
     let first = install_orchestration(&state, "1.0.0").unwrap();
     state.store.set_extension_rules(&first.id, &[]).unwrap();
     assert!(project_session_skills(&state, AgentId::TEST).is_empty());
@@ -181,7 +181,7 @@ fn a_plugin_switched_off_stays_off_across_an_upgrade() {
 /// A version whose files are gone is installed again.
 #[test]
 fn a_current_version_whose_files_are_gone_is_installed_again() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-built-in-gone");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-built-in-gone");
     let first = install_orchestration(&state, "1.0.0").unwrap();
     std::fs::remove_dir_all(current_dir(&first)).unwrap();
     let again = install_orchestration(&state, "1.0.0").unwrap();
@@ -194,7 +194,7 @@ fn a_current_version_whose_files_are_gone_is_installed_again() {
 
 #[tokio::test]
 async fn a_built_in_package_cannot_be_deleted() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-built-in-delete");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-built-in-delete");
     let package = install_orchestration(&state, "1.0.0").unwrap();
     let refused = handle(
         &state,

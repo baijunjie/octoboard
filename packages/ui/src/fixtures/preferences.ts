@@ -17,7 +17,7 @@ export interface Preferences {
   /** Chosen docked widths in pixels. */
   sidebarWidth?: number;
   asideWidth?: number;
-  /** The right pane's panels per owner (a project, a console session's report): which kinds of panel
+  /** The right pane's panels per owner (a project, a hub session's report): which kinds of panel
    * are open (none open is no pane) and their shares of its height. An owner left out has every one of
    * its kinds open, the app's default. */
   panelStacks?: Partial<Record<OwnerKind, { open: PanelKind[]; shares: Record<string, number> }>>;
@@ -25,11 +25,11 @@ export interface Preferences {
   closedReportPanels?: string[];
   /** The ids of the question sets whose Questions card the user collapsed; a set left out has it expanded. */
   collapsedQuestionSets?: string[];
-  /** The console the sidebar shows, and what is in focus mode. */
-  sidebarConsole?: string;
-  sidebarFocus?: `project:${string}` | `consoleSession:${string}`;
-  /** Include console-bound sessions as cards in project focus; off by default. */
-  projectFocusIncludeConsoleSessions?: boolean;
+  /** The workspace the sidebar shows, and what is in focus mode. */
+  sidebarWorkspace?: string;
+  sidebarFocus?: `project:${string}` | `hubSession:${string}`;
+  /** Include hub-bound sessions as cards in project focus; off by default. */
+  projectFocusIncludeHubSessions?: boolean;
   /** What each project's browser is left at, by project id: the mode it opens in, how the Git mode lays
    * out its changes and whether it lists what is committed by commit. */
   projectBrowsers?: Record<string, { mode: "files" | "git"; layouts?: { changes?: "flat" | "tree" }; byCommit?: boolean }>;

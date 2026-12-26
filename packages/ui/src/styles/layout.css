@@ -31,7 +31,7 @@
      together; a fixed pixel size, since the lights' position is fixed too. */
   --title-bar-height: 40px;
 
-  /* The header of each pane in the content panel (the sidebar's console and focus headers, the
+  /* The header of each pane in the content panel (the sidebar's workspace and focus headers, the
      archive view's, the session history's, the project pane's, the report panel's): one height
      for all of them, so their bottom lines run on as one line across the panel. A second tier
      beside the top bar's 40px.

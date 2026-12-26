@@ -9,7 +9,7 @@ use crate::test_support::{self, code_of, ScratchDir};
 
 mod keeping;
 
-/// A console with accounts `claude-a`, `codex-a` and `grok-a` (directories `<dir>/<id>`), and
+/// A workspace with accounts `claude-a`, `codex-a` and `grok-a` (directories `<dir>/<id>`), and
 /// each agent's default directory at `<dir>/default-<agent>`, created.
 struct Fixture {
     state: Arc<AppState>,
@@ -18,7 +18,7 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let (state, dir) = test_support::console_with_project_and_accounts("shared-config");
+        let (state, dir) = test_support::workspace_with_project_and_accounts("shared-config");
         state.set_agent_availability(
             AgentId::ALL
                 .into_iter()
@@ -1904,7 +1904,7 @@ async fn nothing_of_the_account_starts_while_its_change_runs() {
         crate::coordinator::open::OpenRequest {
             default_title: None,
             compatibility: Default::default(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             project_id: Some("project-1".to_string()),
             agent: Some(AgentId::CLAUDE),
             account: Some(Some("claude-a".to_string())),
@@ -3408,10 +3408,10 @@ async fn in_a_clean_up_run_a_change_of_sharing_stops_what_an_idle_sessions_proce
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_console_session_whose_resume_fails_after_a_change_of_sharing_stops_what_it_started() {
+async fn a_hub_session_whose_resume_fails_after_a_change_of_sharing_stops_what_it_started() {
     let fixture = Fixture::new();
     claude_setup(&fixture);
-    let console = Session {
+    let workspace = Session {
         account_id: Some(account_id(AgentId::CLAUDE).to_string()),
         config_dir: Some(
             fixture
@@ -3419,10 +3419,10 @@ async fn a_console_session_whose_resume_fails_after_a_change_of_sharing_stops_wh
                 .to_string_lossy()
                 .into_owned(),
         ),
-        ..test_support::console_session("hub", SessionStatus::Idle)
+        ..test_support::hub_session("hub", SessionStatus::Idle)
     };
-    fixture.state.store.insert_session(&console).unwrap();
-    let (_first, child) = idle_session_that_started_a_server(&fixture, console);
+    fixture.state.store.insert_session(&workspace).unwrap();
+    let (_first, child) = idle_session_that_started_a_server(&fixture, workspace);
     let _guard = test_support::KillOnDrop(vec![child]);
     relaunch_as_a_launch_does(&fixture, true);
 

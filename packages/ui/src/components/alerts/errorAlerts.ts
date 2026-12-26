@@ -15,7 +15,7 @@ export interface ErrorAlertRequest {
    * (`flex flex-col gap-4`, the gap the alert leaves before its remedy line). */
   content?: ReactNode;
   title?: string | ReactElement;
-  /** The session the alert is about, by id: the alert names it, and its project or console, from the store when it shows
+  /** The session the alert is about, by id: the alert names it, and its project or workspace, from the store when it shows
    * (`AlertSessionLines`), and offers Change model for it where that is the remedy. */
   session?: string;
   /** The name to call the session by where the store does not hold it: the one a failed launch's notice carries, the

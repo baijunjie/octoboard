@@ -33,14 +33,14 @@ private typealias C = ConfigurationFixtures
 
   @Test func eachItemKeepsTheLastStateReportedForIt() throws {
     var progress = ImportProgress()
-    progress.apply(try event(["kind": "console", "console": 0], "waiting"))
-    progress.apply(try event(["kind": "project", "console": 0, "project": 1], "waiting"))
-    progress.apply(try event(["kind": "console", "console": 0], "creating"))
-    #expect(progress.states[.console(0)] == .creating)
+    progress.apply(try event(["kind": "workspace", "workspace": 0], "waiting"))
+    progress.apply(try event(["kind": "project", "workspace": 0, "project": 1], "waiting"))
+    progress.apply(try event(["kind": "workspace", "workspace": 0], "creating"))
+    #expect(progress.states[.workspace(0)] == .creating)
     #expect(progress.count == (0, 2))
-    progress.apply(try event(["kind": "console", "console": 0], "done"))
-    progress.apply(try event(["kind": "project", "console": 0, "project": 1], "cloning"))
-    #expect(progress.states[.project(console: 0, project: 1)] == .cloning)
+    progress.apply(try event(["kind": "workspace", "workspace": 0], "done"))
+    progress.apply(try event(["kind": "project", "workspace": 0, "project": 1], "cloning"))
+    #expect(progress.states[.project(workspace: 0, project: 1)] == .cloning)
     #expect(progress.count == (1, 2))
   }
 
@@ -48,7 +48,7 @@ private typealias C = ConfigurationFixtures
     var progress = ImportProgress()
     let failure: F.Fields = ["error": ["code": "path_not_found", "params": F.Fields(), "message": "gone"] as F.Fields]
     progress.apply(try event(["kind": "account", "agent": "claude", "account": 0], "failed", extra: failure))
-    progress.apply(try event(["kind": "project", "console": 1, "project": 0], "not_attempted"))
+    progress.apply(try event(["kind": "project", "workspace": 1, "project": 0], "not_attempted"))
     progress.apply(try event(["kind": "clone_dir"], "waiting"))
     progress.apply(try event(["kind": "agent_settings"], "done"))
     progress.apply(try event(["kind": "settings"], "creating"))
@@ -63,18 +63,18 @@ private typealias C = ConfigurationFixtures
   @Test func anItemOrAStateThisBuildDoesNotKnowIsNotListed() throws {
     var progress = ImportProgress()
     progress.apply(try event(["kind": "bookmark"], "done"))
-    progress.apply(try event(["kind": "console", "console": 0], "frozen"))
+    progress.apply(try event(["kind": "workspace", "workspace": 0], "frozen"))
     #expect(progress.states.isEmpty)
   }
 }
 
-/// The daemon's answer to inspecting a document with one console of one project and general and appearance sections.
+/// The daemon's answer to inspecting a document with one workspace of one project and general and appearance sections.
 private func inspected(id: String) -> String {
   F.frame([
     "type": "configuration_inspected", "id": id, "settings_sections": ["general", "appearance"],
     "settings_versions": ["resume_sessions_on_start": 3] as F.Fields, "settings": C.settings(),
-    "consoles": [
-      C.console("W", projects: [C.project("p", offers: C.offers(exported: "/p"), default: "exported_path")])
+    "workspaces": [
+      C.workspace("W", projects: [C.project("p", offers: C.offers(exported: "/p"), default: "exported_path")])
     ],
   ])
 }
@@ -137,7 +137,7 @@ private func inspected(id: String) -> String {
         connection.deliver(
           F.frame([
             "type": "configuration_import_progress", "import_id": token,
-            "item": ["kind": "console", "console": 0] as F.Fields, "state": "creating",
+            "item": ["kind": "workspace", "workspace": 0] as F.Fields, "state": "creating",
           ]))
         connection.deliver(
           F.frame([
@@ -145,9 +145,9 @@ private func inspected(id: String) -> String {
             "settings_applied": [
               "appearance": "dark", "terminal_font_size": 20, "session_order": ["sessions": "started"],
             ] as F.Fields,
-            "consoles": [
+            "workspaces": [
               [
-                "console": "c9", "name": "W", "status": "created", "account_fallbacks": [F.Fields](),
+                "workspace": "c9", "name": "W", "status": "created", "account_fallbacks": [F.Fields](),
                 "projects": [F.Fields](),
               ] as F.Fields
             ],
@@ -167,12 +167,12 @@ private func inspected(id: String) -> String {
     #expect(store.settings.appLock)
     #expect(flow.appliedHere.sessions == .started)
     #expect(store.settings.sessionOrder.sessions == .started)
-    #expect(flow.progress.states == [.console(0): .creating])
+    #expect(flow.progress.states == [.workspace(0): .creating])
     guard case .result(let result) = flow.stage else {
       Issue.record("no result")
       return
     }
-    #expect(result.consoles.first?.name == "W")
+    #expect(result.workspaces.first?.name == "W")
     let sent = link.current?.sent.compactMap { request -> ControlInput.RequestBody.ImportConfiguration? in
       if case .importConfiguration(let apply) = request.body { return apply }
       return nil
@@ -189,7 +189,7 @@ private func inspected(id: String) -> String {
         connection.deliver(inspected(id: id))
       } else if case .importConfiguration = request.body {
         connection.deliver(
-          F.frame(["type": "configuration_imported", "id": id, "consoles": [F.Fields]()]))
+          F.frame(["type": "configuration_imported", "id": id, "workspaces": [F.Fields]()]))
       }
     }
     let store = ClientSettingsStore(storage: MemoryStorage())
@@ -210,7 +210,7 @@ private func inspected(id: String) -> String {
       }
     }
     let flow = try await ConfigurationImportFlow.inspect(client: client, fileName: "a.json", document: document)
-    flow.review.choose(.skip, console: 0, project: 0)
+    flow.review.choose(.skip, workspace: 0, project: 0)
     do {
       try await flow.apply(settings: nil)
       Issue.record("not refused")
@@ -245,7 +245,7 @@ private func inspected(id: String) -> String {
       Issue.record("not a refusal: \(error)")
     }
     let before = link.current?.sent.count ?? 0
-    flow.review.checked[.consoles] = false
+    flow.review.checked[.workspaces] = false
     try await flow.apply(settings: nil)
     #expect(link.current?.sent.count == before)
     client.stop()

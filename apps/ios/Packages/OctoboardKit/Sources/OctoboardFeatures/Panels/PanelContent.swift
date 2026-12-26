@@ -32,7 +32,7 @@ extension EnvironmentValues {
 }
 
 /// What a panel shows for its owner: a project's Report (its selected session's pages), Files, Terminal and
-/// Processes, a console session's Report and Processes.
+/// Processes, a hub session's Report and Processes.
 struct PanelContent<Change: Equatable>: View {
   let client: DeviceClient
   var kind: PanelKind
@@ -73,7 +73,7 @@ struct PanelContent<Change: Equatable>: View {
       TerminalPanel(client: client, project: project)
     case (.processes, _):
       ProcessesPanel(client: client, owner: owner)
-    case (.report, .consoleSession(let session)):
+    case (.report, .hubSession(let session)):
       ReportPanel(client: client, session: session)
     case (.report, .project(let project)):
       if let session = selectedSession, client.store.sessions[session]?.projectId == project {
@@ -83,7 +83,7 @@ struct PanelContent<Change: Equatable>: View {
           lucide: kind.symbol, title: Text(verbatim: l.shared("terminal.empty")),
           message: Text(verbatim: l.emptyMessage("report.pages")))
       }
-    case (.files, .consoleSession), (.terminal, .consoleSession):
+    case (.files, .hubSession), (.terminal, .hubSession):
       EmptyStateView(
         lucide: kind.symbol, title: Text(verbatim: l.shared(kind.nameKey)),
         message: Text(verbatim: l.emptyMessage("panel.project")))

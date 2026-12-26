@@ -2,7 +2,7 @@
 
 A project whose directory is a git repository carries its **current branch and how far that branch is from its
 upstream** in the sidebar. Octoboard checks those projects against their remotes by itself, on an interval, across all
-consoles, and checks one project at once when asked to with **Pull current branch**. What a check does beyond reporting
+workspaces, and checks one project at once when asked to with **Pull current branch**. What a check does beyond reporting
 depends on one setting, **Automatically pull repositories**, described in "Automatically pulling repositories" below,
 and on whether the check was asked for by hand (see "Pulling the current branch" in
 `docs/product/project-git-actions.md`). Pushing the current branch is not a check (see "Pushing the current branch" in
@@ -19,8 +19,8 @@ in `docs/product/project-git-actions.md`).
 At the end of a project's row — after the project's name, before the status marker a collapsed project carries, a
 pinned project's pin button and the row's **+** and action-menu buttons (see "Project rows" in
 `docs/product/sidebar-project-rows.md`) — sits a badge showing that project's git state. The same badge sits after the
-project's name in its focus mode header and in each project group's heading in a console session's focus mode (see "What
-both views show" and "A console session's focus mode" in `docs/product/focus-mode.md`). It shows nothing at all while no
+project's name in its focus mode header and in each project group's heading in a hub session's focus mode (see "What
+both views show" and "A hub session's focus mode" in `docs/product/focus-mode.md`). It shows nothing at all while no
 status has arrived for the project yet, and nothing when the project's directory is not a git repository.
 
 What it holds, in this order:
@@ -94,7 +94,7 @@ stop (see "How a tooltip behaves" in `docs/product/labels-and-tooltips.md`). It 
 sentence, the same one assistive technology is given: the branch (or that a check, a pull or a push is in flight, or why
 there is no branch) and the ahead and behind counts, each only while it is not zero. A failed check is not part of it:
 the failure mark stands outside the tooltip and opens only its own popover. It is one tooltip in all placements, the
-sidebar row, the project focus header and the console-session focus project heading, and it shows whether or not the
+sidebar row, the project focus header and the hub-session focus project heading, and it shows whether or not the
 badge's text is cut — so the branch name can still be read once the row has squeezed the text away. The states with no
 tooltip at all are the one saying in visible text that the repository has no commits yet, which a tooltip would only
 repeat — that text still runs as a marquee while the pointer is over the text itself (see "Names too long for their
@@ -121,27 +121,27 @@ about another project than the placement now shows, as when focus mode moves to 
 
 ## When a project is checked
 
-**The projects of every console** are checked, whichever console the sidebar shows:
+**The projects of every workspace** are checked, whichever workspace the sidebar shows:
 
 - as soon as the application's window connects to the daemon, including after a lost connection comes back (see
   "Losing the daemon connection" in `docs/product/application-lifecycle.md`);
 - every five minutes while the window remains connected;
 - again when the daemon sends a fresh snapshot, since a restarted daemon may have lost the statuses it held;
-- when a console is added, or a project appears in a console — added, or moved in from another one — which checks
-  that console's projects without waiting for the next round;
+- when a workspace is added, or a project appears in a workspace — added, or moved in from another one — which checks
+  that workspace's projects without waiting for the next round;
 - and when the user chooses **Pull current branch** for one project (see "Pulling the current branch" in
   `docs/product/project-git-actions.md`).
 
-Switching or previewing consoles does not change which projects are checked or restart the five-minute clock.
-Adding, moving or removing a project does not restart that clock either. A removed console is left out of later
+Switching or previewing workspaces does not change which projects are checked or restart the five-minute clock.
+Adding, moving or removing a project does not restart that clock either. A removed workspace is left out of later
 rounds.
 
 No periodic checks run while no client is connected: the schedule belongs to the application's window, not to the
 daemon. Turning **Automatically pull repositories** on is not a check and is not limited this way; see "Turning the
 switch on" below.
 
-**At most four projects are checked at once**, across every window and console; the rest of a round wait their
-turn, so a console with many projects is worked through four at a time. The daemon will not start a second check of
+**At most four projects are checked at once**, across every window and workspace; the rest of a round wait their
+turn, so a workspace with many projects is worked through four at a time. The daemon will not start a second check of
 a project while one is already running or waiting its turn, and skips a project whose last check finished less than a
 minute ago — so several open windows, each on its own interval, cannot multiply the work. A project skipped that way
 simply keeps the status it already had. Pull current branch is the exception to all three (see "Pulling the current
@@ -210,7 +210,7 @@ titled that the branch could not be checked.
 
 ### Reading the status from a session
 
-Every tool that gives a project with its settings — `get_project`, `list_projects` for the caller's own console,
+Every tool that gives a project with its settings — `get_project`, `list_projects` for the caller's own workspace,
 `add_project` and `update_project` (see "A project's settings" in `docs/product/agent-settings-tools.md`) — carries the
 project's **`git_status`**: the status the daemon holds for it, the one the badge shows. Reading it never starts a
 check, fetches nothing and runs no `git`, unless the call asks for a refresh (below).
@@ -231,14 +231,14 @@ since the daemon started, for instance before any client has connected. Otherwis
 
 The counts are as fresh as the last check, so they may be stale by `checked_seconds_ago`.
 
-**A refresh.** `list_projects`, for the caller's own console, and `get_project` take an optional `refresh` (`true` or
-`false`, `false` when left out; see "Listing a console's projects" in `docs/product/what-every-session-reads.md` and
+**A refresh.** `list_projects`, for the caller's own workspace, and `get_project` take an optional `refresh` (`true` or
+`false`, `false` when left out; see "Listing a workspace's projects" in `docs/product/what-every-session-reads.md` and
 "A project's settings" in `docs/product/agent-settings-tools.md`). With it, the projects the answer lists are checked
 first, as the window's checks do (see "What one check does" above): the same one-minute floor and the same claim on a
 check already running or waiting, so a project checked less than a minute ago, or being checked, is not started again,
 and with **Automatically pull repositories** on the repository's local branches that are behind and have not diverged
 are fast-forwarded as in any round's check (see "Automatically pulling repositories" below). The checks take their turn
-among the four that may run at once, and are made whichever console the window shows. The call waits up
+among the four that may run at once, and are made whichever workspace the window shows. The call waits up
 to **30 seconds** for each check to complete, a project the floor skipped counting as complete, then reads the
 statuses, and its answer carries `git_refresh` — at the top of `list_projects`' answer, in the project's entry for
 `get_project`:
@@ -266,7 +266,7 @@ file events late or not at all, so a project session's git does not depend on th
 updates `HEAD`, a local branch or a remote-tracking branch — a commit, a merge or fast-forward, a rebase, a branch
 switched, created or deleted, a fetch or pull — is reported to the daemon through the session's git hooks (see "The
 session's git hooks" in `docs/product/branch-responsible-session.md`), and every project in the repository it ran in
-is re-read the same way, locally: the main working copy and each linked worktree that is a project, of any console.
+is re-read the same way, locally: the main working copy and each linked worktree that is a project, of any workspace.
 Reports of one repository are gathered: the read comes once they have been quiet for 300 milliseconds, and never later
 than 2 seconds after the first, so a long rebase or a script committing in a loop still shows as it goes. At most four
 repositories are re-read this way at once. The report is sent in the background once git has finished, so git never
@@ -277,10 +277,10 @@ that. The watch covers those, as it covers git run outside sessions, and the che
 
 This is not a check: the five-minute interval and the one-minute floor do not apply to it, it never pulls, even with
 **Automatically pull repositories** on, and it leaves the project's recorded remote URL alone. Every project of every
-console is watched, whether or not its console is current and whether or not a window is connected. A directory is a
+workspace is watched, whether or not its workspace is current and whether or not a window is connected. A directory is a
 git repository here by the badge's rule (see "What one check does" above). Watching starts when the daemon starts,
 when a project is added, and, for a directory that becomes a repository later, at the first check that finds it one;
-it ends when the project, or its console, is deleted. A repository whose ref layout changes while watched (converted to
+it ends when the project, or its workspace, is deleted. A repository whose ref layout changes while watched (converted to
 the reftable format, say) is watched anew from its next check or re-read, and so is a directory of its refs that was
 removed, renamed or replaced in place (`git refs migrate` rewriting the refs, a worktree removed and added again at
 the same path), or that could not be watched (the system ran out of watches, say). Until then, and where Windows stops
@@ -413,7 +413,7 @@ same rule, each where it is:
 - A branch checked out in another worktree of the repository — an agent session's worktree among them — is
   fast-forwarded in that worktree, so that worktree's files move with it, as the project's own do. It is left alone if
   that worktree no longer has it checked out by then, and `git` refuses rather than overwrite local changes in the way.
-- A branch checked out in the directory of another project Octoboard holds, in any console, is left to that project's
+- A branch checked out in the directory of another project Octoboard holds, in any workspace, is left to that project's
   own checks.
 - A branch checked out nowhere has only the branch itself moved, onto its upstream; no files change anywhere.
 
@@ -446,7 +446,7 @@ and then, instead of waiting for the next check. Setting the switch to the value
 
 This pass **never goes to the remote** — nothing is fetched, and branches are fast-forwarded onto the remote branches
 fetched earlier. The statuses Octoboard is already holding only pick which projects to visit: every project whose
-status says it is a git repository is visited, across all consoles, including projects whose status came only from a
+status says it is a git repository is visited, across all workspaces, including projects whose status came only from a
 local re-read (see "Following changes to the repository's refs" above), whether or not its own branch is behind, since
 another of its repository's branches may be. A project with no status is not visited — nothing is known to
 fast-forward it to.
@@ -466,7 +466,7 @@ its turn is skipped and left to that check, which reads the switch itself.
 For the project's own branch, the badge shows the pull in flight exactly as during a check, and a fast-forward `git`
 refuses records its message for the badge the same way; the other branches stay off the badge, as in a check. A failure
 the last check left stays on the badge: it stands for that check against the remote, which a local fast-forward says
-nothing about. An error this pass records stays until a later check succeeds, whichever console is current. A status is
-dropped only when the project or its console is deleted.
+nothing about. An error this pass records stays until a later check succeeds, whichever workspace is current. A status is
+dropped only when the project or its workspace is deleted.
 
 Turning the switch **off** undoes nothing and triggers nothing: branches already fast-forwarded stay where they are.

@@ -35,8 +35,8 @@ import { columnSplit, panelColumns } from "./panelColumns";
 import { backdropStyle, coverStyle, MAXIMIZED_LAYER_CLASS, useAreaBox } from "./areaCover";
 
 /** What a card's content is keyed by: the owner, except for the Terminal panel, whose content is the
- * terminals of a project or a console, so it stays through a change of owner that keeps them (one
- * console session to another of the same console, or to no session). */
+ * terminals of a project or a workspace, so it stays through a change of owner that keeps them (one
+ * hub session to another of the same workspace, or to no session). */
 export function contentKey(kind: PanelKind, owner: AsideOwner, terminalScope: ShellTerminalScope | undefined): string {
   return kind === "terminal" ? `terminal:${terminalScope ? shellScopeKey(terminalScope) : ""}` : ownerKey(owner) ?? "";
 }
@@ -86,7 +86,7 @@ export function PanelStack({
   owner,
   project,
   terminalScope,
-  terminalConsoleName,
+  terminalWorkspaceName,
   active,
   selectedSessionId,
   reportSessionId,
@@ -108,8 +108,8 @@ export function PanelStack({
   project: Project | undefined;
   /** Whose terminals the Terminal panel holds (`PanelContentProps`). */
   terminalScope?: ShellTerminalScope;
-  /** The name of the console whose terminals the Terminal panel holds, when it holds a console's rather than a project's. */
-  terminalConsoleName?: string;
+  /** The name of the workspace whose terminals the Terminal panel holds, when it holds a workspace's rather than a project's. */
+  terminalWorkspaceName?: string;
   active: boolean;
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
@@ -281,7 +281,7 @@ export function PanelStack({
               data-panel-maximized={kind === maximized ? "" : undefined}
               data-region={panelRegion(kind as PanelKind)}
               role="region"
-              aria-label={entry.label(t, owner, project, terminalConsoleName)}
+              aria-label={entry.label(t, owner, project, terminalWorkspaceName)}
               style={covering
                 ? coverStyle(area, stacked.length > 0)
                 : {

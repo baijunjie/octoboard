@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { defaultSessionAgent } from "../agents/agents";
 import { useLaunchChoice } from "../dialogs/useLaunchChoice";
-import type { Agent, Console, Project, ScheduledTaskLaunch } from "../protocol";
+import type { Agent, Workspace, Project, ScheduledTaskLaunch } from "../protocol";
 import { useDaemonStore } from "../store";
 import { followLaunch, type LaunchFollow } from "./taskDraft";
 import { isAutomaticLaunch, launchOf, launchPresetOf, sameLaunchSettings, type TaskFields } from "./taskFields";
@@ -14,8 +14,8 @@ function overridesOf(launch: ScheduledTaskLaunch) {
 
 /**
  * The launch part of the Scheduled tasks form's draft: the agent, the account and the launch settings, which are the
- * session dialog's launch choice (`useLaunchChoice`), and the `launch` they build with the name and the console session
- * the fields hold (`keepsOwner`: whether the console session to report to is kept, as it is for a project task).
+ * session dialog's launch choice (`useLaunchChoice`), and the `launch` they build with the name and the hub session
+ * the fields hold (`keepsOwner`: whether the hub session to report to is kept, as it is for a project task).
  *
  * The pickers start from the form's base launch (`base`: the saved task's, overlaid with the one a save of the form sent
  * that has not reached it; none for a new task) and are one part of the draft (`TaskDraft`): the launch is the user's
@@ -38,9 +38,9 @@ function overridesOf(launch: ScheduledTaskLaunch) {
  * picking Automatic after a save that named an agent brings none back. The pickers behind it keep what they held, so an
  * agent picked again finds its account and settings as they were.
  */
-export function useTaskLaunch({ base, console, project, fields, keepsOwner }: {
+export function useTaskLaunch({ base, workspace, project, fields, keepsOwner }: {
   base: ScheduledTaskLaunch | undefined;
-  console: Console;
+  workspace: Workspace;
   project: Project | undefined;
   fields: Pick<TaskFields, "name" | "boundTo">;
   keepsOwner: boolean;
@@ -54,9 +54,9 @@ export function useTaskLaunch({ base, console, project, fields, keepsOwner }: {
   const [automatic, setAutomatic] = useState(startsAutomatic(base));
   const [follow, setFollow] = useState<LaunchFollow>({ base, keep: false });
   const accounts = useDaemonStore((s) => s.settings.accounts);
-  const targetAgent = defaultSessionAgent(console, project);
+  const targetAgent = defaultSessionAgent(workspace, project);
   const preset = launchPresetOf(start, accounts, targetAgent);
-  const choice = useLaunchChoice(console, project, undefined, undefined, preset);
+  const choice = useLaunchChoice(workspace, project, undefined, undefined, preset);
   // The account the launch names; none while it is Automatic.
   const namedAccount = choice.accountPicked ? choice.choice.account : undefined;
   const pickedBack = preset !== undefined && choice.choice.agent === preset.choice.agent && namedAccount === preset.choice.account;

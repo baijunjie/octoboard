@@ -8,7 +8,7 @@ import "../input/focusGuard";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { consoleOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, sessionOf } from "../fixtures/builders";
 import { setLanguage, t } from "../i18n/language";
 import type { NotificationWithdrawal, PlatformAdapter } from "../platform";
 import type { Session, Settings } from "../protocol";
@@ -24,8 +24,8 @@ import { useWaitingNotifications } from "./useWaitingNotifications";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-main", "Main");
-const second = consoleOf("c-second", "Second");
+const main = workspaceOf("c-main", "Main");
+const second = workspaceOf("c-second", "Second");
 const fix = sessionOf("s-fix", main.id, undefined, "Fix header", "idle");
 const triage = sessionOf("s-triage", second.id, undefined, "Triage", "working");
 const waiting = (session: Session): Session => ({ ...session, status: "waiting_user" });
@@ -68,7 +68,7 @@ function mount({ sessions = [fix, triage], ready = true, withChosen = true, sett
     },
     badge: { set: setBadge },
   };
-  const daemon = testDaemon({ state: { consoles: new Map([main, second].map((c) => [c.id, c])), sessions: new Map(sessions.map((s) => [s.id, s])), settings: { ...DEFAULT_SETTINGS, ...settings } } });
+  const daemon = testDaemon({ state: { workspaces: new Map([main, second].map((c) => [c.id, c])), sessions: new Map(sessions.map((s) => [s.id, s])), settings: { ...DEFAULT_SETTINGS, ...settings } } });
   const onOpen = vi.fn<(session: Session) => void>();
   const host = mountHost(<Probe ready={ready} shown={shown} onOpen={onOpen} />, { daemon, platform });
   const settled = () => act(async () => void (await flushPromises()));
@@ -180,7 +180,7 @@ it("opens the session whose notification is chosen, and nothing for another targ
 
   await choose(`session:${triage.id}`);
   expect(onOpen).toHaveBeenCalledTimes(1);
-  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: triage.id, console_id: second.id, status: "waiting_user" }));
+  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: triage.id, workspace_id: second.id, status: "waiting_user" }));
 
   await remove(triage.id);
   await choose(`session:${triage.id}`);

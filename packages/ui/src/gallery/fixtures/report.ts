@@ -1,13 +1,13 @@
-import type { ConsoleSessionColour, PageContent } from "../../protocol";
+import type { HubSessionColour, PageContent } from "../../protocol";
 import type { Scenario } from "../scenario";
 import type { Ui } from "../../fixtures/interact";
-import { consoleOf, pageOf, projectOf, processTreeOf, sessionOf, shellTerminalOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, pageOf, projectOf, processTreeOf, sessionOf, shellTerminalOf, snapshotState } from "../../fixtures/builders";
 import { allPagesDeleted, latestPageDeleted, pagePushed } from "./liveChanges";
 
 const GROUP = "Report panel";
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Search API");
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Search API");
 /** A report that is only text and a table: the page most scenarios here need and do not look at. */
 const summary = (title: string): PageContent => ({
   title,
@@ -19,13 +19,13 @@ const summary = (title: string): PageContent => ({
   }],
 });
 
-// Four console sessions keep empty, old, historical and newest reports independently.
-const hub1 = sessionOf("s-hub-1", console_.id, undefined, "Hub", "idle", { colour: "yellow" });
-const hub2 = sessionOf("s-hub-2", console_.id, undefined, "Hub 2", "idle", { colour: "lime" });
-const emptyHub = sessionOf("s-hub-empty", console_.id, undefined, "No reports", "idle", { colour: "cyan" });
-const oldHub = sessionOf("s-hub-old", console_.id, undefined, "Old report", "idle", { colour: "violet" });
+// Four hub sessions keep empty, old, historical and newest reports independently.
+const hub1 = sessionOf("s-hub-1", workspace_.id, undefined, "Hub", "idle", { colour: "yellow" });
+const hub2 = sessionOf("s-hub-2", workspace_.id, undefined, "Hub 2", "idle", { colour: "lime" });
+const emptyHub = sessionOf("s-hub-empty", workspace_.id, undefined, "No reports", "idle", { colour: "cyan" });
+const oldHub = sessionOf("s-hub-old", workspace_.id, undefined, "Old report", "idle", { colour: "violet" });
 const twoSessions = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [hub1, hub2, emptyHub, oldHub],
   pages: {
@@ -43,11 +43,11 @@ const twoSessions = snapshotState({
 // Project sessions that face the user push pages too. The Report panel is the selected session's own, beside the
 // project's shared Files and Terminal panels: one session with pages, another whose pages must not show in it,
 // and one with none.
-const withReport = sessionOf("s-proj-report", console_.id, project.id, "Add idempotency keys", "idle");
-const otherWithReport = sessionOf("s-proj-other", console_.id, project.id, "Audit the retry path", "idle");
-const withoutReport = sessionOf("s-proj-empty", console_.id, project.id, "Tidy the fixtures", "idle");
+const withReport = sessionOf("s-proj-report", workspace_.id, project.id, "Add idempotency keys", "idle");
+const otherWithReport = sessionOf("s-proj-other", workspace_.id, project.id, "Audit the retry path", "idle");
+const withoutReport = sessionOf("s-proj-empty", workspace_.id, project.id, "Tidy the fixtures", "idle");
 const projectSessions = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [withReport, otherWithReport, withoutReport],
   pages: {
@@ -63,27 +63,27 @@ const openProjectSession = (title: string) => async (ui: Ui) => {
 };
 
 // A project session whose report changes while it is on screen.
-const liveSession = sessionOf("s-proj-live", console_.id, project.id, "Plan the rollout", "idle");
+const liveSession = sessionOf("s-proj-live", workspace_.id, project.id, "Plan the rollout", "idle");
 const livePages = [
   pageOf("pl-1", liveSession.id, summary("Rollout, draft"), 60 * 3),
   pageOf("pl-2", liveSession.id, summary("Rollout, revised"), 60),
   pageOf("pl-3", liveSession.id, summary("Rollout, final"), 10),
 ];
-const liveProject = snapshotState({ consoles: [console_], projects: [project], sessions: [liveSession], pages: { [liveSession.id]: livePages } });
+const liveProject = snapshotState({ workspaces: [workspace_], projects: [project], sessions: [liveSession], pages: { [liveSession.id]: livePages } });
 
-// Sessions whose page list the daemon refuses: a console session that already holds pages from the
+// Sessions whose page list the daemon refuses: a hub session that already holds pages from the
 // snapshot, and ones that have none yet, so nothing but the failure is known about them.
 const listFailure = { code: "internal_error", params: { detail: "database is locked" }, message: "database is locked" };
-const stale = sessionOf("s-hub-stale", console_.id, undefined, "Stale pages", "idle", { colour: "yellow" });
-const unlisted = sessionOf("s-hub-unlisted", console_.id, undefined, "Pages never listed", "idle", { colour: "cyan" });
+const stale = sessionOf("s-hub-stale", workspace_.id, undefined, "Stale pages", "idle", { colour: "yellow" });
+const unlisted = sessionOf("s-hub-unlisted", workspace_.id, undefined, "Pages never listed", "idle", { colour: "cyan" });
 const failedLists = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [stale, unlisted],
   pages: { [stale.id]: [pageOf("stale-1", stale.id, summary("Earlier report"), 60 * 3)] },
 });
 
-// Pages that still hold a form, from before a report page became read-only. Each console session below holds one page, so a
+// Pages that still hold a form, from before a report page became read-only. Each hub session below holds one page, so a
 // scenario picks its page by selecting the session.
 const platforms = [{ value: "macos", label: "macOS" }, { value: "windows", label: "Windows" }, { value: "linux", label: "Linux" }];
 
@@ -208,13 +208,13 @@ const gallery: PageContent = {
   }],
 };
 
-const formHub = (id: string, title: string, colour: ConsoleSessionColour) => sessionOf(id, console_.id, undefined, title, "idle", { colour });
+const formHub = (id: string, title: string, colour: HubSessionColour) => sessionOf(id, workspace_.id, undefined, title, "idle", { colour });
 const everyHub = formHub("s-form-all", "Every component", "teal");
 const decidedHub = formHub("s-form-decided", "Release decided", "cyan");
 const untrustedHub = formHub("s-form-untrusted", "Untrusted Markdown", "orange");
 const imagesHub = formHub("s-form-images", "Report with pictures", "pink");
 const formPages = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [everyHub, decidedHub, untrustedHub],
   pages: {
@@ -228,29 +228,29 @@ const formPages = snapshotState({
 
 // Its own state: a session added to `formPages` would show in the sidebar of every scenario that shares it.
 const imagesPages = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [imagesHub],
   pages: { [imagesHub.id]: [pageOf("pf-images", imagesHub.id, gallery, 10)] },
 });
 
-/** Selects the console session and brings its Report into view. */
+/** Selects the hub session and brings its Report into view. */
 const openForm = (title: string) => async (ui: Ui) => {
   await ui.press(ui.session(title));
   await ui.showPanel("report");
 };
 
 const panelState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [withReport],
   pages: { [withReport.id]: [pageOf("pc-1", withReport.id, summary("Idempotency keys, ready for review"), 20)] },
   shellTerminals: [shellTerminalOf("sh-report", project, "zsh", 0)],
 });
-const switchingProject = projectOf("p-panel-switch", console_.id, "Website");
-const switchingSession = sessionOf("s-panel-switch", console_.id, switchingProject.id, "Adjust the page layout", "idle");
+const switchingProject = projectOf("p-panel-switch", workspace_.id, "Website");
+const switchingSession = sessionOf("s-panel-switch", workspace_.id, switchingProject.id, "Adjust the page layout", "idle");
 const threePanelState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project, switchingProject],
   sessions: [withReport, withoutReport, switchingSession],
   pages: { [withReport.id]: [pageOf("pc-1", withReport.id, summary("Idempotency keys, ready for review"), 20)] },
@@ -285,7 +285,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "All open panels in a floating group",
-    description: "The right pane is set to float even on a wide screen. Hovering its group icon in the top bar reveals Report, Terminal and Files together over a conversation view that keeps the full available width. Individual panel toggles also reveal the whole group. The window's right-edge trigger is 48px wide, matching the left rail: rest there for 200ms to reveal the group, or cross it briefly and leave to confirm it stays hidden. Moving from a top-bar trigger through the small gap directly below it into the revealed cards keeps the group visible, including when the pointer pauses in that gap. Moving away from this connecting strip still hides the group after the normal delay. On the left, a 200ms pause over blank rail space reveals the sidebar; console avatars keep their separate 130ms delay, while Usage, Settings and other action buttons are excluded. Move away to hide it after a short delay, then compare those three entry points. Move onto the width grip along its terminal-side edge and drag it: the grip remains reachable and resizing keeps the group visible, with a 546px minimum for its two columns. Clicking the group icon restores docking on a wide screen. At 800px the sidebar can remain docked while the right group floats automatically; clicking either side’s group icon reveals its floating group and keeps it visible on repeated clicks, preserving the saved docking preference. While the group is visible, an individual panel icon closes its open card or opens its closed card; other open cards remain visible, and closing the last card hides the group. When the group is hidden, pressing an individual icon first reveals the group without closing that icon’s already-open card. A card’s X also closes that card; leaving the group or pressing Escape dismisses it without closing its cards. Its height separators and outer width grip remain operable while it floats. Choose Phone (390px): at 768px and narrower the edge trigger and group icon are absent, and this same view opens Report as a single floating card. Swipe towards the start to cycle available cards and towards the end to close the shown card; individual panel toggles retain the mobile one-card interaction.",
+    description: "The right pane is set to float even on a wide screen. Hovering its group icon in the top bar reveals Report, Terminal and Files together over a conversation view that keeps the full available width. Individual panel toggles also reveal the whole group. The window's right-edge trigger is 48px wide, matching the left rail: rest there for 200ms to reveal the group, or cross it briefly and leave to confirm it stays hidden. Moving from a top-bar trigger through the small gap directly below it into the revealed cards keeps the group visible, including when the pointer pauses in that gap. Moving away from this connecting strip still hides the group after the normal delay. On the left, a 200ms pause over blank rail space reveals the sidebar; workspace avatars keep their separate 130ms delay, while Usage, Settings and other action buttons are excluded. Move away to hide it after a short delay, then compare those three entry points. Move onto the width grip along its terminal-side edge and drag it: the grip remains reachable and resizing keeps the group visible, with a 546px minimum for its two columns. Clicking the group icon restores docking on a wide screen. At 800px the sidebar can remain docked while the right group floats automatically; clicking either side’s group icon reveals its floating group and keeps it visible on repeated clicks, preserving the saved docking preference. While the group is visible, an individual panel icon closes its open card or opens its closed card; other open cards remain visible, and closing the last card hides the group. When the group is hidden, pressing an individual icon first reveals the group without closing that icon’s already-open card. A card’s X also closes that card; leaving the group or pressing Escape dismisses it without closing its cards. Its height separators and outer width grip remain operable while it floats. Choose Phone (390px): at 768px and narrower the edge trigger and group icon are absent, and this same view opens Report as a single floating card. Swipe towards the start to cycle available cards and towards the end to close the shown card; individual panel toggles retain the mobile one-card interaction.",
     state: panelState,
     preferences: { asideDocked: false, asideWidth: 320, panelStacks: { project: { open: ["terminal", "files"], shares: {} } } },
     steps: [
@@ -320,12 +320,12 @@ export const reportScenarios: Scenario[] = [
     steps: [openProjectSession(withReport.title), (ui) => ui.closeDrawer(), (ui) => ui.pressInPanel("report", ui.t("panel.maximize"))],
   },
   {
-    id: "report-two-console-sessions",
+    id: "report-two-hub-sessions",
     group: GROUP,
     category: "normal",
     title: "Latest of several reports",
     state: twoSessions,
-    description: "The latest of the console session's three reports is shown; pagination belongs to the selected console session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest, and the Report panel maximizes over the conversation view's area, as the agent pushing a page does). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the console session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
+    description: "The latest of the hub session's three reports is shown; pagination belongs to the selected hub session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest, and the Report panel maximizes over the conversation view's area, as the agent pushing a page does). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the hub session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
     steps: [
       (ui) => ui.press(ui.session("Hub 2")),
       (ui) => ui.showPanel("report"),
@@ -399,7 +399,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Project session with a report",
-    description: "A project session that has pages: the right pane stacks a Report card above the project's Files card, and the top bar offers the Report, Terminal and Files toggles in that order, the order the cards stack, Report and Files pressed. Close either card and reopen it: the pair remains stacked in one column, preserving the card width. The Report shows only the selected session's two pages, on the latest, not those of the project's other session. Selecting that other session swaps the Report for its own page; the Files card stays as it was. Choose Phone (390px) to see the layout at 768px and narrower: the Report floats over the terminal as the only card, as a console session's does, and the top bar lists the Report, Terminal and Files toggles, Report pressed. The \"Live changes\" buttons delete the newest page (the pager moves back and the count drops), delete all of the session's pages (the card and its toggle go, the terminal uncovered) and push a page (at 768px and narrower only the toggle returns, not pressed: the card does not float again until the toggle is pressed; wider, the Report opens again, maximized over the conversation view's area, as the agent pushing a page does).",
+    description: "A project session that has pages: the right pane stacks a Report card above the project's Files card, and the top bar offers the Report, Terminal and Files toggles in that order, the order the cards stack, Report and Files pressed. Close either card and reopen it: the pair remains stacked in one column, preserving the card width. The Report shows only the selected session's two pages, on the latest, not those of the project's other session. Selecting that other session swaps the Report for its own page; the Files card stays as it was. Choose Phone (390px) to see the layout at 768px and narrower: the Report floats over the terminal as the only card, as a hub session's does, and the top bar lists the Report, Terminal and Files toggles, Report pressed. The \"Live changes\" buttons delete the newest page (the pager moves back and the count drops), delete all of the session's pages (the card and its toggle go, the terminal uncovered) and push a page (at 768px and narrower only the toggle returns, not pressed: the card does not float again until the toggle is pressed; wider, the Report opens again, maximized over the conversation view's area, as the agent pushing a page does).",
     state: projectSessions,
     steps: [openProjectSession(withReport.title), (ui) => ui.showPanel("report")],
     liveChanges: [
@@ -460,7 +460,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Reports that could not be listed, none known yet",
-    description: "The console session has no page the panel knows of, so the failure takes the panel's place in the empty-state shape, under the panel header: a danger glyph, the heading and the application's generic sentence. The daemon's raw message sits on a surface of its own under the sentence, with Try again as the only button below it.",
+    description: "The hub session has no page the panel knows of, so the failure takes the panel's place in the empty-state shape, under the panel header: a danger glyph, the heading and the application's generic sentence. The daemon's raw message sits on a surface of its own under the sentence, with Try again as the only button below it.",
     state: failedLists,
     pageListErrors: { [unlisted.id]: listFailure },
     steps: [
@@ -562,7 +562,7 @@ const markedReport: PageContent = {
     ] },
   ],
 };
-const markedHub = sessionOf("s-hub-marked", console_.id, undefined, "发布检查", "idle", { colour: "blue" });
+const markedHub = sessionOf("s-hub-marked", workspace_.id, undefined, "发布检查", "idle", { colour: "blue" });
 
 /** Stats in columns, then every tone of callout, key-values, code, a diff and both kinds of copyable block, with a rule
  * between blocks: plain and labelled in the page's body, in a section, in a column (a section, as the daemon asks for
@@ -728,7 +728,7 @@ const sortedHub = formHub("s-visual-table-sorted", "Table sorted and filtered", 
 const noMatchHub = formHub("s-visual-table-no-match", "Table with no match", "violet");
 const copiedHub = formHub("s-visual-copy", "Copy a command", "orange");
 const visualPages = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [visualHub, tabsHub, tablesHub, sortedHub, noMatchHub, copiedHub],
   pages: {
@@ -757,7 +757,7 @@ export const reportVisualScenarios: Scenario[] = [
     category: "normal",
     title: "Page whose titles, labels, values and cells hold Markdown marks",
     description: "Every text outside the Markdown blocks draws its bold, italic, strikethrough, inline code and links in place, at the size and line height around it: the page's title, two stats, a callout's title, a section's heading, key-values (one value a bulleted list whose wrapped line starts under its text, one two paragraphs with a small gap between them; the ignore patterns keep their asterisks), the table's caption, headers and cells, the rule's label, the captions of the code and copyable blocks, and the tabs' names. The code and the copyable text keep their asterisks, as they are copied. The chart draws plain text, so its title, legend and axis only lose the marks. Sort the table by 模块, and filter it by 阻塞.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [markedHub], pages: { [markedHub.id]: [pageOf("marked-1", markedHub.id, markedReport, 5)] } }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [markedHub], pages: { [markedHub.id]: [pageOf("marked-1", markedHub.id, markedReport, 5)] } }),
     steps: [openForm(markedHub.title)],
   },
   {

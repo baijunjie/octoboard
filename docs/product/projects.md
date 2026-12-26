@@ -1,9 +1,9 @@
 # Projects
 
-A **project** is a directory on a host, associated with one console (see `docs/product/consoles.md`). A project is
-associated either by the user or by its console session. Most of a project's settings can be changed by its console
+A **project** is a directory on a host, associated with one workspace (see `docs/product/workspaces.md`). A project is
+associated either by the user or by its hub session. Most of a project's settings can be changed by its hub
 session as well as by the user (see `docs/product/agent-settings-tools.md`). Sessions that run inside projects are
-described in `docs/product/sessions.md`, and carrying projects to another machine with their consoles in
+described in `docs/product/sessions.md`, and carrying projects to another machine with their workspaces in
 `docs/product/configuration-export-and-import.md`.
 
 A project carries a name, an optional description (see "The project's description" below), the directory it points at,
@@ -16,11 +16,11 @@ following the application-wide value until the project holds one of its own (see
 settings" in `docs/product/git-workflow-settings.md`). Every project is bound to a host (see "Hosts" below).
 
 A project also carries whether the user has given Octoboard permission to press any agent's trust confirmation for
-its directory without asking. A project starts without that permission, including one the console session associates;
+its directory without asking. A project starts without that permission, including one the hub session associates;
 it is given only by "Trust and continue" in the dialog Octoboard shows when a session of the project stops on its
 agent's trust confirmation, and it is not part of the project's editable fields. Separately from any project, the user
 can trust a whole folder, which covers every project under it — including any associated there later, by the user or
-by the console session — without giving any of them that permission; a trusted folder is not stored with a project, so
+by the hub session — without giving any of them that permission; a trusted folder is not stored with a project, so
 editing or removing a project does not affect it (see "Trusted folders" in `docs/product/folder-trust.md`). The rules
 are in "The trust permission" in `docs/product/folder-trust.md`.
 
@@ -36,7 +36,7 @@ There are three sources:
 
 For a single directory, the form asks the daemon about the path as soon as it is entered or picked (after a short pause
 when typed): an existing directory's agent is read and preselected in the Default agent field, which stays changeable;
-a missing directory has no detected agent and follows the console's default. See "The project's default agent". This
+a missing directory has no detected agent and follows the workspace's default. See "The project's default agent". This
 check only reads the path: entering it, checking it, or cancelling the form creates nothing. While the answer for the
 current path is outstanding the form says it is checking, and the fields below the path (name, description, tags,
 default agent) and the submit button
@@ -90,14 +90,14 @@ slash — without resolving symbolic links, so a path through a link is kept as 
 the project is decided by where the recorded path really leads on disk, not by its text (see "Trusted folders" in
 `docs/product/folder-trust.md`).
 
-The console session can associate a project itself, from the same three sources and under all the
+The hub session can associate a project itself, from the same three sources and under all the
 rules in this section, and a stricter one for a repository URL it clones (see "Adding a project with its settings" in
 `docs/product/agent-settings-tools.md`).
 
 The **default clone directory** is where a clone lands when no parent directory is named. It is `~/Projects` (expanded
 to the home directory) until the user sets one in Settings' Git section (see "Default clone directory" in
 `docs/product/git-settings.md`), and follows the same path rules as any other path here. The form starts its "Clone into"
-field with it, and the console session's `add_project` falls back to it when it gives no `path` for a clone; a path is
+field with it, and the hub session's `add_project` falls back to it when it gives no `path` for a clone; a path is
 still required for the other two sources. The form keeps the local directory and clone parent directory separately:
 changing sources and returning retains each entered value. The directory is created if it does not exist.
 
@@ -123,7 +123,7 @@ The form's collapsed **Advanced** section (see "The project's account, model and
 under its **Git workflow** group, the new project's own git workflow settings, each following the application-wide value
 unless a value is picked for it (see "Reading and changing them" in `docs/product/git-workflow-settings.md`).
 
-A directory that is already associated with the same console is skipped rather than associated twice. Associating a
+A directory that is already associated with the same workspace is skipped rather than associated twice. Associating a
 parent directory again after new repositories have appeared beneath it therefore adds only the new ones. If every
 directory found is already associated, the request is refused and says so. This holds for every way a project is
 associated: a single directory, a parent directory, a clone, and an import.
@@ -132,10 +132,10 @@ associated: a single directory, a parent directory, a clone, and an import.
 symbolic link and the path it leads to, or two spellings that differ only in letter case on a file system that does
 not tell case apart, name one directory (compared by device and inode). A path with nothing at it, one that cannot be
 read, or one on a file system that reports no usable inode is compared by its lexically normalised form instead, and
-two paths of the same normalised form always count as the same directory. Looking at the console's existing projects
+two paths of the same normalised form always count as the same directory. Looking at the workspace's existing projects
 on the file system is bounded at **10 seconds** a request, so a project on a mount that does not answer cannot hold the
 request; past that, the request compares those projects by their normalised paths alone, and so does every later
-request for the same console until that look has finished. The new project's path is recorded as
+request for the same workspace until that look has finished. The new project's path is recorded as
 given (see above), not as the directory it leads to. Two entries beneath one parent directory that are the same
 directory, such as a repository and a symbolic link to it, become one project, under the entry whose name sorts first
 (byte by byte).
@@ -160,7 +160,7 @@ their full length. Text ignored for a parent-directory association that finds se
 
 The project dialog has a Name field when associating a single directory or a git URL, and hides it while the source is
 a parent directory: a parent-directory association made from the dialog gives no name, so every project it creates is
-named after its directory. Only the console session can give a name to a parent-directory association (see "Adding a
+named after its directory. Only the hub session can give a name to a parent-directory association (see "Adding a
 project with its settings" in `docs/product/agent-settings-tools.md`), and it applies under the rule above.
 
 ## The project's description
@@ -179,43 +179,43 @@ dialog hides the field while the source is a parent directory, as it hides the N
 association that finds more than one repository stores none on any of them, whatever was given.
 
 Agent sessions read it only as data, from the project's settings that the MCP tools return (see "A project's settings"
-in `docs/product/agent-settings-tools.md`): the console session for every project of its console, a project session for
+in `docs/product/agent-settings-tools.md`): the hub session for every project of its workspace, a project session for
 its own project. Octoboard writes it into no instruction file and into no text a session is launched or messaged with.
 
 ## The project's default agent
 
-A project may carry its own default agent, or leave it unset to follow its console's default agent for project sessions
-(see `docs/product/consoles.md`). The selection order for a new session is in "Which agent a session uses" in
+A project may carry its own default agent, or leave it unset to follow its workspace's default agent for project sessions
+(see `docs/product/workspaces.md`). The selection order for a new session is in "Which agent a session uses" in
 `docs/product/opening-sessions.md`. A default agent this build does not support, stored by a build that did, is read as
 in "Data of an agent this build does not support" in `docs/product/supported-agents.md`.
 
-The project dialog, both when associating and when editing a project, offers "unset" as a "Same as console" choice
+The project dialog, both when associating and when editing a project, offers "unset" as a "Same as workspace" choice
 listed first and preselected for a new project (a parent directory preselects "Detect from files" instead); a badge
-after it names the agent the console's default for project sessions currently resolves to — the console's default for
-console sessions while the one for project sessions is unset — with that agent's icon shown dimmed, or it is a bare
-"Same as console" when the console is not known. Choosing a specific agent stores it as the project's own default. The
-agents listed follow "Which agents the agent pickers list" in `docs/product/consoles.md`.
+after it names the agent the workspace's default for project sessions currently resolves to — the workspace's default for
+hub sessions while the one for project sessions is unset — with that agent's icon shown dimmed, or it is a bare
+"Same as workspace" when the workspace is not known. Choosing a specific agent stores it as the project's own default. The
+agents listed follow "Which agents the agent pickers list" in `docs/product/workspaces.md`.
 
 Associating a project with no default agent given looks at the directory's top level once and stores the agent it is set
 up for as the project's own default, shown and editable in Project settings like any chosen one. For a single directory
 or a git URL the form has already done this before submitting and shows the result preselected in the field (a choice
-made by hand stays only until the path or URL changes, which reads it again); "Same as console" chosen after that means
-none, and the project follows the console's default for project sessions. For a parent directory there is no pre-read,
+made by hand stays only until the path or URL changes, which reads it again); "Same as workspace" chosen after that means
+none, and the project follows the workspace's default for project sessions. For a parent directory there is no pre-read,
 and the field offers one more choice, "Detect from files", listed first and selected on arriving at that source (and
 given up when the source changes): each repository found is detected on its own at association, and one that cannot be
-decided follows the console's default for project sessions. "Same as console" keeps its meaning of following that
+decided follows the workspace's default for project sessions. "Same as workspace" keeps its meaning of following that
 default with no detection, and choosing an agent applies it to every repository found. For this source a line under the
 field says that an agent chosen here applies to every repository, and a "?" beside the field's label explains the detect
 choice: what it looks for in each repository — the file and folder names each agent is detected by, as the daemon serves
 them, each name once and in the agents' order (see "The agents and their order" in `docs/product/supported-agents.md`),
 which today reads `CLAUDE.md`, `.claude`, `.codex`, `AGENTS.md`, `.agents` and `.grok` — and that a repository it cannot
-decide on inherits from the console. The same rules apply to what is read: `CLAUDE.md` or `.claude` means Claude Code,
+decide on inherits from the workspace. The same rules apply to what is read: `CLAUDE.md` or `.claude` means Claude Code,
 `.codex` means Codex, and `.grok` means Grok Build; `AGENTS.md` or `.agents` mean Codex too, but only when `.grok` is
 absent, since Grok Build reads them as well. When no marker is found, or markers of more than one agent are (a directory
-with both `CLAUDE.md` and `AGENTS.md`, say), nothing is stored and the project keeps following the console's default for
+with both `CLAUDE.md` and `AGENTS.md`, say), nothing is stored and the project keeps following the workspace's default for
 project sessions. Nothing is stored either when the detected agent is known not to be on the login shell's `PATH`. A
 default chosen by the user is never replaced by detection, and this holds for every association source and for projects
-the console session associates, which always detect when they give none.
+the hub session associates, which always detect when they give none.
 
 ## The project's account, model and reasoning effort
 
@@ -224,19 +224,19 @@ its own compatibility switches for the sessions opened under it. All of them are
 account belongs to one agent and model names, effort levels and switches are each agent's own, and a session reads only
 the set of its own agent.
 
-- **The account** has three states: **inheriting the console's reference** for that agent, which is the state a new
+- **The account** has three states: **inheriting the workspace's reference** for that agent, which is the state a new
   project is in; **the agent's default account** — pinning nothing, the state described in "Agent config directories" in
-  `docs/product/consoles.md` — which is a choice of its own here, available even where the console names an account; or
-  a **named account** of that agent. The last two take the place of the console's for sessions of that agent opened
+  `docs/product/workspaces.md` — which is a choice of its own here, available even where the workspace names an account; or
+  a **named account** of that agent. The last two take the place of the workspace's for sessions of that agent opened
   under the project afterwards. The order a session resolves its account in, and which sessions reach the project's
   setting at all, are in "Which account a session uses" in `docs/product/opening-sessions.md`, and what an account is in
-  "Agent config directories" in `docs/product/consoles.md`. Removing an account in Settings puts every project that
-  named it back to inheriting its console's reference, and leaves a project on the agent's default account as it is.
-- **The model and the reasoning effort**, each left unset, fall back separately to the console's project session
-  value for that agent, else to the agent's own default; the console's console session values never apply. See
+  "Agent config directories" in `docs/product/workspaces.md`. Removing an account in Settings puts every project that
+  named it back to inheriting its workspace's reference, and leaves a project on the agent's default account as it is.
+- **The model and the reasoning effort**, each left unset, fall back separately to the workspace's project session
+  value for that agent, else to the agent's own default; the workspace's hub session values never apply. See
   `docs/product/model-and-reasoning-effort.md`.
 - **The compatibility switches** of that agent, each following until the project holds On or Off for it, fall back
-  separately to the console's project session value, else to the agent-level value. See
+  separately to the workspace's project session value, else to the agent-level value. See
   `docs/product/compatibility-switches-in-launch-settings.md`.
 
 The project dialog, both when associating and when editing a project, joins the account picker to the **Default agent**
@@ -247,16 +247,16 @@ Each tab lists models for the account that agent would use. Saving applies edits
 The **Git workflow** group below the frame applies to the whole project (see
 "Reading and changing them" in `docs/product/git-workflow-settings.md`).
 
-The account picker lists, in this order, the inherited entry, "Same as console", with a badge
-naming the account the console resolves to for that agent (the agent's default account when the console pins none); the
+The account picker lists, in this order, the inherited entry, "Same as workspace", with a badge
+naming the account the workspace resolves to for that agent (the agent's default account when the workspace pins none); the
 agent's default account, named as it is everywhere else; and then that agent's own accounts. It is offered only when
 that agent has an account of its own. A project whose named account is no longer stored shows the inherited entry, and
 keeps what it has stored until another entry is picked. A turned-off account — the default account or one of the agent's
 own (see "Turning an account off" in `docs/product/agent-accounts.md`) — is left out of the picker, except the one the
-project named when the dialog opened and the one picked in it now: as in the console dialog, since a project's account
+project named when the dialog opened and the one picked in it now: as in the workspace dialog, since a project's account
 is a lasting preference, that one stays listed and pickable, with a short note "Disabled" under its name and, as its
-description for assistive technology, that sessions cannot open on it until it is turned back on. "Same as console"
-carries no such mark, its badge naming the console's account as usual. A project that names a turned-off account keeps
+description for assistive technology, that sessions cannot open on it until it is turned back on. "Same as workspace"
+carries no such mark, its badge naming the workspace's account as usual. A project that names a turned-off account keeps
 it; the sessions that would run on it are refused until then.
 
 While a new project on a **parent directory** is set to "Detect from files" the account picker is not shown and the
@@ -264,8 +264,8 @@ Advanced section holds the Git workflow group alone, since no agent is settled �
 its own — and any account, model, effort or switch set before the source changed is not stored. The Advanced section stays open
 or closed as it was when the Default agent field or the source changes.
 
-A project the console session associates takes the accounts, models, efforts and switches its call gives, and otherwise
-inherits its console's account for every agent, leaves every model and effort unset and follows for every switch. A parent-directory association gives
+A project the hub session associates takes the accounts, models, efforts and switches its call gives, and otherwise
+inherits its workspace's account for every agent, leaves every model and effort unset and follows for every switch. A parent-directory association gives
 every project it creates the same values the form, or the call, was filled in with.
 
 A changed account applies to sessions opened afterwards; a changed model, effort or switch reaches a project session's
@@ -340,13 +340,13 @@ requires meeting the limit. Configuration import also preserves overlong values 
 `docs/product/configuration-export-and-import.md`).
 
 The default agent can be cleared, which puts the project
-back to following the console's default for project sessions; the account can be put on any of its three states,
-inheriting the console's reference among them, and the model and the effort back to unset.
+back to following the workspace's default for project sessions; the account can be put on any of its three states,
+inheriting the workspace's reference among them, and the model and the effort back to unset.
 
 Saving the project dialog sends only the fields the user changed, and a field changed elsewhere while it is open shows
 the current value (see "A form while its record changes elsewhere" in `docs/product/concurrent-edits.md`).
 
-The console session can make the same changes to its console's projects (see "Changing a project: `update_project`" in
+The hub session can make the same changes to its workspace's projects (see "Changing a project: `update_project`" in
 `docs/product/agent-settings-tools.md`), its own git workflow settings included. How the project dialog offers those
 is in "Reading and changing them" in `docs/product/git-workflow-settings.md`.
 

@@ -20,7 +20,7 @@ import { FadedScroller } from "../components/scroll/scrollFade";
 import type { NewSessionRequest } from "../dialogs/dialogRequest";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { hasVisibleContext } from "../sessions/contextUsage";
 import { sessionAccountModelLine, sessionDisplayTitle, statusLabel } from "../sessions/sessionLabel";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
@@ -36,10 +36,10 @@ import { SessionEmptyRow } from "./SessionEmptyRow";
 import { NewSessionMenu } from "./NewSessionMenu";
 import { useNoAgentReason } from "./useNewSessionMode";
 import { SessionActions } from "./SessionActions";
-import { archivePreviewSessions, archivedSessions, boundArchivedSessions, boundElsewhere, consoleSessionAbove, focusGroupRows, focusGroups, liveSessionRows, type NestedSession, notUnderConsoleSession, switchStrip, type SwitchStripEntry } from "../sessions/order";
+import { archivePreviewSessions, archivedSessions, boundArchivedSessions, boundElsewhere, hubSessionAbove, focusGroupRows, focusGroups, liveSessionRows, type NestedSession, notUnderHubSession, switchStrip, type SwitchStripEntry } from "../sessions/order";
 import { FocusModeContext } from "./focusModeContext";
 import { ShortcutTooltip } from "./sessionShortcuts";
-import { projectFocusIncludeConsoleSessions } from "./projectFocusPreference";
+import { projectFocusIncludeHubSessions } from "./projectFocusPreference";
 import { hasSessionMarks, PinButton, SessionMarkButtons } from "./MarkButtons";
 import { useSessionRowModel } from "./sessionRowModel";
 import type { SidebarHandlers } from "./types";
@@ -82,9 +82,9 @@ function FocusHeader({
   );
 }
 
-/** What a focus view's header names, as its flexing item. A project's header gives the console's
- * name over the project's, the project's name being the view's own heading; a console session's
- * gives the console's name alone as the heading, the session's title being on the card below. What
+/** What a focus view's header names, as its flexing item. A project's header gives the workspace's
+ * name over the project's, the project's name being the view's own heading; a hub session's
+ * gives the workspace's name alone as the heading, the session's title being on the card below. What
  * the view holds reads as sections of that heading: the sections below are a level under it, and
  * the project groups inside those a level under them again.
  * `min-w-16` is the floor itself: this is the flex item (`flex-1`'s basis is 0%, so a floor on the
@@ -106,23 +106,23 @@ function FocusBranch({ children }: { children: React.ReactNode }): React.ReactEl
 }
 
 /** A project's focus mode: the sidebar given over to one project, its sessions not bound to a
- * console session as cards, each with the sessions bound to it under it, then the console sessions
+ * hub session as cards, each with the sessions bound to it under it, then the hub sessions
  * that hold the rest and its recent archive. The optional combined view lists every live session
- * with its console session colour instead of the summary chips; its archive scope stays the same. */
+ * with its hub session colour instead of the summary chips; its archive scope stays the same. */
 export function ProjectFocusView({
   handlers,
-  console: parentConsole,
+  workspace: parentWorkspace,
   project,
   sessions,
   owners,
   selectedSessionId,
 }: {
   handlers: SidebarHandlers;
-  console: Console;
+  workspace: Workspace;
   project: Project;
   /** Every session of the project, whatever its status and binding. */
   sessions: Session[];
-  /** This console's console sessions, by id, to name the owners of the sessions left out. */
+  /** This workspace's hub sessions, by id, to name the owners of the sessions left out. */
   owners: Map<string, Session>;
   selectedSessionId?: string;
 }): React.ReactElement {
@@ -132,17 +132,17 @@ export function ProjectFocusView({
   // own entry, which keeps the same `GitStatus` reference until that entry itself changes, so no
   // `useShallow` is needed.
   const gitStatus = useDaemonStore((s) => s.gitStatuses.get(project.id));
-  const includeConsoleSessions = projectFocusIncludeConsoleSessions.useValue();
+  const includeHubSessions = projectFocusIncludeHubSessions.useValue();
   const order = sessionOrderPreference.useValue();
   const ranking = useSessionRanking();
-  const live = liveSessionRows(includeConsoleSessions ? sessions : notUnderConsoleSession(sessions, owners), ranking, order.sessions);
+  const live = liveSessionRows(includeHubSessions ? sessions : notUnderHubSession(sessions, owners), ranking, order.sessions);
   const byId = new Map(sessions.map((session) => [session.id, session]));
-  const consoleOwner = (session: Session) => consoleSessionAbove(session, (id) => byId.get(id) ?? owners.get(id));
+  const hubOwner = (session: Session) => hubSessionAbove(session, (id) => byId.get(id) ?? owners.get(id));
   const archived = archivedSessions(sessions);
   const elsewhere = boundElsewhere(sessions, owners, ranking, order.sessions);
   const noAgents = useNoAgentReason();
-  const newSession = (): NewSessionRequest => ({ kind: "new-session", console: parentConsole, project, binding: { kind: "unbound" } });
-  const viewAll = () => handlers.onOpenArchive({ console: project.console_id, project: project.id });
+  const newSession = (): NewSessionRequest => ({ kind: "new-session", workspace: parentWorkspace, project, binding: { kind: "unbound" } });
+  const viewAll = () => handlers.onOpenArchive({ workspace: project.workspace_id, project: project.id });
   const headerRef = useRef<HTMLDivElement>(null);
   const gitRetry = useGitRetryAnnouncement(project.id);
   const switchFocus = useFocusHandoff(() => headerRef.current?.querySelector("button")?.focus());
@@ -152,7 +152,7 @@ export function ProjectFocusView({
   return (
     <FocusModeContext value={true}>
       <FocusHeader handlers={handlers} ref={headerRef}>
-        <FocusTitle heading={project.name} overline={parentConsole.name} sharesRow={showsBranch} />
+        <FocusTitle heading={project.name} overline={parentWorkspace.name} sharesRow={showsBranch} />
         {/* Alone in the header, so a tap on it opens the popover. */}
         {showsBranch && (
           <FocusBranch>
@@ -177,10 +177,10 @@ export function ProjectFocusView({
               <span className="contents" {...switchFocus}>
                 <Switch
                   size="sm"
-                  label={t("sidebar.focus.includeConsoleSessions")}
-                  tooltip={t("sidebar.focus.includeConsoleSessions")}
-                  selected={includeConsoleSessions}
-                  onSelectedChange={(value) => projectFocusIncludeConsoleSessions.set(value)}
+                  label={t("sidebar.focus.includeHubSessions")}
+                  tooltip={t("sidebar.focus.includeHubSessions")}
+                  selected={includeHubSessions}
+                  onSelectedChange={(value) => projectFocusIncludeHubSessions.set(value)}
                 />
               </span>
             )}
@@ -196,10 +196,10 @@ export function ProjectFocusView({
           ) : (
             // The padding covers the cards' shadow so the opaque sticky headings do not paint over it.
             <div className="py-1.5">
-              <SessionCards handlers={handlers} sessions={live} selectedSessionId={selectedSessionId} consoleOwner={includeConsoleSessions ? consoleOwner : undefined} />
+              <SessionCards handlers={handlers} sessions={live} selectedSessionId={selectedSessionId} hubOwner={includeHubSessions ? hubOwner : undefined} />
             </div>
           )}
-          {!includeConsoleSessions && elsewhere && <BoundElsewhere handlers={handlers} count={elsewhere.count} owners={elsewhere.owners} />}
+          {!includeHubSessions && elsewhere && <BoundElsewhere handlers={handlers} count={elsewhere.count} owners={elsewhere.owners} />}
         </section>
         <ArchivedList handlers={handlers} archived={archived} selectedSessionId={selectedSessionId} onViewAll={viewAll} />
       </FadedScroller>
@@ -207,26 +207,26 @@ export function ProjectFocusView({
   );
 }
 
-/** A console session's focus mode: the sidebar given over to the console session's own card, fixed
+/** A hub session's focus mode: the sidebar given over to the hub session's own card, fixed
  * above the list, and to the projects that have a session bound to it and, within each, only those
  * sessions as cards — a bound coordinator among them carrying its own sessions under it — with its
  * archived bound sessions below. A session opened from here is bound to it, with no choice offered.
  * What has no meaning here is left out: a project's own focus mode (`projectMenu`'s `nested`
  * placement on the project headings here) and the project list's filter. */
-export function ConsoleSessionFocusView({
+export function HubSessionFocusView({
   handlers,
-  console: parentConsole,
-  consoleSession,
+  workspace: parentWorkspace,
+  hubSession,
   projects,
   sessions,
   selectedSessionId,
 }: {
   handlers: SidebarHandlers;
-  console: Console;
-  consoleSession: Session;
-  /** The console's projects. */
+  workspace: Workspace;
+  hubSession: Session;
+  /** The workspace's projects. */
   projects: Project[];
-  /** Every session of the console. */
+  /** Every session of the workspace. */
   sessions: Session[];
   selectedSessionId?: string;
 }): React.ReactElement {
@@ -238,22 +238,22 @@ export function ConsoleSessionFocusView({
   const selectedProjectId = useSessionProjectId(selectedSessionId);
   const order = sessionOrderPreference.useValue();
   const ranking = useSessionRanking();
-  const groups = focusGroups(projects, sessions, consoleSession.id, ranking, order);
+  const groups = focusGroups(projects, sessions, hubSession.id, ranking, order);
   const liveCount = groups.reduce((sum, group) => sum + group.sessions.length, 0);
-  const archived = boundArchivedSessions(sessions, consoleSession.id);
-  const newSession = (project: Project): NewSessionRequest => ({ kind: "new-session", console: parentConsole, project, binding: { kind: "bound", to: consoleSession } });
-  const viewAll = () => handlers.onOpenArchive({ console: parentConsole.id, consoleSession: consoleSession.id });
-  const strip = switchStrip(sessions, parentConsole.id, ranking);
+  const archived = boundArchivedSessions(sessions, hubSession.id);
+  const newSession = (project: Project): NewSessionRequest => ({ kind: "new-session", workspace: parentWorkspace, project, binding: { kind: "bound", to: hubSession } });
+  const viewAll = () => handlers.onOpenArchive({ workspace: parentWorkspace.id, hubSession: hubSession.id });
+  const strip = switchStrip(sessions, parentWorkspace.id, ranking);
 
   return (
     <FocusModeContext value={true}>
       <FocusHeader handlers={handlers}>
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <PaneTitle heading={parentConsole.name} className="min-w-0 max-w-max flex-1 px-1" />
-          <BindingBadge owner={consoleSession} decorative />
+          <PaneTitle heading={parentWorkspace.name} className="min-w-0 max-w-max flex-1 px-1" />
+          <BindingBadge owner={hubSession} decorative />
         </div>
         <RowIconGroup>
-          {/* A session needs a project, and a console session with nothing bound yet has no group
+          {/* A session needs a project, and a hub session with nothing bound yet has no group
               to open one from, so the header offers every project. */}
           <NewSessionMenu
             label={t("sidebar.focus.newSession")}
@@ -265,13 +265,13 @@ export function ConsoleSessionFocusView({
           />
         </RowIconGroup>
       </FocusHeader>
-      {strip.length > 1 && <SwitchStrip handlers={handlers} entries={strip} currentId={consoleSession.id} />}
-      {/* The console session's own card, fixed above the list: selecting it is the only way to reach
+      {strip.length > 1 && <SwitchStrip handlers={handlers} entries={strip} currentId={hubSession.id} />}
+      {/* The hub session's own card, fixed above the list: selecting it is the only way to reach
           its terminal and report panel from this view, and its lock, actions and context size live on the
           card. The strip above supplies the top gap when it is drawn. */}
       <div className={`shrink-0 px-(--row-fill-inset) pb-2 ${strip.length > 1 ? "" : "pt-2"}`}>
         <div className="relative rounded-lg bg-(--panel-row)">
-          <SessionCard handlers={handlers} session={consoleSession} selected={consoleSession.id === selectedSessionId} own />
+          <SessionCard handlers={handlers} session={hubSession} selected={hubSession.id === selectedSessionId} own />
         </div>
       </div>
       <FadedScroller stickyHeadingHeight={STICKY_HEADING_HEIGHT.list} className="min-h-0 flex-1 px-(--row-fill-inset) pb-2">
@@ -283,7 +283,7 @@ export function ConsoleSessionFocusView({
               compact
               icon={FolderPlus}
               message={t("sidebar.noProjects")}
-              action={{ label: t("sidebar.console.addProject"), onPress: () => handlers.onOpenDialog({ kind: "new-project", console: parentConsole }) }}
+              action={{ label: t("sidebar.workspace.addProject"), onPress: () => handlers.onOpenDialog({ kind: "new-project", workspace: parentWorkspace }) }}
             />
           ) : groups.length === 0 ? (
             <EmptyPanel compact icon={MessageSquarePlus} message={t("sidebar.focus.noBoundSessions")} />
@@ -294,8 +294,8 @@ export function ConsoleSessionFocusView({
                 <div key={project.id} data-list-motion={project.id}>
                   <FocusProjectGroup
                     handlers={handlers}
-                    console={parentConsole}
-                    consoleSessionId={consoleSession.id}
+                    workspace={parentWorkspace}
+                    hubSessionId={hubSession.id}
                     project={project}
                     selectedSessionId={project.id === selectedProjectId ? selectedSessionId : undefined}
                   />
@@ -310,9 +310,9 @@ export function ConsoleSessionFocusView({
   );
 }
 
-/** The console's console sessions, one chip each, the current one marked, to see what is going on in
- * them and to move between them without leaving focus mode: a chip enters that console session's
- * focus mode and selects it. Not drawn for a console with a single console session, since there is
+/** The workspace's hub sessions, one chip each, the current one marked, to see what is going on in
+ * them and to move between them without leaving focus mode: a chip enters that hub session's
+ * focus mode and selects it. Not drawn for a workspace with a single hub session, since there is
  * nothing to switch to. A row that does not fit scrolls sideways under an edge fade, with no
  * scrollbar, and brings the current chip into view when the view opens or the chip moves. */
 function SwitchStrip({
@@ -327,7 +327,7 @@ function SwitchStrip({
   const t = useT();
   const ref = useListMotion<HTMLDivElement>();
   // Pinning or unpinning reorders the strip, which moves the current chip without changing it.
-  const currentIndex = entries.findIndex((entry) => entry.consoleSession.id === currentId);
+  const currentIndex = entries.findIndex((entry) => entry.hubSession.id === currentId);
   // Use layout offsets rather than the chip's animated rectangle, so centring targets where a
   // reordered chip will settle. The offset is physical, as scrollLeft is (negative under RTL).
   useLayoutEffect(() => {
@@ -345,15 +345,15 @@ function SwitchStrip({
       aria-label={t("sidebar.focus.switchStrip")}
       className="relative flex shrink-0 gap-1 px-(--row-fill-inset) py-2"
     >
-      {entries.map(({ consoleSession, status }) => {
-        const current = consoleSession.id === currentId;
+      {entries.map(({ hubSession, status }) => {
+        const current = hubSession.id === currentId;
         return (
-          <ConsoleSessionChip
-            key={consoleSession.id}
-            session={consoleSession}
-            ariaLabel={t("session.status.named", { name: isolate(sessionDisplayTitle(t, consoleSession)), status: statusLabel(t, status) })}
+          <HubSessionChip
+            key={hubSession.id}
+            session={hubSession}
+            ariaLabel={t("session.status.named", { name: isolate(sessionDisplayTitle(t, hubSession)), status: statusLabel(t, status) })}
             current={current}
-            onPress={() => handlers.onSwitchConsoleSession(consoleSession)}
+            onPress={() => handlers.onSwitchHubSession(hubSession)}
             // The current one is marked by the selected card's border alone, so it keeps the tertiary
             // fill's hover and press feedback; the others have a transparent border so that nothing
             // shifts when it changes.
@@ -366,11 +366,11 @@ function SwitchStrip({
   );
 }
 
-/** A console session as a pill button: its binding badge, its title fading out when cut, and a
+/** A hub session as a pill button: its binding badge, its title fading out when cut, and a
  * trailing marker. Pill-shaped on purpose, on the sidebar's tinted tertiary fill (`.sidebar-fills`): a
  * chip reads as a tag, not as one of the sidebar's buttons. `current` marks the chip of the strip's
  * current session. */
-function ConsoleSessionChip({
+function HubSessionChip({
   session,
   ariaLabel,
   current,
@@ -408,24 +408,24 @@ function ConsoleSessionChip({
   );
 }
 
-/** One project of a console session's focus mode: its name with its own new-session button and
- * actions, over the cards of the sessions bound to the console session, each bound coordinator among
+/** One project of a hub session's focus mode: its name with its own new-session button and
+ * actions, over the cards of the sessions bound to the hub session, each bound coordinator among
  * them carrying its own sessions under it. Memoised, and reading its own sessions from the store
  * (the rows as `focusGroupRows` gives them, and for its "View archive" submenu the project's
- * sessions in the console session's archive, whose "View all" opens that archive),
+ * sessions in the hub session's archive, whose "View all" opens that archive),
  * so an event about another project's session leaves it alone. */
 const FocusProjectGroup = memo(function FocusProjectGroup({
   handlers,
-  console: parentConsole,
-  consoleSessionId,
+  workspace: parentWorkspace,
+  hubSessionId,
   project,
   selectedSessionId,
 }: {
   handlers: SidebarHandlers;
-  console: Console;
-  /** The console session, by id: its record changes with every status event, which would render
+  workspace: Workspace;
+  /** The hub session, by id: its record changes with every status event, which would render
    * every group, and a press reads it from the store. */
-  consoleSessionId: string;
+  hubSessionId: string;
   project: Project;
   selectedSessionId?: string;
 }): React.ReactElement {
@@ -437,13 +437,13 @@ const FocusProjectGroup = memo(function FocusProjectGroup({
   const order = sessionOrderPreference.useValue();
   const boundHere = useDaemonStoreEqual((s) => {
     const index = indexSessions(s.sessions);
-    return focusGroupRows(sessionsOf(index.byConsole, parentConsole.id), project, consoleSessionId, sessionRankingOf(s), order.sessions);
+    return focusGroupRows(sessionsOf(index.byWorkspace, parentWorkspace.id), project, hubSessionId, sessionRankingOf(s), order.sessions);
   });
   const sessions = useProjectSessions(project.id);
-  const archived = boundArchivedSessions(sessions, consoleSessionId);
+  const archived = boundArchivedSessions(sessions, hubSessionId);
   const newSessionHere = (): NewSessionRequest | undefined => {
-    const consoleSession = store.getState().sessions.get(consoleSessionId);
-    return consoleSession && { kind: "new-session", console: parentConsole, project, binding: { kind: "bound", to: consoleSession } };
+    const hubSession = store.getState().sessions.get(hubSessionId);
+    return hubSession && { kind: "new-session", workspace: parentWorkspace, project, binding: { kind: "bound", to: hubSession } };
   };
   const headerRef = useRef<HTMLDivElement>(null);
   const gitRetry = useGitRetryAnnouncement(project.id);
@@ -478,7 +478,7 @@ const FocusProjectGroup = memo(function FocusProjectGroup({
           />
           <ActionMenu
             label={t("sidebar.project.actions", { name: isolate(project.name) })}
-            items={projectMenu(t, handlers, project, archived, { placement: "nested", gitStatus, archiveScope: { console: parentConsole.id, consoleSession: consoleSessionId }, memory })}
+            items={projectMenu(t, handlers, project, archived, { placement: "nested", gitStatus, archiveScope: { workspace: parentWorkspace.id, hubSession: hubSessionId }, memory })}
             contextTargetRef={headerRef}
           />
         </RowControls>
@@ -490,7 +490,7 @@ const FocusProjectGroup = memo(function FocusProjectGroup({
 });
 
 /** What a project's focus mode carries for the sessions it leaves out: a line saying how many are
- * under console sessions, over a chip for each console session, with how many of the project's
+ * under hub sessions, over a chip for each hub session, with how many of the project's
  * sessions are under it, leading to its own focus mode. A bound coordinator's own sessions are counted
  * with it, as they are listed with it there. */
 function BoundElsewhere({
@@ -511,11 +511,11 @@ function BoundElsewhere({
       </p>
       <div ref={ownersRef} className="relative mt-1 flex flex-wrap gap-1">
         {owners.map(({ owner, count: bound }) => (
-          <ConsoleSessionChip
+          <HubSessionChip
             key={owner.id}
             session={owner}
-            ariaLabel={t("sidebar.focus.enterConsoleSession", { name: isolate(sessionDisplayTitle(t, owner)), count: bound })}
-            onPress={() => handlers.onFocus({ consoleSession: owner })}
+            ariaLabel={t("sidebar.focus.enterHubSession", { name: isolate(sessionDisplayTitle(t, owner)), count: bound })}
+            onPress={() => handlers.onFocus({ hubSession: owner })}
             // A name longer than the line is cut rather than pushed past the sidebar's edge.
             className="min-w-0 max-w-full"
             trailing={<CountBadge count={bound} />}
@@ -537,19 +537,19 @@ function SessionCards({
   handlers,
   sessions,
   selectedSessionId,
-  consoleOwner,
+  hubOwner,
 }: {
   handlers: SidebarHandlers;
   sessions: NestedSession[];
   selectedSessionId?: string;
-  consoleOwner?: (session: Session) => Session | undefined;
+  hubOwner?: (session: Session) => Session | undefined;
 }): React.ReactElement {
   const listRef = useListMotion<HTMLDivElement>();
   return (
     <div ref={listRef} className="relative z-1 flex flex-col gap-2">
       {sessions.map(({ session, under }) => (
         <div key={session.id} data-list-motion={session.id} className={`relative rounded-lg bg-(--panel-row) ${under ? `session-nested-card ${NESTED_INSET_CLASS}` : ""}`}>
-          <SessionCard handlers={handlers} session={session} under={under} selected={session.id === selectedSessionId} consoleOwner={consoleOwner?.(session)} />
+          <SessionCard handlers={handlers} session={session} under={under} selected={session.id === selectedSessionId} hubOwner={hubOwner?.(session)} />
         </div>
       ))}
     </div>
@@ -600,9 +600,9 @@ function ArchivedList({
 /** A session in focus mode: its status put into words, its title on one fading line, the account it
  * runs under and the model and reasoning effort it runs with beside its agent's mark (the mark's
  * tooltip lists the agent, account, model and effort), and when it started. The combined project
- * view also names and marks its console owner.
+ * view also names and marks its hub session owner.
  * `under`, the project session this one is bound to and is inset below, goes into its accessible name,
- * which is what carries that nesting to assistive technology. `own` is the console session's own
+ * which is what carries that nesting to assistive technology. `own` is the hub session's own
  * card in its focus mode: it has no pin button, and its menu
  * follows `sessionMenu`'s `focused` placement (no Pin / Unpin, no Focus mode). */
 const SessionCard = memo(function SessionCard({
@@ -610,14 +610,14 @@ const SessionCard = memo(function SessionCard({
   session,
   under,
   selected,
-  consoleOwner,
+  hubOwner,
   own,
 }: {
   handlers: SidebarHandlers;
   session: Session;
   under?: Session;
   selected: boolean;
-  consoleOwner?: Session;
+  hubOwner?: Session;
   own?: boolean;
 }): React.ReactElement {
   const metadataId = useId();
@@ -627,7 +627,7 @@ const SessionCard = memo(function SessionCard({
   const rowRef = useRef<HTMLDivElement>(null);
   // The row is one button, so the model line beside the agent's mark reaches assistive technology
   // only through the row's name, where it comes last; the account is already in its first part.
-  const { accounts, defaultNames, launch, modelLabel, name, providers } = useSessionRowModel(session, [under ?? consoleOwner, under && consoleOwner], status);
+  const { accounts, defaultNames, launch, modelLabel, name, providers } = useSessionRowModel(session, [under ?? hubOwner, under && hubOwner], status);
   const agentLine = sessionAccountModelLine(t, session, accounts, defaultNames, modelLabel);
   return (
     <TreeRow
@@ -649,7 +649,7 @@ const SessionCard = memo(function SessionCard({
         </RowControls>
       </RowIconLine>
       <div className="flex min-w-0 items-center gap-(--row-leading-icon-gap)">
-        {consoleOwner?.colour && <RowIconSlot placement="leading"><BindingBadge owner={consoleOwner} /></RowIconSlot>}
+        {hubOwner?.colour && <RowIconSlot placement="leading"><BindingBadge owner={hubOwner} /></RowIconSlot>}
         <FadeOverflow as="span" titleWhenClipped={sessionDisplayTitle(t, session)} className="min-w-0 flex-1 text-sm font-medium">
           <bdi>{sessionDisplayTitle(t, session)}</bdi>
         </FadeOverflow>

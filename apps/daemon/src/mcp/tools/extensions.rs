@@ -1,6 +1,6 @@
-//! The tools with which sessions read and console sessions change Octoboard's extension library:
+//! The tools with which sessions read and hub sessions change Octoboard's extension library:
 //! the reads `list_extensions`, `list_extension_files`, `read_extension_file`,
-//! `list_extension_marketplaces` and `list_marketplace_plugins` for every session; and for console
+//! `list_extension_marketplaces` and `list_marketplace_plugins` for every session; and for hub
 //! sessions `refresh_extension_marketplace` and `check_extension_updates`, which change no package
 //! and run at once, and the writes `add_extension_marketplace`, `remove_extension_marketplace`,
 //! `install_marketplace_plugin`, `import_extension`, `install_extension_update`,
@@ -121,7 +121,7 @@ const NEW_SESSIONS_ONLY: &str = "It reaches sessions started or restarted from n
                                  sessions keep what they were launched with.";
 
 /// What a new package that the call named no rules for is told.
-const DEFAULT_RULE: &str = "It was given the default rule, every console's console and project \
+const DEFAULT_RULE: &str = "It was given the default rule, every workspace's hub and project \
                             sessions of every agent, so it reaches them; `set_extension_rules` \
                             changes it.";
 
@@ -304,18 +304,18 @@ fn rules_argument(state: &Arc<AppState>, value: &Value) -> Result<Vec<ExtensionR
     }
     let rules = rules
         .into_iter()
-        .map(ExtensionRule::checked_consoles)
+        .map(ExtensionRule::checked_workspaces)
         .collect::<Result<Vec<_>>>()?;
-    for console in rules
+    for workspace in rules
         .iter()
-        .filter_map(|rule| rule.console_ids.as_deref())
+        .filter_map(|rule| rule.workspace_ids.as_deref())
         .flatten()
     {
-        if state.store.get_console(console)?.is_none() {
+        if state.store.get_workspace(workspace)?.is_none() {
             return Err(CodedError::raised(
-                error_code::UNKNOWN_CONSOLE,
-                format!("there is no console `{console}`; `list_consoles` lists them"),
-                &[("console", console)],
+                error_code::UNKNOWN_WORKSPACE,
+                format!("there is no workspace `{workspace}`"),
+                &[("workspace", workspace)],
             ));
         }
     }

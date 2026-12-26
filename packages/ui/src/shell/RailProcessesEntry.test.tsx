@@ -7,7 +7,7 @@ import { DetailsButton } from "../components/alerts/DetailsButton";
 import { HOVER_CLOSE_DELAY_MS, HOVER_OPEN_DELAY_MS } from "../components/hint/hintPopover";
 import { activate, enter, leave, press, mountForTooltip } from "../components/hint/tooltipTestSupport";
 import { CodedError } from "../errors/codedError";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { setLanguage } from "../i18n/language";
 import { POLL_MS } from "../process/processPolling";
 import type { ProcessCount } from "../protocol";
@@ -26,9 +26,9 @@ vi.mock("./RailPanelEntry", async (original) => {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c", "Main");
+const main = workspaceOf("c", "Main");
 const project = projectOf("p", main.id, "App");
-const hub = sessionOf("hub", main.id, undefined, "Hub", "idle", { kind: "console" });
+const hub = sessionOf("hub", main.id, undefined, "Hub", "idle", { kind: "hub" });
 
 /** A count as a daemon of the release before memory was counted sends it: without `memory_bytes`. */
 const withoutMemory = ({ memory_bytes: _memory, ...rest }: ProcessCount) => rest as ProcessCount;
@@ -53,7 +53,7 @@ async function mount(initial: ProcessCount[]) {
     return body.type === "list_all_processes" ? { type: "all_processes_listed", id: null, counts: answer.counts } : { type: "unexpected", id: null };
   });
   const daemon = testDaemon({
-    state: { consoles: new Map([[main.id, main]]), projects: new Map([[project.id, project]]), sessions: new Map([[hub.id, hub]]) },
+    state: { workspaces: new Map([[main.id, main]]), projects: new Map([[project.id, project]]), sessions: new Map([[hub.id, hub]]) },
     request: request as unknown as Daemon["request"], showNotice: vi.fn(),
   });
   const container = mountForTooltip(<DaemonProvider value={daemon}><nav><RailProcessesEntry onOpen={onOpen} /><button id="next">Next</button><span id="elsewhere"><DetailsButton>Elsewhere</DetailsButton></span></nav></DaemonProvider>);
@@ -70,7 +70,7 @@ it("shows nothing while no process is running", async () => {
   expect(container.querySelector("#rail-processes")).toBeNull();
 });
 
-it("counts the trees of the projects and console sessions it knows, and not those of a project it does not", async () => {
+it("counts the trees of the projects and hub sessions it knows, and not those of a project it does not", async () => {
   const { container } = await mount(COUNTS);
   expect(button(container).getAttribute("aria-label")).toBe("4 processes are running. Show where they run.");
 });
@@ -79,7 +79,7 @@ it("names the popover by what it lists, and its rows by everything they show", a
   const { container } = await mount(COUNTS);
   press(button(container), "touch");
   expect(panel()!.getAttribute("aria-label")).toBe("Processes");
-  expect(Array.from(panel()!.querySelectorAll("h3"), (heading) => heading.textContent)).toEqual(["Console sessions (1)", "Projects (1)"]);
+  expect(Array.from(panel()!.querySelectorAll("h3"), (heading) => heading.textContent)).toEqual(["Hub sessions (1)", "Projects (1)"]);
   const rows = Array.from(panel()!.querySelectorAll("li button"), (row) => row.getAttribute("aria-label")?.replace(/[⁨⁩]/g, ""));
   expect(rows).toEqual([
     "Hub in Main has 2 processes running. They use 45.5 MB of memory. Show the processes panel.",
@@ -138,7 +138,7 @@ it("leaves the total out when any row's memory is unknown, and keeps the memory 
 
 it.each([
   { counts: [{ project_id: project.id, trees: 2, memory_bytes: 1 }], heading: "Projects (1)" },
-  { counts: [{ session_id: hub.id, trees: 2, memory_bytes: 1 }], heading: "Console sessions (1)" },
+  { counts: [{ session_id: hub.id, trees: 2, memory_bytes: 1 }], heading: "Hub sessions (1)" },
 ])("omits empty groups when only $heading have running processes", async ({ counts, heading }) => {
   const { container } = await mount(counts);
   press(button(container), "touch");
@@ -146,7 +146,7 @@ it.each([
   expect(panel()!.querySelectorAll("section[aria-labelledby]")).toHaveLength(1);
 });
 
-it("sends a project's row to its project, and a console session's row to that console session, once the popover has gone", async () => {
+it("sends a project's row to its project, and a hub session's row to that hub session, once the popover has gone", async () => {
   const { container, onOpen } = await mount(COUNTS);
   press(button(container), "touch");
   act(() => panel()!.querySelector<HTMLButtonElement>('button[aria-label*="App"]')!.click());
@@ -157,7 +157,7 @@ it("sends a project's row to its project, and a console session's row to that co
   press(button(container), "touch");
   act(() => panel()!.querySelector<HTMLButtonElement>('button[aria-label*="Hub"]')!.click());
   await act(async () => {
-    await vi.waitFor(() => expect(onOpen).toHaveBeenLastCalledWith({ consoleSession: hub.id }));
+    await vi.waitFor(() => expect(onOpen).toHaveBeenLastCalledWith({ hubSession: hub.id }));
   });
 });
 

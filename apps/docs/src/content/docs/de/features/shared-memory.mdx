@@ -7,25 +7,25 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Ist der gemeinsame Speicher eingeschaltet, können neue Sitzungen eines Projekts auf abgelegte Projektnotizen zugreifen, auch mit einem anderen Agenten oder Konto. Konsolensitzungen haben einen eigenen Speicher.
+Ist der gemeinsame Speicher eingeschaltet, können neue Sitzungen eines Projekts auf abgelegte Projektnotizen zugreifen, auch mit einem anderen Agenten oder Konto. Hub-Sitzungen haben einen eigenen Speicher.
 
 [Gemeinsamen Speicher einschalten und verwalten](#so-gehts)
 
-<Screenshot id="memory-dialog" alt="Der Dialog „Konsolengedächtnis“ mit einer einzeiligen Zusammenfassung pro Eintrag, Angaben dazu, wann und von wem er aktualisiert wurde, und den Schaltflächen „Eintrag hinzufügen“ und „Alle löschen“." />
+<Screenshot id="memory-dialog" alt="Der Dialog „Arbeitsbereichsgedächtnis“ mit einer einzeiligen Zusammenfassung pro Eintrag, Angaben dazu, wann und von wem er aktualisiert wurde, und den Schaltflächen „Eintrag hinzufügen“ und „Alle löschen“." />
 
 ## Funktionen
 
-- <strong>Es gibt zwei Gedächtnisse.</strong> Jede Konsolensitzung einer Konsole liest und schreibt deren Gedächtnis. Darin stehen deine Vorlieben und Korrekturen, die Zuordnung von Auftragsarten zu Projekten und Informationen zum Rechner für Arbeiten ohne Projektbezug. Alle Sitzungen eines Projekts lesen und schreiben dessen Projektgedächtnis. Dort steht, was Agenten über den Rechner des Projekts wissen müssen, etwa lokale Pfade, Ports und das Verhalten eines lokalen Werkzeugs. Alles andere über das Projekt gehört in dessen eigene Dokumentation.
+- <strong>Es gibt zwei Gedächtnisse.</strong> Jede Hub-Sitzung eines Arbeitsbereichs liest und schreibt dessen Gedächtnis. Darin stehen deine Vorlieben und Korrekturen, die Zuordnung von Auftragsarten zu Projekten und Informationen zum Rechner für Arbeiten ohne Projektbezug. Alle Sitzungen eines Projekts lesen und schreiben dessen Projektgedächtnis. Dort steht, was Agenten über den Rechner des Projekts wissen müssen, etwa lokale Pfade, Ports und das Verhalten eines lokalen Werkzeugs. Alles andere über das Projekt gehört in dessen eigene Dokumentation.
 - <strong>Die Funktion ist standardmäßig ausgeschaltet.</strong> Das gemeinsame Gedächtnis von {productName} wird erst genutzt, wenn du <strong>Sitzungen das Gedächtnis der App teilen lassen</strong> unter <strong>Einstellungen › Gedächtnis</strong> einschaltest. Solange die Einstellung aus ist, arbeiten Sitzungen ohne dieses Gedächtnis. Wenn du sie später ausschaltest, wird nichts gelöscht.
-- <strong>Sitzungen bekommen beim Start einen Index und öffnen Einträge nach Bedarf.</strong> Jeder Eintrag hat eine Zusammenfassung in einem Satz. Eine neue Sitzung erhält die Liste der Zusammenfassungen mit den zuletzt aktualisierten zuerst. Den vollständigen Eintrag liest sie nur, wenn seine Zusammenfassung für die Aufgabe relevant ist. Eine Sitzung speichert ohne Rückfrage. Eine Konsolensitzung nennt in ihrer Antwort, was sie gespeichert hat, damit du es korrigieren kannst.
+- <strong>Sitzungen bekommen beim Start einen Index und öffnen Einträge nach Bedarf.</strong> Jeder Eintrag hat eine Zusammenfassung in einem Satz. Eine neue Sitzung erhält die Liste der Zusammenfassungen mit den zuletzt aktualisierten zuerst. Den vollständigen Eintrag liest sie nur, wenn seine Zusammenfassung für die Aufgabe relevant ist. Eine Sitzung speichert ohne Rückfrage. Eine Hub-Sitzung nennt in ihrer Antwort, was sie gespeichert hat, damit du es korrigieren kannst.
 - <strong>Einträge sind kurze Notizen, die du lesen kannst.</strong> Ein Eintrag besteht aus einer Zusammenfassung mit bis zu 200 Zeichen und einem Markdown-Inhalt mit bis zu 16.384 Byte. Du siehst auch, wann du oder ein Agent wie Codex ihn zuletzt aktualisiert habt. Ein Gedächtnis fasst höchstens 200 Einträge.
 
 <Aside type="caution" title="Einschränkungen">
 - Eine Änderung der Einstellung gilt nur für danach gestartete Sitzungen. Eine laufende Sitzung behält den Wert, mit dem sie gestartet ist.
 - Der Index einer Sitzung entspricht dem Stand beim Start. Die Sitzung kann den aktuellen Index anfordern, der auch die inzwischen von anderen Sitzungen gespeicherten Einträge enthält.
 - Das Gedächtnis liefert Hintergrundinformationen und steht unter deinen Anweisungen, den eigenen Konventionen des Projekts und deinen Aussagen im Gespräch. Sitzungen prüfen seine Einträge, bevor sie sich darauf verlassen.
-- Einträge eines Konsolengedächtnisses lassen sich als <strong>Nur dieser Rechner</strong> markieren, wenn sie nur für den Computer mit dem Daemon gelten, dem Hintergrundprogramm von {productName}. Ein Konfigurationsexport enthält das Konsolengedächtnis ohne diese Einträge. Projektgedächtnisse und die Einstellung selbst werden nie exportiert.
-- Wenn du eine Konsole löschst, wird ihr Gedächtnis ebenfalls gelöscht.
+- Einträge eines Arbeitsbereichsgedächtnisses lassen sich als <strong>Nur dieser Rechner</strong> markieren, wenn sie nur für den Computer mit dem Daemon gelten, dem Hintergrundprogramm von {productName}. Ein Konfigurationsexport enthält das Arbeitsbereichsgedächtnis ohne diese Einträge. Projektgedächtnisse und die Einstellung selbst werden nie exportiert.
+- Wenn du einen Arbeitsbereich löschst, wird sein Gedächtnis ebenfalls gelöscht.
 </Aside>
 
 ## Warum es so funktioniert
@@ -39,9 +39,9 @@ Ist der gemeinsame Speicher eingeschaltet, können neue Sitzungen eines Projekts
 <Steps>
 
 1. Öffne <strong>Einstellungen › Gedächtnis</strong> und schalte <strong>Sitzungen das Gedächtnis der App teilen lassen</strong> ein. Danach gestartete Sitzungen lesen und speichern das gemeinsame Gedächtnis von {productName}.
-2. Wähle im Aktionsmenü einer Konsole oder eines Projekts <strong>Gedächtnis</strong>. Der Dialog heißt <strong>Konsolengedächtnis</strong> oder <strong>Projektgedächtnis</strong>. Er enthält die Einträge, die du und die zugehörigen Sitzungen hinzugefügt habt. Der Menüpunkt erscheint nur bei eingeschalteter Einstellung.
+2. Wähle im Aktionsmenü eines Arbeitsbereichs oder eines Projekts <strong>Gedächtnis</strong>. Der Dialog heißt <strong>Arbeitsbereichsgedächtnis</strong> oder <strong>Projektgedächtnis</strong>. Er enthält die Einträge, die du und die zugehörigen Sitzungen hinzugefügt habt. Der Menüpunkt erscheint nur bei eingeschalteter Einstellung.
 3. Wähle eine Zeile, um einen Eintrag ganz zu lesen. Im Zeilenmenü stehen <strong>Ansehen</strong>, <strong>Bearbeiten</strong> und <strong>Löschen</strong>.
-4. Wähle <strong>Eintrag hinzufügen</strong>, um selbst einen Eintrag zu schreiben, und fülle <strong>Zusammenfassung</strong> und <strong>Inhalt</strong> aus. Im Formular einer Konsole gibt es außerdem das Kontrollkästchen <strong>Nur dieser Rechner</strong>.
+4. Wähle <strong>Eintrag hinzufügen</strong>, um selbst einen Eintrag zu schreiben, und fülle <strong>Zusammenfassung</strong> und <strong>Inhalt</strong> aus. Im Formular eines Arbeitsbereichs gibt es außerdem das Kontrollkästchen <strong>Nur dieser Rechner</strong>.
 5. Wähle zum Leeren eines Gedächtnisses <strong>Alle löschen</strong> und bestätige, indem du das im Dialog angeforderte Wort eingibst.
 
 </Steps>
@@ -56,6 +56,6 @@ Beim Entfernen eines Projekts bleibt sein Gedächtnis erhalten, sofern du in der
 
 ## Als Nächstes
 
-- Unter [Projektübergreifende Koordination](../cross-project-work/) erfährst du mehr über die Konsolen- und Projektsitzungen, zu denen diese Gedächtnisse gehören.
+- Unter [Projektübergreifende Koordination](../cross-project-work/) erfährst du mehr über die Hub- und Projektsitzungen, zu denen diese Gedächtnisse gehören.
 - Bei der [Übergabe an einen anderen Agenten](../agent-handoff/) übernimmt ein anderer Agent die Aufgabe und liest dasselbe Gedächtnis.
 - Unter [Kontextnutzung und neue Sitzungen](../fresh-session/) erfährst du, wie du eine neue Sitzung startest, die das gemeinsame Gedächtnis liest.

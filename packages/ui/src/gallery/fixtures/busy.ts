@@ -1,7 +1,7 @@
 import { type Project, type Session, type SessionStatus } from "../../protocol";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import type { Scenario } from "../scenario";
-import { consoleOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 
 const GROUP = "Sidebar sessions";
 
@@ -14,11 +14,11 @@ const SECOND_LONG_TITLE =
 const LONG_PATH =
   "/Users/dev/code/clients/acme-corporation/internal-platform/services/search-indexing/packages/index-core";
 
-const consoles = [
-  consoleOf("c-1", "Work", { default_agent: "claude" }),
-  consoleOf("c-2", "Personal", { default_agent: "codex" }),
-  consoleOf("c-3", "A console with a name that is far too long to fit the sidebar header"),
-  consoleOf("c-4", "Experiments", { default_agent: "grok" }),
+const workspaces = [
+  workspaceOf("c-1", "Work", { default_agent: "claude" }),
+  workspaceOf("c-2", "Personal", { default_agent: "codex" }),
+  workspaceOf("c-3", "A workspace with a name that is far too long to fit the sidebar header"),
+  workspaceOf("c-4", "Experiments", { default_agent: "grok" }),
 ];
 
 const projectNames = [
@@ -33,7 +33,7 @@ const projectNames = [
   "Infrastructure",
   "Internal tools",
   "Analytics",
-  "Admin console",
+  "Admin workspace",
 ];
 
 const projects: Project[] = projectNames.map((name, i) =>
@@ -45,7 +45,7 @@ const projects: Project[] = projectNames.map((name, i) =>
 );
 projects.push(projectOf("p-other", "c-2", "Side project"), projectOf("p-exp", "c-4", "Prototype"));
 
-const sessions: Session[] = [sessionOf("s-console-1", "c-1", undefined, "Hub", "working")];
+const sessions: Session[] = [sessionOf("s-workspace-1", "c-1", undefined, "Hub", "working")];
 projects.slice(0, projectNames.length).forEach((project, p) => {
   const count = 2 + (p % 5);
   for (let i = 0; i < count; i++) {
@@ -67,14 +67,14 @@ sessions.push(
   sessionOf("s-c4", "c-4", "p-exp", "Spike", "working"),
 );
 
-const state = snapshotState({ consoles, projects, sessions });
+const state = snapshotState({ workspaces, projects, sessions });
 
 export const busyScenarios: Scenario[] = [
   {
     id: "busy-many",
     group: GROUP,
     category: "normal",
-    title: "Many consoles, projects and sessions",
+    title: "Many workspaces, projects and sessions",
     description:
       "Twelve projects with long and pinned names and paths, a pinned session and every status the list shows, including Starting with its grey spinner and a session running in the background with its pinging hollow green ring, Fix task 1-0 of Search API, listed after that project's Waiting for you row. A session of Media gateway with a title far wider than the sidebar row is selected, with its project's pane open at the end edge: the breadcrumb in the top bar fades out where that pane begins with its status icon still visible, and the row fits the sidebar.",
     state,

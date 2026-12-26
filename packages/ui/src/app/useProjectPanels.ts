@@ -9,7 +9,7 @@ import type { ProjectPanelKind } from "../sidebar/types";
 import { useDaemon } from "../store";
 import { startShellTerminal } from "../terminal/shell/shellTerminals";
 
-/** Opening a panel of the aside's owner (a project, or a console session's report), a project's as its top-bar toggle
+/** Opening a panel of the aside's owner (a project, or a hub session's report), a project's as its top-bar toggle
  * opens it, and a shell terminal in one of a project's folders. Each is one function for good, for the sidebar's rows,
  * the project browser's row actions and the global process list. */
 export function useProjectPanels({
@@ -39,7 +39,7 @@ export function useProjectPanels({
   showAllOf: (projectId: string) => void;
 }) {
   const daemon = useDaemon();
-  /** Puts the `kind` panel of the aside's `owner` (a project, or a console session's report) on screen: the owner owns
+  /** Puts the `kind` panel of the aside's `owner` (a project, or a hub session's report) on screen: the owner owns
    * the aside, and the panel opens docked, or floating in a narrow window (a maximized panel stays maximized)
    * and announces itself even when it was already open, without selecting or starting any session: the terminal beside it stays as it is. */
   const showPanel = (owner: AsideOwner, kind: PanelKind) => {

@@ -33,11 +33,11 @@ Everything the window shows follows the chosen appearance, including:
 - **A Grok Build session's own theme**, which is picked from the appearance in force when the session is launched and
   does not follow later appearance changes while it runs (see "Grok Build's theme" in
   `docs/product/per-agent-launch-specifics.md`).
-- **A console session's colour**, shown in its own sidebar row and as the binding badge on every project
+- **A hub session's colour**, shown in its own sidebar row and as the binding badge on every project
   session bound to it (see "The binding badge" in `docs/product/sidebar-session-rows.md`).
-  Each colour in the fixed palette of console session colours has its own light and dark value, so in either
+  Each colour in the fixed palette of hub session colours has its own light and dark value, so in either
   appearance every one still looks like its name; the swatches of the action menu's **Colour** submenu show the
-  values of the appearance in force. The colour is decorative — the console session's name is always beside it, or in
+  values of the appearance in force. The colour is decorative — the hub session's name is always beside it, or in
   the binding badge's tooltip and its row's accessible name — so it is not held to a contrast ratio; a faint ring of
   the foreground colour round each dot and each swatch keeps the palest colours (yellow in the light appearance, gray
   in the dark one) visible.
@@ -63,8 +63,8 @@ Everything the window shows follows the chosen appearance, including:
   that background too, whichever Markdown style is chosen, its links underlined as well as coloured, in the link colour
   (see "The link colour" below), which meets 4.5:1 on it in either appearance. A diagram in that document is drawn in
   the same ink and paper as the highlighted code.
-- **A console's default avatar**, whose fills have their own light and dark values (see "Avatar" in
-  `docs/product/consoles.md`).
+- **A workspace's default avatar**, whose fills have their own light and dark values (see "Avatar" in
+  `docs/product/workspaces.md`).
 - **The native window's own appearance** in the macOS application — the window's close, minimise and zoom buttons,
   the sheets attached to the window, and anything else the system draws for the window. Choosing System hands the
   window's appearance back to the operating system rather than pinning it to whatever System resolved to at that

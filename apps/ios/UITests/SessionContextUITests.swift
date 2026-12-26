@@ -2,11 +2,11 @@ import XCTest
 
 final class SessionContextUITests: UITestCase {
   @MainActor
-  func testConsoleContextAboveNameAndLaunch() {
+  func testWorkspaceContextAboveNameAndLaunch() {
     launch(["-demoDevice", "0", "-demoSheet", "newSession"])
-    assertContext("Console · \(isolated("Octoboard"))", above: field("Name prefix"))
+    assertContext("Workspace · \(isolated("Octoboard"))", above: field("Name prefix"))
     XCTAssertFalse(app.segmentedControls.firstMatch.exists)
-    openSession(named: "Plan the release", in: "Open console session")
+    openSession(named: "Plan the release", in: "Open hub session")
   }
 
   @MainActor

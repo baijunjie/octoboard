@@ -11,7 +11,7 @@ import { sessionChoiceItem, sessionItem } from "../components/menus/sessionItem"
 import { SessionRelativeTime } from "../components/status/SessionMetadata";
 import { PathText } from "../components/text/PathText";
 import type { Translate } from "../i18n/catalog";
-import type { Account, AccountSharing, Agent, Console, GitStatus, Project, ProviderInfo, Session, Settings } from "../protocol";
+import type { Account, AccountSharing, Agent, Workspace, GitStatus, Project, ProviderInfo, Session, Settings } from "../protocol";
 import { PANEL_META } from "../panels/panelMeta";
 import { accountUsage } from "../quota/accountUsage";
 import { sessionAgentLabel } from "../sessions/sessionLabel";
@@ -59,37 +59,37 @@ function pinItem(t: Translate, pinned: boolean, onToggle: () => void): ActionMen
     : { label: t("sidebar.pin"), icon: Pin, onClick: onToggle };
 }
 
-/** What a console's menu acts through. */
-export type ConsoleMenuHandlers = Pick<SidebarHandlers, "onOpenDialog" | "onSelectSession" | "onOpenArchive">;
+/** What a workspace's menu acts through. */
+export type WorkspaceMenuHandlers = Pick<SidebarHandlers, "onOpenDialog" | "onSelectSession" | "onOpenArchive">;
 
-/** A console's actions, in the sidebar's header and on the console's avatar in the rail: among
- * them the console's archived console sessions, which `archived` lists (the callers pass exactly
+/** A workspace's actions, in the sidebar's header and on the workspace's avatar in the rail: among
+ * them the workspace's archived hub sessions, which `archived` lists (the callers pass exactly
  * those, in no particular order). Memory is offered only while `memory` says the memory setting is on. */
-export function consoleMenu(
+export function workspaceMenu(
   t: Translate,
-  console: Console,
-  handlers: ConsoleMenuHandlers,
+  workspace: Workspace,
+  handlers: WorkspaceMenuHandlers,
   archived: Session[],
   { memory = false }: { memory?: boolean } = {},
 ): ActionMenuEntry[] {
   return [
-    { label: t("sidebar.console.addProject"), shortcut: "A", icon: FolderPlus, onClick: () => handlers.onOpenDialog({ kind: "new-project", console }) },
-    archiveSubmenu(t, t("sidebar.archive.consoleSessions"), archived, handlers.onSelectSession, () =>
-      handlers.onOpenArchive({ console: console.id }),
+    { label: t("sidebar.workspace.addProject"), shortcut: "A", icon: FolderPlus, onClick: () => handlers.onOpenDialog({ kind: "new-project", workspace }) },
+    archiveSubmenu(t, t("sidebar.archive.hubSessions"), archived, handlers.onSelectSession, () =>
+      handlers.onOpenArchive({ workspace: workspace.id }),
     ),
     "separator",
-    { label: t("sidebar.console.edit"), shortcut: "E", icon: Settings2, onClick: () => handlers.onOpenDialog({ kind: "edit-console", console }) },
-    ...(memory ? [{ label: t("sidebar.console.memory"), shortcut: "M", icon: Brain, onClick: () => handlers.onOpenDialog({ kind: "console-memory", console }) }] : []),
+    { label: t("sidebar.workspace.edit"), shortcut: "E", icon: Settings2, onClick: () => handlers.onOpenDialog({ kind: "edit-workspace", workspace }) },
+    ...(memory ? [{ label: t("sidebar.workspace.memory"), shortcut: "M", icon: Brain, onClick: () => handlers.onOpenDialog({ kind: "workspace-memory", workspace }) }] : []),
     "separator",
-    { label: t("sidebar.console.delete"), shortcut: "D", icon: Trash2, onClick: () => handlers.onOpenDialog({ kind: "delete-console", console }), destructive: true },
+    { label: t("sidebar.workspace.delete"), shortcut: "D", icon: Trash2, onClick: () => handlers.onOpenDialog({ kind: "delete-workspace", workspace }), destructive: true },
   ];
 }
 
 /** Where a menu is shown, which decides what it leaves out: `list` is the item's row in the
  * sidebar's lists, with everything; `focused` is the item's own focus mode: the project's header,
- * the console session's own card. It has no "Focus mode" to enter and no Pin / Unpin (the item in
+ * the hub session's own card. It has no "Focus mode" to enter and no Pin / Unpin (the item in
  * focus is not pinned from there), and the project's header no "View archive", which its focus mode
- * lists below; `nested` is a project's heading inside a console session's focus mode, which has no
+ * lists below; `nested` is a project's heading inside a hub session's focus mode, which has no
  * project focus mode to enter from there. */
 export type MenuPlacement = "list" | "focused" | "nested";
 
@@ -130,13 +130,13 @@ const PULL_BLOCK_COPY = {
 } as const;
 
 /** The project's actions, in the project row and in a focus mode (the project's own header, and a
- * console session's project headings); `placement` says which. Memory is offered only while `memory` says the
+ * hub session's project headings); `placement` says which. Memory is offered only while `memory` says the
  * memory setting is on. Pin / Unpin comes first, as in a
  * session's menu; then the actions are grouped as viewing the project inside the app (focus mode,
  * archive), copying it, opening it (Open in, Open panel, Git), managing the project itself,
  * and removing it.
  * "View archive" previews `archived` and its "View all" opens `archiveScope`. By default both are the
- * project's archive; a console session's focus mode passes the project's share of that console
+ * project's archive; a hub session's focus mode passes the project's share of that hub
  * session's archive and opens the whole of it.
  * Git is a submenu, offered only while the project is known to be a git repository (`gitStatus`'s `repository`): pull
  * the current branch, push the current branch, switch to a local branch through its own submenu, and restore tracked
@@ -153,7 +153,7 @@ export function projectMenu(
   {
     placement = "list",
     gitStatus,
-    archiveScope = { console: project.console_id, project: project.id },
+    archiveScope = { workspace: project.workspace_id, project: project.id },
     memory = false,
   }: { placement?: MenuPlacement; gitStatus?: GitStatus; archiveScope?: ArchiveScope; memory?: boolean } = {},
 ): ActionMenuEntry[] {
@@ -326,7 +326,7 @@ export function offersDelete(session: Session, hasBoundSessions: boolean): boole
   return session.status === "archived" || isUnusedSession(session, hasBoundSessions);
 }
 
-/** The palette of a console session's colour, as a panel beside the menu. Choosing a swatch applies
+/** The palette of a hub session's colour, as a panel beside the menu. Choosing a swatch applies
  * it at once and closes the menu. */
 function colourSubmenu(t: Translate, handlers: SidebarHandlers, session: Session): ActionMenuPanel {
   return {
@@ -346,7 +346,7 @@ function colourSubmenu(t: Translate, handlers: SidebarHandlers, session: Session
   };
 }
 
-/** Bind: a submenu of the sessions `session` can be bound to, the console sessions and the project coordinators each
+/** Bind: a submenu of the sessions `session` can be bound to, the hub sessions and the project coordinators each
  * under their own heading, choosing one binding it at once; a disabled item saying so when there is none. A session
  * still starting, or switching account, is refused by the daemon, so it offers a disabled item instead. */
 function bindEntry(t: Translate, handlers: SidebarHandlers, session: Session, owners: BindOwners, busy: boolean, agentOf: (owner: Session) => string): ActionMenuEntry {
@@ -354,24 +354,24 @@ function bindEntry(t: Translate, handlers: SidebarHandlers, session: Session, ow
   if (busy) return { label, icon: Link, disabled: true, onClick: () => {} };
   const ownerItem = (owner: Session): ActionMenuItem => sessionChoiceItem(t, owner, agentOf(owner), () => handlers.onBindSession(session, owner));
   const items: ActionMenuEntry[] = [
-    ...(owners.console.length > 0 ? [{ label: t("sidebar.session.bindConsoleSessions"), heading: true as const }, ...owners.console.map(ownerItem)] : []),
-    ...(owners.console.length > 0 && owners.project.length > 0 ? ["separator" as const] : []),
+    ...(owners.workspace.length > 0 ? [{ label: t("sidebar.session.bindHubSessions"), heading: true as const }, ...owners.workspace.map(ownerItem)] : []),
+    ...(owners.workspace.length > 0 && owners.project.length > 0 ? ["separator" as const] : []),
     ...(owners.project.length > 0 ? [{ label: t("sidebar.session.bindProjectSessions"), heading: true as const }, ...owners.project.map(ownerItem)] : []),
   ];
   if (items.length === 0) items.push(emptyMenuItem(t("sidebar.session.bindNone")));
   return { label, icon: Link, items };
 }
 
-/** A session's actions: pin, lock, rename, colour (a console session's), focus mode, change model, switch account,
+/** A session's actions: pin, lock, rename, colour (a hub session's), focus mode, change model, switch account,
  * hand off, bind (offered when given `bindOwners`, which only an independent project session has) or unbind (a bound
  * session's), both disabled while it is still starting or switching account, which the daemon refuses, and archive;
  * an archived session (listed in focus mode) and one never used offer deleting instead.
  * `hasBoundSessions` says whether any session is bound to this one, which makes it used. Resuming
  * an interrupted session happens on selection; an archived session offers Reopen and Open in the agent's app
  * together, then Copy session ID, then Delete. Shared by a
- * project session's row and a console session's row (`ConsoleSessionsSection` in `ConsoleView.tsx`) —
- * this is also where the user switches a console session's account. `focusTarget` offers Focus mode only for the
- * selected live session outside focus mode, resolving to its console owner or project. A console session's own card
+ * project session's row and a hub session's row (`HubSessionsSection` in `WorkspaceView.tsx`) —
+ * this is also where the user switches a hub session's account. `focusTarget` offers Focus mode only for the
+ * selected live session outside focus mode, resolving to its hub session owner or project. A hub session's own card
  * in its focus mode (`placement` `focused`) leaves out Focus mode and Pin / Unpin. `canHandoff` is whether another
  * agent could take a session over.
  * `quota` is what the Switch account entries are judged against, for the accounts used up, and `sharing` for the
@@ -445,7 +445,7 @@ export function sessionMenu(
     { label: t(session.locked ? "sidebar.session.unlock" : "sidebar.session.lock"), icon: session.locked ? LockOpen : Lock, shortcut: "L", onClick: () => handlers.onSetLocked(session, !session.locked) },
     ...(focused ? [] : [{ ...pinItem(t, session.pinned, () => handlers.onSetPinned({ session }, !session.pinned)), shortcut: "P" }]),
     ...(focusable ? [{ label: t("sidebar.focus.enter"), icon: Focus, end: <ShortcutKbd command="enterFocusMode" />, commandShortcut: { label: focusShortcut ?? ariaBinding(bindingFor("enterFocusMode"), host), matches: (event: KeyboardEvent) => matchesCommand("enterFocusMode", event, host) }, onClick: () => handlers.onFocus(focusTarget) }] : []),
-    ...(session.kind === "console" ? ["separator" as const, colourSubmenu(t, handlers, session)] : []),
+    ...(session.kind === "hub" ? ["separator" as const, colourSubmenu(t, handlers, session)] : []),
     "separator",
     copyId,
     "separator",

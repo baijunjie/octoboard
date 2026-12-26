@@ -3,15 +3,15 @@ import { useState } from "react";
 import { isKnownAgent } from "../agents/providers";
 import type { Translate } from "../i18n/catalog";
 import { useT } from "../i18n/react";
-import type { Agent, InspectedConsole, ProviderInfo, SettingsSection } from "../protocol";
+import type { Agent, InspectedWorkspace, ProviderInfo, SettingsSection } from "../protocol";
 import { useProviders } from "../store";
 import { chosen, nothingToImport, takesDocumentCloneDir, withCloneDirOffers, type ImportPart, type Inspection } from "./importPlan";
 import { providerSettingLines } from "./importValues";
 
 /** The parts checked on opening a review: the settings change how this machine behaves rather than add something to it,
- * so they start unchecked; the consoles, the accounts and the connectors add something, and start checked. */
+ * so they start unchecked; the workspaces, the accounts and the connectors add something, and start checked. */
 const DEFAULT_CHECKED: Record<ImportPart, boolean> = {
-  consoles: true,
+  workspaces: true,
   settings: false,
   accounts: true,
   connectors: true,
@@ -61,21 +61,21 @@ interface Basis {
  * sent; read only for a file that carries more than one), which of its Settings sections are while the Settings are, and
  * whether the file's default clone directory is applied with the Git settings or this machine's own is kept. Of
  * `inspection` (absent outside the review) it works out the `parts` and `sections` the choices import, whether there is
- * `nothingChosen`, and the consoles as the review `offered` them, under the file's default clone directory while it is
+ * `nothingChosen`, and the workspaces as the review `offered` them, under the file's default clone directory while it is
  * applied. `change` takes some of the choices anew and tells `onOffers` the offers they come to, for the rows to move to;
  * `reset` returns them to what a review opens with.
  */
-export function useImportChoices(inspection: Inspection | undefined, onOffers: (offers: InspectedConsole[]) => void) {
+export function useImportChoices(inspection: Inspection | undefined, onOffers: (offers: InspectedWorkspace[]) => void) {
   const t = useT();
   const providers = useProviders();
   const [checked, setChecked] = useState(DEFAULT_CHECKED);
   const [sectionsChecked, setSectionsChecked] = useState(DEFAULT_SECTIONS_CHECKED);
   const [useCloneDir, setUseCloneDir] = useState(true);
   const { parts, sections } = inspection ? chosen(inspection, checked, sectionsChecked) : { parts: [], sections: [] };
-  const offered = inspection ? withCloneDirOffers(inspection.consoles, takesDocumentCloneDir(inspection, checked, sectionsChecked, useCloneDir)) : [];
+  const offered = inspection ? withCloneDirOffers(inspection.workspaces, takesDocumentCloneDir(inspection, checked, sectionsChecked, useCloneDir)) : [];
   const change = (next: Partial<Basis>) => {
     const basis = { checked, sectionsChecked, useCloneDir, ...next };
-    if (inspection) onOffers(withCloneDirOffers(inspection.consoles, takesDocumentCloneDir(inspection, basis.checked, basis.sectionsChecked, basis.useCloneDir)));
+    if (inspection) onOffers(withCloneDirOffers(inspection.workspaces, takesDocumentCloneDir(inspection, basis.checked, basis.sectionsChecked, basis.useCloneDir)));
     setChecked(basis.checked);
     setSectionsChecked(basis.sectionsChecked);
     setUseCloneDir(basis.useCloneDir);

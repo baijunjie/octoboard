@@ -107,10 +107,10 @@ quit", "Could not restart" (see "Starting up", "Quitting" and "Restarting" in `d
 how a failure is classified: the daemon exiting, and a quit or a restart that did not happen, are still unexpected
 failures (see "Recovery and unexpected errors" below). When the failure is
 about a session, the first line of its body, labelled Session, holds only the session's displayed name. A separate line
-below it identifies its location, labelled Project for a project session or Console for a console session. The session
-name and a known location's name are inline name chips. If the session's project or console record is missing, the
+below it identifies its location, labelled Project for a project session or Workspace for a hub session. The session
+name and a known location's name are inline name chips. If the session's project or workspace record is missing, the
 location line says Unknown in the interface language, without inventing a name or exposing its ID. Both lines show the
-session and its project or console as they are while the alert is on screen, so a rename made after the failure shows
+session and its project or workspace as they are while the alert is on screen, so a rename made after the failure shows
 in the alert; a session deleted while its alert is on screen keeps the lines the alert last showed. A session whose
 record is already gone when its alert appears, as after a failed launch, is named by the name the failure carried, with
 no location line; with no such name either, the alert has neither line. A handoff that fails once the receiving session
@@ -150,7 +150,7 @@ for a dialog that opens on itself, the dialog. Settings opens on its selected se
 opened by **View in Settings** on its sharing switch, and the project filter's popover, which counts as such a dialog,
 on its search field; form dialogs and confirmations are in "Where keyboard focus starts in a form dialog" and "Where
 keyboard focus starts in a confirmation" in `docs/product/dialogs.md`.
-Otherwise it goes to the selected session's conversation view. With no session selected, or no console at all, neither the
+Otherwise it goes to the selected session's conversation view. With no session selected, or no workspace at all, neither the
 conversation view's empty panel nor the welcome screen takes it, as neither takes focus while it is on nothing (see "With no
 session selected" in `docs/product/conversation-view-with-no-session-selected.md` and "Keyboard focus" in
 `docs/product/welcome-screen.md`): it goes to the sidebar instead, else, when the sidebar is not shown or has no control
@@ -200,13 +200,13 @@ failed too. Where focus is already on such a dialog as it turns into a failure m
 back to it, so the dialog takes focus anew under its failure.
 
 When acknowledging a failure modal leaves keyboard focus with nowhere to return to — the control that opened the dialog
-gone with what the dialog was about, as a console session's focus mode, with its **New session**, goes when that console
+gone with what the dialog was about, as a hub session's focus mode, with its **New session**, goes when that hub
 session is archived — focus goes where it goes when the last error alert is acknowledged with nowhere to return to (see
 "The error alert" above). Where focus has a control to return to, it goes back there.
 
 | Dialog | Title | Why |
 |---|---|---|
-| The session dialog | That a session cannot be opened | No agent can be picked any more, or the console session it was opened to report to is archived or gone (see "Opening a session" in `docs/product/sessions.md`) |
+| The session dialog | That a session cannot be opened | No agent can be picked any more, or the hub session it was opened to report to is archived or gone (see "Opening a session" in `docs/product/sessions.md`) |
 | The handoff dialog | That the session cannot be handed off | No agent other than the session's own can be picked any more (see "Handing off from the window" in `docs/product/handing-off-sessions.md`) |
 | The confirmation of a request to switch a session's account | That the account cannot be switched | The session has been archived; acknowledging refuses the request (see "The user's approval of an owner's switch" in `docs/product/switching-session-accounts.md`) |
 | The confirmation of a merge after Pull current branch | That the branch could not be pulled | The merge met conflicts and was aborted, so nothing changed (see "Confirming a merge" in `docs/product/project-git-actions.md`) |
@@ -323,7 +323,7 @@ the failure), **Details** where there is more to show and no other button, annou
   refreshing and failures" in `docs/product/processes-panel.md`);
 - the counts of the rail's Processes popover that could not be refreshed while the last ones still show, above its groups
   (see "Keeping the count current" in `docs/product/processes-on-the-rail.md`);
-- the project processes that could not be listed in the confirmation of removing a project or deleting a console, in
+- the project processes that could not be listed in the confirmation of removing a project or deleting a workspace, in
   their section (see "The project's processes" in `docs/product/removing-projects.md`).
 
 Any other failure, and every warning and note — one that leaves its component doing its job, such as a failure of one
@@ -425,9 +425,9 @@ The places with an error mark:
 
 The places with a warning mark:
 
-- a console or project of a configuration import whose account references fall back to a default account, after its
+- a workspace or project of a configuration import whose account references fall back to a default account, after its
   name, in the review and in the result, and a project of the review not found on the machine running Octoboard,
-  after its name — one mark saying both when the project has fallbacks too (see "Consoles and projects in the review"
+  after its name — one mark saying both when the project has fallbacks too (see "Workspaces and projects in the review"
   and "Account fallbacks" in `docs/product/configuration-export-and-import-dialogs.md`);
 - an account of a configuration import's review that cannot be created as the file has it — its directory in use, or a
   name or directory the Add account form refuses — after its name (see "Agent accounts in the review" in
@@ -436,7 +436,7 @@ The places with a warning mark:
   not be looked up, with **Download Git** and **Try again** where that is because Git could not be found (see "With a
   project's folder moved to the Trash" in
   `docs/product/branch-and-worktree-cleanup.md`);
-- the model list a session, project or console dialog could not read, after the Model field's label — in the console
+- the model list a session, project or workspace dialog could not read, after the Model field's label — in the workspace
   dialog, after the Model row's name — with no **Try again** (see "While the list is being fetched, and when there is
   none" in `docs/product/model-and-reasoning-effort.md`);
 - the model families that could not be read for OpenCode's models for Claude agents, after the **Model family**
@@ -482,7 +482,7 @@ A submenu's load status belongs to the item that opens it and uses a tooltip (se
 
 ## Names and diagnostic details
 
-An error that references a console, project, session, shell terminal or account by its record uses the current name
+An error that references a workspace, project, session, shell terminal or account by its record uses the current name
 when that record is available. The name appears as an inline name chip. If the record is missing, the supplied ID
 remains visible as a technical code chip; a report page, which has no display name, is identified by its ID. Names
 supplied directly by the operation remain names, even when their text happens to match another record's ID. Agent
@@ -685,8 +685,8 @@ For example:
     connected, then try again.
 - An account name already in use asks for an unused name for that agent; an occupied destination asks for a different
   destination while preserving the existing folder.
-- A request naming a console, project, shell terminal, report page or commit the daemon no longer has
-  (`unknown_console`, `unknown_project`, `unknown_shell_terminal`, `unknown_page`, `unknown_commit`) — such as closing a
+- A request naming a workspace, project, shell terminal, report page or commit the daemon no longer has
+  (`unknown_workspace`, `unknown_project`, `unknown_shell_terminal`, `unknown_page`, `unknown_commit`) — such as closing a
   shell terminal that is already gone — asks the user to refresh the affected view or select the current project or
   session again, then retry.
 - A copy that fails (for a copy that falls back to the browser's selection copy, only when that fails too) is titled

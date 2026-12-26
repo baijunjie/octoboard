@@ -15,8 +15,7 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 use crate::test_support::{
-    code_of, console_session, console_with_project_and_accounts, file_url, git, param_of,
-    ScratchDir,
+    code_of, file_url, git, hub_session, param_of, workspace_with_project_and_accounts, ScratchDir,
 };
 
 fn write(dir: &Path, files: &[(&str, &str)]) {
@@ -138,7 +137,7 @@ fn current_path(package: &ExtensionPackage) -> PathBuf {
 fn session_holding(state: &Arc<AppState>, session: &str, package: &ExtensionPackage) {
     state
         .store
-        .insert_session(&console_session(session, SessionStatus::Idle))
+        .insert_session(&hub_session(session, SessionStatus::Idle))
         .unwrap();
     state
         .store
@@ -148,7 +147,7 @@ fn session_holding(state: &Arc<AppState>, session: &str, package: &ExtensionPack
 
 #[tokio::test]
 async fn a_claude_code_folder_marketplace_installs_and_updates_beside_a_running_session() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-claude");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-marketplace-claude");
     let market = ScratchDir::new("extensions-marketplace-claude-folder");
     write(
         &market,
@@ -211,10 +210,10 @@ async fn a_claude_code_folder_marketplace_installs_and_updates_beside_a_running_
     );
     assert_eq!(installed.marketplace_name.as_deref(), Some("team-tools"));
     assert!(!installed.auto_update);
-    // An install gives the package the default rule: every console, console and project sessions,
+    // An install gives the package the default rule: every workspace, hub and project sessions,
     // every agent.
     let everything = vec![crate::protocol::ExtensionRule {
-        console_ids: None,
+        workspace_ids: None,
         session_kinds: crate::protocol::ExtensionSessionKinds::Both,
         agents: None,
     }];
@@ -383,7 +382,7 @@ fn commit(dir: &Path, files: &[(&str, &str)]) -> String {
 
 #[tokio::test]
 async fn a_codex_plugin_with_no_manifest_installs_the_version_its_entry_offers() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-codex-version");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-marketplace-codex-version");
     let catalogue = r#"{"name":"versions-mkt","plugins":[
         {"name":"gamma","version":"3.0.0",
          "source":{"source":"local","path":"./plugins/gamma"}}]}"#;
@@ -403,7 +402,7 @@ async fn a_codex_plugin_with_no_manifest_installs_the_version_its_entry_offers()
 
 #[tokio::test]
 async fn a_codex_git_marketplace_updates_by_itself_only_where_the_flag_is_on() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-codex");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-marketplace-codex");
     let beta = repository(
         "extensions-marketplace-codex-beta",
         &[(
@@ -526,11 +525,11 @@ fn an_automatic_update_is_due_a_day_after_the_last_and_at_once_after_a_clock_set
 }
 
 /// A Claude Code marketplace in a folder offering `review-kit` at 1.0.0, added and installed, with
-/// a session of the console that was given that version at its launch.
+/// a session of the workspace that was given that version at its launch.
 async fn installed_and_held(
     label: &str,
 ) -> (Arc<AppState>, ScratchDir, ScratchDir, ExtensionPackage) {
-    let (state, dir) = console_with_project_and_accounts(label);
+    let (state, dir) = workspace_with_project_and_accounts(label);
     let market = ScratchDir::new(&format!("{label}-market"));
     write(
         &market,
@@ -645,7 +644,7 @@ async fn the_automatic_update_runs_when_it_is_started() {
 /// same unversioned directory over.
 #[tokio::test]
 async fn an_unversioned_plugin_is_up_to_date() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-update-unversioned");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-update-unversioned");
     let market = ScratchDir::new("extensions-update-unversioned-folder");
     write(
         &market,
@@ -755,7 +754,7 @@ fn release_new_version_again(market: &Path) {
 /// declares none is refused with `provider_unsupported` for `marketplace_format`, and records nothing.
 #[tokio::test]
 async fn a_marketplace_is_not_added_in_a_provider_format_that_does_not_exist() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-format-unsupported");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-format-unsupported");
     let market = ScratchDir::new("extensions-format-unsupported-folder");
     write(
         &market,
@@ -788,7 +787,7 @@ async fn a_marketplace_is_not_added_in_a_provider_format_that_does_not_exist() {
 /// follows the version installed: the servers a version declares are read when it is installed.
 #[tokio::test]
 async fn a_plugins_servers_are_listed_and_a_server_turned_off_stays_off_through_updates() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-servers");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-marketplace-servers");
     let market = ScratchDir::new("extensions-marketplace-servers-folder");
     let servers = |names: &[&str]| {
         let entries: Vec<String> = names
@@ -877,7 +876,7 @@ async fn a_plugins_servers_are_listed_and_a_server_turned_off_stays_off_through_
 /// entry lists, the generated manifest in the installed copy only.
 #[tokio::test]
 async fn a_catalogue_entry_stands_in_for_the_plugin_manifest() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-entries");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-marketplace-entries");
     let market = ScratchDir::new("extensions-marketplace-entries-folder");
     write(
         &market,
@@ -959,7 +958,7 @@ async fn a_catalogue_entry_stands_in_for_the_plugin_manifest() {
 /// entry leaves the plugin's own manifest, and so its version, the say. An update follows the entry.
 #[tokio::test]
 async fn an_entry_that_is_the_manifest_outranks_the_folders_own_in_name_and_version() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-entry-wins");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-marketplace-entry-wins");
     let market = ScratchDir::new("extensions-marketplace-entry-wins-folder");
     let catalogue = |version: &str| {
         format!(
@@ -1125,7 +1124,7 @@ fn left_aside(state: &AppState) -> usize {
 /// marketplace of this name, and the marketplace's own folder are left as they are.
 #[tokio::test]
 async fn removing_a_marketplace_with_its_plugins_deletes_exactly_those() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-cascade");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-cascade");
     let earlier = folder_market("extensions-cascade-earlier", "team-tools", &["relic"]);
     let gone = add(&state, &earlier.to_string_lossy(), None).await.unwrap();
     let relic = install(&state, &gone.id, "relic").await.unwrap();
@@ -1214,7 +1213,7 @@ async fn removing_a_marketplace_with_its_plugins_deletes_exactly_those() {
 /// refused as such.
 #[tokio::test]
 async fn removing_a_marketplace_with_other_plugins_than_it_has_changes_nothing() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-changed");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-cascade-changed");
     let market = folder_market(
         "extensions-cascade-changed-market",
         "team-tools",
@@ -1308,7 +1307,7 @@ async fn give_secret(state: &Arc<AppState>, package: &ExtensionPackage, value: &
 /// through once the store takes writes again.
 #[tokio::test]
 async fn a_failed_removal_of_a_marketplace_with_its_plugins_puts_everything_back() {
-    let (state, dir) = console_with_project_and_accounts("extensions-cascade-fails");
+    let (state, dir) = workspace_with_project_and_accounts("extensions-cascade-fails");
     let market = folder_market(
         "extensions-cascade-fails-market",
         "team-tools",
@@ -1379,7 +1378,7 @@ async fn a_failed_removal_of_a_marketplace_with_its_plugins_puts_everything_back
 #[cfg(unix)]
 #[tokio::test]
 async fn a_removal_that_fails_after_setting_some_files_aside_puts_them_back() {
-    let (state, dir) = console_with_project_and_accounts("extensions-cascade-partway");
+    let (state, dir) = workspace_with_project_and_accounts("extensions-cascade-partway");
     let market = folder_market(
         "extensions-cascade-partway-market",
         "team-tools",
@@ -1424,7 +1423,7 @@ async fn a_removal_that_fails_after_setting_some_files_aside_puts_them_back() {
 /// Files that cannot be set aside refuse the removal before any record is touched.
 #[tokio::test]
 async fn plugins_whose_files_cannot_be_set_aside_keep_their_marketplace() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-files");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-cascade-files");
     let market = folder_market("extensions-cascade-files-market", "team-tools", &["notes"]);
     let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
     let notes = install(&state, &marketplace.id, "notes").await.unwrap();
@@ -1444,7 +1443,7 @@ async fn plugins_whose_files_cannot_be_set_aside_keep_their_marketplace() {
 /// those of another marketplace's plugin stay.
 #[tokio::test]
 async fn removing_a_marketplace_with_its_plugins_removes_their_secrets() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-secrets");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-cascade-secrets");
     let market = folder_market(
         "extensions-cascade-secrets-market",
         "team-tools",
@@ -1480,7 +1479,7 @@ async fn removing_a_marketplace_with_its_plugins_removes_their_secrets() {
 /// not touched.
 #[tokio::test]
 async fn removing_a_git_marketplace_with_its_plugins_leaves_the_repository_alone() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-git");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-cascade-git");
     let market = repository(
         "extensions-cascade-git-repo",
         &[
@@ -1512,7 +1511,7 @@ async fn removing_a_git_marketplace_with_its_plugins_leaves_the_repository_alone
 /// marketplace is gone.
 #[tokio::test]
 async fn two_removals_of_a_marketplace_with_its_plugins_do_not_interleave() {
-    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-twice");
+    let (state, _dir) = workspace_with_project_and_accounts("extensions-cascade-twice");
     let market = folder_market(
         "extensions-cascade-twice-market",
         "team-tools",

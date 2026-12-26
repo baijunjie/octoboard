@@ -11,7 +11,7 @@ Four of the settings — where sessions develop, squashing, rebase before delive
 rule a project session is given in its role description (see "The development rule" below). The fifth, the revert gate,
 switches the revert gate on a project session's git (see `docs/product/revert-gate.md`), and is read every time the gate
 runs, so a change reaches running sessions at once. They are set in Settings' Git section and, per project, in the
-project dialog's Git workflow group, and through the daemon's requests and the console session's settings tools (see
+project dialog's Git workflow group, and through the daemon's requests and the hub session's settings tools (see
 "Reading and changing them" below).
 
 Where sessions develop decides whether there is a rule at all: while a project's effective value is on the current
@@ -51,7 +51,7 @@ an application-wide value reaches at once every project that follows it, and a p
 item is not affected by it.
 
 A project starts out following all five application-wide values unless it is given its own when it is added: the user's
-form and the console session's `add_project` can both set any of the five items for the new project, and an item left
+form and the hub session's `add_project` can both set any of the five items for the new project, and an item left
 out follows the application-wide value. When a parent directory adds several projects, each takes the same values. A
 project created by an import takes its own values from the configuration document (see "What each project carries" in
 `docs/product/configuration-export-and-import.md`).
@@ -63,7 +63,7 @@ git workflow settings as they are at that moment. With development on a branch o
 description (see "What is injected on every launch" in `docs/product/launching-agents.md`, which also gives where the
 section sits among the others) carries a section headed "Developing on a branch"; with development in a worktree of its
 own, one headed "Developing in a worktree". With development on the current branch, the role description carries no
-such section. A console session is never given the rule, whatever the settings: it changes no project itself (see
+such section. A hub session is never given the rule, whatever the settings: it changes no project itself (see
 `docs/product/hub-orchestration.md`). Nothing is written into the project for it: the rule is part of the injected role
 text and goes with the process, keeping the guarantee that Octoboard installs nothing into a project (see "What
 Octoboard never modifies" in `docs/product/launching-agents.md`).
@@ -194,8 +194,8 @@ change to a project's own values does the same per item, and an explicit `null` 
 following the application-wide value. The application-wide values are broadcast to every window only when a change
 actually changed one, and a changed project reaches every window as any other change to a project does.
 
-**Through the settings tools.** A console session reads and changes the application-wide values, and the own values of
-its console's projects, like the other settings it may change: all five, the revert gate included, are open to it, and
+**Through the settings tools.** A hub session reads and changes the application-wide values, and the own values of
+its workspace's projects, like the other settings it may change: all five, the revert gate included, are open to it, and
 none of them is among the settings that must be done by the user personally. Every tool that reports a project gives
 both the project's own values and its effective ones. A project session reads its own project's values with
 `get_project` and changes none. The arguments and results are in "A project's settings", "Changing a project:
@@ -203,6 +203,6 @@ both the project's own values and its effective ones. A project session reads it
 `docs/product/agent-settings-tools.md`.
 
 **Through configuration export and import.** An export that includes the Git section carries the
-application-wide values, and every export of consoles, of one or of all, carries each project's own values (see "The
+application-wide values, and every export of workspaces, of one or of all, carries each project's own values (see "The
 application settings an export carries" in `docs/product/settings-in-a-configuration.md` and "What each project
 carries" in `docs/product/configuration-export-and-import.md`).

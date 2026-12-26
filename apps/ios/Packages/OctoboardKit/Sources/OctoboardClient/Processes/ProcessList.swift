@@ -46,7 +46,7 @@ public enum ProcessList {
     return Sections(sessions: groups, project: filter == nil ? project : [])
   }
 
-  /// Whether a tree's card offers Keep: only a project session's trees, since a console session keeps nothing and a
+  /// Whether a tree's card offers Keep: only a project session's trees, since a hub session keeps nothing and a
   /// project process already belongs to no session.
   public static func offersKeep(_ tree: ControlOutput.ProcessTree, inProjectPanel: Bool) -> Bool {
     inProjectPanel && tree.sessionId != nil && !tree.kept

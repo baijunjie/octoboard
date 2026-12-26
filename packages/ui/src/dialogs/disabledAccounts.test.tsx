@@ -11,7 +11,7 @@ import { createStateStore, DaemonProvider } from "../store";
 import { availabilityOf } from "../fixtures/fixtureProviders";
 import { testDaemon } from "../test/testDaemon";
 import { TEST_PROVIDERS } from "../test/testProviders";
-import { ConsoleAccountsField } from "./ConsoleAccountsField";
+import { WorkspaceAccountsField } from "./WorkspaceAccountsField";
 import { SwitchAccountDialog } from "./SwitchAccountDialog";
 
 vi.mock("../preferences/theme", () => ({ useOctoboardTheme: () => ({ resolved: "dark" }) }));
@@ -92,10 +92,10 @@ it("refuses a switch to a default account that is turned off in the error alert 
   expect(onSwitchAccounts).not.toHaveBeenCalled();
 });
 
-function openConsoleOptions(settings: Partial<Settings>, pinned: string | null) {
+function openWorkspaceOptions(settings: Partial<Settings>, pinned: string | null) {
   const { container } = render(
     { added_agents: ["claude"], ...settings },
-    <ConsoleAccountsField label="Accounts" description="d" values={{ claude: pinned, codex: null, grok: null }} onChange={() => {}} onManageAccounts={() => {}} />,
+    <WorkspaceAccountsField label="Accounts" description="d" values={{ claude: pinned, codex: null, grok: null }} onChange={() => {}} onManageAccounts={() => {}} />,
   );
   const trigger = container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
   act(() => {
@@ -106,14 +106,14 @@ function openConsoleOptions(settings: Partial<Settings>, pinned: string | null) 
   return Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
 }
 
-it("hides a turned-off account from the console's account picker", () => {
-  const options = openConsoleOptions({ accounts: [{ ...work, disabled: true }] }, null);
+it("hides a turned-off account from the workspace's account picker", () => {
+  const options = openWorkspaceOptions({ accounts: [{ ...work, disabled: true }] }, null);
   expect(options.some((option) => option.textContent?.includes("Work"))).toBe(false);
   expect(options).toHaveLength(1);
 });
 
-it("keeps the turned-off account a console still pins as its marked current value", () => {
-  const options = openConsoleOptions({ accounts: [{ ...work, disabled: true }, accountOf("claude-spare", "claude", "Spare", "/a/spare", { disabled: true })] }, "claude-work");
+it("keeps the turned-off account a workspace still pins as its marked current value", () => {
+  const options = openWorkspaceOptions({ accounts: [{ ...work, disabled: true }, accountOf("claude-spare", "claude", "Spare", "/a/spare", { disabled: true })] }, "claude-work");
   const kept = options.find((option) => option.textContent?.includes("Work"))!;
   expect(kept.textContent).toContain("Disabled");
   expect(options.some((option) => option.textContent?.includes("Spare"))).toBe(false);

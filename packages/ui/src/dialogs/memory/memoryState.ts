@@ -4,7 +4,7 @@ import type { MemoryChangeEvent } from "../../store";
 /** The changes of one memory the daemon broadcasts. */
 export type EntryChangeEvent = Exclude<MemoryChangeEvent, { type: "orphaned_memory_list" }>;
 
-/** What the window holds of one memory (a console's or a project place's): the index, the most recently updated first, and the entries whose
+/** What the window holds of one memory (a workspace's or a project place's): the index, the most recently updated first, and the entries whose
  * content it has read or been sent (an entry is read when the user opens it; one saved while the window listens arrives
  * whole). */
 export interface HeldMemory {

@@ -4,7 +4,7 @@ import OctoboardProtocol
 /// A session's request to create, change, turn on or off, delete or run a scheduled task, ported from the desktop
 /// window's `store/sessionRequests.ts` and `dialogs/ScheduledTaskRequestMessage.tsx`: whether it carries what its
 /// action needs, and the dialog's title, confirm button, sentence and the parts an update changes. The request's
-/// `kind`, `console` and `project` are the task's target after the change, and its `agent` means nothing.
+/// `kind`, `workspace` and `project` are the task's target after the change, and its `agent` means nothing.
 public enum TaskRequests {
   /// Whether `action` acts on a scheduled task.
   public static func isTaskAction(_ action: ControlOutput.SessionRequestAction) -> Bool {
@@ -97,7 +97,7 @@ public enum TaskRequests {
   }
 
   /// The sentence: the requesting session as the `start` dialog names it, the action, the task, and the project and
-  /// console, or the console alone, it starts its sessions in; each name kept in its own direction (`words.isolate`).
+  /// workspace, or the workspace alone, it starts its sessions in; each name kept in its own direction (`words.isolate`).
   @MainActor
   public static func question(
     _ request: ControlOutput.Event.SessionRequest, store: DeviceStore, tasks: ScheduledTaskStore,
@@ -107,12 +107,12 @@ public enum TaskRequests {
     let session = words.isolate(RequestSentence.title(requesting, id: request.session))
     let requester = RequestSentence.requesterPhrase(
       request, requesting: requesting, session: session, store: store, words)
-    let console = words.isolate(store.consoles[request.console]?.name ?? request.console)
+    let workspace = words.isolate(store.workspaces[request.workspace]?.name ?? request.workspace)
     let target =
       request.project.map {
         words.shared(
-          "dialog.sessionRequest.task.target.project", [words.isolate(store.projects[$0]?.name ?? $0), console])
-      } ?? words.shared("dialog.sessionRequest.task.target.console", [console])
+          "dialog.sessionRequest.task.target.project", [words.isolate(store.projects[$0]?.name ?? $0), workspace])
+      } ?? words.shared("dialog.sessionRequest.task.target.hub", [workspace])
     let key =
       switch request.action {
       case .createScheduledTask: "dialog.sessionRequest.question.createTask"
@@ -153,7 +153,7 @@ public enum TaskRequests {
     }
     if script(request) != .absent { parts.append("dialog.sessionRequest.task.change.script") }
     if let existing = asked?.task.flatMap(tasks.task),
-      existing.consoleId != request.console || existing.projectId != request.project
+      existing.workspaceId != request.workspace || existing.projectId != request.project
     {
       parts.append("dialog.sessionRequest.task.change.target")
     }

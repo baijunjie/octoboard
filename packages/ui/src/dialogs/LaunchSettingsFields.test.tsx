@@ -14,7 +14,7 @@ import { isolate } from "../i18n/isolate";
 import { DaemonProvider, type Daemon } from "../store";
 import { testDaemon } from "../test/testDaemon";
 import { TEST_PROVIDERS } from "../test/testProviders";
-import { LaunchMatrix as ConsoleLaunchMatrix } from "./ConsoleLaunchFields";
+import { LaunchMatrix as WorkspaceLaunchMatrix } from "./WorkspaceLaunchFields";
 import { AgentLaunchSection } from "./AgentLaunchSection";
 import { EffortPicker, LaunchPickers, LaunchSettingsFields, ModelPicker, type LaunchModels } from "./LaunchSettingsFields";
 
@@ -24,9 +24,9 @@ import { EffortPicker, LaunchPickers, LaunchSettingsFields, ModelPicker, type La
  * modules the component loads on first use. */
 const UNTIL_SHOWN = { timeout: 15_000 };
 
-function LaunchMatrix(props: import("react").ComponentProps<typeof ConsoleLaunchMatrix>) {
+function LaunchMatrix(props: import("react").ComponentProps<typeof WorkspaceLaunchMatrix>) {
   const [daemon] = useState(() => testDaemon({ request: vi.fn() as Daemon["request"], showNotice: vi.fn() }));
-  return <DaemonProvider value={daemon}><ConsoleLaunchMatrix {...props} /></DaemonProvider>;
+  return <DaemonProvider value={daemon}><WorkspaceLaunchMatrix {...props} /></DaemonProvider>;
 }
 
 function mount(unavailable?: import("../protocol").ModelsUnavailable | Error) {
@@ -195,8 +195,8 @@ it("says the agent's own setting, not Best available, for a default model Claude
   expect(shown(launchOf("claude-opus-4-5-20251101", "configured"))).toBe("The agent's own setting, Opus 4.5");
   expect(shown(launchOf("opus[1m]", "configured"))).toBe("The agent's own setting, Opus [1m]");
   expect(shown(launchOf("my-gateway-model", "configured"))).toBe("The agent's own setting, my-gateway-model");
-  // A project keeps "Same as console" whichever the source.
-  expect(shown(launchOf("fable", "configured"), { compatibility: {}, model: null, effort: null })).toBe("Same as console, Fable 5.1");
+  // A project keeps "Same as workspace" whichever the source.
+  expect(shown(launchOf("fable", "configured"), { compatibility: {}, model: null, effort: null })).toBe("Same as workspace, Fable 5.1");
 });
 
 it("hands focus to the Model trigger when the mark that holds it goes, and leaves other focus alone", async () => {
@@ -221,25 +221,25 @@ it("hands focus to the Model trigger when the mark that holds it goes, and leave
   expect(document.activeElement).toBe(outside);
 });
 
-it("hands focus to the console's Model trigger when the console matrix's mark that holds it goes", async () => {
+it("hands focus to the workspace's Model trigger when the workspace matrix's mark that holds it goes", async () => {
   const launchOf = (modelFailure?: string): LaunchModels => ({ agent: "claude", display: providerModelDisplay(TEST_PROVIDERS, "claude"), defaultModel: null, defaultModelSource: null, loading: false, listed: true, models: [], modelText: undefined, modelFailure });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const pair = { compatibility: {}, model: null, effort: null };
-  const render = (modelFailure?: string) => act(async () => root.render(<LaunchMatrix launch={launchOf(modelFailure)} consoleSessions={pair} projectSessions={pair} onConsoleChange={() => {}} onProjectChange={() => {}} />));
+  const render = (modelFailure?: string) => act(async () => root.render(<LaunchMatrix launch={launchOf(modelFailure)} hubSessions={pair} projectSessions={pair} onWorkspaceChange={() => {}} onProjectChange={() => {}} />));
   await render("Why");
   const marks = container.querySelectorAll<HTMLElement>("button[data-status-mark][aria-label='Could not load the models']");
   expect(marks).toHaveLength(3);
-  const consoleTrigger = container.querySelectorAll<HTMLElement>(partSelector.selectTrigger)[0]!;
+  const workspaceTrigger = container.querySelectorAll<HTMLElement>(partSelector.selectTrigger)[0]!;
   // The stacked layout's mark above the project's picker, the last of the three places.
   act(() => marks[2]!.focus());
   await render(undefined);
   expect(modelMark(container)).toBeNull();
-  expect(document.activeElement).toBe(consoleTrigger);
+  expect(document.activeElement).toBe(workspaceTrigger);
 });
 
-it("turns the focus ring on only when the console matrix's mark hands focus on, not when the whole matrix goes with it", async () => {
+it("turns the focus ring on only when the workspace matrix's mark hands focus on, not when the whole matrix goes with it", async () => {
   const launchOf = (modelFailure?: string): LaunchModels => ({ agent: "claude", display: providerModelDisplay(TEST_PROVIDERS, "claude"), defaultModel: null, defaultModelSource: null, loading: false, listed: true, models: [], modelText: undefined, modelFailure });
   const modality = getInteractionModality();
   const container = document.body.appendChild(document.createElement("div"));
@@ -254,13 +254,13 @@ it("turns the focus ring on only when the console matrix's mark hands focus on, 
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
   const pair = { compatibility: {}, model: null, effort: null };
   const render = (shown: boolean, modelFailure?: string) => act(async () => root.render(shown
-    ? <LaunchMatrix launch={launchOf(modelFailure)} consoleSessions={pair} projectSessions={pair} onConsoleChange={() => {}} onProjectChange={() => {}} />
+    ? <LaunchMatrix launch={launchOf(modelFailure)} hubSessions={pair} projectSessions={pair} onWorkspaceChange={() => {}} onProjectChange={() => {}} />
     : null));
   const focusMarkAfterPointer = () => act(() => {
     setInteractionModality("pointer");
     modelMark(container)!.focus();
   });
-  // The mark goes on its own: focus moves to the console's Model trigger, with the ring.
+  // The mark goes on its own: focus moves to the workspace's Model trigger, with the ring.
   await render(true, "Why");
   focusMarkAfterPointer();
   await render(true, undefined);
@@ -475,12 +475,12 @@ it("keeps the mark clear of the Model field's own press: pressing it neither ope
 });
 
 
-it("shows loading inside all four console launch selectors without a note below the model selectors", () => {
+it("shows loading inside all four workspace launch selectors without a note below the model selectors", () => {
   const launch: LaunchModels = { agent: "claude", display: providerModelDisplay(TEST_PROVIDERS, "claude"), defaultModel: null, defaultModelSource: null, loading: true, listed: false, models: [], modelText: "Loading the models this agent offers…", modelFailure: undefined };
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  act(() => root.render(<LaunchMatrix launch={launch} consoleSessions={{ model: null, effort: null, compatibility: {} }} projectSessions={{ model: null, effort: null, compatibility: {} }} onConsoleChange={() => {}} onProjectChange={() => {}} />));
+  act(() => root.render(<LaunchMatrix launch={launch} hubSessions={{ model: null, effort: null, compatibility: {} }} projectSessions={{ model: null, effort: null, compatibility: {} }} onWorkspaceChange={() => {}} onProjectChange={() => {}} />));
   const triggers = [...container.querySelectorAll<HTMLButtonElement>(partSelector.selectTrigger)].filter((trigger) =>
     trigger.getAttribute("aria-labelledby")?.split(" ").some((id) => {
       const label = document.getElementById(id)?.textContent;

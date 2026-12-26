@@ -17,9 +17,9 @@ vi.mock("../daemon-client", async (importOriginal) => ({
   },
 }));
 
-const deleted: Event = { type: "memories_deleted", scope: { kind: "console", console_id: "c-1" }, memories: ["a"] };
+const deleted: Event = { type: "memories_deleted", scope: { kind: "workspace", workspace_id: "c-1" }, memories: ["a"] };
 
-it("hands the changes to a console's memory to every memory listener in order, never as a notification, and stops at the unsubscribe", () => {
+it("hands the changes to a workspace's memory to every memory listener in order, never as a notification, and stops at the unsubscribe", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const heard: MemoryChangeEvent[] = [];
   const notifications: WindowNotification[] = [];

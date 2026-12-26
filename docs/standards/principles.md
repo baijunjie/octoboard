@@ -26,7 +26,7 @@ opens with its own domain principles and states only the rules these do not alre
   settings) reaches it per launch, through an argument, an environment variable or a file in Octoboard's own
   directories, never by editing a file the user or an agent keeps. The application never drives an agent into a write
   the user did not agree to in the window (a background CLI run that changes its configuration, a confirmation answered
-  for the user; the trust confirmation of a console's own directory is Octoboard's to answer); what an agent writes for
+  for the user; the trust confirmation of a workspace's own directory is Octoboard's to answer); what an agent writes for
   itself is the agent's, and work inside a project the user added is development work, outside this rule. Nothing
   relies on an uninstall hook: once the application is deleted, only static files in its own directories may remain.
   The application's own writes outside its own directories are forbidden unless registered as an exception, which the

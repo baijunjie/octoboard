@@ -1,5 +1,5 @@
-//! Octoboard's memory: the entries of each console's memory and of each place's (a host and a
-//! directory), and every id each has given an entry. A console's memory goes with the console, by
+//! Octoboard's memory: the entries of each workspace's memory and of each place's (a host and a
+//! directory), and every id each has given an entry. A workspace's memory goes with the workspace, by
 //! a trigger on its table; a place's stays until it is deleted. Only rows are kept here; what an
 //! entry may hold is checked by `coordinator::memory` before it gets here.
 
@@ -24,11 +24,12 @@ pub enum MemorySave {
     Full,
 }
 
-const MEMORY_COLUMNS: &str = "console_id, host_id, path, id, summary, content, local, created_at, \
+const MEMORY_COLUMNS: &str =
+    "workspace_id, host_id, path, id, summary, content, local, created_at, \
                               updated_at, updated_by, updated_by_agent, version";
 
 /// The condition that picks one memory's rows, its three columns bound to `?1`, `?2` and `?3`.
-const IN_SCOPE: &str = "console_id = ?1 AND host_id = ?2 AND path = ?3";
+const IN_SCOPE: &str = "workspace_id = ?1 AND host_id = ?2 AND path = ?3";
 
 /// The order of a memory's entries wherever they are listed: the most recently updated first, and
 /// of two updated in the same millisecond, the one stored later.
@@ -52,20 +53,20 @@ fn random_memory_id() -> String {
         .collect()
 }
 
-/// The three columns that name `scope`'s memory: a console's id with an empty place, or an empty
-/// console with a place's host and path.
+/// The three columns that name `scope`'s memory: a workspace's id with an empty place, or an empty
+/// workspace with a place's host and path.
 fn scope_columns(scope: &MemoryScope) -> (&str, &str, &str) {
     match scope {
-        MemoryScope::Console { console_id } => (console_id, "", ""),
+        MemoryScope::Workspace { workspace_id } => (workspace_id, "", ""),
         MemoryScope::Place { host_id, path } => ("", host_id, path),
     }
 }
 
-fn scope_from(console_id: String, host_id: String, path: String) -> MemoryScope {
-    if console_id.is_empty() {
+fn scope_from(workspace_id: String, host_id: String, path: String) -> MemoryScope {
+    if workspace_id.is_empty() {
         MemoryScope::Place { host_id, path }
     } else {
-        MemoryScope::Console { console_id }
+        MemoryScope::Workspace { workspace_id }
     }
 }
 
@@ -82,7 +83,7 @@ impl Store {
     /// its current version is the one named, raising the version by one and keeping its creation
     /// time and, where `draft.local` is `None`, its `local`. A place's entry is never local. The
     /// checks and the write are one transaction, so of two writers that read the same version only
-    /// the first is saved, and a console deleted meanwhile is refused (`unknown_console`) rather
+    /// the first is saved, and a workspace deleted meanwhile is refused (`unknown_workspace`) rather
     /// than left with rows under its id.
     pub fn save_memory(
         &self,
@@ -119,27 +120,27 @@ impl Store {
     ) -> Result<MemorySave> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
-        let (console_id, host_id, path) = scope_columns(scope);
+        let (workspace_id, host_id, path) = scope_columns(scope);
         let (writer_kind, writer_agent) = writer_columns(writer);
         let place = matches!(scope, MemoryScope::Place { .. });
         if !place {
             let exists = tx
                 .query_row(
-                    "SELECT 1 FROM consoles WHERE id = ?1",
-                    params![console_id],
+                    "SELECT 1 FROM workspaces WHERE id = ?1",
+                    params![workspace_id],
                     |_| Ok(()),
                 )
                 .optional()?
                 .is_some();
             if !exists {
-                return Err(CodedError::unknown_console(console_id).into());
+                return Err(CodedError::unknown_workspace(workspace_id).into());
             }
         }
         let id = match target {
             MemoryTarget::Create => {
                 let held: i64 = tx.query_row(
                     &format!("SELECT COUNT(*) FROM memories WHERE {IN_SCOPE}"),
-                    params![console_id, host_id, path],
+                    params![workspace_id, host_id, path],
                     |row| row.get(0),
                 )?;
                 if held >= max_entries as i64 {
@@ -148,9 +149,9 @@ impl Store {
                 let id = loop {
                     let candidate = next_id();
                     let issued = tx.execute(
-                        "INSERT OR IGNORE INTO memory_ids (console_id, host_id, path, id)
+                        "INSERT OR IGNORE INTO memory_ids (workspace_id, host_id, path, id)
                          VALUES (?1, ?2, ?3, ?4)",
-                        params![console_id, host_id, path, candidate],
+                        params![workspace_id, host_id, path, candidate],
                     )?;
                     if issued > 0 {
                         break candidate;
@@ -158,11 +159,11 @@ impl Store {
                 };
                 let local = !place && draft.local.unwrap_or(false);
                 tx.execute(
-                    "INSERT INTO memories (console_id, host_id, path, id, summary, content, local,
+                    "INSERT INTO memories (workspace_id, host_id, path, id, summary, content, local,
                          created_at, updated_at, updated_by, updated_by_agent, version)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, 1)",
                     params![
-                        console_id,
+                        workspace_id,
                         host_id,
                         path,
                         id,
@@ -192,7 +193,7 @@ impl Store {
                          WHERE {IN_SCOPE} AND id = ?4"
                     ),
                     params![
-                        console_id,
+                        workspace_id,
                         host_id,
                         path,
                         id,
@@ -221,22 +222,22 @@ impl Store {
     /// Every entry of `scope`'s memory, content included, the most recently updated first.
     pub fn memories(&self, scope: &MemoryScope) -> Result<Vec<MemoryEntry>> {
         let conn = self.lock();
-        let (console_id, host_id, path) = scope_columns(scope);
+        let (workspace_id, host_id, path) = scope_columns(scope);
         let mut stmt = conn.prepare(&format!(
             "SELECT {MEMORY_COLUMNS} FROM memories WHERE {IN_SCOPE} {MEMORY_ORDER}"
         ))?;
         let rows = stmt
-            .query_map(params![console_id, host_id, path], read_memory)?
+            .query_map(params![workspace_id, host_id, path], read_memory)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
 
     /// Whether `scope`'s memory holds any entry.
     pub fn has_memory(&self, scope: &MemoryScope) -> Result<bool> {
-        let (console_id, host_id, path) = scope_columns(scope);
+        let (workspace_id, host_id, path) = scope_columns(scope);
         Ok(self.lock().query_row(
             &format!("SELECT EXISTS (SELECT 1 FROM memories WHERE {IN_SCOPE})"),
-            params![console_id, host_id, path],
+            params![workspace_id, host_id, path],
             |row| row.get(0),
         )?)
     }
@@ -245,14 +246,14 @@ impl Store {
     /// first.
     pub fn memory_index(&self, scope: &MemoryScope) -> Result<Vec<MemoryIndexEntry>> {
         let conn = self.lock();
-        let (console_id, host_id, path) = scope_columns(scope);
+        let (workspace_id, host_id, path) = scope_columns(scope);
         let mut stmt = conn.prepare(&format!(
             "SELECT id, summary, local, created_at, updated_at, updated_by, updated_by_agent,
                     version
              FROM memories WHERE {IN_SCOPE} {MEMORY_ORDER}"
         ))?;
         let rows = stmt
-            .query_map(params![console_id, host_id, path], |row| {
+            .query_map(params![workspace_id, host_id, path], |row| {
                 Ok(MemoryIndexEntry {
                     id: row.get(0)?,
                     summary: row.get(1)?,
@@ -272,13 +273,13 @@ impl Store {
     pub fn delete_all_memories(&self, scope: &MemoryScope) -> Result<Vec<String>> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
-        let (console_id, host_id, path) = scope_columns(scope);
+        let (workspace_id, host_id, path) = scope_columns(scope);
         let ids = {
             let mut stmt = tx.prepare(&format!(
                 "SELECT id FROM memories WHERE {IN_SCOPE} {MEMORY_ORDER}"
             ))?;
             let ids = stmt
-                .query_map(params![console_id, host_id, path], |row| {
+                .query_map(params![workspace_id, host_id, path], |row| {
                     row.get::<_, String>(0)
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -286,7 +287,7 @@ impl Store {
         };
         tx.execute(
             &format!("DELETE FROM memories WHERE {IN_SCOPE}"),
-            params![console_id, host_id, path],
+            params![workspace_id, host_id, path],
         )?;
         tx.commit()?;
         Ok(ids)
@@ -295,10 +296,10 @@ impl Store {
     /// Deletes the entry `id` of `scope`'s memory; returns whether there was one. Its id stays
     /// given.
     pub fn delete_memory(&self, scope: &MemoryScope, id: &str) -> Result<bool> {
-        let (console_id, host_id, path) = scope_columns(scope);
+        let (workspace_id, host_id, path) = scope_columns(scope);
         let deleted = self.lock().execute(
             &format!("DELETE FROM memories WHERE {IN_SCOPE} AND id = ?4"),
-            params![console_id, host_id, path, id],
+            params![workspace_id, host_id, path, id],
         )?;
         Ok(deleted > 0)
     }
@@ -312,7 +313,7 @@ impl Store {
         let rows = {
             let mut stmt = tx.prepare(&format!(
                 "SELECT host_id, path, id FROM memories
-                 WHERE console_id = '' AND {NO_PROJECT_AT_PLACE}
+                 WHERE workspace_id = '' AND {NO_PROJECT_AT_PLACE}
                  ORDER BY host_id, path, updated_at DESC, rowid DESC"
             ))?;
             let rows = stmt
@@ -327,7 +328,7 @@ impl Store {
             rows
         };
         tx.execute(
-            &format!("DELETE FROM memories WHERE console_id = '' AND {NO_PROJECT_AT_PLACE}"),
+            &format!("DELETE FROM memories WHERE workspace_id = '' AND {NO_PROJECT_AT_PLACE}"),
             [],
         )?;
         tx.commit()?;
@@ -353,7 +354,7 @@ impl Store {
         let conn = self.lock();
         let mut stmt = conn.prepare(&format!(
             "SELECT host_id, path, COUNT(*), MAX(updated_at) FROM memories
-             WHERE console_id = '' AND {NO_PROJECT_AT_PLACE}
+             WHERE workspace_id = '' AND {NO_PROJECT_AT_PLACE}
              GROUP BY host_id, path
              ORDER BY MAX(updated_at) DESC, host_id, path"
         ))?;
@@ -376,10 +377,10 @@ fn memory_in(
     scope: &MemoryScope,
     id: &str,
 ) -> rusqlite::Result<Option<MemoryEntry>> {
-    let (console_id, host_id, path) = scope_columns(scope);
+    let (workspace_id, host_id, path) = scope_columns(scope);
     conn.query_row(
         &format!("SELECT {MEMORY_COLUMNS} FROM memories WHERE {IN_SCOPE} AND id = ?4"),
-        params![console_id, host_id, path, id],
+        params![workspace_id, host_id, path, id],
         read_memory,
     )
     .optional()
@@ -427,8 +428,8 @@ fn read_memory(row: &Row<'_>) -> rusqlite::Result<MemoryEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::Console;
-    use crate::store::test_support::{console, temp_db};
+    use crate::protocol::Workspace;
+    use crate::store::test_support::{temp_db, workspace};
     use crate::test_support::ScratchFile;
 
     const MAX: usize = 3;
@@ -440,28 +441,28 @@ mod tests {
     }
 
     impl Store {
-        /// Inserts a console `id` and returns its memory's scope.
-        fn test_console(&self, id: &str) -> MemoryScope {
-            self.insert_console(&Console {
+        /// Inserts a workspace `id` and returns its memory's scope.
+        fn test_workspace(&self, id: &str) -> MemoryScope {
+            self.insert_workspace(&Workspace {
                 id: id.to_string(),
-                ..console(None, None, None)
+                ..workspace(None, None, None)
             })
             .unwrap();
-            MemoryScope::Console {
-                console_id: id.to_string(),
+            MemoryScope::Workspace {
+                workspace_id: id.to_string(),
             }
         }
 
         /// Creates an entry summarized `summary` holding `content`, as an agent at `now`.
         fn create(
             &self,
-            console: &MemoryScope,
+            workspace: &MemoryScope,
             summary: &str,
             content: &str,
             now: i64,
         ) -> Result<MemorySave> {
             self.save_memory(
-                console,
+                workspace,
                 &MemoryTarget::Create,
                 &draft(summary, content),
                 &agent(),
@@ -504,8 +505,8 @@ mod tests {
     #[test]
     fn an_update_must_name_the_current_version() {
         let (store, _dir) = temp_store("memory-versions");
-        let console = store.test_console("c");
-        let first = saved(store.create(&console, "about a", "one", 10));
+        let workspace = store.test_workspace("c");
+        let first = saved(store.create(&workspace, "about a", "one", 10));
         assert_eq!(first.id.len(), MEMORY_ID_LENGTH);
         assert!(first
             .id
@@ -518,7 +519,7 @@ mod tests {
         assert_eq!(first.updated_by, agent());
 
         let second = saved(store.save_memory(
-            &console,
+            &workspace,
             &update(&first.id, 1),
             &draft("about a, again", "two"),
             &MemoryWriter::User,
@@ -542,7 +543,7 @@ mod tests {
         assert_eq!(
             store
                 .save_memory(
-                    &console,
+                    &workspace,
                     &update(&first.id, 1),
                     &draft("x", "three"),
                     &agent(),
@@ -555,7 +556,7 @@ mod tests {
         assert_eq!(
             store
                 .save_memory(
-                    &console,
+                    &workspace,
                     &update("zzzzzzzz", 1),
                     &draft("x", "x"),
                     &agent(),
@@ -565,16 +566,19 @@ mod tests {
                 .unwrap(),
             MemorySave::Unknown
         );
-        assert_eq!(store.get_memory(&console, &first.id).unwrap(), Some(second));
-        assert_eq!(store.get_memory(&console, "zzzzzzzz").unwrap(), None);
+        assert_eq!(
+            store.get_memory(&workspace, &first.id).unwrap(),
+            Some(second)
+        );
+        assert_eq!(store.get_memory(&workspace, "zzzzzzzz").unwrap(), None);
     }
 
     /// Summaries are no key: two entries may share one, each with an id of its own; an id of
-    /// one console names nothing in another.
+    /// one workspace names nothing in another.
     #[test]
     fn entries_are_told_apart_by_id_only() {
         let (store, _dir) = temp_store("memory-ids");
-        let (one, two) = (store.test_console("c1"), store.test_console("c2"));
+        let (one, two) = (store.test_workspace("c1"), store.test_workspace("c2"));
         let a = saved(store.create(&one, "same", "a", 1));
         let b = saved(store.create(&one, "same", "b", 2));
         assert_ne!(a.id, b.id);
@@ -583,22 +587,22 @@ mod tests {
         assert!(!store.delete_memory(&two, &a.id).unwrap());
     }
 
-    /// An id is never given twice in a console: a candidate the console gave before, to an entry
-    /// still held or to one deleted since, is passed over for the next; another console may give
+    /// An id is never given twice in a workspace: a candidate the workspace gave before, to an entry
+    /// still held or to one deleted since, is passed over for the next; another workspace may give
     /// it.
     #[test]
-    fn an_id_is_never_given_again_in_its_console() {
+    fn an_id_is_never_given_again_in_its_workspace() {
         let (store, _dir) = temp_store("memory-id-reuse");
-        let (one, two) = (store.test_console("c1"), store.test_console("c2"));
+        let (one, two) = (store.test_workspace("c1"), store.test_workspace("c2"));
         let mut candidates = [
             "aaaaaaaa", "aaaaaaaa", "bbbbbbbb", "aaaaaaaa", "bbbbbbbb", "cccccccc",
         ]
         .into_iter()
         .map(str::to_string);
         let mut next = || candidates.next().expect("a candidate");
-        let mut create = |console: &MemoryScope| {
+        let mut create = |workspace: &MemoryScope| {
             saved(store.save_memory_issuing(
-                console,
+                workspace,
                 &MemoryTarget::Create,
                 &draft("d", "x"),
                 &agent(),
@@ -625,30 +629,30 @@ mod tests {
         assert_eq!(reused.id, "aaaaaaaa");
     }
 
-    /// A console holding the most entries it may takes no new one, while its entries can still be
+    /// A workspace holding the most entries it may takes no new one, while its entries can still be
     /// updated, and it takes one again once one is deleted.
     #[test]
-    fn a_full_console_takes_no_new_entry() {
+    fn a_full_workspace_takes_no_new_entry() {
         let (store, _dir) = temp_store("memory-full");
-        let console = store.test_console("c");
+        let workspace = store.test_workspace("c");
         let ids: Vec<String> = (0..3)
-            .map(|at| saved(store.create(&console, "d", "x", at)).id)
+            .map(|at| saved(store.create(&workspace, "d", "x", at)).id)
             .collect();
         assert_eq!(
-            store.create(&console, "d", "x", 5).unwrap(),
+            store.create(&workspace, "d", "x", 5).unwrap(),
             MemorySave::Full
         );
         saved(store.save_memory(
-            &console,
+            &workspace,
             &update(&ids[0], 1),
             &draft("d", "y"),
             &agent(),
             6,
             MAX,
         ));
-        assert!(store.delete_memory(&console, &ids[1]).unwrap());
-        assert!(!store.delete_memory(&console, &ids[1]).unwrap());
-        saved(store.create(&console, "d", "x", 7));
+        assert!(store.delete_memory(&workspace, &ids[1]).unwrap());
+        assert!(!store.delete_memory(&workspace, &ids[1]).unwrap());
+        saved(store.create(&workspace, "d", "x", 7));
     }
 
     /// The index holds no content and lists the most recently updated first (of two saved in the
@@ -656,19 +660,19 @@ mod tests {
     #[test]
     fn the_index_lists_the_latest_first() {
         let (store, _dir) = temp_store("memory-index");
-        let console = store.test_console("c");
-        let old = saved(store.create(&console, "old", "x", 1)).id;
-        let tie = saved(store.create(&console, "tie", "x", 1)).id;
-        let new = saved(store.create(&console, "new", "x", 2)).id;
+        let workspace = store.test_workspace("c");
+        let old = saved(store.create(&workspace, "old", "x", 1)).id;
+        let tie = saved(store.create(&workspace, "tie", "x", 1)).id;
+        let new = saved(store.create(&workspace, "new", "x", 2)).id;
         let ids: Vec<String> = store
-            .memory_index(&console)
+            .memory_index(&workspace)
             .unwrap()
             .into_iter()
             .map(|entry| entry.id)
             .collect();
         assert_eq!(ids, [new.clone(), tie.clone(), old.clone()]);
         let full: Vec<String> = store
-            .memories(&console)
+            .memories(&workspace)
             .unwrap()
             .into_iter()
             .map(|entry| entry.id)
@@ -676,16 +680,16 @@ mod tests {
         assert_eq!(full, [new, tie, old]);
     }
 
-    /// A console's entry is not local unless its create says so, and an update that leaves
+    /// A workspace's entry is not local unless its create says so, and an update that leaves
     /// `local` out keeps the entry's value; a place's entry is never local, whatever is asked.
     #[test]
     fn local_defaults_to_false_and_an_update_without_it_keeps_it() {
         let (store, _dir) = temp_store("memory-local");
-        let console = store.test_console("c");
-        let plain = saved(store.create(&console, "plain", "x", 1));
+        let workspace = store.test_workspace("c");
+        let plain = saved(store.create(&workspace, "plain", "x", 1));
         assert!(!plain.local);
         let marked = saved(store.save_memory(
-            &console,
+            &workspace,
             &MemoryTarget::Create,
             &MemoryDraft {
                 local: Some(true),
@@ -697,7 +701,7 @@ mod tests {
         ));
         assert!(marked.local);
         let kept = saved(store.save_memory(
-            &console,
+            &workspace,
             &update(&marked.id, 1),
             &draft("here, again", "y"),
             &agent(),
@@ -706,7 +710,7 @@ mod tests {
         ));
         assert!(kept.local, "an update without `local` keeps it");
         let cleared = saved(store.save_memory(
-            &console,
+            &workspace,
             &update(&marked.id, 2),
             &MemoryDraft {
                 local: Some(false),
@@ -718,7 +722,7 @@ mod tests {
         ));
         assert!(!cleared.local);
         assert!(store
-            .memory_index(&console)
+            .memory_index(&workspace)
             .unwrap()
             .iter()
             .all(|entry| !entry.local));
@@ -745,14 +749,14 @@ mod tests {
         }
     }
 
-    /// A place's memory is its host's and path's alone, apart from every console's; its ids are
+    /// A place's memory is its host's and path's alone, apart from every workspace's; its ids are
     /// its own; and it is listed as left behind only while it holds entries and no project is
     /// at the place.
     #[test]
     fn a_places_memory_is_its_own_and_is_orphaned_only_without_a_project() {
         use crate::store::test_support::project;
         let (store, _dir) = temp_store("memory-place");
-        let console = store.test_console("console-1");
+        let workspace = store.test_workspace("workspace-1");
         let here = place(crate::store::LOCAL_HOST_ID, "/tmp/project-1");
         let other_host = place("remote", "/tmp/project-1");
         let other_path = place(crate::store::LOCAL_HOST_ID, "/tmp/elsewhere");
@@ -762,11 +766,11 @@ mod tests {
             store.get_memory(&here, &entry.id).unwrap(),
             Some(entry.clone())
         );
-        for elsewhere in [&console, &other_host, &other_path] {
+        for elsewhere in [&workspace, &other_host, &other_path] {
             assert_eq!(store.get_memory(elsewhere, &entry.id).unwrap(), None);
             assert!(!store.delete_memory(elsewhere, &entry.id).unwrap());
         }
-        assert!(store.memory_index(&console).unwrap().is_empty());
+        assert!(store.memory_index(&workspace).unwrap().is_empty());
         assert!(store.memory_index(&other_path).unwrap().is_empty());
 
         // `project(false)` is the project `project-1` at `/tmp/project-1` on the local host.
@@ -811,19 +815,19 @@ mod tests {
     }
 
     /// Deleting all the memory left behind deletes every place's no project is at, newest entry
-    /// first within each place, and keeps a console's memory and a place a project is at.
+    /// first within each place, and keeps a workspace's memory and a place a project is at.
     #[test]
-    fn deleting_the_memory_left_behind_keeps_what_a_project_or_console_reads() {
+    fn deleting_the_memory_left_behind_keeps_what_a_project_or_workspace_reads() {
         use crate::store::test_support::project;
         let (store, _dir) = temp_store("memory-orphaned-all");
-        let console = store.test_console("console-1");
+        let workspace = store.test_workspace("workspace-1");
         // `project(false)` is the project `project-1` at `/tmp/project-1` on the local host.
         store.insert_project(&project(false)).unwrap();
         let in_use = place(crate::store::LOCAL_HOST_ID, "/tmp/project-1");
         let gone = place(crate::store::LOCAL_HOST_ID, "/tmp/gone");
         let remote = place("remote", "/tmp/project-1");
         let kept = saved(store.create(&in_use, "kept", "x", 1)).id;
-        let console_kept = saved(store.create(&console, "console", "x", 1)).id;
+        let workspace_kept = saved(store.create(&workspace, "workspace", "x", 1)).id;
         let older = saved(store.create(&gone, "older", "x", 1)).id;
         let newer = saved(store.create(&gone, "newer", "x", 2)).id;
         let far = saved(store.create(&remote, "far", "x", 1)).id;
@@ -839,27 +843,30 @@ mod tests {
         assert!(store.memory_index(&gone).unwrap().is_empty());
         assert!(store.memory_index(&remote).unwrap().is_empty());
         assert!(store.get_memory(&in_use, &kept).unwrap().is_some());
-        assert!(store.get_memory(&console, &console_kept).unwrap().is_some());
+        assert!(store
+            .get_memory(&workspace, &workspace_kept)
+            .unwrap()
+            .is_some());
         assert!(
             store.delete_orphaned_memories().unwrap().is_empty(),
             "nothing left behind deletes nothing"
         );
     }
 
-    /// Deleting a console deletes its memory and the ids it gave, and leaves another console's
+    /// Deleting a workspace deletes its memory and the ids it gave, and leaves another workspace's
     /// alone.
     #[test]
-    fn deleting_a_console_deletes_its_entries() {
+    fn deleting_a_workspace_deletes_its_entries() {
         let (store, _dir) = temp_store("memory-cascade");
-        let (gone, kept) = (store.test_console("c1"), store.test_console("c2"));
+        let (gone, kept) = (store.test_workspace("c1"), store.test_workspace("c2"));
         saved(store.create(&gone, "d", "x", 1));
         let kept_id = saved(store.create(&kept, "d", "x", 1)).id;
-        store.delete_console("c1").unwrap();
+        store.delete_workspace("c1").unwrap();
         for table in ["memories", "memory_ids"] {
             let rows: i64 = store
                 .lock()
                 .query_row(
-                    &format!("SELECT COUNT(*) FROM {table} WHERE console_id = ?1"),
+                    &format!("SELECT COUNT(*) FROM {table} WHERE workspace_id = ?1"),
                     params!["c1"],
                     |row| row.get(0),
                 )
@@ -869,12 +876,12 @@ mod tests {
         assert!(store.get_memory(&kept, &kept_id).unwrap().is_some());
     }
 
-    /// Deleting every entry of a console names the ids it deleted and leaves another console's
+    /// Deleting every entry of a workspace names the ids it deleted and leaves another workspace's
     /// alone; the index carries each entry's writer and version.
     #[test]
-    fn deleting_all_of_a_console_names_them_and_spares_the_others() {
+    fn deleting_all_of_a_workspace_names_them_and_spares_the_others() {
         let (store, _dir) = temp_store("memory-delete-all");
-        let (cleared, kept) = (store.test_console("c1"), store.test_console("c2"));
+        let (cleared, kept) = (store.test_workspace("c1"), store.test_workspace("c2"));
         let first = saved(store.create(&cleared, "b", "x", 1)).id;
         let second = saved(store.create(&cleared, "a", "x", 2)).id;
         saved(store.save_memory(
@@ -950,22 +957,22 @@ mod tests {
         assert_eq!(create(&store), "dddddddd");
     }
 
-    /// A save to a console that is not there, deleted meanwhile, is refused as `unknown_console`
+    /// A save to a workspace that is not there, deleted meanwhile, is refused as `unknown_workspace`
     /// and leaves no row under its id.
     #[test]
-    fn a_save_to_a_console_that_is_gone_is_refused() {
-        let (store, _dir) = temp_store("memory-console-gone");
-        let gone = store.test_console("c1");
-        store.delete_console("c1").unwrap();
+    fn a_save_to_a_workspace_that_is_gone_is_refused() {
+        let (store, _dir) = temp_store("memory-workspace-gone");
+        let gone = store.test_workspace("c1");
+        store.delete_workspace("c1").unwrap();
         let err = anyhow::Error::from(store.create(&gone, "d", "x", 1).unwrap_err());
         assert_eq!(
             crate::test_support::code_of(&err),
-            crate::protocol::error_code::UNKNOWN_CONSOLE
+            crate::protocol::error_code::UNKNOWN_WORKSPACE
         );
         let rows: i64 = store
             .lock()
             .query_row(
-                "SELECT COUNT(*) FROM memory_ids WHERE console_id = 'c1'",
+                "SELECT COUNT(*) FROM memory_ids WHERE workspace_id = 'c1'",
                 [],
                 |row| row.get(0),
             )
@@ -996,11 +1003,11 @@ mod tests {
     #[test]
     fn the_writers_agent_is_kept_with_the_entry() {
         let (store, _dir) = temp_store("memory-writer-agent");
-        let console = store.test_console("c");
-        let first = saved(store.create(&console, "about a", "one", 10));
+        let workspace = store.test_workspace("c");
+        let first = saved(store.create(&workspace, "about a", "one", 10));
         assert_eq!(first.updated_by, MemoryWriter::agent(AgentId::CODEX));
         let by_claude = saved(store.save_memory(
-            &console,
+            &workspace,
             &update(&first.id, 1),
             &draft("about a", "two"),
             &MemoryWriter::agent(AgentId::CLAUDE),
@@ -1009,11 +1016,11 @@ mod tests {
         ));
         assert_eq!(by_claude.updated_by, MemoryWriter::agent(AgentId::CLAUDE));
         assert_eq!(
-            store.memory_index(&console).unwrap()[0].updated_by,
+            store.memory_index(&workspace).unwrap()[0].updated_by,
             MemoryWriter::agent(AgentId::CLAUDE)
         );
         saved(store.save_memory(
-            &console,
+            &workspace,
             &update(&first.id, 2),
             &draft("about a", "three"),
             &MemoryWriter::User,
@@ -1041,12 +1048,15 @@ mod tests {
         let retired = MemoryWriter::Agent { agent: None };
         assert_eq!(
             store
-                .get_memory(&console, &first.id)
+                .get_memory(&workspace, &first.id)
                 .unwrap()
                 .unwrap()
                 .updated_by,
             retired
         );
-        assert_eq!(store.memory_index(&console).unwrap()[0].updated_by, retired);
+        assert_eq!(
+            store.memory_index(&workspace).unwrap()[0].updated_by,
+            retired
+        );
     }
 }

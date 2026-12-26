@@ -250,18 +250,18 @@ private typealias F = ProtocolFixtures
       "share_default_config_incomplete": false, "disabled": false, "versions": F.Fields(),
     ]
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c", name: "Main console")],
+      workspaces: [F.workspace(id: "c", name: "Main workspace")],
       projects: [
-        F.project(id: "p", console: "c", name: "Octo", ["path": "/work/octo", "remote_url": "git@host:me/octo.git"])
+        F.project(id: "p", workspace: "c", name: "Octo", ["path": "/work/octo", "remote_url": "git@host:me/octo.git"])
       ],
-      sessions: [F.session(id: "s", console: "c", title: "Fix login", ["terminal_title": "zsh - fix"])],
+      sessions: [F.session(id: "s", workspace: "c", title: "Fix login", ["terminal_title": "zsh - fix"])],
       shellTerminals: [F.merged(F.shellTerminal(id: "t", project: "p"), ["title": "x"])],
       settings: ["accounts": [account]])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     #expect(
       IssueReport.recordNames(store).sorted()
         == [
-          "/cfg/work", "/work/octo", "Fix login", "Main console", "Octo", "Work", "git@host:me/octo.git", "zsh - fix",
+          "/cfg/work", "/work/octo", "Fix login", "Main workspace", "Octo", "Work", "git@host:me/octo.git", "zsh - fix",
         ])
   }
 }

@@ -92,7 +92,7 @@ branch it named. What differs is that the new session is owned by the caller and
   session's responsibility and no longer the caller's; those not transferred because by then the caller was no longer
   responsible for them or they were gone, staying as they were; or that the move could not be recorded and the caller
   is still responsible for them.
-- **Not for a console session.** A console session is responsible for no branch (see "Project sessions only" below):
+- **Not for a hub session.** A hub session is responsible for no branch (see "Project sessions only" below):
   its `open_session` does not offer `branches`, and a call that names a branch in it anyway is refused before anything
   is started.
 
@@ -107,8 +107,8 @@ the caller itself, and the two must differ. No approval is asked: the caller own
   included, so that the branches an archived session left behind (named in `branches_left` when it was archived) can
   be recovered. `to` is the caller or a session the caller owns directly that is not archived; an interrupted one can
   take branches. A session owned by anyone else, or the user's own, is refused as in any tool that acts on a session.
-  A console session is responsible for no branch, so a console session must name both `from` and `to`, each a project
-  session it owns; leaving either out names the console session itself, which is refused.
+  A hub session is responsible for no branch, so a hub session must name both `from` and `to`, each a project
+  session it owns; leaving either out names the hub session itself, which is refused.
 - **What is checked.** The input is checked as for `request_session`: a list of strings with no blank name, each name
   trimmed and taken once. Each branch must have `from` as its responsible session in the repository, with the same
   refusal as `request_session` gives (naming `from` where it is not the caller). Both sessions' projects must be in the
@@ -151,12 +151,12 @@ the caller itself, and the two must differ. No approval is asked: the caller own
 
 ## Reading the branches a session is responsible for
 
-Every session — a console session or a project coordinator or worker — has the read-only `list_session_branches` tool.
+Every session — a hub session or a project coordinator or worker — has the read-only `list_session_branches` tool.
 It shows beforehand what `transfer_branches`, and the `branches` of `open_session` and `request_session`, can take —
 each branch they name must be one the giving session is responsible for — and which branches and worktrees archiving the
 session would try to remove (see `docs/product/branch-and-worktree-cleanup.md`). Nothing in git or on disk changes.
 
-- **Any session can be read.** `session` is optional and names any session on record, of any console or project,
+- **Any session can be read.** `session` is optional and names any session on record, of any workspace or project,
   archived ones included; left out, it is the caller. A session that does not exist is refused.
 - **What it answers.** `{ session, branches }`, `session` being the id of the session read and `branches` one entry
   per branch that session is responsible for:
@@ -180,7 +180,7 @@ session would try to remove (see `docs/product/branch-and-worktree-cleanup.md`).
     stands); all but `removable` stay, an agent's archive forcing nothing. `worktree` is `null` when no linked worktree
     has the branch: the main working copy is never removed, so a branch checked out there has `worktree_status`
     `checked_out` and a `null` `archive.worktree`. `archive` is `null` when it could not be judged.
-- **An empty list** for a session responsible for no branch, and always for a console session (see "Project sessions
+- **An empty list** for a session responsible for no branch, and always for a hub session (see "Project sessions
   only" below).
 
 The names alone are also part of every session record the orchestration tools give, as `branches` (see "Session
@@ -208,8 +208,8 @@ branch's responsible session — the branch's **attribution**.
 - **A copy is no creation**: a branch made by `git branch -c` gets no responsible session.
 - **A rename keeps the record**: a branch renamed with `git branch -m` carries its record over to the new name, the
   next time the Git mode lists the branches.
-- **Project sessions only.** A console session's agent, which runs in a directory of Octoboard's own (see "Console
-  sessions and project sessions" in `docs/product/sessions.md`), is given nothing, and a console session is never
+- **Project sessions only.** A hub session's agent, which runs in a directory of Octoboard's own (see "Hub
+  sessions and project sessions" in `docs/product/sessions.md`), is given nothing, and a hub session is never
   named.
 - **A session that has ended still counts.** A branch created by a background job the session left running, after the
   session's agent stopped or the session was archived, still names the session: once the way the session's own launch
@@ -343,7 +343,7 @@ written to a configuration file or a repository, and nothing reaches a process o
   record of a branch that is gone is removed, one whose branch was deleted and made again is dropped, and a renamed
   branch's record moves to its new name. Nothing runs on a periodic timer.
 - **Removing a project** clears the records of its repository, unless another project still points into that repository
-  (see `docs/product/removing-projects.md`). Deleting a console removes every project under it, so it clears theirs the
+  (see `docs/product/removing-projects.md`). Deleting a workspace removes every project under it, so it clears theirs the
   same way.
 - At most **1,000 branches of one repository** carry a record; past that, the records of the branches created longest
   ago are dropped.

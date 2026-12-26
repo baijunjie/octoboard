@@ -4,16 +4,16 @@ import SwiftUI
 
 /// The dialogs that add, edit, and remove a project, and confirm its git actions that ask first.
 enum ProjectDialogs {
-  /// The dialog that adds a project to `console`.
+  /// The dialog that adds a project to `workspace`.
   @MainActor
-  static func add(client: DeviceClient, console: String) -> SheetRoute {
-    SheetRoute(id: "add-project") { ProjectDialog(client: client, console: console, editing: nil) }
+  static func add(client: DeviceClient, workspace: String) -> SheetRoute {
+    SheetRoute(id: "add-project") { ProjectDialog(client: client, workspace: workspace, editing: nil) }
   }
 
   /// The dialog that edits `project`'s name, description, tags and default agent.
   @MainActor
   static func edit(client: DeviceClient, project: ControlOutput.Project) -> SheetRoute {
-    SheetRoute(id: "edit-project") { ProjectDialog(client: client, console: project.consoleId, editing: project) }
+    SheetRoute(id: "edit-project") { ProjectDialog(client: client, workspace: project.workspaceId, editing: project) }
   }
 
   /// The confirmation that removes `project`.
@@ -39,7 +39,7 @@ private enum Detection: Equatable {
 /// probing it, and the fields below lock until the answer for what is entered now has arrived.
 struct ProjectDialog: View {
   let client: DeviceClient
-  let console: String
+  let workspace: String
   let editing: ControlOutput.Project?
 
   @Environment(\.localizer) private var l
@@ -56,9 +56,9 @@ struct ProjectDialog: View {
   @State private var gitExpanded = false
   @State private var clock = nowMilliseconds()
 
-  init(client: DeviceClient, console: String, editing: ControlOutput.Project?) {
+  init(client: DeviceClient, workspace: String, editing: ControlOutput.Project?) {
     self.client = client
-    self.console = console
+    self.workspace = workspace
     self.editing = editing
     var initial = editing.map(ProjectDraft.init(editing:)) ?? ProjectDraft()
     if editing == nil { initial.cloneDirectory = client.store.settings?.defaultCloneDir ?? "" }
@@ -263,16 +263,16 @@ struct ProjectDialog: View {
     let choices = DialogAgents.choices(
       providers: store.providers, added: store.settings?.addedAgents, availability: store.agentAvailability,
       held: current)
-    let consoleAgent = store.consoles[console].map { $0.projectSessionAgent ?? $0.defaultAgent }
+    let workspaceAgent = store.workspaces[workspace].map { $0.projectSessionAgent ?? $0.defaultAgent }
     return Section {
       LabeledPicker(selection: agentBinding, help: detectionHelp) {
         if draft.source == .parent {
           Text(verbatim: l.shared("dialog.project.agentDetect")).tag("detect")
         }
-        let inherits = l.shared("dialog.agentSettings.sameAsConsole")
-        if let consoleAgent {
+        let inherits = l.shared("dialog.agentSettings.sameAsWorkspace")
+        if let workspaceAgent {
           AgentBadgeLabel(
-            agent: consoleAgent, providers: store.providers, inheritance: inherits
+            agent: workspaceAgent, providers: store.providers, inheritance: inherits
           ).option(l).tag("")
         } else {
           Text(verbatim: inherits).tag("")
@@ -307,7 +307,7 @@ struct ProjectDialog: View {
     Binding(
       get: {
         switch draft.agent {
-        case .sameAsConsole: ""
+        case .sameAsWorkspace: ""
         case .detect: "detect"
         case .agent(let id): "agent:\(id)"
         }
@@ -318,20 +318,20 @@ struct ProjectDialog: View {
         } else if value.hasPrefix("agent:") {
           draft.agent = .agent(String(value.dropFirst(6)))
         } else {
-          draft.agent = .sameAsConsole
+          draft.agent = .sameAsWorkspace
         }
       })
   }
 
   // MARK: Account, launch settings and git workflow
 
-  /// The agent the account and launch settings belong to: the one picked, else the agent "Same as console" names; none
+  /// The agent the account and launch settings belong to: the one picked, else the agent "Same as workspace" names; none
   /// under "Detect from files", which stands for a different agent per repository.
   private var settingsAgent: String? {
     switch draft.agent {
     case .detect: nil
     case .agent(let id): id
-    case .sameAsConsole: store.consoles[console].map { $0.projectSessionAgent ?? $0.defaultAgent }
+    case .sameAsWorkspace: store.workspaces[workspace].map { $0.projectSessionAgent ?? $0.defaultAgent }
     }
   }
 
@@ -350,12 +350,12 @@ struct ProjectDialog: View {
 
   private func accounts() -> [ControlOutput.Account] { store.settings?.accounts ?? [] }
 
-  private func consoleAccount(_ agent: String) -> String? {
-    guard let owner = store.consoles[console] else { return nil }
+  private func workspaceAccount(_ agent: String) -> String? {
+    guard let owner = store.workspaces[workspace] else { return nil }
     return AccountPickers.stored(owner.accounts[agent] ?? nil, agent: agent, accounts: accounts())
   }
 
-  /// Offered only where there is something to choose between: an agent with no account of its own has the console's
+  /// Offered only where there is something to choose between: an agent with no account of its own has the workspace's
   /// reference to inherit and nothing else.
   @ViewBuilder
   private func accountSection(_ agent: String) -> some View {
@@ -370,11 +370,11 @@ struct ProjectDialog: View {
       let offers = AccountPickers.offers(
         entries, key: AccountPickers.projectKey,
         kept: [AccountPickers.projectKey(picked), AccountPickers.projectKey(saved)])
-      let consoleName = entries.first { $0.account == consoleAccount(agent) }?.name
+      let workspaceName = entries.first { $0.account == workspaceAccount(agent) }?.name
       Section {
         AccountPickerRow(
           agent: agent, providers: store.providers, offers: offers,
-          inherit: [l.shared("dialog.agentSettings.sameAsConsole"), consoleName].compactMap { $0 }
+          inherit: [l.shared("dialog.agentSettings.sameAsWorkspace"), workspaceName].compactMap { $0 }
             .joined(separator: " · "),
           selection: Binding(
             get: { AccountPickers.projectKey(picked) },
@@ -391,14 +391,14 @@ struct ProjectDialog: View {
     let picked = AccountPickers.settled(
       ProjectAccounts.account(draft.accounts, agent), agent: agent, accounts: accounts())
     let inherited =
-      store.consoles[console].map {
-        LaunchRules.inherited(console: $0, project: nil, agent: agent, display: display, projectSession: true)
+      store.workspaces[workspace].map {
+        LaunchRules.inherited(workspace: $0, project: nil, agent: agent, display: display, projectSession: true)
       } ?? LaunchRules.none
     AdvancedLaunchSection(
       client: client, store: store, agent: agent,
-      account: AccountPickers.resolved(picked, consoleAccount: consoleAccount(agent)), display: display,
+      account: AccountPickers.resolved(picked, workspaceAccount: workspaceAccount(agent)), display: display,
       inherited: inherited, model: LaunchRules.shownModel(display, own.model), effort: own.effort,
-      heldSwitches: own.compatibility, followKey: "dialog.agentSettings.sameAsConsole", note: nil,
+      heldSwitches: own.compatibility, followKey: "dialog.agentSettings.sameAsWorkspace", note: nil,
       expanded: $advanced,
       onModel: { AgentLaunches.setModel(&draft.launch, agent: agent, $0) },
       onEffort: { AgentLaunches.setEffort(&draft.launch, agent: agent, $0) },
@@ -456,7 +456,7 @@ struct ProjectDialog: View {
       let pickable = DialogAgents.pickable(
         providers: store.providers, added: store.settings?.addedAgents, availability: store.agentAvailability)
       draft.agent =
-        detected.agent.flatMap { pickable.contains($0) ? ProjectAgentChoice.agent($0) : nil } ?? .sameAsConsole
+        detected.agent.flatMap { pickable.contains($0) ? ProjectAgentChoice.agent($0) : nil } ?? .sameAsWorkspace
     } catch RequestError.daemon(let error) {
       if !Task.isCancelled { detection = .failed(error) }
     } catch {
@@ -478,7 +478,7 @@ struct ProjectDialog: View {
       }
       body = update
     } else {
-      body = ProjectForm.addRequest(draft, console: console)
+      body = ProjectForm.addRequest(draft, workspace: workspace)
     }
     busy = true
     Task {

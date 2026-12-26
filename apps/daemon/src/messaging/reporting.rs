@@ -1,4 +1,4 @@
-//! The reporting channel between an owner — a console session, or a project session that started
+//! The reporting channel between an owner — a hub session, or a project session that started
 //! sessions, unbound or a bound coordinator — and the project sessions bound to it: the report a
 //! bound session sends back, delivered into its owner and archiving the session when it says there
 //! is nothing left, and the report Octoboard synthesises when a session stops without having sent
@@ -85,7 +85,7 @@ impl ReportStatus {
     }
 }
 
-/// Delivers one project session's report to the session it is bound to — a console session, or the
+/// Delivers one project session's report to the session it is bound to — a hub session, or the
 /// project session that started it — and wraps the session up when the report says there is
 /// nothing left, returning what became of the message and the sessions it archived, for the
 /// removal of the branches bound to them once their processes have ended, which is the caller's.
@@ -175,7 +175,7 @@ fn deliver_and_archive(
     };
 
     // The binding names the owner directly, so this is a plain lookup by id rather than a search
-    // for "the" console session of the console — a console may hold any number of them, each with
+    // for "the" hub session of the workspace — a workspace may hold any number of them, each with
     // its own sessions.
     let mut owner = state
         .store
@@ -725,8 +725,8 @@ mod tests {
     use crate::protocol::{AgentId, Role, SessionKind};
     use crate::test_support::bare_session;
     use crate::test_support::owner_team::{
-        console, hub_heard, hub_heard_of, interrupted_hub_state, kept_texts, project_session,
-        team_state,
+        hub_heard, hub_heard_of, interrupted_hub_state, kept_texts, project_session, team_state,
+        workspace,
     };
 
     fn report_of<'a>(summary: &'a str, status: ReportStatus) -> Report<'a> {
@@ -741,7 +741,7 @@ mod tests {
         }
     }
 
-    /// The console session follows a session up by id, so the id has to be in the message it
+    /// The hub session follows a session up by id, so the id has to be in the message it
     /// reads, with the child and the status at a glance on the first two lines.
     #[test]
     fn a_report_does_not_name_the_project_twice() {
@@ -780,16 +780,16 @@ mod tests {
             other.contains("(\"API work\") in the project \"api\"\n"),
             "{other}"
         );
-        let console = Place::Console("api".to_string());
-        let in_console = render_report(
+        let workspace = Place::Workspace("api".to_string());
+        let in_workspace = render_report(
             &project_session("api"),
-            Some(&console),
+            Some(&workspace),
             &done_report(),
             None,
         );
         assert!(
-            in_console.contains("in the console \"api\""),
-            "{in_console}"
+            in_workspace.contains("in the workspace \"api\""),
+            "{in_workspace}"
         );
     }
 
@@ -868,7 +868,7 @@ mod tests {
         );
     }
 
-    /// The console session has to be able to tell the session's own report from Octoboard's guess,
+    /// The hub session has to be able to tell the session's own report from Octoboard's guess,
     /// or it will treat a status nobody chose as the session's word.
     #[test]
     fn a_synthesised_report_says_so() {
@@ -957,7 +957,7 @@ mod tests {
     #[test]
     fn reporting_fails_for_an_unbound_session() {
         let (state, _dir) = crate::test_support::app_state("reporting-unbound");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let mut unbound = project_session("worker");
         unbound.bound_to = None;
         unbound.role = Role::Coordinator;
@@ -977,12 +977,12 @@ mod tests {
         );
     }
 
-    /// Reporting fails when the session's own binding names a console session that is no longer
-    /// on record — deleted along with its console, say.
+    /// Reporting fails when the session's own binding names a hub session that is no longer
+    /// on record — deleted along with its workspace, say.
     #[test]
-    fn reporting_fails_when_the_bound_console_session_is_gone() {
+    fn reporting_fails_when_the_bound_hub_session_is_gone() {
         let (state, _dir) = crate::test_support::app_state("reporting-owner-gone");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let mut orphaned = project_session("worker");
         orphaned.bound_to = Some("no-such-session".to_string());
         orphaned.role = Role::Worker;
@@ -998,7 +998,7 @@ mod tests {
     #[test]
     fn reporting_fails_for_a_session_already_wrapped_up() {
         let (state, _dir) = crate::test_support::app_state("reporting-wrapped-up");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let mut done = project_session("worker");
         done.status = SessionStatus::Archived;
         state.store.insert_session(&done).unwrap();
@@ -1007,18 +1007,18 @@ mod tests {
         assert!(err.to_string().contains("wrapped up"), "{err}");
     }
 
-    /// A project session bound to one console session has its report delivered to that one, and
-    /// not to another live console session in the same console: reports are routed by the
-    /// binding, never by guessing which console session a project session's reports belong to.
+    /// A project session bound to one hub session has its report delivered to that one, and
+    /// not to another live hub session in the same workspace: reports are routed by the
+    /// binding, never by guessing which hub session a project session's reports belong to.
     #[test]
-    fn a_report_reaches_only_the_console_session_it_is_bound_to() {
+    fn a_report_reaches_only_the_hub_session_it_is_bound_to() {
         let (state, _dir) = crate::test_support::app_state("reporting-routes-by-binding");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
 
         let owner = |id: &str| Session {
             host_id: "local".to_string(),
             title: id.to_string(),
-            ..bare_session(id, SessionKind::Console)
+            ..bare_session(id, SessionKind::Hub)
         };
         state.store.insert_session(&owner("owner-a")).unwrap();
         state.store.insert_session(&owner("owner-b")).unwrap();
@@ -1055,14 +1055,14 @@ mod tests {
     }
 
     /// A `done` report with no open items archives the reporting session and nothing else: not its
-    /// console session, which keeps running, and not a sibling bound to the same console session.
+    /// hub session, which keeps running, and not a sibling bound to the same hub session.
     #[test]
     fn a_done_report_archives_only_the_reporting_session() {
         let (state, _dir) = crate::test_support::app_state("reporting-archives-reporter");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let hub = Session {
             id: "hub".to_string(),
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             bound_to: None,
             ..project_session("hub")
         };
@@ -1093,10 +1093,10 @@ mod tests {
     #[tokio::test]
     async fn a_done_report_is_refused_whole_once_the_handover_barrier_is_raised() {
         let (state, _dir) = crate::test_support::app_state("reporting-done-barrier");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let hub = Session {
             id: "hub".to_string(),
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             bound_to: None,
             ..project_session("hub")
         };
@@ -1270,13 +1270,13 @@ mod tests {
         );
     }
 
-    /// A session bound to an unbound project session reports there, as one bound to a console
+    /// A session bound to an unbound project session reports there, as one bound to a hub
     /// session does: the report reaches the starter's terminal, and a `done` one archives the
     /// reporter and not the starter.
     #[test]
     fn a_report_reaches_the_project_session_that_started_the_reporter() {
         let (state, _dir) = crate::test_support::app_state("reporting-project-session-owner");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let starter = Session {
             id: "starter".to_string(),
             bound_to: None,
@@ -1312,7 +1312,7 @@ mod tests {
     #[test]
     fn a_report_of_a_silent_turn_names_the_tool_of_the_owner_it_is_written_to() {
         let (state, _dir) = crate::test_support::app_state("reporting-silent-turn");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let starter = Session {
             id: "starter".to_string(),
             agent: AgentId::GROK,
@@ -1411,13 +1411,13 @@ mod tests {
         busy.status = Archived;
         state.store.update_session(&busy).unwrap();
         let note = deliver_report(&state, "coordinator", done_report()).expect("delivered");
-        assert!(note.contains("console session"), "{note}");
+        assert!(note.contains("hub session"), "{note}");
         assert_eq!(status("coordinator"), Archived);
     }
 
     /// No report is synthesised for a bound coordinator's turn while a session bound to it has a
     /// process; one whose sessions have none is reported on as any bound session is. Both are
-    /// synthesised in that order into the same console session, so the second report arriving
+    /// synthesised in that order into the same hub session, so the second report arriving
     /// without the first shows the first was withheld rather than not yet written.
     #[test]
     fn no_report_is_synthesised_for_a_bound_coordinator_while_its_sessions_run() {
@@ -1713,7 +1713,7 @@ mod tests {
         assert_eq!(coded.code, error_code::SESSION_NOT_RUNNING, "{err}");
         assert!(
             err.to_string()
-                .contains("your owner, the console session `hub`"),
+                .contains("your owner, the hub session `hub`"),
             "{err}"
         );
         assert!(err.to_string().contains("handed off"), "{err}");
@@ -1764,7 +1764,7 @@ mod tests {
         let (state, _dir) = interrupted_hub_state("reporting-owner-replaced");
         let heir = Session {
             id: "heir".to_string(),
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             bound_to: None,
             status: SessionStatus::Interrupted,
             ..project_session("heir")
@@ -1792,10 +1792,10 @@ mod tests {
     #[tokio::test]
     async fn uncertain_native_report_keeps_credit_and_is_not_synthesised_again() {
         let (state, _dir) = crate::test_support::app_state("reporting-native-uncertain");
-        state.store.insert_console(&console()).unwrap();
+        state.store.insert_workspace(&workspace()).unwrap();
         let hub = Session {
             id: "hub".into(),
-            kind: SessionKind::Console,
+            kind: SessionKind::Hub,
             bound_to: None,
             agent: AgentId::CODEX,
             ..project_session("hub")
@@ -1853,54 +1853,54 @@ mod tests {
     #[test]
     fn the_reporter_is_told_what_became_of_its_report_word_for_word() {
         let note = |delivery, finished, held_back| {
-            report_note(delivery, finished, held_back, "console session", "hub")
+            report_note(delivery, finished, held_back, "hub session", "hub")
         };
         assert_eq!(
             note(Delivery::Written, true, false),
-            "Your report was delivered to the console session `hub`. This session is now archived."
+            "Your report was delivered to the hub session `hub`. This session is now archived."
         );
         assert_eq!(
             note(Delivery::Written, false, false),
-            "Your report was delivered to the console session `hub`."
+            "Your report was delivered to the hub session `hub`."
         );
         assert_eq!(
             note(Delivery::Queued, true, false),
-            "Your report is queued: the console session `hub` cannot take a message right now. It \
-             will be delivered as soon as the console session `hub` can take one, so do not send \
+            "Your report is queued: the hub session `hub` cannot take a message right now. It \
+             will be delivered as soon as the hub session `hub` can take one, so do not send \
              it again. This session is now archived."
         );
         assert_eq!(
             note(Delivery::Queued, false, false),
-            "Your report is queued: the console session `hub` cannot take a message right now. It \
-             will be delivered as soon as the console session `hub` can take one, so do not send \
+            "Your report is queued: the hub session `hub` cannot take a message right now. It \
+             will be delivered as soon as the hub session `hub` can take one, so do not send \
              it again."
         );
         assert_eq!(
             note(Delivery::Kept, true, false),
-            "Your report is kept for the console session `hub`, which is interrupted with no \
-             process running: it will be delivered once the console session `hub` is resumed, so \
+            "Your report is kept for the hub session `hub`, which is interrupted with no \
+             process running: it will be delivered once the hub session `hub` is resumed, so \
              do not send it again. This session is now archived."
         );
         assert_eq!(
             note(Delivery::Kept, false, false),
-            "Your report is kept for the console session `hub`, which is interrupted with no \
-             process running: it will be delivered once the console session `hub` is resumed, so \
+            "Your report is kept for the hub session `hub`, which is interrupted with no \
+             process running: it will be delivered once the hub session `hub` is resumed, so \
              do not send it again."
         );
         assert_eq!(
             note(Delivery::Unsent, false, true),
-            "Your report was written into the input of the console session `hub`, but the console \
+            "Your report was written into the input of the hub session `hub`, but the hub \
              session `hub`'s agent did not send it to the conversation (it is in the input box, \
-             or went to a view of its background agents), so the console session `hub` has not \
-             read it. The user has been told to check the console session `hub`; do not send it \
+             or went to a view of its background agents), so the hub session `hub` has not \
+             read it. The user has been told to check the hub session `hub`; do not send it \
              again. This session was not archived, because its owner has not read the report."
         );
         assert_eq!(
             note(Delivery::Unsent, false, false),
-            "Your report was written into the input of the console session `hub`, but the console \
+            "Your report was written into the input of the hub session `hub`, but the hub \
              session `hub`'s agent did not send it to the conversation (it is in the input box, \
-             or went to a view of its background agents), so the console session `hub` has not \
-             read it. The user has been told to check the console session `hub`; do not send it \
+             or went to a view of its background agents), so the hub session `hub` has not \
+             read it. The user has been told to check the hub session `hub`; do not send it \
              again."
         );
     }

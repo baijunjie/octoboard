@@ -40,7 +40,7 @@ read-only (see "Pages stored with a form" below).
 ## The page guide
 
 A session reads the catalogue with its `page_guide` tool, offered to the same sessions as `show_page` (see "The
-console session's tools" and "Project coordinators' tools" in `docs/product/hub-orchestration.md`). It takes a `topic`:
+hub session's tools" and "Project coordinators' tools" in `docs/product/hub-orchestration.md`). It takes a `topic`:
 
 | Topic | Covers |
 |---|---|
@@ -54,7 +54,7 @@ for the page object). Every kind a page takes is covered by exactly one topic, a
 none. A topic it does not have is refused, naming the
 topics it has. Like every text aimed at the agents, the guide is English whatever the UI's language.
 
-Console sessions and project coordinators are told to read the guide before their first page. The same catalogue
+Hub sessions and project coordinators are told to read the guide before their first page. The same catalogue
 applies to `show_page` across agents. For the guidance on asking the user, see "The guidance on asking
 the user" in `docs/product/launching-agents.md`.
 
@@ -209,7 +209,7 @@ or underscores.
 
 An absolute path, or one under the home directory (`~/…`), names an image file anywhere on the machine the daemon runs
 on, such as an agent's own temporary or scratch directory. A relative path starts at the session's registered working
-directory — the project directory for a project session, the console's working directory for a console session — and
+directory — the project directory for a project session, the workspace's working directory for a hub session — and
 may lead out of it (`../shots/build.png`). It is not looked for in each worktree, nor in the directory the agent's
 shell happens to be in: an agent working in a worktree names that worktree's files by absolute path.
 

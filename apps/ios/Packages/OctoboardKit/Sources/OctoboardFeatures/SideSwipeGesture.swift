@@ -4,7 +4,7 @@ import SwiftUI
 #if canImport(UIKit)
   import UIKit
 
-  /// The workspace swipe ("What counts as a swipe" in `docs/product/touch-swipes.md`), on a UIKit pan
+  /// The device view swipe ("What counts as a swipe" in `docs/product/touch-swipes.md`), on a UIKit pan
   /// recognizer so that it can tell a finger from a pen or pointer, notice a second finger, and let content that can
   /// still scroll sideways in the finger's direction take the touch. It recognizes alongside every other gesture and
   /// cancels none of their touches; nothing follows the finger. `onSwipe` gets the physical direction: right or not.

@@ -55,17 +55,17 @@ pub enum UnkeepableReason {
     AgentCommandGroup,
 }
 
-/// How many trees there are under one project, or for one console session, and the memory their
-/// processes use, in the count of every project's and console session's trees. It names a project
-/// or a console session, never both.
+/// How many trees there are under one project, or for one hub session, and the memory their
+/// processes use, in the count of every project's and hub session's trees. It names a project
+/// or a hub session, never both.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProcessCount {
-    /// The project the trees are listed under; absent for a console session.
+    /// The project the trees are listed under; absent for a hub session.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub project_id: Option<String>,
-    /// The console session whose trees these are; absent for a project.
+    /// The hub session whose trees these are; absent for a project.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub session_id: Option<String>,

@@ -1,10 +1,10 @@
 # Shell terminals
 
-A shell terminal is a plain shell the daemon runs for a project, beside the project's agent sessions, or for a console:
+A shell terminal is a plain shell the daemon runs for a project, beside the project's agent sessions, or for a workspace:
 the user's own login shell on a terminal of its own, with no agent behind it. It is not the system terminal that System
 terminal under "Open in" opens (see `docs/product/project-terminal.md`), and it is not a session.
 
-Octoboard's window shows the shell terminals of a project or of a console as tabs in the Terminal panel (see
+Octoboard's window shows the shell terminals of a project or of a workspace as tabs in the Terminal panel (see
 `docs/product/terminal-panel.md`). They exist in the daemon, and any client of the daemon can start one, type into it,
 rename it and close it; what that means for who can reach the daemon is in `docs/product/who-can-reach-the-daemon.md`.
 
@@ -21,11 +21,11 @@ same way a session's conversation view is attached to (see "Attaching and scroll
 own" below.
 
 Shell terminals are live state: they are held in memory, and only the name the user gave one is saved, until the
-terminal is closed or its project or console removed. A shell terminal's shell runs in a process holder, not in the
+terminal is closed or its project or workspace removed. A shell terminal's shell runs in a process holder, not in the
 daemon (see `docs/product/process-holders.md`): an ordinary stop of the daemon ends every shell terminal (see "Closing a
 shell terminal" below), but a daemon that goes down without stopping — a crash, an internal failure, a kill — or makes a
 planned stop (see "Planned restart and planned stop" in `docs/product/planned-restart-and-planned-stop.md`) leaves the
-shells running, and the next daemon start restores each terminal whose project or console is still on record, under
+shells running, and the next daemon start restores each terminal whose project or workspace is still on record, under
 "What a daemon start takes over" in `docs/product/process-holders.md`. A restored terminal keeps its directory,
 worktree, place in the order and the name the user gave it, and its first paint is rebuilt from the output its holder
 kept (see "The screen of a terminal taken over" in the same document), or, after a planned stop, is the screen it had,
@@ -37,16 +37,16 @@ A shell terminal and the processes in its terminal session are excluded from the
 cleanup (see "Automatic stopping and its boundaries" in `docs/product/background-processes.md`). Their lifecycle stays
 with the terminal under the rules below.
 
-Each shell terminal belongs to exactly one project or one console, and a project or a console may have any number. A
-console has one set of terminals, the same whichever of its console sessions shows them, and with none selected; a
-folder added to two consoles is two projects, each with terminals of its own. A console's terminal has no worktree.
+Each shell terminal belongs to exactly one project or one workspace, and a project or a workspace may have any number. A
+workspace has one set of terminals, the same whichever of its hub sessions shows them, and with none selected; a
+folder added to two workspaces is two projects, each with terminals of its own. A workspace's terminal has no worktree.
 
 ## Starting a shell terminal
 
-**Where it starts.** A console's shell terminal starts in the home directory of the user the daemon runs as. The start
-is refused when the console does not exist (`unknown_console`; including one deleted while the shell was starting, whose
+**Where it starts.** A workspace's shell terminal starts in the home directory of the user the daemon runs as. The start
+is refused when the workspace does not exist (`unknown_workspace`; including one deleted while the shell was starting, whose
 terminal is then ended), when the home directory cannot be found or read (`directory_unreachable`, naming it), and when
-a worktree or a folder is named with it (`conflicting_fields`); a start must name exactly one project or console.
+a worktree or a folder is named with it (`conflicting_fields`); a start must name exactly one project or workspace.
 
 A project's shell terminal starts in the project's directory, or, when a worktree of the project's
 repository is chosen, in the project's place in that worktree. When a folder below that place is named as well, it
@@ -98,14 +98,14 @@ terminal title: surrounding whitespace is trimmed, the leading activity glyphs a
 glyphs" in `docs/product/session-titles.md`), and a title holding a control character is ignored. Before the shell
 sets a title, and whenever what it sets is blank under those rules, the title is the shell's name, such as `zsh`
 (`pwsh.exe` on Windows). On Windows, a title the console host sets of its own accord (the path of an executable, alone
-or after the one-word label of an elevated console, such as `Administrator: C:\…\powershell.exe`) is read as the
-title reset, so the shell's name shows: cmd.exe, which sets the console's title back to the one it found once a
+or after the one-word label of an elevated workspace, such as `Administrator: C:\…\powershell.exe`) is read as the
+title reset, so the shell's name shows: cmd.exe, which sets the workspace's title back to the one it found once a
 command ends, shows its name again rather than the finished command's title.
 
 **Renaming** gives the terminal the user's own title, stored trimmed; a blank title is refused. From then on the
 shell's titles no longer change it. The name is kept with the terminal: a daemon start that restores the terminal
 from its holder shows it again, and no title the shell set before or sets after takes its place. It is forgotten when
-the terminal is closed or its project or console removed.
+the terminal is closed or its project or workspace removed.
 
 ## Busy shells
 
@@ -156,9 +156,9 @@ already gone counts as a successful close. This is the close used by "Closing th
 
 The same ending happens, without anyone being asked, to:
 
-- **every shell terminal of a project that is removed** (see `docs/product/removing-projects.md`), and, when a console
-  is deleted, every shell terminal of the console and of each of its projects (see "Deleting a console" in
-  `docs/product/consoles.md`). A running shell never holds either up;
+- **every shell terminal of a project that is removed** (see `docs/product/removing-projects.md`), and, when a workspace
+  is deleted, every shell terminal of the workspace and of each of its projects (see "Deleting a workspace" in
+  `docs/product/workspaces.md`). A running shell never holds either up;
 - **every shell terminal when the daemon stops**: on a quit, and on a termination signal when the daemon runs on its
   own (see "Quitting" in `docs/product/application-lifecycle.md` and "The daemon on its own" in
   `docs/product/server-form.md`). A daemon that goes down without stopping, or makes a planned stop, ends none (see "Who

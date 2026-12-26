@@ -174,7 +174,7 @@ describe("delegatingSessionIds", () => {
     expect(delegatingSessionIds([at("owner", "idle"), ...children]).size).toBe(0);
   });
 
-  it("marks every owner above a working session: a console session over an idle coordinator over a worker", () => {
+  it("marks every owner above a working session: a hub session over an idle coordinator over a worker", () => {
     const sessions = [at("hub", "idle"), at("coordinator", "idle", "hub"), at("worker", "working", "coordinator"), at("other", "idle")];
     expect(delegatingSessionIds(sessions)).toEqual(new Set(["hub", "coordinator"]));
   });

@@ -36,7 +36,7 @@
 //! The write queues' methods on `AppState` (queuing, flushing, holds) are in
 //! `crate::messaging::write_queue`.
 //!
-//! What is held in memory for a session, project or console is dropped where its record is
+//! What is held in memory for a session, project or workspace is dropped where its record is
 //! removed, the records the store removes by cascade included, except for what a later pass drops
 //! by itself (the default efforts, which the record collector trims to the sessions on record).
 //!
@@ -233,7 +233,7 @@ pub struct AppState {
     git_statuses: RwLock<GitStatuses>,
     /// The ids of the projects whose git status is being checked right now, so
     /// `refresh_git_status` does not start a second check for one already in flight — a client
-    /// polling faster than the checks finish, or several clients watching the same console, must
+    /// polling faster than the checks finish, or several clients watching the same workspace, must
     /// not pile up work. Claimed and released through [`AppState::claim_git_check_queued`]; see
     /// [`GitCheck`] for what an entry carries.
     git_checks: Mutex<HashMap<String, GitCheck>>,
@@ -281,8 +281,8 @@ pub struct AppState {
     /// Each ended session's last terminal output, written as its process ends and removed with its
     /// record.
     saved_output: SavedOutput,
-    /// Parent of the consoles' working directories; see [`AppState::console_workdir`].
-    consoles_dir: std::path::PathBuf,
+    /// Parent of the workspaces' working directories; see [`AppState::workspace_workdir`].
+    workspaces_dir: std::path::PathBuf,
     /// Where the handoff packages are kept, one file per receiving session; see `crate::handoff`.
     handoff_dir: std::path::PathBuf,
     /// Parent of the sessions' composer directories, which hold the files of their queued
@@ -409,7 +409,7 @@ pub struct AppState {
     /// The version of each field of the records a form edits, stamped on them as they are
     /// published; see [`field_versions`].
     pub field_versions: FieldVersions,
-    /// Held by every checked write (`update_settings`, `update_console`, `update_project` and
+    /// Held by every checked write (`update_settings`, `update_workspace`, `update_project` and
     /// `update_account` that carry `base_versions`, and an import's settings) from its check to its
     /// publication, so two cannot both pass the check; see [`AppState::checked_write`].
     checked_writes: tokio::sync::Mutex<()>,
@@ -465,11 +465,11 @@ pub struct AppState {
     /// The sessions an `interrupt_session` is sending keys into now (`crate::session::interrupt`),
     /// so two at once cannot send a second interrupt key. Held in memory only.
     interrupts: Mutex<HashSet<String>>,
-    /// Per console, the lock that serialises associating projects with it
-    /// ([`Self::claim_project_association`]). Held in memory only. A console's entry is removed
+    /// Per workspace, the lock that serialises associating projects with it
+    /// ([`Self::claim_project_association`]). Held in memory only. A workspace's entry is removed
     /// when its last claim is dropped.
     project_associations: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    /// Per console, the look at its projects' directories that outran its deadline and whose
+    /// Per workspace, the look at its projects' directories that outran its deadline and whose
     /// blocking thread is still stuck (`crate::coordinator::projects`). Held in memory only.
     pub stalled_directory_passes: StalledPasses<String>,
     /// The removal inspections' refusals that a path that could not be resolved decided, by token
@@ -514,7 +514,7 @@ impl AppState {
         self_exe: String,
         install_exe: String,
         saved_output_dir: std::path::PathBuf,
-        consoles_dir: std::path::PathBuf,
+        workspaces_dir: std::path::PathBuf,
         handoff_dir: std::path::PathBuf,
         composer_dir: std::path::PathBuf,
         agent_query_homes: std::path::PathBuf,
@@ -593,7 +593,7 @@ impl AppState {
                     .collect(),
             ),
             saved_output: SavedOutput::new(saved_output_dir),
-            consoles_dir,
+            workspaces_dir,
             handoff_dir,
             composer_dir,
             composer: Default::default(),
@@ -669,10 +669,10 @@ impl AppState {
         &self.handoff_dir
     }
 
-    /// The working directory a console of this id gets, under the directory the daemon was started
+    /// The working directory a workspace of this id gets, under the directory the daemon was started
     /// with for them rather than a fixed one, so a test points it at a scratch directory.
-    pub fn console_workdir(&self, console_id: &str) -> std::path::PathBuf {
-        self.consoles_dir.join(console_id)
+    pub fn workspace_workdir(&self, workspace_id: &str) -> std::path::PathBuf {
+        self.workspaces_dir.join(workspace_id)
     }
 
     /// Marks the adoption of what the holders kept as not done yet, so what a helper asks of the
@@ -757,10 +757,10 @@ impl AppState {
             !matches!(
                 event,
                 Event::SettingsUpdated { .. }
-                    | Event::ConsoleUpserted { .. }
+                    | Event::WorkspaceUpserted { .. }
                     | Event::ProjectUpserted { .. }
             ),
-            "form-edited records are published through publish_settings, publish_console and publish_project"
+            "form-edited records are published through publish_settings, publish_workspace and publish_project"
         );
         let _publication = self
             .session_publication

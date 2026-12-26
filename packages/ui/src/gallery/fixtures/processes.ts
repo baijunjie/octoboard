@@ -4,14 +4,14 @@ import type { Ui, Step } from "../../fixtures/interact";
 import { formatFileSize } from "../../format/fileSize";
 import type { ProcessTree } from "../../protocol";
 import type { Scenario } from "../scenario";
-import { SAMPLE, consoleOf, keptOf, leftoverOf, processTreeOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { SAMPLE, workspaceOf, keptOf, leftoverOf, processTreeOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 
-const { console: console_, web } = SAMPLE;
+const { workspace: workspace_, web } = SAMPLE;
 const GROUP = "Processes";
 
-const preview = sessionOf("s-proc-preview", console_.id, web.id, "Serve the preview", "idle");
-const summary = sessionOf("s-proc-summary", console_.id, web.id, "Fix the summary layout", "working");
-const state = snapshotState({ consoles: [console_], projects: [web], sessions: [preview, summary] });
+const preview = sessionOf("s-proc-preview", workspace_.id, web.id, "Serve the preview", "idle");
+const summary = sessionOf("s-proc-summary", workspace_.id, web.id, "Fix the summary layout", "working");
+const state = snapshotState({ workspaces: [workspace_], projects: [web], sessions: [preview, summary] });
 const longPreview = { ...preview, title: "Serve the website preview while reviewing the selected session filter spacing" };
 
 const WEBSITE = "/Users/dev/code/website";
@@ -51,7 +51,7 @@ const portTrees = [
 // A tree running inside one of its agent's still-running shell commands: the agent CLI kills that command's process
 // group when it exits, so it ends with its session whatever keeps it and the daemon lists it as unkeepable, beside the
 // first of `pair`, which can be kept. This is the reason on macOS and Linux; the Windows one (a process on the agent's
-// own console) lays out the same and differs only in its wording, so a test covers it.
+// own workspace) lays out the same and differs only in its wording, so a test covers it.
 const unkeepableTree = processTreeOf("105:1", preview, "node scripts/export-report.mjs --watch", 20, { process_count: 2, memory_bytes: 64_000_000, keepable: false, unkeepable_reason: "agent_command_group" });
 
 // A few ordinary dev processes, each short enough for its card and its confirmation to hold whole: two servers with one
@@ -100,19 +100,19 @@ const countTimedOut: FixtureError = { code: "process_count_timed_out", params: {
 const stopRefused: FixtureError = { code: "internal_error", params: { detail: "the process ledger could not be updated" }, message: "the process ledger could not be updated" };
 
 // The project's sessions again with one archived beside them, which the session filter must not offer.
-const archivedPreview = sessionOf("s-proc-archived", console_.id, web.id, "Migrate the build to Vite", "archived");
-const filterState = snapshotState({ consoles: [console_], projects: [web], sessions: [preview, summary, archivedPreview] });
+const archivedPreview = sessionOf("s-proc-archived", workspace_.id, web.id, "Migrate the build to Vite", "archived");
+const filterState = snapshotState({ workspaces: [workspace_], projects: [web], sessions: [preview, summary, archivedPreview] });
 
-// The rail's list of every project's processes, counted per project and console session. Website (Main) has two
+// The rail's list of every project's processes, counted per project and hub session. Website (Main) has two
 // sessions' trees beside a kept one and one left behind; Search API (Main) has only a kept tree; Mobile app, in the
-// Staging console, has two sessions' trees; the console session with the long title has two of its own.
-const staging = consoleOf("c-staging", "Staging");
+// Staging workspace, has two sessions' trees; the hub session with the long title has two of its own.
+const staging = workspaceOf("c-staging", "Staging");
 const mobile = projectOf("p-mobile", staging.id, "Mobile app");
 const mobileSession = sessionOf("s-proc-mobile", staging.id, mobile.id, "Ship the beta build", "working");
 const mobileTests = sessionOf("s-proc-mobile-tests", staging.id, mobile.id, "Run the device tests", "working");
-const longHub = sessionOf("s-proc-hub", console_.id, undefined, "Review the nightly digest and the reports it sends to the whole team before the stand-up", "idle", { colour: "teal" });
+const longHub = sessionOf("s-proc-hub", workspace_.id, undefined, "Review the nightly digest and the reports it sends to the whole team before the stand-up", "idle", { colour: "teal" });
 const railState = snapshotState({
-  consoles: [console_, staging],
+  workspaces: [workspace_, staging],
   projects: [web, SAMPLE.api, mobile],
   sessions: [preview, summary, mobileSession, mobileTests, longHub],
 });
@@ -133,7 +133,7 @@ const railProcesses = {
 };
 // More than the badge can count, kept under one project.
 const manyKept = Array.from({ length: 104 }, (_, index) => keptOf(`${600 + index}:1`, `node scripts/watch-${index}.mjs`, 10 + index));
-// Website 4, Search API 1, Mobile app 2 and the console session 2.
+// Website 4, Search API 1, Mobile app 2 and the hub session 2.
 const RAIL_COUNT = 9;
 // A row's memory as the list words it: the memory of the rail's trees that belong to the sessions counted under it, summed.
 const memoryOf = (ui: Ui, ...sessions: { id: string }[]) =>
@@ -147,7 +147,7 @@ export const processScenarios: Scenario[] = [
     category: "normal",
     title: "Processes of a session, one row of each kind",
     description: "The native right panel is open beside the selected session. Its session filter is shown automatically for the selected session, and stays visible when focus leaves it. The session filter's label sits beside its picker. The long selected title fades before a visible gap to the clear (×) button. Choose 800px to inspect the narrow docked panel or 420px for the floating panel. The automatic-stop note has compact vertical spacing and shares the cards' leading edge. At a short height, scroll the list: the note stays at the top on an opaque panel background while cards pass underneath, and keyboard focus brings row actions below the whole note. Below it are that session's processes, oldest first, each in a white card whose leading success-green Play icon stays still. At the end of the command's line, hovering the row or moving keyboard focus into it reveals a danger-soft Stop and a secondary Keep button without moving the command; touch devices show both directly. The directory and the facts line below take the card's whole width, with or without the buttons. The top-bar Processes toggle uses a SquareActivity glyph; the leading command control lines up with the folder icon before its working directory. The Vite command is longer than the row: it fades at its end and its tooltip (hover it) shows it whole; under it come the working directory and one line of facts: memory, the two ports it listens on (\"5173 and 24678\"), its age and, for a tree of several processes, the number of its child processes, one fewer than the tree holds (\"5 child processes\" for the Vite tree; a single process shows no such count). The newest row reads \"started just now\". The row with no readable command says Unknown command over Working directory unknown, which starts in the text column, level with the directories above it, and the row whose directory was deleted carries a soft warning badge Directory deleted after the path. A card whose process serves web pages has a line of links between the directory and the facts, a globe glyph and one monospace localhost:<port> link for each port that answers: Vite links only localhost:5173, though its facts line still names 24678 too; the Python server links localhost:8000; the pnpm turbo tree links four ports (3000, 3001, 4000 and 6006) and not its debugger port 9229, so in the narrow panel they wrap to a second line, level with the first link and not under the globe; the Postgres row lists port 5432 in its facts but has no link line, and neither do the rows with no port at all.",
-    state: snapshotState({ consoles: [console_], projects: [web], sessions: [longPreview, summary] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [web], sessions: [longPreview, summary] }),
     preferences: panelPreferences,
     processes: { trees: [...sessionTrees, ...portTrees] },
     steps: [
@@ -237,16 +237,16 @@ export const processScenarios: Scenario[] = [
     steps: openProject,
   },
   {
-    id: "processes-console-session",
+    id: "processes-hub-session",
     group: GROUP,
     category: "normal",
-    title: "Processes of a console session, without a session filter",
-    description: "The console session's own Processes panel lists only what it started. There is no session filter, Files panel or project shell Terminal toggle; Report and Processes are the available panel toggles. The automatic-stop note shares the row's leading edge and stays pinned when a shorter viewport makes the list scroll; keyboard focus keeps the row actions below the note. Its row offers Stop alone, with no Keep, since nothing a console session started outlives it.",
-    state: snapshotState({ consoles: [console_], projects: [web], sessions: [SAMPLE.consoleSession] }),
+    title: "Processes of a hub session, without a session filter",
+    description: "The hub session's own Processes panel lists only what it started. There is no session filter, Files panel or project shell Terminal toggle; Report and Processes are the available panel toggles. The automatic-stop note shares the row's leading edge and stays pinned when a shorter viewport makes the list scroll; keyboard focus keeps the row actions below the note. Its row offers Stop alone, with no Keep, since nothing a hub session started outlives it.",
+    state: snapshotState({ workspaces: [workspace_], projects: [web], sessions: [SAMPLE.hubSession] }),
     preferences: panelPreferences,
-    processes: { trees: [processTreeOf("400:1", SAMPLE.consoleSession, "caddy run --config /Users/dev/Caddyfile --watch", 180, { cwd: "/Users/dev", ports: [2019, 8443], http_ports: [2019] })] },
+    processes: { trees: [processTreeOf("400:1", SAMPLE.hubSession, "caddy run --config /Users/dev/Caddyfile --watch", 180, { cwd: "/Users/dev", ports: [2019, 8443], http_ports: [2019] })] },
     steps: [
-      (ui) => ui.press(ui.session(SAMPLE.consoleSession.title)),
+      (ui) => ui.press(ui.session(SAMPLE.hubSession.title)),
       (ui) => ui.press(ui.t("titleBar.processes.show")),
     ],
   },
@@ -370,19 +370,19 @@ export const processScenarios: Scenario[] = [
     id: "processes-rail-overview",
     group: GROUP,
     category: "normal",
-    title: "Running processes by console session and project, from the rail (opened by a touch)",
-    description: "The list is opened by a touch on the rail's Processes button, so no keyboard focus ring is drawn on it or on the first row. The rail's Processes button carries a small green count at its outer top-right corner (top-left in right-to-left layouts) and has opened its list, a popover with a visible Processes heading above the rows, and the total memory of all rows (2.3 GB) at the heading's far end. The heading and the muted description below it align with the row names. The description explains that running background processes are grouped by console session and project and that selecting an item opens its details; it wraps within the popover at narrow widths. The Console sessions group comes first, one row each with the session's title over its console, its memory (1.2 GB) in muted text and then the count, a long title clipping with a fade while the memory stays whole. The Projects group follows, with one row for each project with running processes, its name over the console it belongs to, its memory (596 MB, 88 MB, 360 MB), its count and a chevron at the end, including Mobile app of the other console. The heading's total is the memory of all the rows together. Both group headings use small muted text and align with the row names. Like the sidebar group headings, each appends its number of rows: 1 console session and 3 projects, rather than their process counts. Each row uses the small bordered green status badge for its count, and the rail badge is their sum. The rows list no process.",
+    title: "Running processes by hub session and project, from the rail (opened by a touch)",
+    description: "The list is opened by a touch on the rail's Processes button, so no keyboard focus ring is drawn on it or on the first row. The rail's Processes button carries a small green count at its outer top-right corner (top-left in right-to-left layouts) and has opened its list, a popover with a visible Processes heading above the rows, and the total memory of all rows (2.3 GB) at the heading's far end. The heading and the muted description below it align with the row names. The description explains that running background processes are grouped by hub session and project and that selecting an item opens its details; it wraps within the popover at narrow widths. The Hub sessions group comes first, one row each with the session's title over its workspace, its memory (1.2 GB) in muted text and then the count, a long title clipping with a fade while the memory stays whole. The Projects group follows, with one row for each project with running processes, its name over the workspace it belongs to, its memory (596 MB, 88 MB, 360 MB), its count and a chevron at the end, including Mobile app of the other workspace. The heading's total is the memory of all the rows together. Both group headings use small muted text and align with the row names. Like the sidebar group headings, each appends its number of rows: 1 hub session and 3 projects, rather than their process counts. Each row uses the small bordered green status badge for its count, and the rail badge is their sum. The rows list no process.",
     state: railState,
     preferences: panelPreferences,
     processes: { trees: railTrees, projectProcesses: railProcesses },
     steps: [(ui) => ui.touchPress(ui.t("rail.processes", { count: RAIL_COUNT }))],
   },
   {
-    id: "processes-rail-console-sessions-only",
+    id: "processes-rail-hub-sessions-only",
     group: GROUP,
     category: "normal",
-    title: "Rail list with only console sessions",
-    description: "Only a console session has running background processes. Below the Processes heading and its description, Console sessions is the sole group; no Projects heading or empty group leaves a gap before it. The session's long title fades above its console name, beside its memory (1.2 GB, also the heading's total), its green count and chevron. The group heading counts 1 console session, while the row badge counts its 2 processes. The first row has focus.",
+    title: "Rail list with only hub sessions",
+    description: "Only a hub session has running background processes. Below the Processes heading and its description, Hub sessions is the sole group; no Projects heading or empty group leaves a gap before it. The session's long title fades above its workspace name, beside its memory (1.2 GB, also the heading's total), its green count and chevron. The group heading counts 1 hub session, while the row badge counts its 2 processes. The first row has focus.",
     state: railState,
     preferences: panelPreferences,
     processes: { trees: railTrees.slice(-2) },
@@ -403,28 +403,28 @@ export const processScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rail list row opened in its project's Processes panel",
-    description: "The Mobile app row, a project of the Staging console, was pressed in the rail's list: the list has closed, Staging is now the current console and the project's Processes panel is open beside it, listing both sessions' processes, Ship the beta build and Run the device tests, with the session filter hidden although no session is selected in the sidebar. The panel's card announces itself with an accent frame that fades out within about a second. At a narrow width the panel floats over the conversation. Focus is in the Processes panel, not on the rail's button.",
+    description: "The Mobile app row, a project of the Staging workspace, was pressed in the rail's list: the list has closed, Staging is now the current workspace and the project's Processes panel is open beside it, listing both sessions' processes, Ship the beta build and Run the device tests, with the session filter hidden although no session is selected in the sidebar. The panel's card announces itself with an accent frame that fades out within about a second. At a narrow width the panel floats over the conversation. Focus is in the Processes panel, not on the rail's button.",
     state: railState,
     preferences: panelPreferences,
     processes: { trees: railTrees, projectProcesses: railProcesses },
     steps: [
       (ui) => railButton(ui, RAIL_COUNT),
-      (ui) => ui.press(ui.t("processes.global.showInWithMemory", { name: mobile.name, console: staging.name, count: 2, size: memoryOf(ui, mobileSession, mobileTests) })),
+      (ui) => ui.press(ui.t("processes.global.showInWithMemory", { name: mobile.name, workspace: staging.name, count: 2, size: memoryOf(ui, mobileSession, mobileTests) })),
       (ui) => ui.wait(600),
     ],
   },
   {
-    id: "processes-rail-jump-console-session",
+    id: "processes-rail-jump-hub-session",
     group: GROUP,
     category: "normal",
-    title: "Rail list console-session row opened in its Processes panel",
-    description: "The row of the console session with the long title was pressed in the rail's list: the list has closed and the console session's own Processes panel is open beside it, with its two trees and no session filter, although no session is selected in the sidebar. The panel's card announces itself with an accent frame that fades out within about a second. At a narrow width the panel floats over the conversation.",
+    title: "Rail list hub-session row opened in its Processes panel",
+    description: "The row of the hub session with the long title was pressed in the rail's list: the list has closed and the hub session's own Processes panel is open beside it, with its two trees and no session filter, although no session is selected in the sidebar. The panel's card announces itself with an accent frame that fades out within about a second. At a narrow width the panel floats over the conversation.",
     state: railState,
     preferences: panelPreferences,
     processes: { trees: railTrees, projectProcesses: railProcesses },
     steps: [
       (ui) => railButton(ui, RAIL_COUNT),
-      (ui) => ui.press(ui.t("processes.global.showInWithMemory", { name: longHub.title, console: console_.name, count: 2, size: memoryOf(ui, longHub) })),
+      (ui) => ui.press(ui.t("processes.global.showInWithMemory", { name: longHub.title, workspace: workspace_.name, count: 2, size: memoryOf(ui, longHub) })),
       (ui) => ui.wait(600),
     ],
   },
@@ -489,7 +489,7 @@ export const processScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Rail list could not be refreshed",
-    description: "The rail's list was read and shows two project rows, and its latest poll failed: a warning Alert titled \"Could not refresh the list\" stands below the visible Processes heading and its description, above the Projects group, saying why (the count did not finish in time) and that the counts shown may be out of date, in one sentence pair with no Details disclosure, since the failure is one the application words. The Projects heading counts the 2 project rows, while each row badge counts its processes. Only projects have running processes, so the Console sessions heading and group are absent.",
+    description: "The rail's list was read and shows two project rows, and its latest poll failed: a warning Alert titled \"Could not refresh the list\" stands below the visible Processes heading and its description, above the Projects group, saying why (the count did not finish in time) and that the counts shown may be out of date, in one sentence pair with no Details disclosure, since the failure is one the application words. The Projects heading counts the 2 project rows, while each row badge counts its processes. Only projects have running processes, so the Hub sessions heading and group are absent.",
     state: railState,
     preferences: panelPreferences,
     processes: { projectProcesses: { [web.id]: railProcesses[web.id].slice(0, 1), [SAMPLE.api.id]: railProcesses[SAMPLE.api.id] }, listLater: countTimedOut },

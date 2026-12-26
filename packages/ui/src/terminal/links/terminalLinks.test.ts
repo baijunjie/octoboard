@@ -549,10 +549,10 @@ describe("beside a scrollbar's thumb", () => {
 
   it("joins the addresses of a paragraph and of a bullet item in a 107-column terminal", () => {
     const paragraph = withThumb([
-      cellRow("     A plain paragraph: see http://localhost:5180/gallery.html?scenario=sidebar-console-", 107),
+      cellRow("     A plain paragraph: see http://localhost:5180/gallery.html?scenario=sidebar-hub-", 107),
       cellRow("     session-menu-handoff-and-more&theme=light&lang=zh-Hans for details.", 107),
     ]);
-    const paragraphUrl = "http://localhost:5180/gallery.html?scenario=sidebar-console-session-menu-handoff-and-more&theme=light&lang=zh-Hans";
+    const paragraphUrl = "http://localhost:5180/gallery.html?scenario=sidebar-hub-session-menu-handoff-and-more&theme=light&lang=zh-Hans";
     expect(brokenAt(paragraph, 1).map((link) => link.url)).toEqual([paragraphUrl]);
     expect(brokenAt(paragraph, 2).map((link) => link.url)).toEqual([paragraphUrl]);
     expect(textOf(paragraph, segmentsOf(paragraph))).toBe(paragraphUrl);

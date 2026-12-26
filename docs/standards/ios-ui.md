@@ -354,15 +354,15 @@ In compact layouts:
 - Show the raised hand on the Sessions icon while any session on the current device is waiting. Keep the
   accessible count and omit the numeric badge.
 
-- In compact layouts put the console switcher on the leading side of the Sessions root toolbar. Keep New
-  session, Processes (only for a positive count) and the console menu on the trailing side, in that order.
+- In compact layouts put the workspace switcher on the leading side of the Sessions root toolbar. Keep New
+  session, Processes (only for a positive count) and the workspace menu on the trailing side, in that order.
   Use system Back to return from a pushed session or archive.
   In iPad columns use `homeSidebarTitle` across all four tabs. Align the single-line headline with the leading
   edge of the sidebar content, mirroring in RTL. Keep the same inset, height and weight with or without an
   add action. Leave the title free of button glass, retain the navigation bar name and expose one accessible
   heading. Keep the add action where present and the native toggle on the trailing side. Use the localized
   Sessions title without a waiting suffix in the sidebar. Keep the waiting indicator on the tab itself.
-  Below the title, give the console switcher its own glass capsule and group the trailing actions in a
+  Below the title, give the workspace switcher its own glass capsule and group the trailing actions in a
   second one. Use regular material on older systems. Keep both capsules 44 pt tall with 8 pt outer insets,
   at least 8 pt between them and 8 pt inside each end of the switcher to align the avatar with the title.
   Keep the avatar, secondary picker indicator, waiting marks and independent 44 pt action targets visible.
@@ -380,15 +380,15 @@ In compact layouts:
 - Put network repository links under **Open in**. Show the host logo or a globe before the name.
   Use the brand name or hostname alone as the link title. Strip credentials, queries, fragments and transport-only
   ports before opening the URL.
-- **View archive** opens the full list directly, even when empty. A console's archive
-  shows archived console sessions. A project's archive shows archived sessions for that project. Offer **Archive**
+- **View archive** opens the full list directly, even when empty. A workspace's archive
+  shows archived hub sessions. A project's archive shows archived sessions for that project. Offer **Archive**
   or **Delete** for the individual session in its row menu. Archived rows offer **Reopen**, **Copy session ID**
   and **Delete**. Use an inset grouped list with the scope and count in the section header. Keep **Reopen**
   on the leading swipe and **Delete** on the trailing swipe, with full swipe disabled. Locked rows omit the
   delete swipe and disable bulk deletion. Keep the archive title and bulk action in the navigation bar.
 - Keep **New session** in the project menu, then group pinning and archive, copying the project name and absolute
   path, opening panels and Git, project settings, and removal. Resolve the absolute path on the daemon when the
-  user chooses to copy it. Separate destructive console and project removal from their settings and memory actions.
+  user chooses to copy it. Separate destructive workspace and project removal from their settings and memory actions.
 
 ## Scheduled task rows
 
@@ -403,7 +403,7 @@ overflowing title's scroll view keeps the tap from the list.
 - Use `SidebarIconColumns` for trailing project and session icons. Pack present icons from the trailing edge
   without empty columns. Center each in a 22 pt column that grows with the body text size. Leave 16 pt after
   the last column and mirror the layout in RTL. At default size, centers are 27 and 49 pt from the trailing edge.
-  Include every trailing mark. In reading order, show the color dot, lock, pin and context ring for console and
+  Include every trailing mark. In reading order, show the color dot, lock, pin and context ring for workspace and
   project sessions, and the collapsed status, Git recovery, pin and More for projects.
 - Keep the context ring (`SessionContextMark`) as a session row’s only trailing action, in the last column, with a
   target 44 pt high that never overlaps the row’s button. Give it its own VoiceOver label and leave the context size
@@ -433,18 +433,18 @@ overflowing title's scroll view keeps the tap from the list.
   reads the states with the row. Change session pinning or locking through the session menu. On unlocked live rows,
   a trailing swipe offers the menu’s **Archive** or **Delete** action. Keep **Archive** available for running
   sessions and parents with active children. Tapping it uses the menu’s checks and confirmation, including
-  any affected sessions, branches and processes. For an unused console session eligible for deletion,
+  any affected sessions, branches and processes. For an unused hub session eligible for deletion,
   a leading swipe also reveals **Delete**. Confirm it by session name and recheck eligibility before sending
-  the unused-only request. For a console session with a conversation, a leading swipe offers **Archive**
+  the unused-only request. For a hub session with a conversation, a leading swipe offers **Archive**
   when the trailing archive shortcut is available. Neither direction allows a full swipe to run the action.
-- Use a compact empty session row in both the Projects and Console Sessions sections. Place the secondary-color
+- Use a compact empty session row in both the Projects and Hub Sessions sections. Place the secondary-color
   plus bubble before the secondary-color message with 8 pt between them. Align the project's bubble to the
   ordinary project session's status glyph column and mirror the layout in right-to-left languages. Use the same
   native list row height as a regular session at the default text size, with a touch target of at least 44 pt and
   room to grow with Dynamic Type. The entire row, including trailing space, opens the session dialog for its
-  project or console when session creation is available.
+  project or workspace when session creation is available.
 - In the persistent iPad Sessions sidebar, keep both sections expanded. Use static native headers with counts
-  and no disclosure arrows. Only individual projects can collapse. Separate console sessions with the list’s
+  and no disclosure arrows. Only individual projects can collapse. Separate hub sessions with the list’s
   automatic separators on both layouts.
 - In both layouts, highlight the selected session with a 15% accent fill and a primary title. Keep the selected
   accessibility trait. For session and project buttons, show a 13% primary overlay immediately on touch and
@@ -497,7 +497,7 @@ overflowing title's scroll view keeps the tap from the list.
   a 26 pt one about 6. Every other mark in that menu takes the bar's canvas, which keeps the names in line. VoiceOver
   skips the bar and reads what remains, or the note where that says why the account cannot be used. In a menu, never
   hide the image with `accessibilityHidden`: that removes the whole action from accessibility. The default accounts of
-  a console or project are plain names, as in the desktop window.
+  a workspace or project are plain names, as in the desktop window.
 - Never cut the title of a collapsed row. Keep title, selection and chevron on one line where both texts fit, and shorten
   a longer selection in the middle beside its title. Where too little of the selection would be left, it moves under the
   title, with the chevron at the end of its line, and each has the full width. The measured widths decide, never the
@@ -509,10 +509,10 @@ overflowing title's scroll view keeps the tap from the list.
   well (`SteadyMenuItems`, which `LabeledPicker` uses).
 - Keep native inline choices, segmented controls, navigation pickers, dates and times, and compact filters in
   their respective layouts. A toolbar, context menu, or command list uses its own action labels.
-- Use the system segmented picker for agents in Accounts and in the Advanced section of the console forms.
+- Use the system segmented picker for agents in Accounts and in the Advanced section of the workspace forms.
   Use a native menu for longer lists, long names, accessibility text sizes or availability notes. In Accounts,
   leave the segmented control on the grouped page background and omit it for a single agent. Keep each agent’s
-  console and project launch settings while switching. Default agents have separate fields outside Advanced.
+  workspace and project launch settings while switching. Default agents have separate fields outside Advanced.
 
 ## Recognizing form inputs
 
@@ -557,7 +557,7 @@ overflowing title's scroll view keeps the tap from the list.
   and let the system place the footer. Supplement a control’s accessible hint when the footer explains its
   operation, and expose the explanation once to VoiceOver.
 - Prefer system UI for static explanations. Introduce a form or group in the native header of its first section
-  with controls, and put related help in a native footer. In Open session, the project or console context heads
+  with controls, and put related help in a native footer. In Open session, the project or workspace context heads
   the conversation selector when present and the name field group otherwise. Keep names in their original case
   and isolate them in localized labels. Use semantic text styles, let text wrap with Dynamic Type, and expose
   headings and help once to VoiceOver. Avoid empty sections and transparent placeholder rows for text that
@@ -579,7 +579,7 @@ overflowing title's scroll view keeps the tap from the list.
 - Show a process's command, working directory, facts (memory, ports, age, child processes) and the labels of its
   actions at one size, as the desktop does: the footnote style, with the command in monospace. Use
   `Font.processCommand` and `Font.processDetail` wherever a process is listed: its card, its confirmation, the
-  processes an archive stops, and the console name and memory in the processes overview.
+  processes an archive stops, and the workspace name and memory in the processes overview.
 - Tell the command apart by its monospace and primary colour, and the rest by secondary colour, never by size. Wrap
   the command whole in the card and the confirmation.
 

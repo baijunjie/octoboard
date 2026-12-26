@@ -6,7 +6,7 @@ import SwiftUI
 
 enum HomeTab: Int, CaseIterable { case devices, sessions, scheduledTasks, settings }
 
-/// The app's state above any one device: the connected devices and each one's console, list selection and panels.
+/// The app's state above any one device: the connected devices and each one's workspace, list selection and panels.
 @MainActor
 @Observable
 public final class AppModel {
@@ -47,12 +47,13 @@ public final class AppModel {
     opening = nil
     deviceFailure = nil
   }
-  private var coveredWorkspace: String?
+  private var coveredDevice: String?
   private var pendingSession: (device: DeviceClient, session: String)?
   @ObservationIgnored private let storage: any ClientSettingsStorage
   @ObservationIgnored private var rememberedSessions: [String: String]
   @ObservationIgnored private var handledLaunch = false
   private static let lastDeviceKey = "lastConnectedDevice"
+  // This key predates workspaces and stores the selected session per device. Keep it across upgrades.
   private static let rememberedSessionsKey = "workspaceSessions"
 
   @ObservationIgnored private var panelsByDevice: [String: PanelModels] = [:]
@@ -136,10 +137,10 @@ public final class AppModel {
 
   /// The session of `device` the user is looking at, if any.
   func sessionOnScreen(of device: String) -> String? {
-    guard homeTab == .sessions, let client = workspaceDevice, client.id == device, coveredWorkspace != device,
+    guard homeTab == .sessions, let client = activeDevice, client.id == device, coveredDevice != device,
       !appLock.isLocked, loopbackPages.page == nil, devices.errors.current == nil, client.store.hasSnapshot,
       let state = navigation[device],
-      state.archive == nil, let session = state.detailSession, client.store.workspaceSession(session) != nil
+      state.archive == nil, let session = state.detailSession, client.store.visibleSession(session) != nil
     else { return nil }
     if case .incompatible = client.state { return nil }
     return session
@@ -152,7 +153,7 @@ public final class AppModel {
     let ids = Set(devices.devices.map(\.id))
     panelsByDevice = panelsByDevice.filter { ids.contains($0.key) }
     heldNavigations = heldNavigations.filter { _, held in devices.devices.contains { $0 === held.client } }
-    for id in navigation.keys where !ids.contains(id) { navigation[id]?.closeWorkspace() }
+    for id in navigation.keys where !ids.contains(id) { navigation[id]?.closeDetail() }
     if let pendingSession, !devices.devices.contains(where: { $0 === pendingSession.device }) {
       self.pendingSession = nil
     }
@@ -181,7 +182,7 @@ public final class AppModel {
   }
 
   /// Spend the launch attempt before presenting any sign-in UI. Returning from a prompt or from the
-  /// background must never start another attempt or switch away from a workspace the user has opened. A tapped
+  /// background must never start another attempt or switch away from a device view the user has opened. A tapped
   /// notification goes first: its device is the one to open, and `followAlert` comes back here when it leads nowhere.
   func restoreLastDevice() {
     guard !handledLaunch, !appLock.isLocked, alertRoute.target == nil else { return }
@@ -236,24 +237,24 @@ public final class AppModel {
   func showSessionList(_ client: DeviceClient) {
     pendingSession = nil
     client.taskPageRequest = nil
-    navigation[client.id]?.closeWorkspace()
-    activateWorkspace(client)
+    navigation[client.id]?.closeDetail()
+    activateDevice(client)
   }
 
-  func activateWorkspace(_ client: DeviceClient) {
-    if workspaceDevice !== client {
-      if let previous = workspaceDevice { navigation[previous.id]?.closeWorkspace() }
-      navigation[client.id]?.closeWorkspace()
+  func activateDevice(_ client: DeviceClient) {
+    if activeDevice !== client {
+      if let previous = activeDevice { navigation[previous.id]?.closeDetail() }
+      navigation[client.id]?.closeDetail()
       pendingSession = nil
-      coveredWorkspace = nil
+      coveredDevice = nil
     }
     devices.selectedID = client.id
     homeTab = .sessions
   }
 
-  func setWorkspaceCovered(_ covered: Bool, client: DeviceClient) {
-    guard workspaceDevice === client else { return }
-    coveredWorkspace = covered ? client.id : nil
+  func setDeviceCovered(_ covered: Bool, client: DeviceClient) {
+    guard activeDevice === client else { return }
+    coveredDevice = covered ? client.id : nil
   }
 
   func openDevice(_ device: Device) {
@@ -261,13 +262,13 @@ public final class AppModel {
     openDevice(saved.client(of: device) ?? saved.connect(device))
   }
 
-  var showsWorkspaceDetail: Bool {
-    guard let client = workspaceDevice, client.store.hasSnapshot else { return false }
+  var showsDeviceDetail: Bool {
+    guard let client = activeDevice, client.store.hasSnapshot else { return false }
     if case .incompatible = client.state { return false }
-    return navigation[client.id]?.showsWorkspace == true
+    return navigation[client.id]?.showsDetail == true
   }
 
-  var workspaceDevice: DeviceClient? {
+  var activeDevice: DeviceClient? {
     devices.selected ?? devices.devices.first { $0.state == .connected }
   }
 
@@ -276,13 +277,13 @@ public final class AppModel {
   func chooseTab(_ tab: HomeTab) {
     if tab != .devices { alertRoute.abandon() }
     homeTab = tab
-    rememberWorkspaceDevice()
+    rememberActiveDevice()
   }
 
   /// Keeps the first connected fallback visible if another device connects later.
-  func rememberWorkspaceDevice() {
+  func rememberActiveDevice() {
     guard homeTab == .sessions || homeTab == .scheduledTasks, devices.selectedID == nil else { return }
-    devices.selectedID = workspaceDevice?.id
+    devices.selectedID = activeDevice?.id
   }
 
   /// Shows `device`'s Scheduled tasks page on `task`: what tapping a run's notification does. A device that is not
@@ -297,7 +298,7 @@ public final class AppModel {
     }
     alertRoute.abandon()
     client.taskPageRequest = task
-    activateWorkspace(client)
+    activateDevice(client)
     homeTab = .scheduledTasks
   }
 
@@ -318,17 +319,17 @@ public final class AppModel {
       return
     }
     alertRoute.abandon()
-    activateWorkspace(client)
+    activateDevice(client)
     pendingSession = (client, session)
     openPendingSession(for: client)
   }
 
   private func openPendingSession(for client: DeviceClient) {
-    guard workspaceDevice === client, homeTab == .sessions, client.store.hasSnapshot,
+    guard activeDevice === client, homeTab == .sessions, client.store.hasSnapshot,
       let pendingSession, pendingSession.device === client
     else { return }
     self.pendingSession = nil
-    guard let record = client.store.workspaceSession(pendingSession.session) else { return }
+    guard let record = client.store.visibleSession(pendingSession.session) else { return }
     var state = navigation[client.id] ?? NavigationState()
     state.selectSession(record)
     setNavigation(state, for: client)
@@ -337,11 +338,11 @@ public final class AppModel {
   func prepareNavigation(for client: DeviceClient) {
     guard client.store.hasSnapshot, devices.devices.contains(where: { $0 === client }) else { return }
     let remembered = rememberedSessions[client.id]
-    if remembered != nil, client.store.workspaceSession(remembered) == nil {
+    if remembered != nil, client.store.visibleSession(remembered) == nil {
       remember(nil, for: client.id)
     }
     var state = navigation[client.id] ?? NavigationState()
-    state.prepareWorkspace(in: client.store, remembering: remembered, order: clientSettings.settings.sessionOrder)
+    state.prepareNavigation(in: client.store, remembering: remembered, order: clientSettings.settings.sessionOrder)
     if navigation[client.id] != state { navigation[client.id] = state }
     openPendingSession(for: client)
   }
@@ -368,7 +369,7 @@ public final class AppModel {
     let previous = navigation[client.id]
     navigation[client.id] = state
     if previous?.detailSession != state.detailSession || previous?.selectedSession != state.selectedSession,
-      let session = client.store.workspaceSession(state.detailSession ?? state.selectedSession)
+      let session = client.store.visibleSession(state.detailSession ?? state.selectedSession)
     {
       remember(session.id, for: client.id)
     }
@@ -389,7 +390,7 @@ public final class AppModel {
 
   private func forgetDevice(_ id: String) {
     remoteSubscriptions.forget(id)
-    if coveredWorkspace == id { coveredWorkspace = nil }
+    if coveredDevice == id { coveredDevice = nil }
     navigation[id] = nil
     panelsByDevice[id] = nil
     remember(nil, for: id)
@@ -468,8 +469,8 @@ public struct DevicesRoot<Empty: View>: View {
     .environment(\.sessionsTabIcon, tabIcon)
     .onChange(of: icon, initial: true) { _, icon in tabIcon.icon = icon }
     .environment(\.homePicker, split ? tabHost : nil)
-    .onChange(of: model.workspaceDevice?.id, initial: true) { _, _ in
-      model.rememberWorkspaceDevice()
+    .onChange(of: model.activeDevice?.id, initial: true) { _, _ in
+      model.rememberActiveDevice()
     }
     .onChange(of: model.connectedSelection, initial: true) { _, _ in
       model.rememberConnectedSelection()
@@ -538,17 +539,17 @@ public struct DevicesRoot<Empty: View>: View {
       get: { model.homeTab },
       set: { tab in
         model.chooseTab(tab)
-        if tab == .sessions, let client = model.workspaceDevice { model.prepareNavigation(for: client) }
+        if tab == .sessions, let client = model.activeDevice { model.prepareNavigation(for: client) }
       })
   }
 
   private var waitingSessionCount: Int {
-    guard let client = model.workspaceDevice, client.isConnected, client.store.hasSnapshot else { return 0 }
+    guard let client = model.activeDevice, client.isConnected, client.store.hasSnapshot else { return 0 }
     return WaitingRule.shownCount(client.store.sessions)
   }
 
   private var sessionsHasColumns: Bool {
-    guard let client = model.workspaceDevice, client.store.hasSnapshot else { return false }
+    guard let client = model.activeDevice, client.store.hasSnapshot else { return false }
     if case .incompatible = client.state { return false }
     return true
   }
@@ -563,16 +564,16 @@ public struct DevicesRoot<Empty: View>: View {
     let count = l.number(waitingCount)
     return Tab(value: HomeTab.sessions) {
       Group {
-        if let client = model.workspaceDevice {
+        if let client = model.activeDevice {
           DeviceScreen(
             client: client, navigation: model.navigationBinding(client),
             viewerNavigation: model.heldNavigation(client),
             onSnapshot: { model.prepareNavigation(for: client) },
             onShowDevices: {
-              model.navigation[client.id]?.closeWorkspace()
+              model.navigation[client.id]?.closeDetail()
               model.homeTab = .devices
             },
-            onCoverChange: { model.setWorkspaceCovered($0, client: client) },
+            onCoverChange: { model.setDeviceCovered($0, client: client) },
             panelModels: model.panelModels(for: client.id), isActive: model.homeTab == .sessions
           )
           .id(client.id)
@@ -586,7 +587,7 @@ public struct DevicesRoot<Empty: View>: View {
       #if canImport(UIKit)
         .homeTabBar(
           .sessions,
-          hidden: split || model.showsWorkspaceDetail)
+          hidden: split || model.showsDeviceDetail)
       #endif
     } label: {
       Label {
@@ -606,11 +607,11 @@ public struct DevicesRoot<Empty: View>: View {
   private func scheduledTasksTab(split: Bool, tabSizeClass: UserInterfaceSizeClass?) -> some TabContent<HomeTab> {
     Tab(value: HomeTab.scheduledTasks) {
       Group {
-        if let client = model.workspaceDevice, client.state == .connected {
+        if let client = model.activeDevice, client.state == .connected {
           HomeScheduledTasksView(
             client: client, navigation: model.navigationBinding(client), isActive: model.homeTab == .scheduledTasks
           ) {
-            model.activateWorkspace(client)
+            model.activateDevice(client)
           }
           .id(client.id)
         } else {
@@ -766,7 +767,7 @@ struct ErrorAlert: ViewModifier {
     return lines.joined(separator: "\n\n")
   }
 
-  /// "Session: …" and "Project: …" or "Console: …" for the session `id`; none where the device no longer holds it
+  /// "Session: …" and "Project: …" or "Workspace: …" for the session `id`; none where the device no longer holds it
   /// or it has no title to show, as the desktop's `AlertSessionLines` leaves them out: a raw id names nothing to a
   /// person.
   static func sessionLines(_ id: String, store: DeviceStore?, l: Localizer) -> String? {
@@ -778,8 +779,8 @@ struct ErrorAlert: ViewModifier {
       let place = store?.projects[project]?.name
       lines.append(l.shared("error.alertProject", place.map(l.isolated) ?? l.shared("error.alertLocationUnknown")))
     } else {
-      let place = store?.consoles[session.consoleId]?.name
-      lines.append(l.shared("error.alertConsole", place.map(l.isolated) ?? l.shared("error.alertLocationUnknown")))
+      let place = store?.workspaces[session.workspaceId]?.name
+      lines.append(l.shared("error.alertWorkspace", place.map(l.isolated) ?? l.shared("error.alertLocationUnknown")))
     }
     return lines.joined(separator: "\n")
   }

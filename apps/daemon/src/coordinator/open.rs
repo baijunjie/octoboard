@@ -11,8 +11,8 @@ use uuid::Uuid;
 use crate::agents::launch_settings::{apply_compatibility, check_compatibility};
 use crate::env_shell;
 use crate::protocol::{
-    nested_params, notice_code, AgentId, CodedError, Console, Notice, Origin, Project, Role,
-    Session, SessionKind, SessionStatus, TerminalAppearance,
+    nested_params, notice_code, AgentId, CodedError, Notice, Origin, Project, Role, Session,
+    SessionKind, SessionStatus, TerminalAppearance, Workspace,
 };
 use crate::session::term;
 use crate::state::AppState;
@@ -33,11 +33,11 @@ use crate::accounts::choice::{
 };
 
 /// One session to open. A struct rather than a parameter list because the two callers differ in
-/// more than one field — the user opening a session by hand, and the console session dispatching
+/// more than one field — the user opening a session by hand, and the hub session dispatching
 /// one — and the fields that differ are all optional strings that would otherwise be positional.
 #[derive(Clone)]
 pub struct OpenRequest {
-    pub console_id: String,
+    pub workspace_id: String,
     pub project_id: Option<String>,
     pub agent: Option<AgentId>,
     /// The account chosen for this session, kept whatever its state: `Some(None)` is the default
@@ -48,16 +48,16 @@ pub struct OpenRequest {
     pub model: Option<Option<String>>,
     pub effort: Option<Option<String>>,
     /// The compatibility switches the session holds its own value for, by setting id: `Some`
-    /// holds the value, `None` follows the project's (else the console's, else the agent's).
+    /// holds the value, `None` follows the project's (else the workspace's, else the agent's).
     /// Checked against the session's agent when the session is opened.
     pub compatibility: BTreeMap<String, Option<bool>>,
     pub task: Option<String>,
     pub title: Option<String>,
     pub default_title: Option<String>,
     pub origin: Origin,
-    /// The session this (project) session should report to — a console session, or an unbound
+    /// The session this (project) session should report to — a hub session, or an unbound
     /// project session of the same project — or `None` for one outside the orchestration. Ignored
-    /// when a console session itself is being opened, which is never bound.
+    /// when a hub session itself is being opened, which is never bound.
     pub bound_to: Option<String>,
     /// The agent's own id of a conversation started outside Octoboard, which this (project)
     /// session continues instead of starting one. What is refused is in [`checked_resume_id`]; a
@@ -199,7 +199,7 @@ pub(super) struct ResolvedOpen {
     kind: SessionKind,
     cwd: PathBuf,
     project: Option<Project>,
-    console: Console,
+    workspace: Workspace,
     default_title: String,
     resume_agent_session_id: Option<String>,
     bound_to: Option<String>,
@@ -213,7 +213,7 @@ pub(super) struct ResolvedOpen {
 }
 
 /// Resolves what an opening for someone other than the user at a window opens from `request`,
-/// refusing an unknown console, project or owner, an agent that is not available or not added, an
+/// refusing an unknown workspace, project or owner, an agent that is not available or not added, an
 /// account of another agent, and a disabled account or one found not logged in. A used-up account
 /// is not refused: a session may open on one all the same.
 #[cfg(test)]
@@ -239,7 +239,7 @@ pub(super) fn resolve_open_trying(
     gate: AccountGate,
     other_agents: bool,
 ) -> Result<ResolvedOpen> {
-    let console = state.store.require_console(&request.console_id)?;
+    let workspace = state.store.require_workspace(&request.workspace_id)?;
 
     let (kind, cwd, project, default_title) = match &request.project_id {
         Some(project_id) => {
@@ -249,13 +249,13 @@ pub(super) fn resolve_open_trying(
             (SessionKind::Project, cwd, Some(project), title)
         }
         None => {
-            let workdir = PathBuf::from(&console.workdir);
-            // The store reads the current console name when inserting the session.
-            (SessionKind::Console, workdir, None, String::new())
+            let workdir = PathBuf::from(&workspace.workdir);
+            // The store reads the current workspace name when inserting the session.
+            (SessionKind::Hub, workdir, None, String::new())
         }
     };
 
-    // Before `bound_to` is resolved, which would drop a console session's request for one.
+    // Before `bound_to` is resolved, which would drop a hub session's request for one.
     let resume_agent_session_id = checked_resume_id(
         state,
         kind,
@@ -265,13 +265,13 @@ pub(super) fn resolve_open_trying(
     )?;
     let owner = resolve_owner(
         state,
-        &request.console_id,
+        &request.workspace_id,
         request.project_id.as_deref(),
         kind,
         request.bound_to.clone(),
     )?;
 
-    // A session opened under a console session is a coordinator and may open sessions of its own;
+    // A session opened under a hub session is a coordinator and may open sessions of its own;
     // one opened under a project coordinator is a worker, which keeps orchestration two levels
     // deep. One with no parent is a coordinator too.
     let role = match &owner {
@@ -280,7 +280,7 @@ pub(super) fn resolve_open_trying(
     };
     let bound_to = owner.map(|owner| owner.id);
 
-    let preferred = session_agent(request.agent, project.as_ref(), &console);
+    let preferred = session_agent(request.agent, project.as_ref(), &workspace);
     // With the accounts unchecked, their state does not decide the agent either.
     let (starts_on, other_agents) = if gate == AccountGate::Unchecked && other_agents {
         (first_openable_agent(state, preferred)?, false)
@@ -293,7 +293,7 @@ pub(super) fn resolve_open_trying(
         opening_choice(
             state,
             starts_on,
-            &console,
+            &workspace,
             project.as_ref(),
             None,
             other_agents,
@@ -302,7 +302,7 @@ pub(super) fn resolve_open_trying(
         (preferred, request.account.clone())
     };
     let (account_id, config_dir) =
-        match settled_account(state, agent, &console, project.as_ref(), chosen, gate) {
+        match settled_account(state, agent, &workspace, project.as_ref(), chosen, gate) {
             Ok(settled) => settled,
             // The choice found nothing `gate` admits, which one account's refusal would not say.
             Err(err) if searches => {
@@ -314,7 +314,7 @@ pub(super) fn resolve_open_trying(
         kind,
         cwd,
         project,
-        console,
+        workspace,
         default_title,
         resume_agent_session_id,
         bound_to,
@@ -331,7 +331,7 @@ pub(super) fn resolve_open_trying(
 fn settled_account(
     state: &Arc<AppState>,
     agent: AgentId,
-    console: &Console,
+    workspace: &Workspace,
     project: Option<&Project>,
     chosen: Option<Option<String>>,
     gate: AccountGate,
@@ -340,7 +340,7 @@ fn settled_account(
     // After the availability check, as in the UI, where "not installed" wins over "not added".
     refuse_unless_agent_added(state, agent)?;
 
-    let (account_id, config_dir) = session_account(state, agent, console, project, chosen)?;
+    let (account_id, config_dir) = session_account(state, agent, workspace, project, chosen)?;
     refuse_unless_account_usable(
         state,
         agent,
@@ -368,7 +368,7 @@ async fn begin_open(
         kind,
         cwd,
         project,
-        console,
+        workspace,
         default_title,
         resume_agent_session_id,
         bound_to,
@@ -392,7 +392,7 @@ async fn begin_open(
         _ => Vec::new(),
     };
     let OpenRequest {
-        console_id,
+        workspace_id,
         project_id,
         model,
         effort,
@@ -429,7 +429,7 @@ async fn begin_open(
         agent,
         account_id.clone(),
         project.as_ref(),
-        &console,
+        &workspace,
         model,
         effort,
         SettingsChecked::All,
@@ -446,7 +446,7 @@ async fn begin_open(
         // Recorded with `has_conversation`, so an interrupt before the first prompt does not drop
         // the id on a relaunch (see [`resumable_agent_session_id`]).
         agent_session_id: resume_agent_session_id.clone(),
-        console_id,
+        workspace_id,
         project_id,
         host_id: LOCAL_HOST_ID.to_string(),
         kind,
@@ -477,7 +477,7 @@ async fn begin_open(
         observed_effort: None,
         has_conversation: resume_agent_session_id.is_some(),
         // Resolved now and kept: a resume must find the transcript where the first launch put it,
-        // whatever the console's reference says by then.
+        // whatever the workspace's reference says by then.
         account_id,
         config_dir,
         model,
@@ -485,7 +485,7 @@ async fn begin_open(
         compatibility: held,
         role,
         bound_to,
-        // Assigned by `insert_console_session` below for a console session; a project session
+        // Assigned by `insert_hub_session` below for a hub session; a project session
         // carries no colour or ordinal of its own.
         colour: None,
         ordinal: None,
@@ -496,8 +496,8 @@ async fn begin_open(
         status_changed_at: started_at,
         ended_at: None,
     };
-    let session = if kind == SessionKind::Console {
-        state.store.insert_console_session(session, title)?
+    let session = if kind == SessionKind::Hub {
+        state.store.insert_hub_session(session, title)?
     } else {
         // `bound_to` was resolved before the launch check above awaited, so the owner may since
         // have been deleted, or have bound itself to a project session or been handed to one, and
@@ -654,7 +654,7 @@ async fn finish_open(
                 task_from: session
                     .bound_to
                     .clone()
-                    .filter(|_| session.origin == Origin::Console),
+                    .filter(|_| session.origin == Origin::Session),
                 ..crate::session::relaunch::LaunchAsked::new(
                     task.clone(),
                     resume_agent_session_id,
@@ -750,8 +750,8 @@ fn settle_started(
     state.session_record(&session.id)
 }
 
-/// Refuses a session that [`open_session`] would refuse for what `request` asks, a console session
-/// included, before anything is launched or recorded: an unknown console, project or owner, an
+/// Refuses a session that [`open_session`] would refuse for what `request` asks, a hub session
+/// included, before anything is launched or recorded: an unknown workspace, project or owner, an
 /// agent that is not available or not added, an account of another agent, a disabled account or
 /// one the last quota reading found not logged in, a model or effort the agent does not offer. For
 /// a session whose opening waits on the user's answer, so that a request which could never be
@@ -833,7 +833,7 @@ async fn check_resolved_open(
 ) -> Result<CheckedOpen> {
     let ResolvedOpen {
         project,
-        console,
+        workspace,
         agent,
         account_id,
         ..
@@ -844,7 +844,7 @@ async fn check_resolved_open(
         agent,
         account_id.clone(),
         project.as_ref(),
-        &console,
+        &workspace,
         request.model.clone(),
         request.effort.clone(),
         SettingsChecked::All,

@@ -20,8 +20,8 @@ use crate::state::AppState;
 #[cfg(windows)]
 use crate::test_support::fixture::Steps;
 use crate::test_support::{
-    assert_stops_running, code_of, console_with_project_and_accounts, is_running, kill,
-    project_session, stand_in_starting, wait_for_pid, Background, KillOnDrop, StandIn, PATIENCE,
+    assert_stops_running, code_of, is_running, kill, project_session, stand_in_starting,
+    wait_for_pid, workspace_with_project_and_accounts, Background, KillOnDrop, StandIn, PATIENCE,
 };
 #[cfg(unix)]
 use crate::test_support::{detached_sleep_in, perl_write};
@@ -116,7 +116,7 @@ fn sleeper_in(cwd: &Path) -> i32 {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_lists_its_trees_and_a_session_without_a_process_or_a_record_is_refused() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-session");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-session");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let _guard = KillOnDrop(pids.clone());
     state
@@ -163,7 +163,7 @@ async fn a_session_lists_its_trees_and_a_session_without_a_process_or_a_record_i
 // process's directory be.
 #[cfg(unix)]
 async fn a_project_lists_its_running_sessions_trees_and_its_leftovers_without_a_session() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-project");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-project");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let _guard = KillOnDrop(pids);
     let gone = dir.join("no-such-project").join(".worktrees").join("gone");
@@ -204,7 +204,7 @@ async fn a_project_lists_its_running_sessions_trees_and_its_leftovers_without_a_
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stop_ends_the_named_trees_alone_and_names_only_those_it_stopped() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-stop");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-stop");
     // Besides the session's two trees, one no session owns: a leftover on Unix; on Windows, where
     // a directory a process works in cannot be removed and nothing is left behind in one, a
     // third tree of the session that the user keeps.
@@ -278,7 +278,7 @@ async fn a_stop_ends_the_named_trees_alone_and_names_only_those_it_stopped() {
 /// stopped only when the user asks.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_kept_tree_is_listed_under_its_project_as_no_sessions() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-keep");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-keep");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
     let _guard = KillOnDrop(pids.clone());
     let trees = trees_when(&state, session_s1, 2).await;
@@ -325,7 +325,7 @@ async fn a_kept_tree_is_listed_under_its_project_as_no_sessions() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_preflight_lists_only_the_trees_that_have_run_long_enough_and_only_when_asked() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-preflight");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-preflight");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let _guard = KillOnDrop(pids.clone());
     trees_when(&state, session_s1, 1).await;
@@ -380,7 +380,7 @@ async fn the_preflight_lists_only_the_trees_that_have_run_long_enough_and_only_w
 /// leaves it running.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tree_whose_top_exited_since_it_was_listed_is_kept_by_its_listed_id() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-top-exited");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-top-exited");
     state
         .store
         .insert_session(&project_session("s1", AgentId::CLAUDE, SessionStatus::Idle))
@@ -461,7 +461,7 @@ async fn a_tree_whose_top_exited_since_it_was_listed_is_kept_by_its_listed_id() 
 // process's directory be.
 #[cfg(unix)]
 async fn a_leftover_is_kept_and_listed_as_kept() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-keep-leftover");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-keep-leftover");
     let gone = dir.join("no-such-project").join(".worktrees").join("gone");
     std::fs::create_dir_all(&gone).unwrap();
     let left = sleeper_in(&gone);
@@ -505,7 +505,7 @@ async fn a_leftover_is_kept_and_listed_as_kept() {
 #[tokio::test(flavor = "multi_thread")]
 #[cfg(windows)]
 async fn a_process_working_in_a_project_directory_is_no_leftover_for_it_cannot_be_removed() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-no-leftover");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-no-leftover");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let project = dir.join("no-such-project").join(".worktrees").join("gone");
     std::fs::create_dir_all(&project).unwrap();
@@ -524,7 +524,7 @@ async fn a_process_working_in_a_project_directory_is_no_leftover_for_it_cannot_b
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_archive_keeps_the_trees_the_user_chose_and_stops_the_rest() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-archive");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-archive");
     let (live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
     crate::coordinator::exit_watch::watch_exit(&state, (*live).clone());
     let _guard = KillOnDrop(pids.clone());
@@ -589,7 +589,7 @@ async fn keep_alone_and_on_archive(
 /// refused with the process named, keeping nothing and archiving nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_keep_of_a_tree_on_its_agent_s_console_is_refused_and_nothing_is_archived() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-agent-console");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-agent-workspace");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let _guard = KillOnDrop(pids.clone());
     let trees = trees_when(&state, session_s1, 1).await;
@@ -623,7 +623,7 @@ async fn a_keep_of_a_tree_on_its_agent_s_console_is_refused_and_nothing_is_archi
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_keep_of_a_tree_in_an_agent_command_group_is_refused_and_nothing_is_archived() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-command-group");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-command-group");
     let (live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let _guard = KillOnDrop(pids.clone());
     let trees = trees_when(&state, session_s1, 1).await;
@@ -665,7 +665,7 @@ async fn a_keep_of_a_tree_in_an_agent_command_group_is_refused_and_nothing_is_ar
 /// naming none touches nothing, even for a session that does not exist.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_trees_chosen_to_keep_for_an_ended_process_are_kept() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-keep-chosen");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-keep-chosen");
     super::keep_chosen(&state, "nobody", Vec::new())
         .await
         .expect("naming none is not an error");
@@ -695,26 +695,26 @@ async fn the_trees_chosen_to_keep_for_an_ended_process_are_kept() {
     assert!(owned[0].id.starts_with(&format!("{}:", pids[1])));
 }
 
-/// A tree that is no longer there, or that a console session owns (which keeps none), is not an
+/// A tree that is no longer there, or that a hub session owns (which keeps none), is not an
 /// error: whatever is left of it is stopped with the process, and nothing is kept.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_chosen_tree_that_cannot_be_kept_is_passed_over_and_not_refused() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-keep-chosen-missed");
-    let (_live, pid) = console_agent(&state, &dir.join("child"));
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-keep-chosen-missed");
+    let (_live, pid) = workspace_agent(&state, &dir.join("child"));
     let _guard = KillOnDrop(vec![pid]);
     let trees = trees_when(&state, session_hub, 1).await;
-    let console_tree = trees[0].id.clone();
+    let workspace_tree = trees[0].id.clone();
 
     super::keep_chosen(
         &state,
         "hub",
-        vec![console_tree.clone(), "2147483646:1".to_string()],
+        vec![workspace_tree.clone(), "2147483646:1".to_string()],
     )
     .await
     .expect("passed over");
 
     let after = trees_when(&state, session_hub, 1).await;
-    assert_eq!(after[0].id, console_tree);
+    assert_eq!(after[0].id, workspace_tree);
     assert!(!after[0].kept);
 }
 
@@ -722,7 +722,8 @@ async fn a_chosen_tree_that_cannot_be_kept_is_passed_over_and_not_refused() {
 /// nothing kept, so the caller does not go on to end the process.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_chosen_tree_on_its_agent_s_console_is_refused() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-keep-chosen-console");
+    let (state, dir) =
+        workspace_with_project_and_accounts("process-requests-keep-chosen-workspace");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     let _guard = KillOnDrop(pids.clone());
     let tree = trees_when(&state, session_s1, 1).await[0].id.clone();
@@ -748,7 +749,7 @@ async fn a_chosen_tree_on_its_agent_s_console_is_refused() {
 /// each read the table; a keep through the daemon makes the next list read it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_list_polled_again_at_once_is_answered_from_the_last_one_until_a_keep() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-floor");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-floor");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
     let _guard = KillOnDrop(pids.clone());
     let trees = trees_when(&state, session_s1, 2).await;
@@ -779,12 +780,12 @@ async fn a_list_polled_again_at_once_is_answered_from_the_last_one_until_a_keep(
     );
 }
 
-/// A stand-in console session `hub` whose shell command leaves one process running in a terminal
+/// A stand-in hub session `hub` whose shell command leaves one process running in a terminal
 /// session of its own; answers it and that process's pid.
-fn console_agent(state: &Arc<AppState>, pid_file: &Path) -> (StandIn, i32) {
+fn workspace_agent(state: &Arc<AppState>, pid_file: &Path) -> (StandIn, i32) {
     state
         .store
-        .insert_session(&crate::test_support::console_session(
+        .insert_session(&crate::test_support::hub_session(
             "hub",
             SessionStatus::Idle,
         ))
@@ -802,12 +803,12 @@ fn session_hub() -> ProcessTarget {
     }
 }
 
-/// A console session keeps nothing: a keep of its tree keeps nothing, and an archive that names
+/// A hub session keeps nothing: a keep of its tree keeps nothing, and an archive that names
 /// it among the trees to keep stops it all the same.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_console_sessions_tree_is_not_kept() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-console-keep");
-    let (_live, pid) = console_agent(&state, &dir.join("child"));
+async fn a_hub_sessions_tree_is_not_kept() {
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-workspace-keep");
+    let (_live, pid) = workspace_agent(&state, &dir.join("child"));
     let _guard = KillOnDrop(vec![pid]);
     let trees = trees_when(&state, session_hub, 1).await;
     let tree = trees[0].id.clone();
@@ -834,12 +835,12 @@ async fn a_console_sessions_tree_is_not_kept() {
 }
 
 /// The global count has an entry for each project with a tree (a session's and a kept one alike)
-/// and one for each console session with a tree, and none for a stopped one.
+/// and one for each hub session with a tree, and none for a stopped one.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_global_count_has_an_entry_per_project_and_console_session() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-all");
+async fn the_global_count_has_an_entry_per_project_and_hub_session() {
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-all");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
-    let (_hub, hub_pid) = console_agent(&state, &dir.join("hub-child"));
+    let (_hub, hub_pid) = workspace_agent(&state, &dir.join("hub-child"));
     let _guard = KillOnDrop(vec![pids[0], pids[1], hub_pid]);
     let trees = trees_when(&state, session_s1, 2).await;
     let kept = trees
@@ -905,15 +906,15 @@ async fn the_global_count_has_an_entry_per_project_and_console_session() {
 }
 
 /// The memory of an entry of the global count is that of the trees the listings describe for the
-/// same project or console session, every member process summed: a project's trees (a session's,
-/// a kept one, and on Unix one left behind) together, and a console session's alone.
+/// same project or hub session, every member process summed: a project's trees (a session's,
+/// a kept one, and on Unix one left behind) together, and a hub session's alone.
 /// A process's memory footprint moves a little between two reads, so the sums agree within a
 /// quarter, which still tells one tree's memory from two trees' or none.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_global_count_carries_the_memory_of_the_trees_it_counts() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-all-memory");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-all-memory");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
-    let (_hub, hub_pid) = console_agent(&state, &dir.join("hub-child"));
+    let (_hub, hub_pid) = workspace_agent(&state, &dir.join("hub-child"));
     #[cfg_attr(windows, allow(unused_mut))]
     let mut pids_to_end = vec![pids[0], pids[1], hub_pid];
     // Unix only: a leftover is a process working in a removed directory.
@@ -971,7 +972,7 @@ async fn the_global_count_carries_the_memory_of_the_trees_it_counts() {
     within_a_quarter(counts[0].memory_bytes, project_memory);
     assert_eq!(counts[1].session_id.as_deref(), Some("hub"));
     within_a_quarter(counts[1].memory_bytes, hub_memory);
-    // The project holds several trees of the same image the console session holds one of, so it
+    // The project holds several trees of the same image the hub session holds one of, so it
     // holds more memory.
     assert!(
         counts[0].memory_bytes > counts[1].memory_bytes,
@@ -983,7 +984,7 @@ async fn the_global_count_carries_the_memory_of_the_trees_it_counts() {
 /// behind alike, and the removal stops them, the folder left in place.
 #[tokio::test(flavor = "multi_thread")]
 async fn removing_a_project_stops_its_processes() {
-    let (state, dir) = console_with_project_and_accounts("process-requests-project-removal");
+    let (state, dir) = workspace_with_project_and_accounts("process-requests-project-removal");
     let (live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
     crate::coordinator::exit_watch::watch_exit(&state, (*live).clone());
     // What is left behind in a removed directory exists only where a directory a process works in
@@ -1060,7 +1061,7 @@ async fn removing_a_project_stops_its_processes() {
 /// the table.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_global_count_polled_again_at_once_is_answered_from_the_last_one() {
-    let (state, _dir) = console_with_project_and_accounts("process-requests-all-floor");
+    let (state, _dir) = workspace_with_project_and_accounts("process-requests-all-floor");
     let counted = || {
         let state = Arc::clone(&state);
         async move {
@@ -1087,7 +1088,7 @@ async fn the_global_count_polled_again_at_once_is_answered_from_the_last_one() {
 /// each reading the table.
 #[tokio::test(flavor = "multi_thread")]
 async fn overlapping_global_counts_share_one_computation() {
-    let (state, _dir) = console_with_project_and_accounts("process-requests-all-claim");
+    let (state, _dir) = workspace_with_project_and_accounts("process-requests-all-claim");
     // Every read of the table waits until the holder lets go, so the first count stays under way.
     let (held_tx, held_rx) = std::sync::mpsc::channel::<()>();
     let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
@@ -1143,7 +1144,7 @@ async fn overlapping_global_counts_share_one_computation() {
 /// them, however old.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_count_that_waits_too_long_for_another_answers_with_the_last_counts_or_fails() {
-    let (state, _dir) = console_with_project_and_accounts("process-requests-all-wait");
+    let (state, _dir) = workspace_with_project_and_accounts("process-requests-all-wait");
     // Every read of the table waits until the holder lets go, so a count stays under way.
     let hold = |state: &Arc<AppState>| {
         let state = Arc::clone(state);

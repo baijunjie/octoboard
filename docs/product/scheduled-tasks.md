@@ -4,24 +4,24 @@ A **scheduled task** has Octoboard start a session at a set time, once or on a r
 to work on; a task can run a script first and start the session only when the script's result calls for it. The daemon
 owns the tasks: it stores them, works out when each next runs, starts the session when one comes due, and keeps a
 record of each task's recent runs. Every window of a daemon lists and edits that daemon's tasks on its Scheduled tasks
-page (see `docs/product/scheduled-tasks-page.md`), and console sessions and project coordinators read and, with the
+page (see `docs/product/scheduled-tasks-page.md`), and hub sessions and project coordinators read and, with the
 user's approval, change them through Octoboard's tools (see "The scheduled task tools" below); the wire contract is
 "Scheduled tasks" in `apps/daemon/PROTOCOL.md`.
 
 ## What a task holds
 
-- **What it starts**: a console session in a console, or a project session in a project of that console.
+- **What it starts**: a hub session in a workspace, or a project session in a project of that workspace.
 - **The launch settings**, those of the session dialog (see "The session dialog" in `docs/product/opening-sessions.md`):
   the session's name, agent, account, model, reasoning effort and compatibility switches. A setting the task leaves
   open is decided at each run as it is for a session opened with defaults: no name gives the session its default name,
-  and an agent, account, model or effort the task does not name comes from the project, else the console, at the time
+  and an agent, account, model or effort the task does not name comes from the project, else the workspace, at the time
   of the run (see "Which agent a session uses", "Which account a session uses" and "Which model and reasoning effort a
   session uses" in `docs/product/opening-sessions.md`). A task that names neither an agent nor an account has its
   **agent** on **Automatic**: each run can also move on to another added agent. A task that names an agent and no
   account has its **account** on **Automatic**: each run takes a usable account of that agent (see "The agent and
   account of a run" below).
 - **Report to**, for a project task only: by default, each session the task starts reports directly to the user. Choosing
-  a console session of the task's console directs reports to that session (see "Coordinators with a parent session" in
+  a hub session of the task's workspace directs reports to that session (see "Coordinators with a parent session" in
   `docs/product/hub-orchestration.md`).
 - **The prompt**: what each session it starts is handed as its opening task, so the session comes up working on it.
   It is required, except for a task whose script step never starts a session (see "The script step" below).
@@ -68,7 +68,7 @@ again, so the first run after the change comes at the old zone's time; runs afte
 
 ## Running a task
 
-**A run starts the task's session as the session dialog would open it**, in the task's console or project with its
+**A run starts the task's session as the session dialog would open it**, in the task's workspace or project with its
 launch settings, and goes through the same launch rules, refusals and failures (see `docs/product/opening-sessions.md`).
 The session is the user's own, as one the user opens is. A run's refusal or launch failure is recorded on the task as a
 failed run (below) and is never an error alert in a window. A task with a script step executes its script first, on
@@ -116,24 +116,24 @@ limit. An account not logged in is not run on either, unlike for a session the u
 nobody is at its conversation view to log in.
 
 - **Agent on Automatic** — the task names neither an agent nor an account: each run starts from the project's default
-  agent, else the console's, and takes a usable account of it. When none of that agent's accounts can be used, or the
+  agent, else the workspace's, and takes a usable account of it. When none of that agent's accounts can be used, or the
   agent is not installed or not added, the run goes on to the other added, installed agents in added-agent order, taking
   a usable account of the first that has one. The next run starts from the default agent again.
 - **Account on Automatic** — the task names an agent and no account: every run keeps to that agent. It starts from the
-  project's account for the agent, else the console's, or, while **Automatically select an account** is on, from the one
+  project's account for the agent, else the workspace's, or, while **Automatically select an account** is on, from the one
   whose weekly quota resets soonest; when that one cannot be used, it takes another account of the same agent. The next
   run starts over in the same way. When none of the agent's accounts can be used, the run fails; it never goes on to
   another agent.
 - **With an account named**, the agent's default account included, every run keeps to it. Where the task names no agent,
   the agent is the account's; for the default account, which every agent has, it is the project's default agent, else
-  the console's. When the account cannot be used, the run fails with the account's refusal (`account_disabled`,
+  the workspace's. When the account cannot be used, the run fails with the account's refusal (`account_disabled`,
   `account_quota_exhausted`, `account_not_signed_in` or `account_sharing_in_progress`), and no other account is tried.
 
 **Automatically select an account** decides only which account of an agent comes first, not whether another account or
 agent is tried.
 
 **The model, reasoning effort and compatibility switches of a task whose agent is on Automatic** are those the project
-or console sets for the agent the run picks. Where such a task holds any of its own, as one a session's tool made can,
+or workspace sets for the agent the run picks. Where such a task holds any of its own, as one a session's tool made can,
 they apply only on the agent the run starts from: on another agent the session takes what it inherits for that one. A
 task that names an agent, whether or not its account is on Automatic, can hold its own, which are that agent's and apply
 on whichever of its accounts the run takes.
@@ -178,7 +178,7 @@ out.
 
 **Where and how the script runs:**
 
-- in the project's directory for a project task, and in the console's working directory for a console task; a directory
+- in the project's directory for a project task, and in the workspace's working directory for a workspace task; a directory
   that is not there means the script cannot start;
 - with the environment agents are launched with, the fallback environment included where the login shell's cannot be
   read (see "The launch environment" in `docs/product/launching-agents.md`), plus `OCTOBOARD_TASK_ID`, the task's id;
@@ -256,7 +256,7 @@ deletions remove them" in `docs/product/branch-and-worktree-cleanup.md`).
   settles it either way.
 - **A first turn that ends with questions waiting for the user's answers** (see `docs/product/questions-card.md`) is
   not archived either, which would withdraw them; as above, no later turn archives the session.
-- **A session that reports to a console session** — a project task's Report to, where that session took it — is not
+- **A session that reports to a hub session** — a project task's Report to, where that session took it — is not
   archived by this; it archives itself when it reports done with nothing left open, as any coordinator with a parent
   does (see "Automatic archiving" in `docs/product/reporting-to-owners.md`). A session started independent because its
   Report to session could not take it is archived as any other.
@@ -335,7 +335,7 @@ task opens when the list is visible again.
 
 Creating or changing a task checks it as a whole, and a task that fails a check is not saved:
 
-- the console exists, and the project, where there is one, belongs to it;
+- the workspace exists, and the project, where there is one, belongs to it;
 - the prompt is not blank: one that is nothing but whitespace once its control and invisible characters are ignored is
   refused as a missing prompt, since a launch would hand the session no task (see "How each agent is given the
   injection" in `docs/product/per-agent-launch-specifics.md`); it is saved without the blanks around it, and so is the
@@ -347,7 +347,7 @@ Creating or changing a task checks it as a whole, and a task that fails a check 
 - the catch-up window is one of those listed in "What a task holds" above;
 - a one-off's time is in the future — when the task is created, and when an edit changes its schedule, so a one-off
   that has run can still be edited otherwise;
-- Report to, where given, names a console session of the task's console that the daemon holds, whatever its status:
+- Report to, where given, names a hub session of the task's workspace that the daemon holds, whatever its status:
   whether it can take a session is decided when the task runs;
 - the launch settings are checked as opening a session with them would check them, except for what the state of an
   account decides, which is left to each run:
@@ -367,7 +367,7 @@ worked out; one that changes it works the next run out again from that moment.
 
 ## When what a task names goes away
 
-- **Deleting a console** deletes its tasks and their runs (see "Deleting a console" in `docs/product/consoles.md`), and
+- **Deleting a workspace** deletes its tasks and their runs (see "Deleting a workspace" in `docs/product/workspaces.md`), and
   **removing a project** deletes the project's tasks and their runs (see `docs/product/removing-projects.md`).
 - **Removing an account** clears it from every task that named it (see `docs/product/removing-accounts.md`). The task
   then has its account on Automatic and keeps to the agent it had: one that named the account alone names that account's
@@ -388,23 +388,23 @@ control requests they run: the reads `list_scheduled_tasks` and `list_scheduled_
 
 **Who is offered them, and which tasks each reaches:**
 
-- **A console session** reaches the tasks of its own console: console tasks, and the tasks of that console's projects.
-- **A project coordinator**, independent or reporting to a console session, reaches only the tasks whose target is its
-  own project. It cannot create a console task, name another project, or move a task out of its project.
+- **A hub session** reaches the tasks of its own workspace: workspace tasks, and the tasks of that workspace's projects.
+- **A project coordinator**, independent or reporting to a hub session, reaches only the tasks whose target is its
+  own project. It cannot create a workspace task, name another project, or move a task out of its project.
 - **A worker** is offered none of them.
 
-A task outside the caller's reach is refused as one that is not among its tasks (this console's, or this project's),
+A task outside the caller's reach is refused as one that is not among its tasks (this workspace's, or this project's),
 whether or not it exists, pointing to `list_scheduled_tasks`. A `project` argument names a project of the caller's
-console by its id, or by its name where that is unambiguous in the console.
+workspace by its id, or by its name where that is unambiguous in the workspace.
 
 **Tasks belong to the user.** Each tool's description and `scheduled_tasks_guide`, the guide a coordinator's role
-description and the console session's instruction file name in place of the tools (see "The guides of the tool
+description and the hub session's instruction file name in place of the tools (see "The guides of the tool
 families" in `docs/product/hub-orchestration.md`), tell the agent so: it creates, changes, turns on or off, deletes or runs a task only when the user
 asked it to (the `script` argument's description adds that it gives a task a script step only when the user asked for
 one, and the `catch_up_hours` argument's that it sets a catch-up window only when the user asked for missed runs to be
 made up). They also tell it that the sessions a task starts are the user's own — they report to the user, and the
 caller can only share information with them (see `docs/product/information-between-sessions.md`) — unless the task's
-`launch.bound_to` names a console session, which then owns them; and that the writes ask the user first, unless the
+`launch.bound_to` names a hub session, which then owns them; and that the writes ask the user first, unless the
 user has chosen to have scheduled task changes approved without asking. A worker's role description names neither the guide
 nor the tools.
 
@@ -417,9 +417,9 @@ and `time_zone`, the IANA name of the zone schedules are read in (the daemon mac
 | Field | Contents |
 |---|---|
 | `id` | The task's id, which the other tools take as `task`. |
-| `console` | Its console. |
-| `project` | Its project, or `null` for a console task. |
-| `launch` | Its launch settings as stored, `{title?, agent?, account?, model?, effort?, compatibility, bound_to?}`: `title` is the task's name, `account` an account's id, and `compatibility` the switches it holds, by setting id. A setting left out follows the project's, else the console's, at each run; with neither `agent` nor `account` the agent is on Automatic, with an `agent` alone its account is, and with an `account` alone the task runs that account's agent (see "The agent and account of a run" above); `null` for `account`, `model` or `effort` is the agent's default account, its default model and its own reasoning effort. |
+| `workspace` | Its workspace. |
+| `project` | Its project, or `null` for a workspace task. |
+| `launch` | Its launch settings as stored, `{title?, agent?, account?, model?, effort?, compatibility, bound_to?}`: `title` is the task's name, `account` an account's id, and `compatibility` the switches it holds, by setting id. A setting left out follows the project's, else the workspace's, at each run; with neither `agent` nor `account` the agent is on Automatic, with an `agent` alone its account is, and with an `account` alone the task runs that account's agent (see "The agent and account of a run" above); `null` for `account`, `model` or `effort` is the agent's default account, its default model and its own reasoning effort. |
 | `prompt` | The prompt each session it starts is handed; blank only for a task whose script step has the condition `never`. |
 | `schedule` | Its schedule, in the shape `create_scheduled_task` takes (below). |
 | `enabled` | Whether it is on. |
@@ -458,23 +458,23 @@ Neither read asks the user.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `create_scheduled_task` | `schedule`, `prompt?`, `launch?`, `script?`, `enabled?`, `auto_archive?`, `catch_up_hours?`, `project?` | Creates a task. `prompt` is not blank, except for a task whose `script` has the condition `never`, where it may be left out; `script` left out or `null` gives the task no script step; `enabled` is true when left out, and a task created off has no next run until it is turned on; `auto_archive` is false when left out; `catch_up_hours` is 0 (Off) when left out. For a console session, `project` names one of its console's projects for a project task; left out or `null`, the task is a console task. A coordinator's tool has no `project`: the task is always of its own project, and a `project` naming another, or `null`, is refused. |
-| `update_scheduled_task` | `task`, `project?`, `launch?`, `prompt?`, `schedule?`, `script?`, `auto_archive?`, `catch_up_hours?` | Changes a task. At least one of the seven is required, and one left out leaves that part as it is; a call naming only `auto_archive` or only `catch_up_hours` is a valid change. `launch` replaces the task's launch settings whole, so a setting it leaves out goes back to following the project or console; `script` replaces the task's script step whole, and `null` removes it; `prompt`, `schedule`, `auto_archive` and `catch_up_hours` replace theirs. `project`, for a console session only: left out, the task stays where it is; `null` makes it a console task; a project moves it to that project of the console. A coordinator's tool has no `project`: its task stays of its own project, and a `project` naming another, or `null`, is refused. The task as changed is checked whole, not only its changed parts. It never turns the task on or off. |
+| `create_scheduled_task` | `schedule`, `prompt?`, `launch?`, `script?`, `enabled?`, `auto_archive?`, `catch_up_hours?`, `project?` | Creates a task. `prompt` is not blank, except for a task whose `script` has the condition `never`, where it may be left out; `script` left out or `null` gives the task no script step; `enabled` is true when left out, and a task created off has no next run until it is turned on; `auto_archive` is false when left out; `catch_up_hours` is 0 (Off) when left out. For a hub session, `project` names one of its workspace's projects for a project task; left out or `null`, the task is a workspace task. A coordinator's tool has no `project`: the task is always of its own project, and a `project` naming another, or `null`, is refused. |
+| `update_scheduled_task` | `task`, `project?`, `launch?`, `prompt?`, `schedule?`, `script?`, `auto_archive?`, `catch_up_hours?` | Changes a task. At least one of the seven is required, and one left out leaves that part as it is; a call naming only `auto_archive` or only `catch_up_hours` is a valid change. `launch` replaces the task's launch settings whole, so a setting it leaves out goes back to following the project or workspace; `script` replaces the task's script step whole, and `null` removes it; `prompt`, `schedule`, `auto_archive` and `catch_up_hours` replace theirs. `project`, for a hub session only: left out, the task stays where it is; `null` makes it a workspace task; a project moves it to that project of the workspace. A coordinator's tool has no `project`: its task stays of its own project, and a `project` naming another, or `null`, is refused. The task as changed is checked whole, not only its changed parts. It never turns the task on or off. |
 | `set_scheduled_task_enabled` | `task`, `enabled` | Turns a task on or off (see "Running a task" above). Turning on a task that is already on leaves its next run as it is. |
 | `delete_scheduled_task` | `task` | Deletes a task and its runs; the sessions it already started stay as they are. |
 | `run_scheduled_task` | `task` | Runs a task once now, as Run now does, whatever its schedule and whether it is on, leaving its schedule as it is. The call returns once the run has been started; what came of it is the run's record, in `list_scheduled_task_runs`, once the launch has settled. |
 
-`launch` takes the launch settings of the sessions the task starts, as `open_session` takes them (see "The console
+`launch` takes the launch settings of the sessions the task starts, as `open_session` takes them (see "The hub
 session's tools" in `docs/product/hub-orchestration.md`), each checked as saving a task checks it:
 
 | Field | Contents |
 |---|---|
 | `title` | The task's name, which is also the name of each session it starts (see "What a task holds" above). Left out or blank, the task has none. The description tells the agent to write it in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
-| `agent` | The agent of the sessions it starts, which every run keeps to. Left out or `null` with no `account` either, the agent is on Automatic: each run starts from the project's default agent, else the console's, and goes on to another added agent when none of its accounts can be used. Left out beside an `account`, it is that account's agent (see "The agent and account of a run" above). |
-| `account` | An account's id or name among the accounts of `agent`; with no `agent`, among every account, where a name that fits accounts of several agents is refused. `default` or `null` is the agent's default account. Named, the default account included, every run keeps to it and fails when it cannot be used. Left out beside an `agent`, the account is on Automatic: each run starts from the project's account for the agent, else the console's, or with **Automatically select an account** on from the one whose weekly quota resets soonest, and takes another account of the same agent when that one cannot be used. |
-| `model`, `effort` | A model or reasoning effort the agent offers (`list_agent_models` lists them); blank or `null` is the default model, or the agent's own effort. Left out, the project's, else the console's, at each run. |
-| `compatibility` | The compatibility switches the task holds, by setting id, each `true` or `false`; a switch left out follows the project, else the console, else the application-wide value. |
-| `bound_to` | For a project task, the id of a console session of the task's console, its Report to; left out, the sessions report to the user. Not kept for a console task. |
+| `agent` | The agent of the sessions it starts, which every run keeps to. Left out or `null` with no `account` either, the agent is on Automatic: each run starts from the project's default agent, else the workspace's, and goes on to another added agent when none of its accounts can be used. Left out beside an `account`, it is that account's agent (see "The agent and account of a run" above). |
+| `account` | An account's id or name among the accounts of `agent`; with no `agent`, among every account, where a name that fits accounts of several agents is refused. `default` or `null` is the agent's default account. Named, the default account included, every run keeps to it and fails when it cannot be used. Left out beside an `agent`, the account is on Automatic: each run starts from the project's account for the agent, else the workspace's, or with **Automatically select an account** on from the one whose weekly quota resets soonest, and takes another account of the same agent when that one cannot be used. |
+| `model`, `effort` | A model or reasoning effort the agent offers (`list_agent_models` lists them); blank or `null` is the default model, or the agent's own effort. Left out, the project's, else the workspace's, at each run. |
+| `compatibility` | The compatibility switches the task holds, by setting id, each `true` or `false`; a switch left out follows the project, else the workspace, else the application-wide value. |
+| `bound_to` | For a project task, the id of a hub session of the task's workspace, its Report to; left out, the sessions report to the user. Not kept for a workspace task. |
 
 `schedule` is an object whose `kind` says which schedule it is (see "Schedules" above), with the fields that kind
 needs: `once` with `run_at`, an instant in epoch milliseconds; `hourly` with `minute`, 0 to 59; `daily` and `weekdays`
@@ -539,7 +539,7 @@ a task or project that is unknown or outside the caller's reach, a blank prompt 
 have the condition `never`), a script step that is not one or whose text or path is blank or timeout out of range, a
 schedule that is not one or is out of range, a one-off time that is not in the future, a catch-up window that is not
 one of those allowed, launch settings that saving the
-task would refuse, a Report to that is not a console session of the task's console, an update that names nothing to
+task would refuse, a Report to that is not a hub session of the task's workspace, an update that names nothing to
 change, and a run asked for while the daemon is stopping.
 
 **The change is checked again when the approval is carried out**, the caller's reach included, as the task, its target
@@ -577,10 +577,10 @@ A plain confirmation, with **Refuse** and a confirm button for what an approval 
 
 - **One sentence says who asks and for what.** It names the requesting session as a request for a session names it
   (see "The confirmation dialog" in `docs/product/session-requests.md`), what it asks to do, the task, and where the
-  task starts sessions — a session in a project of a console, or a console session in a console — after the change. The
+  task starts sessions — a session in a project of a workspace, or a hub session in a workspace — after the change. The
   task is named as a task is called (see "What a task holds" above): a task to create by what it would be saved with,
   any other by the window's list of tasks, and by its id, as code, where the window does not hold that task. A project
-  or console the window does not know is named by its id.
+  or workspace the window does not know is named by its id.
 - **A delete** adds that the task will not run again and that the sessions it already started stay as they are.
 - **An update** adds which parts of the task it changes: the prompt (clearing it included), the schedule, the launch
   settings, the automatic archiving, the catch-up of missed runs, the script, and where it starts sessions — the last

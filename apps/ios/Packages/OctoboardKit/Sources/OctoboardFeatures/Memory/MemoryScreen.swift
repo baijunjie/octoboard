@@ -2,12 +2,12 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// Users can read, edit, delete and add entries shared by console or project sessions (see `docs/product/memory.md`).
+/// Users can read, edit, delete and add entries shared by hub or project sessions (see `docs/product/memory.md`).
 /// Like the desktop window's `dialogs/memory/`, the list follows changes while it is open.
 public enum MemoryDialogs {
   @MainActor
-  public static func console(client: DeviceClient, console: ControlOutput.Console) -> SheetRoute {
-    SheetRoute(id: "memory") { MemoryScreen(client: client, target: .console(console.id), owner: console.id) }
+  public static func workspace(client: DeviceClient, workspace: ControlOutput.Workspace) -> SheetRoute {
+    SheetRoute(id: "memory") { MemoryScreen(client: client, target: .workspace(workspace.id), owner: workspace.id) }
   }
 
   @MainActor
@@ -25,7 +25,7 @@ private enum MemoryRoute: Hashable {
 
 struct MemoryScreen: View {
   let client: DeviceClient
-  /// The console or project whose name the screen shows, as it is now.
+  /// The workspace or project whose name the screen shows, as it is now.
   let owner: String
   @State private var model: MemoryModel
 
@@ -44,20 +44,20 @@ struct MemoryScreen: View {
     _model = State(initialValue: MemoryModel(target: target))
   }
 
-  private var isConsole: Bool { model.target.flagsLocal }
+  private var isWorkspace: Bool { model.target.flagsLocal }
   private var full: Bool { model.memory.index.count >= MemoryRules.maxEntries }
   private var canAdd: Bool { model.status == .ready && !full }
   private var fullReason: String { l.shared("memory.fullReason", String(MemoryRules.maxEntries)) }
 
   private var name: String {
-    (isConsole ? client.store.consoles[owner]?.name : client.store.projects[owner]?.name) ?? ""
+    (isWorkspace ? client.store.workspaces[owner]?.name : client.store.projects[owner]?.name) ?? ""
   }
 
   var body: some View {
     NavigationStack(path: $path) {
       content
         .groupedPageBackground()
-        .navigationTitle(Text(verbatim: l.shared(isConsole ? "memory.title" : "memory.project.title")))
+        .navigationTitle(Text(verbatim: l.shared(isWorkspace ? "memory.title" : "memory.project.title")))
         .navigationBarTitleDisplayModeInline()
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
@@ -100,8 +100,8 @@ struct MemoryScreen: View {
     .typeToConfirmDeletion(
       isPresented: $deletingAll, title: l.shared("memory.deleteAll.title"), confirmLabel: l.shared("memory.deleteAll"),
       message: l.shared(
-        isConsole ? "memory.deleteAll.subject" : "memory.project.deleteAll.subject", l.isolated(name)) + "\n"
-        + l.shared(isConsole ? "memory.deleteAll.message" : "memory.project.deleteAll.message")
+        isWorkspace ? "memory.deleteAll.subject" : "memory.project.deleteAll.subject", l.isolated(name)) + "\n"
+        + l.shared(isWorkspace ? "memory.deleteAll.message" : "memory.project.deleteAll.message")
     ) {
       send(.deleteAllMemories(model.target), model.target.deleteAll, title: l.shared("memory.deleteAll.failedTitle"))
     }
@@ -127,7 +127,7 @@ struct MemoryScreen: View {
           lucide: .brain, title: Text(verbatim: l.shared("memory.empty.title")),
           message: Text(
             verbatim: l.shared(
-              isConsole ? "memory.empty.description" : "memory.project.empty.description", l.isolated(name)))
+              isWorkspace ? "memory.empty.description" : "memory.project.empty.description", l.isolated(name)))
         ) {
           EmptyStateActionButton(action: addEntry) {
             Label(l.shared("memory.add"), lucide: .plus)
@@ -148,7 +148,7 @@ struct MemoryScreen: View {
             open(line.id, .entry(line.id))
           } label: {
             HStack {
-              MemoryRow(client: client, line: line, flagged: isConsole)
+              MemoryRow(client: client, line: line, flagged: isWorkspace)
               if opening == line.id {
                 Spacer(minLength: 8)
                 LoadingIndicator.inline()
@@ -193,7 +193,7 @@ struct MemoryScreen: View {
           } message: { line in
             Text(
               verbatim: l.shared("memory.delete.subject", l.isolated(line.summary)) + "\n"
-                + l.shared(isConsole ? "memory.delete.message" : "memory.project.delete.message"))
+                + l.shared(isWorkspace ? "memory.delete.message" : "memory.project.delete.message"))
           }
         }
       } header: {
@@ -216,7 +216,7 @@ struct MemoryScreen: View {
   }
 
   private var intro: SectionHint {
-    SectionHint(l.shared(isConsole ? "memory.intro" : "memory.project.intro", l.isolated(name)))
+    SectionHint(l.shared(isWorkspace ? "memory.intro" : "memory.project.intro", l.isolated(name)))
   }
 
   /// Reads the entry before its screen opens, so it has its content from the start; the row shows it is opening, and

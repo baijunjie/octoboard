@@ -69,7 +69,7 @@ struct ArchiveView: View {
   private var scopeName: String {
     switch target {
     case .project(let id): client.store.projects[id]?.name ?? ""
-    case .console(let id): client.store.consoles[id]?.name ?? ""
+    case .workspace(let id): client.store.workspaces[id]?.name ?? ""
     }
   }
 }

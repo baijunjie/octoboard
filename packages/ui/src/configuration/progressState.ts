@@ -15,10 +15,10 @@ export const NO_PROGRESS: ImportProgress = new Map();
 /** The key an item goes by: its place in the document, as the daemon names it. */
 export function itemKey(item: ImportItem): string {
   switch (item.kind) {
-    case "console":
-      return `console:${item.console}`;
+    case "workspace":
+      return `workspace:${item.workspace}`;
     case "project":
-      return `project:${item.console}:${item.project}`;
+      return `project:${item.workspace}:${item.project}`;
     case "account":
       return `account:${item.agent}:${item.account}`;
     case "clone_dir":
@@ -32,7 +32,7 @@ export function itemKey(item: ImportItem): string {
   }
 }
 
-const isItemKind = knownValues<ImportItem["kind"]>({ console: true, project: true, account: true, clone_dir: true, agent_settings: true, connector: true, settings: true });
+const isItemKind = knownValues<ImportItem["kind"]>({ workspace: true, project: true, account: true, clone_dir: true, agent_settings: true, connector: true, settings: true });
 
 /** `progress` with `event` applied; an event of an item of a kind this build does not know (a newer daemon's) is not
  * listed or counted, as nothing here could say which item it is. */

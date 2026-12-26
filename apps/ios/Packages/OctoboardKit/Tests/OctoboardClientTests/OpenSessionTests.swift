@@ -20,7 +20,7 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
   -> LaunchChoiceInput
 {
   LaunchChoiceInput(
-    console: try console(), project: withProject ? try project() : nil, exclude: exclude, context: context,
+    workspace: try workspace(), project: withProject ? try project() : nil, exclude: exclude, context: context,
     defaultName: "Default")
 }
 
@@ -31,12 +31,12 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
     #expect(ordered.map { $0?.id } == ["b", nil, "a"])
   }
 
-  @Test func theSessionOpensOnTheAccountTheConsoleNames() throws {
+  @Test func theSessionOpensOnTheAccountTheWorkspaceNames() throws {
     let accounts = [try account("a")]
-    let console = try console(["accounts": ["claude": "a"] as Fields])
-    #expect(AccountRules.inherited(console: console, project: nil, agent: "claude", accounts: accounts) == "a")
+    let workspace = try workspace(["accounts": ["claude": "a"] as Fields])
+    #expect(AccountRules.inherited(workspace: workspace, project: nil, agent: "claude", accounts: accounts) == "a")
     let pinned = try project(["accounts": ["claude": ["kind": "default"] as Fields] as Fields])
-    #expect(AccountRules.inherited(console: console, project: pinned, agent: "claude", accounts: accounts) == nil)
+    #expect(AccountRules.inherited(workspace: workspace, project: pinned, agent: "claude", accounts: accounts) == nil)
   }
 
   @Test func anAccountNotLoggedInIsPassedOverForTheNextUsableOne() throws {
@@ -44,10 +44,10 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
     let readings = [try quota(account: "a", unavailableCode: "quota_not_signed_in")]
     let ctx = try context(accounts: accounts, quotas: readings)
     let groups = ctx.groups(defaultName: "Default")
-    // The saved order is the default account first, then the stored ones; the console names "a".
-    let console = try console(["accounts": ["claude": "a"] as Fields])
+    // The saved order is the default account first, then the stored ones; the workspace names "a".
+    let workspace = try workspace(["accounts": ["claude": "a"] as Fields])
     let choice = AccountRules.agentOpening(
-      console: console, project: nil, agent: "claude", context: ctx, groups: groups)
+      workspace: workspace, project: nil, agent: "claude", context: ctx, groups: groups)
     #expect(choice == AccountChoice(agent: "claude", account: nil))
   }
 
@@ -59,7 +59,8 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
     ]
     let ctx = try context(accounts: accounts, quotas: readings, auto: true)
     let choice = AccountRules.agentOpening(
-      console: try console(), project: nil, agent: "claude", context: ctx, groups: ctx.groups(defaultName: "Default"))
+      workspace: try workspace(), project: nil, agent: "claude", context: ctx,
+      groups: ctx.groups(defaultName: "Default"))
     #expect(choice.account == "b")
   }
 
@@ -75,7 +76,8 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
     ]
     let ctx = try context(accounts: accounts, quotas: readings, auto: true)
     let choice = AccountRules.agentOpening(
-      console: try console(), project: nil, agent: "claude", context: ctx, groups: ctx.groups(defaultName: "Default"))
+      workspace: try workspace(), project: nil, agent: "claude", context: ctx,
+      groups: ctx.groups(defaultName: "Default"))
     #expect(choice.account == "b")
   }
 
@@ -87,7 +89,8 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
     ]
     let ctx = try context(accounts: accounts, quotas: readings, auto: true)
     let choice = AccountRules.agentOpening(
-      console: try console(), project: nil, agent: "claude", context: ctx, groups: ctx.groups(defaultName: "Default"))
+      workspace: try workspace(), project: nil, agent: "claude", context: ctx,
+      groups: ctx.groups(defaultName: "Default"))
     #expect(choice.account == "a")
   }
 
@@ -114,7 +117,7 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
 }
 
 @Suite struct OpenLaunchChoiceTests {
-  @Test func theDialogOpensOnTheConsolesDefaultAgentAndItsDefaultAccount() throws {
+  @Test func theDialogOpensOnTheWorkspacesDefaultAgentAndItsDefaultAccount() throws {
     let result = LaunchChoices.resolve(LaunchPicks(), try input(try context()))
     #expect(result.choice == AccountChoice(agent: "claude", account: nil))
     #expect(!result.blocked)
@@ -186,13 +189,13 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
         "claude": ["model": "sonnet", "effort": NSNull(), "compatibility": ["x": true] as Fields] as Fields
       ] as Fields
     ])
-    let parent = try console([
+    let parent = try workspace([
       "project_session_launch": [
         "claude": ["model": "haiku", "effort": "low", "compatibility": Fields()] as Fields
       ] as Fields
     ])
     let inherited = LaunchRules.inherited(
-      console: parent, project: own, agent: "claude", display: nil, projectSession: true)
+      workspace: parent, project: own, agent: "claude", display: nil, projectSession: true)
     #expect(inherited.model == "sonnet")
     #expect(inherited.effort == "low")
     #expect(inherited.compatibility == ["x": true])
@@ -226,7 +229,7 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
 
   @Test func theDefaultAccountIsSentAsAnExplicitNull() throws {
     let body = SessionRequests.openSession(
-      console: "c1", project: "p1", owner: "s9", resumeAgentSessionID: nil,
+      workspace: "c1", project: "p1", owner: "s9", resumeAgentSessionID: nil,
       choice: AccountChoice(agent: "claude", account: nil), title: "  ", defaultTitle: "api session",
       overrides: LaunchRules.Overrides(), appearance: .dark)
     let sent = try json(body)
@@ -238,13 +241,13 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
     #expect(sent["terminal_appearance"] as? String == "dark")
   }
 
-  @Test func aConsoleSessionIsNeverBoundAndATypedNameIsTrimmed() throws {
+  @Test func aHubSessionIsNeverBoundAndATypedNameIsTrimmed() throws {
     var overrides = LaunchRules.Overrides()
     overrides.model = .value("opus")
     overrides.effort = .null
     let sent = try json(
       SessionRequests.openSession(
-        console: "c1", project: nil, owner: "s9", resumeAgentSessionID: nil,
+        workspace: "c1", project: nil, owner: "s9", resumeAgentSessionID: nil,
         choice: AccountChoice(agent: "codex", account: "a"), title: " Plan ", defaultTitle: "Work session",
         overrides: overrides, appearance: .light))
     #expect(sent["bound_to"] == nil && sent["project_id"] == nil)
@@ -257,7 +260,7 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
   @Test func aResumedConversationCarriesItsAgentSessionID() throws {
     let sent = try json(
       SessionRequests.openSession(
-        console: "c1", project: "p1", owner: nil, resumeAgentSessionID: ResumeConversation.exampleID,
+        workspace: "c1", project: "p1", owner: nil, resumeAgentSessionID: ResumeConversation.exampleID,
         choice: AccountChoice(agent: "claude", account: nil), title: "", defaultTitle: "t",
         overrides: LaunchRules.Overrides(), appearance: .light))
     #expect(sent["resume_agent_session_id"] as? String == ResumeConversation.exampleID)
@@ -276,8 +279,8 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
   private func store(sessions: [ProtocolFixtures.Fields]) throws -> DeviceStore {
     let store = DeviceStore()
     let frame = ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "c1", name: "Work")],
-      projects: [ProtocolFixtures.project(id: "p1", console: "c1", name: "api")], sessions: sessions,
+      workspaces: [ProtocolFixtures.workspace(id: "c1", name: "Work")],
+      projects: [ProtocolFixtures.project(id: "p1", workspace: "c1", name: "api")], sessions: sessions,
       providers: [ProtocolFixtures.provider(id: "claude", label: "Claude")])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(frame.utf8)))
     return store
@@ -285,9 +288,9 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
 
   @Test func aHolderIsClassifiedByItsStateNow() throws {
     let store = try store(sessions: [
-      ProtocolFixtures.session(id: "s1", console: "c1", project: "p1", title: "A", status: "archived"),
-      ProtocolFixtures.session(id: "s2", console: "c1", project: "p1", title: "B", status: "interrupted"),
-      ProtocolFixtures.session(id: "s3", console: "c1", project: "p1", title: "C", status: "working"),
+      ProtocolFixtures.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "archived"),
+      ProtocolFixtures.session(id: "s2", workspace: "c1", project: "p1", title: "B", status: "interrupted"),
+      ProtocolFixtures.session(id: "s3", workspace: "c1", project: "p1", title: "C", status: "working"),
     ])
     func target(_ id: String) -> ResumeConversation.Target? {
       ResumeConversation.resolve(.liveSession(.init(session: id)), store: store, groups: []).target
@@ -315,10 +318,10 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
 
   @Test func aConversationHeldOutsideTheProjectNamesItsHolder() throws {
     let store = try store(sessions: [
-      ProtocolFixtures.session(id: "s9", console: "c1", title: "Plan", status: "working")
+      ProtocolFixtures.session(id: "s9", workspace: "c1", title: "Plan", status: "working")
     ])
     let found = ResumeConversation.resolve(.outsideProject(.init(session: "s9")), store: store, groups: [])
-    #expect(found.problem == .heldInConsole(session: "Plan", console: "Work"))
+    #expect(found.problem == .heldInWorkspace(session: "Plan", workspace: "Work"))
   }
 }
 
@@ -327,27 +330,27 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
   private func sessions(_ rows: [ProtocolFixtures.Fields]) throws -> [String: ControlOutput.Session] {
     let store = DeviceStore()
     let frame = ProtocolFixtures.snapshot(
-      consoles: [
-        ProtocolFixtures.console(id: "c1", name: "Work"), ProtocolFixtures.console(id: "c2", name: "Other"),
-      ], projects: [ProtocolFixtures.project(id: "p1", console: "c1", name: "api")], sessions: rows)
+      workspaces: [
+        ProtocolFixtures.workspace(id: "c1", name: "Work"), ProtocolFixtures.workspace(id: "c2", name: "Other"),
+      ], projects: [ProtocolFixtures.project(id: "p1", workspace: "c1", name: "api")], sessions: rows)
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(frame.utf8)))
     return store.sessions
   }
 
-  @Test func aProjectSessionMayReportToTheConsolesLiveConsoleSessionsMostRecentFirst() throws {
+  @Test func aProjectSessionMayReportToTheWorkspacesLiveHubSessionsMostRecentFirst() throws {
     let all = try sessions([
-      ProtocolFixtures.session(id: "old", console: "c1", title: "Old", startedAt: 10),
-      ProtocolFixtures.session(id: "new", console: "c1", title: "New", status: "working", startedAt: 30),
-      ProtocolFixtures.session(id: "mid", console: "c1", title: "Mid", status: "waiting_user", startedAt: 20),
-      // Not offered: archived, still starting, of another console, or a project's session.
-      ProtocolFixtures.session(id: "gone", console: "c1", title: "Gone", status: "archived", startedAt: 40),
-      ProtocolFixtures.session(id: "booting", console: "c1", title: "Booting", status: "starting", startedAt: 50),
-      ProtocolFixtures.session(id: "elsewhere", console: "c2", title: "Elsewhere", startedAt: 60),
-      ProtocolFixtures.session(id: "project", console: "c1", project: "p1", title: "Project", startedAt: 70),
+      ProtocolFixtures.session(id: "old", workspace: "c1", title: "Old", startedAt: 10),
+      ProtocolFixtures.session(id: "new", workspace: "c1", title: "New", status: "working", startedAt: 30),
+      ProtocolFixtures.session(id: "mid", workspace: "c1", title: "Mid", status: "waiting_user", startedAt: 20),
+      // Not offered: archived, still starting, of another workspace, or a project's session.
+      ProtocolFixtures.session(id: "gone", workspace: "c1", title: "Gone", status: "archived", startedAt: 40),
+      ProtocolFixtures.session(id: "booting", workspace: "c1", title: "Booting", status: "starting", startedAt: 50),
+      ProtocolFixtures.session(id: "elsewhere", workspace: "c2", title: "Elsewhere", startedAt: 60),
+      ProtocolFixtures.session(id: "project", workspace: "c1", project: "p1", title: "Project", startedAt: 70),
     ])
-    #expect(OwnerChoices.offered(all, console: "c1").map(\.id) == ["new", "mid", "old"])
-    #expect(OwnerChoices.offered(all, console: "c2").map(\.id) == ["elsewhere"])
-    #expect(OwnerChoices.offered(all, console: "none").isEmpty)
+    #expect(OwnerChoices.offered(all, workspace: "c1").map(\.id) == ["new", "mid", "old"])
+    #expect(OwnerChoices.offered(all, workspace: "c2").map(\.id) == ["elsewhere"])
+    #expect(OwnerChoices.offered(all, workspace: "none").isEmpty)
   }
 }
 
@@ -360,7 +363,7 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
         try quota(account: "a", unavailableCode: "quota_not_signed_in"),
       ], now: 1_000)
     return LaunchChoiceInput(
-      console: try console(["accounts": ["claude": "a"] as Fields]), project: nil, allowSignedOut: allowSignedOut,
+      workspace: try workspace(["accounts": ["claude": "a"] as Fields]), project: nil, allowSignedOut: allowSignedOut,
       context: ctx, defaultName: "Default")
   }
 
@@ -381,7 +384,7 @@ private func input(_ context: LaunchContext, withProject: Bool = true, exclude: 
       providers: [try provider("claude")], accounts: [try account("a", disabled: true)],
       quotas: [try quota(account: "a", unavailableCode: "quota_not_signed_in")], now: 1_000)
     let input = LaunchChoiceInput(
-      console: try console(), project: nil, forced: AccountChoice(agent: "claude", account: "a"),
+      workspace: try workspace(), project: nil, forced: AccountChoice(agent: "claude", account: "a"),
       allowSignedOut: true, context: ctx, defaultName: "Default")
     let resolved = LaunchChoices.resolve(LaunchPicks(), input)
     #expect(resolved.signInWarning == nil)

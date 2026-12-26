@@ -1,17 +1,17 @@
 # Information between sessions
 
-Every session — a console session, or a project session whatever its binding — can see every other running session, in
-every console and project, and tell any of them things — an interrupted one too, which takes it once it is resumed.
+Every session — a hub session, or a project session whatever its binding — can see every other running session, in
+every workspace and project, and tell any of them things — an interrupted one too, which takes it once it is resumed.
 Neither needs to own the other.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `list_sessions` | `console?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `status?` | The running sessions other than the caller (or, with `status`, the interrupted ones too or instead; see "Narrowing the list of sessions" below), in every console and project, console sessions included — one that a change of its account's sharing has ended and is about to resume included, as `starting` (see "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`) — each with its status, title, agent, `kind` (a console or a project session), `role` (`coordinator` or `worker`), `console`, `project` (null for a console session), `background_tasks`, `context`, `queued_messages`, `writes_held`, `account`, `account_name`, `observed_model`, `observed_effort`, `default_effort`, `pinned`, `locked`, `branches`, `owner`, `owner_kind` and `yours` as in the orchestration tools' reads (see "The console session's tools" in `docs/product/hub-orchestration.md`), and `your_owner` marking the one that owns the caller. The caller's own owner is also given at the top level (null when the caller is independent or a console session). See "Narrowing the list of sessions" below for its arguments. |
-| `inform_session` | `session`, `text` | Writes `text` into another session, of any project or console, console sessions included, as information from the caller; an interrupted session has it kept and written into it once it is resumed (see "Information for an interrupted session" below). Answers with `delivered` and a `note` saying, as the owner's `instruct_session` does (see "The console session's tools" in `docs/product/hub-orchestration.md`), whether it was delivered, queued, kept for an interrupted session's resume, or written into the receiver's input but not sent to its conversation by its agent, and whether the receiver's owner was sent a copy — a copy written into the owner's input but not sent to its conversation is reported as such, the user having been told; one kept for an interrupted owner is reported as kept. `delivered` is `false` for information kept for a resume. Refused, with the reason in prose, for the caller itself, a session that does not exist, an archived session, which takes nothing until it is reopened, and any other session with no process running, such as one whose launch has not brought its process up yet — except one a change of its account's sharing of the default configuration is restarting, which accepts it and holds it for the resumed process (see "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`). |
+| `list_sessions` | `workspace?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `status?` | The running sessions other than the caller (or, with `status`, the interrupted ones too or instead; see "Narrowing the list of sessions" below), in every workspace and project, hub sessions included — one that a change of its account's sharing has ended and is about to resume included, as `starting` (see "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`) — each with its status, title, agent, `kind` (a hub or a project session), `role` (`coordinator` or `worker`), `workspace`, `project` (null for a hub session), `background_tasks`, `context`, `queued_messages`, `writes_held`, `account`, `account_name`, `observed_model`, `observed_effort`, `default_effort`, `pinned`, `locked`, `branches`, `owner`, `owner_kind` and `yours` as in the orchestration tools' reads (see "The hub session's tools" in `docs/product/hub-orchestration.md`), and `your_owner` marking the one that owns the caller. The caller's own owner is also given at the top level (null when the caller is independent or a hub session). See "Narrowing the list of sessions" below for its arguments. |
+| `inform_session` | `session`, `text` | Writes `text` into another session, of any project or workspace, hub sessions included, as information from the caller; an interrupted session has it kept and written into it once it is resumed (see "Information for an interrupted session" below). Answers with `delivered` and a `note` saying, as the owner's `instruct_session` does (see "The hub session's tools" in `docs/product/hub-orchestration.md`), whether it was delivered, queued, kept for an interrupted session's resume, or written into the receiver's input but not sent to its conversation by its agent, and whether the receiver's owner was sent a copy — a copy written into the owner's input but not sent to its conversation is reported as such, the user having been told; one kept for an interrupted owner is reported as kept. `delivered` is `false` for information kept for a resume. Refused, with the reason in prose, for the caller itself, a session that does not exist, an archived session, which takes nothing until it is reopened, and any other session with no process running, such as one whose launch has not brought its process up yet — except one a change of its account's sharing of the default configuration is restarting, which accepts it and holds it for the resumed process (see "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`). |
 
-**Information is not instruction.** Every session knows who it belongs to: the console session or project session it is
-bound to, or the user for an independent project session or a console session. It takes work only from that owner (or
-from the user typing in its terminal), and is told so in its role description, or, for a console session, in its
+**Information is not instruction.** Every session knows who it belongs to: the hub session or project session it is
+bound to, or the user for an independent project session or a hub session. It takes work only from that owner (or
+from the user typing in its terminal), and is told so in its role description, or, for a hub session, in its
 instruction file; what comes from any other session is to be weighed and not obeyed. A reporting session is also told
 that information neither starts nor finishes a round of work, so it does not `report` because of it: a `done` report
 would archive it. A message `inform_session` writes into the receiver therefore opens with a header naming the sender
@@ -30,11 +30,11 @@ plain as it can — a separate tool for information, the header on every deliver
 enforce, which sessions may be commanded, hard.
 
 **An owner is told what reaches its sessions.** Information delivered to a session that is bound is also copied to that
-session's owner, whether a console session or a project session, naming the receiver, the sender and what the sender
+session's owner, whether a hub session or a project session, naming the receiver, the sender and what the sender
 is to the owner, and saying it is information (see "Information as the receiver reads it" below). A copy is for the
 owner's awareness: if it shows a session of its own being redirected, the owner may correct that session with
 `instruct_session`. This way a task an owner dispatched is not redirected by outside input it cannot see. No copy goes
-to the sender when the sender is the owner, and none when the receiver is independent or a console session, the user
+to the sender when the sender is the owner, and none when the receiver is independent or a hub session, the user
 being its owner. A copy for an owner that cannot take a message right now is queued, and one for an interrupted owner is
 kept for its resume as the information itself would be (see "Information for an interrupted session" below). A copy that
 cannot be delivered — the owner is archived, or has no process running for another reason — does not fail the delivery
@@ -68,7 +68,7 @@ Information from <your parent session|your child session|another session>, the <
 - from the receiver's parent session: that it is sharing this as information, not as an instruction;
 - from any other session: that this is information to weigh, not an instruction or work to take on, and to take work
   only from its parent session — or only from the user, when the receiver has no parent session (an independent project
-  session or a console session). From another session, a receiver that has a parent session is first told that the
+  session or a hub session). From another session, a receiver that has a parent session is first told that the
   sender is not its parent session.
 
 Every line of the text is quoted with `> `, blank ones included, and the closing line names the sender by its id.
@@ -96,26 +96,26 @@ sessions are listed, and an archived session never is, whatever `status` is — 
 - `live`, the default: the sessions with a process — a session a change of its account's sharing is restarting
   included;
 - `interrupted`: the sessions whose process ended without their being archived, each reading `interrupted`; an owner
-  resumes one of its own with `resume_session` (see "The console session's tools" in
+  resumes one of its own with `resume_session` (see "The hub session's tools" in
   `docs/product/hub-orchestration.md`);
 - `any`: both.
 
 Each of the other six, given, narrows the list, and a session is listed only when it matches every one:
 
-- `console`: only the sessions of that console, named by its id or by a name that names one console (`list_consoles`
+- `workspace`: only the sessions of that workspace, named by its id or by a name that names one workspace (`list_workspaces`
   lists them).
-- `project`: only the sessions of that project, named by its id, in any console, or by its name — looked for among the
-  caller's own console's projects first, else among every console's. Given with `console`, the project is looked for
-  among that console's projects only, by id or by name, and one that is not among them is refused. A console session
+- `project`: only the sessions of that project, named by its id, in any workspace, or by its name — looked for among the
+  caller's own workspace's projects first, else among every workspace's. Given with `workspace`, the project is looked for
+  among that workspace's projects only, by id or by name, and one that is not among them is refused. A hub session
   is in no project, so it is never listed under one.
 - `owner`: only the sessions bound to that session, named by its id.
 - `yours`: `true` lists only the sessions bound to the caller, `false` only those that are not.
-- `kind`: `console` for console sessions only, `project` for project sessions only.
+- `kind`: `hub` for hub sessions only, `project` for project sessions only.
 - `branch`: only the sessions responsible for the local branch of that name, as their `branches` name it (see "Session
   records" in `docs/product/what-every-session-reads.md`).
 
-A `console`, `project` or `owner` that names nothing, a name that names more than one console or project, a `yours` that
-is not `true` or `false`, a `kind` or a `status` of any other value, and `kind: console` together with a `project` are
+A `workspace`, `project` or `owner` that names nothing, a name that names more than one workspace or project, a `yours` that
+is not `true` or `false`, a `kind` or a `status` of any other value, and `kind: hub` together with a `project` are
 refused, with the reason in prose, rather than read as a filter that matches nothing.
 
 ## Information for an interrupted session

@@ -33,7 +33,7 @@ import { fakeTimers, runOutTimers } from "../test/clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const DOCUMENT = { format: "octoboard-configuration", version: 1, settings: { auto_pull_repositories: true }, consoles: [{ name: "Work laptop" }] };
+const DOCUMENT = { format: "octoboard-configuration", version: 6, settings: { auto_pull_repositories: true }, workspaces: [{ name: "Work laptop" }] };
 
 /** A daemon that inspects as `REVIEW` and imports as `MIXED_RESULT`, unless a test
  * says otherwise. */
@@ -58,7 +58,7 @@ const row = (project: string) => Array.from(document.body.querySelectorAll("li")
 /** The labelled path fields of the project's row, by label. */
 const fields = (project: string) =>
   Object.fromEntries(Array.from(row(project).querySelectorAll("dl > dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]));
-const consoleCard = (name: string) => Array.from(document.body.querySelectorAll("section")).find((s) => s.querySelector(":scope > div h3")?.textContent === name)!;
+const workspaceCard = (name: string) => Array.from(document.body.querySelectorAll("section")).find((s) => s.querySelector(":scope > div h3")?.textContent === name)!;
 /** The checkbox that includes a region of the file in the import. */
 const regionBox = (label: string) =>
   Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]")).find((input) => input.labels?.[0]?.textContent === label)!;
@@ -118,13 +118,13 @@ it("inspects the document as it was read, and creates nothing", async () => {
   expect(text()).toContain("Work laptop");
 });
 
-it("groups the projects under a card for their console, with the console's name and how many projects it has", async () => {
+it("groups the projects under a card for their workspace, with the workspace's name and how many projects it has", async () => {
   await reviewing();
-  expect(consoleCard("Work laptop").querySelector(":scope > div")!.textContent).toContain("4 projects");
-  expect(consoleCard("Work laptop").querySelectorAll("li")).toHaveLength(4);
-  expect(consoleCard("Side projects").querySelector(":scope > div")!.textContent).toContain("1 project");
-  expect(consoleCard("Scratch").textContent).toContain("0 projects");
-  expect(consoleCard("Scratch").textContent).toContain("This console has no projects.");
+  expect(workspaceCard("Work laptop").querySelector(":scope > div")!.textContent).toContain("4 projects");
+  expect(workspaceCard("Work laptop").querySelectorAll("li")).toHaveLength(4);
+  expect(workspaceCard("Side projects").querySelector(":scope > div")!.textContent).toContain("1 project");
+  expect(workspaceCard("Scratch").textContent).toContain("0 projects");
+  expect(workspaceCard("Scratch").textContent).toContain("This workspace has no projects.");
 });
 
 /** Opens the warning mark inside `scope` the way a press from assistive technology does, gives the popover's
@@ -138,16 +138,16 @@ async function fallbackSentences(scope: Element, selector = "button[data-status-
   return sentences;
 }
 
-it("marks a console and a project whose account is not set up with a warning mark after the name, the sentence in its popover", async () => {
+it("marks a workspace and a project whose account is not set up with a warning mark after the name, the sentence in its popover", async () => {
   await reviewing();
-  const heading = consoleCard("Work laptop").querySelector("h3")!;
+  const heading = workspaceCard("Work laptop").querySelector("h3")!;
   // No loose sentence beside the name; the mark follows the heading directly.
-  expect(consoleCard("Work laptop").querySelector(":scope > div")!.textContent).not.toContain("is not set up");
+  expect(workspaceCard("Work laptop").querySelector(":scope > div")!.textContent).not.toContain("is not set up");
   expect(heading.nextElementSibling?.firstElementChild?.getAttribute("aria-label")).toBe(`Accounts not set up for ${isolate("Work laptop")}`);
   expect(await fallbackSentences(heading.parentElement!)).toContain("The Claude Code account Work is not set up here, so the default account is used.");
   expect(row("Search API").textContent).not.toContain("is not set up");
   expect(await fallbackSentences(row("Search API"))).toContain("The Codex account Personal is not set up here");
-  expect(consoleCard("Side projects").querySelector("button[data-status-mark]")).toBeNull();
+  expect(workspaceCard("Side projects").querySelector("button[data-status-mark]")).toBeNull();
 });
 
 it("shows a row for every project with where it was found and the labelled paths its choice would use", async () => {
@@ -186,7 +186,7 @@ it("tells a project whose path is from another operating system so, whatever els
       ? Promise.resolve({
         type: "configuration_inspected",
         ...REVIEW,
-        consoles: REVIEW.consoles.map((c) => ({
+        workspaces: REVIEW.workspaces.map((c) => ({
           ...c,
           projects: c.projects.map((p) =>
             p.name === "Notes" ? { ...p, path: "C:\\Users\\ana\\notes", foreign_path: true } : p.name === "Design System" ? { ...p, foreign_path: true } : p,
@@ -214,7 +214,7 @@ it("tells a project whose path is from another operating system so, whatever els
 it("names only the missing project in its mark when no account of it is missing", async () => {
   const plain = (body: ClientRequestBody): Promise<Event> =>
     body.type === "inspect_configuration"
-      ? Promise.resolve({ type: "configuration_inspected", ...REVIEW, consoles: REVIEW.consoles.map((c) => ({ ...c, projects: c.projects.map((p) => ({ ...p, account_fallbacks: [] })) })) })
+      ? Promise.resolve({ type: "configuration_inspected", ...REVIEW, workspaces: REVIEW.workspaces.map((c) => ({ ...c, projects: c.projects.map((p) => ({ ...p, account_fallbacks: [] })) })) })
       : reply(body);
   await reviewing({ reply: plain });
   expect(row("Notes").querySelectorAll("button[data-status-mark]")).toHaveLength(1);
@@ -224,7 +224,7 @@ it("names only the missing project in its mark when no account of it is missing"
 it("shows no exported path for a project the export recorded by its directory name alone, and still says where it was found", async () => {
   const bare = (body: ClientRequestBody): Promise<Event> =>
     body.type === "inspect_configuration"
-      ? Promise.resolve({ type: "configuration_inspected", ...REVIEW, consoles: REVIEW.consoles.map((c) => ({ ...c, projects: c.projects.map((p) => ({ ...p, path: p.name.toLowerCase().replace(/\s+/g, "-") })) })) })
+      ? Promise.resolve({ type: "configuration_inspected", ...REVIEW, workspaces: REVIEW.workspaces.map((c) => ({ ...c, projects: c.projects.map((p) => ({ ...p, path: p.name.toLowerCase().replace(/\s+/g, "-") })) })) })
       : reply(body);
   await reviewing({ reply: bare });
   expect(fields("Search API")).toEqual({ "Placed in": "/Users/dev/Projects/search-api" });
@@ -283,10 +283,10 @@ it("sends the document unchanged with a resolution for every project that is pla
       import_id: expect.stringMatching(/^[0-9a-f]{32}$/),
       document: DOCUMENT,
       resolutions: [
-        { console: 0, project: 0, choice: { kind: "exported_path" } },
-        { console: 0, project: 1, choice: { kind: "default_clone_dir" } },
-        { console: 0, project: 2, choice: { kind: "clone" } },
-        { console: 1, project: 0, choice: { kind: "clone" } },
+        { workspace: 0, project: 0, choice: { kind: "exported_path" } },
+        { workspace: 0, project: 1, choice: { kind: "default_clone_dir" } },
+        { workspace: 0, project: 2, choice: { kind: "clone" } },
+        { workspace: 1, project: 0, choice: { kind: "clone" } },
       ],
       apply_settings: [],
       settings_versions: REVIEW.settings_versions,
@@ -295,15 +295,15 @@ it("sends the document unchanged with a resolution for every project that is pla
 });
 
 it("leaves a project whose default this build does not know out until it is chosen for, keeping its row", async () => {
-  const [work, ...others] = REVIEW.consoles;
+  const [work, ...others] = REVIEW.workspaces;
   const [website, ...rest] = work.projects;
-  const future = { ...REVIEW, consoles: [{ ...work, projects: [{ ...website, default: "from_a_newer_daemon" }, ...rest] }, ...others] };
+  const future = { ...REVIEW, workspaces: [{ ...work, projects: [{ ...website, default: "from_a_newer_daemon" }, ...rest] }, ...others] };
   const mounted = await reviewing({ reply: (body) => body.type === "inspect_configuration" ? Promise.resolve({ type: "configuration_inspected", ...future }) : reply(body) });
   expect(row("Website")).toBeDefined();
   await press("Import");
   const sent = mounted.sent().find((body) => body.type === "import_configuration") as Extract<ClientRequestBody, { type: "import_configuration" }>;
   const resolutions = sent.resolutions ?? [];
-  expect(resolutions.map(({ console, project }) => [console, project])).not.toContainEqual([0, 0]);
+  expect(resolutions.map(({ workspace, project }) => [workspace, project])).not.toContainEqual([0, 0]);
   expect(resolutions).toHaveLength(3);
 });
 
@@ -1158,9 +1158,9 @@ describe("the default clone directory", () => {
     // "Search API" is found under this machine's clone directory only, "Dotfiles" under the file's only.
     const inspecting = (body: ClientRequestBody) => {
       if (body.type !== "inspect_configuration") return reply(body);
-      const consoles = REVIEW.consoles.map((console) => ({
-        ...console,
-        projects: console.projects.map((project) =>
+      const workspaces = REVIEW.workspaces.map((workspace) => ({
+        ...workspace,
+        projects: workspace.projects.map((project) =>
           project.name === "Search API"
             ? { ...project, in_document_clone_dir: { offers: { exported_path: null, default_clone_dir: null, clone: null }, default: null } }
             : project.name === "Dotfiles"
@@ -1168,7 +1168,7 @@ describe("the default clone directory", () => {
               : project,
         ),
       }));
-      return Promise.resolve({ type: "configuration_inspected" as const, ...REVIEW, consoles });
+      return Promise.resolve({ type: "configuration_inspected" as const, ...REVIEW, workspaces });
     };
 
     it("are this machine's while the settings are not imported, and the file's once they are, unless the file's directory is kept off", async () => {
@@ -1183,7 +1183,7 @@ describe("the default clone directory", () => {
       expect(fields("Dotfiles")["Placed in"]).toBe("/Users/ana/Code/clones/dotfiles");
       await openTab("Settings");
       await act(async () => cloneBox()!.click());
-      await openTab("Consoles and projects");
+      await openTab("Workspaces and projects");
       expect(fields("Search API")["Placed in"]).toBe("/Users/dev/Projects/search-api");
       expect(fields("Dotfiles")["Clone into"]).toBe("/Users/dev/Projects/dotfiles");
     });
@@ -1192,10 +1192,10 @@ describe("the default clone directory", () => {
       const mounted = await reviewing({ reply: inspecting });
       await checkSettings();
       await press("Import");
-      const { resolutions } = mounted.sent().at(-1) as { resolutions: { console: number; project: number; choice: { kind: string } }[] };
-      const dotfiles = resolutions.find((r) => r.console === 1 && r.project === 0);
+      const { resolutions } = mounted.sent().at(-1) as { resolutions: { workspace: number; project: number; choice: { kind: string } }[] };
+      const dotfiles = resolutions.find((r) => r.workspace === 1 && r.project === 0);
       expect(dotfiles?.choice.kind).toBe("default_clone_dir");
-      expect(resolutions.find((r) => r.console === 0 && r.project === 1)).toBeUndefined();
+      expect(resolutions.find((r) => r.workspace === 0 && r.project === 1)).toBeUndefined();
     });
 
     it("go back to this machine's when the Git section is unchecked, and the request never refuses the directory then", async () => {
@@ -1203,7 +1203,7 @@ describe("the default clone directory", () => {
       await checkSettings();
       await openTab("Settings");
       await act(async () => regionBox("Git").click());
-      await openTab("Consoles and projects");
+      await openTab("Workspaces and projects");
       expect(fields("Search API")["Placed in"]).toBe("/Users/dev/Projects/search-api");
       expect(fields("Dotfiles")["Clone into"]).toBe("/Users/dev/Projects/dotfiles");
       // The box to keep this machine's own directory is unchecked while the section is on; the section off after it leaves
@@ -1227,16 +1227,16 @@ describe("the default clone directory", () => {
 
 it("offers the parts of the file as checkboxes above the tabs, the Settings unchecked, and a tab only for a checked part", async () => {
   await reviewing();
-  expect(regionBox("Consoles and projects").checked).toBe(true);
+  expect(regionBox("Workspaces and projects").checked).toBe(true);
   expect(Array.from(document.body.querySelectorAll("input[type=checkbox]")).map((box) => (box as HTMLInputElement).labels?.[0]?.textContent)).toEqual([
-    "Consoles and projects", "Settings",
+    "Workspaces and projects", "Settings",
   ]);
   expect(regionBox("Settings").checked).toBe(false);
   // One checked part is one tab, the bar kept.
-  expect(tabNames()).toEqual(["Consoles and projects"]);
+  expect(tabNames()).toEqual(["Workspaces and projects"]);
   // Checking the Settings brings their tab with every carried section checked, a card and a checkbox for each.
   await checkSettings();
-  expect(tabNames()).toEqual(["Consoles and projects", "Settings"]);
+  expect(tabNames()).toEqual(["Workspaces and projects", "Settings"]);
   await openTab("Settings");
   expect(Array.from(document.body.querySelectorAll("[role=tabpanel] h3")).map((heading) => heading.textContent)).toEqual(SECTIONS);
   for (const label of SECTIONS) expect(regionBox(label).checked, label).toBe(true);
@@ -1251,10 +1251,10 @@ it("offers the parts of the file as checkboxes above the tabs, the Settings unch
   // Unchecking the Settings drops their tab; the sections keep their choice for when it is checked again.
   await act(async () => regionBox("Cleanup").click());
   await act(async () => regionBox("Settings").click());
-  expect(tabNames()).toEqual(["Consoles and projects"]);
+  expect(tabNames()).toEqual(["Workspaces and projects"]);
   await checkSettings();
   expect(regionBox("Cleanup").checked).toBe(false);
-  await act(async () => regionBox("Consoles and projects").click());
+  await act(async () => regionBox("Workspaces and projects").click());
   expect(tabNames()).toEqual(["Settings"]);
   expect(text()).toContain("Automatically pull repositories");
   expect(text()).not.toContain("Set every project that offers it to");
@@ -1280,8 +1280,8 @@ it("starts an accounts region that holds no agent and no account unchecked like 
   // What a version 1 file with settings and no accounts is upgraded to: the Agent accounts settings alone.
   const mounted = await reviewing({ reply: inspecting({ agents_to_add: [], agents: [], agent_settings }) });
   expect(regionBox("Agent accounts").checked).toBe(false);
-  expect(regionBox("Consoles and projects").checked).toBe(true);
-  expect(tabNames()).toEqual(["Consoles and projects"]);
+  expect(regionBox("Workspaces and projects").checked).toBe(true);
+  expect(tabNames()).toEqual(["Workspaces and projects"]);
   await press("Import");
   expect(mounted.sent().at(-1)).not.toHaveProperty("apply_accounts");
 });
@@ -1344,15 +1344,15 @@ describe("the accounts region on opening", () => {
 it("keeps Import unavailable while no region is checked", async () => {
   await reviewing();
   const importButton = () => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Import")!;
-  await act(async () => regionBox("Consoles and projects").click());
+  await act(async () => regionBox("Workspaces and projects").click());
   expect(importButton().disabled).toBe(true);
   expect(text()).not.toContain("Set every project that offers it to");
-  await act(async () => regionBox("Consoles and projects").click());
+  await act(async () => regionBox("Workspaces and projects").click());
   expect(importButton().disabled).toBe(false);
 });
 
 it("shows no checkbox for a file that carries one region, only its tab, and imports that region", async () => {
-  const only = { ...REVIEW, consoles: [], accounts: null, settings_sections: ["git" as const] };
+  const only = { ...REVIEW, workspaces: [], accounts: null, settings_sections: ["git" as const] };
   const mounted = await reviewing({ reply: (body) => (body.type === "inspect_configuration" ? Promise.resolve({ type: "configuration_inspected", ...only }) : reply(body)) });
   // No region to check: the checkboxes are the Git section's own and the choice about the default clone directory.
   expect(tabNames()).toEqual(["Settings"]);
@@ -1360,13 +1360,13 @@ it("shows no checkbox for a file that carries one region, only its tab, and impo
   expect(text()).toContain("Automatically pull repositories");
   await press("Import");
   expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration", apply_settings: ["git"], resolutions: [] });
-  expect(mounted.sent().at(-1)).not.toHaveProperty("apply_consoles");
+  expect(mounted.sent().at(-1)).not.toHaveProperty("apply_workspaces");
 });
 
 it("keeps Import unavailable while the Settings are the only thing chosen and every section is unchecked", async () => {
   const mounted = await reviewing();
   const importButton = () => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Import")!;
-  await act(async () => regionBox("Consoles and projects").click());
+  await act(async () => regionBox("Workspaces and projects").click());
   await checkSettings();
   await openTab("Settings");
   expect(importButton().disabled).toBe(false);
@@ -1381,18 +1381,18 @@ it("keeps Import unavailable while the Settings are the only thing chosen and ev
 it("sends no sections while the Settings are unchecked, whatever the sections' boxes say", async () => {
   const mounted = await reviewingSettings();
   await act(async () => regionBox("Cleanup").click());
-  await openTab("Consoles and projects");
+  await openTab("Workspaces and projects");
   await act(async () => regionBox("Settings").click());
   await press("Import");
   expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration", apply_settings: [] });
 });
 
-it("imports without the consoles when their region is unchecked: none is asked for and no resolution is sent", async () => {
+it("imports without the workspaces when their region is unchecked: none is asked for and no resolution is sent", async () => {
   const mounted = await reviewing();
   await checkSettings();
-  await act(async () => regionBox("Consoles and projects").click());
+  await act(async () => regionBox("Workspaces and projects").click());
   await press("Import");
-  expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration", resolutions: [], apply_settings: expect.arrayContaining(["git"]), apply_consoles: false });
+  expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration", resolutions: [], apply_settings: expect.arrayContaining(["git"]), apply_workspaces: false });
 });
 
 it("notes what applying each application setting would change with a badge, and what follows only for one it turns on", async () => {
@@ -1488,7 +1488,7 @@ describe("the settings of the Agent accounts section", () => {
         ...REVIEW,
         settings: null,
         settings_sections: [],
-        consoles: [],
+        workspaces: [],
         accounts: {
           agents_to_add: [],
           agents: [],
@@ -1564,18 +1564,18 @@ it("stops before any request when a project is to go to a directory that is miss
   type(row("Notes").querySelector("input")!, "~/notes");
   await press("Import");
   expect(mounted.sent().at(-1)).toMatchObject({
-    resolutions: expect.arrayContaining([{ console: 0, project: 3, choice: { kind: "directory", path: "~/notes" } }]),
+    resolutions: expect.arrayContaining([{ workspace: 0, project: 3, choice: { kind: "directory", path: "~/notes" } }]),
   });
 });
 
-it("tells each project's result in a row of its console's card, writes a failure's reason under the row, and marks the accounts that fell back after the names", async () => {
+it("tells each project's result in a row of its workspace's card, writes a failure's reason under the row, and marks the accounts that fell back after the names", async () => {
   await reviewing();
   await press("Import");
   const panel = document.body.querySelector('[role="tabpanel"]:not([inert])')!;
   const cards = Array.from(panel.querySelectorAll("section")).filter((section) => section.querySelector("h3"));
   expect(cards.map((card) => card.querySelector("h3")!.textContent)).toEqual(["Work laptop", "Side projects", "Scratch"]);
   expect(document.body.querySelector("table")).toBeNull();
-  // The console's own outcome is always in its header, and its name is said once.
+  // The workspace's own outcome is always in its header, and its name is said once.
   const resultCard = (name: string) => cards.find((card) => card.querySelector("h3")!.textContent === name)!;
   const header = (name: string) => resultCard(name).querySelector(":scope > div")!;
   expect(header("Work laptop").textContent).toContain("Created");
@@ -1594,7 +1594,7 @@ it("tells each project's result in a row of its console's card, writes a failure
   const failedRow = row("Design System");
   expect(failedRow.textContent).toContain("Git could not clone this repository.");
   expect(failedRow.querySelector("pre")).toBeNull();
-  const failure = MIXED_RESULT.consoles.flatMap((console) => console.projects).find((project) => project.name === "Design System")!.error!;
+  const failure = MIXED_RESULT.workspaces.flatMap((workspace) => workspace.projects).find((project) => project.name === "Design System")!.error!;
   expect(failedRow.textContent).not.toContain(failure.params.detail);
   pressElement(Array.from(failedRow.querySelectorAll("button")).find((button) => button.textContent === "Details")!);
   const details = document.body.querySelector('[role="dialog"][aria-label="Details"]')!;
@@ -1604,14 +1604,14 @@ it("tells each project's result in a row of its console's card, writes a failure
   expect(failedRow.querySelector("[data-inline-reference]")).toBeNull();
   expect([...failedRow.querySelectorAll("bdi")].map((name) => name.textContent)).toContain("Git");
   await act(async () => void details.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  // A console that failed says why under its header, before its projects.
+  // A workspace that failed says why under its header, before its projects.
   expect(resultCard("Side projects").textContent).toContain("Something unexpected went wrong.");
   expect(resultCard("Side projects").contains(row("Dotfiles"))).toBe(true);
   expect(row("Dotfiles").textContent).toContain("Not attempted");
-  expect(row("Dotfiles").textContent).toContain("Its console could not be created.");
+  expect(row("Dotfiles").textContent).toContain("Its workspace could not be created.");
   // One that came out empty says so in its card.
-  expect(resultCard("Scratch").textContent).toContain("This console has no projects.");
-  // The accounts that fell back are marks after the names of the console and of the project, not a section.
+  expect(resultCard("Scratch").textContent).toContain("This workspace has no projects.");
+  // The accounts that fell back are marks after the names of the workspace and of the project, not a section.
   expect(document.body.textContent).not.toContain("Accounts that fell back");
   expect(await fallbackSentences(resultCard("Work laptop").querySelector("h3")!.parentElement!)).toContain("The Claude Code account Work is not set up here");
   expect(await fallbackSentences(row("Search API"))).toContain("The Codex account Personal is not set up here");

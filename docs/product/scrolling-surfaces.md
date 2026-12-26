@@ -27,7 +27,7 @@ alone, are in "The surfaces that fade" below.
   rows fall into groups below a group's heading once that heading is pinned at the top (see "Group headings" in
   `docs/product/settings.md`).
 - Only the **top and bottom** edges fade, apart from the strips that scroll sideways and fade at their sideways
-  edges: focus mode's strip of console session chips (see "The switch strip" in `docs/product/focus-mode.md`), a
+  edges: focus mode's strip of hub session chips (see "The switch strip" in `docs/product/focus-mode.md`), a
   strip of tabs and a report page's blocks that scroll sideways. The file viewer's long lines,
   read by scrolling sideways while wrapping is off, fade at neither side (see "Wrapping long lines" in
   `docs/product/file-viewer.md`).
@@ -37,7 +37,7 @@ its pinned position. When its section pushes it upward past that position, its c
 it leaves, over a band that grows with the displacement up to 24 px. Its background stays opaque, covering the content
 scrolling beneath it. This applies to nested headings as well: each fades when pushed above its own pinned position.
 
-**Some surfaces draw no scrollbar at all**, so the fade is what says there is more: the rail's column of console
+**Some surfaces draw no scrollbar at all**, so the fade is what says there is more: the rail's column of workspace
 avatars, too narrow for a scrollbar (see "The rail" in `docs/product/window-layout.md`), focus mode's strip of chips, a
 strip of tabs, which also shows a small chevron at each end that has more beyond it, pressed to scroll the strip that
 way (the chevrons are not keyboard stops, and pressing one with the mouse leaves keyboard focus where it was), and
@@ -45,7 +45,7 @@ Settings' column of sections, which shows no chevrons. The chevrons are laid ove
 for them, so the tabs do not shift as one appears or goes; a tab scrolled into view, by keyboard focus or by the strip
 revealing it, stops clear of the chevron at that end.
 
-The **New conversation / Resume conversation**, console **Advanced**, Settings **agent**, rail **quota agent** and
+The **New conversation / Resume conversation**, workspace **Advanced**, Settings **agent**, rail **quota agent** and
 narrow Settings **section navigation** tab lists fit their tabs' combined content and inner padding, bounded by the
 available width, and begin at the reading direction's start. Each tab keeps its content's width without stretching to
 fill the row; a filled tab list's background ends with the list. Overflow scrolls sideways, and arrow-key navigation
@@ -57,10 +57,10 @@ within it. The divider under the rail quota panel's agent tabs likewise spans th
 
 Once it holds more than it can show, each of these fades at its edge:
 
-- the **sidebar's** list of console sessions and projects, a **focus mode's** cards and archived rows, and the
+- the **sidebar's** list of hub sessions and projects, a **focus mode's** cards and archived rows, and the
   **archive view's** rows (see `docs/product/sidebar.md`, `docs/product/archive-view.md` and
   `docs/product/focus-mode.md`);
-- the **rail's** column of console avatars;
+- the **rail's** column of workspace avatars;
 - the **welcome screen's** content (see "What the welcome screen shows" in `docs/product/welcome-screen.md`);
 - **every dialog's body**, and in Settings the panel holding the section on screen (see `docs/product/settings.md`);
 - the **project pane's** file tree (see "The file tree" in `docs/product/project-pane.md`), and the Git mode's change

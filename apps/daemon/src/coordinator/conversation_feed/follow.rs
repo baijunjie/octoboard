@@ -332,7 +332,7 @@ mod tests {
     use crate::adapter::test_provider::{row_reads, ROW_DATABASE};
     use crate::protocol::{ConversationBody, SessionStatus, CONVERSATION_PAGE_LIMIT};
     use crate::records::fixtures::{row_database, ROW_ID, ROW_TURNS};
-    use crate::test_support::{console_with_project_and_accounts, project_session, ScratchDir};
+    use crate::test_support::{project_session, workspace_with_project_and_accounts, ScratchDir};
 
     /// A followed session of the test-only provider's row-shaped variant, its account's database
     /// and its feed, looked at one step at a time on the test's own thread.
@@ -346,7 +346,7 @@ mod tests {
 
     impl Followed {
         fn new(label: &str) -> Self {
-            let (state, dir) = console_with_project_and_accounts(label);
+            let (state, dir) = workspace_with_project_and_accounts(label);
             let mut session = project_session("s1", AgentId::TEST, SessionStatus::Idle);
             session.agent_session_id = Some(ROW_ID.to_owned());
             session.config_dir = Some(dir.join("account").to_string_lossy().into_owned());

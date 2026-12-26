@@ -17,8 +17,8 @@ export const previewCopy = {
   workspace: "Bistro workspace",
   coordinator: "Develop meal deal promotion features",
   review: "Review meal deal order validation",
-  projectAdmin: "Promotion console",
-  projectMerchant: "Store management console",
+  projectAdmin: "Promotion dashboard",
+  projectMerchant: "Store management dashboard",
   projectCustomer: "Customer ordering website",
   projectServer: "Restaurant order API",
   projectMobile: "Mobile ordering app",
@@ -91,8 +91,8 @@ export const previewCopy = {
         plan: [
           "I am coordinating implementation and integration across eight projects.",
           "",
-          "Promotion console → price, date and store configuration",
-          "Store management console → listing, stock and redemption",
+          "Promotion dashboard → price, date and store configuration",
+          "Store management dashboard → listing, stock and redemption",
           "Customer ordering website → browsing, checkout and orders",
           "Restaurant order API → eligibility, pricing and order safety",
           "Mobile ordering app → browsing, ordering and redemption codes",
@@ -105,7 +105,7 @@ export const previewCopy = {
           "Each session keeps its own project instructions.",
         ],
         status: [
-          "Promotion console: configuration controls and validation are ready.",
+          "Promotion dashboard: configuration controls and validation are ready.",
           "Checkout register: checkout and redemption checks have passed.",
           "The other six projects are still checking their integration.",
           "48 sample checks have passed so far.",
@@ -142,7 +142,7 @@ export const previewCopy = {
         summary: [
           "An offer is listed only while it has stock and is inside its promotion window.",
           "In-store redemption lookup is added.",
-          "Using the promotion rules set in the promotion console.",
+          "Using the promotion rules set in the promotion dashboard.",
         ],
         checking: [
           "Checking sold-out and already-redeemed states.",
@@ -232,7 +232,7 @@ export const previewCopy = {
         summary: [
           "Each extra is checked against its package's limit.",
           "A table changed on another device is detected before an add-on is sent.",
-          "Using the promotion rules set in the promotion console.",
+          "Using the promotion rules set in the promotion dashboard.",
         ],
         checking: [
           "Checking order sync with the other projects.",

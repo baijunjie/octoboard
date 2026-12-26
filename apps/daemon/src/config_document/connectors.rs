@@ -4,10 +4,10 @@
 //! machine.
 //!
 //! A secret's value never enters a document: every secret is written as one that is not set, an
-//! OAuth client secret included, and a sign-in is not written at all. A rule naming a console
-//! names them by their places in the document's consoles, since an id means nothing elsewhere; a
-//! console the document does not carry is left out of the rule, and a rule left with no console is
-//! left out, which narrows what the connector reaches rather than widening it to every console.
+//! OAuth client secret included, and a sign-in is not written at all. A rule naming a workspace
+//! names them by their places in the document's workspaces, since an id means nothing elsewhere; a
+//! workspace the document does not carry is left out of the rule, and a rule left with no workspace is
+//! left out, which narrows what the connector reaches rather than widening it to every workspace.
 
 use std::collections::BTreeMap;
 
@@ -20,12 +20,12 @@ use crate::protocol::{
 use crate::store::Store;
 
 /// The library's connectors as a document carries them, in name order (compared without regard to
-/// case, which is how their names are unique). `consoles` is the ids of the consoles the document
-/// carries, in its order: a rule names the places of those of its consoles that are among them,
-/// and a rule none of whose consoles is among them is left out.
+/// case, which is how their names are unique). `workspaces` is the ids of the workspaces the document
+/// carries, in its order: a rule names the places of those of its workspaces that are among them,
+/// and a rule none of whose workspaces is among them is left out.
 pub(crate) fn document_connectors(
     store: &Store,
-    consoles: &[String],
+    workspaces: &[String],
 ) -> Result<Vec<DocumentConnector>> {
     let mut connectors: Vec<_> = store
         .list_extensions()?
@@ -51,7 +51,7 @@ pub(crate) fn document_connectors(
             let rules = store
                 .extension_rules(&id)?
                 .into_iter()
-                .filter_map(|rule| document_rule(rule, consoles))
+                .filter_map(|rule| document_rule(rule, workspaces))
                 .collect();
             Ok(DocumentConnector {
                 name,
@@ -64,15 +64,15 @@ pub(crate) fn document_connectors(
         .collect()
 }
 
-/// `rule` with its consoles named by their places in `consoles`; `None` for a rule naming consoles
+/// `rule` with its workspaces named by their places in `workspaces`; `None` for a rule naming workspaces
 /// none of which is among them.
-fn document_rule(rule: ExtensionRule, consoles: &[String]) -> Option<DocumentConnectorRule> {
-    let named = match rule.console_ids {
+fn document_rule(rule: ExtensionRule, workspaces: &[String]) -> Option<DocumentConnectorRule> {
+    let named = match rule.workspace_ids {
         None => None,
         Some(ids) => {
             let places: Vec<usize> = ids
                 .iter()
-                .filter_map(|id| consoles.iter().position(|console| console == id))
+                .filter_map(|id| workspaces.iter().position(|workspace| workspace == id))
                 .collect();
             if places.is_empty() {
                 return None;
@@ -81,7 +81,7 @@ fn document_rule(rule: ExtensionRule, consoles: &[String]) -> Option<DocumentCon
         }
     };
     Some(DocumentConnectorRule {
-        consoles: named,
+        workspaces: named,
         session_kinds: rule.session_kinds,
         agents: rule.agents,
     })

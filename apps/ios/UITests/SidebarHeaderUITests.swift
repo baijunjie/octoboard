@@ -6,10 +6,10 @@ final class SidebarHeaderUITests: UITestCase {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     launchDetail(["-demoDevice", "0"])
     try XCTSkipUnless(usesHomeColumns)
-    let console = button(startingWith: "Coordinate the iOS app,").waitOrFail()
+    let workspace = button(startingWith: "Coordinate the iOS app,").waitOrFail()
     let project = button(startingWith: "Review the iOS sidebar,").waitOrFail()
     let terminal = app.otherElements["Terminal input"].waitOrFail()
-    for (heading, row, other) in [("Projects (4)", project, console), ("Console sessions (1)", console, project)] {
+    for (heading, row, other) in [("Projects (4)", project, workspace), ("Hub sessions (1)", workspace, project)] {
       row.tap()
       eventually("The session must be selected before tapping the heading") { row.isSelected }
       let header = app.staticTexts[heading].waitOrFail()
@@ -41,38 +41,38 @@ final class SidebarHeaderUITests: UITestCase {
   }
 
   @MainActor
-  func testOnlyTheSessionListShowsConsoleActions() {
+  func testOnlyTheSessionListShowsWorkspaceActions() {
     launch(["-demoDevice", "0"])
     assertSessionHeader()
-    XCTAssertEqual(app.navigationBars.buttons["New console session"].exists, !usesHomeColumns)
-    XCTAssertEqual(app.navigationBars.buttons["Switch console"].exists, !usesHomeColumns)
+    XCTAssertEqual(app.navigationBars.buttons["New hub session"].exists, !usesHomeColumns)
+    XCTAssertEqual(app.navigationBars.buttons["Switch workspace"].exists, !usesHomeColumns)
     button(startingWith: "Review the iOS sidebar,").waitOrFail().tap()
     app.otherElements["Terminal input"].waitOrFail()
     XCTAssertFalse(button("Show sessions").exists)
-    XCTAssertEqual(button("Switch console").exists, usesHomeColumns)
+    XCTAssertEqual(button("Switch workspace").exists, usesHomeColumns)
     backToSessions()
     assertSessionHeader()
   }
 
   @MainActor
-  func testHeaderOpensProcessesBetweenNewSessionAndConsoleActions() {
+  func testHeaderOpensProcessesBetweenNewSessionAndWorkspaceActions() {
     launch(["-demoDevice", "0"] + largeTextArguments)
     expectSessionList()
     assertSessionHeader()
-    let more = button("Actions for console \(isolated("Octoboard"))").waitOrFail()
+    let more = button("Actions for workspace \(isolated("Octoboard"))").waitOrFail()
     let processes = button("Processes").waitOrFail()
     eventually("The Processes button does not announce the running process count") {
       (processes.value as? String)?.contains("9 processes are running") == true
     }
     XCTAssertFalse((more.value as? String)?.contains("processes are running") == true)
-    XCTAssertLessThan(button("New console session").frame.midX, processes.frame.midX)
+    XCTAssertLessThan(button("New hub session").frame.midX, processes.frame.midX)
     XCTAssertLessThan(processes.frame.midX, more.frame.midX)
     XCTAssertTrue(processes.isHittable && more.isHittable)
     if usesHomeColumns {
       let bar = app.navigationBars["Sessions"].waitOrFail()
-      let switcher = button("Switch console").waitOrFail()
-      let add = button("New console session")
-      let heading = app.staticTexts["Console sessions (1)"].waitOrFail()
+      let switcher = button("Switch workspace").waitOrFail()
+      let add = button("New hub session")
+      let heading = app.staticTexts["Hub sessions (1)"].waitOrFail()
       XCTAssertGreaterThanOrEqual(add.frame.minX - switcher.frame.maxX, 7)
       for action in [switcher, add, processes, more] {
         XCTAssertGreaterThanOrEqual(action.frame.width, 44)
@@ -97,14 +97,14 @@ final class SidebarHeaderUITests: UITestCase {
     let hostInstructions = "On the connected computer, open Octoboard Settings and go to Agent accounts."
     text(containing: hostInstructions).waitOrFail()
     XCTAssertFalse(button("Add agent").exists)
-    let more = button("Actions for console \(isolated("Infrastructure"))").waitOrFail()
+    let more = button("Actions for workspace \(isolated("Infrastructure"))").waitOrFail()
     XCTAssertFalse(button("Processes").exists)
     more.tap()
-    button("Console settings").waitOrFail()
+    button("Workspace settings").waitOrFail()
     XCTAssertFalse(
       app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "processes are running")).firstMatch.exists)
-    tap("Console settings")
-    app.navigationBars["Console settings"].waitOrFail()
+    tap("Workspace settings")
+    app.navigationBars["Workspace settings"].waitOrFail()
     tap("Cancel")
 
     homeTab("Devices").waitOrFail().tap()
@@ -148,18 +148,18 @@ final class SidebarHeaderUITests: UITestCase {
   }
 
   @MainActor
-  func testEmptyConsoleArchiveOpensDirectly() {
+  func testEmptyWorkspaceArchiveOpensDirectly() {
     launch(["-demoDevice", "0"])
-    tap("Actions for console \(isolated("Octoboard"))")
+    tap("Actions for workspace \(isolated("Octoboard"))")
     tapMenuItem("View archive")
-    app.navigationBars["Archived console sessions"].waitOrFail()
+    app.navigationBars["Archived hub sessions"].waitOrFail()
     XCTAssertFalse(button("View all").exists)
     backToSessions()
     expectSessionList()
   }
 
   @MainActor
-  func testTheConsoleArchiveOpensFromTheListAfterReturningFromDetail() {
+  func testTheWorkspaceArchiveOpensFromTheListAfterReturningFromDetail() {
     launch(["-demoDevice", "0", "-demoClipboard", "YES"])
     let row = button(startingWith: "Coordinate the iOS app,")
     menu(on: row)
@@ -168,9 +168,9 @@ final class SidebarHeaderUITests: UITestCase {
     tapMenuItem("Archive")
     row.waitGone()
 
-    tap("Actions for console \(isolated("Octoboard"))")
+    tap("Actions for workspace \(isolated("Octoboard"))")
     tapMenuItem("View archive")
-    app.navigationBars["Archived console sessions"].waitOrFail()
+    app.navigationBars["Archived hub sessions"].waitOrFail()
     button(startingWith: "Coordinate the iOS app").waitOrFail()
     XCTAssertFalse(button(startingWith: "Old investigation").exists)
     backToSessions()
@@ -182,11 +182,11 @@ final class SidebarHeaderUITests: UITestCase {
     button("Change model").waitOrFail()
     XCTAssertFalse(button("View archive").exists)
     tapMenuItem("Copy session ID")
-    tap("Actions for console \(isolated("Octoboard"))")
+    tap("Actions for workspace \(isolated("Octoboard"))")
     let archive = button("View archive").waitOrFail()
-    eventually("The console archive action is not hittable") { archive.isHittable }
+    eventually("The workspace archive action is not hittable") { archive.isHittable }
     archive.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.75)).tap()
-    app.navigationBars["Archived console sessions"].waitOrFail()
+    app.navigationBars["Archived hub sessions"].waitOrFail()
     let archived = button(startingWith: "Coordinate the iOS app").waitOrFail()
     archived.swipeLeft()
     let delete = button(startingWith: "Delete session").waitOrFail()
@@ -201,7 +201,7 @@ final class SidebarHeaderUITests: UITestCase {
 
   @MainActor
   func testAnAccountRefusalKeepsAnEditableDraftAndOffersHostGuidance() {
-    launch(["-demoDevice", "0", "-demoSheet", "newConsole", "-demoRefuse", "account_disabled"])
+    launch(["-demoDevice", "0", "-demoSheet", "newWorkspace", "-demoRefuse", "account_disabled"])
     let name = field("Name").waitOrFail()
     name.tap()
     name.typeText("Kept draft")
@@ -211,15 +211,15 @@ final class SidebarHeaderUITests: UITestCase {
       alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "connected computer")).firstMatch.exists)
     XCTAssertFalse(alert.buttons["Manage accounts"].exists)
     alert.buttons["OK"].tap()
-    app.navigationBars["New console"].waitOrFail()
+    app.navigationBars["New workspace"].waitOrFail()
     XCTAssertEqual(field("Name").value as? String, "Kept draft")
   }
 
   @MainActor
   private func assertSessionHeader() {
-    let console = button("Switch console").waitOrFail()
-    let add = button("New console session").waitOrFail()
-    XCTAssertTrue(console.isHittable && add.isHittable)
+    let workspace = button("Switch workspace").waitOrFail()
+    let add = button("New hub session").waitOrFail()
+    XCTAssertTrue(workspace.isHittable && add.isHittable)
     XCTAssertFalse(button("Account usage").exists)
     XCTAssertFalse(app.buttons["device-settings"].exists)
     // The iPad's bar can expose the parts of a tab as buttons too, all within the tab.

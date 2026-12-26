@@ -37,12 +37,12 @@ use crate::test_support::{
 };
 #[cfg(unix)]
 use crate::test_support::{
-    console_with_project_and_accounts, project_session, stand_in_launch_running,
-    tagged_live_session, Launched,
+    detached, detached_in, fake_live_session, perl_task_command, perl_write,
 };
 #[cfg(unix)]
 use crate::test_support::{
-    detached, detached_in, fake_live_session, perl_task_command, perl_write,
+    project_session, stand_in_launch_running, tagged_live_session,
+    workspace_with_project_and_accounts, Launched,
 };
 
 /// Where [`sleeper`] reads how long to sleep.
@@ -1388,7 +1388,7 @@ fn a_working_directory_report_that_does_not_answer_is_left_out_and_not_read_agai
 }
 
 /// The project of the session `s1`, which every keep in these tests needs: a session in none, a
-/// console session, keeps nothing.
+/// hub session, keeps nothing.
 fn in_a_project() -> std::collections::HashMap<String, String> {
     std::collections::HashMap::from([("s1".to_string(), "p1".to_string())])
 }
@@ -1683,7 +1683,7 @@ fn detached_sleeper_in_script(pid_file: &Path) -> String {
 // Unix only: a tag is read from another process's environment, which Windows does not read.
 #[cfg(unix)]
 async fn a_launch_is_followed_under_the_tag_it_reserved_before_its_agent_started() {
-    let (state, dir) = console_with_project_and_accounts("ledger-handoff");
+    let (state, dir) = workspace_with_project_and_accounts("ledger-handoff");
     state
         .store
         .insert_session(&Session {

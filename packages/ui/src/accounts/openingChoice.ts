@@ -1,5 +1,5 @@
 import { defaultSessionAgent, selectableAgent } from "../agents/agents";
-import type { Account, AgentAvailability, Agent, Console, Project, ProviderInfo } from "../protocol";
+import type { Account, AgentAvailability, Agent, Workspace, Project, ProviderInfo } from "../protocol";
 import { inheritedAccount } from "./accountInheritance";
 import { preferExpiringWeekly, selectionEntries, soonestAvailable } from "./accountRanking";
 import {
@@ -15,10 +15,10 @@ import {
 } from "./choiceEntries";
 
 /** The account a new session of `agent` opens on. With `autoSelect`, the one whose quota is to be spent first
- * (`preferExpiringWeekly`) when one ranks; otherwise the account the project or console resolves to. Equal
+ * (`preferExpiringWeekly`) when one ranks; otherwise the account the project or workspace resolves to. Equal
  * readings keep the daemon's selection order, the group's. */
 export function accountOpenedOn(
-  owner: Console,
+  owner: Workspace,
   project: Project | undefined,
   agent: Agent,
   accounts: Account[],
@@ -51,7 +51,7 @@ export function avoidUnavailableAccount(choice: AccountChoice, groups: ChoiceGro
  * none by the same rule: the cases in `apps/daemon/testdata/opening_account_cases.json` pin the two, and the iOS app's,
  * together. */
 export function agentOpeningChoice(
-  owner: Console,
+  owner: Workspace,
   project: Project | undefined,
   agent: Agent,
   accounts: Account[],
@@ -66,10 +66,10 @@ export function agentOpeningChoice(
 }
 
 /** Where the session dialog's control opens: the agent the dialog already resolves — a project
- * session's: the project's default, else the console's project session default; a console
- * session's: the console's default — moved to one that may be picked when that one is known
+ * session's: the project's default, else the workspace's project session default; a hub
+ * session's: the workspace's default — moved to one that may be picked when that one is known
  * to be missing or is not added, with the account that agent resolves to when none is chosen: the project's
- * setting for it, else the console `owner`'s, moved to another account of the agent when that one's quota is
+ * setting for it, else the workspace `owner`'s, moved to another account of the agent when that one's quota is
  * used up, its sharing change runs, it is not logged in or it is turned off (`avoidUnavailableAccount`). With `autoSelect`, the account of that agent whose quota is to be spent first
  * (`preferExpiringWeekly`) replaces the inherited one before that move, when the group has one;
  * when none of its accounts can be used, its account that becomes usable soonest is chosen (`soonestAvailable`). With it
@@ -79,7 +79,7 @@ export function agentOpeningChoice(
  * running a session when no account of the agent is free of it: a running sharing change, an account found not logged
  * in and a turned-off account. A used-up quota does not: a new session may open on such an account. */
 export function settledInitialChoice(
-  owner: Console,
+  owner: Workspace,
   project: Project | undefined,
   accounts: Account[],
   agentAvailability: Map<Agent, AgentAvailability>,

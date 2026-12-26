@@ -13,7 +13,7 @@ import { fakeTimers } from "./test/clock";
 import { App } from "./App";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "./components/announce/StatusAnnouncer";
 import { byLabel, fakeDaemon, row, stubWindow } from "./appTestSupport";
-import { consoleOf, gitStatusOf, markdownContent, pageOf, projectOf, sessionOf, shellTerminalOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, gitStatusOf, markdownContent, pageOf, projectOf, sessionOf, shellTerminalOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import { PlatformProvider } from "./platform/react";
 import { dropUploads } from "./terminal/dropUploads";
@@ -83,8 +83,8 @@ vi.mock("./project-browser/LazyProjectBrowser", () => ({ LazyProjectBrowser: () 
 vi.mock("./report/ReportPanel", () => ({ ReportPanel: () => null }));
 vi.mock("./terminal/TerminalController", () => import("./terminalControllerTestSupport"));
 
-const main = consoleOf("c-main", "Main");
-const second = consoleOf("c-second", "Second");
+const main = workspaceOf("c-main", "Main");
+const second = workspaceOf("c-second", "Second");
 const site = projectOf("p-site", main.id, "Website");
 const api = projectOf("p-api", main.id, "API");
 const fix = sessionOf("s-fix", main.id, site.id, "Fix header", "idle");
@@ -99,7 +99,7 @@ function mountApp(extra: Partial<State> = {}, answer?: (body: ClientRequestBody)
   renders.clear();
   fakeTimers({ now: Date.UTC(2026, 9, 28, 12) });
   stubWindow();
-  const daemon: Daemon = fakeDaemon({ ...snapshotState({ consoles: [main, second], projects: [site, api], sessions: [fix, plan, old, elsewhere] }), ...extra }, (body: ClientRequestBody) =>
+  const daemon: Daemon = fakeDaemon({ ...snapshotState({ workspaces: [main, second], projects: [site, api], sessions: [fix, plan, old, elsewhere] }), ...extra }, (body: ClientRequestBody) =>
     answer?.(body) ?? (body.type === "list_processes" ? { type: "processes_listed", id: null, trees: [] } : defaultDaemonReply(body)));
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
@@ -180,13 +180,13 @@ it("renders App and its children no more often than the baseline over a scripted
     ["hiding a panel", () => found(byLabel("Hide files panel")).click(), bound(3, 1, UNREACHED)],
     ["hovering a closed docked panel's toggle", () => hover(found(byLabel("Show files panel")), "pointerover"), bound(0, 0)],
     ["leaving a closed docked panel's toggle", () => hover(found(byLabel("Show files panel")), "pointerout"), bound(0, 0)],
-    ["opening a dialog", () => found(byLabel("New console")).click(), bound(2, 2, UNREACHED)],
+    ["opening a dialog", () => found(byLabel("New workspace")).click(), bound(2, 2, UNREACHED)],
     ["closing the dialog", () => found(Array.from(document.querySelectorAll<HTMLElement>("[role=dialog] button")).find((button) => button.textContent === "Cancel")).click(), bound(2, 2, UNREACHED)],
     ["opening a project's menu", () => found(byLabel(`Actions for project ${isolate(site.name)}`)).click(), bound(1, 1, UNREACHED)],
     ["opening its archive submenu", () => openSubmenu(menuItem("View archive")), bound(0, 0)],
     ["opening the archive", () => menuItem("View all").click(), bound(3, 3, { ...UNREACHED, ArchiveLayer: 5 })],
     ["closing the archive", () => found(document.querySelector<HTMLElement>("[data-region=archive] [aria-label=Close]")).click(), bound(2, 2, UNREACHED)],
-    ["switching the console from the rail", () => found(rail(second.name)).click(), bound(3, 2, { ...UNREACHED, TitleBar: 1, RightPane: 1, Sidebar: 1, ArchiveLayer: 1 })],
+    ["switching the workspace from the rail", () => found(rail(second.name)).click(), bound(3, 2, { ...UNREACHED, TitleBar: 1, RightPane: 1, Sidebar: 1, ArchiveLayer: 1 })],
   ];
   for (const [name, step, limit] of steps) {
     const counts = await rendersOf(step);
@@ -194,7 +194,7 @@ it("renders App and its children no more often than the baseline over a scripted
   }
   // Every bound above could have held vacuously for a component that never rendered; none did.
   for (const component of ["App", ...CHILDREN] as const) expect(renders.get(component) ?? 0, `${component} rendered`).toBeGreaterThan(0);
-  // The sequence went where it was meant to: the second console's own session is the one now listed.
+  // The sequence went where it was meant to: the second workspace's own session is the one now listed.
   expect(row(elsewhere.title)).toBeDefined();
 });
 
@@ -203,7 +203,7 @@ it("renders App and its children no more often than the baseline over a scripted
 it("renders App when a form comes to hold changes and when they go, and not for every keystroke after the first", async () => {
   const task: ScheduledTask = {
     id: "t-report",
-    console_id: main.id,
+    workspace_id: main.id,
     project_id: null,
     launch: { title: "Morning report", compatibility: {} },
     prompt: "Summarise yesterday's commits",
@@ -239,7 +239,7 @@ it("renders App when a form comes to hold changes and when they go, and not for 
 it("does not render App when a save starts, and renders it no more than twice when the save ends with the form clean", async () => {
   const task: ScheduledTask = {
     id: "t-report",
-    console_id: main.id,
+    workspace_id: main.id,
     project_id: null,
     launch: { title: "Morning report", compatibility: {} },
     prompt: "Summarise yesterday's commits",

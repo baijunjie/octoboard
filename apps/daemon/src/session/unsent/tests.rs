@@ -158,7 +158,7 @@ async fn a_given_up_retry_says_back_in_the_queue_only_while_its_row_stands() {
         let (state, dir) = crate::test_support::app_state(&id);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
@@ -693,7 +693,7 @@ async fn a_retry_ended_by_the_bound_or_typing_is_announced_without_a_retry() {
         let (state, dir) = crate::test_support::app_state(id);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
@@ -820,7 +820,7 @@ async fn a_failed_submit_retry_is_announced_as_a_notice_about_the_session() {
     let (state, dir) = crate::test_support::app_state("submit-retry-failed");
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store
@@ -928,7 +928,7 @@ fn two_unsent_rows(
     let (state, dir) = crate::test_support::app_state(name);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     state
         .store

@@ -24,7 +24,7 @@ request or a field keeps it (no request field named `id`; a new update field is 
 bindings). What goes beyond it:
 
 - **Derived state reaches clients as an event of its own carrying the whole record**, replayed inside `snapshot`
-  (console and project state), or, for one record, as a field of it the store never reads or writes, filled in by the
+  (workspace and project state), or, for one record, as a field of it the store never reads or writes, filled in by the
   one function every send of that record goes through (`AppState::wire_session` for a `Session`). Why: every `*_upserted`
   event carries the whole record, so a field some write path has to fill is blanked at the next upsert. Where the state
   is held is in `docs/standards/daemon.md`, "State".
@@ -52,7 +52,7 @@ bindings). What goes beyond it:
   tool's description matches its real result word by word (every field it names is returned, nothing it tells the agent
   to use is data no tool gives it), and its parameters and result match the same operation in the UI and
   `apps/daemon/PROTOCOL.md`.
-- **A new setting the user can change (application, console or project) is exposed in the agents' settings tools in the
+- **A new setting the user can change (application, workspace or project) is exposed in the agents' settings tools in the
   same change:** the read tool returns it and the update tool takes it (`get_settings` and `update_settings` in
   `src/mcp/tools/settings.rs`, their schema in `src/session_tools/catalogue/settings.rs`, the MCP field list in
   `apps/daemon/PROTOCOL.md`). Only the rule in `docs/product/agent-settings-tools.md`, "Who reads and changes what", can
@@ -100,9 +100,9 @@ tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What 
 
 ## Store schema
 
-- **What belongs to one provider of a console or a project is a row of a child table keyed by the owner and the
-  provider** (`console_providers`, `console_launches`, `project_providers`), not a column. The exception is the JSON
-  `compatibility` column, keyed by setting id, on `console_launches`, `project_providers` and `sessions`, so a new
+- **What belongs to one provider of a workspace or a project is a row of a child table keyed by the owner and the
+  provider** (`workspace_providers`, `workspace_launches`, `project_providers`), not a column. The exception is the JSON
+  `compatibility` column, keyed by setting id, on `workspace_launches`, `project_providers` and `sessions`, so a new
   overridable setting needs no column. Rows of a provider this build does not register are kept and left out of
   loads.
 

@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { onTestFinished, vi } from "vitest";
 
-import { consoleOf } from "../../fixtures/builders";
+import { workspaceOf } from "../../fixtures/builders";
 import type { ClientRequestBody, Event, MemoryEntry } from "../../protocol";
 import { createMemoryListeners, type MemoryChangeEvent } from "../../store";
 import { TestHost } from "../../test/TestHost";
@@ -23,18 +23,18 @@ interface Setup {
   entries?: MemoryEntry[];
   respond?: (body: ClientRequestBody) => Promise<Event> | undefined;
   state?: Partial<State>;
-  /** The memory the dialog shows: console `c-1`'s by default. */
+  /** The memory the dialog shows: workspace `c-1`'s by default. */
   target?: MemoryTarget;
 }
 
-/** Renders the dialog for `target` (console `c-1` by default) over a daemon that holds `entries` and answers the memory requests from them,
+/** Renders the dialog for `target` (workspace `c-1` by default) over a daemon that holds `entries` and answers the memory requests from them,
  * and returns the requests sent, the daemon's store, and a way to broadcast a change the way the daemon does. */
-export function renderMemory({ entries = [], respond, state, target = { kind: "console", console: consoleOf("c-1", "Main") } }: Setup = {}) {
+export function renderMemory({ entries = [], respond, state, target = { kind: "workspace", workspace: workspaceOf("c-1", "Main") } }: Setup = {}) {
   const listeners = createMemoryListeners();
   const request = vi.fn((body: ClientRequestBody): Promise<Event> => {
     const own = respond?.(body);
     if (own) return own;
-    if (body.type === "list_memories") return Promise.resolve({ type: "memory_list", id: null, scope: target.kind === "console" ? { kind: "console", console_id: target.console.id } : PROJECT_SCOPE, memories: entries.map(indexLine) });
+    if (body.type === "list_memories") return Promise.resolve({ type: "memory_list", id: null, scope: target.kind === "workspace" ? { kind: "workspace", workspace_id: target.workspace.id } : PROJECT_SCOPE, memories: entries.map(indexLine) });
     if (body.type === "read_memory") {
       const entry = entries.find((candidate) => candidate.id === body.memory)!;
       return Promise.resolve({ type: "memory_content", id: null, entry });

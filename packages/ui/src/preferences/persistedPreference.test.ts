@@ -29,30 +29,30 @@ afterEach(() => {
 describe("a daemon's preference", () => {
   it("is kept under the bare key in the local daemon's window, so what it kept before stays", () => {
     openWindow();
-    localStorage.setItem("p.console", "c1");
-    const console = createPersistedPreference<string | undefined>("p.console", parse(), serialize, { scope: "daemon" });
-    expect(console.get()).toBe("c1");
-    console.set("c2");
-    expect(localStorage.getItem("p.console")).toBe("c2");
+    localStorage.setItem("p.workspace", "c1");
+    const workspace = createPersistedPreference<string | undefined>("p.workspace", parse(), serialize, { scope: "daemon" });
+    expect(workspace.get()).toBe("c1");
+    workspace.set("c2");
+    expect(localStorage.getItem("p.workspace")).toBe("c2");
   });
 
   it("is kept under the daemon's identity in another daemon's window, which neither changes nor removes the local one's", () => {
-    localStorage.setItem("p.console", "local");
+    localStorage.setItem("p.workspace", "local");
     openWindow({ identity: "me@host" });
-    const console = createPersistedPreference<string | undefined>("p.console", parse(), serialize, { scope: "daemon" });
-    expect(console.get()).toBeUndefined();
-    console.set("remote");
-    expect(localStorage.getItem("p.console@me@host")).toBe("remote");
-    console.set(undefined);
-    expect(localStorage.getItem("p.console@me@host")).toBeNull();
-    expect(localStorage.getItem("p.console")).toBe("local");
+    const workspace = createPersistedPreference<string | undefined>("p.workspace", parse(), serialize, { scope: "daemon" });
+    expect(workspace.get()).toBeUndefined();
+    workspace.set("remote");
+    expect(localStorage.getItem("p.workspace@me@host")).toBe("remote");
+    workspace.set(undefined);
+    expect(localStorage.getItem("p.workspace@me@host")).toBeNull();
+    expect(localStorage.getItem("p.workspace")).toBe("local");
   });
 
   it("takes no change another window stores, which is another daemon's", () => {
     openWindow();
-    const console = createPersistedPreference<string | undefined>("p.console", parse("none"), serialize, { scope: "daemon" });
-    storedElsewhere("p.console", "elsewhere");
-    expect(console.get()).toBe("none");
+    const workspace = createPersistedPreference<string | undefined>("p.workspace", parse("none"), serialize, { scope: "daemon" });
+    storedElsewhere("p.workspace", "elsewhere");
+    expect(workspace.get()).toBe("none");
   });
 
   it("starts from the application's value when it inherits and the daemon has none of its own yet", () => {
@@ -65,8 +65,8 @@ describe("a daemon's preference", () => {
   });
 
   it("is kept under the bare key until the entry hands in an identity", () => {
-    expect(storageKeyFor("p.console", "daemon")).toBe("p.console");
-    expect(storageKeyFor("p.console", "daemon", "me@host")).toBe("p.console@me@host");
+    expect(storageKeyFor("p.workspace", "daemon")).toBe("p.workspace");
+    expect(storageKeyFor("p.workspace", "daemon", "me@host")).toBe("p.workspace@me@host");
   });
 });
 
@@ -95,15 +95,15 @@ describe("an application preference", () => {
 describe("following another window's storage", () => {
   it("is not done by a daemon's preference until asked, and then only for its own key", () => {
     openWindow();
-    const console = createPersistedPreference<string | undefined>("p.followed", parse(), serialize, { scope: "daemon" });
+    const workspace = createPersistedPreference<string | undefined>("p.followed", parse(), serialize, { scope: "daemon" });
     const other = createPersistedPreference<string | undefined>("p.other", parse(), serialize, { scope: "daemon" });
     storedElsewhere("p.followed", "x");
-    expect(console.get()).toBeUndefined();
-    console.followStorage?.();
-    console.followStorage?.();
+    expect(workspace.get()).toBeUndefined();
+    workspace.followStorage?.();
+    workspace.followStorage?.();
     storedElsewhere("p.followed", "y");
     storedElsewhere("p.other", "z");
-    expect(console.get()).toBe("y");
+    expect(workspace.get()).toBe("y");
     expect(other.get()).toBeUndefined();
   });
 });
@@ -241,7 +241,7 @@ const CLIENT_SETTINGS = [
   setting("the word wrap", PREFERENCE_KEYS.wordWrap, async () => (await import("../viewer/code/wordWrap")).wordWrap, true, "true"),
   setting("the composer switch", PREFERENCE_KEYS.sessionComposer, async () => (await import("../composer/composerSetting")).sessionComposerEnabled, true, "true"),
   setting("the composer send key", PREFERENCE_KEYS.composerSendKey, async () => (await import("../composer/composerSetting")).composerSendKey, "primary_enter", "primary_enter"),
-  setting("whether project focus lists console sessions", PREFERENCE_KEYS.projectFocusIncludeConsoleSessions, async () => (await import("../sidebar/projectFocusPreference")).projectFocusIncludeConsoleSessions, true, "true"),
+  setting("whether project focus lists hub sessions", PREFERENCE_KEYS.projectFocusIncludeHubSessions, async () => (await import("../sidebar/projectFocusPreference")).projectFocusIncludeHubSessions, true, "true"),
   setting("the keyboard shortcuts", PREFERENCE_KEYS.keyboardShortcuts, async () => (await import("../shortcuts/store")).shortcutOverrides, { newSession: { code: "KeyK", primary: true, alt: true } }, '{"newSession":{"code":"KeyK","primary":true,"alt":true}}'),
 ];
 

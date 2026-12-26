@@ -4,7 +4,7 @@
 //! it has not been told to trust, and waits for a person: Claude Code's workspace-trust screen,
 //! Codex's "Trust this folder?" (only inside a git repository) and Grok Build's "Do you trust the
 //! contents of this directory?" (only where the folder holds content its trust gates, such as an
-//! `AGENTS.md`). A session the console session starts in a fresh project would sit there
+//! `AGENTS.md`). A session the hub session starts in a fresh project would sit there
 //! unattended. Octoboard presses a project session's confirmation by typing at the terminal, and
 //! so the agent records the trust in its own configuration, which is what makes a later launch of
 //! that agent trusted. Octoboard never makes a project's trust decision itself; the one write it
@@ -106,12 +106,12 @@
 //! screen is left alone until `confirm_trust` comes back. With no client connected, or after "Not
 //! now", nothing is sent and the screen waits for the person to answer it in the terminal.
 //!
-//! A console session's working directory is Octoboard's own console directory, which holds
+//! A hub session's working directory is Octoboard's own workspace directory, which holds
 //! nothing but the instruction file Octoboard wrote there, so trusting it is Octoboard's to do:
 //! its screen is pressed at once, nobody is asked and nothing of Octoboard's is recorded. Whether
-//! the screen comes up at all is the provider's (`Capabilities::console_trust`): its launch may
+//! the screen comes up at all is the provider's (`Capabilities::workspace_trust`): its launch may
 //! trust the directory itself, for that launch alone, so that the agent records nothing in the
-//! user's trust list; otherwise the agent records the console's directory when its screen is
+//! user's trust list; otherwise the agent records the workspace's directory when its screen is
 //! pressed, as it does for any answer.
 //!
 //! **Sending keys is the dangerous part**, so [`answer_within`] is the only place that does it,
@@ -159,7 +159,7 @@ use crate::protocol::{
     error_code, notice_code, trust_reason, AgentId, CodedError, Event, Notice, Project, Session,
     SessionKind,
 };
-use crate::providers::ConsoleTrust;
+use crate::providers::HubDirectoryTrust;
 use crate::session::wait::quiet;
 use crate::session::LiveSession;
 use crate::state::AppState;
@@ -240,14 +240,14 @@ pub(crate) fn rendered_cursor_on_accept(agent: AgentId, rendered: &str) -> Optio
         .map(|cursor| cursor == Cursor::Accept)
 }
 
-/// Whether Octoboard may answer this session's screen without asking: a console session always
-/// may, because its working directory is the console's own, which holds nothing but the
+/// Whether Octoboard may answer this session's screen without asking: a hub session always
+/// may, because its working directory is the workspace's own, which holds nothing but the
 /// instruction file Octoboard wrote there; a project session only with the user's permission,
 /// either for that project or for a trusted directory its directory really lies in
 /// ([`covered`]). The permission is shared by every agent, so it does not matter which one is
 /// asking.
 async fn consented(state: &AppState, session: &Session, project: Option<&Project>) -> Result<bool> {
-    if session.kind == SessionKind::Console {
+    if session.kind == SessionKind::Hub {
         return Ok(true);
     }
     let Some(project) = project else {
@@ -846,17 +846,17 @@ async fn on_sighting(state: &Arc<AppState>, live: &Arc<LiveSession>) -> Result<(
         None => None,
     };
     if consented(state, &session, project.as_ref()).await? {
-        if session.kind == SessionKind::Console
-            && console_trust_of(session.agent) == ConsoleTrust::PerLaunch
+        if session.kind == SessionKind::Hub
+            && workspace_trust_of(session.agent) == HubDirectoryTrust::PerLaunch
         {
-            // The launch was to trust the console's directory itself; the screen is answered as
-            // any console's is, and what the agent records for the answer stays in the session's
+            // The launch was to trust the workspace's directory itself; the screen is answered as
+            // any workspace's is, and what the agent records for the answer stays in the session's
             // own home, so the press has nothing to carry.
             live.trust.carries_nothing.store(true, Ordering::Release);
             tracing::warn!(
                 session = %live.id,
                 agent = session.agent.label(),
-                "the trust confirmation came up although the launch was to trust the console's \
+                "the trust confirmation came up although the launch was to trust the workspace's \
                  directory itself"
             );
         }
@@ -1082,9 +1082,7 @@ pub async fn pending_prompts(state: &AppState) -> Vec<Event> {
     let trusted = state.store.trusted_directories().unwrap_or_default();
     let waiting: Vec<(Arc<LiveSession>, Session, Project)> = waiting_project_sessions(state)
         .into_iter()
-        .filter(|(_, session, project)| {
-            session.kind != SessionKind::Console && !project.trust_consent
-        })
+        .filter(|(_, session, project)| session.kind != SessionKind::Hub && !project.trust_consent)
         .collect();
     let paths: Vec<String> = waiting
         .iter()
@@ -1138,9 +1136,9 @@ pub async fn confirm(
     }
     let Some(project_id) = &session.project_id else {
         return Err(CodedError::raised(
-            error_code::CONSOLE_SESSION_TRUST_NOT_ASKED,
+            error_code::HUB_SESSION_TRUST_NOT_ASKED,
             format!(
-                "a console session's trust confirmation is pressed by {} without asking",
+                "a hub session's trust confirmation is pressed by {} without asking",
                 crate::APP_NAME
             ),
             &[],

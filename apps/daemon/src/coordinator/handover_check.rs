@@ -582,7 +582,7 @@ mod tests {
         ShellTerminal {
             id: id.to_string(),
             project_id: Some("p".to_string()),
-            console_id: None,
+            workspace_id: None,
             worktree: None,
             cwd: "/".to_string(),
             title: format!("shell {id}"),

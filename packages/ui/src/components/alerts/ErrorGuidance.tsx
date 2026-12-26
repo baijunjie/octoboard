@@ -89,7 +89,7 @@ export function recoveryParams<V = never>(t: Translate, mark?: RecoveryMarks<V>)
   const accountsSteps = [t("settings.title"), t("settings.section.accounts")];
   const values: Record<string, string> = {
     appName: globalParam("appName")!, git: "Git", pathVar: "PATH", enter: "Enter",
-    terminal: t("common.terminal"), reopen: t("sidebar.session.reopen"), viewArchive: t("sidebar.archive.consoleSessions"), newSession: t("sidebar.focus.newSession"), retry: t("connection.retry"), browse: t("common.browse"), unlock: t("sidebar.session.unlock"), changeModel: t("sidebar.session.changeModel"),
+    terminal: t("common.terminal"), reopen: t("sidebar.session.reopen"), viewArchive: t("sidebar.archive.hubSessions"), newSession: t("sidebar.focus.newSession"), retry: t("connection.retry"), browse: t("common.browse"), unlock: t("sidebar.session.unlock"), changeModel: t("sidebar.session.changeModel"),
     shareDefaultConfig: t("settings.accounts.sharing.label"), accountsPath: pathText(accountsSteps),
     worktreeList: "git worktree list", branchList: "git branch",
   };

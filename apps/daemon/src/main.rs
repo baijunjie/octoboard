@@ -1,5 +1,5 @@
 //! `octoboardd` — the Octoboard daemon. It plays two roles in one process: the host role (PTYs,
-//! agent processes, directories and repositories) and the coordinator role (the stored consoles,
+//! agent processes, directories and repositories) and the coordinator role (the stored workspaces,
 //! projects and sessions). The desktop application is purely a client of it, over the protocol in
 //! `apps/daemon/PROTOCOL.md`.
 
@@ -298,7 +298,7 @@ async fn run_daemon(
         self_exe,
         launch_exe.to_string_lossy().into_owned(),
         paths::saved_output_dir(),
-        paths::consoles_dir(),
+        paths::workspaces_dir(),
         paths::handoff_dir(),
         paths::composer_dir(),
         paths::agent_query_homes_dir(),

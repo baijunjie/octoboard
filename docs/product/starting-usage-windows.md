@@ -39,7 +39,7 @@ the why and how: a usage window that has reset does not start counting until the
 it shows no countdown and the longer it waits the later its next reset comes; with the switch on, one small request is
 sent on that account with the agent's cheapest model to start it. The daemon stores it as `auto_start_quota_windows` and
 keeps it, so every window shows the same; how it saves is in "How switches save" in `docs/product/settings.md`. A
-console session can neither read nor change it, since it spends the user's quota (see "Who reads and changes what" in
+hub session can neither read nor change it, since it spends the user's quota (see "Who reads and changes what" in
 `docs/product/agent-settings-tools.md`); a configuration export that includes the accounts carries it (see "The agent
 account settings an export carries" in `docs/product/settings-in-a-configuration.md`). When a request is sent, what it
 is and what it leaves behind are in the sections below.

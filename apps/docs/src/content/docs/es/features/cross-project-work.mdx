@@ -1,57 +1,57 @@
 ---
 title: "Coordinación entre proyectos"
-description: "Encarga una solicitud a una sesión de consola para que la reparta entre los agentes de tus proyectos, siga su avance y reúna sus informes."
+description: "Encarga una solicitud a una sesión central para que la reparta entre los agentes de tus proyectos, siga su avance y reúna sus informes."
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Por ejemplo, si tienes que cambiar el frontend, el backend y la documentación, encarga el trabajo a una sesión de consola. Repartirá las tareas entre las sesiones de cada proyecto, seguirá el progreso y reunirá los resultados.
+Por ejemplo, si tienes que cambiar el frontend, el backend y la documentación, encarga el trabajo a una sesión central. Repartirá las tareas entre las sesiones de cada proyecto, seguirá el progreso y reunirá los resultados.
 
 [Trabajar en varios proyectos](#cómo-usarlo)
 
-<Screenshot id="console-sessions-sidebar" alt="La barra lateral muestra arriba las sesiones de consola y, bajo cada proyecto, las sesiones que han iniciado, cada una con un icono de estado." />
+<Screenshot id="hub-sessions-sidebar" alt="La barra lateral muestra arriba las sesiones centrales y, bajo cada proyecto, las sesiones que han iniciado, cada una con un icono de estado." />
 
 ## Qué hace
 
-- <strong>La sesión de consola determina a qué proyectos corresponde la solicitud.</strong> Elige entre los proyectos que agrupa su propia consola. Una consola puede tener varias sesiones de consola activas a la vez.
-- <strong>Las sesiones que inicia son sesiones de proyecto normales.</strong> Aparecen bajo sus proyectos en la barra lateral con un pequeño punto del color de la sesión de consola. Puedes abrir cualquiera y escribirle (consulta [Estado de las sesiones e intervención](../session-intervention/)).
-- Una sesión de proyecto abierta por la sesión de consola puede repartir tareas dentro del proyecto. Por ejemplo, puede encargar las pruebas de la API a una sesión secundaria y comunicar los resultados a la sesión de consola.
-- <strong>Las sesiones informan del resultado.</strong> Una sesión iniciada por otra de consola le envía un informe con el resultado del trabajo: completado, fallido o pendiente de una decisión. La sesión de consola te lo muestra en su propia vista de conversación y en el panel de informes, que puede incluir tablas y gráficos. Cuando necesita una decisión, te pregunta en la tarjeta de preguntas.
+- <strong>La sesión central determina a qué proyectos corresponde la solicitud.</strong> Elige entre los proyectos que agrupa su propio espacio de trabajo. Un espacio de trabajo puede tener varias sesiones centrales activas a la vez.
+- <strong>Las sesiones que inicia son sesiones de proyecto normales.</strong> Aparecen bajo sus proyectos en la barra lateral con un pequeño punto del color de la sesión central. Puedes abrir cualquiera y escribirle (consulta [Estado de las sesiones e intervención](../session-intervention/)).
+- Una sesión de proyecto abierta por la sesión central puede repartir tareas dentro del proyecto. Por ejemplo, puede encargar las pruebas de la API a una sesión secundaria y comunicar los resultados a la sesión central.
+- <strong>Las sesiones informan del resultado.</strong> Una sesión iniciada por otra central le envía un informe con el resultado del trabajo: completado, fallido o pendiente de una decisión. La sesión central te lo muestra en su propia vista de conversación y en el panel de informes, que puede incluir tablas y gráficos. Cuando necesita una decisión, te pregunta en la tarjeta de preguntas.
 - <strong>Las sesiones pueden compartir información entre ellas.</strong> Cualquier sesión puede ver las otras sesiones en ejecución y enviarles información. La sesión responsable de la destinataria recibe una copia. Por ejemplo, la sesión del backend puede enviar los nombres de los nuevos campos de la API directamente a la del frontend.
 
 <Aside type="caution" title="Límites">
-- Una sesión de consola trabaja en los proyectos de su propia consola. Si necesita trabajar en un proyecto de otra consola, te pide que inicies una sesión allí.
+- Una sesión central trabaja en los proyectos de su propio espacio de trabajo. Si necesita trabajar en un proyecto de otro espacio de trabajo, te pide que inicies una sesión allí.
 - Todo este trabajo lo hacen agentes de IA. {productName} presenta la información de modo que quede claro que no es una instrucción. El modelo decide si actúa al recibir el mensaje y {productName} no puede imponerle esa decisión.
 - Los agentes siguen pidiendo sus propios permisos. Si una sesión necesita tu aprobación, se detiene y te espera.
 </Aside>
 
 ## Por qué funciona así
 
-- <strong>Los cambios se hacen desde las sesiones de proyecto.</strong> Todo cambio pasa por una sesión que la sesión de consola inicia en el proyecto, para que cargue las instrucciones, skills y ajustes de ese proyecto (consulta [Sesiones nativas de proyecto](../native-project-sessions/)). La sesión de consola puede leer el proyecto y ver lo que cambió una sesión con las herramientas de {productName}, sin ejecutar <code dir="ltr">git status</code> en el proyecto.
+- <strong>Los cambios se hacen desde las sesiones de proyecto.</strong> Todo cambio pasa por una sesión que la sesión central inicia en el proyecto, para que cargue las instrucciones, skills y ajustes de ese proyecto (consulta [Sesiones nativas de proyecto](../native-project-sessions/)). La sesión central puede leer el proyecto y ver lo que cambió una sesión con las herramientas de {productName}, sin ejecutar <code dir="ltr">git status</code> en el proyecto.
 - <strong>Los mensajes de otras sesiones son informativos.</strong> Una sesión recibe instrucciones de aceptar trabajo solo de ti o de la sesión de la que depende. Solo las herramientas de su sesión responsable pueden darle órdenes. Que las otras sesiones puedan comunicarse con ella no les permite asignarle trabajo.
 
 ## Cómo usarlo
 
 <Steps>
 
-1. En la sección de sesiones de consola de la barra lateral, selecciona <strong>Nueva sesión de consola</strong>. Elige el agente y la cuenta en <strong>Abrir sesión de consola</strong> y abre la sesión.
+1. En la sección de sesiones centrales de la barra lateral, selecciona <strong>Nueva sesión central</strong>. Elige el agente y la cuenta en <strong>Abrir sesión central</strong> y abre la sesión.
 
-   Aparece una fila en <strong>Sesiones de consola</strong> con el icono de estado y el del agente.
-2. Describe la solicitud con tus propias palabras en la vista de conversación de la sesión de consola. Si sabes qué proyectos intervienen, nómbralos. Si no, la sesión los determinará.
-3. Observa cómo se reparte el trabajo. Las sesiones que inicia aparecen bajo sus proyectos. Mientras sigue en marcha el trabajo que les encargó, la sesión de consola muestra <strong>Sesiones secundarias trabajando</strong>.
-4. Abre el panel de informes con <strong>Mostrar panel de informes</strong> en la barra superior. Allí aparecen los resúmenes de la sesión de consola.
+   Aparece una fila en <strong>Sesiones centrales</strong> con el icono de estado y el del agente.
+2. Describe la solicitud con tus propias palabras en la vista de conversación de la sesión central. Si sabes qué proyectos intervienen, nómbralos. Si no, la sesión los determinará.
+3. Observa cómo se reparte el trabajo. Las sesiones que inicia aparecen bajo sus proyectos. Mientras sigue en marcha el trabajo que les encargó, la sesión central muestra <strong>Sesiones secundarias trabajando</strong>.
+4. Abre el panel de informes con <strong>Mostrar panel de informes</strong> en la barra superior. Allí aparecen los resúmenes de la sesión central.
 5. Si aparece la [tarjeta de preguntas](../questions/), responde en ella. Atiende los avisos y las solicitudes de permisos del propio agente en el terminal.
-6. Para trabajar directamente con un proyecto, selecciona su sesión en la barra lateral y escríbele. Para iniciar una sesión propia en paralelo, selecciona <strong>Nueva sesión</strong> bajo el proyecto y, en el diálogo, elige en <strong>Informar a</strong> la sesión de consola a la que debe responder.
+6. Para trabajar directamente con un proyecto, selecciona su sesión en la barra lateral y escríbele. Para iniciar una sesión propia en paralelo, selecciona <strong>Nueva sesión</strong> bajo el proyecto y, en el diálogo, elige en <strong>Informar a</strong> la sesión central a la que debe responder.
 
 </Steps>
 
-Sabrás que ha funcionado cuando aparezca el resumen de la sesión de consola en su vista de conversación o en el panel de informes y vuelva a un estado de reposo al terminar las sesiones a su cargo.
+Sabrás que ha funcionado cuando aparezca el resumen de la sesión central en su vista de conversación o en el panel de informes y vuelva a un estado de reposo al terminar las sesiones a su cargo.
 
 ### Ajustes relacionados
 
-- En los ajustes de la consola, <strong>Instrucciones de las sesiones de consola</strong> añade tus propias instrucciones para las sesiones de consola. Tienen prioridad sobre las integradas, aunque una sesión de consola sigue sin poder modificar un proyecto por sí misma.
+- En los ajustes del espacio de trabajo, <strong>Instrucciones de las sesiones centrales</strong> añade tus propias instrucciones para las sesiones centrales. Tienen prioridad sobre las integradas, aunque una sesión central sigue sin poder modificar un proyecto por sí misma.
 - En <strong>Ajustes › Comportamiento de los agentes</strong>, <strong>Aprobar automáticamente las solicitudes de sesión</strong> y los demás controles de aprobación determinan qué solicitudes aprueba {productName} sin preguntarte. Están desactivados de forma predeterminada.
 
 ## Siguiente
@@ -60,4 +60,4 @@ Sabrás que ha funcionado cuando aparezca el resumen de la sesión de consola en
 - [Sesiones nativas de proyecto](../native-project-sessions/): qué carga una sesión iniciada en un proyecto.
 - [Estado de las sesiones e intervención](../session-intervention/): encuentra la sesión que está esperando tu respuesta e intervén.
 - [Supervisión de procesos](../process-monitoring/): consulta los procesos que inician las sesiones.
-- [Tareas programadas](../scheduled-tasks/): inicia una sesión según un horario en una consola o un proyecto.
+- [Tareas programadas](../scheduled-tasks/): inicia una sesión según un horario en un espacio de trabajo o un proyecto.

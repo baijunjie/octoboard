@@ -70,7 +70,7 @@ pub struct HostInfo {
     /// (the server form). A fact of the daemon on its host, which the snapshot fills in.
     pub application: bool,
     /// Whether `export_configuration` reads `projects`: always true for this daemon. Absent from
-    /// a daemon that predates it, which exports every project of the console asked for whatever
+    /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     pub export_projects: bool,
 }

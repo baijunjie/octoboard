@@ -144,10 +144,10 @@ private final class PickerDaemon {
     sync(picker, daemon, "@")
     await eventually { picker.pathPhase == .loaded }
     let current =
-      try decoded(ProtocolFixtures.session(id: "s0", console: "c1", project: "p1", title: "Me"))
+      try decoded(ProtocolFixtures.session(id: "s0", workspace: "c1", project: "p1", title: "Me"))
       as ControlOutput.Session
     let other =
-      try decoded(ProtocolFixtures.session(id: "s1", console: "c1", project: "p1", title: "Other"))
+      try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", project: "p1", title: "Other"))
       as ControlOutput.Session
     let options = picker.options(sessions: [current, other], current: current, title: \.title) { _ in "p1" }
     // Sessions come first, so the first row, which Return picks, is a session where any matches.
@@ -186,7 +186,7 @@ private final class PickerDaemon {
     sync(picker, daemon, "/re")
     sync(picker, daemon, "/rev")
     #expect(daemon.skillRequests == 1)
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     let options = picker.options(sessions: [current], current: current, title: \.title) { _ in nil }
     #expect(options.map(\.label) == ["/review"])
     #expect(try #require(picker.applying(options[0], to: "/rev")) == ("/review ", 8))
@@ -218,7 +218,7 @@ private final class PickerDaemon {
     #expect(picker.isOpen(sending: false))
   }
 
-  @Test func aConsoleSessionListsNoFiles() {
+  @Test func aHubSessionListsNoFiles() {
     let daemon = PickerDaemon()
     let picker = MentionPicker(session: "s1", sleep: noWait)
     sync(picker, daemon, "@", project: nil)
@@ -227,7 +227,7 @@ private final class PickerDaemon {
 
   private func sessions(_ count: Int) throws -> [ControlOutput.Session] {
     try (0..<count).map {
-      try decoded(ProtocolFixtures.session(id: "o\($0)", console: "c1", project: "p1", title: "Other \($0)"))
+      try decoded(ProtocolFixtures.session(id: "o\($0)", workspace: "c1", project: "p1", title: "Other \($0)"))
     }
   }
 
@@ -237,7 +237,7 @@ private final class PickerDaemon {
     let picker = MentionPicker(session: "s1", sleep: noWait)
     sync(picker, daemon, "@")
     await eventually { picker.pathPhase == .loaded }
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     let options = picker.options(sessions: [], current: current, title: \.title) { _ in nil }
     #expect(options.map(\.kind) == [.directory, .directory, .file])
     #expect(
@@ -256,7 +256,7 @@ private final class PickerDaemon {
     sync(picker, daemon, "@src/")
     await eventually { picker.pathPhase == .loaded }
     #expect(picker.pathDirectory == "src")
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     let options = picker.options(sessions: [], current: current, title: \.title) { _ in nil }
     #expect(options.map(\.label) == ["src/", "src/ui", "src/core.swift"])
     #expect(options.map(\.walked) == [true, false, false])
@@ -271,7 +271,7 @@ private final class PickerDaemon {
   }
 
   @Test func aFolderWalkedIntoIsOfferedOnlyOnceListedAndNeverForAPathWithAPercentEscape() async throws {
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     // A folder that cannot be listed, such as one whose name is still being typed, is not offered.
     let failing = PickerDaemon()
     failing.listFails = true
@@ -305,7 +305,7 @@ private final class PickerDaemon {
     let daemon = PickerDaemon()
     daemon.directories["big"] = (0..<40).map { entry(String(format: "f%02d", $0)) }
     daemon.directories["empty"] = []
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     let picker = MentionPicker(session: "s1", sleep: noWait)
     sync(picker, daemon, "@big/")
     await eventually { picker.pathPhase == .loaded }
@@ -325,7 +325,7 @@ private final class PickerDaemon {
     let daemon = PickerDaemon()
     let picker = MentionPicker(session: "s1", sleep: noWait)
     sync(picker, daemon, "@", project: nil)
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     let offered = picker.options(sessions: try sessions(40), current: current, title: \.title) { _ in nil }
     #expect(offered.count == 30)
     #expect(Set(offered.map(\.id)).count == 30)
@@ -395,7 +395,7 @@ private final class PickerDaemon {
     sync(picker, daemon, "/")
     await eventually { daemon.skillRequests == 2 }
     #expect(picker.skillPhase == .loading)
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     #expect(
       picker.options(sessions: [], current: current, title: \.title) { _ in nil }.map(\.label) == ["/review"])
     gate.release()
@@ -413,7 +413,7 @@ private final class PickerDaemon {
     sync(picker, daemon, "plain")
     sync(picker, daemon, "/")
     await eventually { picker.skillPhase == .failed }
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     #expect(picker.options(sessions: [], current: current, title: \.title) { _ in nil }.isEmpty)
   }
 
@@ -423,7 +423,7 @@ private final class PickerDaemon {
     picker.sync(
       text: "run $re now", caret: 7, skill: codex, project: "p1", browse: daemon.browse, request: daemon.request)
     await eventually { picker.skillPhase == .loaded }
-    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let current = try decoded(ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Me")) as ControlOutput.Session
     let option = try #require(picker.options(sessions: [], current: current, title: \.title) { _ in nil }.first)
     #expect(option.label == "$review")
     #expect(try #require(picker.applying(option, to: "run $re now")) == ("run $review now", 11))

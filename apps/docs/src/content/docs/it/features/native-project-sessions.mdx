@@ -19,18 +19,18 @@ Una sessione di progetto ti consente di parlare con l’agente direttamente nell
 - <strong>La configurazione del progetto si applica normalmente.</strong> L’agente trova il file di istruzioni, le skill, gli hook e le regole di autorizzazione del progetto come quando lavora fuori da {productName}. I server MCP del progetto continuano a funzionare insieme a quello di {productName}. Se il progetto definisce un hook e {productName} ne ha uno proprio, vengono eseguiti entrambi.
 - <strong>Le aggiunte alla sessione valgono solo per l’avvio.</strong> {productName} lascia intatti il progetto e le impostazioni dell’agente, senza aggiungere file di istruzioni, file di impostazioni o hook al progetto. Ciò che aggiunge alla sessione, come gli hook di stato e il proprio server MCP, vale solo per quell’avvio. Le poche eccezioni derivano tutte da funzioni che usi o attivi. [Il tuo sistema resta com’era](../../your-system/) le elenca e spiega come annullare ogni aggiunta o perché rimane. Le operazioni Git (pull, anche automatico, cambio di branch, ripristino e push) modificano un progetto solo se le scegli o le attivi.
 - <strong>Spetta a te e all’agente decidere se fidarvi della cartella del progetto.</strong> {productName} lascia sempre a voi la decisione. Se l’agente chiede se fidarsi di una cartella, {productName} risponde solo dopo che gli hai dato il permesso per quel progetto. L’agente registra direttamente la scelta. Fino ad allora, l’agente tralascia parte della configurazione del progetto. Grok Build omette tutte le istruzioni, gli hook e i server MCP del progetto, mentre Claude Code ignora le regole di autorizzazione del progetto. Per Grok Build, {productName} copia poi la singola voce di attendibilità scritta dall’agente nel tuo archivio delle cartelle attendibili.
-- <strong>Ogni progetto può avere il proprio agente, account e modello.</strong> Le impostazioni del progetto contengono l’agente predefinito e, per ciascun agente, l’account, il modello e il livello di ragionamento delle sue sessioni. Per le opzioni lasciate vuote valgono le impostazioni della console. Le sessioni di progetti diversi funzionano in modo indipendente, ognuna nella propria cartella.
+- <strong>Ogni progetto può avere il proprio agente, account e modello.</strong> Le impostazioni del progetto contengono l’agente predefinito e, per ciascun agente, l’account, il modello e il livello di ragionamento delle sue sessioni. Per le opzioni lasciate vuote valgono le impostazioni dell’area di lavoro. Le sessioni di progetti diversi funzionano in modo indipendente, ognuna nella propria cartella.
 - <strong>Un controllo facoltativo limita la sessione al suo progetto.</strong> Con <strong>Limita le sessioni al proprio progetto</strong> attivo, una sessione di progetto che modifica file o aggiorna un branch di un altro progetto registrato viene fermata e invitata a chiedere una sessione di quel progetto.
 
 <Aside type="caution" title="Limiti del controllo">
-Il controllo è disattivato per impostazione predefinita e si applica alle sole sessioni di progetto, escludendo le sessioni di console e il tuo terminale. Controlla gli strumenti dell’agente per modificare i file e le modifiche ai branch. Un file scritto tramite un comando di shell viene quindi rilevato solo al commit. Il controllo sulle modifiche ai file vale dal prossimo avvio della sessione. Quello su commit e aggiornamenti dei branch si applica subito anche alle sessioni in corso. Le modifiche lasciate senza commit in un altro progetto non vengono annullate. In caso di dubbio, il controllo lascia passare l’operazione.
+Il controllo è disattivato per impostazione predefinita e si applica alle sole sessioni di progetto, escludendo le sessioni centrali e il tuo terminale. Controlla gli strumenti dell’agente per modificare i file e le modifiche ai branch. Un file scritto tramite un comando di shell viene quindi rilevato solo al commit. Il controllo sulle modifiche ai file vale dal prossimo avvio della sessione. Quello su commit e aggiornamenti dei branch si applica subito anche alle sessioni in corso. Le modifiche lasciate senza commit in un altro progetto non vengono annullate. In caso di dubbio, il controllo lascia passare l’operazione.
 </Aside>
 
 ## Come si usa
 
 <Steps>
 
-1. Scegli <strong>Nuova console</strong>, usa un nome come «Progetti personali», scegli un agente predefinito e crea la console. La console contiene progetti e sessioni. Se ne hai già una, salta questo passaggio.
+1. Scegli <strong>Nuova area di lavoro</strong>, usa un nome come «Progetti personali», scegli un agente predefinito e crea l’area di lavoro. L’area di lavoro contiene progetti e sessioni. Se ne hai già una, salta questo passaggio.
 2. Scegli <strong>Aggiungi progetto</strong> e seleziona la cartella di un progetto che conosci.
 3. Scegli <strong>Nuova sessione</strong> sotto il progetto, controlla l’agente e l’account, poi seleziona <strong>Apri</strong>. Se l’agente ti chiede se consideri attendibile la cartella, controlla prima il percorso.
 4. Scrivi «Dimmi la directory di lavoro e le cartelle principali di questo progetto», poi verifica i percorsi nella risposta.
@@ -39,11 +39,11 @@ Il controllo è disattivato per impostazione predefinita e si applica alle sole 
 
 ## Modificare le impostazioni predefinite del progetto
 
-Dal menu del progetto scegli <strong>Impostazioni del progetto</strong>. Imposta agente predefinito, account, modello e impegno di ragionamento. All’apertura di una sessione prevale la scelta manuale dell’agente, seguita dalle impostazioni del progetto e infine da quelle della console.
+Dal menu del progetto scegli <strong>Impostazioni del progetto</strong>. Imposta agente predefinito, account, modello e impegno di ragionamento. All’apertura di una sessione prevale la scelta manuale dell’agente, seguita dalle impostazioni del progetto e infine da quelle dell’area di lavoro.
 
 Apri <strong>Avanzate</strong> e scegli la scheda dell’agente in <strong>Impostazioni di avvio dell’agente</strong> per configurare il modello e lo sforzo di ragionamento. La sezione <strong>Flusso di lavoro Git</strong> sottostante vale per l’intero progetto.
 
-<Screenshot id="project-launch-settings" alt="La finestra “Impostazioni del progetto”, con l’agente predefinito e le impostazioni di avvio lasciati ai valori della console." />
+<Screenshot id="project-launch-settings" alt="La finestra “Impostazioni del progetto”, con l’agente predefinito e le impostazioni di avvio lasciati ai valori dell’area di lavoro." />
 
 ## Limitare le modifiche al progetto della sessione
 

@@ -44,7 +44,7 @@ export function useSiteSeo() {
   const description = computed(() =>
     t(pageSeoKeys[kind.value as ContentPageKind]?.description ?? pageSeoKeys.home.description),
   );
-  const siteDescription = computed(() => t("workspaceSeoSummary"));
+  const siteDescription = computed(() => t("appSeoSummary"));
 
   useHead(() => {
     const contentPage = kind.value !== "other";
@@ -149,7 +149,7 @@ export function useSiteSeo() {
     ogImageWidth: 1200,
     ogImageHeight: 630,
     ogImageAlt: () =>
-      `${config.public.appName} — ${t("brandSlogan")} — ${t("brandSloganMeaning")} — ${[t("workspaceTitle"), t("workspaceTitleSecond"), t("workspaceTitleAccent")].join(" ")}`,
+      `${config.public.appName} — ${t("brandSlogan")} — ${t("brandSloganMeaning")} — ${[t("heroTitle"), t("heroTitleSecond"), t("heroTitleAccent")].join(" ")}`,
     ogType: "website",
     ogSiteName: config.public.appName,
     twitterCard: "summary_large_image",

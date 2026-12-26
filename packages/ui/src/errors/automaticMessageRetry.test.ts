@@ -7,7 +7,7 @@ import { classifyError } from "./errorRecovery";
 import { format } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 
-const records = { consoles: new Map(), projects: new Map(), sessions: new Map() };
+const records = { workspaces: new Map(), projects: new Map(), sessions: new Map() };
 
 it.each(["en", "zh-CN"] as const)("distinguishes automatic submit retry from legacy manual recovery in %s", (language) => {
   const agent = "Claude Code";

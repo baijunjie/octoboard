@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { fakeTimers } from "../test/clock";
-import { console_ } from "../fixtures/archiveSessions";
+import { workspace_ } from "../fixtures/archiveSessions";
 import { ArchiveLayer, EXIT_FALLBACK_MS } from "./ArchiveLayer";
 
 vi.mock("./ArchiveView", () => ({
@@ -20,7 +20,7 @@ function mount() {
   vi.stubGlobal("matchMedia", () => reduced);
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  const view = { console: console_, sessions: [], consoles: new Map(), projects: new Map(), accounts: [], defaultNames: {}, providers: [], onSelect() {}, onReopen() {}, onOpenDialog() {}, dialogOpen: false, onClose() {} };
+  const view = { workspace: workspace_, sessions: [], workspaces: new Map(), projects: new Map(), accounts: [], defaultNames: {}, providers: [], onSelect() {}, onReopen() {}, onOpenDialog() {}, dialogOpen: false, onClose() {} };
   const show = (open: boolean) => act(() => root.render(<ArchiveLayer view={open ? view : undefined} />));
   onTestFinished(() => {
     act(() => root.unmount());

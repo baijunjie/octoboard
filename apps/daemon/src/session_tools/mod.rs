@@ -1,6 +1,6 @@
 //! The static description of the Octoboard MCP tools and what sessions are told about them: the
 //! tool catalogue ([`catalogue`]), the role description a session is launched with ([`role`]), the
-//! text of the console session's instruction file ([`console_instructions`]), the guide to the
+//! text of the hub session's instruction file ([`workspace_instructions`]), the guide to the
 //! pages a session pushes ([`page_guide`]), whom a project session reports to as that text depends
 //! on it ([`Owner`]), and the limit on a forwarded call ([`CALL_TIMEOUT`]).
 //! Pure data and text, with no behavior of its own: whoever announces or runs the tools, or tells a
@@ -20,13 +20,13 @@ macro_rules! started_session_account_rule {
 }
 
 pub mod catalogue;
-pub mod console_instructions;
 pub(crate) mod extensions_guide;
 mod memory_index;
 pub mod page_guide;
 pub mod role;
 pub(crate) mod skill_index;
 pub(crate) mod tool_guides;
+pub mod workspace_instructions;
 
 use std::time::Duration;
 
@@ -42,11 +42,11 @@ pub(crate) const CALL_TIMEOUT: Duration = Duration::from_secs(600);
 /// written so that it still holds afterwards.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Owner {
-    /// The console session a worker reports to.
-    Console,
-    /// The console session a coordinator reports to, which a coordinator has only under a console
+    /// The hub session a worker reports to.
+    Hub,
+    /// The hub session a coordinator reports to, which a coordinator has only under a hub
     /// session: the one that opened it, one it bound itself to, or the one it was transferred to.
-    ConsoleOfCoordinator,
+    HubOfCoordinator,
     /// A project coordinator, named by Octoboard's id for it: a title can be renamed after the text
     /// naming it has been recorded for good.
     Project { session_id: String },
@@ -56,6 +56,6 @@ impl Owner {
     /// Whether the session that has this owner is a worker, which decides the tools its MCP server
     /// announces.
     pub fn of_worker(&self) -> bool {
-        !matches!(self, Owner::ConsoleOfCoordinator)
+        !matches!(self, Owner::HubOfCoordinator)
     }
 }

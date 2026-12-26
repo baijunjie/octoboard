@@ -6,12 +6,12 @@ fn fixture() -> (Arc<AppState>, ScratchDir, Session) {
     let (state, dir) = app_state("restore-launch-overrides");
     state
         .store
-        .insert_console(&crate::coordinator::test_support::console(
+        .insert_workspace(&crate::coordinator::test_support::workspace(
             AgentId::CODEX,
             &dir,
         ))
         .unwrap();
-    let mut before = bare_session("s", SessionKind::Console);
+    let mut before = bare_session("s", SessionKind::Hub);
     before.agent = AgentId::CODEX;
     before.model = Some(None);
     before

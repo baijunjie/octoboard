@@ -16,7 +16,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 ## Nasıl çalışır
 
 - <strong>Yeni oturum bir devir paketi okur.</strong> Paket, {productName} uygulamasının önceki oturumun kayıtlarından model kullanmadan oluşturduğu bir Markdown dosyasıdır. Önceki oturumun ayrıntılarını, sorumlu olduğu dalları ve durumlarını, sahibi olduğu oturumları, son yapılacaklar listesini, düzenlediği dosyaları ve konuşmayı içerir. Konuşmada sizin mesajlarınız ve ajanın yanıtları bulunur. Araç çıktısı, dosya içeriği ve akıl yürütme kaydı bulunmaz. Yeni oturuma başka bir şey yapmadan önce dosyanın tamamını okuması söylenir.
-- <strong>Yeni oturum öncekinin yerini tamamen alır.</strong> Aynı projeyi veya konsolu, adı, sahibi, rolü ve sabitleme durumunu korur. Önceki oturumun sahip olduğu oturumları ve sorumlu olduğu dalları devralır. Ajanın işlemi sonlandığında kapanan Claude Code arka plan kabukları gibi işlemler hariç, önceki oturumun başlattığı işlemler çalışmaya devam eder ve yeni oturuma bağlanır. Önceki oturum için bekleyen mesajlar da yeni oturuma geçer.
+- <strong>Yeni oturum öncekinin yerini tamamen alır.</strong> Aynı projeyi veya çalışma alanını, adı, sahibi, rolü ve sabitleme durumunu korur. Önceki oturumun sahip olduğu oturumları ve sorumlu olduğu dalları devralır. Ajanın işlemi sonlandığında kapanan Claude Code arka plan kabukları gibi işlemler hariç, önceki oturumun başlattığı işlemler çalışmaya devam eder ve yeni oturuma bağlanır. Önceki oturum için bekleyen mesajlar da yeni oturuma geçer.
 - <strong>Devir ancak siz veya oturumun sahibi istediğinde gerçekleşir.</strong> Hesabın kullanım hakkı tükense bile {productName} oturumu kendiliğinden devretmez. İlgili ayarı açarsanız oturumu aynı ajanın başka hesabına geçirebilir. Bkz. [Hesap değiştirerek devam etme](../account-continuity/). Devir, ajanı değiştirmek içindir.
 - <strong>Sınırlar.</strong> Yeni ajan yalnızca kaydı okur. Yazıya geçirilmemiş bilgileri gözden kaçırabilir. Dallar ve çalışma ağaçları yeni oturuma geçtiği için temizlenmez. Başka kullanılabilir ajan yoksa <strong>Devret</strong> seçeneği devre dışı görünür.
 
@@ -41,7 +41,7 @@ Devirden sonra geliştirme sunucusunu yeniden başlatmadan önce yeni oturumun d
 
 Pencere kapandığında, yeni oturum seçildiğinde ve önceki arşivlendiğinde devir tamamlanır. İş taşındıktan sonra bir sorun çıkarsa <strong>Devir tamamlanamadı</strong> başlıklı uyarı hangi oturumu arşivlemeniz veya kontrol etmeniz gerektiğini söyler.
 
-Konsol oturumu veya koordinatör gibi başka oturumların sahibi olan bir oturum da kendi oturumlarını devredebilir. Önce <strong>Oturum devredilsin mi?</strong> başlıklı pencerede onayınız istenir. Ajanı, hesabı ve ayarları değiştirebilir veya <strong>Reddet</strong> seçeneğini seçebilirsiniz. Soruyu atlamak için <strong>Ayarlar › Ajan davranışı</strong> altında <strong>Devirleri otomatik onayla</strong> ayarını açın.
+Merkez oturumu veya koordinatör gibi başka oturumların sahibi olan bir oturum da kendi oturumlarını devredebilir. Önce <strong>Oturum devredilsin mi?</strong> başlıklı pencerede onayınız istenir. Ajanı, hesabı ve ayarları değiştirebilir veya <strong>Reddet</strong> seçeneğini seçebilirsiniz. Soruyu atlamak için <strong>Ayarlar › Ajan davranışı</strong> altında <strong>Devirleri otomatik onayla</strong> ayarını açın.
 
 ## Diğer ajanın yapılandırmasını kullanma
 
@@ -53,7 +53,7 @@ Bazı ajanlar başka bir ajanın yapılandırmasını da yükleyebilir. Böylece
 - Yüklenemeyen beceriler, alt ajanlar ve komutlar oturumdaki bir bildirimde listelenir. {productName} güvenle aktaramadığı sunucuyu atlar. Pencerede hangi sunucunun atlandığı belirtilmez. Codex’in proje yapılandırması yalnızca Codex’in güvendiği klasörlerde geçerlidir.
 - Grok Build’in kendi Claude Code desteği vardır ve yapılandırması bunu kapatmadıkça açıktır. Bu yüzden anahtar kapalıyken de Claude Code yapılandırmasını yükleyebilir. Bu yapılandırma kapatsa bile Claude Code’un alt ajanlarını yükler.
 
-Bir ajanın tüm hesaplarına uygulanacak anahtarı ayarlamak için <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın ve ajanın menüsünden <strong>Ayarlar</strong> seçeneğini seçin. Anahtarı <strong>Ajan ayarları</strong> penceresinde bulun. Bir konsol, proje veya tek bir oturum kendi değerini belirleyebilir. <strong>İleri düzey</strong> bölümünde <strong>Projeyle aynı</strong> gibi seçenekler görünür.
+Bir ajanın tüm hesaplarına uygulanacak anahtarı ayarlamak için <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın ve ajanın menüsünden <strong>Ayarlar</strong> seçeneğini seçin. Anahtarı <strong>Ajan ayarları</strong> penceresinde bulun. Bir çalışma alanı, proje veya tek bir oturum kendi değerini belirleyebilir. <strong>İleri düzey</strong> bölümünde <strong>Projeyle aynı</strong> gibi seçenekler görünür.
 
 ## Sonraki adım
 

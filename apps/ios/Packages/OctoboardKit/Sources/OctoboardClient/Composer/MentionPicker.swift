@@ -93,7 +93,7 @@ public final class MentionPicker {
 
   /// Reads the mention at `caret` of `text`, the editor's (`focused` with nothing selected; nil otherwise), for an agent
   /// that names skills by `skill`, and asks for what it needs: the files of `project` for an `@` mention (none for a
-  /// console session), a short wait after the last keystroke; the skills once each time the skill picker opens.
+  /// hub session), a short wait after the last keystroke; the skills once each time the skill picker opens.
   public func sync(
     text: String, caret: Int?, skill: ControlOutput.SkillMention?, project: String?, browse: @escaping Browse,
     request: @escaping SessionComposer.Request

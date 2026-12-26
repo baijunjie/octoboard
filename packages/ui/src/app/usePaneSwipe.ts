@@ -23,7 +23,7 @@ export function usePaneSwipe({
   togglePanel,
 }: {
   asideFloats: boolean;
-  /** There is no drawer to swipe open: no console, and no devices page standing in for its sessions. */
+  /** There is no drawer to swipe open: no workspace, and no devices page standing in for its sessions. */
   noSidebar: boolean;
   sidebarOpen: boolean;
   toggleSidebar: () => void;

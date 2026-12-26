@@ -107,29 +107,29 @@ it("keeps the selected agent and the account picker when the last named account 
   expect(pickerNamed("Claude Code account").textContent).toContain("Default");
 });
 
-it.each(["inherit", "pick", "clear"] as const)("opens console sessions with console launch settings: %s", async (mode) => {
+it.each(["inherit", "pick", "clear"] as const)("opens hub sessions with workspace launch settings: %s", async (mode) => {
   const { container, root, daemon } = renderDialog([hub1], {
     settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: null, default_clone_dir: "", git_workflow: DEFAULT_GIT_WORKFLOW, accounts: [
-      accountOf("a-console", "claude", "Console account", "/accounts/console"),
+      accountOf("a-workspace", "claude", "Workspace account", "/accounts/workspace"),
       accountOf("a-codex", "codex", "Codex work", "/accounts/codex"),
     ] },
   }, {
-    accounts: { claude: "a-console", codex: "a-codex" }, launch: { claude: { model: "opus", effort: "high" }, codex: { model: "codex-console", effort: "medium" } },
+    accounts: { claude: "a-workspace", codex: "a-codex" }, launch: { claude: { model: "opus", effort: "high" }, codex: { model: "codex-workspace", effort: "medium" } },
   }, { kind: "choose" }, null);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   answerSessionModels(daemon);
-  expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe("Open console session");
-  expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("The session will be opened in the console Main.");
+  expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe("Open hub session");
+  expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("The session will be opened in the workspace Main.");
   expect(document.body.textContent).not.toContain("Report to");
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
   expect(name.placeholder).toBe("Enter a prefix for the session name");
   expect(pickerNamed("Agent").textContent).toContain("Claude Code");
-  expect(pickerNamed("Claude Code account").textContent).toContain("Console account");
+  expect(pickerNamed("Claude Code account").textContent).toContain("Workspace account");
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "list_agent_models")).toBe(false);
   await act(async () => buttons().find((button) => button.textContent === "Advanced")!.click());
   expect(pickerNamed("Model").textContent).toContain("Opus");
   expect(pickerNamed("Reasoning effort").textContent).toContain("high");
-  expect(document.body.textContent).toContain("Unchanged values follow the console settings.");
+  expect(document.body.textContent).toContain("Unchanged values follow the workspace settings.");
   if (mode === "pick") {
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Release coordination");
@@ -138,7 +138,7 @@ it.each(["inherit", "pick", "clear"] as const)("opens console sessions with cons
     await act(async () => pickerNamed("Agent").click());
     await act(async () => optionElements().find((option) => option.getAttribute("data-key") === "codex")!.click());
     expect(pickerNamed("Codex account").textContent).toContain("Codex work");
-    expect(pickerNamed("Model").textContent).toContain("codex-console");
+    expect(pickerNamed("Model").textContent).toContain("codex-workspace");
     expect(pickerNamed("Reasoning effort").textContent).toContain("medium");
     await act(async () => pickerNamed("Codex account").click());
     await act(async () => optionElements().find((option) => option.textContent === "Default")!.click());
@@ -156,7 +156,7 @@ it.each(["inherit", "pick", "clear"] as const)("opens console sessions with cons
   expect(sent).not.toHaveProperty("project_id");
   expect(sent).not.toHaveProperty("bound_to");
   if (mode === "inherit") {
-    expect(sent).toMatchObject({ agent: "claude", account: "a-console" });
+    expect(sent).toMatchObject({ agent: "claude", account: "a-workspace" });
     expect(sent).not.toHaveProperty("model");
     expect(sent).not.toHaveProperty("effort");
     expect(sent).toHaveProperty("title", "Main session");
@@ -167,7 +167,7 @@ it.each(["inherit", "pick", "clear"] as const)("opens console sessions with cons
   }
 });
 
-it("opens console sessions on the console's default agent and its account", async () => {
+it("opens hub sessions on the workspace's default agent and its account", async () => {
   const { container, root, daemon } = renderDialog([], {
     settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: null, default_clone_dir: "", git_workflow: DEFAULT_GIT_WORKFLOW, accounts: [
       accountOf("a-codex", "codex", "Work", "/accounts/codex"),
@@ -211,11 +211,11 @@ it.each(["Backspace", "Delete"])("clears a launch choice with %s only while its 
 });
 
 it.each([
-  ["the project's own value over the console's project session one", { launch: { claude: { model: "opus" } } }, { project_session_launch: { claude: { model: "sonnet" } } }, "Opus", "The agent's own setting"],
-  ["the console's project session values where the project sets none", {}, { project_session_launch: { claude: { model: "sonnet", effort: "low" } } }, "Sonnet", "low"],
-  ["each value from the project, else from the console", { launch: { claude: { effort: "high" } } }, { project_session_launch: { claude: { model: "sonnet", effort: "low" } } }, "Sonnet", "high"],
-] as const)("opens a project session on %s", async (_, projectValues, consoleValues, model, effort) => {
-  const { container, root, daemon } = renderDialog([], {}, consoleValues, { kind: "unbound" }, projectValues);
+  ["the project's own value over the workspace's project session one", { launch: { claude: { model: "opus" } } }, { project_session_launch: { claude: { model: "sonnet" } } }, "Opus", "The agent's own setting"],
+  ["the workspace's project session values where the project sets none", {}, { project_session_launch: { claude: { model: "sonnet", effort: "low" } } }, "Sonnet", "low"],
+  ["each value from the project, else from the workspace", { launch: { claude: { effort: "high" } } }, { project_session_launch: { claude: { model: "sonnet", effort: "low" } } }, "Sonnet", "high"],
+] as const)("opens a project session on %s", async (_, projectValues, workspaceValues, model, effort) => {
+  const { container, root, daemon } = renderDialog([], {}, workspaceValues, { kind: "unbound" }, projectValues);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   answerSessionModels(daemon);
   await act(async () => buttons().find((button) => button.textContent === "Advanced")!.click());
@@ -223,7 +223,7 @@ it.each([
   expect(pickerNamed("Reasoning effort").textContent).toContain(effort);
 });
 
-it("opens a console session on the console session value, not the project session one", async () => {
+it("opens a hub session on the hub session value, not the project session one", async () => {
   const { container, root, daemon } = renderDialog([], {}, { launch: { claude: { model: "opus" } }, project_session_launch: { claude: { model: "sonnet" } } }, { kind: "unbound" }, null);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   answerSessionModels(daemon);

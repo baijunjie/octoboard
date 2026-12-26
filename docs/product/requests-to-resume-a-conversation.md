@@ -18,8 +18,8 @@ this request it resumed nothing. What follows is what differs.
 
 ## Who is offered the tool
 
-Every session that is offered `request_session` is offered `request_resume_session`: a console session or a project
-coordinator or worker, regardless of reporting relationship. The console session's instruction file and every project
+Every session that is offered `request_session` is offered `request_resume_session`: a hub session or a project
+coordinator or worker, regardless of reporting relationship. The hub session's instruction file and every project
 session's role description describe it: it resumes a conversation by its agent conversation id, bringing back the
 session that holds it or opening a session that is nobody's on the agent's record of it; it is to be used only when the
 user asked for that conversation to be resumed; it can resume any session, not only the caller's (where the caller has
@@ -33,7 +33,7 @@ are instructions for the agent; the user's approval is what Octoboard enforces.
 | Argument | Required | Contents |
 |---|---|---|
 | `conversation` | yes | The agent's own conversation id — the session ID the agent shows, which its resume command takes — as a UUID in any spelling. An Octoboard session id is not one. |
-| `project` | no | The project the conversation is resumed in, playing the part of the project whose session dialog the tab is in: by id in any console, or by a name that is unambiguous among the caller's own console's projects, else among every console's. Defaults to a project session's own project; a console session has to give it. |
+| `project` | no | The project the conversation is resumed in, playing the part of the project whose session dialog the tab is in: by id in any workspace, or by a name that is unambiguous among the caller's own workspace's projects, else among every workspace's. Defaults to a project session's own project; a hub session has to give it. |
 | `title` | no | For a new session opened on an agent's record, this supplies the optional **Name prefix**. The project name is the fixed default. For an archived session that holds the conversation, this sets the prefix once it is reopened. Refused for an interrupted session, which keeps its name. Its description tells the agent to write it in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
 | `model`, `effort` | no | Only for a new session opened on an agent's record: its model and reasoning effort, as the tab's Advanced section sets them; blank is the agent's own default, and any other must be one the agent offers. A session that holds the conversation keeps its own. |
 | `compatibility` | no | Only for a new session opened on an agent's record: its own compatibility switches, as the tab's Advanced section sets them, each `true` or `false` to hold that value or `null` to follow (see "Accounts and launch settings in arguments and results" in `docs/product/agent-settings-tools.md`); a switch the record's agent does not declare is refused. A session that holds the conversation keeps its own. |
@@ -52,11 +52,11 @@ agent searched, in its default account and every stored account of it.
 **A request that could never be carried out is refused before the user is asked**, with the reason in prose, no
 dialog shown and nothing changed:
 
-- a project that does not exist, a name that names more than one, or a console session that gives no project;
+- a project that does not exist, a name that names more than one, or a hub session that gives no project;
 - a `conversation` left out, or one that is not a UUID;
 - a conversation held by a session of another project, which the refusal names with where it is, telling the agent to
   ask again with `project` set to that session's project;
-- a conversation held by a console session, which cannot be resumed this way;
+- a conversation held by a hub session, which cannot be resumed this way;
 - a conversation no session holds and no searched account has a record of;
 - a conversation held by the caller itself;
 - a conversation held by a session bound to the caller, which needs no approval: the refusal points to
@@ -116,7 +116,7 @@ The call returns:
 |---|---|
 | `action` | `reopened`, `resumed`, `opened` or `already_running`, as above. |
 | `session` | The session reopened, resumed, opened or found running. |
-| `kind`, `agent`, `title`, `console`, `project` | That session's, as they stand after the approval. |
+| `kind`, `agent`, `title`, `workspace`, `project` | That session's, as they stand after the approval. |
 | `owner` | The session it reports to, or null when it reports to the user. |
 | `reopened_owners` | The ids of the archived owners the approval reopened with it; empty for none. |
 | `renamed` | Present only when the request asked for a rename that was still needed: true when it was given, false when it could not be. |
@@ -160,14 +160,14 @@ would do, and **Refuse** beside it:
 place given only where it is not the project of the session in question.
 
 - **To reopen or resume a session**, the sentence names that session by its displayed name (see "Displayed names" in
-  `docs/product/session-titles.md`), its agent, its account, its project and that project's console, and says whom it
+  `docs/product/session-titles.md`), its agent, its account, its project and that project's workspace, and says whom it
   reports to: the user, or its owner, named. Where archived owners would be reopened with it, a following sentence names
   them, as they stood when the request was made.
 - **To resume a conversation from an agent's record**, the sentence names the conversation by its id, the agent and the
   account that hold the record (the default account by the name the account pickers give it), and the project and its
-  console, and says the new session would report to the user.
+  workspace, and says the new session would report to the user.
 
-A session, project or console the window does not know is named by its id, and the account of a session the window
+A session, project or workspace the window does not know is named by its id, and the account of a session the window
 does not know is shown as a dash. **Nothing the agent wrote is shown**: the request carries no text of the agent's to
 show, so the dialog has no disclosure of one (see "The confirmation dialog" in `docs/product/session-requests.md`), and
 a name the request would give an archived session is not shown either.

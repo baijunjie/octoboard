@@ -100,7 +100,7 @@ What follows the current language:
   `docs/product/waiting-session-notifications.md`);
 - the errors and notices the daemon reports. The daemon reports each as a stable code with its details, and the UI words
   it in the current language whenever it has a sentence for the code and the report carries every detail that sentence
-  shows (a detail sent empty counts as missing); a sentence that shows no detail is always worded so. A console,
+  shows (a detail sent empty counts as missing); a sentence that shows no detail is always worded so. A workspace,
   project, session or shell terminal it mentions is shown by that record's current name, a shell terminal's being its
   title (by its id when the UI does not know the record). A report the UI has a sentence for but that lacks a detail
   the sentence shows is shown in the daemon's own English text instead. A report the UI has no wording for — one from a
@@ -150,7 +150,7 @@ What does not follow it:
 - **Existing session names.** A created name keeps its saved wording when the UI's language changes, including one that
   used the localized default when it was created (see "The session dialog" in `docs/product/opening-sessions.md`).
 - **The terminal.** What the agent draws is laid out left to right whatever the language, and is never mirrored.
-- **Text aimed at the agents** — the console session's instructions, the tool descriptions and the tools' replies, the
+- **Text aimed at the agents** — the hub session's instructions, the tool descriptions and the tools' replies, the
   prompts injected into a launch — stays English whatever the language. Only what the user reads in Octoboard's own UI
   is localized. What a session is told of the user's language names it, in English, without translating anything else
   (see "The guidance on the user's language" in `docs/product/launching-agents.md`).
@@ -225,7 +225,7 @@ The language changes:
   refuses it, an error is shown and the window goes back to the language the daemon holds, as the window last knew it,
   or to the language it showed before the pick when the daemon holds none this build offers; the pick is not sent again
   later;
-- **when a console session changes it** through the settings tools, under the same rule about offered tags (see
+- **when a hub session changes it** through the settings tools, under the same rule about offered tags (see
   "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`); every open
   window of that daemon follows;
 - **when an import applies the General section** of a configuration document that carries a language this build

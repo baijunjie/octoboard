@@ -20,7 +20,7 @@ import type { FixtureError, FixtureFile, FixtureFiles } from "./sampleFiles";
 /** The daemon's scheduled tasks: what a window lists, and what the requests that create, change, run and delete them go
  * on from. */
 export interface ScheduledTasksFixture {
-  /** Oldest first, as the daemon lists them. A task's console, and its project if it has one, are the scenario's. */
+  /** Oldest first, as the daemon lists them. A task's workspace, and its project if it has one, are the scenario's. */
   tasks: ScheduledTask[];
   /** The kept runs of a task, most recent first, by task id; a task left out has none. */
   runs?: Record<string, ScheduledTaskRun[]>;
@@ -74,7 +74,7 @@ export interface NoticeNotificationFixture {
 }
 
 /** What the daemon holds of the memories, and how it answers the dialogs that show them (`fixtureMemory.ts`). Each entry
- * names its scope: a console, or the place (host and path) that a project shown there is at. The requests are answered as
+ * names its scope: a workspace, or the place (host and path) that a project shown there is at. The requests are answered as
  * the daemon does: a save creates or updates the entry as the user, a deletion removes it, and every client hears of the
  * change from `memory_saved` or `memories_deleted`. The places whose memory no project is at (`list_orphaned_memories`)
  * follow from the entries and the projects of the scenario's state. */
@@ -83,7 +83,7 @@ export interface MemoryFixture {
   entries?: readonly MemoryEntry[];
   /** `list_memories` is never answered (`"pending"`) or refused with this error. Left out, it is answered from `entries`. */
   listing?: FixtureError | "pending";
-  /** Entries as the daemon holds them now, newer than the `entries` the window was told of: a console session saved them and
+  /** Entries as the daemon holds them now, newer than the `entries` the window was told of: a hub session saved them and
    * the window did not hear (a broadcast lost across a reconnection). Listings answer from `entries`, and so do reads until a save
    * is refused: a save is checked against these, so an update of the version the window knows is refused with
    * `memory_changed` (the session saved after the window read the entry), and a read after that finds the newer one. */
@@ -292,7 +292,7 @@ export interface Fixture {
    * for a read that is never answered, or a daemon error refusing the request. A session not listed has
    * an empty history. */
   sessionHistory?: Record<string, HistoryMessage[] | "unavailable" | "pending" | FixtureError>;
-  /** Console sessions whose `list_pages` the daemon refuses, by id, with that error; every other one is listed. */
+  /** Hub sessions whose `list_pages` the daemon refuses, by id, with that error; every other one is listed. */
   pageListErrors?: Record<string, FixtureError>;
   /** The question sets the daemon holds from the start, one per session: each session's record carries the hand and
    * its set's id, as the daemon publishes it (`fixtureQuestions.ts`). `FixtureDaemon.askQuestions` gives or replaces

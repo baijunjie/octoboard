@@ -5,11 +5,11 @@ import { errorAlerts } from "../components/alerts/errorAlerts";
 import { FOCUSABLE } from "../components/focus/selectors";
 import { useStableHandler } from "../components/hooks/useLatest";
 import type { DialogRequest } from "../dialogs/dialogRequest";
-import type { Console } from "../protocol";
+import type { Workspace } from "../protocol";
 import { useDaemon } from "../store";
 
-/** How long after the new-console dialog closes the window keeps looking for the console it created. */
-export const CREATED_CONSOLE_WAIT_MS = 2000;
+/** How long after the new-workspace dialog closes the window keeps looking for the workspace it created. */
+export const CREATED_WORKSPACE_WAIT_MS = 2000;
 
 /** What the open drawer is made of: the sidebar and, at tablet width and below, the rail inside its card. */
 export const DRAWER_CONTROLS = "[data-pane=sidebar], [data-region=rail]";
@@ -17,7 +17,7 @@ export const DRAWER_CONTROLS = "[data-pane=sidebar], [data-region=rail]";
 /**
  * Opening and closing the dialogs the window asks for (`setDialogRequest`): a dialog that has nothing to offer is not
  * opened, one opened from the open drawer hands focus back to what opened it there (`focusDrawerTrigger`, which
- * Settings uses too), and a console created from the new-console dialog becomes current through `switchConsole`.
+ * Settings uses too), and a workspace created from the new-workspace dialog becomes current through `switchWorkspace`.
  * `openDialogWhenFree` is for a dialog that arrives on its own, after a reply, and so may arrive while the user is in
  * another modal: it waits for the open dialog and `windowModalOpen` (Settings, a question, the exit or launch
  * confirmation) and any error alert to be gone rather than replace or cover them.
@@ -25,33 +25,33 @@ export const DRAWER_CONTROLS = "[data-pane=sidebar], [data-region=rail]";
 export function useDialogRouting({
   dialogRequest,
   windowModalOpen,
-  consoles,
-  consoleList,
+  workspaces,
+  workspaceList,
   sidebarOpen,
   setDialogRequest,
-  switchConsole,
+  switchWorkspace,
 }: {
   /** The dialog the window shows now (the `setDialogRequest` state). */
   dialogRequest: DialogRequest | undefined;
   /** Whether a modal of the window's own is open besides the dialogs of `dialogRequest`. */
   windowModalOpen: boolean;
-  consoles: ReadonlyMap<string, Console>;
-  consoleList: Console[];
+  workspaces: ReadonlyMap<string, Workspace>;
+  workspaceList: Workspace[];
   sidebarOpen: boolean;
   setDialogRequest: (dialog: DialogRequest | undefined) => void;
-  switchConsole: (consoleId: string) => void;
+  switchWorkspace: (workspaceId: string) => void;
 }) {
   const { store } = useDaemon();
-  // `create_console` is answered with a bare ack, so the console this window just created is
+  // `create_workspace` is answered with a bare ack, so the workspace this window just created is
   // recognised as the one that was not there when its dialog opened, and the sidebar switches to it.
-  const consolesBeforeNew = useRef<Set<string> | undefined>(undefined);
-  // The wait after the dialog has closed before the marker above is dropped, if no console has appeared by then.
+  const workspacesBeforeNew = useRef<Set<string> | undefined>(undefined);
+  // The wait after the dialog has closed before the marker above is dropped, if no workspace has appeared by then.
   const forgetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(forgetTimer.current), []);
-  // The new console's broadcast can trail the ack that closed the dialog by a moment.
+  // The new workspace's broadcast can trail the ack that closed the dialog by a moment.
   const forgetSoon = () => {
     clearTimeout(forgetTimer.current);
-    if (consolesBeforeNew.current) forgetTimer.current = setTimeout(() => (consolesBeforeNew.current = undefined), CREATED_CONSOLE_WAIT_MS);
+    if (workspacesBeforeNew.current) forgetTimer.current = setTimeout(() => (workspacesBeforeNew.current = undefined), CREATED_WORKSPACE_WAIT_MS);
   };
   // The control last pressed in the sidebar's open drawer, or in a menu it opened. A tap does not
   // move focus to what it presses, so a dialog it opens would otherwise give focus back, as it
@@ -100,10 +100,10 @@ export function useDialogRouting({
   const openDialog = (dialog: DialogRequest) => {
     // Nothing to offer without an agent that is added and installed; the controls are disabled already.
     const { agentAvailability, settings, providers } = store.getState();
-    if ((dialog.kind === "new-session" || dialog.kind === "new-console-session") && noAgentState(agentAvailability, settings.added_agents, providers)) return;
+    if ((dialog.kind === "new-session" || dialog.kind === "new-hub-session") && noAgentState(agentAvailability, settings.added_agents, providers)) return;
     if (dialog.kind === "handoff" && !pickableAgents(agentAvailability, settings.added_agents, providers).some((agent) => agent !== dialog.session.agent)) return;
     clearTimeout(forgetTimer.current);
-    if (dialog.kind === "new-console") consolesBeforeNew.current = new Set(consoles.keys());
+    if (dialog.kind === "new-workspace") workspacesBeforeNew.current = new Set(workspaces.keys());
     else forgetSoon();
     focusDrawerTrigger();
     open.current = dialog;
@@ -131,14 +131,14 @@ export function useDialogRouting({
     if (next) openDialog(next);
   }, [dialogRequest, windowModalOpen, alerts]);
   useEffect(() => {
-    const before = consolesBeforeNew.current;
+    const before = workspacesBeforeNew.current;
     if (!before) return;
-    const created = consoleList.find((c) => !before.has(c.id));
+    const created = workspaceList.find((c) => !before.has(c.id));
     if (created) {
-      consolesBeforeNew.current = undefined;
-      switchConsole(created.id);
+      workspacesBeforeNew.current = undefined;
+      switchWorkspace(created.id);
     }
-  }, [consoleList]);
+  }, [workspaceList]);
   // `dialog` is the one asking to close: a dialog that closed itself and then settles an action it had under way must not
   // close whatever is open by then.
   const closeDialog = (dialog?: DialogRequest) => {
@@ -148,9 +148,9 @@ export function useDialogRouting({
     forgetSoon();
   };
 
-  const openConsoleSession = (console_: Console) => openDialog({ kind: "new-console-session", console: console_ });
-  const stableOpenConsoleSession = useStableHandler(openConsoleSession);
+  const openHubSession = (workspace_: Workspace) => openDialog({ kind: "new-hub-session", workspace: workspace_ });
+  const stableOpenHubSession = useStableHandler(openHubSession);
   const stableOpenDialog = useStableHandler(openDialog);
   const stableOpenDialogWhenFree = useStableHandler(openDialogWhenFree);
-  return { openDialog, closeDialog, openConsoleSession, focusDrawerTrigger, stableOpenDialog, stableOpenDialogWhenFree, stableOpenConsoleSession };
+  return { openDialog, closeDialog, openHubSession, focusDrawerTrigger, stableOpenDialog, stableOpenDialogWhenFree, stableOpenHubSession };
 }

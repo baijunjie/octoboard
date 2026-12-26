@@ -3,7 +3,7 @@ import { act, useState } from "react";
 import { expect, it, vi } from "vitest";
 
 import { enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 import { isolate } from "../../i18n/isolate";
 import type { BranchInfo } from "../../protocol";
 import { BranchSelect } from "./BranchSelect";
@@ -21,16 +21,16 @@ const branches: BranchInfo[] = [
   { name: "unattributed", commit: "b".repeat(40) },
 ];
 
-const console_ = consoleOf("c", "Main");
-const project = projectOf("p", console_.id, "Website");
+const workspace_ = workspaceOf("c", "Main");
+const project = projectOf("p", workspace_.id, "Website");
 const state = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [
-    sessionOf("s-live", console_.id, project.id, "Fix the layout, renamed", "working"),
-    sessionOf("s-task", console_.id, project.id, "Fix the header", "idle", { terminal_title: "Center the header" }),
-    sessionOf("s-with-no-branches", console_.id, project.id, "Finished work", "idle"),
-    sessionOf("s-archived", console_.id, project.id, "Old experiment", "archived"),
+    sessionOf("s-live", workspace_.id, project.id, "Fix the layout, renamed", "working"),
+    sessionOf("s-task", workspace_.id, project.id, "Fix the header", "idle", { terminal_title: "Center the header" }),
+    sessionOf("s-with-no-branches", workspace_.id, project.id, "Finished work", "idle"),
+    sessionOf("s-archived", workspace_.id, project.id, "Old experiment", "archived"),
   ],
 });
 

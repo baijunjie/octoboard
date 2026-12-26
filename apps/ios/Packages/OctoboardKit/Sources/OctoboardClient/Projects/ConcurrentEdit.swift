@@ -1,6 +1,6 @@
 import Foundation
 
-// The checked-write rules of a form that edits a record the daemon versions (a console, a project): ported from the
+// The checked-write rules of a form that edits a record the daemon versions (a workspace, a project): ported from the
 // UI's `errors/writeConflict.ts` and `useCheckedEdit`, and described in `docs/product/concurrent-edits.md`.
 
 /// A versioned field's dotted path (`name`, `accounts.<agent>`, `launch.<agent>.compatibility.<setting>`,

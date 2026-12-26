@@ -6,7 +6,7 @@ import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { CodedError } from "../errors/codedError";
 import { setLanguage } from "../i18n/language";
-import { accountOf, consoleOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
 import { CODE } from "../errors/codes";
 import { t } from "../i18n/language";
 import type { AccountQuota, Agent, Session, SessionStatus } from "../protocol";
@@ -24,7 +24,7 @@ const request: SessionRequest = {
   requestId: "r-1",
   session: "s-1",
   kind: "project",
-  console: "c-1",
+  workspace: "c-1",
   project: "p-1",
   agent: "codex",
   branches: [],
@@ -32,7 +32,7 @@ const request: SessionRequest = {
   action: "start",
 };
 
-const consoleRequest: SessionRequest = { ...request, requestId: "r-console", session: "s-2", kind: "console", project: null, requestedAt: 1 };
+const workspaceRequest: SessionRequest = { ...request, requestId: "r-workspace", session: "s-2", kind: "hub", project: null, requestedAt: 1 };
 
 const ack = () => Promise.resolve({ type: "ack", id: null });
 
@@ -42,27 +42,27 @@ const mount = (reply = ack) => mountPendingQuestionDialog({ sessionRequests: [re
 const dialogText = () => (document.body.querySelector("[role=alertdialog]")?.textContent ?? "").replace(/[\u2066-\u2069]/g, "");
 
 // What the user decides on is on the dialog: the agent, where the session would be, that it would
-// report to them — for a project session and a console session alike.
+// report to them — for a project session and a hub session alike.
 it.each([
-  { asked: request, where: "The session s-1 asks to start a Codex session in the project p-1 of the console c-1" },
-  { asked: consoleRequest, where: "The session s-2 asks to start a Codex console session in the console c-1" },
+  { asked: request, where: "The session s-1 asks to start a Codex session in the project p-1 of the workspace c-1" },
+  { asked: workspaceRequest, where: "The session s-2 asks to start a Codex hub session in the workspace c-1" },
 ])("shows who asks, where the session would be, that it reports to the user: $asked.kind", ({ asked, where }) => {
   mountPendingQuestionDialog({ sessionRequests: [asked] }, ack);
   expect(dialogText()).toContain("Start a session?");
   expect(dialogText()).toContain(where);
   expect(dialogText()).toContain("The new session would report to you.");
-  expect([...document.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual([asked.session, "Codex", asked.project, asked.console].filter(Boolean));
+  expect([...document.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual([asked.session, "Codex", asked.project, asked.workspace].filter(Boolean));
 });
 
 it("keeps known names as names even when they equal record IDs", () => {
   const session = sessionOf("s-1", "c-1", "p-1", "s-1", "working");
   mountPendingQuestionDialog({
     sessions: new Map([[session.id, session]]),
-    consoles: new Map([["c-1", consoleOf("c-1", "c-1")]]),
+    workspaces: new Map([["c-1", workspaceOf("c-1", "c-1")]]),
     projects: new Map([["p-1", projectOf("p-1", "c-1", "p-1")]]),
     sessionRequests: [request],
   }, ack);
-  expect(dialogText()).toContain("The session s-1 asks to start a Codex session in the project p-1 of the console c-1");
+  expect(dialogText()).toContain("The session s-1 asks to start a Codex session in the project p-1 of the workspace c-1");
   expect(document.querySelectorAll("[data-inline-reference] code")).toHaveLength(0);
 });
 
@@ -75,11 +75,11 @@ it.each([
   mountPendingQuestionDialog({ sessionRequests: [{ ...request, branches }] }, ack);
   expect(dialogText()).toContain("The new session would report to you. " + where);
   const codes = [...document.querySelectorAll("[data-inline-reference] code")].map((code) => code.textContent);
-  expect(codes).toEqual([request.session, request.project, request.console, ...branches.map((branch) => branch.replace("%25", "%"))]);
+  expect(codes).toEqual([request.session, request.project, request.workspace, ...branches.map((branch) => branch.replace("%25", "%"))]);
 });
 
 // A claim names the session that asks, the project the branches are in and the branches, each as code;
-// nothing starts, so there is no agent, console or report line, it says archiving the session cleans the
+// nothing starts, so there is no agent, workspace or report line, it says archiving the session cleans the
 // branches up, and the title and the button say what an approval does.
 it.each([
   { branches: ["fix/refunds"], text: "asks to claim branches of the project p-1 that no session is working on. It would then be working on the branch fix/refunds, and archiving it cleans the branch up like branches it created." },
@@ -132,23 +132,23 @@ it("joins the question and the branches without a whitespace-only text node", ()
 it("says nothing of branches when none is transferred", () => {
   mountPendingQuestionDialog({ sessionRequests: [request] }, ack);
   expect(dialogText()).not.toContain("transferred");
-  expect([...document.querySelectorAll("[data-inline-reference] code")].map((code) => code.textContent)).toEqual([request.session, request.project, request.console]);
+  expect([...document.querySelectorAll("[data-inline-reference] code")].map((code) => code.textContent)).toEqual([request.session, request.project, request.workspace]);
 });
 
-// The requester may live in another project or console than the one it asks in, which the dialog is
-// the only place to see; its project and console are named only where they are not the ones the
+// The requester may live in another project or workspace than the one it asks in, which the dialog is
+// the only place to see; its project and workspace are named only where they are not the ones the
 // session is asked in, and it goes by its display title, its own name often being just its project's.
 it.each([
   { requester: sessionOf("s-1", "c-1", "p-1", "Shop", "working", { terminal_title: "Refund flow" }), where: "The session Refund flow｜Shop asks to start" },
   { requester: sessionOf("s-1", "c-1", "p-3", "Billing agent", "working"), where: "The session Billing agent in the project Shop asks to start" },
-  { requester: sessionOf("s-1", "c-1", undefined, "Planner", "working"), where: "The console session Planner asks to start" },
-  { requester: sessionOf("s-1", "c-2", "p-2", "Billing agent", "working"), where: "The session Billing agent in the project Ledger of the console Other asks to start" },
-  { requester: sessionOf("s-1", "c-2", undefined, "Planner", "working"), where: "The session Planner in the console Other asks to start" },
+  { requester: sessionOf("s-1", "c-1", undefined, "Planner", "working"), where: "The hub session Planner asks to start" },
+  { requester: sessionOf("s-1", "c-2", "p-2", "Billing agent", "working"), where: "The session Billing agent in the project Ledger of the workspace Other asks to start" },
+  { requester: sessionOf("s-1", "c-2", undefined, "Planner", "working"), where: "The session Planner in the workspace Other asks to start" },
 ])("names where the requester is: $where", ({ requester, where }) => {
   mountPendingQuestionDialog(
     {
       sessions: new Map([[requester.id, requester]]),
-      consoles: new Map([consoleOf("c-1", "Main"), consoleOf("c-2", "Other")].map((c) => [c.id, c])),
+      workspaces: new Map([workspaceOf("c-1", "Main"), workspaceOf("c-2", "Other")].map((c) => [c.id, c])),
       projects: new Map([projectOf("p-2", "c-2", "Ledger"), projectOf("p-3", "c-1", "Shop")].map((p) => [p.id, p])),
       sessionRequests: [request],
     },
@@ -217,9 +217,9 @@ it("what arrives while a request is on screen waits behind it", async () => {
   const prompt: TrustPrompt = { session: "s-1", agent: "claude", project: "p-1", path: "/tmp/shop", trustDir: null };
   const title = () => document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent;
   const dialog = mount();
-  await act(async () => dialog.store.setState({ trustPrompts: [prompt], sessionRequests: [consoleRequest, request] }));
+  await act(async () => dialog.store.setState({ trustPrompts: [prompt], sessionRequests: [workspaceRequest, request] }));
   const shown = dialogText();
-  await act(async () => dialog.store.setState({ sessionRequests: [consoleRequest] }));
+  await act(async () => dialog.store.setState({ sessionRequests: [workspaceRequest] }));
   expect([shown.includes("session in the project p-1"), title()]).toEqual([true, "Trust this folder?"]);
 });
 
@@ -227,7 +227,7 @@ it("what arrives while a request is on screen waits behind it", async () => {
 // and place, whom it reports to and the owners that come back with it; what the agent wrote is
 // nowhere on it. The title and the button say which of the three things an approval does.
 const names = {
-  consoles: new Map([consoleOf("c-1", "Main")].map((c) => [c.id, c])),
+  workspaces: new Map([workspaceOf("c-1", "Main")].map((c) => [c.id, c])),
   projects: new Map([projectOf("p-1", "c-1", "Shop")].map((p) => [p.id, p])),
 };
 
@@ -239,21 +239,21 @@ it.each([
     asked: { ...reopening, owner: "s-boss", reopenedOwners: ["s-boss"] },
     title: "Reopen a session?",
     button: "Reopen session",
-    text: "asks to reopen the session Old work, a Codex session on Default in the project Shop of the console Main. It reports to Boss. Its archived owner Boss would be reopened with it.",
+    text: "asks to reopen the session Old work, a Codex session on Default in the project Shop of the workspace Main. It reports to Boss. Its archived owner Boss would be reopened with it.",
   },
   {
     name: "resume",
     asked: { ...reopening, action: "resume" as const },
     title: "Resume a session?",
     button: "Resume session",
-    text: "asks to resume the interrupted session Old work, a Codex session on Default in the project Shop of the console Main. It reports to you.",
+    text: "asks to resume the interrupted session Old work, a Codex session on Default in the project Shop of the workspace Main. It reports to you.",
   },
   {
     name: "record",
     asked: { ...request, action: "resume_record" as const, account: "a-work", conversation: "11111111-2222-3333-4444-555555555555" },
     title: "Resume a conversation?",
     button: "Resume conversation",
-    text: "asks to resume the conversation 11111111-2222-3333-4444-555555555555 in a new Codex session on Work, in the project Shop of the console Main. The new session would report to you.",
+    text: "asks to resume the conversation 11111111-2222-3333-4444-555555555555 in a new Codex session on Work, in the project Shop of the workspace Main. The new session would report to you.",
   },
 ])("words the question for what an approval does: $name", async ({ asked, title, button, text }) => {
   const held = sessionOf("s-held", "c-1", "p-1", "Old work", "archived");
@@ -350,7 +350,7 @@ const statusTexts = () => [...document.body.querySelectorAll('[role="status"]')]
 
 it.each([
   { name: "a switch of a session the window does not know", asked: { ...request, action: "switch" as const, agent: "codex" as const, target: "s-gone", account: "a-half" }, state: { ...names } },
-  { name: "a handoff in a console the window does not know", asked: { ...request, action: "handoff" as const, agent: "codex" as const, target: "s-held", account: "a-half" }, state: {} },
+  { name: "a handoff in a workspace the window does not know", asked: { ...request, action: "handoff" as const, agent: "codex" as const, target: "s-held", account: "a-half" }, state: {} },
 ])("marks the account in the sentence where the form is not drawn: $name", ({ asked, state }) => {
   const held = sessionOf("s-held", "c-1", "p-1", "Old work", "idle", { account_id: "a-one" });
   mountPendingQuestionDialog({ ...snapshotState({ sessions: [held] }), ...state, settings: settingsWith([halfCodex]), sessionRequests: [asked] }, ack);
@@ -834,8 +834,8 @@ const mountTask = (asked: SessionRequest, extra: Parameters<typeof mountPendingQ
 }, reply);
 
 it.each([
-  { action: "update_scheduled_task", title: "Change a scheduled task?", confirm: "Change task", text: "asks to change the scheduled task Morning report. It would start a session in the project Shop of the console Main." },
-  { action: "delete_scheduled_task", title: "Delete a scheduled task?", confirm: "Delete task", text: "asks to delete the scheduled task Morning report, which starts a session in the project Shop of the console Main." },
+  { action: "update_scheduled_task", title: "Change a scheduled task?", confirm: "Change task", text: "asks to change the scheduled task Morning report. It would start a session in the project Shop of the workspace Main." },
+  { action: "delete_scheduled_task", title: "Delete a scheduled task?", confirm: "Delete task", text: "asks to delete the scheduled task Morning report, which starts a session in the project Shop of the workspace Main." },
   { action: "run_scheduled_task", title: "Run a scheduled task?", confirm: "Run now", text: "asks to run the scheduled task Morning report now." },
   { action: "set_scheduled_task_enabled", enabled: true, title: "Enable a scheduled task?", confirm: "Enable task", text: "asks to enable the scheduled task Morning report, which starts" },
   { action: "set_scheduled_task_enabled", enabled: false, title: "Disable a scheduled task?", confirm: "Disable task", text: "asks to disable the scheduled task Morning report, which starts" },
@@ -902,9 +902,9 @@ it("names nothing of the agent the event carries, which means nothing for a task
   expect(document.querySelector("[data-inline-reference] [class*=provider]")).toBeNull();
 });
 
-it("a task the window does not know, and a console the task starts in, are named as the start dialog names them", () => {
-  mountTask(taskRequest({ action: "run_scheduled_task", task: "t-gone", kind: "console", project: null }));
-  expect(dialogText()).toContain("asks to run the scheduled task t-gone now. It would start a console session in the console Main.");
+it("a task the window does not know, and a workspace the task starts in, are named as the start dialog names them", () => {
+  mountTask(taskRequest({ action: "run_scheduled_task", task: "t-gone", kind: "hub", project: null }));
+  expect(dialogText()).toContain("asks to run the scheduled task t-gone now. It would start a hub session in the workspace Main.");
 });
 
 const create = {
@@ -1025,7 +1025,7 @@ it("a create without a title is named by the first line of its prompt and lists 
 });
 
 it("an update says which parts change and lists their new values only", () => {
-  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt", schedule: { kind: "manual" }, console: "c-1", project: null }));
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt", schedule: { kind: "manual" }, workspace: "c-1", project: null }));
   expect(dialogText()).toContain("It would change the prompt, the schedule, and where it starts sessions.");
   expect(dialogText()).toContain("RunsManual only");
   expect(dialogText()).not.toContain("Model");
@@ -1142,8 +1142,8 @@ it.each([
   { asked: { action: "add_extension_marketplace", source: "acme/agent-plugins" }, title: "Add a marketplace?", confirm: "Add marketplace", texts: ["asks to add a plugin marketplace.", "acme/agent-plugins", "Detect automatically"] },
   { asked: { action: "add_extension_marketplace", source: "acme/agent-plugins", format: "codex" }, title: "Add a marketplace?", confirm: "Add marketplace", texts: ["acme/agent-plugins", "Codex"] },
   { asked: { action: "remove_extension_marketplace", marketplace: "m-1", marketplaceName: "acme-plugins", source: "acme/agent-plugins" }, title: "Remove a marketplace?", confirm: "Remove marketplace", texts: ["asks to remove the marketplace acme-plugins.", "can no longer be updated", "acme/agent-plugins"] },
-  { asked: { action: "install_marketplace_plugin", marketplace: "m-1", marketplaceName: "acme-plugins", plugin: "test-writer", rules: [{ session_kinds: "both" }] }, title: "Install a plugin?", confirm: "Install plugin", texts: ["asks to install the plugin test-writer from the marketplace acme-plugins.", "Console and project sessions · Every console · Every agent", "Changes reach new and restarted sessions."] },
-  { asked: { action: "import_extension", source: "/Users/dev/Downloads/pr-summary.zip", rules: [{ console_ids: ["c-1"], session_kinds: "project" }] }, title: "Import a skill or plugin?", confirm: "Import", texts: ["asks to import a skill or a plugin.", "/Users/dev/Downloads/pr-summary.zip", "Project sessions · Main · Every agent"] },
+  { asked: { action: "install_marketplace_plugin", marketplace: "m-1", marketplaceName: "acme-plugins", plugin: "test-writer", rules: [{ session_kinds: "both" }] }, title: "Install a plugin?", confirm: "Install plugin", texts: ["asks to install the plugin test-writer from the marketplace acme-plugins.", "Hub and project sessions · Every workspace · Every agent", "Changes reach new and restarted sessions."] },
+  { asked: { action: "import_extension", source: "/Users/dev/Downloads/pr-summary.zip", rules: [{ workspace_ids: ["c-1"], session_kinds: "project" }] }, title: "Import a skill or plugin?", confirm: "Import", texts: ["asks to import a skill or a plugin.", "/Users/dev/Downloads/pr-summary.zip", "Project sessions · Main · Every agent"] },
   { asked: { action: "install_extension_update", extension: "e-1", name: "docs-writer", packageKind: "plugin", marketplaceName: "acme-plugins" }, title: "Update a plugin?", confirm: "Update", texts: ["asks to update the plugin docs-writer to the version its marketplace offers.", "Plugin", "acme-plugins"] },
   { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: true }, title: "Enable automatic updates?", confirm: "Enable updates", texts: ["asks to enable automatic updates of the plugin docs-writer.", "installed at daemon start and once a day"] },
   { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: false }, title: "Disable automatic updates?", confirm: "Disable updates", texts: ["asks to disable automatic updates of the plugin docs-writer.", "only when you update the plugin yourself"] },
@@ -1167,11 +1167,11 @@ it.each([
         env: { ACME_TOKEN: { kind: "env", text: "${ACME_TOKEN}" }, ACME_KEY: { kind: "secret", set: false }, MODE: { kind: "plain", text: "ro" } },
         cwd: "/srv/acme",
       },
-      rules: [{ session_kinds: "console" }],
+      rules: [{ session_kinds: "hub" }],
     },
     title: "Create a connector?",
     confirm: "Create connector",
-    texts: ["asks to create the connector acme, an MCP server given to the sessions its rules match.", "Acme's issue tracker", "npx -y @acme/mcp \"two words\"", "/srv/acme", "ACME_TOKEN: ${ACME_TOKEN}, from the environment", "ACME_KEY: Secret, not set", "MODE: ro", "Console sessions", "Changes reach new and restarted sessions."],
+    texts: ["asks to create the connector acme, an MCP server given to the sessions its rules match.", "Acme's issue tracker", "npx -y @acme/mcp \"two words\"", "/srv/acme", "ACME_TOKEN: ${ACME_TOKEN}, from the environment", "ACME_KEY: Secret, not set", "MODE: ro", "Hub sessions", "Changes reach new and restarted sessions."],
   },
   {
     asked: {
@@ -1238,11 +1238,11 @@ it("a package the daemon gives no name or kind for is named by its id, as a skil
 });
 
 it("a rules change shows the package's current rules, read from the library, beside the new ones", async () => {
-  const dialog = mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", rules: [{ console_ids: ["c-1"], session_kinds: "console" }] }));
+  const dialog = mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", rules: [{ workspace_ids: ["c-1"], session_kinds: "hub" }] }));
   await act(async () => {});
   expect(dialog.sent()).toContainEqual({ type: "get_extension_rules", extension: "e-1" });
   const rows = [...document.body.querySelectorAll("[role=alertdialog] dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
-  expect(rows).toEqual([["Current rules", "Console and project sessions · Every console · Every agent"], ["New rules", "Console sessions · ⁨Main⁩ · Every agent"]]);
+  expect(rows).toEqual([["Current rules", "Hub and project sessions · Every workspace · Every agent"], ["New rules", "Hub sessions · ⁨Main⁩ · Every agent"]]);
   expect(dialogText()).toContain("asks to replace the rules of the skill or plugin docs-writer");
   expect(dialogText()).toContain("Changes reach new and restarted sessions.");
   await pressButton("Change rules");

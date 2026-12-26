@@ -95,7 +95,7 @@ public final class PromptStore {
   /// own timeout ends the call.
   public static func isOffered(_ request: SessionRequest) -> Bool {
     switch request.kind {
-    case .console, .project: break
+    case .hub, .project: break
     case .unrecognized: return false
     }
     switch request.action {

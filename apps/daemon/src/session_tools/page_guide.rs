@@ -106,7 +106,7 @@ On a `markdown` or `callout` block, use a Markdown image reference and bind its 
 Each label is local to that block (1–64 lowercase ASCII letters, digits, hyphens or underscores).
 An absolute path, or one starting with `~/`, can name a file anywhere on this machine, such as your
 own temporary or scratch directory. A relative path starts at this session's working directory: the
-project directory for a project session, or the console's own directory for a console session. That
+project directory for a project session, or the workspace's own directory for a hub session. That
 is not your shell's current directory: when you work in a worktree, name its files by absolute path.
 The daemon identifies PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and SVG from the file contents and embeds
 a snapshot when the page is pushed.
@@ -370,7 +370,7 @@ mod tests {
     }
 
     /// The `pages` topic covers the report panel's other tools, which the role descriptions and
-    /// the console instructions name only alongside `page_guide`.
+    /// the workspace instructions name only alongside `page_guide`.
     #[test]
     fn the_pages_topic_covers_reading_back_and_withdrawing() {
         let guide = topic("pages").unwrap().guide;
@@ -412,7 +412,7 @@ mod tests {
         let pages = topic("pages").unwrap().guide;
         let forms = topic("forms").unwrap().guide;
         assert!(forms.contains("attach the relevant screenshots to each question"));
-        let show = tool_by_name(SessionKind::Console, false, "show_page").unwrap();
+        let show = tool_by_name(SessionKind::Hub, false, "show_page").unwrap();
         for text in [pages, show.description] {
             assert!(text.contains("need no reply"));
             assert!(text.contains("UI review"));
@@ -423,7 +423,7 @@ mod tests {
     /// The tool's description and its `topic` argument name every topic.
     #[test]
     fn the_tool_names_every_topic() {
-        let tool = tool_by_name(SessionKind::Console, false, "page_guide").unwrap();
+        let tool = tool_by_name(SessionKind::Hub, false, "page_guide").unwrap();
         let schema = (tool.schema)();
         let listed = schema["properties"]["topic"]["enum"].as_array().unwrap();
         assert_eq!(listed.len(), TOPICS.len());

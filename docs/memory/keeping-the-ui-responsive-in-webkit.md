@@ -44,5 +44,5 @@ frames.
   `packages/ui/scripts/wkbench/README.md`, "Running it" and "Reading the tables", has the options and columns.
 - Its `--engine webkit|chromium` runs are only a coarse before-against-after ratio, and its Chrome CPU profiles
   (`--profile`) only say which code spends the time, never how long the app takes.
-- Its scenarios rename sessions, create consoles and sessions and trust folders: leave `--port` out so it starts its own
+- Its scenarios rename sessions, create workspaces and sessions and trust folders: leave `--port` out so it starts its own
   throwaway daemon, or pass it only for a daemon you started yourself on a scratch `HOME`.

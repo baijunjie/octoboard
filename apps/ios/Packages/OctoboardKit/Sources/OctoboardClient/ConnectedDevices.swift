@@ -8,7 +8,7 @@ import OctoboardTransport
 @Observable
 public final class ConnectedDevices {
   public private(set) var devices: [DeviceClient] = []
-  /// The device selected for the workspace tabs.
+  /// The device selected for the device tabs.
   public var selectedID: String?
   /// Every device's failures, shown one at a time.
   public let errors = ErrorCenter()

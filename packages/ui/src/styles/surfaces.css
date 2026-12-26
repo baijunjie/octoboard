@@ -4,7 +4,7 @@
      (`--window-background` in `style.css`); in a browser it is `--chrome`. Glyphs on it use the theme's
      `--foreground`, secondary text on it `--chrome-muted`, and `--chrome-hover` and `--chrome-active` are
      the only two tints the top bar's and the rail's buttons take on it, the first under the pointer and the second while pressed and as the current
-     item (the current console, the open page or panel; by the user's choice a press looks like the current state): translucent, so they read on the material and on `--chrome`. At 768px and below the rail is inside the sidebar drawer's card and sits on `--panel-sidebar`
+     item (the current workspace, the open page or panel; by the user's choice a press looks like the current state): translucent, so they read on the material and on `--chrome`. At 768px and below the rail is inside the sidebar drawer's card and sits on `--panel-sidebar`
      instead, where the current item stands apart just as well. The current item is the one that has to be found at a
      glance, so it is the stronger tint on the material and on `--chrome` in both appearances, with `--chrome-hover` a
      fainter step.

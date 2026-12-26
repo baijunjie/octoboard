@@ -24,9 +24,9 @@ macro_rules! started_by_a_session {
     () => {
         concat!(
             "A session a project session starts itself (`open_session`, or `request_session` in \
-             its own console) runs on that session's own agent unless it chooses another, and one \
-             a console session starts for a project (`open_session` or `request_session`) on the \
-             project's default agent; a console session's request for a console session runs on \
+             its own workspace) runs on that session's own agent unless it chooses another, and one \
+             a hub session starts for a project (`open_session` or `request_session`) on the \
+             project's default agent; a hub session's request for a hub session runs on \
              the requester's own agent. ",
             started_session_account_rule!(),
             " Another account or agent is named only when the user asked for it, except that a \
@@ -39,7 +39,7 @@ pub(super) use started_by_a_session;
 
 pub(super) const STARTED_BY_A_SESSION: &str = started_by_a_session!();
 
-/// The schema of `open_session`. `with_project` is for the console session, which chooses a
+/// The schema of `open_session`. `with_project` is for the hub session, which chooses a
 /// project; a project session always starts in its own, so it is not asked.
 pub(super) fn open_session_schema(with_project: bool) -> Value {
     let launch_pointer = if with_project {
@@ -113,7 +113,7 @@ pub(super) fn open_session_schema(with_project: bool) -> Value {
                 "Overrides the model for this one session; blank is the default model \
                  (`list_agent_models` names it). \
                  `list_agent_models` lists the ones the agent offers. Left out, a project \
-                 session takes its project's, else the console's project session \
+                 session takes its project's, else the workspace's project session \
                  model{launch_pointer}.",
             ),
         },
@@ -122,17 +122,17 @@ pub(super) fn open_session_schema(with_project: bool) -> Value {
             "description": format!(
                 "Overrides the reasoning effort for this one session; blank is the agent's own \
                  default. `list_agent_models` lists the levels each model offers. Left out, a \
-                 project session takes its project's, else the console's project session \
+                 project session takes its project's, else the workspace's project session \
                  effort{launch_pointer}.",
             ),
         },
         "compatibility": compatibility_schema(
             "this session",
-            "the project's, else the console's, else the application-wide value",
+            "the project's, else the workspace's, else the application-wide value",
         ),
     });
     if !with_project {
-        // Only a project session is ever responsible for a branch; a console session has none to
+        // Only a project session is ever responsible for a branch; a hub session has none to
         // give.
         properties["branches"] = json!({
             "type": "array",

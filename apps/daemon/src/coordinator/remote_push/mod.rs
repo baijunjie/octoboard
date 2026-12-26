@@ -286,7 +286,9 @@ impl RemotePush {
             };
             match event {
                 // The sessions of these go with them, without an event each.
-                Some(Event::ConsoleDeleted { .. } | Event::ProjectDeleted { .. }) => behind = true,
+                Some(Event::WorkspaceDeleted { .. } | Event::ProjectDeleted { .. }) => {
+                    behind = true
+                }
                 Some(event) => self.note(&state, event, &mut switches).await,
                 None => {
                     behind = true;

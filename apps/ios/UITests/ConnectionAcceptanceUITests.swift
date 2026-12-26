@@ -538,27 +538,24 @@ final class ConnectionAcceptanceUITests: UITestCase {
     return variable
   }
 
-  @MainActor
-  private func expectReleaseConnects(_ version: String) throws {
-    _ = try connectToRelease(version)
-    answerDeviceKey(add: false)
-    expectConnected("Release")
-    XCTAssertTrue(row("Release").label.contains(version), "The daemon's version is not shown")
-  }
-
-  @MainActor func testConnectsTo025() throws { try expectReleaseConnects("0.2.5") }
-  @MainActor func testConnectsTo026() throws { try expectReleaseConnects("0.2.6") }
-  @MainActor func testConnectsTo027() throws { try expectReleaseConnects("0.2.7") }
-  @MainActor func testConnectsTo028() throws { try expectReleaseConnects("0.2.8") }
+  @MainActor func testRefuses024() throws { try expectReleaseRefused("0.2.4", generation: 7) }
+  @MainActor func testRefuses025() throws { try expectReleaseRefused("0.2.5", generation: 8) }
+  @MainActor func testRefuses026() throws { try expectReleaseRefused("0.2.6", generation: 8) }
+  @MainActor func testRefuses027() throws { try expectReleaseRefused("0.2.7", generation: 8) }
+  @MainActor func testRefuses028() throws { try expectReleaseRefused("0.2.8", generation: 8) }
+  @MainActor func testRefuses029() throws { try expectReleaseRefused("0.2.9", generation: 8) }
 
   @MainActor
-  func testRefusesGenerationSevenOnceNamingBothVersions() throws {
-    let variable = try connectToRelease("0.2.4")
+  private func expectReleaseRefused(_ version: String, generation: Int) throws {
+    let variable = try connectToRelease(version)
     let alert = app.alerts["Versions do not match"]
     alert.waitOrFail(60)
     let said = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
       .components(separatedBy: CharacterSet(charactersIn: "\u{2068}\u{2069}")).joined()
-    for part in ["is version 0.2.4, and this app is version ", "Protocol generation: daemon 7, this app 8."] {
+    for part in [
+      "is version \(version), and this app is version ", "Protocol generation: daemon \(generation), this app 9.",
+      "until the daemon is updated",
+    ] {
       XCTAssertTrue(said.contains(part), "The failure does not say \(part): \(said)")
     }
     let opened = try connections(variable).opened
@@ -572,7 +569,7 @@ final class ConnectionAcceptanceUITests: UITestCase {
 
   /// What `scripts/acceptance/slow-link.mjs --prepare` leaves beside the connection file.
   private struct SlowLink: Decodable {
-    let console: String
+    let workspace: String
     let project: String
     var session: String?
   }
@@ -590,7 +587,7 @@ final class ConnectionAcceptanceUITests: UITestCase {
     return try JSONDecoder().decode(SlowLink.self, from: Data(contentsOf: prepared))
   }
 
-  /// Signs in to the first host, adding the app's key, and launches again at `session` of the prepared console.
+  /// Signs in to the first host, adding the app's key, and launches again at `session` of the prepared workspace.
   @MainActor
   private func open(_ slow: SlowLink, session: String = "") throws {
     let host = try AcceptanceHost.read(Self.first)
@@ -602,7 +599,8 @@ final class ConnectionAcceptanceUITests: UITestCase {
     expectConnected("First")
     app.terminate()
     launch(
-      ["-connectDevices", "YES", "-selectDevice", "First", "-selectSession", "\(slow.console)/\(session)"], demo: false,
+      ["-connectDevices", "YES", "-selectDevice", "First", "-selectSession", "\(slow.workspace)/\(session)"],
+      demo: false,
       reset: false)
   }
 

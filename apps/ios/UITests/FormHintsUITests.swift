@@ -34,9 +34,9 @@ final class FormHintsUITests: UITestCase {
   }
 
   @MainActor
-  func testConsoleMemoryListExplanationCountAndEntry() {
+  func testWorkspaceMemoryListExplanationCountAndEntry() {
     let intro = "Sessions in \(isolated("Octoboard")) read the list of entries when they start."
-    openMemory(sheet: "consoleMemory", title: "Console memory", intro: intro)
+    openMemory(sheet: "workspaceMemory", title: "Workspace memory", intro: intro)
   }
 
   @MainActor
@@ -93,7 +93,7 @@ final class FormHintsUITests: UITestCase {
     account.waitOrFail()
     assertSessionHeader(above: account)
     text(containing: "A copy of the conversation stays").waitOrFail()
-    text(containing: "Every session in this console").waitOrFail().tap()
+    text(containing: "Every session in this workspace").waitOrFail().tap()
     text(containing: "Existing conversations continue there").waitOrFail()
   }
 

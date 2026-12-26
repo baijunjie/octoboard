@@ -9,12 +9,12 @@ import XCTest
 /// `AcceptanceTestCase`, both filled by `fixtures.mjs --codex` before their daemons first started, and with no session
 /// waiting on either. `-resetState` keeps the permission, which only the system holds: the app has no switch of its own.
 final class AcceptanceNotificationsUITests: AcceptanceTestCase {
-  /// One of the two daemons, with the second client and the console the test uses there.
+  /// One of the two daemons, with the second client and the workspace the test uses there.
   private struct Side: Sendable {
     let host: ScratchHost
     let peer: DaemonPeer
-    let console: String
-    let consoleID: String
+    let workspace: String
+    let workspaceID: String
 
     var waiting: Int { peer.all("sessions").filter { $0["status"] as? String == "waiting_user" }.count }
 
@@ -31,18 +31,18 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
 
     func restoreTrustRecord(_ record: String) throws { try Data(record.utf8).write(to: codexConfiguration) }
 
-    /// Archives what the console holds and deletes it, asked again while the daemon still ends an archived session's CLI.
+    /// Archives what the workspace holds and deletes it, asked again while the daemon still ends an archived session's CLI.
     func discard() throws {
-      for session in peer.all("sessions") where session["console_id"] as? String == consoleID {
+      for session in peer.all("sessions") where session["workspace_id"] as? String == workspaceID {
         guard let id = session["id"] as? String, session["status"] as? String != "archived" else { continue }
         try peer.ask("archive_session", ["session": id])
       }
       let deadline = Date().addingTimeInterval(20)
       while true {
         do {
-          try peer.ask("delete_console", ["console": consoleID])
+          try peer.ask("delete_workspace", ["workspace": workspaceID])
           return
-        } catch let refusal as DaemonPeer.Refusal where refusal.code == "console_has_running_sessions" {
+        } catch let refusal as DaemonPeer.Refusal where refusal.code == "workspace_has_running_sessions" {
           guard Date() < deadline else { throw refusal }
           Thread.sleep(forTimeInterval: 0.1)
         }
@@ -91,7 +91,7 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
     let (one, two) = (firstSide(), try secondSide())
     XCTAssertEqual([one.waiting, two.waiting], [0, 0], "A session waits already: use fresh hosts")
     try open([one.host, two.host])
-    // Each device's console shows only once its first snapshot is there. A session waiting by then notifies nobody.
+    // Each device's workspace shows only once its first snapshot is there. A session waiting by then notifies nobody.
     show(two)
     show(one)
     expectBadge(nil)
@@ -107,7 +107,7 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
     expectBadge(1)
     putOffTrustIfAskedAgain()
     backToSessions()
-    XCTAssertEqual(shownConsole(), two.console, "The banner opened another device")
+    XCTAssertEqual(shownWorkspace(), two.workspace, "The banner opened another device")
 
     let (onOne, projectOne) = ("Asks on the first", try addRepository(on: one))
     let sessionOne = try startWaiting(onOne, in: projectOne, on: one)
@@ -126,7 +126,7 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
     app.images["Waiting for you"].waitGone()
     expectBadge(1)
     backToSessions()
-    XCTAssertEqual(shownConsole(), one.console, "The banner opened another device")
+    XCTAssertEqual(shownWorkspace(), one.workspace, "The banner opened another device")
 
     // Answered by the second client, on the other.
     show(two)
@@ -205,15 +205,15 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
   }
 
   private func firstSide() -> Side {
-    Side(host: named("FirstMac", host), peer: peer, console: console, consoleID: consoleID)
+    Side(host: named("FirstMac", host), peer: peer, workspace: workspace, workspaceID: workspaceID)
   }
 
   private func secondSide() throws -> Side {
     let host = named("SecondMac", try Self.scratchHost(Self.secondHostVariable))
     XCTAssertNotEqual(host.home, self.host.home, "The two hosts are one")
     let peer = try DaemonPeer(port: host.daemonPort, key: host.daemonKey)
-    let console = "Second \(UUID().uuidString.prefix(8))"
-    let side = Side(host: host, peer: peer, console: console, consoleID: try makeConsole(console, on: peer))
+    let workspace = "Second \(UUID().uuidString.prefix(8))"
+    let side = Side(host: host, peer: peer, workspace: workspace, workspaceID: try makeWorkspace(workspace, on: peer))
     addTeardownBlock { try side.discard() }
     return side
   }
@@ -224,7 +224,7 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
     let path = side.host.fixture(name)
     XCTAssertFalse(FileManager.default.fileExists(atPath: path))
     try side.peer.ask(
-      "add_project", ["console_id": side.consoleID, "source": "local", "path": path, "name": name])
+      "add_project", ["workspace_id": side.workspaceID, "source": "local", "path": path, "name": name])
     let project = try side.peer.first("projects") { $0["name"] as? String == name }
     XCTAssertTrue(FileManager.default.fileExists(atPath: "\(path)/.git"), "The project is no git repository")
     XCTAssertEqual(project["trust_consent"] as? Bool, false)
@@ -238,7 +238,7 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
   private func startWaiting(_ title: String, in project: Project, on side: Side) throws -> String {
     let opened = try side.peer.ask(
       "open_session",
-      ["console_id": side.consoleID, "project_id": project.id, "agent": "codex", "title": title])
+      ["workspace_id": side.workspaceID, "project_id": project.id, "agent": "codex", "title": title])
     let record = try XCTUnwrap(opened["session"] as? DaemonPeer.Record)
     let session = try XCTUnwrap(record["id"] as? String)
     XCTAssertNotEqual(record["status"] as? String, "waiting_user", "The session waited from the start")
@@ -309,8 +309,8 @@ final class AcceptanceNotificationsUITests: AcceptanceTestCase {
     homeTab("Devices").waitOrFail().tap()
     button(startingWith: side.host.name).waitOrFail().tap()
     homeTab("Sessions").waitOrFail().tap()
-    button("Switch console").waitOrFail(30)
-    if shownConsole() != side.console { choose(console: side.console) }
+    button("Switch workspace").waitOrFail(30)
+    if shownWorkspace() != side.workspace { choose(workspace: side.workspace) }
   }
 
   @MainActor

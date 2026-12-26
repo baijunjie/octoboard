@@ -14,8 +14,8 @@ use crate::terminal::display::{DisplayFacts, DisplaySeed};
 use crate::terminal::pty::{self, PtyCore};
 use crate::test_support::code_of;
 use crate::test_support::{
-    app_state, assert_gone_by, console, git, insert_project, is_running, repo_with, typed, within,
-    ScratchDir, PATIENCE,
+    app_state, assert_gone_by, git, insert_project, is_running, repo_with, typed, within,
+    workspace, ScratchDir, PATIENCE,
 };
 
 /// Makes `state` run no `git`: no test here reads a worktree but the one that names one.
@@ -26,20 +26,20 @@ fn without_git(state: &AppState) {
     });
 }
 
-/// A state holding project `p1` of console `console-1`, at a directory of its own.
+/// A state holding project `p1` of workspace `workspace-1`, at a directory of its own.
 fn with_project(label: &str) -> (Arc<AppState>, ScratchDir, ScratchDir) {
     let (state, dir) = app_state(label);
     without_git(&state);
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let project = ScratchDir::new(&format!("{label}-project"));
     insert_project(&state, &project);
     (state, dir, project)
 }
 
-/// Adds project `id` at `path` to console `console_id`.
-fn add_project(state: &AppState, id: &str, console_id: &str, path: &std::path::Path) {
+/// Adds project `id` at `path` to workspace `workspace_id`.
+fn add_project(state: &AppState, id: &str, workspace_id: &str, path: &std::path::Path) {
     let project = serde_json::from_value(serde_json::json!({
-        "id": id, "console_id": console_id, "host_id": crate::store::LOCAL_HOST_ID,
+        "id": id, "workspace_id": workspace_id, "host_id": crate::store::LOCAL_HOST_ID,
         "name": id, "path": path, "source": "local",
         "trust_consent": false, "pinned": false, "tags": [],
     }))
@@ -76,11 +76,11 @@ async fn start_in(
     .await
 }
 
-/// [`start`] for `console`, in the home directory.
-async fn start_console(state: &Arc<AppState>, console: &str) -> anyhow::Result<ShellTerminal> {
+/// [`start`] for `workspace`, in the home directory.
+async fn start_workspace(state: &Arc<AppState>, workspace: &str) -> anyhow::Result<ShellTerminal> {
     create(
         state,
-        Target::Console(console.to_string()),
+        Target::Workspace(workspace.to_string()),
         pty::INITIAL_SIZE,
     )
     .await
@@ -190,7 +190,7 @@ async fn a_terminal_runs_a_shell_in_its_project_that_takes_input_and_ends_when_c
     let created = start(&state, "p1").await.unwrap();
     let canonical = canonical(&project);
     assert_eq!(created.project_id.as_deref(), Some("p1"));
-    assert_eq!(created.console_id, None);
+    assert_eq!(created.workspace_id, None);
     assert_eq!(created.worktree, None);
     assert_eq!(created.cwd, canonical.to_string_lossy());
     assert_eq!(
@@ -551,14 +551,14 @@ async fn the_exit_cleanup_of_a_shell_runs_off_the_runtime() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn removing_a_project_or_its_console_ends_its_terminals_and_no_other() {
+async fn removing_a_project_or_its_workspace_ends_its_terminals_and_no_other() {
     let (state, dir, _project) = with_project("shell-removal");
-    let mut second = console(&dir);
-    second.id = "console-2".to_string();
+    let mut second = workspace(&dir);
+    second.id = "workspace-2".to_string();
     second.workdir = dir.join("workdir-2").to_string_lossy().into_owned();
-    state.store.insert_console(&second).unwrap();
+    state.store.insert_workspace(&second).unwrap();
     let other = ScratchDir::new("shell-removal-other");
-    add_project(&state, "p2", "console-2", &other);
+    add_project(&state, "p2", "workspace-2", &other);
 
     let removed = start(&state, "p1").await.unwrap();
     let kept = start(&state, "p2").await.unwrap();
@@ -576,9 +576,12 @@ async fn removing_a_project_or_its_console_ends_its_terminals_and_no_other() {
     assert_eq!(left, std::slice::from_ref(&kept.id));
     assert_gone_by(removed_pid as i32, Instant::now() + PATIENCE);
 
-    request(&state, r#"{"type":"delete_console","console":"console-2"}"#)
-        .await
-        .unwrap();
+    request(
+        &state,
+        r#"{"type":"delete_workspace","workspace":"workspace-2"}"#,
+    )
+    .await
+    .unwrap();
     assert!(state.shell_terminals.list().is_empty());
     assert_gone_by(kept_pid as i32, Instant::now() + PATIENCE);
 }
@@ -686,7 +689,7 @@ async fn a_shell_starts_when_its_environment_cannot_be_read() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_starts_only_in_a_worktree_of_its_own_project() {
     let (state, dir) = app_state("shell-worktree");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("shell-worktree-repo", &[(b"a.txt", b"a")]);
     let linked = ScratchDir::new("shell-worktree-linked");
     std::fs::remove_dir(&*linked).unwrap();
@@ -1033,12 +1036,12 @@ async fn a_shell_started_with_a_grid_runs_at_it_and_one_without_runs_at_the_defa
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_console_terminal_starts_in_the_home_directory_and_carries_its_console() {
-    let (state, _dir, _project) = with_project("shell-console");
+async fn a_workspace_terminal_starts_in_the_home_directory_and_carries_its_workspace() {
+    let (state, _dir, _project) = with_project("shell-workspace");
 
-    let created = start_console(&state, "console-1").await.unwrap();
+    let created = start_workspace(&state, "workspace-1").await.unwrap();
     assert_eq!(created.project_id, None);
-    assert_eq!(created.console_id.as_deref(), Some("console-1"));
+    assert_eq!(created.workspace_id.as_deref(), Some("workspace-1"));
     assert_eq!(created.worktree, None);
     let home = canonical(&crate::paths::home_dir());
     assert_eq!(created.cwd, home.to_string_lossy());
@@ -1047,14 +1050,14 @@ async fn a_console_terminal_starts_in_the_home_directory_and_carries_its_console
     assert_eq!(listed[0].id, created.id);
     assert_eq!(listed[0].cwd, created.cwd);
     assert_eq!(listed[0].project_id, None);
-    assert_eq!(listed[0].console_id.as_deref(), Some("console-1"));
+    assert_eq!(listed[0].workspace_id.as_deref(), Some("workspace-1"));
     assert_eq!(listed[0].worktree, None);
     close(&state, &created.id).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_console_terminal_request_names_exactly_one_of_project_and_console() {
-    let (state, _dir, _project) = with_project("shell-console-request");
+async fn a_workspace_terminal_request_names_exactly_one_of_project_and_workspace() {
+    let (state, _dir, _project) = with_project("shell-workspace-request");
     // The code, params and message of each refusal.
     let refused = |json: &'static str, code, params: &[(&str, &str)], message: &str| {
         let state = state.clone();
@@ -1074,70 +1077,73 @@ async fn a_console_terminal_request_names_exactly_one_of_project_and_console() {
     };
 
     refused(
-        r#"{"type":"create_shell_terminal","project":"p1","console":"console-1"}"#,
+        r#"{"type":"create_shell_terminal","project":"p1","workspace":"workspace-1"}"#,
         error_code::CONFLICTING_FIELDS,
-        &[("first", "project"), ("second", "console")],
-        "`project` and `console` cannot both be given",
+        &[("first", "project"), ("second", "workspace")],
+        "`project` and `workspace` cannot both be given",
     )
     .await;
     refused(
         r#"{"type":"create_shell_terminal"}"#,
         error_code::FIELD_REQUIRED,
         &[("field", "project")],
-        "one of `project` and `console` is required",
+        "one of `project` and `workspace` is required",
     )
     .await;
     refused(
-        r#"{"type":"create_shell_terminal","console":"console-1","worktree":"w"}"#,
+        r#"{"type":"create_shell_terminal","workspace":"workspace-1","worktree":"w"}"#,
         error_code::CONFLICTING_FIELDS,
-        &[("first", "console"), ("second", "worktree")],
-        "`console` and `worktree` cannot both be given",
+        &[("first", "workspace"), ("second", "worktree")],
+        "`workspace` and `worktree` cannot both be given",
     )
     .await;
     refused(
-        r#"{"type":"create_shell_terminal","console":"console-1","path":"src"}"#,
+        r#"{"type":"create_shell_terminal","workspace":"workspace-1","path":"src"}"#,
         error_code::CONFLICTING_FIELDS,
-        &[("first", "console"), ("second", "path")],
-        "`console` and `path` cannot both be given",
+        &[("first", "workspace"), ("second", "path")],
+        "`workspace` and `path` cannot both be given",
     )
     .await;
     refused(
-        r#"{"type":"create_shell_terminal","console":"console-9"}"#,
-        error_code::UNKNOWN_CONSOLE,
-        &[("console", "console-9")],
-        "unknown console console-9",
+        r#"{"type":"create_shell_terminal","workspace":"workspace-9"}"#,
+        error_code::UNKNOWN_WORKSPACE,
+        &[("workspace", "workspace-9")],
+        "unknown workspace workspace-9",
     )
     .await;
     assert!(state.shell_terminals.list().is_empty());
 
     let created = request(
         &state,
-        r#"{"type":"create_shell_terminal","console":"console-1"}"#,
+        r#"{"type":"create_shell_terminal","workspace":"workspace-1"}"#,
     )
     .await
     .unwrap();
     let Some(Event::ShellTerminalCreated { shell_terminal, .. }) = created else {
         panic!("answered with shell_terminal_created");
     };
-    assert_eq!(shell_terminal.console_id.as_deref(), Some("console-1"));
+    assert_eq!(shell_terminal.workspace_id.as_deref(), Some("workspace-1"));
     close(&state, &shell_terminal.id).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn deleting_a_console_ends_its_own_terminals_and_not_another_consoles() {
-    let (state, dir, _project) = with_project("shell-console-removal");
-    let mut second = console(&dir);
-    second.id = "console-2".to_string();
+async fn deleting_a_workspace_ends_its_own_terminals_and_not_another_workspaces() {
+    let (state, dir, _project) = with_project("shell-workspace-removal");
+    let mut second = workspace(&dir);
+    second.id = "workspace-2".to_string();
     second.workdir = dir.join("workdir-2").to_string_lossy().into_owned();
-    state.store.insert_console(&second).unwrap();
+    state.store.insert_workspace(&second).unwrap();
 
-    let removed = start_console(&state, "console-2").await.unwrap();
-    let kept = start_console(&state, "console-1").await.unwrap();
+    let removed = start_workspace(&state, "workspace-2").await.unwrap();
+    let kept = start_workspace(&state, "workspace-1").await.unwrap();
     let (removed_pid, kept_pid) = (process(&state, &removed).pid, process(&state, &kept).pid);
 
-    request(&state, r#"{"type":"delete_console","console":"console-2"}"#)
-        .await
-        .unwrap();
+    request(
+        &state,
+        r#"{"type":"delete_workspace","workspace":"workspace-2"}"#,
+    )
+    .await
+    .unwrap();
     let left: Vec<String> = state
         .shell_terminals
         .list()
@@ -1151,19 +1157,22 @@ async fn deleting_a_console_ends_its_own_terminals_and_not_another_consoles() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn deleting_a_console_ends_its_console_terminals_and_those_of_its_projects_together() {
-    let (state, _dir, _project) = with_project("shell-console-both");
+async fn deleting_a_workspace_ends_its_workspace_terminals_and_those_of_its_projects_together() {
+    let (state, _dir, _project) = with_project("shell-workspace-both");
 
     let of_project = start(&state, "p1").await.unwrap();
-    let of_console = start_console(&state, "console-1").await.unwrap();
+    let of_workspace = start_workspace(&state, "workspace-1").await.unwrap();
     let pids = [
         process(&state, &of_project).pid,
-        process(&state, &of_console).pid,
+        process(&state, &of_workspace).pid,
     ];
 
-    request(&state, r#"{"type":"delete_console","console":"console-1"}"#)
-        .await
-        .unwrap();
+    request(
+        &state,
+        r#"{"type":"delete_workspace","workspace":"workspace-1"}"#,
+    )
+    .await
+    .unwrap();
     assert!(state.shell_terminals.list().is_empty());
     for pid in pids {
         assert_gone_by(pid as i32, Instant::now() + PATIENCE);
@@ -1171,39 +1180,45 @@ async fn deleting_a_console_ends_its_console_terminals_and_those_of_its_projects
 }
 
 #[test]
-fn a_shell_meta_reads_with_or_without_a_console_and_names_a_console_terminal_by_an_empty_project() {
+fn a_shell_meta_reads_with_or_without_a_workspace_and_names_a_workspace_terminal_by_an_empty_project(
+) {
     let read = |json: serde_json::Value| serde_json::from_value::<ShellMeta>(json).unwrap();
     let older = read(serde_json::json!({
         "id": "t1", "project_id": "p1", "cwd": "/w", "kind": "shell_terminal",
     }));
     assert_eq!(
-        (older.console_id.as_deref(), older.owner()),
+        (older.workspace_id.as_deref(), older.owner()),
         (None, Owner::Project("p1".to_string()))
     );
 
-    let console_meta = ShellMeta {
+    let previous = read(serde_json::json!({
+        "id": "t2", "project_id": "", "console_id": "c1", "cwd": "/home", "kind": "shell_terminal",
+    }));
+    assert_eq!(previous.owner(), Owner::Workspace("c1".to_string()));
+
+    let workspace_meta = ShellMeta {
         id: "t2".to_string(),
         project_id: String::new(),
-        console_id: Some("c1".to_string()),
+        workspace_id: Some("c1".to_string()),
         worktree: None,
         cwd: "/home".to_string(),
         created_at: 3,
         shell_name: None,
     };
-    let value = console_meta.to_value();
+    let value = workspace_meta.to_value();
     assert_eq!(value["project_id"], "");
-    assert_eq!(value["console_id"], "c1");
+    assert_eq!(value["workspace_id"], "c1");
     let back = read(value);
-    assert_eq!(back.owner(), Owner::Console("c1".to_string()));
+    assert_eq!(back.owner(), Owner::Workspace("c1".to_string()));
 
     let project_meta = ShellMeta {
         project_id: "p1".to_string(),
-        console_id: None,
+        workspace_id: None,
         ..back
     };
     assert_eq!(
         project_meta.owner(),
         Owner::Project("p1".to_string()),
-        "a project's terminal has no console"
+        "a project's terminal has no workspace"
     );
 }

@@ -28,15 +28,15 @@ export function useProjectReportSession(owner: AsideOwner | undefined, selected:
   const connectionState = useDaemonStore((s) => s.connectionState);
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
   const session = owner?.kind === "project" && selected?.kind === "project" && selected.project_id === owner.project ? selected.id : undefined;
-  // A closed console report has no panel to list its pages after a snapshot. Reconcile pushes
+  // A closed workspace report has no panel to list its pages after a snapshot. Reconcile pushes
   // still counted from before it, in case pages were withdrawn while this window was disconnected.
-  const pendingConsole = useDaemonStore((s) => {
+  const pendingWorkspace = useDaemonStore((s) => {
     if (owner?.kind !== "report") return undefined;
-    const id = owner.consoleSession;
+    const id = owner.hubSession;
     if (s.listedPages.has(id) || !s.unseenPages.has(id)) return undefined;
     return id;
   });
-  const listing = session ?? pendingConsole;
+  const listing = session ?? pendingWorkspace;
   // How many pages the store holds for the session; `undefined` while it holds no list.
   const count = useDaemonStore((s) => (session === undefined ? undefined : s.pages.get(session)?.length));
   // The last answer for a session, and the session whose listing failed, kept while the store has no list.

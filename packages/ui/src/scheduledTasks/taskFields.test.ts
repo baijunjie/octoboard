@@ -7,7 +7,7 @@ import { CATCH_UP_HOURS, fieldsOf, isAutomaticLaunch, launchOf, launchPresetOf, 
 function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
   return {
     id: "t-1",
-    console_id: "c-1",
+    workspace_id: "c-1",
     project_id: null,
     launch: { compatibility: {} },
     prompt: "Do the thing",
@@ -29,9 +29,9 @@ function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
 // A Thursday, 10:20 UTC.
 const NOW = Date.UTC(2026, 10, 19, 10, 20);
 
-it("starts a new task as a daily one at 9:00 in the console it opened on, with a one-off at the next full hour", () => {
+it("starts a new task as a daily one at 9:00 in the workspace it opened on, with a one-off at the next full hour", () => {
   expect(fieldsOf(undefined, "c-1", NOW, "UTC")).toEqual({
-    consoleId: "c-1",
+    workspaceId: "c-1",
     projectId: NO_PROJECT,
     name: "",
     boundTo: NO_OWNER,
@@ -54,7 +54,7 @@ it("starts a new task as a daily one at 9:00 in the console it opened on, with a
     scriptTimeout: 10,
     scriptTimeoutUnit: "minutes",
   });
-  expect(fieldsOf(undefined, undefined, NOW, "UTC").consoleId).toBe("");
+  expect(fieldsOf(undefined, undefined, NOW, "UTC").workspaceId).toBe("");
   // Exactly on the hour, the next full hour is the one after it, not now.
   expect(fieldsOf(undefined, "c-1", Date.UTC(2026, 10, 19, 10, 0), "UTC").runAt).toBe("2026-11-19T11:00");
   // The zone decides what the wall clock reads.
@@ -72,8 +72,8 @@ it.each<[string, Partial<ScheduledTask>, Partial<TaskFields>]>([
   ["a manual-only schedule", { schedule: { kind: "manual" } }, { kind: "manual" }],
   ["a one-off, read in the zone", { schedule: { kind: "once", run_at: Date.UTC(2026, 11, 24, 12, 0) } }, { kind: "once", runAt: "2026-12-24T21:00" }],
   ["a task that is off", { enabled: false }, { enabled: false }],
-  ["a named project task reporting to a console session", { project_id: "p-1", launch: { title: "Nightly", bound_to: "s-hub", compatibility: {} } }, { consoleId: "c-1", projectId: "p-1", name: "Nightly", boundTo: "s-hub" }],
-  ["a console task, which has no one to report to", { launch: { bound_to: "s-hub", compatibility: {} } }, { consoleId: "c-1", projectId: NO_PROJECT, boundTo: NO_OWNER }],
+  ["a named project task reporting to a hub session", { project_id: "p-1", launch: { title: "Nightly", bound_to: "s-hub", compatibility: {} } }, { workspaceId: "c-1", projectId: "p-1", name: "Nightly", boundTo: "s-hub" }],
+  ["a workspace task, which has no one to report to", { launch: { bound_to: "s-hub", compatibility: {} } }, { workspaceId: "c-1", projectId: NO_PROJECT, boundTo: NO_OWNER }],
 ])("holds %s as the form edits it", (_, extra, expected) => {
   const fields = fieldsOf(taskOf(extra), "c-other", NOW, "Asia/Tokyo");
   expect(fields).toMatchObject({ prompt: "Do the thing", ...expected });
@@ -169,7 +169,7 @@ it("saves the model, effort and switches the user set, and drops a switch set ba
   expect(launchOf(fieldsWith({}), { agent: "claude", account: null }, { model: null, effort: null }, false)).toMatchObject({ model: null, effort: null });
 });
 
-it("reports to a console session only for a project task that chose one", () => {
+it("reports to a hub session only for a project task that chose one", () => {
   const reporting = fieldsWith({ boundTo: "s-hub" });
   const choice = { agent: "claude", account: null } as const;
   expect(launchOf(reporting, choice, undefined, true).bound_to).toBe("s-hub");

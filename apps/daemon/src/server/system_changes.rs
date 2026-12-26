@@ -67,14 +67,14 @@ mod tests {
     use super::*;
     use crate::protocol::AgentId;
     use crate::server::test_support::{keyed, response_of, serve_browser_state, serve_state};
-    use crate::test_support::{console_with_project_and_accounts, PATIENCE, TEST_KEY};
+    use crate::test_support::{workspace_with_project_and_accounts, PATIENCE, TEST_KEY};
 
     const ROUTES: [&str; 2] = ["POST /system-changes", "POST /system-changes/clear"];
 
     /// A state with one account that is recorded as sharing, served on the port and on the
     /// browser's way in with an owner key held.
     async fn serving(label: &str) -> (u16, u16, Arc<AppState>, crate::test_support::ScratchDir) {
-        let (state, dir) = console_with_project_and_accounts(label);
+        let (state, dir) = workspace_with_project_and_accounts(label);
         state
             .owner_key
             .enable(&crate::owner_key::path_in(&dir))

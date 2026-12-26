@@ -47,8 +47,8 @@ it("says the memory is empty, offers adding an entry once, and has nothing to de
   renderMemory();
   await settle();
   expect(text()).toContain("No memory yet");
-  expect(text()).toContain("Save information for future console sessions in Main.");
-  expect(text()).not.toContain("Sessions in Main read");
+  expect(text()).toContain("Save information for future hub sessions in Main.");
+  expect(text()).not.toContain("Hub sessions in Main read");
   expect(document.querySelector("[data-inline-reference]")?.textContent).toBe("Main");
   expect(text()).not.toContain("of 200");
   expect(buttons().filter((candidate) => candidate.textContent === "Add entry")).toHaveLength(1);
@@ -88,7 +88,7 @@ it("shows an entry's content on pressing its row, reading it from the daemon", a
   await settle();
   await click(rowPress("About a"));
   await settle();
-  expect(request).toHaveBeenCalledWith({ type: "read_memory", console: "c-1", memory: "a" });
+  expect(request).toHaveBeenCalledWith({ type: "read_memory", workspace: "c-1", memory: "a" });
   expect(document.querySelector("pre")?.textContent).toBe("Line one\nLine two");
 });
 
@@ -103,7 +103,7 @@ it("counts the entries at the start of the footer, before its buttons", async ()
   expect(document.querySelector(`[role="dialog"] ${partSelector.dialogBody}`)?.textContent).not.toContain("of 200");
 });
 
-it("shows an entry a console session saves, and drops one it deletes, without reopening", async () => {
+it("shows an entry a hub session saves, and drops one it deletes, without reopening", async () => {
   const { broadcast } = renderMemory({ entries: [entryOf("a")] });
   await settle();
   expect(text()).toContain("1 of 200 entries");
@@ -117,11 +117,11 @@ it("shows an entry a console session saves, and drops one it deletes, without re
   expect(text()).toContain("1 of 200 entries");
 });
 
-it("ignores a change to another console's memory", async () => {
+it("ignores a change to another workspace's memory", async () => {
   const { broadcast } = renderMemory({ entries: [entryOf("a")] });
   await settle();
-  broadcast(savedEvent(entryOf("other", { scope: { kind: "console", console_id: "c-2" } })));
-  broadcast(deletedEvent(["a"], { kind: "console", console_id: "c-2" }));
+  broadcast(savedEvent(entryOf("other", { scope: { kind: "workspace", workspace_id: "c-2" } })));
+  broadcast(deletedEvent(["a"], { kind: "workspace", workspace_id: "c-2" }));
   expect(text()).toContain("About a");
   expect(text()).not.toContain("other");
 });
@@ -144,7 +144,7 @@ it("shows an entry's summary in full with its machine-only tag, then when it was
   expect(content.getAttribute("dir")).toBe("auto");
 });
 
-it("updates an open entry when a console session saves it, and says so when it is deleted", async () => {
+it("updates an open entry when a hub session saves it, and says so when it is deleted", async () => {
   const { broadcast } = renderMemory({ entries: [entryOf("a", { content: "Before" })] });
   await settle();
   await click(rowPress("About a"));
@@ -206,7 +206,7 @@ it("adds an entry: validates the fields, then sends it with neither an id nor a 
   expect(text()).toContain("Content is required.");
   expect(sent()).toEqual([]);
   expect(inputLabelled("Summary").placeholder).toBe("Summarize the entry in one sentence");
-  expect(document.querySelector("textarea")?.placeholder).toBe("Write what console sessions should remember");
+  expect(document.querySelector("textarea")?.placeholder).toBe("Write what hub sessions should remember");
   expect(text()).toContain("Sessions use the summary to decide whether to read the full entry.");
   // Two entries may share a summary.
   type(inputLabelled("Summary"), "About a");
@@ -214,7 +214,7 @@ it("adds an entry: validates the fields, then sends it with neither an id nor a 
   await click(inputLabelled("This machine only"));
   await click(button("Add"));
   expect(sent()).toEqual([
-    { type: "save_memory", console: "c-1", summary: "About a", content: "Some content", local: true },
+    { type: "save_memory", workspace: "c-1", summary: "About a", content: "Some content", local: true },
   ]);
   broadcast(savedEvent(entryOf("zzzzzzzz", { summary: "About a", local: true, updated_at: 5_000 })));
   await settle();
@@ -242,11 +242,11 @@ it("edits an entry by its id, with the version it read", async () => {
   type(inputLabelled("Summary"), "Better");
   await click(button("Save"));
   expect(sent()).toEqual([
-    { type: "save_memory", console: "c-1", memory: "a", summary: "Better", content: "Content of a", local: true, version: 3 },
+    { type: "save_memory", workspace: "c-1", memory: "a", summary: "Better", content: "Content of a", local: true, version: 3 },
   ]);
 });
 
-it("replaces a field a console session changed while the form is open, keeps the other edit, and saves on the new version", async () => {
+it("replaces a field a hub session changed while the form is open, keeps the other edit, and saves on the new version", async () => {
   const { sent, broadcast } = renderMemory({ entries: [entryOf("a")] });
   await settle();
   await chooseFromMenu("About a", "Edit");
@@ -258,7 +258,7 @@ it("replaces a field a console session changed while the form is open, keeps the
   expect(inputLabelled("Summary").value).toBe("Mine");
   await click(button("Save"));
   expect(sent()).toEqual([
-    { type: "save_memory", console: "c-1", memory: "a", summary: "Mine", content: "Theirs", local: false, version: 2 },
+    { type: "save_memory", workspace: "c-1", memory: "a", summary: "Mine", content: "Theirs", local: false, version: 2 },
   ]);
 });
 
@@ -310,7 +310,7 @@ it("deletes one entry after a confirmation", async () => {
   expect(text()).toContain("will be deleted from the memory.");
   expect(sent()).toEqual([]);
   await click(buttons().filter((candidate) => candidate.textContent === "Delete").at(-1));
-  expect(sent()).toEqual([{ type: "delete_memory", console: "c-1", memory: "a" }]);
+  expect(sent()).toEqual([{ type: "delete_memory", workspace: "c-1", memory: "a" }]);
 });
 
 it("deletes every entry only once the word is typed", async () => {
@@ -323,7 +323,7 @@ it("deletes every entry only once the word is typed", async () => {
   expect(sent()).toEqual([]);
   type(document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, "delete");
   await click(buttons().filter((candidate) => candidate.textContent === "Delete all").at(-1));
-  expect(sent()).toEqual([{ type: "delete_memories", console: "c-1" }]);
+  expect(sent()).toEqual([{ type: "delete_memories", workspace: "c-1" }]);
 });
 
 it("raises an alert when the daemon refuses a deletion because the entry is gone", async () => {
@@ -342,10 +342,10 @@ it("raises an alert when the daemon refuses a deletion because the entry is gone
 /** A listing the test answers when it likes, with `lines` as the index. */
 function heldListing(lines: ReturnType<typeof entryOf>[]) {
   let release!: () => void;
-  const respond = (body: { type: string; console?: string }) =>
+  const respond = (body: { type: string; workspace?: string }) =>
     body.type === "list_memories"
       ? new Promise<never>((resolve) => {
-        release = () => resolve({ type: "memory_list", id: null, scope: { kind: "console", console_id: "c-1" }, memories: lines.map(indexLine) } as never);
+        release = () => resolve({ type: "memory_list", id: null, scope: { kind: "workspace", workspace_id: "c-1" }, memories: lines.map(indexLine) } as never);
       })
       : undefined;
   return { respond, release: () => release() };
@@ -363,11 +363,11 @@ it("shows that the memory is loading, with nothing to add yet, until the first l
   await settle();
   expect(text()).not.toContain("Loading the memory");
   expect(text()).toContain("About a");
-  expect(text()).toContain("Sessions in Main read the list of entries when they start.");
-  expect(text()).not.toContain("Save information for future console sessions");
+  expect(text()).toContain("Hub sessions in Main read the list of entries when they start.");
+  expect(text()).not.toContain("Save information for future hub sessions");
 });
 
-it("keeps a change a console session broadcast while the listing was out, though the listing lacks it", async () => {
+it("keeps a change a hub session broadcast while the listing was out, though the listing lacks it", async () => {
   const listing = heldListing([entryOf("a")]);
   const { broadcast } = renderMemory({ respond: listing.respond });
   await settle();
@@ -400,7 +400,7 @@ it("still edits an entry in a memory that holds 200", async () => {
   await settle();
   type(inputLabelled("Summary"), "Changed");
   await click(button("Save"));
-  expect(sent()).toEqual([{ type: "save_memory", console: "c-1", memory: "e0", summary: "Changed", content: "Content of e0", local: false, version: 1 }]);
+  expect(sent()).toEqual([{ type: "save_memory", workspace: "c-1", memory: "e0", summary: "Changed", content: "Content of e0", local: false, version: 1 }]);
 });
 
 it("says an entry updated within the last minute was updated just now, by whom", async () => {

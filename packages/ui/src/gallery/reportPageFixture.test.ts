@@ -5,7 +5,7 @@ import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
 import { reportScenarios } from "./fixtures/report";
 import { installReportPageFixture } from "./reportPageFixture";
 
-const scenario = reportScenarios.find(({ id }) => id === "report-two-console-sessions")!;
+const scenario = reportScenarios.find(({ id }) => id === "report-two-hub-sessions")!;
 
 it("appends a page through the daemon reducer only for known report fixtures, without changing another session", () => {
   const daemon = createFixtureDaemon(scenario);

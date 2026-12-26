@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/tr/windows-uninstaller.mdx";
 ## Kural
 
 - <strong>{productName} uygulamasının bir ajana verdiği şey ona her başlatmada ulaşır, yalnızca orada.</strong> Durum kancaları, kendi MCP sunucusu ve bir oturuma tarif ettiği rol, ajan başlarken aktarılır veya {productName} uygulamasının kendi klasöründe tutulur. Bunlar için ne sizin ne de bir ajanın herhangi bir dosyası düzenlenir; bu yüzden kendi başınıza çalıştırdığınız bir ajan bunların hiçbiri olmadan başlar.
-- <strong>{productName}, ayarlarınıza kendi kancasını eklemez ve bir projenin klasörü hakkında sizin yerinize hiçbir şeye karar vermez.</strong> Bir projenin klasörüne güvenilip güvenilmeyeceğini siz söylersiniz, ajan da bunu kaydeder. {productName} uygulamasının kendisinin yanıt verdiği tek klasör, bir konsolun kendi klasörüdür; bu klasör {productName} uygulamasınındır (aşağıya bakın).
+- <strong>{productName}, ayarlarınıza kendi kancasını eklemez ve bir projenin klasörü hakkında sizin yerinize hiçbir şeye karar vermez.</strong> Bir projenin klasörüne güvenilip güvenilmeyeceğini siz söylersiniz, ajan da bunu kaydeder. {productName} uygulamasının kendisinin yanıt verdiği tek klasör, bir çalışma alanının kendi klasörüdür; bu klasör {productName} uygulamasınındır (aşağıya bakın).
 - <strong>Bir ajanın kendisi için yazdığı şey ajanındır.</strong> Konuşma kayıtları, önbellekleri ve günlükleri, bir oturum açmanın kimlik bilgileri ve kendi sorusu yanıtlandığında kaydettiği güven, ajanı {productName} olmadan kullandığınızda olduğu gibi yazılır. Ajanın kendi programının bir yapılandırma klasöründe ilk kez çalıştığında yaptığı ilk kurulum da böyledir; {productName} uygulamasının arka planda yaptığı bir okuma, bunu sizin ilk başlatmanızdan önce tetikleyebilir (aşağıya bakın).
 - <strong>Projelerinizin içindeki işler bu sayfanın konusu değildir.</strong> Bir projenin dosyalarını düzenlemek, Git işlemleri, dallar ve çalışma ağaçları, bir projeyi eklemenizin amacı olan geliştirme işidir.
 
@@ -51,14 +51,16 @@ Aracının hesabında saklanan konuşmalar, ayarlar ve güven kayıtları {produ
 - <strong>Bir Grok Build oturumunun içinde değiştirdiğiniz ayarlar ve eklentiler.</strong> <code dir="ltr">config.toml</code> dosyanız bir dosyaya giden bir bağlantıysa, bir oturumda değiştirdiğiniz tema, eklenti anahtarı veya saptanmış model, oturum bittiğinde Grok’un kaydedeceği biçimde o dosyaya yazılır. Bir oturumda yüklediğiniz eklenti, Grok klasörünüzün kendi eklenti kayıt defterine (varsa) kaydedilir.
 - <strong>Grok Build’in bir projenin klasörüne güveni.</strong> Bir projenin klasörüne güvenmeyi kabul ettikten sonra (<strong>Güven ve devam et</strong> ile veya terminalde kendi yanıtınızla), Grok’un yazdığı tek girdi, değiştirilmeden Grok klasörünüzdeki güven listesine taşınır.
 
-#### Konsol klasörü güven kayıtları
+<span id="konsol-klasörü-güven-kayıtları"></span>
 
-Konsol oturumları {productName} uygulamasına ait çalışma klasörünü kullanır. Uygulama bu klasörün güven sorusunu kendisi yanıtlar. Eklediğiniz proje klasörlerine güvenip güvenmemeyi siz seçersiniz.
+#### Çalışma alanı klasörü güven kayıtları
 
-| Aracı | Konsol oturumu bitince ne kalır? |
+Merkez oturumları {productName} uygulamasına ait çalışma klasörünü kullanır. Uygulama bu klasörün güven sorusunu kendisi yanıtlar. Eklediğiniz proje klasörlerine güvenip güvenmemeyi siz seçersiniz.
+
+| Aracı | Merkez oturumu bitince ne kalır? |
 | --- | --- |
-| Claude Code | Güven listesinde konsol klasörü kaydı kalır. |
-| Codex | Genellikle kayıt kalmaz. Konsol klasörü Git deposundaysa güven tüm depoyu kapsar. Ev dizininizin tamamı Git’teyse kapsamın tamamına girer. |
+| Claude Code | Güven listesinde çalışma alanı klasörü kaydı kalır. |
+| Codex | Genellikle kayıt kalmaz. Çalışma alanı klasörü Git deposundaysa güven tüm depoyu kapsar. Ev dizininizin tamamı Git’teyse kapsamın tamamına girer. |
 | Grok Build, Antigravity CLI, Qwen Code | Oturuma özel yapılandırma veya geçici dosyalar kullanılır. Kişisel güven listesine kayıt eklenmez. |
 | GitHub Copilot CLI, Pi | Klasöre yalnızca ilgili oturumda güvenilir. |
 | OpenCode | Klasöre güvenilip güvenilmediğini sormaz. |
@@ -66,11 +68,11 @@ Konsol oturumları {productName} uygulamasına ait çalışma klasörünü kulla
 <details>
 <summary>Mevcut güven kayıtları nereden görülür veya kaldırılır?</summary>
 
-Konsolu silmek veya {productName} uygulamasını kaldırmak mevcut kayıtları silmez. Hesabın yapılandırma dosyasında ilgili kayıtları bulup kaldırabilirsiniz.
+Çalışma alanını silmek veya {productName} uygulamasını kaldırmak mevcut kayıtları silmez. Hesabın yapılandırma dosyasında ilgili kayıtları bulup kaldırabilirsiniz.
 
-- Claude Code için <code dir="ltr">.claude.json</code> dosyasında <code dir="ltr">projects</code> altında konsol klasörü girdisine bakın.
+- Claude Code için <code dir="ltr">.claude.json</code> dosyasında <code dir="ltr">projects</code> altında çalışma alanı klasörü girdisine bakın.
 - Codex için <code dir="ltr">config.toml</code> dosyasında <code dir="ltr">[projects."&lt;repository root&gt;"]</code> girdisini arayın. Buradaki yol deponun köküdür.
-- Eski sürümler Grok Build’in <code dir="ltr">trusted_folders.toml</code> dosyasında konsol klasörü için <code dir="ltr">[folders."&lt;path&gt;"]</code> girdisi bırakmış olabilir.
+- Eski sürümler Grok Build’in <code dir="ltr">trusted_folders.toml</code> dosyasında çalışma alanı klasörü için <code dir="ltr">[folders."&lt;path&gt;"]</code> girdisi bırakmış olabilir.
 
 </details>
 
@@ -114,7 +116,7 @@ Programın kurulduğu klasör kalır; onu PATH’inize eklemek için eklediğini
 
 ### Geriye kalanlar
 
-{productName} uygulamasının kendi klasörleri bırakılır; böylece sonraki bir kurulum konsollarınızı, oturumlarınızı ve ayarlarınızı yeniden bulur. Bunları da kaldırmak için klasörleri silin: tüm konsolları, oturum kayıtlarını ve ayarları kaybedersiniz.
+{productName} uygulamasının kendi klasörleri bırakılır; böylece sonraki bir kurulum çalışma alanlarınızı, oturumlarınızı ve ayarlarınızı yeniden bulur. Bunları da kaldırmak için klasörleri silin: tüm çalışma alanlarını, oturum kayıtlarını ve ayarları kaybedersiniz.
 
 - <strong>Veri klasörü</strong>, oturumların çalıştığı bilgisayarda veya sunucuda: <code dir="ltr">{system.dataDir}</code> (Windows’ta <code dir="ltr">{system.dataDirWindows}</code>). macOS ve Linux’ta <code dir="ltr">{system.removeDataDir}</code> komutu onu kaldırır.
 - <strong>Masaüstü uygulamasının kendi klasörü:</strong> macOS’te <code dir="ltr">{system.appDataMac}</code>; Windows’ta <code dir="ltr">{system.appDataWindows}</code> ve <code dir="ltr">{system.appLocalDataWindows}</code>.

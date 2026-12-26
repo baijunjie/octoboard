@@ -1,9 +1,9 @@
-//! The tools with which a console session or a project coordinator reads and changes scheduled
+//! The tools with which a hub session or a project coordinator reads and changes scheduled
 //! tasks: `list_scheduled_tasks`, `list_scheduled_task_runs`, `create_scheduled_task`,
 //! `update_scheduled_task`, `set_scheduled_task_enabled`, `delete_scheduled_task` and
 //! `run_scheduled_task`. What each does and refuses is the coordinator's
 //! (`crate::coordinator::scheduled_tasks`, the functions the control socket calls); what is here is
-//! the caller's side: the tasks within its reach (a console session's console, a coordinator's own
+//! the caller's side: the tasks within its reach (a hub session's workspace, a coordinator's own
 //! project), the arguments read as the control requests carry them, and, for the five that write,
 //! the user being asked first unless they chose to have scheduled task changes approved without
 //! asking (`session_request`). Whatever the operation would refuse is refused before the user is
@@ -37,18 +37,18 @@ use crate::state::AppState;
 
 use super::CallFuture;
 
-/// The tasks a caller reaches: a console session's console, a coordinator's own project.
+/// The tasks a caller reaches: a hub session's workspace, a coordinator's own project.
 enum Scope {
-    Console(String),
-    Project { console: String, project: String },
+    Workspace(String),
+    Project { workspace: String, project: String },
 }
 
 impl Scope {
     fn of(caller: &Session) -> Result<Self> {
         match (caller.kind, caller.project_id.clone()) {
-            (SessionKind::Console, _) => Ok(Self::Console(caller.console_id.clone())),
+            (SessionKind::Hub, _) => Ok(Self::Workspace(caller.workspace_id.clone())),
             (SessionKind::Project, Some(project)) => Ok(Self::Project {
-                console: caller.console_id.clone(),
+                workspace: caller.workspace_id.clone(),
                 project,
             }),
             (SessionKind::Project, None) => bail!("this session's project is no longer on record"),
@@ -70,9 +70,9 @@ impl Scope {
 
     fn holds(&self, task: &ScheduledTask) -> bool {
         match self {
-            Self::Console(console) => task.console_id == *console,
-            Self::Project { console, project } => {
-                task.console_id == *console && task.project_id.as_deref() == Some(project)
+            Self::Workspace(workspace) => task.workspace_id == *workspace,
+            Self::Project { workspace, project } => {
+                task.workspace_id == *workspace && task.project_id.as_deref() == Some(project)
             }
         }
     }
@@ -88,15 +88,15 @@ impl Scope {
                 anyhow!(
                     "there is no scheduled task `{id}` among {}; `list_scheduled_tasks` names them",
                     match self {
-                        Self::Console(_) => "this console's tasks",
+                        Self::Workspace(_) => "this workspace's tasks",
                         Self::Project { .. } => "this project's tasks",
                     }
                 )
             })
     }
 
-    /// The project a task is created for: for a console session the one `project` names (by id or
-    /// by an unambiguous name), none when it is left out or `null`, which makes a console task;
+    /// The project a task is created for: for a hub session the one `project` names (by id or
+    /// by an unambiguous name), none when it is left out or `null`, which makes a workspace task;
     /// for a coordinator always its own, which it may name.
     fn project_to_create(
         &self,
@@ -105,7 +105,7 @@ impl Scope {
         arguments: &Map<String, Value>,
     ) -> Result<Option<String>> {
         match (self, arguments.get("project")) {
-            (Self::Console(_), None | Some(Value::Null)) => Ok(None),
+            (Self::Workspace(_), None | Some(Value::Null)) => Ok(None),
             (Self::Project { project, .. }, None) => Ok(Some(project.clone())),
             _ => self
                 .named_project(state, caller, arguments)
@@ -128,13 +128,13 @@ impl Scope {
             Some(_) => bail!("`project` must be a project's id or name, or null"),
         };
         match (self, named) {
-            (Self::Console(console), Some(named)) => {
-                Ok(Some(Some(resolve_project(state, console, named)?.id)))
+            (Self::Workspace(workspace), Some(named)) => {
+                Ok(Some(Some(resolve_project(state, workspace, named)?.id)))
             }
-            (Self::Console(_), None) => Ok(Some(None)),
+            (Self::Workspace(_), None) => Ok(Some(None)),
             (Self::Project { .. }, None) => bail!(
                 "a project session works only on tasks of its own project, so a task cannot be \
-                 made a console task"
+                 made a workspace task"
             ),
             (Self::Project { .. }, Some(named)) => Ok(Some(Some(
                 own_project(
@@ -150,11 +150,11 @@ impl Scope {
 }
 
 /// A task as the tools show it: the stored record, its launch settings as stored (a setting left
-/// out follows the project's, else the console's, at each run).
+/// out follows the project's, else the workspace's, at each run).
 fn describe_task(task: &ScheduledTask) -> Value {
     json!({
         "id": task.id,
-        "console": task.console_id,
+        "workspace": task.workspace_id,
         "project": task.project_id,
         "launch": task.launch,
         "prompt": task.prompt,
@@ -319,17 +319,17 @@ struct Write {
 }
 
 impl Write {
-    /// The place of a task whose target is `console` and `project` after the change, which names
+    /// The place of a task whose target is `workspace` and `project` after the change, which names
     /// `launch_agent` or else is the caller's own agent.
     fn place(
         caller: &Session,
         launch_agent: Option<AgentId>,
-        console: String,
+        workspace: String,
         project: Option<String>,
     ) -> TaskPlace {
         TaskPlace {
             agent: launch_agent.unwrap_or(caller.agent),
-            console,
+            workspace,
             project,
         }
     }
@@ -410,7 +410,7 @@ async fn create_scheduled_task_to_the_end(
     let auto_archive = optional_bool(arguments, "auto_archive")?.unwrap_or(false);
     let catch_up_hours = catch_up_hours_argument(arguments)?.unwrap_or(0);
     let new = NewScheduledTask {
-        console_id: caller.console_id.clone(),
+        workspace_id: caller.workspace_id.clone(),
         project_id: project_id.clone(),
         launch: Some(launch.clone()),
         prompt: prompt.clone(),
@@ -431,7 +431,12 @@ async fn create_scheduled_task_to_the_end(
     let write = Write {
         tool: "create_scheduled_task",
         action: SessionRequestAction::CreateScheduledTask,
-        place: Write::place(caller, launch.agent, caller.console_id.clone(), project_id),
+        place: Write::place(
+            caller,
+            launch.agent,
+            caller.workspace_id.clone(),
+            project_id,
+        ),
         asked: ScheduledTaskAsked {
             task: None,
             launch: Some(launch),
@@ -475,7 +480,7 @@ async fn update_scheduled_task_to_the_end(
     let scope = Scope::of(caller)?;
     let task = scope.task(state, required_str(arguments, "task")?)?;
     let changes = ScheduledTaskChanges {
-        console_id: None,
+        workspace_id: None,
         project_id: scope.named_project(state, caller, arguments)?,
         launch: arguments
             .get("launch")
@@ -532,7 +537,7 @@ async fn update_scheduled_task_to_the_end(
     let write = Write {
         tool: "update_scheduled_task",
         action: SessionRequestAction::UpdateScheduledTask,
-        place: Write::place(caller, launch_agent, task.console_id.clone(), project),
+        place: Write::place(caller, launch_agent, task.workspace_id.clone(), project),
         asked: ScheduledTaskAsked {
             task: Some(task.id.clone()),
             launch,
@@ -587,7 +592,7 @@ async fn set_scheduled_task_enabled_to_the_end(
         place: Write::place(
             caller,
             task.launch.agent,
-            task.console_id.clone(),
+            task.workspace_id.clone(),
             task.project_id.clone(),
         ),
         asked: ScheduledTaskAsked {
@@ -635,7 +640,7 @@ async fn delete_scheduled_task_to_the_end(
         place: Write::place(
             caller,
             task.launch.agent,
-            task.console_id.clone(),
+            task.workspace_id.clone(),
             task.project_id.clone(),
         ),
         asked: ScheduledTaskAsked {
@@ -683,7 +688,7 @@ async fn run_scheduled_task_to_the_end(
         place: Write::place(
             caller,
             task.launch.agent,
-            task.console_id.clone(),
+            task.workspace_id.clone(),
             task.project_id.clone(),
         ),
         asked: ScheduledTaskAsked {

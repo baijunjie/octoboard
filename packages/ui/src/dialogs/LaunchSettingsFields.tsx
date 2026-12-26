@@ -66,7 +66,7 @@ export type LaunchModels = ReturnType<typeof useLaunchModels>;
  * resolves to, or that the setting is the owner's own while that is none. */
 function inherited(t: Translate, value: string | null): { placeholder: string; placeholderBadge: string } {
   return {
-    placeholder: t("dialog.agentSettings.sameAsConsole"),
+    placeholder: t("dialog.agentSettings.sameAsWorkspace"),
     placeholderBadge: value || t("dialog.agentSettings.inheritOwn"),
   };
 }
@@ -94,7 +94,7 @@ export function ModelsFailureMark({ launch, markId }: { launch: LaunchModels; ma
 /** The props `ModelPicker` and `EffortPicker` have in common. */
 type PickerProps = {
   launch: LaunchModels;
-  /** The values an unset picker resolves to (the console's, for a project): an unset picker names
+  /** The values an unset picker resolves to (the workspace's, for a project): an unset picker names
    * them instead of standing for the agent's own setting. */
   inherit?: Launch;
   isDisabled?: boolean;

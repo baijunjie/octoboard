@@ -8,12 +8,12 @@ private typealias F = ProtocolFixtures
 
 private func editedProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Project {
   try JSONDecoder().decode(
-    ControlOutput.Project.self, from: Data(F.frame(F.project(id: "p1", console: "c1", name: "api", fields)).utf8))
+    ControlOutput.Project.self, from: Data(F.frame(F.project(id: "p1", workspace: "c1", name: "api", fields)).utf8))
 }
 
-private func editedConsole(_ fields: F.Fields = [:]) throws -> ControlOutput.Console {
+private func editedWorkspace(_ fields: F.Fields = [:]) throws -> ControlOutput.Workspace {
   try JSONDecoder().decode(
-    ControlOutput.Console.self, from: Data(F.frame(F.console(id: "c1", name: "Work", fields)).utf8))
+    ControlOutput.Workspace.self, from: Data(F.frame(F.workspace(id: "c1", name: "Work", fields)).utf8))
 }
 
 private func conflict(fields: String, versions: String) -> DaemonError {
@@ -152,18 +152,18 @@ private func conflict(fields: String, versions: String) -> DaemonError {
   }
 }
 
-@Suite struct ConcurrentEditConsoleFollowTests {
+@Suite struct ConcurrentEditWorkspaceFollowTests {
   @Test func aFieldChangedElsewhereShowsTheCurrentValueAndKeepsTheOtherEdits() throws {
-    let first = try editedConsole(["versions": ["name": 1, "default_agent": 1]])
-    var read = ConsoleDraft(editing: first)
+    let first = try editedWorkspace(["versions": ["name": 1, "default_agent": 1]])
+    var read = WorkspaceDraft(editing: first)
     var draft = read
     var versions = first.versions
     draft.name = "Mine"
     draft.defaultAgent = "grok"
-    let moved = try editedConsole([
+    let moved = try editedWorkspace([
       "name": "Work", "default_agent": "codex", "versions": ["name": 1, "default_agent": 2],
     ])
-    let edited = ConsoleForm.follow(&draft, read: &read, versions: &versions, stored: moved)
+    let edited = WorkspaceForm.follow(&draft, read: &read, versions: &versions, stored: moved)
     #expect(edited == ["default_agent"])
     #expect(draft.name == "Mine")
     #expect(draft.defaultAgent == "codex")
@@ -171,17 +171,17 @@ private func conflict(fields: String, versions: String) -> DaemonError {
   }
 
   @Test func theNewPerAgentFieldsFollowToo() throws {
-    let first = try editedConsole([
+    let first = try editedWorkspace([
       "versions": [
         "accounts.claude": 1, "launch.claude.effort": 1, "project_session_launch.claude.model": 1,
       ]
     ])
-    var read = ConsoleDraft(editing: first)
+    var read = WorkspaceDraft(editing: first)
     var draft = read
     var versions = first.versions
     draft.accounts["claude"] = "mine"
     AgentLaunches.setModel(&draft.projectLaunch, agent: "claude", "mine")
-    let moved = try editedConsole([
+    let moved = try editedWorkspace([
       "accounts": ["claude": "theirs"],
       "launch": ["claude": ["effort": "high", "compatibility": F.Fields()] as F.Fields],
       "project_session_launch": ["claude": ["model": "theirs", "compatibility": F.Fields()] as F.Fields],
@@ -189,7 +189,7 @@ private func conflict(fields: String, versions: String) -> DaemonError {
         "accounts.claude": 2, "launch.claude.effort": 2, "project_session_launch.claude.model": 2,
       ],
     ])
-    let edited = ConsoleForm.follow(&draft, read: &read, versions: &versions, stored: moved)
+    let edited = WorkspaceForm.follow(&draft, read: &read, versions: &versions, stored: moved)
     #expect(Set(edited) == ["accounts.claude", "project_session_launch.claude.model"])
     #expect(draft.accounts["claude"] == "theirs")
     #expect(AgentLaunches.launch(draft.launch, "claude").effort == "high")
@@ -198,24 +198,24 @@ private func conflict(fields: String, versions: String) -> DaemonError {
   }
 
   @Test func theRefusedWriteIsBasedOnTheNewVersionsOnceTheRecordArrives() throws {
-    let first = try editedConsole(["versions": ["name": 1]])
-    var read = ConsoleDraft(editing: first)
+    let first = try editedWorkspace(["versions": ["name": 1]])
+    var read = WorkspaceDraft(editing: first)
     var draft = read
     var versions = first.versions
     draft.name = "Mine"
     var pending = PendingConflict()
     pending.refused(conflict(fields: "name", versions: #"{"name":2}"#), current: first.versions)
     #expect(pending.isWaiting)
-    let moved = try editedConsole(["name": "Theirs", "versions": ["name": 2]])
-    let edited = ConsoleForm.follow(&draft, read: &read, versions: &versions, stored: moved)
+    let moved = try editedWorkspace(["name": "Theirs", "versions": ["name": 2]])
+    let edited = WorkspaceForm.follow(&draft, read: &read, versions: &versions, stored: moved)
     #expect(edited == ["name"])
     #expect(draft.name == "Theirs")
     pending.observe(current: moved.versions)
     #expect(!pending.isWaiting)
     draft.name = "Again"
     guard
-      case .updateConsole(let update)? = ConsoleForm.updateRequest(
-        draft, read: read, console: "c1", versions: versions)
+      case .updateWorkspace(let update)? = WorkspaceForm.updateRequest(
+        draft, read: read, workspace: "c1", versions: versions)
     else {
       Issue.record("no update")
       return

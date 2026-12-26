@@ -309,25 +309,25 @@ final class DecisionDialogUITests: UITestCase {
   func testARequestWaitsForAWordBeingTyped() {
     var typed: XCUIElement?
     expectRequestToWait {
-      tap("Actions for console \(isolated("Octoboard"))")
-      tapMenuItem("Delete console")
-      let alert = app.alerts["Delete console"].waitOrFail()
+      tap("Actions for workspace \(isolated("Octoboard"))")
+      tapMenuItem("Delete workspace")
+      let alert = app.alerts["Delete workspace"].waitOrFail()
       let word = wordField(in: alert)
       word.typeText("DEL")
       typed = word
       return alert
     } dismiss: {
       XCTAssertEqual(typed?.value as? String, "DEL")
-      app.alerts["Delete console"].buttons["Cancel"].tap()
+      app.alerts["Delete workspace"].buttons["Cancel"].tap()
     }
   }
 
   @MainActor
-  func testDeletingAConsoleAsksForTheWordInAnAlert() {
+  func testDeletingAWorkspaceAsksForTheWordInAnAlert() {
     launch(["-demoDevice", "0"])
-    tap("Actions for console \(isolated("Octoboard"))")
-    tapMenuItem("Delete console")
-    let alert = app.alerts["Delete console"].waitOrFail()
+    tap("Actions for workspace \(isolated("Octoboard"))")
+    tapMenuItem("Delete workspace")
+    let alert = app.alerts["Delete workspace"].waitOrFail()
     let delete = alert.buttons["Delete"].waitOrFail()
     XCTAssertFalse(delete.isEnabled, "Delete works before the word is typed")
     let word = wordField(in: alert)
@@ -338,19 +338,19 @@ final class DecisionDialogUITests: UITestCase {
     alert.waitGone()
 
     // Opened again, the field has its name before anything is tapped, and none of what was typed.
-    tap("Actions for console \(isolated("Octoboard"))")
-    tapMenuItem("Delete console")
+    tap("Actions for workspace \(isolated("Octoboard"))")
+    tapMenuItem("Delete workspace")
     XCTAssertEqual(wordField(in: alert).value as? String ?? "", "")
     XCTAssertFalse(delete.isEnabled)
     alert.buttons["Cancel"].tap()
     alert.waitGone()
-    XCTAssertTrue(button("Actions for console \(isolated("Octoboard"))").exists)
+    XCTAssertTrue(button("Actions for workspace \(isolated("Octoboard"))").exists)
   }
 
   @MainActor
   func testDeletingAllMemoriesNamesTheFieldForTheWord() {
-    launch(["-demoDevice", "0", "-demoSheet", "consoleMemory"])
-    app.navigationBars["Console memory"].buttons["More"].waitOrFail().tap()
+    launch(["-demoDevice", "0", "-demoSheet", "workspaceMemory"])
+    app.navigationBars["Workspace memory"].buttons["More"].waitOrFail().tap()
     tapMenuItem("Delete all")
     let alert = app.alerts["Delete all entries"].waitOrFail()
     let word = wordField(in: alert)

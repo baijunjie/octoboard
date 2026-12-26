@@ -1,4 +1,4 @@
-//! The records a client holds and the enums they carry: consoles, projects, sessions, accounts and
+//! The records a client holds and the enums they carry: workspaces, projects, sessions, accounts and
 //! their availability, report pages, git statuses and shell terminals. See "Records" in
 //! `apps/daemon/PROTOCOL.md`.
 
@@ -19,7 +19,7 @@ use super::questions::PendingQuestionSet;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionKind {
-    Console,
+    Hub,
     Project,
 }
 
@@ -27,7 +27,7 @@ impl SessionKind {
     /// The name of this kind of session, as the tools and the messages to a session name it.
     pub fn name(self) -> &'static str {
         match self {
-            SessionKind::Console => "console",
+            SessionKind::Hub => "hub",
             SessionKind::Project => "project",
         }
     }
@@ -37,11 +37,11 @@ impl SessionKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
-    Console,
+    Session,
     User,
 }
 
-/// A console session's badge colour, one of a fixed palette of sixteen colour families, in hue
+/// A hub session's badge colour, one of a fixed palette of sixteen colour families, in hue
 /// order around the colour wheel and then the muted ones, assigned on creation and changed
 /// afterwards only by the user (see `Session.colour`). The daemon only ever hands the label
 /// around; what each one looks like in the light and the dark appearance is the UI's own
@@ -51,7 +51,7 @@ pub enum Origin {
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ConsoleSessionColour {
+pub enum HubSessionColour {
     Red,
     Orange,
     Amber,
@@ -70,25 +70,25 @@ pub enum ConsoleSessionColour {
     Gray,
 }
 
-impl ConsoleSessionColour {
+impl HubSessionColour {
     /// The palette, in the order the UI lays it out.
-    pub const PALETTE: [ConsoleSessionColour; 16] = [
-        ConsoleSessionColour::Red,
-        ConsoleSessionColour::Orange,
-        ConsoleSessionColour::Amber,
-        ConsoleSessionColour::Yellow,
-        ConsoleSessionColour::Lime,
-        ConsoleSessionColour::Green,
-        ConsoleSessionColour::Teal,
-        ConsoleSessionColour::Cyan,
-        ConsoleSessionColour::Sky,
-        ConsoleSessionColour::Blue,
-        ConsoleSessionColour::Indigo,
-        ConsoleSessionColour::Violet,
-        ConsoleSessionColour::Fuchsia,
-        ConsoleSessionColour::Pink,
-        ConsoleSessionColour::Brown,
-        ConsoleSessionColour::Gray,
+    pub const PALETTE: [HubSessionColour; 16] = [
+        HubSessionColour::Red,
+        HubSessionColour::Orange,
+        HubSessionColour::Amber,
+        HubSessionColour::Yellow,
+        HubSessionColour::Lime,
+        HubSessionColour::Green,
+        HubSessionColour::Teal,
+        HubSessionColour::Cyan,
+        HubSessionColour::Sky,
+        HubSessionColour::Blue,
+        HubSessionColour::Indigo,
+        HubSessionColour::Violet,
+        HubSessionColour::Fuchsia,
+        HubSessionColour::Pink,
+        HubSessionColour::Brown,
+        HubSessionColour::Gray,
     ];
 }
 
@@ -151,36 +151,36 @@ pub struct Host {
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
-pub struct Console {
+pub struct Workspace {
     pub id: String,
     pub name: String,
     pub workdir: String,
-    /// The agent a console session of this console is of.
+    /// The agent a hub session of this workspace is of.
     pub default_agent: AgentId,
     /// The agent a project session falls back to when its project names none; `None` follows
-    /// `default_agent`. Read it through [`Console::project_session_default`].
+    /// `default_agent`. Read it through [`Workspace::project_session_default`].
     pub project_session_agent: Option<AgentId>,
-    /// The account each agent's sessions opened in this console read, by id; one setting per
+    /// The account each agent's sessions opened in this workspace read, by id; one setting per
     /// agent, and a session reads only its own agent's. `null` means that agent's default account
     /// — the state of pinning nothing. What a referenced account resolves to at launch is
     /// `Account.config_dir`, read through `crate::store`, not carried here.
     pub accounts: PerAgent<Option<String>>,
-    /// The model and reasoning effort a console session of this console is launched with, in the
+    /// The model and reasoning effort a hub session of this workspace is launched with, in the
     /// agent's own spelling; one pair per agent, and a session reads only its own agent's. `null`
-    /// leaves the choice to the agent. Read when a console session is opened or resumed, so one
+    /// leaves the choice to the agent. Read when a hub session is opened or resumed, so one
     /// already running keeps what it started with; a project session never reads it.
     pub launch: PerAgent<Launch>,
-    /// The model and reasoning effort a project session of this console is launched with when
+    /// The model and reasoning effort a project session of this workspace is launched with when
     /// neither the session nor its project names one, in the agent's own spelling; one pair per
-    /// agent, as for the console session pair. `null` leaves the choice to the agent. Read at every
+    /// agent, as for the hub session pair. `null` leaves the choice to the agent. Read at every
     /// launch, so a session already running keeps what it started with.
     pub project_session_launch: PerAgent<Launch>,
     /// A custom avatar as an `image/*` `data:` URL of at most 256 KiB; unset shows the default
     /// glyph.
     pub icon: Option<String>,
-    /// The user's own text added after the console session's built-in instructions, inside user
+    /// The user's own text added after the hub session's built-in instructions, inside user
     /// tags; `None` adds nothing. Never reachable through the MCP tools.
-    pub console_session_prompt: Option<String>,
+    pub hub_session_prompt: Option<String>,
     pub created_at: i64,
     /// The version of each field a form edits, by path (`crate::state::FieldVersions`): always
     /// every path of the record. A write names the version it was based on in `base_versions`.
@@ -188,15 +188,15 @@ pub struct Console {
     pub versions: BTreeMap<String, u64>,
 }
 
-impl Console {
-    /// The agent a project session of this console is of when neither the request nor its
+impl Workspace {
+    /// The agent a project session of this workspace is of when neither the request nor its
     /// project names one.
     pub fn project_session_default(&self) -> AgentId {
         self.project_session_agent.unwrap_or(self.default_agent)
     }
 
-    /// The account id a project's `setting` for `agent` resolves to under this console: its own
-    /// account, `None` for the agent's default, and this console's reference when it inherits.
+    /// The account id a project's `setting` for `agent` resolves to under this workspace: its own
+    /// account, `None` for the agent's default, and this workspace's reference when it inherits.
     pub fn resolve_project_account(
         &self,
         agent: AgentId,
@@ -211,7 +211,7 @@ impl Console {
 }
 
 /// A named config directory of one agent, kept once for the whole application and referred to by
-/// id wherever a config directory is referred to — a console's per-agent setting, a session's own
+/// id wherever a config directory is referred to — a workspace's per-agent setting, a session's own
 /// copy of it. Every agent also has a *default* account, which is not a row here: it is the state
 /// of pinning nothing. Its name is [`DEFAULT_ACCOUNT_NAME`] until the user gives it one of their
 /// own (`Settings::default_account_names`, set by `set_default_account_name`), and it cannot be
@@ -226,7 +226,7 @@ pub struct Account {
     /// against [`DEFAULT_ACCOUNT_NAME`] rather than left unchecked. Names are not compared across
     /// agents.
     pub name: String,
-    /// Absolute, lexically normalised, exactly as a console's pinned directory is stored today.
+    /// Absolute, lexically normalised, exactly as a workspace's pinned directory is stored today.
     /// Existence is not checked when this is set: the directory is created on first launch (by
     /// Claude Code itself, by the Codex adapter for Codex), so a user pointing an account at a
     /// directory they are about to create should not be stopped — this may therefore name a
@@ -307,18 +307,18 @@ pub fn default_account_name_in(
         .map_or(DEFAULT_ACCOUNT_NAME, String::as_str)
 }
 
-/// What a project says about one agent's account, which is one more state than a console's
-/// reference has: a console's is an account or the agent's default account, while a project can
-/// also decline to say and leave the choice to its console.
+/// What a project says about one agent's account, which is one more state than a workspace's
+/// reference has: a workspace's is an account or the agent's default account, while a project can
+/// also decline to say and leave the choice to its workspace.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ProjectAccount {
-    /// Take the console's reference for the agent. What a project that was never given one, and
+    /// Take the workspace's reference for the agent. What a project that was never given one, and
     /// one whose account was deleted, says.
     #[default]
     Inherit,
-    /// The agent's default account, even where the console references a named account: pin
+    /// The agent's default account, even where the workspace references a named account: pin
     /// nothing, so the agent uses whatever the login shell exports, else its own config
     /// directory.
     Default,
@@ -340,7 +340,7 @@ impl ProjectAccount {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Project {
     pub id: String,
-    pub console_id: String,
+    pub workspace_id: String,
     pub host_id: String,
     pub name: String,
     pub path: String,
@@ -353,8 +353,8 @@ pub struct Project {
     pub accounts: PerAgent<ProjectAccount>,
     /// The model and reasoning effort a session of this project is launched with, in the agent's
     /// own spelling; one pair per agent, and a session reads only its own agent's. `null` leaves
-    /// the choice to the agent: there is no console-level fallback, the console's own pairs being
-    /// for its console sessions alone. Read when a session is opened or resumed, so one already
+    /// the choice to the agent: there is no workspace-level fallback, the workspace's own pairs being
+    /// for its hub sessions alone. Read when a session is opened or resumed, so one already
     /// running keeps what it started with.
     #[serde(default)]
     pub launch: PerAgent<Launch>,
@@ -366,7 +366,7 @@ pub struct Project {
     /// it, and it covers every later session of any agent in the project. It is not the agent's own
     /// trust record, which each agent writes when its confirmation is pressed.
     pub trust_consent: bool,
-    /// The user pinned this project to the top of its console's project list. Only the user's
+    /// The user pinned this project to the top of its workspace's project list. Only the user's
     /// `update_project` changes it.
     pub pinned: bool,
     /// The user's free-form labels for this project, used to filter the project list. There is no
@@ -477,17 +477,17 @@ pub struct Session {
     pub id: String,
     pub agent: AgentId,
     pub agent_session_id: Option<String>,
-    pub console_id: String,
+    pub workspace_id: String,
     pub project_id: Option<String>,
     pub host_id: String,
     pub kind: SessionKind,
     /// Whether the session may own sessions (`Coordinator`) or reports to one and may not
-    /// (`Worker`), independent of the parent in `bound_to`: a project coordinator under a console
-    /// session keeps the coordinator role, including when it has no children. A console session
-    /// and a session with no parent are always coordinators; a session created under a console
+    /// (`Worker`), independent of the parent in `bound_to`: a project coordinator under a hub
+    /// session keeps the coordinator role, including when it has no children. A hub session
+    /// and a session with no parent are always coordinators; a session created under a hub
     /// session starts as a coordinator and one created under a project coordinator as a worker.
-    /// Binding an independent coordinator to a console session keeps it a coordinator, and a
-    /// transfer to another console session preserves that; a transfer to a project session makes
+    /// Binding an independent coordinator to a hub session keeps it a coordinator, and a
+    /// transfer to another hub session preserves that; a transfer to a project session makes
     /// it a worker, and a release makes it a coordinator again.
     pub role: Role,
     pub origin: Origin,
@@ -624,20 +624,20 @@ pub struct Session {
     /// conversation rather than failing.
     pub has_conversation: bool,
     /// The parent this session reports to, or `None` for an independent session. A parent is a
-    /// console session of the same console or a coordinator of the same project. The hierarchy
+    /// hub session of the same workspace or a coordinator of the same project. The hierarchy
     /// has at most two reporting edges. Binding and transfer set this id; release clears it.
-    /// Console sessions have no parent. Reports route directly by this id, since a console can
-    /// have several console sessions. The storage and wire field retain their existing name.
+    /// Hub sessions have no parent. Reports route directly by this id, since a workspace can
+    /// have several hub sessions. The storage and wire field retain their existing name.
     pub bound_to: Option<String>,
-    /// A console session's badge colour, assigned on creation and changed afterwards only by
-    /// `set_session_colour` (see `ConsoleSessionColour`). `None` for a project session, which
+    /// A hub session's badge colour, assigned on creation and changed afterwards only by
+    /// `set_session_colour` (see `HubSessionColour`). `None` for a project session, which
     /// carries no colour of its own.
-    pub colour: Option<ConsoleSessionColour>,
-    /// A console session's place in its console's history, one past the highest ordinal ever
+    pub colour: Option<HubSessionColour>,
+    /// A hub session's place in its workspace's history, one past the highest ordinal ever
     /// used there. Never reused after archiving or deletion. `None` for a project session.
     pub ordinal: Option<i64>,
     /// The account this session's own agent reads, by id: the one chosen for the session, else the
-    /// project's reference for that agent, else the console's, as they stood when the session was
+    /// project's reference for that agent, else the workspace's, as they stood when the session was
     /// opened. `None` means the default account. Written when the session is opened and by a
     /// successful switch of its account, and by nothing else.
     pub account_id: Option<String>,
@@ -648,7 +648,7 @@ pub struct Session {
     /// a later edit of the account's directory never reaches a session that already exists.
     /// Written together with `account_id`, never alone.
     pub config_dir: Option<String>,
-    /// This session's model override: absent inherits its project's (or console's) current
+    /// This session's model override: absent inherits its project's (or workspace's) current
     /// setting, explicit null leaves the choice to the agent, and a value pins the model.
     #[serde(
         default,
@@ -667,7 +667,7 @@ pub struct Session {
     pub effort: Option<Option<String>>,
     /// The compatibility switches (provider settings declaring `compatibility_with`) this session
     /// holds its own value for, by setting id; only what it holds, so one left out follows the
-    /// project's, else the console's, else the agent's value, read at every launch like `model`.
+    /// project's, else the workspace's, else the agent's value, read at every launch like `model`.
     #[serde(default)]
     pub compatibility: BTreeMap<String, bool>,
     /// The user pinned this session to the top of its list. Only `set_session_pinned` changes it,
@@ -705,8 +705,8 @@ impl Session {
     }
 }
 
-/// One page a session pushed to its report panel: a console session, or a project session that
-/// faces the user (`show_page`). It belongs to that session, not to its console or project:
+/// One page a session pushed to its report panel: a hub session, or a project session that
+/// faces the user (`show_page`). It belongs to that session, not to its workspace or project:
 /// `session_id` is the session that pushed it, of either kind. Every page is kept, so the
 /// panel can be paged back through.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
@@ -820,7 +820,7 @@ pub enum ShellTerminalState {
     Exited,
 }
 
-/// A plain shell the daemon runs in a project's directory, or in the home directory for a console,
+/// A plain shell the daemon runs in a project's directory, or in the home directory for a workspace,
 /// beside its agent sessions. Live state held in memory, not stored in SQLite but for the name the
 /// user gave it: the record lasts as long as the shell, which its holder keeps running across a
 /// restart of the daemon.
@@ -828,18 +828,18 @@ pub enum ShellTerminalState {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShellTerminal {
     pub id: String,
-    /// The project the terminal belongs to; null on a console's terminal, which has `console_id`
+    /// The project the terminal belongs to; null on a workspace's terminal, which has `workspace_id`
     /// instead. A record has exactly one of the two.
     pub project_id: Option<String>,
-    /// The console a console-level terminal belongs to; absent on a project's terminal.
+    /// The workspace a workspace-level terminal belongs to; absent on a project's terminal.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
-    pub console_id: Option<String>,
+    pub workspace_id: Option<String>,
     /// The worktree of the project's repository it was started in (`worktree` of the browse
-    /// requests); null for the project's own directory and for a console's terminal.
+    /// requests); null for the project's own directory and for a workspace's terminal.
     pub worktree: Option<String>,
     /// The directory the shell was started in, with its symbolic links resolved: the project's, or
-    /// the home directory for a console's terminal. Where the shell is now is its own business: a
+    /// the home directory for a workspace's terminal. Where the shell is now is its own business: a
     /// `cd` in it changes nothing here.
     pub cwd: String,
     /// What a tab shows: the title the shell last set with an OSC 0 or 2 sequence, the shell's
@@ -852,7 +852,7 @@ pub struct ShellTerminal {
     /// shell's own, or the shell has a child process (a job sent to the background included).
     /// Always false once exited.
     pub busy: bool,
-    /// When it was created, in milliseconds since the epoch; a project's or console's terminals are
+    /// When it was created, in milliseconds since the epoch; a project's or workspace's terminals are
     /// listed in this order.
     pub created_at: i64,
     /// The screen a client is first painted was rebuilt, after a restart of the daemon that left
@@ -882,8 +882,8 @@ pub enum HolderLink {
 #[cfg(test)]
 mod tests {
     use crate::protocol::{
-        AgentAvailability, AgentId, Availability, ConsoleSessionColour, Event, Request,
-        RequestBody, Settings, ShellTerminal, ShellTerminalState,
+        AgentAvailability, AgentId, Availability, Event, HubSessionColour, Request, RequestBody,
+        Settings, ShellTerminal, ShellTerminalState,
     };
 
     /// A background task's command and standing are sent only when set, and a task from a daemon
@@ -914,7 +914,7 @@ mod tests {
         ShellTerminal {
             id: "t1".to_string(),
             project_id: Some("p1".to_string()),
-            console_id: None,
+            workspace_id: None,
             worktree: None,
             cwd: "/work/p".to_string(),
             title: "zsh".to_string(),
@@ -985,20 +985,20 @@ mod tests {
             "id": "t1", "project_id": "p1", "worktree": "w1", "cwd": "/work/p", "title": "zsh",
             "renamed": false, "state": "exited", "busy": false, "created_at": 7,
         });
-        let console_terminal = ShellTerminal {
+        let workspace_terminal = ShellTerminal {
             project_id: None,
-            console_id: Some("c1".to_string()),
+            workspace_id: Some("c1".to_string()),
             worktree: None,
             ..terminal.clone()
         };
         assert_eq!(
-            serde_json::to_value(&console_terminal).unwrap(),
+            serde_json::to_value(&workspace_terminal).unwrap(),
             serde_json::json!({
-                "id": "t1", "project_id": null, "console_id": "c1", "worktree": null,
+                "id": "t1", "project_id": null, "workspace_id": "c1", "worktree": null,
                 "cwd": "/work/p", "title": "zsh", "renamed": false, "state": "exited",
                 "busy": false, "created_at": 7,
             }),
-            "a console's terminal has a console and no project"
+            "a workspace's terminal has a workspace and no project"
         );
         let event = |event: Event| serde_json::to_value(event).unwrap();
         assert_eq!(
@@ -1022,7 +1022,7 @@ mod tests {
         );
         let snapshot = event(Event::Snapshot {
             hosts: vec![],
-            consoles: vec![],
+            workspaces: vec![],
             projects: vec![],
             sessions: vec![],
             trusted_directories: vec![],
@@ -1060,11 +1060,11 @@ mod tests {
             None
         );
         assert!(matches!(
-            serde_json::from_str::<Request>(r#"{"type":"create_shell_terminal","console":"c"}"#)
+            serde_json::from_str::<Request>(r#"{"type":"create_shell_terminal","workspace":"c"}"#)
                 .unwrap()
                 .body,
-            RequestBody::CreateShellTerminal { project: None, console: Some(console), .. }
-                if console == "c"
+            RequestBody::CreateShellTerminal { project: None, workspace: Some(workspace), .. }
+                if workspace == "c"
         ));
         assert_eq!(
             worktree(r#"{"type":"create_shell_terminal","project":"p","worktree":"w"}"#),
@@ -1129,21 +1129,21 @@ mod tests {
     /// A colour is its snake_case family name on the wire, for each of the 16 entries and no other
     /// text, whether from the palette of an earlier release or a shade of the one before.
     #[test]
-    fn a_console_session_colour_is_its_family_name_on_the_wire() {
-        for colour in ConsoleSessionColour::PALETTE {
+    fn a_hub_session_colour_is_its_family_name_on_the_wire() {
+        for colour in HubSessionColour::PALETTE {
             let text = serde_json::to_string(&colour).unwrap();
             assert_eq!(
-                serde_json::from_str::<ConsoleSessionColour>(&text).unwrap(),
+                serde_json::from_str::<HubSessionColour>(&text).unwrap(),
                 colour
             );
         }
         assert_eq!(
-            serde_json::to_string(&ConsoleSessionColour::Fuchsia).unwrap(),
+            serde_json::to_string(&HubSessionColour::Fuchsia).unwrap(),
             r#""fuchsia""#
         );
         for text in [r#""olive""#, r#""purple""#, r#""red-2""#, r#""Red""#] {
             assert!(
-                serde_json::from_str::<ConsoleSessionColour>(text).is_err(),
+                serde_json::from_str::<HubSessionColour>(text).is_err(),
                 "{text}"
             );
         }

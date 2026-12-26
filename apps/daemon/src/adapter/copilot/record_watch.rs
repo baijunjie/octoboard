@@ -249,7 +249,7 @@ mod tests {
 
     use super::super::record_lines::record_in;
     use super::*;
-    use crate::protocol::{AgentId, Console, Session, SessionKind};
+    use crate::protocol::{AgentId, Session, SessionKind, Workspace};
     use crate::providers::copilot::COPILOT_EVENTS_FILE;
     use crate::state::TurnClose;
     use crate::test_support::{bare_session, idle_stand_in, idle_stand_in_of, ScratchDir, StandIn};
@@ -510,9 +510,9 @@ mod tests {
             std::fs::create_dir_all(&record_dir).expect("record directory");
             state
                 .store
-                .insert_console(&Console {
-                    id: "console-1".to_string(),
-                    name: "Console".to_string(),
+                .insert_workspace(&Workspace {
+                    id: "workspace-1".to_string(),
+                    name: "Workspace".to_string(),
                     workdir: dir.to_string_lossy().into_owned(),
                     default_agent: agent,
                     project_session_agent: None,
@@ -520,11 +520,11 @@ mod tests {
                     launch: Default::default(),
                     project_session_launch: Default::default(),
                     icon: None,
-                    console_session_prompt: None,
+                    hub_session_prompt: None,
                     created_at: 0,
                     versions: Default::default(),
                 })
-                .expect("console");
+                .expect("workspace");
             state
                 .store
                 .insert_session(&Session {

@@ -16,11 +16,11 @@ import { PaneResizeHandle } from "./layout/PaneResizeHandle";
 import { refocusIfLost } from "./components/focus/refocusIfLost";
 import { focusFellToPage, focusLanding, focusTopBar } from "./components/focus/regionFocus";
 import { ringForAutomaticFocus } from "./input/lastInput";
-import { focusNewConsole, Rail } from "./shell/Rail";
+import { focusNewWorkspace, Rail } from "./shell/Rail";
 import { Scrim } from "./shell/Scrim";
 import { BareTitleBar, TitleBar } from "./shell/TitleBar";
 import { Toasts } from "./shell/Toasts";
-import { useFirstConsoleHandoff } from "./shell/useFirstConsoleHandoff";
+import { useFirstWorkspaceHandoff } from "./shell/useFirstWorkspaceHandoff";
 import { UnsavedChangesProvider, useUnsavedChangesGuard } from "./components/dialog/UnsavedChanges";
 import { QuoteTargetContext } from "./components/host/quoteTarget";
 import { useHostPaths } from "./components/hooks/useHostPaths";
@@ -34,7 +34,7 @@ import { useQuickCreateSession } from "./dialogs/useQuickCreateSession";
 import { raiseError } from "./components/alerts/raiseError";
 import { CodedError } from "./errors/codedError";
 import { useT } from "./i18n/react";
-import type { Console, Project, Session } from "./protocol";
+import type { Workspace, Project, Session } from "./protocol";
 import { usePlatform } from "./platform/react";
 import { RemoteDevicePage } from "./remoteDaemons/RemoteDevicePage";
 import { RemoteDevicesProvider } from "./remoteDaemons/RemoteDevices";
@@ -91,7 +91,7 @@ import { useReloadAfterRestart } from "./updates/useReloadAfterRestart";
 import { useUpdatedNotice } from "./updates/useUpdatedNotice";
 import { useUpdateMenuLabel } from "./updates/useUpdateMenuLabel";
 import { belongsToFocus } from "./sidebar/focus";
-import { consoleSessionAbove } from "./sessions/order";
+import { hubSessionAbove } from "./sessions/order";
 import { useWaitingCount } from "./store";
 import { indexSessions, NO_SESSIONS, sessionsOf } from "./sessions/sessionIndex";
 import { isKnownSessionStatus } from "./sessions/sessionStatus";
@@ -115,7 +115,7 @@ import { useAnnouncement } from "./app/useAnnouncement";
 import { useAppNavigation } from "./app/useAppNavigation";
 import { useArchiveSession } from "./app/useArchiveSession";
 import { useArchiveView } from "./app/useArchiveView";
-import { useConsoleSwitch } from "./app/useConsoleSwitch";
+import { useWorkspaceSwitch } from "./app/useWorkspaceSwitch";
 import { DRAWER_CONTROLS, useDialogRouting } from "./app/useDialogRouting";
 import { useFocusMode } from "./app/useFocusMode";
 import { useLinkedFile } from "./app/useLinkedFile";
@@ -132,8 +132,8 @@ import { useSessionActions } from "./app/useSessionActions";
 import { useSessionRequests } from "./app/useSessionRequests";
 import { useTerminalFocus } from "./app/useTerminalFocus";
 
-/** What stands in for the consoles and projects while the daemon cannot be used, whatever an earlier connection loaded. */
-const NO_CONSOLES = new Map<string, Console>();
+/** What stands in for the workspaces and projects while the daemon cannot be used, whatever an earlier connection loaded. */
+const NO_WORKSPACES = new Map<string, Workspace>();
 const NO_PROJECTS = new Map<string, Project>();
 
 /**
@@ -151,9 +151,9 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const retryPending = useDaemonStore((s) => s.retryPending);
   const hosts = useDaemonStore((s) => s.hosts);
   const offline = startupScreen !== undefined || connectionState === "incompatible" || connectionState === "keyRefused" || !hosts;
-  const storedConsoles = useDaemonStore((s) => s.consoles);
+  const storedWorkspaces = useDaemonStore((s) => s.workspaces);
   const storedProjects = useDaemonStore((s) => s.projects);
-  const consoles = offline ? NO_CONSOLES : storedConsoles;
+  const workspaces = offline ? NO_WORKSPACES : storedWorkspaces;
   const projects = offline ? NO_PROJECTS : storedProjects;
   const agentAvailability = useDaemonStore((s) => s.agentAvailability);
   const accounts = useDaemonStore((s) => s.settings.accounts);
@@ -169,7 +169,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const unsaved = useUnsavedChangesGuard();
   const { linkedFile, viewLinkedFile, setLinkedFile, closeLinkedFile } = useLinkedFile({ focusTerminal });
 
-  const consoleList = Array.from(consoles.values());
+  const workspaceList = Array.from(workspaces.values());
   const projectList = Array.from(projects.values());
   // The sessions are not read here as a whole: every status change of every session would render
   // this component and everything it lays out. What it needs of them — the selected one, the
@@ -181,29 +181,29 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // region cycle and the panes' width clamps need it too.
   const [asideOwnerState, setAsideOwner] = useState<AsideOwner>();
   const userOwner = useDaemonStore((s) => liveOwner(asideOwnerState, s.projects, s.sessions));
-  const sidebarView = useSidebarView(consoleList);
+  const sidebarView = useSidebarView(workspaceList);
   useGitStatusSchedule();
   useInterfaceLanguage();
   useNativeAppsSync();
   useStrayFileDrops();
 
-  const currentConsole = sidebarView.currentConsole;
-  // With no owner set, the current console owns the aside, for its Terminal panel (`fallbackOwner`).
-  // Only what the user set is kept, moved and cleared (`useConsoleSwitch`, `useAppNavigation`).
-  const consoleOwner = useMemo(() => fallbackOwner(currentConsole?.id), [currentConsole?.id]);
-  const asideOwner = userOwner ?? consoleOwner;
+  const currentWorkspace = sidebarView.currentWorkspace;
+  // With no owner set, the current workspace owns the aside, for its Terminal panel (`fallbackOwner`).
+  // Only what the user set is kept, moved and cleared (`useWorkspaceSwitch`, `useAppNavigation`).
+  const workspaceOwner = useMemo(() => fallbackOwner(currentWorkspace?.id), [currentWorkspace?.id]);
+  const asideOwner = userOwner ?? workspaceOwner;
   const asideProject = asideOwner?.kind === "project" ? projects.get(asideOwner.project) : undefined;
   const hasAside = asideOwner !== undefined;
   const terminalScope = useOwnerTerminalScope(asideOwner);
-  const terminalConsoleName = terminalScope?.kind === "console" ? consoles.get(terminalScope.console)?.name : undefined;
+  const terminalWorkspaceName = terminalScope?.kind === "workspace" ? workspaces.get(terminalScope.workspace)?.name : undefined;
   // The Remote devices page, in the application's own window (`useRemoteDevicesPage`): while it shows it takes the
-  // content area's place, and the sidebar lists the saved devices in place of the console's sessions. The session UI is
+  // content area's place, and the sidebar lists the saved devices in place of the workspace's sessions. The session UI is
   // hidden and not unmounted, so the terminals and everything else go on as they were.
   const platform = usePlatform();
   const devicesOffered = remoteDaemonsOffered(platform);
   const devices = useRemoteDevicesPage({
     capability: devicesOffered ? platform.remoteDaemons : undefined,
-    consoleId: currentConsole?.id,
+    workspaceId: currentWorkspace?.id,
     sessionId: selectedSession?.id,
     offline,
     held: unsaved.dirty,
@@ -212,12 +212,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // The Scheduled tasks page, in every window of a daemon while that daemon can be used (`useScheduledTasksPage`): it
   // takes the content area's place as the Remote devices page does, the sidebar listing the tasks. One page shows at a
   // time, so opening either leaves the other.
-  const tasks = useScheduledTasksPage({ available: !offline, consoleId: currentConsole?.id, sessionId: selectedSession?.id, held: unsaved.dirty });
+  const tasks = useScheduledTasksPage({ available: !offline, workspaceId: currentWorkspace?.id, sessionId: selectedSession?.id, held: unsaved.dirty });
   const tasksShown = tasks.shown;
   const pageShown = devicesShown || tasksShown;
   // A way of leaving what the content area shows that keeps the page where it is (the other page, Back and Forward, a
   // notification's task) goes through `leaveForm`, which asks first while a form holds changes not saved. One that puts
-  // a session or a console on screen goes through `leavePage`, which also leaves the page itself: a page stays on
+  // a session or a workspace on screen goes through `leavePage`, which also leaves the page itself: a page stays on
   // for a change nobody asked for (`held`), so a confirmed leave has to end it.
   const leaveForm = unsaved.run;
   const leavePage = useStableHandler((go: () => void) =>
@@ -247,7 +247,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     if (!unsaved.guard.isDirty()) showDevices();
   });
   const {
-    noConsoles,
+    noWorkspaces,
     noSidebar,
     ownerKind,
     ownerOrder,
@@ -288,7 +288,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     processPanel,
     swipeKinds,
     togglePanel,
-    shownConsole,
+    shownWorkspace,
     previewing,
     railOnDemand,
     railAway,
@@ -302,12 +302,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     terminalScope,
     hasAside,
     asideProjectId: asideProject?.id,
-    consoles,
-    currentConsole,
+    workspaces,
+    currentWorkspace,
     selectedSession,
     selectedSessionId,
     focusTerminal,
-    sidebarWithoutConsole: pageShown,
+    sidebarWithoutWorkspace: pageShown,
   });
   const unseenPages = useDaemonStore((s) => reportSessionId === undefined ? undefined : s.unseenPages.get(reportSessionId));
   // Only the page the panel shows while on screen is seen (`ReportPanel.tsx`): the rest stay counted on its toggle.
@@ -342,7 +342,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const {
     archiveScope,
     setArchiveScopeByUser,
-    archiveConsole,
+    archiveWorkspace,
     archiveProject,
     archiveBoundTo,
     archiveOpen,
@@ -353,7 +353,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     closeArchive,
     onArchiveViewState,
     stableOpenArchive,
-  } = useArchiveView({ consoles, projects, revealArchive, sidebarOpen: panes.sidebarOpen, closeSidebar: panes.closeSidebar, handOffToTerminal });
+  } = useArchiveView({ workspaces, projects, revealArchive, sidebarOpen: panes.sidebarOpen, closeSidebar: panes.closeSidebar, handOffToTerminal });
 
   // A maximized panel (`covered`), or a floating one over it, takes the agent area out of reach:
   // inert, so its regions are not pressable and their status text is lost until it is exposed again.
@@ -375,13 +375,13 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const quoteTarget = useTerminalQuoteTarget(terminalRef, focusTerminal, () =>
     uncoverTerminal({ uncoverPanels: revealArchive, questionsCover: questionsCardShown && coversComposer(QUESTIONS_CARD_ID), collapseQuestions, archiveOpen, closeArchive: () => setArchiveScopeByUser(undefined), pageShown, leavePage, pageLeft: () => { terminalFocusPending.current = true; } }));
 
-  useFirstConsoleHandoff(!offline && noConsoles, dialogRequest?.kind === "new-console");
+  useFirstWorkspaceHandoff(!offline && noWorkspaces, dialogRequest?.kind === "new-workspace");
 
-  // The terminal offers the next action for the current console and focus scope, even while the
-  // sidebar previews another console. A selected session or an archive keeps that offer hidden.
+  // The terminal offers the next action for the current workspace and focus scope, even while the
+  // sidebar previews another workspace. A selected session or an archive keeps that offer hidden.
   const emptyState = useDaemonStoreEqual((s) =>
     selectedSession === undefined && !archiveOpen
-      ? terminalEmptyState(hosts !== undefined, currentConsole, sidebarView.focus, projectList, currentConsole ? sessionsOf(indexSessions(s.sessions).byConsole, currentConsole.id) : NO_SESSIONS, agentAvailability, s.settings.added_agents, s.providers)
+      ? terminalEmptyState(hosts !== undefined, currentWorkspace, sidebarView.focus, projectList, currentWorkspace ? sessionsOf(indexSessions(s.sessions).byWorkspace, currentWorkspace.id) : NO_SESSIONS, agentAvailability, s.settings.added_agents, s.providers)
       : undefined,
   );
   // The "no agent added" state offers Add agent; only "no agent installed" has nothing to press.
@@ -409,7 +409,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       rail: !railAway,
       devices: devicesShown,
       tasks: tasksShown,
-      welcome: noConsoles && !pageShown,
+      welcome: noWorkspaces && !pageShown,
       sidebar: !noSidebar && panes.sidebarShown,
       archive: archiveOpen && !agentAreaInert && !pageShown,
       questions: questionsOnScreen && !agentAreaInert,
@@ -443,11 +443,11 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     floatingKind: floating.kind,
   });
 
-  const { followUp, setOwnerByUser, setSelectionByUser, switchConsole, stableSwitchConsole } = useConsoleSwitch({
+  const { followUp, setOwnerByUser, setSelectionByUser, switchWorkspace, stableSwitchWorkspace } = useWorkspaceSwitch({
     ready: hosts !== undefined,
     projects,
-    currentConsoleId: sidebarView.currentConsole?.id,
-    selectConsole: sidebarView.selectConsole,
+    currentWorkspaceId: sidebarView.currentWorkspace?.id,
+    selectWorkspace: sidebarView.selectWorkspace,
     selectedSession,
     setSelectedSessionId,
     asideOwnerState,
@@ -472,7 +472,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     if (document.activeElement !== document.body) return;
     ringForAutomaticFocus();
     focusTerminal();
-    // The welcome screen, with no console, takes focus only from somewhere else.
+    // The welcome screen, with no workspace, takes focus only from somewhere else.
     const welcome = document.querySelector("[data-region=welcome]");
     if (document.activeElement === document.body && welcome) focusLanding(welcome);
     if (document.activeElement === document.body) focusTopBar();
@@ -556,13 +556,13 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     selectSession,
     stableSelectSession,
     stableSelectFromSidebar,
-    stableSwitchConsoleSession,
+    stableSwitchHubSession,
     stableReopenSession,
     stableNextWaiting,
   } = useSessionActions({
     focus: sidebarView.focus,
     setFocus: sidebarView.setFocus,
-    selectConsole: sidebarView.selectConsole,
+    selectWorkspace: sidebarView.selectWorkspace,
     setSelectionByUser,
     setOwnerByUser,
     archiveOpen,
@@ -573,14 +573,14 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     asideFloats,
     sidebarOpen: panes.sidebarOpen,
     closeSidebar: panes.closeSidebar,
-    consoleList,
+    workspaceList,
     projectList,
     selectedSessionId,
     leavePage,
   });
 
   // A session chosen outside the sidebar — in the menu bar icon's menu, from a waiting session's notification, or as a
-  // scheduled task run's session on its page — opens in whichever console, leaving a page shown even when it is the
+  // scheduled task run's session on its page — opens in whichever workspace, leaving a page shown even when it is the
   // session the page shows over. Declared after `useSessionActions`: the React Compiler skips `App` when a handler
   // reads `selectSession` before it.
   const openSessionFromElsewhere = (session: Session) =>
@@ -608,21 +608,21 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   useStatusItemMenu({
     updatesLabel,
     selectedSessionId,
-    currentConsoleId: sidebarView.currentConsole?.id,
+    currentWorkspaceId: sidebarView.currentWorkspace?.id,
     ready: hosts !== undefined,
     onSessionChosen: openSessionFromElsewhere,
   });
 
-  const quickCreateSession = useQuickCreateSession(showOpenedSession, sidebarView.currentConsole?.id, confirmLaunch);
+  const quickCreateSession = useQuickCreateSession(showOpenedSession, sidebarView.currentWorkspace?.id, confirmLaunch);
 
-  const { openDialog, closeDialog, openConsoleSession, focusDrawerTrigger, stableOpenDialog, stableOpenDialogWhenFree, stableOpenConsoleSession } = useDialogRouting({
+  const { openDialog, closeDialog, openHubSession, focusDrawerTrigger, stableOpenDialog, stableOpenDialogWhenFree, stableOpenHubSession } = useDialogRouting({
     dialogRequest,
     windowModalOpen: ownModalOpen || settingsOpen,
-    consoles,
-    consoleList,
+    workspaces,
+    workspaceList,
     sidebarOpen: panes.sidebarOpen,
     setDialogRequest,
-    switchConsole,
+    switchWorkspace,
   });
   // A question raised from the narrow window's drawer hands focus back to the control that was pressed there, as a
   // dialog opened from it does.
@@ -649,24 +649,24 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
 
   const openProcesses = useProcessJump({
     asideFloats,
-    switchConsole,
+    switchWorkspace,
     openProjectPanel: stableOpenProjectPanel,
     showPanel: stableShowPanel,
   });
 
-  // A selection can leave a console session's focus mode after a status or binding change. Its
-  // context follows the owner chain too (`belongsToFocus`), so the console session above it is a
+  // A selection can leave a hub session's focus mode after a status or binding change. Its
+  // context follows the owner chain too (`belongsToFocus`), so the hub session above it is a
   // dependency of its own. The whole session map is not: entering focus mode through a summary
   // chip deliberately keeps the selection, and an unrelated status event must not drop that view.
-  // Project context includes its hidden console-bound sessions, whatever the card visibility.
-  const consoleSessionAboveSelection = useDaemonStore(
-    (s) => selectedSession && consoleSessionAbove(selectedSession, (id) => s.sessions.get(id))?.id,
+  // Project context includes its hidden hub-bound sessions, whatever the card visibility.
+  const hubSessionAboveSelection = useDaemonStore(
+    (s) => selectedSession && hubSessionAbove(selectedSession, (id) => s.sessions.get(id))?.id,
   );
   useEffect(() => {
     if (sidebarView.focus && selectedSession && !belongsToFocus(sidebarView.focus, selectedSession, store.getState().sessions)) {
       sidebarView.setFocus(undefined);
     }
-  }, [selectedSession?.id, selectedSession?.status, selectedSession?.bound_to, consoleSessionAboveSelection]);
+  }, [selectedSession?.id, selectedSession?.status, selectedSession?.bound_to, hubSessionAboveSelection]);
 
   useTerminalFontShortcuts();
   useFindInFilesShortcut();
@@ -674,8 +674,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const { stableFocus } = useFocusMode({
     focus: sidebarView.focus,
     setFocus: sidebarView.setFocus,
-    selectConsole: sidebarView.selectConsole,
-    currentConsoleId: sidebarView.currentConsole?.id,
+    selectWorkspace: sidebarView.selectWorkspace,
+    currentWorkspaceId: sidebarView.currentWorkspace?.id,
     selectedSession,
     sidebarShown: panes.sidebarShown,
     selectSession,
@@ -691,8 +691,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     offline,
     focus: sidebarView.focus,
     setFocus: sidebarView.setFocus,
-    selectConsole: sidebarView.selectConsole,
-    currentConsoleId: sidebarView.currentConsole?.id,
+    selectWorkspace: sidebarView.selectWorkspace,
+    currentWorkspaceId: sidebarView.currentWorkspace?.id,
     selectedSession,
     selectedSessionId,
     setSelectedSessionId,
@@ -702,7 +702,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     setArchiveRestore,
     archiveViewStates,
     revealArchive,
-    consoles,
+    workspaces,
     projects,
     asideOwner: userOwner,
     setAsideOwner,
@@ -710,7 +710,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     holdForPress: followUp.holdForPress,
     releasePress: followUp.releasePress,
     previewing,
-    shownConsole,
+    shownWorkspace,
     focusTerminal,
     devices: devicesShown ? (devices.device ?? "") : undefined,
     deviceIds: new Set(devices.list.entries.map((entry) => entry.id)),
@@ -738,7 +738,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         owner={asideOwner}
         project={asideProject}
         terminalScope={terminalScope}
-        terminalConsoleName={terminalConsoleName}
+        terminalWorkspaceName={terminalWorkspaceName}
         layout={asideLayout}
         active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
         selectedSessionId={selectedSessionId}
@@ -859,7 +859,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     );
   }
 
-  // The sidebar with its scrim and the handle of its width: the sessions' of the console, or while the Remote devices page
+  // The sidebar with its scrim and the handle of its width: the sessions' of the workspace, or while the Remote devices page
   // shows, the devices'.
   const sidebar = (
     <>
@@ -867,11 +867,11 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       <Sidebar
         projects={projectList}
         selectedSessionId={selectedSessionId}
-        shownConsole={shownConsole}
+        shownWorkspace={shownWorkspace}
         focus={previewing ? undefined : sidebarView.focus}
         onSelectSession={stableSelectFromSidebar}
-        onSwitchConsoleSession={stableSwitchConsoleSession}
-        onOpenConsoleSession={stableOpenConsoleSession}
+        onSwitchHubSession={stableSwitchHubSession}
+        onOpenHubSession={stableOpenHubSession}
         onOpenDialog={stableOpenDialog}
         onQuickCreateSession={stableQuickCreateSession}
         onFocus={stableFocus}
@@ -961,12 +961,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
             ? [t("remoteDevices.label"), ...(devices.device !== undefined && !devices.adding ? [devices.list.entries.find((entry) => entry.id === devices.device)!.name] : [])]
             : tasksShown
               ? [t("scheduledTasks.label"), ...(tasks.task !== undefined && !tasks.adding ? [taskName(tasks.tasks!.find((task) => task.id === tasks.task)!, hostPaths.style)] : [])]
-              : archiveOpen && archiveConsole
+              : archiveOpen && archiveWorkspace
                 ? archiveProject
-                  ? [archiveConsole.name, archiveProject.name, t("archive.heading.project")]
+                  ? [archiveWorkspace.name, archiveProject.name, t("archive.heading.project")]
                   : archiveBoundTo
-                    ? [archiveConsole.name, sessionDisplayTitle(t, archiveBoundTo), t("archive.heading.boundSessions")]
-                    : [archiveConsole.name, t("archive.heading.consoleSessions")]
+                    ? [archiveWorkspace.name, sessionDisplayTitle(t, archiveBoundTo), t("archive.heading.boundSessions")]
+                    : [archiveWorkspace.name, t("archive.heading.hubSessions")]
                 : undefined
         }
       />
@@ -975,12 +975,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
           onDemand={railOnDemand}
           away={railAway}
           selectedSessionId={selectedSessionId}
-          consoles={consoleList}
-          currentConsoleId={sidebarView.currentConsole?.id}
-          onSelectConsole={stableSwitchConsole}
-          // The sidebar lists the devices while the page shows, so a console's avatar has no sessions to float in.
-          onConsoleEnter={pageShown ? noop : panes.sidebarPeek.hoverConsole}
-          onConsoleLeave={pageShown ? noop : panes.sidebarPeek.leaveConsole}
+          workspaces={workspaceList}
+          currentWorkspaceId={sidebarView.currentWorkspace?.id}
+          onSelectWorkspace={stableSwitchWorkspace}
+          // The sidebar lists the devices while the page shows, so a workspace's avatar has no sessions to float in.
+          onWorkspaceEnter={pageShown ? noop : panes.sidebarPeek.hoverWorkspace}
+          onWorkspaceLeave={pageShown ? noop : panes.sidebarPeek.leaveWorkspace}
           onRailHoverChange={(hovered) => hovered ? panes.sidebarPeek.hoverRail() : panes.sidebarPeek.leaveRail()}
           hoverOpensSidebar={panes.sidebarPeek.peekable && !pageShown}
           remoteDevicesShown={devicesShown}
@@ -999,7 +999,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
           focusTerminal={focusTerminal}
         />
         <ContentPanel startsAtEdge={railOnDemand}>
-          {/* With no console the welcome screen stands in for the session UI (read off the console itself, so that it
+          {/* With no workspace the welcome screen stands in for the session UI (read off the workspace itself, so that it
               narrows), unless the page of devices is shown, which has the sidebar of its own. Without the daemon there is
               no session UI to keep: the status stands where it would be, and the page, once asked for, has its sidebar
               alone. */}
@@ -1008,16 +1008,16 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
             <div data-region="welcome" className="flex min-h-0 min-w-0 flex-1 flex-col">
               <StartupFramed.Provider value>{status}</StartupFramed.Provider>
             </div>
-          ) : shownConsole === undefined && !pageShown ? (
+          ) : shownWorkspace === undefined && !pageShown ? (
             <WelcomeScreen ref={welcomeRef} onOpenDialog={openDialog} />
           ) : (
             <>
               {/* Before anything else here, so focus is handed to the rail while the sidebar, the
-                  terminal and the aside it may be in are still in the document: the last console
+                  terminal and the aside it may be in are still in the document: the last workspace
                   going (here or in another window) removes all of them at once. */}
               <HandoffOnUnmount
                 from={`[data-region=sidebar], [data-region=archive], [data-region=terminal], [data-region=composer], ${COMPOSER_QUEUE_POPOVERS}, [data-region=aside], [data-region^=panel-]`}
-                to={focusNewConsole}
+                to={focusNewWorkspace}
               />
               {/* A panel floating over the agent terminal is dismissed by a press beside it, as the
                   drawer is; the top bar, with the panel's own toggle, stays out of it. */}
@@ -1039,12 +1039,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                     The scroll container casts the sidebar shadow. */}
                     <div ref={agentAreaRef} inert={agentAreaInert} className={`relative flex min-h-0 ${asideFloats ? "min-w-0 flex-1" : "min-w-[400px] flex-[1_1_400px]"} pane-docked:z-1`}>
                       <ArchiveLayer
-                        view={archiveOpen && archiveConsole ? {
-                          console: archiveConsole,
+                        view={archiveOpen && archiveWorkspace ? {
+                          workspace: archiveWorkspace,
                           project: archiveProject,
                           boundTo: archiveBoundTo,
                           sessions: archiveSessions,
-                          consoles,
+                          workspaces,
                           projects,
                           accounts,
                           defaultNames: defaultAccountNames,
@@ -1085,18 +1085,18 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           onResume={resumeSession}
                           resuming={selectedSessionId !== undefined && resumingIds.has(selectedSessionId)}
                           modalOpen={otherModalOpen || settingsOpen}
-                          onAddProject={emptyState?.kind === "add-project" && currentConsole
-                            ? () => openDialog({ kind: "new-project", console: currentConsole })
+                          onAddProject={emptyState?.kind === "add-project" && currentWorkspace
+                            ? () => openDialog({ kind: "new-project", workspace: currentWorkspace })
                             : undefined}
                           noAgents={emptyState?.kind === "no-agents" ? emptyState.reason : undefined}
                           onAddAgent={() => openSettingsAt("accounts", { addAgent: true })}
-                          newSession={emptyState && currentConsole && (emptyState.kind === "new-session" || emptyState.kind === "new-console-session")
+                          newSession={emptyState && currentWorkspace && (emptyState.kind === "new-session" || emptyState.kind === "new-hub-session")
                             ? {
-                              message: t(emptyState.kind === "new-session" ? "sidebar.project.openSession" : "sidebar.consoleSessions.empty"),
-                              label: t(emptyState.kind === "new-session" ? "sidebar.project.openSession" : "sidebar.consoleSessions.new"),
+                              message: t(emptyState.kind === "new-session" ? "sidebar.project.openSession" : "sidebar.hubSessions.empty"),
+                              label: t(emptyState.kind === "new-session" ? "sidebar.project.openSession" : "sidebar.hubSessions.new"),
                               onPress: () => emptyState.kind === "new-session"
-                                ? openDialog({ kind: "new-session", console: currentConsole, project: emptyState.project, binding: emptyState.binding })
-                                : openConsoleSession(currentConsole),
+                                ? openDialog({ kind: "new-session", workspace: currentWorkspace, project: emptyState.project, binding: emptyState.binding })
+                                : openHubSession(currentWorkspace),
                             }
                             : undefined}
                         />
@@ -1145,7 +1145,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
             </>
           )}
           {devicesShown && <RemoteDevicePage drawerOpen={panes.sidebarOpen} />}
-          {tasksShown && <ScheduledTaskPage consoleId={currentConsole?.id} drawerOpen={panes.sidebarOpen} onNewConsole={() => openDialog({ kind: "new-console" })} />}
+          {tasksShown && <ScheduledTaskPage workspaceId={currentWorkspace?.id} drawerOpen={panes.sidebarOpen} onNewWorkspace={() => openDialog({ kind: "new-workspace" })} />}
         </ContentPanel>
       </div>
       {/* Without the daemon none of this has anything to work on. */}

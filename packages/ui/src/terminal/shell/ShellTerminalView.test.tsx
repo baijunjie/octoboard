@@ -960,7 +960,7 @@ it("gives its controller no handler for dropped files, which a shell takes only 
 
 it.each([
   ["a project's terminal asks about its paths for the project", terminal, "p"],
-  ["a console's terminal asks about its paths for no project, so only absolute and home paths can be links", { ...terminal, project_id: null, console_id: "c", cwd: "/home/user" }, undefined],
+  ["a workspace's terminal asks about its paths for no project, so only absolute and home paths can be links", { ...terminal, project_id: null, workspace_id: "c", cwd: "/home/user" }, undefined],
 ])("%s", async (_, record, project) => {
   const request = vi.fn(async (_body: ClientRequestBody): Promise<Event> => ({ type: "path_links", id: null, links: [] }) as Event);
   daemon = testDaemon({ state: { connectionState: "open" }, terminalReconnectDelay: () => 0, request });

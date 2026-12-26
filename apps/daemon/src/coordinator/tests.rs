@@ -1,7 +1,6 @@
 //! The dispatcher's cross-area tests, and the tests of what is kept for an interrupted owner and
 //! written in at its relaunch, through the coordinator fixtures.
 
-use crate::coordinator::consoles::{update_console, ConsoleChanges};
 use crate::coordinator::handle;
 use crate::coordinator::launch::relaunch_session_with;
 use crate::coordinator::lifecycle::archive_session;
@@ -10,10 +9,11 @@ use crate::coordinator::projects::{
     add_project, update_project, AddProjectRequest, NewProjectSettings, ProjectChanges,
 };
 use crate::coordinator::test_support::{
-    binding_fixture, bound_session, console, console_workdir_in, create_account_request,
-    no_process_with_conversation, only_account, open_request, project_of, relaunch_stand_in,
-    set_availability,
+    binding_fixture, bound_session, create_account_request, no_process_with_conversation,
+    only_account, open_request, project_of, relaunch_stand_in, set_availability, workspace,
+    workspace_workdir_in,
 };
+use crate::coordinator::workspaces::{update_workspace, WorkspaceChanges};
 use crate::protocol::DefaultModelSource;
 use crate::protocol::{
     error_code, AgentId, Availability, CodedError, Event, Launch, LaunchChange,
@@ -22,13 +22,13 @@ use crate::protocol::{
 use crate::state::AppState;
 use crate::store::LOCAL_HOST_ID;
 use crate::test_support::code_of;
-use crate::test_support::{console_session, project_session};
+use crate::test_support::{hub_session, project_session};
 use std::sync::Arc;
 use std::time::Duration;
 
 /// Every request that removes a session's record drops what the daemon holds for it as well —
 /// its saved output, the accounts it left for a usage limit, the hand a session request raised —
-/// including the two where the record goes by cascade; and a console takes its stalled
+/// including the two where the record goes by cascade; and a workspace takes its stalled
 /// directory pass with it.
 #[tokio::test]
 async fn a_session_record_takes_what_is_held_for_it_with_it() {
@@ -48,22 +48,22 @@ async fn a_session_record_takes_what_is_held_for_it_with_it() {
             force_remove: Vec::new(),
             inspection: None,
         },
-        RequestBody::DeleteConsole {
-            console: "console-1".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-1".to_string(),
         },
     ];
     for request in requests {
         let (state, dir) = crate::test_support::app_state("coordinator-saved-output-deleted");
-        let workdir = console_workdir_in(&dir);
+        let workdir = workspace_workdir_in(&dir);
         state
             .store
-            .insert_console(&console(AgentId::CLAUDE, &workdir))
+            .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
             .unwrap();
         state
             .store
             .insert_project(&Project {
                 id: "project-1".to_string(),
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 host_id: LOCAL_HOST_ID.to_string(),
                 name: "Project".to_string(),
                 path: "/tmp/project-1".to_string(),
@@ -95,14 +95,14 @@ async fn a_session_record_takes_what_is_held_for_it_with_it() {
         state.note_left_for_limit("s", Some("account-1"));
         let stuck = Arc::new(());
         state.stalled_directory_passes.record_from(
-            "console-1".to_string(),
+            "workspace-1".to_string(),
             Arc::downgrade(&stuck),
             std::time::Instant::now() - Duration::from_secs(1),
         );
-        assert!(state.stalled_directory_passes.is_stuck("console-1"));
+        assert!(state.stalled_directory_passes.is_stuck("workspace-1"));
 
         let label = format!("{request:?}");
-        let console_goes = matches!(request, RequestBody::DeleteConsole { .. });
+        let workspace_goes = matches!(request, RequestBody::DeleteWorkspace { .. });
         handle(&state, None, request).await.unwrap();
         assert!(state.store.get_session("s").unwrap().is_none(), "{label}");
         assert!(!saved.exists(), "{label}");
@@ -114,8 +114,8 @@ async fn a_session_record_takes_what_is_held_for_it_with_it() {
         );
         assert!(!state.has_request_hand("s"), "{label}");
         assert_eq!(
-            state.stalled_directory_passes.is_stuck("console-1"),
-            !console_goes,
+            state.stalled_directory_passes.is_stuck("workspace-1"),
+            !workspace_goes,
             "{label}"
         );
     }
@@ -375,28 +375,28 @@ async fn signing_in_to_an_mcp_server_is_refused_for_an_unknown_account_and_an_ag
     assert_eq!(code_of(&refused), error_code::MCP_SIGN_IN_NOT_RUNNING);
 }
 
-/// A project session that sets no model takes the console's project session one, so an effort
+/// A project session that sets no model takes the workspace's project session one, so an effort
 /// given alone is checked against that model's levels wherever it is given: a project update,
-/// an opened session, and the console's own project session pair.
+/// an opened session, and the workspace's own project session pair.
 #[tokio::test]
-async fn an_effort_given_alone_is_checked_against_the_model_it_inherits_from_the_console() {
+async fn an_effort_given_alone_is_checked_against_the_model_it_inherits_from_the_workspace() {
     let (state, dir) = crate::test_support::app_state("coordinator-inherited-model-check");
     crate::test_support::offer_models(
         &state,
         AgentId::CLAUDE,
         &[("fallback", &["low"]), ("other", &["high"])],
     );
-    let workdir = console_workdir_in(&dir);
-    let mut owner = console(AgentId::CLAUDE, &workdir);
+    let workdir = workspace_workdir_in(&dir);
+    let mut owner = workspace(AgentId::CLAUDE, &workdir);
     owner.project_session_launch[AgentId::CLAUDE].model = Some("fallback".to_string());
-    state.store.insert_console(&owner).unwrap();
+    state.store.insert_workspace(&owner).unwrap();
     state
         .store
-        .insert_project(&project_of("console-1", "project-1"))
+        .insert_project(&project_of("workspace-1", "project-1"))
         .unwrap();
     let refused = |err: anyhow::Error| err.downcast_ref::<CodedError>().expect("coded").code;
 
-    // A project given only an effort the console's model does not take.
+    // A project given only an effort the workspace's model does not take.
     let effort_only = |effort: &str| LaunchChange {
         compatibility: Default::default(),
         model: None,
@@ -421,7 +421,7 @@ async fn an_effort_given_alone_is_checked_against_the_model_it_inherits_from_the
         add_project(
             &state,
             AddProjectRequest {
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 source: ProjectSource::Local,
                 path: Some(repo.to_string_lossy().into_owned()),
                 remote_url: None,
@@ -465,8 +465,8 @@ async fn an_effort_given_alone_is_checked_against_the_model_it_inherits_from_the
     assert_eq!(refused(err), error_code::INVALID_LAUNCH_SETTING);
     check_open(&state, &open("low")).await.expect("accepted");
 
-    // The console's own project session pair is checked like any other setting.
-    let mut changes = ConsoleChanges::default();
+    // The workspace's own project session pair is checked like any other setting.
+    let mut changes = WorkspaceChanges::default();
     changes.project_launch.insert(
         AgentId::CLAUDE,
         LaunchChange {
@@ -475,7 +475,7 @@ async fn an_effort_given_alone_is_checked_against_the_model_it_inherits_from_the
             effort: None,
         },
     );
-    let err = update_console(&state, "console-1", changes)
+    let err = update_workspace(&state, "workspace-1", changes)
         .await
         .expect_err("model not offered");
     assert_eq!(refused(err), error_code::INVALID_LAUNCH_SETTING);
@@ -497,7 +497,7 @@ async fn information_kept_for_an_interrupted_session_is_deleted_only_once_it_is_
     let (state, _dir, _live) = binding_fixture(
         "kept-info",
         vec![
-            console_session("hub", Idle),
+            hub_session("hub", Idle),
             no_process_with_conversation("codex", AgentId::CODEX, "hub"),
             no_process_with_conversation("archived-later", AgentId::CODEX, "hub"),
             no_process_with_conversation("deleted-later", AgentId::CODEX, "hub"),
@@ -626,7 +626,7 @@ async fn a_report_to_an_interrupted_owner_is_kept_for_its_resume_in_order() {
             interrupted_owner("starter"),
             bound_session("worker", SessionStatus::Idle, "starter"),
             bound_session("asker", SessionStatus::Idle, "starter"),
-            console_session("hub", SessionStatus::Idle),
+            hub_session("hub", SessionStatus::Idle),
         ],
         &["hub"],
     );

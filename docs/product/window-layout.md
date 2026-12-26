@@ -3,11 +3,11 @@
 The window is made of **window chrome** and a **content panel**. The chrome is a **top bar** across the window's whole
 width and, under it, a narrow **rail** down the window's left edge (its right edge under a right-to-left language, see
 `docs/product/right-to-left-layout.md`). Everything else is the content panel, which holds up to three panes, left to
-right: the **sidebar**, showing one console's console sessions, projects and sessions (see `docs/product/sidebar.md`),
+right: the **sidebar**, showing one workspace's hub sessions, projects and sessions (see `docs/product/sidebar.md`),
 the selected session's **conversation view**, which the archive view covers while it is open (see "The archive view" in
-`docs/product/archive-view.md`), and the **right pane**, a stack of panel cards belonging to its owner: a console
+`docs/product/archive-view.md`), and the **right pane**, a stack of panel cards belonging to its owner: a hub
 session's **report panel** (see `docs/product/report-panel.md`), a project's **Files panel** (see
-`docs/product/project-pane.md`), a console's **Terminal panel** (see `docs/product/terminal-panel.md`), and the
+`docs/product/project-pane.md`), a workspace's **Terminal panel** (see `docs/product/terminal-panel.md`), and the
 owners' other panels (see `docs/product/right-pane-panels.md`). The right pane is not
 there at all while it has no owner or none of its owner's panels is open (see "What the right pane shows" below and
 `docs/product/right-pane-panels.md`). The connection banner, while the daemon connection is down, is a full-width strip
@@ -17,12 +17,12 @@ tell the user about, is another such strip, directly above the banner when both 
 `docs/product/in-app-updates.md`); whatever this doc says ends above the connection banner ends above the update notice
 as well. Toasts float over the bottom right, above those strips while they are shown (see `docs/product/toasts.md`).
 
-**With no console at all the content panel holds none of those panes**: a single **welcome screen** fills it instead,
+**With no workspace at all the content panel holds none of those panes**: a single **welcome screen** fills it instead,
 offering the one thing there is to do, and the top bar carries no sidebar toggle (see
 `docs/product/welcome-screen.md`). Everything this doc says of the three panes is what the window looks like once a
-console exists.
+workspace exists.
 
-**The pages of the window** take the place of a console's sessions while one shows, one at a time: the sidebar lists
+**The pages of the window** take the place of a workspace's sessions while one shows, one at a time: the sidebar lists
 the page's items, the selected one stands in the conversation view's place, and there is no right pane. Every window of a daemon
 has the **Scheduled tasks page** (see `docs/product/scheduled-tasks-page.md`); the main window of the desktop application
 also has the **Remote devices page** (see `docs/product/remote-devices-page.md`).
@@ -50,7 +50,7 @@ see `docs/product/window-size-and-position.md`.
 
 ## The window chrome and the content panel
 
-The top bar is **40 px** high and the rail **48 px** wide. They carry only icons, the consoles' avatars and the one line
+The top bar is **40 px** high and the rail **48 px** wide. They carry only icons, the workspaces' avatars and the one line
 of the breadcrumb.
 
 - **In the macOS application** the top bar and the rail show the system's translucent sidebar material, which follows
@@ -63,7 +63,7 @@ At 768 px and below the rail, when it comes in with the floating sidebar, lies o
 
 The **content panel** is always opaque, whatever is behind the window. Its top left corner (top right under a
 right-to-left language), where the top bar meets the rail, is rounded; at 768 px and below, where the rail is not in the
-row while there is a console, the content panel starts at the window's edge and that corner is square. No line runs
+row while there is a workspace, the content panel starts at the window's edge and that corner is square. No line runs
 along its edges: it is set apart from the chrome by the contrast between its surfaces and the chrome and by a soft
 shadow along its edges, and it reaches the window's other side and its bottom (or the connection banner) with no gap.
 Inside it no line runs down the inner edge of the docked sidebar either: while the sidebar is docked the conversation view's area
@@ -76,7 +76,7 @@ background — a touch greyer than the conversation view in the light appearance
 or floating. A report page has no surface of its own: it is drawn on its card's background (see "What a page may
 contain, and what it cannot do" in `docs/product/report-panel.md`).
 
-**Every docked sidebar header inside the content panel is 48 px high** — the sidebar's console header and a focus mode's
+**Every docked sidebar header inside the content panel is 48 px high** — the sidebar's workspace header and a focus mode's
 header (see `docs/product/sidebar.md` and `docs/product/focus-mode.md`) — and so is the archive view's header (see "The
 archive view" in `docs/product/archive-view.md`), so the lines under them run on as one line across the panel. The top
 bar's 40 px is a tier of its own and no part of this. A floating sidebar and every card of the right pane are inset **8
@@ -194,7 +194,7 @@ daemon and for a UI that failed appear, assistive technology is told their headi
 
 ## What an open dialog, menu or popover covers
 
-**A dialog** — Settings, the file viewer, a console, project or session dialog, a confirmation — is drawn over a dimmed
+**A dialog** — Settings, the file viewer, a workspace, project or session dialog, a confirmation — is drawn over a dimmed
 overlay that covers the whole window: the top bar, the rail and the content panel are dimmed behind it and none of
 them can be used while it is open. A press on the dimmed area dismisses an ordinary dialog, but never answers or
 closes a confirmation. A confirmation's buttons, close button and Escape still work; an error alert requires its
@@ -266,8 +266,8 @@ It runs, left to right:
   the docked column eases open or closed, the chip keeps its whole width and moves with the start's end. While the
   sidebar is hidden or floats, or there is no sidebar, the chip follows the buttons directly and always shows the whole
   name, never cut short; the breadcrumb after it moves over to make room. The main window has no chip.
-- The selected session's **breadcrumb** — *console › project › session title* for a project session, *console ›
-  session title* for a console session, which belongs to no project — followed by the session's status icon. The
+- The selected session's **breadcrumb** — *workspace › project › session title* for a project session, *workspace ›
+  session title* for a hub session, which belongs to no project — followed by the session's status icon. The
   session title follows "Displayed names" in `docs/product/session-titles.md`. Nothing in the bar reports the
   connection of the session's conversation view; the conversation view itself does (see "Reconnecting" in
   `docs/product/conversation-view-reconnecting-and-loading.md`). While the sidebar is docked and shown, the breadcrumb
@@ -284,8 +284,8 @@ It runs, left to right:
   toggles, or to the bar's end where there are none. A trail too long for its space fades out at its right edge, as in
   "Names too long for their space" in `docs/product/labels-and-tooltips.md`, and the status icon always stays visible.
   With no session selected there is no breadcrumb. While the archive view is open (see "The archive view" in
-  `docs/product/archive-view.md`) the breadcrumb shows where that is instead, with no status icon: *console › project ›
-  Archived sessions*, *console › console session › Archived bound sessions*, or *console › Archived console sessions*.
+  `docs/product/archive-view.md`) the breadcrumb shows where that is instead, with no status icon: *workspace › project ›
+  Archived sessions*, *workspace › hub session › Archived bound sessions*, or *workspace › Archived hub sessions*.
   On the Remote devices page it is *Remote devices › device name*, or *Remote devices* alone (see "What the page
   shows" in `docs/product/remote-devices-page.md`); on the Scheduled tasks page *Scheduled tasks › task name*, or
   *Scheduled tasks* alone (see "What the page shows" in `docs/product/scheduled-tasks-page.md`).
@@ -319,7 +319,7 @@ included, opens from the rail's Settings button and from its shortcut (see "Open
 
 ### The sidebar toggle and the panel toggles
 
-**Each toggle is there only while what it controls exists**: the sidebar toggle while there is a console for the
+**Each toggle is there only while what it controls exists**: the sidebar toggle while there is a workspace for the
 sidebar to show (see `docs/product/welcome-screen.md`) or a page's list in it, the panel toggles
 while the right pane has an owner (see "What the right pane shows" below). A toggle with nothing to control is left out
 rather than shown disabled. The right pane has its own docking toggle before its panel toggles (see
@@ -343,21 +343,21 @@ in `docs/product/right-pane-panels.md`.
 ## The rail
 
 The rail runs from under the top bar to the window's bottom (or the connection banner). It is one column of items, each
-button — a console's avatar sits in one too, a 24 px circle inside it — **32 px** square at every window width and every
+button — a workspace's avatar sits in one too, a 24 px circle inside it — **32 px** square at every window width and every
 two neighbours **8 px** apart, with the same **8 px** above the first item and below the last as on either side of a
 button; a separator between two groups is an item of its own, as wide as the buttons, with that same gap above and
 below it, and a count badge floats over its item's corner without taking room. Its two ends hold:
 
-- **At the top, the consoles**: one avatar per console, in the order the consoles were created, the current console
-  marked by a filled circle behind its avatar, as a current page button is (below), then **New console**, which opens
-  the new-console dialog (see `docs/product/consoles.md`). Choosing a console, what each avatar's badge says and what
-  a right-click on one offers are in "The console switcher" in `docs/product/console-switcher.md`. While the docked
-  sidebar is hidden, resting the mouse on an avatar floats the sidebar in showing that console (see "A hidden pane
-  floats in on hover" in `docs/product/pane-docking.md`). When there are more consoles than fit, the avatars scroll, with no scrollbar
+- **At the top, the workspaces**: one avatar per workspace, in the order the workspaces were created, the current workspace
+  marked by a filled circle behind its avatar, as a current page button is (below), then **New workspace**, which opens
+  the new-workspace dialog (see `docs/product/workspaces.md`). Choosing a workspace, what each avatar's badge says and what
+  a right-click on one offers are in "The workspace switcher" in `docs/product/workspace-switcher.md`. While the docked
+  sidebar is hidden, resting the mouse on an avatar floats the sidebar in showing that workspace (see "A hidden pane
+  floats in on hover" in `docs/product/pane-docking.md`). When there are more workspaces than fit, the avatars scroll, with no scrollbar
   drawn — so the fade at the column's edge is the only sign there are more (see "The edge that hides content fades"
-  in `docs/product/scrolling-surfaces.md`); New console stays below them.
-- **Under the consoles, after a separator, the buttons of the window's pages**, each opening its page; while a page
-  shows, its button is marked as the current item with a filled circle behind its glyph and no console's avatar is
+  in `docs/product/scrolling-surfaces.md`); New workspace stays below them.
+- **Under the workspaces, after a separator, the buttons of the window's pages**, each opening its page; while a page
+  shows, its button is marked as the current item with a filled circle behind its glyph and no workspace's avatar is
   marked as current:
   - **Scheduled tasks**, in every window, a clock with the number of enabled scheduled tasks in a green badge placed as
     the waiting count's, shown only while at least one is (99+ beyond 99) (see "Opening and leaving the page" in
@@ -370,13 +370,13 @@ below it, and a count badge floats over its item's corner without taking room. I
     `docs/product/remote-devices-page.md`).
 
   The free space of the rail lies between these buttons and the bottom group; in a window too short to leave any, a
-  separator is drawn under the last of them too, so that they do not run into the bottom group, and the consoles give
+  separator is drawn under the last of them too, so that they do not run into the bottom group, and the workspaces give
   way while these buttons and the bottom group stay.
 - **At the bottom**, top to bottom: - the **waiting count**, a raised hand with the number of sessions waiting for
   the user in a badge at the button's top right, its top left under a right-to-left language (see
   `docs/product/right-to-left-layout.md`), shown only while at least one is (99+ beyond 99); pressing it goes to the
   next waiting session (see "The raised hand" in `docs/product/session-statuses.md`); - **Processes**, the Processes
-  panel's glyph with the number of background process trees running across every project and console session in a
+  panel's glyph with the number of background process trees running across every project and hub session in a
   badge placed as the waiting count's, shown only while at least one is (99+ beyond 99); its popover lists where
   they run, each row leading to the Processes panel that lists them (see `docs/product/processes-on-the-rail.md`); -
   **Forwarded ports**, in a remote window of the desktop application only, a cable glyph with the number of the remote
@@ -393,18 +393,18 @@ below it, and a count badge floats over its item's corner without taking room. I
   which opens the settings dialog.
 
 Above 768 px the rail is the same at every width; while the sidebar floats it stays beside that card, which opens past
-it, does not dim it, and leaves it usable while it is open. **At 768 px and below, while there is a console, the rail is
+it, does not dim it, and leaves it usable while it is open. **At 768 px and below, while there is a workspace, the rail is
 not in the row**: it comes in only as part of the open sidebar overlay's card, and is out of reach while the sidebar
 overlay is closed (see "At 768 px and below: the rail comes in with the sidebar" in `docs/product/sidebar-drawer.md`).
-The same holds while a page of the window shows, whose sidebar the rail comes in with. With no console, and no page
+The same holds while a page of the window shows, whose sidebar the rail comes in with. With no workspace, and no page
 shown, it stays in the row at every width.
 
 ### Pressing the chrome's controls
 
 Every button of the top bar and the rail — Back, Forward, the sidebar toggle, the right pane's docking toggle, the panel
-toggles, the rail's buttons and the consoles' avatars — looks the same under the pointer and while pressed: a faint fill
+toggles, the rail's buttons and the workspaces' avatars — looks the same under the pointer and while pressed: a faint fill
 behind it under the pointer, and while pressed, whether by mouse or keyboard, the stronger fill that the current
-console, a current page button and a toggle whose panel is open are drawn with. Those keep that fill under the pointer
+workspace, a current page button and a toggle whose panel is open are drawn with. Those keep that fill under the pointer
 and while pressed. The status marks in the breadcrumb keep the look of a status mark (see "Failures, warnings and notes
 marked at their point" in `docs/product/error-alerts.md`), except for their fill: under the pointer and while pressed
 alike, they show the same faint fill the buttons show under the pointer.
@@ -425,19 +425,19 @@ first enabled control when the conversation view cannot take it.
 
 ## What the right pane shows
 
-The right pane has one **owner** at a time: a console session, whose report panel, Terminal panel (the shell terminals
-of its console) and Processes panel it holds; a project, whose Terminal, Files and Processes panels it holds, together
-with the selected project session's report panel while that session has pages; or the current console, whose Terminal
-panel alone it holds (see `docs/product/right-pane-panels.md`). A project or a console session is the owner only when
+The right pane has one **owner** at a time: a hub session, whose report panel, Terminal panel (the shell terminals
+of its workspace) and Processes panel it holds; a project, whose Terminal, Files and Processes panels it holds, together
+with the selected project session's report panel while that session has pages; or the current workspace, whose Terminal
+panel alone it holds (see `docs/product/right-pane-panels.md`). A project or a hub session is the owner only when
 what the user does sets it, never worked out from whatever else is on screen, so a project's Files panel can be shown
 with no session selected, or beside the conversation view of a session of another project. **While no owner the user set
-is there** — no session selected and no project's panel opened, a console made current with no session to show, the
-owner gone — **the current console owns the right pane**, for its Terminal panel, following the current console as it
-changes. Only with no console at all is there no owner: then there is no right pane, no panel toggle in the top bar, and
+is there** — no session selected and no project's panel opened, a workspace made current with no session to show, the
+owner gone — **the current workspace owns the right pane**, for its Terminal panel, following the current workspace as it
+changes. Only with no workspace at all is there no owner: then there is no right pane, no panel toggle in the top bar, and
 its width goes to the conversation view. With an owner, the right pane is on screen while one of its owner's panels is
 open.
 
-Each session has a **pane of its own**: a console session its report panel, its console's Terminal panel and its
+Each session has a **pane of its own**: a hub session its report panel, its workspace's Terminal panel and its
 Processes panel, a project session its project's Terminal, Files and Processes panels and, while it has pages, its own
 report panel (see "A project session's Report panel" in `docs/product/right-pane-panels.md`).
 
@@ -452,28 +452,28 @@ report panel (see "A project session's Report panel" in `docs/product/right-pane
   the panel over the conversation view instead (see "At 768 px and below: one panel floats over the conversation view" in
   `docs/product/right-pane-panels.md`); when the sidebar floats automatically it also closes its overlay. It selects,
   starts and resumes no session: the selected session's conversation view stays, and the breadcrumb still names it.
-- **Open panel while a console session's report panel is shown** puts the project's chosen panel in its place. Selecting
-  the console session again brings the report panel back, on its oldest unseen page, or its newest with none unseen (see
+- **Open panel while a hub session's report panel is shown** puts the project's chosen panel in its place. Selecting
+  the hub session again brings the report panel back, on its oldest unseen page, or its newest with none unseen (see
   "Paging through the history" in `docs/product/report-panel.md`).
-- **Making another console the current one** — pressing its avatar on the rail, pressing inside the floating sidebar
-  while it previews that console, or a console created from this window appearing — gives the right pane to the own
-  owner of the session the switch shows, the one last selected in that console; with no session shown the console
-  switched to owns it (see "What switching console shows" in `docs/product/console-switcher.md`). A press inside the
+- **Making another workspace the current one** — pressing its avatar on the rail, pressing inside the floating sidebar
+  while it previews that workspace, or a workspace created from this window appearing — gives the right pane to the own
+  owner of the session the switch shows, the one last selected in that workspace; with no session shown the workspace
+  switched to owns it (see "What switching workspace shows" in `docs/product/workspace-switcher.md`). A press inside the
   floating sidebar that gives the right pane to something itself, as Open panel does, keeps what it gave it. Only
-  previewing a console changes nothing here.
+  previewing a workspace changes nothing here.
 - **Back and Forward** do not record the owner, which is not part of a place (see "What counts as a place" in
   `docs/product/navigation-history.md`). A move to another session gives the right pane to that session's own owner, as
   selecting it would; a move that keeps the selected session leaves the owner as it is. Either way, since the place
-  moved to can have another current console than its session's, a project of any console other than the current one then
+  moved to can have another current workspace than its session's, a project of any workspace other than the current one then
   loses the right pane; when that leaves the right pane with no owner set, the selected session's own owner comes back:
-  a console session at once, a project session's project only while that session's console is the current one, and
-  otherwise the current console owns it.
-- **When the owner stops existing** — its project removed, its console session deleted — the current console owns the
+  a hub session at once, a project session's project only while that session's workspace is the current one, and
+  otherwise the current workspace owns it.
+- **When the owner stops existing** — its project removed, its hub session deleted — the current workspace owns the
   right pane. Nothing else takes its place: not another project, and not the selected session's own owner.
 
 When the owner changes while keyboard focus is inside the right pane, focus that was on something the change takes
 away goes to the conversation view. Focus on something that stays stays where it is, in particular inside a Terminal
-panel that goes on showing the same console's terminals (see "Tabs" in `docs/product/terminal-panel.md`).
+panel that goes on showing the same workspace's terminals (see "Tabs" in `docs/product/terminal-panel.md`).
 
 ## The window's minimum size
 
@@ -493,8 +493,8 @@ For pane sizing, docking, hiding and hover reveal, see `docs/product/pane-dockin
 or editable text outside a terminal. In a terminal, the conversation view or a shell terminal of the Terminal panel, it
 shows no system menu. Anywhere else it shows nothing, unless
 what was clicked offers its own action menu: the sidebar's rows and headers open theirs at the pointer (see "Rows, names
-and keyboard focus" in `docs/product/sidebar.md`), and so do the consoles' avatars on the rail (see "The console
-switcher" in `docs/product/console-switcher.md`). The project pane's file and change rows also open their own menu (see
+and keyboard focus" in `docs/product/sidebar.md`), and so do the workspaces' avatars on the rail (see "The workspace
+switcher" in `docs/product/workspace-switcher.md`). The project pane's file and change rows also open their own menu (see
 "A row's actions" in `docs/product/project-pane.md`). A report page's fields are input fields and text areas like any
 other.
 

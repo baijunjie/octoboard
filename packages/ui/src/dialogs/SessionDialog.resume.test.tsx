@@ -12,7 +12,7 @@ import { isolate } from "../i18n/isolate";
 import type { Session } from "../protocol";
 import { accountOf, type ProjectExtra, projectOf, sessionOf } from "../fixtures/builders";
 import type { Daemon, State } from "../store";
-import { LOCATE_DELAY_MS, parentConsole, project, renderDialog, hub1, buttons, optionElements, choose, pickerNamed } from "./sessionDialogTestSupport";
+import { LOCATE_DELAY_MS, parentWorkspace, project, renderDialog, hub1, buttons, optionElements, choose, pickerNamed } from "./sessionDialogTestSupport";
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { fakeTimers } from "../test/clock";
@@ -90,7 +90,7 @@ const claudeAccounts: Partial<State> = {
   ] },
 };
 
-/** Renders the dialog for a project (or, with `null`, for the console) over one console session,
+/** Renders the dialog for a project (or, with `null`, for the workspace) over one hub session,
  * with the lookup of the conversation answered by `locate` (an Agent record in Claude Code's default
  * account unless given). Timers are faked, as the lookup waits for the typing to rest. */
 function renderForResume(projectOverride: ProjectExtra | null = {}, locate: Locate = record("claude", null), initial: Partial<State> = {}, sessions: Session[] = [hub1]) {
@@ -313,9 +313,9 @@ it("keeps a resumed record's account when automatic selection would pick another
   expect(sentOpenSession(daemon)).toMatchObject({ agent: "claude", account: "a-work", resume_agent_session_id: UUID });
 });
 
-const archived = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { default_title: "Search session", account_id: "a-work" });
-const running = sessionOf("s-run", parentConsole.id, project.id, "Busy", "working");
-const interrupted = sessionOf("s-int", parentConsole.id, project.id, "Paused", "interrupted", { default_title: "Search session", account_id: "a-work" });
+const archived = sessionOf("s-old", parentWorkspace.id, project.id, "Old work", "archived", { default_title: "Search session", account_id: "a-work" });
+const running = sessionOf("s-run", parentWorkspace.id, project.id, "Busy", "working");
+const interrupted = sessionOf("s-int", parentWorkspace.id, project.id, "Paused", "interrupted", { default_title: "Search session", account_id: "a-work" });
 
 const usedUpReadings = () => [null, "a-work"].map((account) => ({
   agent: "claude" as const, account, fetched_at: Date.now(), plan: null, unavailable: null,
@@ -394,7 +394,7 @@ it("keeps focus in the Session ID field while the lookup comes and goes", async 
 });
 
 it("keeps an archived session’s default and task out of the prefix field", async () => {
-  const titled = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { default_title: "Old work", terminal_title: "Fixing tests" });
+  const titled = sessionOf("s-old", parentWorkspace.id, project.id, "Old work", "archived", { default_title: "Old work", terminal_title: "Fixing tests" });
   const { daemon } = renderForResume({}, heldBy("archived_session", titled.id), { sessions: new Map([[titled.id, titled]]) });
   await locateConversation();
   expect(resumeStatusText()).toContain("Fixing tests");
@@ -495,7 +495,7 @@ it("reopens the archived session that holds the conversation, its name prefilled
 });
 
 it("shows only the agent for an archived session whose account is unknown", async () => {
-  const unknown = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { account_id: "a-gone" });
+  const unknown = sessionOf("s-old", parentWorkspace.id, project.id, "Old work", "archived", { account_id: "a-gone" });
   renderForResume({}, heldBy("archived_session", unknown.id), { sessions: new Map([[unknown.id, unknown]]) });
   await locateConversation();
   expect(agentTriggers().map((trigger) => trigger.textContent)).toEqual(["Claude Code"]);
@@ -568,7 +568,7 @@ it("goes to a running session from the footer, with its fields disabled", async 
 });
 
 it("offers no resume for a session in a status this client does not know, only going to it", async () => {
-  const unknown = sessionOf("s-new", parentConsole.id, project.id, "Newer", "from_a_newer_daemon");
+  const unknown = sessionOf("s-new", parentWorkspace.id, project.id, "Newer", "from_a_newer_daemon");
   const { onOpened, onResume } = renderForResume({}, heldBy("live_session", unknown.id), { sessions: new Map([[unknown.id, unknown]]) });
   await locateConversation();
   expect(buttons().some((button) => button.textContent === "Resume" || button.textContent === "Reopen")).toBe(false);
@@ -655,15 +655,15 @@ it("warns under the field of an ID found in no account, and opens on the agent a
   expect(sentOpenSession(daemon)).toMatchObject({ agent: "codex", resume_agent_session_id: UUID });
 });
 
-const otherProject = projectOf("p-2", parentConsole.id, "Billing");
-const elsewhere = sessionOf("s-else", parentConsole.id, otherProject.id, "Invoices", "idle");
-const consoleHeld = sessionOf("s-cons", parentConsole.id, undefined, "Hub work", "idle");
+const otherProject = projectOf("p-2", parentWorkspace.id, "Billing");
+const elsewhere = sessionOf("s-else", parentWorkspace.id, otherProject.id, "Invoices", "idle");
+const workspaceHeld = sessionOf("s-cons", parentWorkspace.id, undefined, "Hub work", "idle");
 
 it.each([
   { name: "a session of another project", holder: elsewhere, message: "This conversation is already held by the session Invoices in Billing.", names: ["Invoices", "Billing"] },
-  { name: "a console session", holder: consoleHeld, message: "This conversation is already held by the console session Hub work in Main.", names: ["Hub work", "Main"] },
+  { name: "a hub session", holder: workspaceHeld, message: "This conversation is already held by the hub session Hub work in Main.", names: ["Hub work", "Main"] },
 ])("names $name that holds the conversation, and where", async ({ holder, message, names }) => {
-  const initial = { sessions: new Map([[holder.id, holder]]), projects: new Map([[otherProject.id, otherProject]]), consoles: new Map([[parentConsole.id, parentConsole]]) };
+  const initial = { sessions: new Map([[holder.id, holder]]), projects: new Map([[otherProject.id, otherProject]]), workspaces: new Map([[parentWorkspace.id, parentWorkspace]]) };
   renderForResume({}, heldBy("outside_project", holder.id), initial);
   await locateConversation();
   const reason = resumeAlert()!;

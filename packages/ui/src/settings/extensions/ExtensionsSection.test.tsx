@@ -2,7 +2,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -20,7 +20,7 @@ import { ExtensionsSection } from "./ExtensionsSection";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const clients = consoleOf("c-clients", "Client work");
+const clients = workspaceOf("c-clients", "Client work");
 
 function packageOf(id: string, name: string, fields: Partial<ExtensionPackage> = {}): ExtensionPackage {
   return { id, kind: "skill", origin: "import", name, skills: [{ name, dir: "" }], auto_update: false, enabled: true, created_at: 1, current_version: `${id}-v1`, versions: [{ id: `${id}-v1`, path: `/lib/${id}/v1`, installed_at: 1 }], ...fields };
@@ -44,7 +44,7 @@ const docs = packageOf("ext-docs", "docs-writer", {
 
 const library: ExtensionsFixture = {
   packages: [builtIn, review, docs],
-  rules: { [docs.id]: [{ console_ids: [clients.id], session_kinds: "project", agents: ["claude"] }] },
+  rules: { [docs.id]: [{ workspace_ids: [clients.id], session_kinds: "project", agents: ["claude"] }] },
   marketplaces: [{ id: "mkt-acme", name: "acme-plugins", format: "claude", source: "acme/agent-plugins", refreshed_at: 1, created_at: 1 }],
   plugins: { "mkt-acme": [{ name: "test-writer", version: "1.3.0", installable: true, installs: { kind: "plugin", name: "test-writer" } }] },
   updates: [{ extension: docs.id, version: "2.1.0", latest_version: "2.2.0" }],
@@ -62,7 +62,7 @@ afterEach(() => void vi.unstubAllGlobals());
  * names, as a user does; most tests here are about the Skills list. */
 async function mount(extensions: ExtensionsFixture = library, opening: string | null = "Skills", beforeMount: (daemon: ReturnType<typeof createFixtureDaemon>) => void = () => {}) {
   const daemon = createFixtureDaemon({
-    state: { ...snapshotState({ consoles: [SAMPLE.console, clients] }), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
+    state: { ...snapshotState({ workspaces: [SAMPLE.workspace, clients] }), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
     extensions,
   });
   beforeMount(daemon);

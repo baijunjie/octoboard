@@ -5,33 +5,33 @@ import type { Scenario } from "../scenario";
 import { accountOf, SAMPLE, branchItemOf, minutesAgo, processTreeOf, queuedMessage, sessionOf, snapshotState, worktreeItemOf, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { WINDOWS_HOST } from "../../test/hosts";
 
-const { console: console_, web, api, consoleSession: hub } = SAMPLE;
+const { workspace: workspace_, web, api, hubSession: hub } = SAMPLE;
 
 // A project session that sits under the hub and takes the whole place along: it owns three sessions,
 // one of them archived, and is responsible for two branches, one of them checked out in a worktree.
-const coordinator = sessionOf("s-handoff-coordinator", console_.id, web.id, "Rework the result ranking", "idle", { bound_to: hub.id, started_at: minutesAgo(50) });
+const coordinator = sessionOf("s-handoff-coordinator", workspace_.id, web.id, "Rework the result ranking", "idle", { bound_to: hub.id, started_at: minutesAgo(50) });
 const owned = [
-  sessionOf("s-handoff-owned-1", console_.id, web.id, "Tidy the changelog", "idle", { bound_to: coordinator.id, started_at: minutesAgo(40) }),
-  sessionOf("s-handoff-owned-2", console_.id, api.id, "Update the search fixtures", "idle", { bound_to: coordinator.id, started_at: minutesAgo(35) }),
-  sessionOf("s-handoff-owned-old", console_.id, web.id, "Earlier ranking experiment", "archived", { bound_to: coordinator.id, started_at: minutesAgo(120) }),
+  sessionOf("s-handoff-owned-1", workspace_.id, web.id, "Tidy the changelog", "idle", { bound_to: coordinator.id, started_at: minutesAgo(40) }),
+  sessionOf("s-handoff-owned-2", workspace_.id, api.id, "Update the search fixtures", "idle", { bound_to: coordinator.id, started_at: minutesAgo(35) }),
+  sessionOf("s-handoff-owned-old", workspace_.id, web.id, "Earlier ranking experiment", "archived", { bound_to: coordinator.id, started_at: minutesAgo(120) }),
 ];
 // A project session bound to no one that owns none and is responsible for no branch: nothing moves.
-const bare = sessionOf("s-handoff-bare", console_.id, api.id, "Add idempotency keys", "idle", { started_at: minutesAgo(30) });
+const bare = sessionOf("s-handoff-bare", workspace_.id, api.id, "Add idempotency keys", "idle", { started_at: minutesAgo(30) });
 // What the hub owns besides the coordinator: a live session and an archived one.
 // It has a conversation on record, which its agent's desktop application can open although the session is at rest with a process.
-const sibling = sessionOf("s-handoff-sibling", console_.id, web.id, "Update the dependencies", "idle", {
+const sibling = sessionOf("s-handoff-sibling", workspace_.id, web.id, "Update the dependencies", "idle", {
   bound_to: hub.id,
   agent_session_id: "5c2e9a44-7b0d-4e6f-8a31-0d4b1c7e92aa",
   started_at: minutesAgo(45),
 });
 // A bound session at work, which a handoff of its owner (`sibling`) does not wait for (it follows the receiving session);
 // it can itself still be unbound.
-const working = sessionOf("s-handoff-working", console_.id, web.id, "Fix the summary layout", "working", { bound_to: sibling.id, started_at: minutesAgo(20) });
+const working = sessionOf("s-handoff-working", workspace_.id, web.id, "Fix the summary layout", "working", { bound_to: sibling.id, started_at: minutesAgo(20) });
 // A bound session whose launch has not finished: the menu cannot hand it off or unbind it yet, though it can be archived.
-const starting = sessionOf("s-handoff-starting", console_.id, web.id, "Set up the search index", "starting", { bound_to: sibling.id, started_at: minutesAgo(1) });
+const starting = sessionOf("s-handoff-starting", workspace_.id, web.id, "Set up the search index", "starting", { bound_to: sibling.id, started_at: minutesAgo(1) });
 const hubOwned = [
   sibling,
-  sessionOf("s-handoff-hub-old", console_.id, api.id, "Earlier release check", "archived", { bound_to: hub.id, started_at: minutesAgo(180) }),
+  sessionOf("s-handoff-hub-old", workspace_.id, api.id, "Earlier release check", "archived", { bound_to: hub.id, started_at: minutesAgo(180) }),
 ];
 
 // Codex has two named accounts beside its default one, which the dialog's joined picker offers.
@@ -46,7 +46,7 @@ const settings = {
 };
 
 const state = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working],
   settings,
@@ -54,9 +54,9 @@ const state = snapshotState({
 
 // The session a handoff of `bare` created before archiving the original failed, which the failure names. It carries the
 // original's title and, both being idle, is listed after it (it entered the status later), so the original's menu is the first one named so.
-const received = sessionOf("s-handoff-received", console_.id, api.id, "Add idempotency keys", "idle", { agent: "codex", started_at: minutesAgo(29) });
+const received = sessionOf("s-handoff-received", workspace_.id, api.id, "Add idempotency keys", "idle", { agent: "codex", started_at: minutesAgo(29) });
 const receivedState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, received],
   settings,
@@ -64,9 +64,9 @@ const receivedState = snapshotState({
 
 // The same sessions plus an idle one the user locked, which Hand off and Archive refuse; kept out of `state` so
 // the lock mark does not appear in the other scenarios.
-const locked = sessionOf("s-handoff-locked", console_.id, api.id, "Review the rate limits", "idle", { locked: true, started_at: minutesAgo(25) });
+const locked = sessionOf("s-handoff-locked", workspace_.id, api.id, "Review the rate limits", "idle", { locked: true, started_at: minutesAgo(25) });
 const lockedState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, locked],
   settings,
@@ -74,7 +74,7 @@ const lockedState = snapshotState({
 
 // The same sessions plus the one still starting, kept out of `state` so it does not appear in the other scenarios.
 const startingState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, starting],
   settings,
@@ -84,17 +84,17 @@ const startingState = snapshotState({
 // the other scenarios. `watching` is idle at its prompt with a dev server running, whose menu offers Hand off but not Open
 // in the agent's app. `limited` stopped at a usage-limit dialog (shown waiting for the user) with three tasks running,
 // which the handoff warning counts.
-const watching = sessionOf("s-handoff-watching", console_.id, api.id, "Serve the search preview", "idle", {
+const watching = sessionOf("s-handoff-watching", workspace_.id, api.id, "Serve the search preview", "idle", {
   background_tasks: [{ id: "task-preview", type: "shell", description: "pnpm dev --port 5173" }],
   started_at: minutesAgo(40),
 });
 // Idle with only a dev server standing on a port: no work anyone waits on, so its menu gives Open in the agent's app a
 // reason of its own, not "Session busy".
-const standing = sessionOf("s-handoff-standing", console_.id, api.id, "Keep the docs preview up", "idle", {
+const standing = sessionOf("s-handoff-standing", workspace_.id, api.id, "Keep the docs preview up", "idle", {
   background_tasks: [{ id: "task-docs", type: "shell", description: "pnpm docs:dev", command: "pnpm docs:dev --port 4173", standing: true }],
   started_at: minutesAgo(35),
 });
-const limited = sessionOf("s-handoff-limited", console_.id, web.id, "Re-run the ranking benchmarks", "waiting_user", {
+const limited = sessionOf("s-handoff-limited", workspace_.id, web.id, "Re-run the ranking benchmarks", "waiting_user", {
   at_usage_limit: true,
   started_at: minutesAgo(55),
   background_tasks: [
@@ -104,7 +104,7 @@ const limited = sessionOf("s-handoff-limited", console_.id, web.id, "Re-run the 
   ],
 });
 const backgroundState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, watching, standing, limited],
   settings,
@@ -112,9 +112,9 @@ const backgroundState = snapshotState({
 
 // An independent project session whose status is one a newer daemon sent that this client does not know; kept out of
 // `state` so its row does not appear in the other scenarios.
-const unknownStatus = sessionOf("s-handoff-unknown", console_.id, api.id, "Reindex the archive", "paused_for_review", { started_at: minutesAgo(30) });
+const unknownStatus = sessionOf("s-handoff-unknown", workspace_.id, api.id, "Reindex the archive", "paused_for_review", { started_at: minutesAgo(30) });
 const unknownStatusState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, working, unknownStatus],
   settings,
@@ -124,7 +124,7 @@ const unknownStatusState = snapshotState({
 // names each of them once, and the chips have to wrap inside the dialog.
 const longCoordinator = sessionOf(
   "s-unbind-long-coordinator",
-  console_.id,
+  workspace_.id,
   web.id,
   "Rework the result ranking so that exact title matches outrank fuzzy body matches and then re-tune the recency decay and add the per-project boost described in the planning notes and update every search fixture and snapshot that the new ordering changes",
   "idle",
@@ -135,16 +135,16 @@ const longHub = {
   title:
     "Release coordinator for the search overhaul that keeps the ranking and indexing and autocomplete work in step and hands the finished branches to review one at a time and reports anything that blocks the Friday cut",
 };
-const longTitleState = snapshotState({ consoles: [console_], projects: [web, api], sessions: [longHub, longCoordinator], settings });
+const longTitleState = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions: [longHub, longCoordinator], settings });
 
 // A project session that has stopped (interrupted) with its conversation on record, which its agent's desktop
 // application can open; kept out of `state` so it does not appear in the other scenarios.
-const stopped = sessionOf("s-handoff-stopped", console_.id, api.id, "Migrate the search index", "interrupted", {
+const stopped = sessionOf("s-handoff-stopped", workspace_.id, api.id, "Migrate the search index", "interrupted", {
   agent_session_id: "0b1f6c7e-5d1a-4c52-9a77-3f0d2f9a1c10",
   started_at: minutesAgo(70),
 });
 const stoppedState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, stopped],
   settings,
@@ -153,13 +153,13 @@ const stoppedState = snapshotState({
 // running, and a worker bound to it that is at work: opening it in its agent's application archives it with the worker,
 // so the confirmation lists the worker and the processes first. Kept out of `state` so it does not appear in the other
 // scenarios.
-const resting = sessionOf("s-handoff-resting", console_.id, web.id, "Preview the ranking change", "idle", {
+const resting = sessionOf("s-handoff-resting", workspace_.id, web.id, "Preview the ranking change", "idle", {
   agent_session_id: "e3a8d1f0-2c64-4b9e-9f57-6a0c8b21d4e7",
   started_at: minutesAgo(60),
 });
-const restingWorker = sessionOf("s-handoff-resting-worker", console_.id, web.id, "Check the ranking fixtures", "working", { bound_to: resting.id, role: "worker", started_at: minutesAgo(20) });
+const restingWorker = sessionOf("s-handoff-resting-worker", workspace_.id, web.id, "Check the ranking fixtures", "working", { bound_to: resting.id, role: "worker", started_at: minutesAgo(20) });
 const restingState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, resting, restingWorker],
   settings,
@@ -169,19 +169,19 @@ const restingTrees = [
   processTreeOf("700:1", resting, "pnpm dev --port 5173", 45, { process_count: 3, memory_bytes: 142_000_000, ports: [5173] }),
   processTreeOf("701:1", resting, "vitest --watch --reporter=dot", 30, { process_count: 2, memory_bytes: 96_000_000 }),
 ];
-// An independent project session beside what could own it: two console sessions, and two running coordinators of its
+// An independent project session beside what could own it: two hub sessions, and two running coordinators of its
 // project, one of them with a title that runs past the menu. The sessions that cannot own it stay in the sidebar: a
 // worker and a coordinator of another project.
-const bindable = sessionOf("s-bind-free", console_.id, api.id, "Add idempotency keys", "waiting_user", { started_at: minutesAgo(30) });
-const bindConsoleSessions = [
+const bindable = sessionOf("s-bind-free", workspace_.id, api.id, "Add idempotency keys", "waiting_user", { started_at: minutesAgo(30) });
+const bindHubSessions = [
   hub,
-  sessionOf("s-bind-hub-codex", console_.id, undefined, "Release coordinator", "working", { agent: "codex", ordinal: 2, colour: "blue", started_at: minutesAgo(70) }),
+  sessionOf("s-bind-hub-codex", workspace_.id, undefined, "Release coordinator", "working", { agent: "codex", ordinal: 2, colour: "blue", started_at: minutesAgo(70) }),
 ];
 const bindCoordinators = [
-  sessionOf("s-bind-coordinator", console_.id, api.id, "Rework the search index", "idle", { bound_to: hub.id, role: "coordinator", started_at: minutesAgo(50) }),
+  sessionOf("s-bind-coordinator", workspace_.id, api.id, "Rework the search index", "idle", { bound_to: hub.id, role: "coordinator", started_at: minutesAgo(50) }),
   sessionOf(
     "s-bind-coordinator-long",
-    console_.id,
+    workspace_.id,
     api.id,
     "Migrate every endpoint to the new pagination scheme and update the clients, the fixtures and the documentation",
     "working",
@@ -189,17 +189,17 @@ const bindCoordinators = [
   ),
 ];
 const bindExcluded = [
-  sessionOf("s-bind-worker", console_.id, api.id, "Update the search fixtures", "idle", { bound_to: "s-bind-coordinator", started_at: minutesAgo(40) }),
-  sessionOf("s-bind-other-project", console_.id, web.id, "Tidy the changelog", "idle", { started_at: minutesAgo(35) }),
+  sessionOf("s-bind-worker", workspace_.id, api.id, "Update the search fixtures", "idle", { bound_to: "s-bind-coordinator", started_at: minutesAgo(40) }),
+  sessionOf("s-bind-other-project", workspace_.id, web.id, "Tidy the changelog", "idle", { started_at: minutesAgo(35) }),
 ];
 const bindState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
-  sessions: [...bindConsoleSessions, ...bindCoordinators, ...bindExcluded, bindable],
+  sessions: [...bindHubSessions, ...bindCoordinators, ...bindExcluded, bindable],
   settings,
 });
-// No running console session and no other coordinator: nothing can own the session.
-const bindNoneState = snapshotState({ consoles: [console_], projects: [web, api], sessions: [bindable], settings });
+// No running hub session and no other coordinator: nothing can own the session.
+const bindNoneState = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions: [bindable], settings });
 
 const GROUP = "Sidebar sessions";
 
@@ -236,7 +236,7 @@ export const handoffScenarios: Scenario[] = [
     category: "normal",
     title: "Menu of a project session on Windows",
     description: "The selected project session's menu offers Focus mode with the global shortcut written as text key caps, Ctrl, Alt and →, in place of the symbols of an Apple keyboard. The caps are wider than the symbols: look that the menu's width holds them beside the label and that no item's label is cut. Choose Spanish, Italian or Russian with the language control to see the longest labels (\"Modo de concentración\", \"Modalità concentrazione\", \"Режим фокусирования\") fit, and Arabic to see the caps keep their writing order with a gap between them.",
-    state: snapshotState({ consoles: [console_], projects: [web, api], sessions: [bare], ...WINDOWS_MACHINE }),
+    state: snapshotState({ workspaces: [workspace_], projects: [web, api], sessions: [bare], ...WINDOWS_MACHINE }),
     host: WINDOWS_HOST,
     steps: [(ui) => ui.press(ui.session(bare.title)), openMenu(bare.title)],
   },
@@ -254,7 +254,7 @@ export const handoffScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Bind to submenu of an independent project session",
-    description: "The Bind to submenu is open on the independent session, in the place a bound session's menu shows Unbind. It lists two groups: first the console sessions under the heading Console sessions, then a divider, then the project sessions under the heading Project sessions. Each row is the session's title with its agent icon, newest first; the long title is clipped with a fade, not wrapped. The two headings are small muted text that cannot be chosen or focused. A worker and a coordinator of another project are in the sidebar but are not listed. Choosing a row binds the session at once, with no confirmation, and it moves under that owner in the sidebar, after which its menu offers Unbind here.",
+    description: "The Bind to submenu is open on the independent session, in the place a bound session's menu shows Unbind. It lists two groups: first the hub sessions under the heading Hub sessions, then a divider, then the project sessions under the heading Project sessions. Each row is the session's title with its agent icon, newest first; the long title is clipped with a fade, not wrapped. The two headings are small muted text that cannot be chosen or focused. A worker and a coordinator of another project are in the sidebar but are not listed. Choosing a row binds the session at once, with no confirmation, and it moves under that owner in the sidebar, after which its menu offers Unbind here.",
     state: bindState,
     steps: [openMenu(bindable.title), (ui) => ui.press(ui.t("sidebar.session.bind"))],
   },
@@ -263,16 +263,16 @@ export const handoffScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Bind to submenu with no session able to own it",
-    description: "The Bind to submenu is open on an independent project session that no running console session or coordinator could own, and holds one greyed-out item, No possible owners, with the empty-data (inbox) icon in place of the link icon and no headings.",
+    description: "The Bind to submenu is open on an independent project session that no running hub session or coordinator could own, and holds one greyed-out item, No possible owners, with the empty-data (inbox) icon in place of the link icon and no headings.",
     state: bindNoneState,
     steps: [openMenu(bindable.title), (ui) => ui.press(ui.t("sidebar.session.bind"))],
   },
   {
-    id: "sidebar-console-session-menu-handoff",
+    id: "sidebar-hub-session-menu-handoff",
     group: GROUP,
     category: "normal",
-    title: "Menu of an idle console session, Hand off offered",
-    description: "Dividers separate Lock and Pin, Colour, Copy session ID, Hand off, Rename, and Archive, with Copy session ID in its own group and no group headings. Colour is its own group after Lock and Pin. Rename sits immediately above Archive, with a divider between them. This console session is not selected, so its menu has no Focus mode entry. Hand off is enabled. A console session is never bound and never bound to an owner, so there is neither Unbind nor Bind to.",
+    title: "Menu of an idle hub session, Hand off offered",
+    description: "Dividers separate Lock and Pin, Colour, Copy session ID, Hand off, Rename, and Archive, with Copy session ID in its own group and no group headings. Colour is its own group after Lock and Pin. Rename sits immediately above Archive, with a divider between them. This hub session is not selected, so its menu has no Focus mode entry. Hand off is enabled. A hub session is never bound and never bound to an owner, so there is neither Unbind nor Bind to.",
     state,
     steps: [openMenu(hub.title)],
   },
@@ -354,11 +354,11 @@ export const handoffScenarios: Scenario[] = [
     steps: openHandoff(limited.title),
   },
   {
-    id: "dialog-handoff-console-session",
+    id: "dialog-handoff-hub-session",
     group: GROUP,
     category: "normal",
-    title: "Hand off a console session",
-    description: "A console session is responsible for no branches and reports to no one, so the only line is the three sessions it owns, an archived one included, and nothing says it is checking branches. A session that moves nothing has a single line too, starting with Nothing.",
+    title: "Hand off a hub session",
+    description: "A hub session is responsible for no branches and reports to no one, so the only line is the three sessions it owns, an archived one included, and nothing says it is checking branches. A session that moves nothing has a single line too, starting with Nothing.",
     state,
     steps: openHandoff(hub.title),
   },

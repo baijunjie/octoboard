@@ -7,7 +7,7 @@ import type { Step } from "../fixtures/interact";
 import type { Preferences } from "../fixtures/preferences";
 import { quotaOf, quotaWindow } from "../fixtures/quotas";
 import {
-  consoleOf,
+  workspaceOf,
   gitStatusOf,
   pageOf,
   questionSetContent,
@@ -149,10 +149,10 @@ export function createPreviewScenario(
   scenario: PreviewScenario;
   /** A terminal's output, given what the preview's daemon holds now: the visitor can open sessions,
    * and add projects, that the scenario does not know. */
-  output: (session: string, held?: Pick<State, "sessions" | "projects" | "consoles">) => string | TerminalScript | undefined;
+  output: (session: string, held?: Pick<State, "sessions" | "projects" | "workspaces">) => string | TerminalScript | undefined;
 } {
   const copy = copyFor(language);
-  const workspace = consoleOf("preview-console", copy.workspace, {
+  const workspace = workspaceOf("preview-workspace", copy.workspace, {
     workdir: "/demo/bistro",
   });
   const projects = [
@@ -270,7 +270,7 @@ export function createPreviewScenario(
   const scenario: PreviewScenario = {
     state: {
       ...snapshotState({
-        consoles: [workspace],
+        workspaces: [workspace],
         projects,
         sessions: [coordinator, ...projectSessions],
         shellTerminals: [shell],
@@ -291,8 +291,8 @@ export function createPreviewScenario(
       agentAvailability,
     },
     preferences: {
-      sidebarConsole: workspace.id,
-      ...(scene === "collaboration" ? { sidebarFocus: `consoleSession:${coordinator.id}` as const } : {}),
+      sidebarWorkspace: workspace.id,
+      ...(scene === "collaboration" ? { sidebarFocus: `hubSession:${coordinator.id}` as const } : {}),
       sidebarWidth: scene === "changes" ? 310 : 360,
       asideWidth: scene === "reports" ? 630 : 430,
       panelStacks: {
@@ -305,7 +305,7 @@ export function createPreviewScenario(
       ...(scene === "focus"
         ? {
           sidebarFocus: `project:${shell.project_id}` as const,
-          projectFocusIncludeConsoleSessions: true,
+          projectFocusIncludeHubSessions: true,
         }
         : {}),
       projectBrowsers: Object.fromEntries(projects.map((project) => [project.id, { mode: "files", layouts: { changes: "tree" } } as const])),
@@ -315,7 +315,7 @@ export function createPreviewScenario(
     ] : [],
     configuration: { unavailable: true },
     scheduledTasks: previewScheduledTasks(copy, Date.now(), {
-      console: workspace.id,
+      workspace: workspace.id,
       coordinator: coordinator.id,
       server: projects[3].id,
       merchant: projects[1].id,
@@ -382,7 +382,7 @@ export function createPreviewScenario(
       const cwdOf = (target: Session) =>
         (target.project_id ? held?.projects.get(target.project_id)?.path : undefined)
         ?? projects.find((project) => project.id === target.project_id)?.path
-        ?? held?.consoles.get(target.console_id)?.workdir
+        ?? held?.workspaces.get(target.workspace_id)?.workdir
         ?? workspace.workdir;
       const opened = held?.sessions.get(session);
       const found = sessions.find((candidate) => candidate.id === session);

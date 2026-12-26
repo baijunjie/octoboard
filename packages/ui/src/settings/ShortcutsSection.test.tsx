@@ -194,12 +194,12 @@ it("lists the desktop app's own commands and the native menu's fixed keys there"
   const app = mount(APP);
   expect(text(app)).toContain("Shortcut changes apply only to this desktop app.");
   expect(text(app)).toContain("Open settings");
-  expect(text(app)).toContain("Next console session");
+  expect(text(app)).toContain("Next hub session");
   expect(text(app)).toContain("Undo");
   expect(app.querySelector('[role="img"][aria-label="Fixed"]')).not.toBeNull();
 });
 
-it("lists Open settings, which the page handles itself, and the console-session switch in the Windows app, but not the native menu's fixed keys", () => {
+it("lists Open settings, which the page handles itself, and the hub-session switch in the Windows app, but not the native menu's fixed keys", () => {
   const windows = mount({ kind: "tauri", host: WINDOWS_HOST });
   expect(text(windows)).toContain("Open settings");
   expect(button(windows, "Change the shortcut for Open settings")).not.toBeNull();
@@ -210,8 +210,8 @@ it("lists Open settings, which the page handles itself, and the console-session 
   expect(windows.querySelector('[aria-label="Ctrl+Shift+Tab"]')).not.toBeNull();
   act(() => button(windows, "Change the shortcut for Enter focus mode")!.click());
   press({ code: "Tab", primary: true }, { key: "Tab" });
-  expect(windows.querySelector(".text-danger")?.textContent).toBe("Already used for Next console session.");
-  expect([...windows.querySelectorAll(".text-danger [data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["Next console session"]);
+  expect(windows.querySelector(".text-danger")?.textContent).toBe("Already used for Next hub session.");
+  expect([...windows.querySelectorAll(".text-danger [data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["Next hub session"]);
 });
 
 it("records the next combination, saves it at once and offers Reset", () => {
@@ -388,7 +388,7 @@ const refusals: [string, Binding, string][] = [
   ["Tab with Ctrl and Alt", { code: "Tab", primary: true, alt: true }, "The system keeps this combination for itself."],
   ["Tab with the other modifier", { code: "Tab", other: true }, "The system keeps this combination for itself."],
   // The switch is the desktop app's, so a browser does not list it, but its Ctrl+Tab is still not another command's.
-  ["Ctrl+Tab", { code: "Tab", primary: true }, "Already used for Next console session in the desktop app."],
+  ["Ctrl+Tab", { code: "Tab", primary: true }, "Already used for Next hub session in the desktop app."],
   ["Ctrl+C", { code: "KeyC", primary: true }, "Ctrl+C interrupts the program in the terminal, so it cannot be used."],
 ];
 

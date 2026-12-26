@@ -11,7 +11,7 @@ use crate::session::term;
 use crate::session::LiveSession;
 use crate::state::AppState;
 use crate::test_support::code_of;
-use crate::test_support::console_with_project_and_accounts;
+use crate::test_support::workspace_with_project_and_accounts;
 use anyhow::Result;
 use std::sync::Arc;
 
@@ -70,7 +70,7 @@ async fn a_custom_name_keeps_the_localized_default_through_rename() {
 
 #[tokio::test]
 async fn a_project_opened_without_a_localized_default_keeps_the_project_name() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-open-project-title");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-open-project-title");
     let request = OpenRequest {
         project_id: Some("project-1".to_string()),
         title: Some("Review".to_string()),
@@ -246,7 +246,7 @@ async fn a_session_archived_before_its_launch_begins_is_never_launched() {
 #[tokio::test]
 async fn a_conversation_to_resume_reaches_the_launch_after_the_reply() {
     const ID: &str = "11111111-2222-3333-4444-555555555555";
-    let (state, dir) = console_with_project_and_accounts("coordinator-resume-id-launched");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-resume-id-launched");
     let record = dir
         .join("claude-a/projects/slug")
         .join(format!("{ID}.jsonl"));
@@ -287,7 +287,7 @@ async fn a_conversation_to_resume_reaches_the_launch_after_the_reply() {
 #[tokio::test]
 async fn a_conversation_to_resume_found_nowhere_opens_and_says_so() {
     const ID: &str = "11111111-2222-3333-4444-555555555555";
-    let (state, _dir) = console_with_project_and_accounts("coordinator-resume-id-not-found");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-resume-id-not-found");
     let (asked_tx, asked) = std::sync::mpsc::channel();
     let opened = open_started(
         &state,
@@ -337,7 +337,7 @@ async fn asked_of_the_launch(
     record: Option<(&str, &str)>,
     task: &str,
 ) -> Asked {
-    let (state, dir) = console_with_project_and_accounts(name);
+    let (state, dir) = workspace_with_project_and_accounts(name);
     if let Some((path, _)) = record {
         let record = dir.join(account).join(path);
         std::fs::create_dir_all(record.parent().unwrap()).unwrap();
@@ -459,7 +459,8 @@ async fn a_new_sessions_task_reaches_the_launch_as_given_and_a_blank_one_is_none
 async fn a_session_whose_instruction_was_queued_settles_idle() {
     use crate::test_support::{project_session, watched_live_session};
 
-    let (state, _dir) = console_with_project_and_accounts("coordinator-settle-instruction-queued");
+    let (state, _dir) =
+        workspace_with_project_and_accounts("coordinator-settle-instruction-queued");
     let session = project_session("s", AgentId::TEST, SessionStatus::Starting);
     state.store.insert_session(&session).unwrap();
     let live = watched_live_session("s", AgentId::TEST, 80, 24, "sleep 30", None);
@@ -535,7 +536,7 @@ async fn a_starting_session_is_refused_as_an_owner() {
     .expect("opened");
     let err = resolve_bound_to(
         &state,
-        "console-1",
+        "workspace-1",
         Some("project-1"),
         SessionKind::Project,
         Some(owner.id.clone()),
@@ -648,17 +649,17 @@ async fn a_clean_up_run_refuses_an_open_before_any_row_or_publish() {
     assert_eq!(published, 0);
 }
 
-/// The role of a project session follows its parent: a coordinator under a console session, so it
+/// The role of a project session follows its parent: a coordinator under a hub session, so it
 /// can open sessions of its own, and a worker under a project coordinator, which keeps
 /// orchestration two levels deep. A session with no parent is a coordinator too.
 #[test]
-fn a_session_opened_under_a_console_is_a_coordinator_and_one_under_a_coordinator_a_worker() {
-    use crate::test_support::{console_session, project_session};
+fn a_session_opened_under_a_workspace_is_a_coordinator_and_one_under_a_coordinator_a_worker() {
+    use crate::test_support::{hub_session, project_session};
 
-    let (state, _dir) = console_with_project_and_accounts("coordinator-open-roles");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-open-roles");
     state
         .store
-        .insert_session(&console_session("hub", SessionStatus::Idle))
+        .insert_session(&hub_session("hub", SessionStatus::Idle))
         .unwrap();
     let request_under = |owner: Option<&str>| OpenRequest {
         project_id: Some("project-1".to_string()),
@@ -666,12 +667,12 @@ fn a_session_opened_under_a_console_is_a_coordinator_and_one_under_a_coordinator
         ..open_request()
     };
 
-    let under_console = resolve_open(&state, &request_under(Some("hub"))).unwrap();
-    assert_eq!(under_console.role, Role::Coordinator);
+    let under_workspace = resolve_open(&state, &request_under(Some("hub"))).unwrap();
+    assert_eq!(under_workspace.role, Role::Coordinator);
 
     let coordinator = Session {
         bound_to: Some("hub".to_string()),
-        role: under_console.role,
+        role: under_workspace.role,
         ..project_session(
             "coordinator",
             crate::protocol::AgentId::CLAUDE,
@@ -710,7 +711,7 @@ async fn a_started_session_whose_first_task_waits_as_a_message_reads_as_idle() {
             SessionStatus::Working,
         ),
     ] {
-        let (state, _dir) = console_with_project_and_accounts(name);
+        let (state, _dir) = workspace_with_project_and_accounts(name);
         let session = project_session("s", AgentId::TEST, SessionStatus::Starting);
         state.store.insert_session(&session).unwrap();
         let live = watched_live_session("s", AgentId::TEST, 80, 24, "sleep 30", None);

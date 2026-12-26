@@ -100,9 +100,9 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
   };
 
   /** The definition as the daemon stores it, or the refusal, in its order: a catch-up window that is none of the
-   * daemon's, a script that is not well formed, a blank prompt, a schedule that is not well formed, a project of another console, a console session to report to that is none. The launch settings are not
+   * daemon's, a script that is not well formed, a blank prompt, a schedule that is not well formed, a project of another workspace, a hub session to report to that is none. The launch settings are not
    * checked as `open_session` checks them; the fixture takes them as given. */
-  const checked = (definition: { console_id: string; project_id: string | null; launch: ScheduledTaskLaunch; prompt: string; schedule: Schedule; script: ScheduledTaskScript | null }, checkOnce: boolean, catchUpHours?: number) => {
+  const checked = (definition: { workspace_id: string; project_id: string | null; launch: ScheduledTaskLaunch; prompt: string; schedule: Schedule; script: ScheduledTaskScript | null }, checkOnce: boolean, catchUpHours?: number) => {
     const { script } = definition;
     if (catchUpHours !== undefined && !CATCH_UP_HOURS.includes(catchUpHours)) {
       return fail({ code: "unreadable_request", params: {}, message: "the catch-up window is not one the daemon takes" });
@@ -133,15 +133,15 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
       }
     }
     const state = store.getState();
-    if (!state.consoles.has(definition.console_id)) return fail({ code: "unknown_console", params: { console: definition.console_id }, message: `unknown console ${definition.console_id}` });
-    if (definition.project_id !== null && state.projects.get(definition.project_id)?.console_id !== definition.console_id) {
+    if (!state.workspaces.has(definition.workspace_id)) return fail({ code: "unknown_workspace", params: { workspace: definition.workspace_id }, message: `unknown workspace ${definition.workspace_id}` });
+    if (definition.project_id !== null && state.projects.get(definition.project_id)?.workspace_id !== definition.workspace_id) {
       return fail({ code: "unknown_project", params: { project: definition.project_id }, message: `unknown project ${definition.project_id}` });
     }
     const { title, bound_to, ...rest } = definition.launch;
     const bound = definition.project_id === null ? undefined : bound_to;
-    // Any console session of the task's console, whatever its status: whether it can take a session is decided when the task runs.
+    // Any hub session of the task's workspace, whatever its status: whether it can take a session is decided when the task runs.
     const owner = bound === undefined ? undefined : state.sessions.get(bound);
-    if (bound !== undefined && !(owner?.kind === "console" && owner.console_id === definition.console_id)) return fail({ code: "unknown_session", params: { session: bound }, message: `unknown session ${bound}` });
+    if (bound !== undefined && !(owner?.kind === "hub" && owner.workspace_id === definition.workspace_id)) return fail({ code: "unknown_session", params: { session: bound }, message: `unknown session ${bound}` });
     const named = title?.trim();
     return {
       ...definition,
@@ -154,13 +154,13 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     };
   };
 
-  /** The tasks the daemon lists: those whose console and project still exist, as it deletes a console's and a project's
-   * tasks with them. A task the scenario gives a project of another console is one the daemon never holds. */
+  /** The tasks the daemon lists: those whose workspace and project still exist, as it deletes a workspace's and a project's
+   * tasks with them. A task the scenario gives a project of another workspace is one the daemon never holds. */
   const listed = (): ScheduledTask[] => {
     const state = store.getState();
-    const present = [...tasks.values()].filter((task) => state.consoles.has(task.console_id) && (task.project_id === null || state.projects.has(task.project_id)));
+    const present = [...tasks.values()].filter((task) => state.workspaces.has(task.workspace_id) && (task.project_id === null || state.projects.has(task.project_id)));
     for (const task of present) {
-      if (task.project_id !== null && state.projects.get(task.project_id)?.console_id !== task.console_id) refuseUnfillable(`scheduled task ${task.id} names project ${task.project_id}, which is not a project of its console`);
+      if (task.project_id !== null && state.projects.get(task.project_id)?.workspace_id !== task.workspace_id) refuseUnfillable(`scheduled task ${task.id} names project ${task.project_id}, which is not a project of its workspace`);
     }
     for (const id of runs.keys()) {
       if (!tasks.has(id)) refuseUnfillable(`scheduled task runs are given for ${id}, which is no task of the scenario`);
@@ -171,11 +171,11 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
   /** Starts the session of `task` as `open_session` opens one and records the run, a refusal or launch failure being a
    * failed run, never an `error`. */
   const run = async (task: ScheduledTask): Promise<void> => {
-    // A console session to report to that cannot take sessions now (archived, gone, still starting, or of another console)
+    // A hub session to report to that cannot take sessions now (archived, gone, still starting, or of another workspace)
     // leaves the session independent.
     const owner = task.launch.bound_to;
     const held = owner === undefined ? undefined : store.getState().sessions.get(owner);
-    const reportsTo = held?.kind === "console" && held.status !== "archived" && held.status !== "starting" && held.console_id === task.console_id ? held.id : undefined;
+    const reportsTo = held?.kind === "hub" && held.status !== "archived" && held.status !== "starting" && held.workspace_id === task.workspace_id ? held.id : undefined;
     const { title, agent, account, model, effort, compatibility } = task.launch;
     // A task with a script executes it first; the session starts only where its condition holds.
     const script = task.script ? simulatedScript(task.script) : undefined;
@@ -187,7 +187,7 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     try {
       const { session } = await openSession({
         type: "open_session",
-        console_id: task.console_id,
+        workspace_id: task.workspace_id,
         ...(task.project_id !== null && { project_id: task.project_id }),
         ...(agent !== undefined && { agent }),
         ...(account !== undefined && { account }),
@@ -229,7 +229,7 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     },
     create_scheduled_task: (body) => {
       const now = Date.now();
-      const definition = checked({ console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, script: body.script ?? null }, true, body.catch_up_hours);
+      const definition = checked({ workspace_id: body.workspace_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, script: body.script ?? null }, true, body.catch_up_hours);
       // A task created off has no next run until it is turned on.
       const enabled = body.enabled ?? true;
       return saved({
@@ -249,11 +249,11 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     update_scheduled_task: (body) => {
       const task = require(body.task);
       const now = Date.now();
-      // The project is its own choice, whatever the console: absent keeps it, `null` makes a console task, a value must be
-      // a project of the console the task ends up in (which `checked` holds it to).
+      // The project is its own choice, whatever the workspace: absent keeps it, `null` makes a workspace task, a value must be
+      // a project of the workspace the task ends up in (which `checked` holds it to).
       const definition = checked(
         {
-          console_id: body.console_id ?? task.console_id,
+          workspace_id: body.workspace_id ?? task.workspace_id,
           project_id: body.project_id === undefined ? task.project_id : body.project_id,
           launch: body.launch ?? task.launch,
           prompt: body.prompt ?? task.prompt,

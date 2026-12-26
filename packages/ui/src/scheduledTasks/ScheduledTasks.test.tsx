@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { detailsButton, openDetails } from "../components/alerts/detailsTestSupport";
 import { TICK_MS } from "../format/useNow";
 import { useScheduledTasksPage } from "../app/useScheduledTasksPage";
-import { accountOf, consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { closeOpenTooltip, CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../components/hint/tooltipTestSupport";
 import { translatorFor } from "../i18n/catalog";
 import { setLanguage, t } from "../i18n/language";
@@ -33,15 +33,15 @@ import { ScheduledTasksSidebar } from "./ScheduledTasksSidebar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-main", "Main");
+const main = workspaceOf("c-main", "Main");
 const site = projectOf("p-site", main.id, "Website");
-const spare = consoleOf("c-spare", "Spare");
+const spare = workspaceOf("c-spare", "Spare");
 const garage = projectOf("p-garage", spare.id, "Garage");
 
 function taskOf(id: string, extra: Partial<ScheduledTask> = {}): ScheduledTask {
   return {
     id,
-    console_id: main.id,
+    workspace_id: main.id,
     project_id: null,
     launch: { compatibility: {} },
     prompt: "Summarise yesterday's commits",
@@ -77,8 +77,8 @@ let heldAccounts: Account[] = [];
 /** The settings the daemon does not send, as one of the same generation released before them leaves them out. */
 let unsentSettings: (keyof Settings)[] = [];
 let heldQuotas: AccountQuota[] = [];
-/** Whether the daemon holds no console, so that a task has nothing to start a session in. */
-let noConsoles = false;
+/** Whether the daemon holds no workspace, so that a task has nothing to start a session in. */
+let noWorkspaces = false;
 /** Fails the listing of the tasks, or of the runs, while set. */
 let listFailing = false;
 let runsFailing = false;
@@ -95,7 +95,7 @@ let lateBroadcasts: Event[] = [];
 let updateAnswer: () => Promise<void> = async () => {};
 const sent = vi.fn<(body: ClientRequestBody) => void>();
 const opened = vi.fn<(session: Session) => void>();
-const newConsole = vi.fn<() => void>();
+const newWorkspace = vi.fn<() => void>();
 beforeEach(() => {
   setLanguage("en");
   acknowledgeAllAlerts();
@@ -107,7 +107,7 @@ beforeEach(() => {
   heldAccounts = [];
   heldQuotas = [];
   unsentSettings = [];
-  noConsoles = false;
+  noWorkspaces = false;
   listFailing = false;
   runsFailing = false;
   saveRefused = false;
@@ -118,13 +118,13 @@ beforeEach(() => {
   updateAnswer = async () => {};
   sent.mockClear();
   opened.mockClear();
-  newConsole.mockClear();
+  newWorkspace.mockClear();
 });
 // What a test remembers as the task last chosen is held in module memory, which nothing else resets.
 afterEach(() => scheduledTaskPreference.set(undefined));
 
 const fixSession = sessionOf("s-fix", main.id, site.id, "Fix header", "idle");
-/** The console sessions a project task can report to: one running, one archived. */
+/** The hub sessions a project task can report to: one running, one archived. */
 const hub = sessionOf("s-hub", main.id, undefined, "Hub", "idle");
 const oldHub = sessionOf("s-old", main.id, undefined, "Old hub", "archived");
 /** One that has only just been asked for, which a task can report to all the same. */
@@ -137,7 +137,7 @@ function runOf(id: string, outcome: ScheduledTaskRun["outcome"], extra: Partial<
 /** A daemon whose replies change what it holds and land in the store, as the real one's do. */
 function daemonOver(): Daemon {
   const daemon: Daemon = testDaemon({
-    state: { hosts: new Map(), connectionState: "open", snapshotEpoch: 1, consoles: new Map((noConsoles ? [] : [main, spare]).map((one) => [one.id, one])), projects: new Map((noConsoles ? [] : [site, garage]).map((one) => [one.id, one])), sessions: new Map([fixSession, hub, oldHub, newHub].map((one) => [one.id, one])) },
+    state: { hosts: new Map(), connectionState: "open", snapshotEpoch: 1, workspaces: new Map((noWorkspaces ? [] : [main, spare]).map((one) => [one.id, one])), projects: new Map((noWorkspaces ? [] : [site, garage]).map((one) => [one.id, one])), sessions: new Map([fixSession, hub, oldHub, newHub].map((one) => [one.id, one])) },
     request: async (body) => {
       sent(body);
       let reply: Event;
@@ -149,7 +149,7 @@ function daemonOver(): Daemon {
         case "create_scheduled_task": {
           await createAnswer();
           if (saveRefused) throw daemonError("internal_error", { detail: "database is locked" });
-          const task = taskOf(`t-${held.length + 1}`, { console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, enabled: body.enabled ?? true, auto_archive: body.auto_archive ?? false, catch_up_hours: body.catch_up_hours ?? 0, script: body.script ?? null });
+          const task = taskOf(`t-${held.length + 1}`, { workspace_id: body.workspace_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, enabled: body.enabled ?? true, auto_archive: body.auto_archive ?? false, catch_up_hours: body.catch_up_hours ?? 0, script: body.script ?? null });
           held = [...held, task];
           reply = { type: "scheduled_task_saved", id: null, task };
           break;
@@ -204,13 +204,13 @@ function daemonOver(): Daemon {
 /** The window's part of the page: the hook that says what it shows, opened once. */
 function Harness() {
   const unsaved = useUnsavedChangesGuard();
-  const page = useScheduledTasksPage({ available: true, consoleId: main.id, sessionId: undefined, held: unsaved.dirty });
+  const page = useScheduledTasksPage({ available: true, workspaceId: main.id, sessionId: undefined, held: unsaved.dirty });
   useEffect(() => page.show(), []);
   return (
     <UnsavedChangesProvider guard={unsaved.guard}>
       <ScheduledTasksProvider tasks={page.tasks} listing={page.listing} selectedId={page.task} adding={page.adding} onSelect={page.select} onAdd={page.startAdd} onCancelAdd={page.cancelAdd} onOpenSession={opened}>
         <nav><ScheduledTasksSidebar /></nav>
-        {page.shown && <ScheduledTaskPage consoleId={main.id} onNewConsole={newConsole} />}
+        {page.shown && <ScheduledTaskPage workspaceId={main.id} onNewWorkspace={newWorkspace} />}
       </ScheduledTasksProvider>
       {unsaved.confirmation}
     </UnsavedChangesProvider>
@@ -287,7 +287,7 @@ it("lists each task with what it starts, its schedule and when it next runs, and
   // row's description.
   expect(meta(report)).toBe("Daily 9:00 AM · Main");
   expect(when(report)).toBe("in 10 hr");
-  expect(withoutIsolates(report.textContent)).toContain("Console session in Main · Every day at 9:00 AM · Next run Fri, Nov 20, 2026, 9:00 AM");
+  expect(withoutIsolates(report.textContent)).toContain("Hub session in Main · Every day at 9:00 AM · Next run Fri, Nov 20, 2026, 9:00 AM");
   expect(report.getAttribute("aria-describedby")).toBe(report.querySelector(".sr-only")!.id);
   // Unnamed, a task goes by its prompt's first line; one that is off says so instead of a next run.
   expect(withoutIsolates(deploy.querySelector(".sr-only")!.textContent)).toBe("Project session in Website · Mon and Fri at 5:30 PM");
@@ -341,7 +341,7 @@ it("creates a task from the form and then shows it", async () => {
   await choose("Runs", "Every hour");
   await press(buttonNamed(page(container)!, "Save"));
   const created = lastSent("create_scheduled_task") as Extract<ClientRequestBody, { type: "create_scheduled_task" }>;
-  expect(created).toMatchObject({ console_id: main.id, project_id: site.id, prompt: "Tidy the backlog", schedule: { kind: "hourly", minute: 0 } });
+  expect(created).toMatchObject({ workspace_id: main.id, project_id: site.id, prompt: "Tidy the backlog", schedule: { kind: "hourly", minute: 0 } });
   // Left on Automatic, it leaves the agent to each run.
   expect(created.launch).toEqual({ compatibility: {} });
   expect(created.launch?.bound_to).toBeUndefined();
@@ -465,7 +465,7 @@ it("shows the task's schedule, next run with a countdown and last run in its hea
   const { container } = await mount();
   const figures = (root: HTMLElement) => [...page(root)!.querySelectorAll("header dl > div")].map((one) => [...one.querySelectorAll("dt, dd > *")].map((part) => withoutIsolates(part.textContent)));
   // What it starts and its schedule in words, then the two figures: the countdown and the time ago over their times.
-  expect(withoutIsolates(page(container)!.querySelector("header p")!.textContent)).toBe("MainConsole session in Main·Every day at 9:00 AM");
+  expect(withoutIsolates(page(container)!.querySelector("header p")!.textContent)).toBe("MainHub session in Main·Every day at 9:00 AM");
   expect(figures(container)).toEqual([
     ["Next run", "in 10 hr", "Fri, Nov 20, 2026, 9:00 AM"],
     ["Last run", "14 hours ago", "Thu, Nov 19, 2026, 9:00 AM"],
@@ -537,7 +537,7 @@ it("lists the runs most recent first: when, the trigger and the session started,
   const [latest, earlier] = runEntries(container);
   expect(withoutIsolates(latest.textContent)).toBe("Thu, Nov 19, 2026, 9:00 AMScheduledStarted Fix header");
   // A session no longer held says so, without a link; one started independent says why.
-  expect(withoutIsolates(earlier.textContent)).toBe("Wed, Nov 18, 2026, 9:00 AMCatch-upStarted a session that no longer existsThe session started without reporting to a console session, because the one it was to report to could not take it.");
+  expect(withoutIsolates(earlier.textContent)).toBe("Wed, Nov 18, 2026, 9:00 AMCatch-upStarted a session that no longer existsThe session started without reporting to a hub session, because the one it was to report to could not take it.");
   expect(earlier.querySelector("button")).toBeNull();
   await press(latest.querySelector("button")!);
   expect(opened).toHaveBeenCalledWith(fixSession);
@@ -580,7 +580,7 @@ it("shows and enters times in the daemon's zone, naming it where the window's ow
   expect(lastSent("update_scheduled_task")).toMatchObject({ schedule: { kind: "once", run_at: Date.UTC(2027, 10, 20, 18, 15) } });
 });
 
-it("defaults a project task to reporting directly to the user and saves the console session chosen", async () => {
+it("defaults a project task to reporting directly to the user and saves the hub session chosen", async () => {
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));
   expect(pickerNamed("Report to")).toBeUndefined();
@@ -597,12 +597,12 @@ it("defaults a project task to reporting directly to the user and saves the cons
   await press(buttonNamed(page(container)!, "Save"));
   expect(lastSent("create_scheduled_task")).toMatchObject({ project_id: site.id, launch: { bound_to: hub.id } });
 
-  // Back at a console target, there is nothing to report to, so nothing is saved of it.
+  // Back at a workspace target, there is nothing to report to, so nothing is saved of it.
   await press(named(sidebar(container), "New scheduled task"));
   await choose("Project", "Website");
   await press(pickerNamed("Report to"));
   await press(optionElements()[1]);
-  await choose("Project", "None (console session)");
+  await choose("Project", "None (hub session)");
   expect(pickerNamed("Report to")).toBeUndefined();
   type(prompt(container), "Check the logs");
   await press(buttonNamed(page(container)!, "Save"));
@@ -686,13 +686,13 @@ it("counts a time of day with a segment cleared as empty, says so once the field
   expect(document.activeElement).toBe(segmentOf(page(container)!, "hour"));
 });
 
-it("puts Name before Console and Project when editing and creating a task", async () => {
+it("puts Name before Workspace and Project when editing and creating a task", async () => {
   fakeTimers({ now: EVENING });
   const { container } = await mount();
   const checkOrder = () => {
-    const consolePicker = pickerNamed("Console");
-    expect(nameField(container).compareDocumentPosition(consolePicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(consolePicker.compareDocumentPosition(pickerNamed("Project")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const workspacePicker = pickerNamed("Workspace");
+    expect(nameField(container).compareDocumentPosition(workspacePicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(workspacePicker.compareDocumentPosition(pickerNamed("Project")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   };
   checkOrder();
   await press(named(sidebar(container), "New scheduled task"));
@@ -703,38 +703,38 @@ it("puts Name before Console and Project when editing and creating a task", asyn
   await choose("Project", "Website");
   expect(withoutIsolates(nameField(container).placeholder)).toBe("Website session");
   type(nameField(container), "Daily report");
-  await choose("Console", "Spare");
+  await choose("Workspace", "Spare");
   expect(nameField(container).value).toBe("Daily report");
   expect(withoutIsolates(nameField(container).placeholder)).toBe("Spare session");
 });
 
-it("lists the selected console's projects after None, and puts Project back to none as the console changes", async () => {
+it("lists the selected workspace's projects after None, and puts Project back to none as the workspace changes", async () => {
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));
-  expect(withoutIsolates(pickerNamed("Console").textContent)).toContain("Main");
-  expect(withoutIsolates(pickerNamed("Project").textContent)).toContain("None (console session)");
+  expect(withoutIsolates(pickerNamed("Workspace").textContent)).toContain("Main");
+  expect(withoutIsolates(pickerNamed("Project").textContent)).toContain("None (hub session)");
   await press(pickerNamed("Project"));
-  expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual(["None (console session)", "Website"]);
+  expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual(["None (hub session)", "Website"]);
   await press(optionElements()[1]);
   expect(pickerNamed("Report to")).toBeDefined();
-  await choose("Console", "Spare");
-  expect(withoutIsolates(pickerNamed("Project").textContent)).toContain("None (console session)");
+  await choose("Workspace", "Spare");
+  expect(withoutIsolates(pickerNamed("Project").textContent)).toContain("None (hub session)");
   expect(pickerNamed("Report to")).toBeUndefined();
   await press(pickerNamed("Project"));
-  expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual(["None (console session)", "Garage"]);
+  expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual(["None (hub session)", "Garage"]);
   await press(optionElements()[1]);
   type(prompt(container), "Tidy the garage");
   await press(buttonNamed(page(container)!, "Save"));
-  expect(lastSent("create_scheduled_task")).toMatchObject({ console_id: spare.id, project_id: garage.id });
+  expect(lastSent("create_scheduled_task")).toMatchObject({ workspace_id: spare.id, project_id: garage.id });
 });
 
-it("moves a saved task to a project, naming the console and the project", async () => {
+it("moves a saved task to a project, naming the workspace and the project", async () => {
   const { container } = await mount();
   await choose("Project", "Website");
   await press(buttonNamed(page(container)!, "Save"));
-  // The console did not change, so only the project is sent.
+  // The workspace did not change, so only the project is sent.
   expect(lastSent("update_scheduled_task")).toMatchObject({ task: REPORT.id, project_id: site.id });
-  expect(lastSent("update_scheduled_task")).not.toHaveProperty("console_id");
+  expect(lastSent("update_scheduled_task")).not.toHaveProperty("workspace_id");
 });
 
 const asking = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]');
@@ -1006,7 +1006,7 @@ it("leaves the end of an enabled task's line empty with no next run, marks an Of
 });
 
 it.each([
-  ["a console task", undefined, "Main", "Console session in Main"],
+  ["a workspace task", undefined, "Main", "Hub session in Main"],
   ["a project task", site.id, "Website", "Project session in Website"],
 ])("names %s's target in the header by %s to the eye and by the full sentence to assistive technology", async (_, project, shortName, sentence) => {
   held = [{ ...REPORT, project_id: project ?? null }];
@@ -1166,15 +1166,15 @@ it("keeps the agent the user picked and the fields they edited when the task cha
   expect(isDisabled(saveButton(container))).toBe(false);
 });
 
-it("sends project_id null for None (console session) and the console only when it changed", async () => {
+it("sends project_id null for None (hub session) and the workspace only when it changed", async () => {
   held = [{ ...REPORT, project_id: site.id }];
   const { container } = await mount();
-  await choose("Project", "None (console session)");
+  await choose("Project", "None (hub session)");
   await press(saveButton(container));
   expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, project_id: null });
-  await choose("Console", "Spare");
+  await choose("Workspace", "Spare");
   await press(saveButton(container));
-  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, console_id: spare.id, project_id: null });
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, workspace_id: spare.id, project_id: null });
 });
 
 const WORK = accountOf("work", "codex", "Work", "/tmp/codex-work");
@@ -1232,7 +1232,7 @@ it("never blocks a task that leaves the account to its target, whatever accounts
   expect(update.launch).not.toHaveProperty("account");
 });
 
-it("shows a console session to report to that no longer exists as none, leaves the form clean, and does not send it with a change of the name", async () => {
+it("shows a hub session to report to that no longer exists as none, leaves the form clean, and does not send it with a change of the name", async () => {
   held = [{ ...REPORT, project_id: site.id, launch: { title: "Morning report", bound_to: "s-gone", compatibility: {} } }];
   const { container } = await mount();
   expect(withoutIsolates(pickerNamed("Report to").textContent)).toBe("Me");
@@ -1252,8 +1252,8 @@ it("shows a task of a schedule kind this client does not know by its target alon
   const { container } = await mount();
   const [row] = rows(container);
   expect(meta(row)).toBe("Main");
-  expect(withoutIsolates(row.querySelector(".sr-only")!.textContent)).toBe("Console session in Main");
-  expect(withoutIsolates(page(container)!.querySelector("header p")!.textContent)).toBe("MainConsole session in Main");
+  expect(withoutIsolates(row.querySelector(".sr-only")!.textContent)).toBe("Hub session in Main");
+  expect(withoutIsolates(page(container)!.querySelector("header p")!.textContent)).toBe("MainHub session in Main");
   expect(row.textContent).not.toContain("{");
   expect(page(container)!.textContent).not.toContain("{");
   const picker = withoutIsolates(pickerNamed("Runs").textContent)!;
@@ -1331,16 +1331,16 @@ it.each([
   expect(withoutIsolates(popover.textContent)).toContain(reason);
 });
 
-it("offers New console where there is no console, and makes the sidebar's New scheduled task unavailable with its reason", async () => {
-  noConsoles = true;
+it("offers New workspace where there is no workspace, and makes the sidebar's New scheduled task unavailable with its reason", async () => {
+  noWorkspaces = true;
   held = [];
   const { container } = await mount();
-  expect(page(container)!.textContent).toContain(t("scheduledTasks.noConsoles.description"));
-  await press(buttonNamed(page(container)!, "New console"));
-  expect(newConsole).toHaveBeenCalledTimes(1);
+  expect(page(container)!.textContent).toContain(t("scheduledTasks.noWorkspaces.description"));
+  await press(buttonNamed(page(container)!, "New workspace"));
+  expect(newWorkspace).toHaveBeenCalledTimes(1);
   const add = named(sidebar(container), "New scheduled task")!;
   expect(add.getAttribute("aria-disabled")).toBe("true");
-  expect(document.getElementById(add.getAttribute("aria-describedby")!)?.textContent).toBe(t("scheduledTasks.noConsoles"));
+  expect(document.getElementById(add.getAttribute("aria-describedby")!)?.textContent).toBe(t("scheduledTasks.noWorkspaces"));
   await press(add);
   expect(page(container)!.querySelector("form")).toBeNull();
 });
@@ -1439,11 +1439,11 @@ it("follows the launch another client changes when the user built it back to wha
   expect(isDisabled(saveButton(container))).toBe(true);
 });
 
-it("opens clean a one-off whose time is not on a whole minute, and one whose console or project the window does not hold yet", async () => {
+it("opens clean a one-off whose time is not on a whole minute, and one whose workspace or project the window does not hold yet", async () => {
   fakeTimers({ now: EVENING });
   held = [
     taskOf("t-once", { launch: { title: "Seconds", compatibility: {} }, schedule: { kind: "once", run_at: new Date(2026, 10, 25, 9, 0, 30).getTime() } }),
-    taskOf("t-new", { console_id: "c-new", project_id: "p-new", launch: { title: "Elsewhere", compatibility: {} } }),
+    taskOf("t-new", { workspace_id: "c-new", project_id: "p-new", launch: { title: "Elsewhere", compatibility: {} } }),
   ];
   const { container } = await mount();
   expect(isDisabled(saveButton(container))).toBe(true);
@@ -1454,7 +1454,7 @@ it("opens clean a one-off whose time is not on a whole minute, and one whose con
   await press(saveButton(container));
   // Only what was changed is sent: the target the window cannot show is not moved.
   const update = lastSent("update_scheduled_task") as Extract<ClientRequestBody, { type: "update_scheduled_task" }>;
-  expect(update.console_id).toBeUndefined();
+  expect(update.workspace_id).toBeUndefined();
   expect(update.project_id).toBeUndefined();
 });
 
@@ -1555,7 +1555,7 @@ it("keeps a task that leaves its account to its target leaving it when another l
 it.each([
   ["archived", oldHub],
   ["still starting", newHub],
-])("shows a saved console session to report to that is %s as that session, clean, and saves it with the launch", async (_, owner) => {
+])("shows a saved hub session to report to that is %s as that session, clean, and saves it with the launch", async (_, owner) => {
   held = [taskOf("t-owner", { project_id: site.id, launch: { title: "Owner", bound_to: owner.id, compatibility: {} } })];
   const { container } = await mount();
   expect(withoutIsolates(pickerNamed("Report to").textContent)).toContain(owner.title);
@@ -1567,7 +1567,7 @@ it.each([
   expect(lastSent("update_scheduled_task")).toMatchObject({ launch: { title: "Renamed", bound_to: owner.id } });
 });
 
-it("shows a session to report to that is not a console session of the task's console as none, and does not save it", async () => {
+it("shows a session to report to that is not a hub session of the task's workspace as none, and does not save it", async () => {
   held = [taskOf("t-other-owner", { project_id: site.id, launch: { title: "Owner", bound_to: fixSession.id, compatibility: {} } })];
   const { container } = await mount();
   expect(withoutIsolates(pickerNamed("Report to").textContent)).toBe("Me");
@@ -1614,8 +1614,8 @@ it("words a task of a schedule kind it does not know in the row's description, w
   held = [{ ...FUTURE, next_run_at: at }, { ...FUTURE, id: "t-off", enabled: false }];
   const { container } = await mount();
   const [on, off] = rows(container);
-  expect(withoutIsolates(on.querySelector(".sr-only")!.textContent)).toBe("Console session in Main · Next run Fri, Nov 20, 2026, 9:00 AM");
-  expect(withoutIsolates(off.querySelector(".sr-only")!.textContent)).toBe("Console session in Main");
+  expect(withoutIsolates(on.querySelector(".sr-only")!.textContent)).toBe("Hub session in Main · Next run Fri, Nov 20, 2026, 9:00 AM");
+  expect(withoutIsolates(off.querySelector(".sr-only")!.textContent)).toBe("Hub session in Main");
 });
 
 it("keeps the error mark of a field edited and left while a save is in flight once the save is done", async () => {
@@ -1658,8 +1658,8 @@ it("keeps a launch setting the user changed back to its old value while this for
   expect(isDisabled(saveButton(container))).toBe(false);
 });
 
-it("keeps focus in the sidebar, on the header's unavailable New scheduled task, when the Try again of its failed listing succeeds with no task and no console", async () => {
-  noConsoles = true;
+it("keeps focus in the sidebar, on the header's unavailable New scheduled task, when the Try again of its failed listing succeeds with no task and no workspace", async () => {
+  noWorkspaces = true;
   held = [];
   listFailing = true;
   const { container } = await mount();

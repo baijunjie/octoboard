@@ -8,7 +8,7 @@ import { REMOTE_WINDOW } from "./remoteWindow";
 
 const GROUP = "Settings";
 
-const { console: console_, web, api, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
 
 /** The connection details of the Mac as `octoboardd connection` prints them, with the QR code of the text, which the
  * section offers to copy and draws. The host is the first of the Mac's addresses, which the section's host token begins
@@ -24,7 +24,7 @@ const WINDOWS_CONNECTION = {
   qr: QR_ROWS_B,
 };
 
-const baseState = { consoles: [console_], projects: [web, api], sessions };
+const baseState = { workspaces: [workspace_], projects: [web, api], sessions };
 
 const KEY = "Zm9yLXRoZS1nYWxsZXJ5LW9ubHk";
 const MAC_ADDRESSES = ["Devs-MacBook.local", "192.168.1.20", "100.101.102.103", "fd7a:115c:a1e0::1", "2400:4051:8e2:a00:1c3a:5f2b:9d4e:7a10"];

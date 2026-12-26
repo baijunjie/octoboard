@@ -82,7 +82,7 @@ const trayFlyoutModel = scenario?.trayFlyout ? await (await import("./trayFlyout
 
 /** What a file the gallery's open dialog hands back holds unless the scenario gives one: a document
  * of the right format with nothing in it. */
-const EMPTY_DOCUMENT = JSON.stringify({ format: "octoboard-configuration", version: 1, consoles: [] });
+const EMPTY_DOCUMENT = JSON.stringify({ format: "octoboard-configuration", version: 6, workspaces: [] });
 
 /** The window's quit handler once the app has registered it, for a scenario that asks to quit. */
 let requestQuit: (() => void) | undefined;
@@ -98,7 +98,7 @@ const localDesktopWindow = !!scenario && !scenario.remoteWindow && (!!scenario.d
 /** The browser platform, with what the desktop app alone offers added so it can be driven in the gallery:
  * `windowChrome` while the URL says `chrome=1` (the top bar's drag region, and on a macOS host the window's own Back
  * and Forward keys) and, with the scenario's `desktopApp` (and, for the platform kind alone, its `hostActions`), the desktop platform kind (which the app's shortcuts follow:
- * the console-session switch's Ctrl+Tab on any system, Back and Forward on macOS) and native menu bar (which no menu is
+ * the hub-session switch's Ctrl+Tab on any system, Back and Forward on macOS) and native menu bar (which no menu is
  * drawn for, and which a scenario's `host` without one, as the Windows app's has none, leaves out), the macOS privacy
  * grants stubbed from the scenario's `macosPermissions` (its System Settings pane refused when it gives a
  * `macosSettingsOpenError`), there being no other way to look at those rows than to really change a system setting, a

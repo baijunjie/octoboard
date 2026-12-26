@@ -127,27 +127,27 @@ final class ProjectRowsUITests: UITestCase {
   }
 
   @MainActor
-  func testEmptyConsoleRowCreatesInTheShownConsole() {
+  func testEmptyWorkspaceRowCreatesInTheShownWorkspace() {
     launch(["-demoDevice", "0"])
     expectSessionList()
-    tap("Switch console")
-    selectConsoleMenuOption("Personal")
-    eventually("The Personal console was not selected") { self.shownConsole() == "Personal" }
-    let empty = button("No console sessions yet")
+    tap("Switch workspace")
+    selectWorkspaceMenuOption("Personal")
+    eventually("The Personal workspace was not selected") { self.shownWorkspace() == "Personal" }
+    let empty = button("No hub sessions yet")
     let emptyCell = cell(containing: empty)
     let emptyHeight = emptyCell.frame.height
     XCTAssertGreaterThanOrEqual(emptyHeight, 44)
     emptyCell.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.75)).tap()
-    openSession(titled: "Plan the reading list", dialog: "Open console session")
+    openSession(titled: "Plan the reading list", dialog: "Open hub session")
     backToSessions()
 
-    XCTAssertEqual(shownConsole(), "Personal")
+    XCTAssertEqual(shownWorkspace(), "Personal")
     let created = button(startingWith: "Plan the reading list,")
     XCTAssertEqual(emptyHeight, cell(containing: created).frame.height, accuracy: 0.5)
     XCTAssertFalse(empty.exists)
-    tap("Switch console")
-    selectConsoleMenuOption("Octoboard")
-    eventually("The Octoboard console was not selected") { self.shownConsole() == "Octoboard" }
+    tap("Switch workspace")
+    selectWorkspaceMenuOption("Octoboard")
+    eventually("The Octoboard workspace was not selected") { self.shownWorkspace() == "Octoboard" }
     created.waitGone()
   }
 

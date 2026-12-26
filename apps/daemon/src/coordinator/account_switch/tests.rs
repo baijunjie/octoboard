@@ -12,8 +12,8 @@ use crate::protocol::{
 use crate::session::term;
 use crate::test_support::code_of;
 use crate::test_support::{
-    bare_session, console_session, console_with_project_and_accounts, fake_live_session,
-    idle_stand_in, project_session,
+    bare_session, fake_live_session, hub_session, idle_stand_in, project_session,
+    workspace_with_project_and_accounts,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 /// A switch onto a disabled account is refused before anything is recorded or stopped.
 #[tokio::test]
 async fn a_switch_onto_a_disabled_account_is_refused() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-disabled");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-disabled");
     state
         .store
         .insert_session(&project_session(
@@ -52,7 +52,7 @@ async fn a_switch_onto_a_disabled_account_is_refused() {
 /// An explicit switch relaunches the session on the chosen account even at its usage limit.
 #[tokio::test]
 async fn an_explicit_switch_can_use_an_account_whose_quota_is_used_up() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-used-up");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-used-up");
     let mut project = state.store.require_project("project-1").unwrap();
     project.path = dir.to_string_lossy().into_owned();
     state.store.update_project(&project).unwrap();
@@ -118,7 +118,7 @@ async fn an_explicit_switch_can_use_an_account_whose_quota_is_used_up() {
 /// was never initialized is not given a `sessions/` directory by the refused attempt.
 #[tokio::test]
 async fn a_refused_switch_records_nothing() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-refused");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-refused");
     std::fs::create_dir_all(dir.join("grok-a")).unwrap();
 
     // (what is refused, the session, the request's account, the code it is refused with)
@@ -215,7 +215,7 @@ async fn a_refused_switch_records_nothing() {
 /// under the claim: a session handed to another owner meanwhile is refused and left alone.
 #[tokio::test]
 async fn a_session_handed_to_another_owner_meanwhile_is_not_switched() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-handed-over");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-handed-over");
     let mut worker = bound_session("worker", SessionStatus::Idle, "hub");
     worker.has_conversation = true;
     state.store.insert_session(&worker).unwrap();
@@ -247,7 +247,7 @@ async fn a_session_handed_to_another_owner_meanwhile_is_not_switched() {
 /// shown as switching, nothing is published, and its process runs on.
 #[tokio::test]
 async fn a_clean_up_run_refuses_a_switch_before_the_session_is_shown_as_switching() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-clean-up-run");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-clean-up-run");
     let mut worker = bound_session("worker", SessionStatus::Idle, "hub");
     worker.has_conversation = true;
     state.store.insert_session(&worker).unwrap();
@@ -415,7 +415,7 @@ async fn a_codex_switch_keeps_mcp_tokens_in_a_non_default_accounts_home_only() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     for (case, account) in [("account", Some("codex-a")), ("default", None)] {
         let (state, dir) =
-            console_with_project_and_accounts(&format!("coordinator-switch-codex-store-{case}"));
+            workspace_with_project_and_accounts(&format!("coordinator-switch-codex-store-{case}"));
         std::fs::create_dir_all(dir.join("no-such-project")).unwrap();
         let home = dir.join("default-codex");
         // The session comes from the other side of the switch: the default account's home for a
@@ -486,18 +486,18 @@ async fn a_codex_switch_keeps_mcp_tokens_in_a_non_default_accounts_home_only() {
 /// A relaunch that is refused after the conversation was copied and the account recorded puts
 /// the account back, leaves the session interrupted rather than archived, and leaves the
 /// conversation in the account it came from as well as the one it was copied to. The
-/// switched session here is a live console session, whose process is ended on the way: the
+/// switched session here is a live hub session, whose process is ended on the way: the
 /// session bound to it is not touched, which is what keeps a switch from ever being an
 /// archive.
 #[tokio::test]
 async fn a_switch_whose_relaunch_fails_is_back_on_its_account_and_archives_nothing() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-relaunch-refused");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-relaunch-refused");
     let source = dir.join("default-claude");
     let record = "projects/slug/a0000000-0000-4000-8000-000000000001.jsonl";
     std::fs::create_dir_all(source.join(record).parent().unwrap()).unwrap();
     std::fs::write(source.join(record), "conversation").unwrap();
 
-    let mut hub = bare_session("hub", SessionKind::Console);
+    let mut hub = bare_session("hub", SessionKind::Hub);
     hub.has_conversation = true;
     hub.agent_session_id = Some("a0000000-0000-4000-8000-000000000001".to_string());
     hub.status = SessionStatus::Working;
@@ -518,7 +518,7 @@ async fn a_switch_whose_relaunch_fails_is_back_on_its_account_and_archives_nothi
         shell_env(&dir),
     )
     .await
-    .expect_err("the console's working directory does not exist");
+    .expect_err("the workspace's working directory does not exist");
     assert_eq!(code_of(&err), error_code::DIRECTORY_UNREACHABLE);
 
     assert!(live.poll_exit(), "its process was ended");
@@ -543,7 +543,7 @@ async fn a_switch_whose_relaunch_fails_is_back_on_its_account_and_archives_nothi
 #[tokio::test]
 async fn a_codex_switch_carries_the_chain_and_repoints_the_targets_stale_row() {
     use rusqlite::Connection;
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-codex-chain");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-codex-chain");
     let (source, target) = (dir.join("codex-old"), dir.join("codex-a"));
     let broken = dir.join("codex-b");
     state
@@ -630,16 +630,16 @@ async fn a_codex_switch_carries_the_chain_and_repoints_the_targets_stale_row() {
     }
 }
 
-/// The other half of the seam: ending a console session's process for a switch is not refused
+/// The other half of the seam: ending a hub session's process for a switch is not refused
 /// because sessions bound to it are running. That refusal belongs to archiving alone, so a
-/// switch of a console session with a working bound session goes on to the relaunch, which
+/// switch of a hub session with a working bound session goes on to the relaunch, which
 /// fails here only on the missing working directory, and leaves the bound session running.
 #[tokio::test]
 async fn a_switch_is_not_refused_for_a_running_bound_session() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-running-bound");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-running-bound");
     state
         .store
-        .insert_session(&console_session("hub", SessionStatus::Working))
+        .insert_session(&hub_session("hub", SessionStatus::Working))
         .unwrap();
     state
         .store
@@ -659,7 +659,7 @@ async fn a_switch_is_not_refused_for_a_running_bound_session() {
         shell_env(&dir),
     )
     .await
-    .expect_err("the console's working directory does not exist");
+    .expect_err("the workspace's working directory does not exist");
 
     assert_eq!(code_of(&err), error_code::DIRECTORY_UNREACHABLE);
     assert!(hub.poll_exit(), "its process was ended");
@@ -672,7 +672,7 @@ async fn a_switch_is_not_refused_for_a_running_bound_session() {
 /// afterwards puts the new account back in a client's copy.
 #[tokio::test]
 async fn a_switch_that_did_not_come_up_is_restored_before_it_returns() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-switch-restored-first");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-switch-restored-first");
     let before = project_session("s", AgentId::CLAUDE, SessionStatus::Interrupted);
     state.store.insert_session(&before).unwrap();
     state
@@ -732,7 +732,7 @@ async fn a_switch_claim_is_held_after_the_relaunched_process_is_live_and_after_i
 /// lasts, and the other claims on a session do not show as one.
 #[tokio::test]
 async fn a_session_shows_as_switching_its_account_while_the_switch_holds_it() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-switch-shown");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-switch-shown");
     state
         .store
         .insert_session(&project_session("s", AgentId::CLAUDE, SessionStatus::Idle))
@@ -781,7 +781,7 @@ async fn an_archive_during_account_switch_ends_a_late_process_and_survives_a_lat
 #[tokio::test(flavor = "multi_thread")]
 async fn a_switch_carries_what_the_process_started_over_to_the_relaunch() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-carry-over");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-carry-over");
     std::fs::create_dir_all(dir.join("claude-a")).unwrap();
     state
         .store
@@ -830,7 +830,7 @@ async fn a_switch_carries_what_the_process_started_over_to_the_relaunch() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_switch_writes_what_a_usage_limit_held_into_the_relaunched_process() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-usage-limit-queue");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-usage-limit-queue");
     std::fs::create_dir_all(dir.join("claude-a")).unwrap();
     state
         .store
@@ -876,7 +876,7 @@ async fn a_switch_tells_the_session_which_trees_it_ended() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     for (case, some_end) in [("ended", true), ("kept", false)] {
         let (state, dir) =
-            console_with_project_and_accounts(&format!("coordinator-switch-told-{case}"));
+            workspace_with_project_and_accounts(&format!("coordinator-switch-told-{case}"));
         std::fs::create_dir_all(dir.join("claude-a")).unwrap();
         state
             .store
@@ -934,7 +934,7 @@ async fn a_continuing_switch_lists_what_it_ended_in_the_prompt_and_a_failing_one
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     for fails in [false, true] {
         let (state, dir) =
-            console_with_project_and_accounts(&format!("coordinator-switch-prompt-{fails}"));
+            workspace_with_project_and_accounts(&format!("coordinator-switch-prompt-{fails}"));
         std::fs::create_dir_all(dir.join("claude-a")).unwrap();
         let record = dir
             .join("default-claude")
@@ -1019,7 +1019,7 @@ async fn a_continuing_switch_lists_what_it_ended_in_the_prompt_and_a_failing_one
 #[tokio::test(flavor = "multi_thread")]
 async fn a_switch_that_fails_keeps_what_the_process_started_under_its_project() {
     for comes_up_and_dies in [false, true] {
-        let (state, dir) = console_with_project_and_accounts("coordinator-switch-carry-failed");
+        let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-carry-failed");
         std::fs::create_dir_all(dir.join("claude-a")).unwrap();
         state
             .store
@@ -1086,7 +1086,7 @@ async fn a_switch_that_fails_keeps_what_the_process_started_under_its_project() 
 /// not kept under the project.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_switch_that_fails_stops_what_a_process_that_had_exited_by_itself_started() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-exited-failed");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-exited-failed");
     std::fs::create_dir_all(dir.join("claude-a")).unwrap();
     state
         .store
@@ -1174,7 +1174,7 @@ async fn a_switch_that_fails_stops_what_a_process_that_had_exited_by_itself_star
 /// had started is stopped, as an archive stops it.
 #[tokio::test(flavor = "multi_thread")]
 async fn what_a_switch_held_for_a_session_archived_meanwhile_is_stopped() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-archived");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-archived");
     state
         .store
         .insert_session(&project_session(
@@ -1200,15 +1200,15 @@ async fn what_a_switch_held_for_a_session_archived_meanwhile_is_stopped() {
     assert!(ledger.trees_of_project(&[], "project-1", &[]).is_empty());
 }
 
-/// A console session keeps nothing: what its process had started is stopped when its switch
+/// A hub session keeps nothing: what its process had started is stopped when its switch
 /// fails, as an interrupted session's is.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_console_session_whose_switch_fails_stops_what_its_process_started() {
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-console-failed");
+async fn a_hub_session_whose_switch_fails_stops_what_its_process_started() {
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-workspace-failed");
     std::fs::create_dir_all(dir.join("claude-a")).unwrap();
     state
         .store
-        .insert_session(&console_session("hub", SessionStatus::Idle))
+        .insert_session(&hub_session("hub", SessionStatus::Idle))
         .unwrap();
     let (_first, child) = crate::test_support::running_leaving_one(&state, &dir, "hub");
     let _guard = crate::test_support::KillOnDrop(vec![child]);
@@ -1235,7 +1235,7 @@ async fn a_console_session_whose_switch_fails_stops_what_its_process_started() {
 #[tokio::test(start_paused = true)]
 async fn compatibility_account_switch_reads_session_switches_into_its_launch() {
     use std::sync::Mutex;
-    let (state, dir) = console_with_project_and_accounts("compatibility-account-switch");
+    let (state, dir) = workspace_with_project_and_accounts("compatibility-account-switch");
     let mut project = state.store.require_project("project-1").unwrap();
     project.path = dir.to_string_lossy().into_owned();
     project.launch[AgentId::CODEX]

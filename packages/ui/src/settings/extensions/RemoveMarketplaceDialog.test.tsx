@@ -59,7 +59,7 @@ const settle = async () => {
 async function mount(extensions: ExtensionsFixture = {}, answer: (body: ClientRequestBody) => Promise<unknown> | undefined = () => undefined) {
   onClose.mockClear();
   const daemon = createFixtureDaemon({
-    state: snapshotState({ consoles: [SAMPLE.console] }),
+    state: snapshotState({ workspaces: [SAMPLE.workspace] }),
     extensions: { packages: [docs, lint, ...others], marketplaces: [acme, marketplaceOf("mkt-other", "other")], ...extensions },
   });
   const sent: ClientRequestBody[] = [];

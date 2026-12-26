@@ -52,7 +52,7 @@ vi.mock("./ShellTerminalView", () => ({
 }));
 
 const PROJECT: ShellTerminalScope = { kind: "project", project: "p" };
-const CONSOLE: ShellTerminalScope = { kind: "console", console: "c" };
+const WORKSPACE: ShellTerminalScope = { kind: "workspace", workspace: "c" };
 const shell = (id: string, created: number, extra: Partial<ShellTerminal> = {}): ShellTerminal => ({
   id, project_id: "p", worktree: null, cwd: "/p", title: `shell ${id}`, renamed: false, state: "running", busy: false, created_at: created, ...extra,
 });
@@ -77,8 +77,8 @@ afterEach(() => {
 // it arrives after, as `lateEvent` releases it. The broadcast carries a newer title than the reply
 // does, as one that came after a rename would.
 function mount(terminals: ShellTerminal[], { holdCreate, eventFirst = true, frame, scope = PROJECT }: { holdCreate?: Promise<void>; eventFirst?: boolean; frame?: PanelFrame; scope?: ShellTerminalScope } = {}) {
-  // What a terminal started in the scope is: a console's has no project.
-  const owned: Partial<ShellTerminal> = scope.kind === "console" ? { project_id: null, console_id: scope.console } : {};
+  // What a terminal started in the scope is: a workspace's has no project.
+  const owned: Partial<ShellTerminal> = scope.kind === "workspace" ? { project_id: null, workspace_id: scope.workspace } : {};
   const store = createStateStore({ shellTerminals: new Map(terminals.map((terminal) => [terminal.id, terminal])) });
   const broadcast = () => applyDaemonEvent(store, { type: "shell_terminal_upserted", shell_terminal: shell("new", 99, { ...owned, title: "newer" }) });
   const request = vi.fn(async (body: ClientRequestBody): Promise<Event> => {
@@ -133,7 +133,7 @@ it("keeps the New terminal button and its focus when another client adds or remo
 });
 
 it("counts open project tabs including exited shells until each tab is removed, hiding zero", () => {
-  const panel = mount([shell("a", 1, { state: "exited" }), shell("b", 2), shell("other", 3, { project_id: "other" }), shell("home", 4, { project_id: null, console_id: "c" })]);
+  const panel = mount([shell("a", 1, { state: "exited" }), shell("b", 2), shell("other", 3, { project_id: "other" }), shell("home", 4, { project_id: null, workspace_id: "c" })]);
   expect(panel.heading()).toBe("Terminal2");
   remove(panel, "b");
   expect(panel.heading()).toBe("Terminal1");
@@ -157,9 +157,9 @@ it("mounts one view per terminal, so each terminal has one emulator and one conn
   expect([...mountedViews].sort()).toEqual(["a", "b"]);
 });
 
-it("holds a console's terminals alone, started with the console and no place, and says the shell runs in the home folder", async () => {
-  const consoleShell = (id: string, created: number) => shell(id, created, { project_id: null, console_id: "c", cwd: "/home/user" });
-  const panel = mount([consoleShell("c1", 1), shell("p1", 2), shell("other-console", 3, { project_id: null, console_id: "other" })], { scope: CONSOLE });
+it("holds a workspace's terminals alone, started with the workspace and no place, and says the shell runs in the home folder", async () => {
+  const workspaceShell = (id: string, created: number) => shell(id, created, { project_id: null, workspace_id: "c", cwd: "/home/user" });
+  const panel = mount([workspaceShell("c1", 1), shell("p1", 2), shell("other-workspace", 3, { project_id: null, workspace_id: "other" })], { scope: WORKSPACE });
   expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["shell c1"]);
   expect(panel.heading()).toBe("Terminal1");
   expect(panel.shown()).toBe("c1");
@@ -167,16 +167,16 @@ it("holds a console's terminals alone, started with the console and no place, an
   await act(async () => {
     panel.container.querySelector<HTMLButtonElement>('button[aria-label="New terminal"]')!.click();
   });
-  expect(panel.request).toHaveBeenCalledWith({ type: "create_shell_terminal", console: "c" });
+  expect(panel.request).toHaveBeenCalledWith({ type: "create_shell_terminal", workspace: "c" });
   expect(panel.shown()).toBe("new");
   expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["shell c1", "newer"]);
   expect(panel.heading()).toBe("Terminal2");
 });
 
-it("shows a console's empty state with the home folder line, and a project's with its own", () => {
-  const consolePanel = mount([shell("p1", 1)], { scope: CONSOLE });
-  expect(consolePanel.container.textContent).toContain("No terminals");
-  expect(consolePanel.container.textContent).toContain("A terminal runs your own shell for this console, in your home folder.");
+it("shows a workspace's empty state with the home folder line, and a project's with its own", () => {
+  const workspacePanel = mount([shell("p1", 1)], { scope: WORKSPACE });
+  expect(workspacePanel.container.textContent).toContain("No terminals");
+  expect(workspacePanel.container.textContent).toContain("A terminal runs your own shell for this workspace, in your home folder.");
   cleanup?.();
   const projectPanel = mount([]);
   expect(projectPanel.container.textContent).toContain("A terminal runs your own shell for this project.");
@@ -239,24 +239,24 @@ it("shows a start in flight instead of the empty state, which would offer a seco
   expect(panel.shown()).toBe("new");
 });
 
-it("shows a console's start in flight on that console's panel only, not on one for a project's start", async () => {
+it("shows a workspace's start in flight on that workspace's panel only, not on one for a project's start", async () => {
   let release!: () => void;
-  const panel = mount([], { scope: CONSOLE, holdCreate: new Promise<void>((resolve) => (release = resolve)) });
+  const panel = mount([], { scope: WORKSPACE, holdCreate: new Promise<void>((resolve) => (release = resolve)) });
   let projectStart!: Promise<string | undefined>;
   act(() => {
     projectStart = startShellTerminal(panel.daemon, PROJECT);
   });
   expect(panel.container.textContent).toContain("No terminals");
   expect(panel.container.textContent).not.toContain("Starting terminal");
-  let consoleStart!: Promise<string | undefined>;
+  let workspaceStart!: Promise<string | undefined>;
   act(() => {
-    consoleStart = startShellTerminal(panel.daemon, CONSOLE, { ifNone: true });
+    workspaceStart = startShellTerminal(panel.daemon, WORKSPACE, { ifNone: true });
   });
   expect(panel.container.textContent).toContain("Starting terminal");
   expect(panel.container.textContent).not.toContain("No terminals");
   await act(async () => {
     release();
-    await Promise.all([projectStart, consoleStart]);
+    await Promise.all([projectStart, workspaceStart]);
   });
   expect(panel.container.textContent).not.toContain("Starting terminal");
 });

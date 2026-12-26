@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import OctoboardProtocol
 
-/// One console session's report pages and what the user has done to them, kept in `PanelModels` so that reopening
+/// One hub session's report pages and what the user has done to them, kept in `PanelModels` so that reopening
 /// the panel keeps the values typed into a form, a submission under way and the
 /// pages themselves ("Paging through the history" in `docs/product/report-panel.md`). The page list, paging and
 /// form rules are `ReportPages`, `ReportPosition` and `ReportForm`; this wires them to the connection and holds a

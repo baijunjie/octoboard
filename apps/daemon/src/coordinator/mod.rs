@@ -1,11 +1,11 @@
-//! The coordinator role: what each control-socket request does to the stored consoles, projects and
+//! The coordinator role: what each control-socket request does to the stored workspaces, projects and
 //! sessions, and which host-role work it triggers — including the launch flow every way of starting
 //! a session goes through.
 //!
 //! This file dispatches each request; the submodules carry the requests out:
 //!
-//! - [`consoles`], [`projects`]: creating, changing and removing consoles and projects.
-//! - [`console_workdir`]: a console's working directory, with the console session's instruction file
+//! - [`workspaces`], [`projects`]: creating, changing and removing workspaces and projects.
+//! - [`workspace_workdir`]: a workspace's working directory, with the hub session's instruction file
 //!   written into it, and its removal.
 //! - [`open`], [`resume`], [`launch`]: opening a session, resuming one, and starting and stopping
 //!   the agent process of a session, with the checks of its launch settings.
@@ -27,7 +27,7 @@
 //!   deletes and runs now, with each one's next run and runs; the scheduler that runs them when due.
 //! - [`messages`], [`pages`]: the user's own message into a session; the report panel's page list
 //!   and form submission, withdrawing a new worker's pages and the sweep of stray ones at start-up.
-//! - [`memory`]: a console's and a place's memory, its entry rules and the requests on it, which
+//! - [`memory`]: a workspace's and a place's memory, its entry rules and the requests on it, which
 //!   the sessions' memory tools share.
 //! - [`remote_push`]: alerts for phones no client is connected on, which nothing starts yet.
 //! - [`push`]: the requests on push bindings, handed to `remote_push` where it runs.
@@ -42,8 +42,8 @@
 //!   over to its holder, with its screen saved, when the daemon makes a planned stop.
 //!
 //! Writing into a running session is `crate::messaging::delivery`'s, the notices an owner is sent
-//! are `crate::messaging::owner_notices`', and the console session's reports, synthesis and
-//! automatic archiving are `crate::messaging::reporting`'s, because the console session's tools and
+//! are `crate::messaging::owner_notices`', and the hub session's reports, synthesis and
+//! automatic archiving are `crate::messaging::reporting`'s, because the hub session's tools and
 //! the hooks (`crate::hooks::apply`) reach them without going through a control-socket request at
 //! all.
 
@@ -59,8 +59,6 @@ pub mod bindings;
 #[cfg(test)]
 mod checked_write_tests;
 pub(crate) mod composer;
-pub mod console_workdir;
-pub mod consoles;
 pub mod conversation_feed;
 pub(crate) mod early_exit;
 pub mod exit_watch;
@@ -98,6 +96,8 @@ pub mod system_changes;
 mod test_support;
 pub mod unlinked;
 pub mod validate;
+pub mod workspace_workdir;
+pub mod workspaces;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -131,10 +131,6 @@ use accounts::{
     start_account_login, update_account_requested,
 };
 use bindings::{bind_requested, release_requested};
-use consoles::{
-    check_new_console, check_new_console_launch, delete_console, store_new_console,
-    update_console_checked, ConsoleChanges, NewConsole,
-};
 use lifecycle::{
     archive_requested, delete_archived_requested, delete_requested, inspect_session_branches,
     inspect_session_records, rename_session, set_session_colour, set_session_locked,
@@ -157,6 +153,10 @@ use scheduled_tasks::{
 };
 use settings::{set_provider_setting, update_settings_checked, SettingsChanges};
 use validate::{absolute_path, required_text};
+use workspaces::{
+    check_new_workspace, check_new_workspace_launch, delete_workspace, store_new_workspace,
+    update_workspace_checked, NewWorkspace, WorkspaceChanges,
+};
 
 /// Handles one request. The returned event, when there is one, is the answer to that request and
 /// goes to the asking socket only; everything that changed state has already been broadcast. For
@@ -212,7 +212,7 @@ async fn handle_inner(
 ) -> Result<Option<Event>> {
     let reveal = matches!(&body, RequestBody::RevealProjectPath { .. });
     match body {
-        RequestBody::CreateConsole {
+        RequestBody::CreateWorkspace {
             name,
             default_agent,
             project_session_agent,
@@ -220,9 +220,9 @@ async fn handle_inner(
             launch,
             project_session_launch,
             icon,
-            console_session_prompt,
+            hub_session_prompt,
         } => {
-            let new = NewConsole {
+            let new = NewWorkspace {
                 name,
                 default_agent,
                 project_session_agent,
@@ -230,18 +230,18 @@ async fn handle_inner(
                 launch,
                 project_session_launch,
                 icon,
-                console_session_prompt,
+                hub_session_prompt,
             };
-            // The refusals that need no wait first, so a console that would be refused for its
+            // The refusals that need no wait first, so a workspace that would be refused for its
             // name or an account is not first held up asking an agent for its models.
-            let icon = check_new_console(state, &new)?;
-            check_new_console_launch(state, &new).await?;
-            store_new_console(state, new, icon)?;
+            let icon = check_new_workspace(state, &new)?;
+            check_new_workspace_launch(state, &new).await?;
+            store_new_workspace(state, new, icon)?;
             Ok(None)
         }
 
-        RequestBody::UpdateConsole {
-            console: id,
+        RequestBody::UpdateWorkspace {
+            workspace: id,
             name,
             default_agent,
             project_session_agent,
@@ -249,13 +249,13 @@ async fn handle_inner(
             launch,
             project_session_launch,
             icon,
-            console_session_prompt,
+            hub_session_prompt,
             base_versions,
         } => {
-            update_console_checked(
+            update_workspace_checked(
                 state,
                 &id,
-                ConsoleChanges {
+                WorkspaceChanges {
                     name,
                     default_agent,
                     project_session_agent,
@@ -266,7 +266,7 @@ async fn handle_inner(
                     launch: launch.into(),
                     project_launch: project_session_launch.into(),
                     icon,
-                    console_session_prompt,
+                    hub_session_prompt,
                 },
                 &base_versions.unwrap_or_default(),
             )
@@ -274,13 +274,13 @@ async fn handle_inner(
             Ok(None)
         }
 
-        RequestBody::DeleteConsole { console: id } => {
-            delete_console(state, id).await?;
+        RequestBody::DeleteWorkspace { workspace: id } => {
+            delete_workspace(state, id).await?;
             Ok(None)
         }
 
         RequestBody::AddProject {
-            console_id,
+            workspace_id,
             source,
             path,
             remote_url,
@@ -296,7 +296,7 @@ async fn handle_inner(
             add_project(
                 state,
                 AddProjectRequest {
-                    console_id,
+                    workspace_id,
                     source,
                     path,
                     remote_url,
@@ -709,8 +709,8 @@ async fn handle_inner(
         }
 
         RequestBody::ExportConfiguration {
-            console,
-            consoles,
+            workspace,
+            workspaces,
             projects,
             settings_sections,
             include_accounts,
@@ -718,8 +718,8 @@ async fn handle_inner(
             include_paths,
         } => {
             let selection = export::Selection::from_request(
-                console,
-                consoles,
+                workspace,
+                workspaces,
                 projects,
                 settings_sections,
                 include_accounts,
@@ -740,7 +740,7 @@ async fn handle_inner(
                 settings_sections: inspection.settings_sections,
                 accounts: inspection.accounts,
                 connectors: inspection.connectors,
-                consoles: inspection.consoles,
+                workspaces: inspection.workspaces,
                 settings_versions: inspection.settings_versions,
             }))
         }
@@ -752,7 +752,7 @@ async fn handle_inner(
             apply_accounts,
             apply_agents,
             account_resolutions,
-            apply_consoles,
+            apply_workspaces,
             apply_connectors,
             apply_clone_dir,
             import_id,
@@ -766,7 +766,7 @@ async fn handle_inner(
                     settings: apply_settings,
                     accounts: apply_accounts.then_some(account_resolutions),
                     agents: apply_agents,
-                    consoles: apply_consoles,
+                    workspaces: apply_workspaces,
                     clone_dir: apply_clone_dir,
                     connectors: apply_connectors,
                 },
@@ -781,12 +781,12 @@ async fn handle_inner(
                 clone_dir_applied: imported.clone_dir_applied,
                 accounts: imported.accounts,
                 connectors: imported.connectors,
-                consoles: imported.consoles,
+                workspaces: imported.workspaces,
             }))
         }
 
         RequestBody::OpenSession {
-            console_id,
+            workspace_id,
             project_id,
             agent,
             account,
@@ -804,7 +804,7 @@ async fn handle_inner(
                 state,
                 OpenRequest {
                     default_title,
-                    console_id,
+                    workspace_id,
                     project_id,
                     agent,
                     account,
@@ -1015,18 +1015,18 @@ async fn handle_inner(
         }
 
         RequestBody::DeleteArchivedSessions {
-            console,
+            workspace,
             project,
-            console_session,
+            hub_session,
             trash_agent_records,
             force_remove,
             keep,
         } => {
             delete_archived_requested(
                 state,
-                console,
+                workspace,
                 project,
-                console_session,
+                hub_session,
                 trash_agent_records,
                 force_remove,
                 keep,
@@ -1465,22 +1465,22 @@ async fn handle_inner(
             Ok(None)
         }
 
-        RequestBody::ListMemories { console, project } => {
-            let scope = memory::requests::scope(state, console, project)?;
+        RequestBody::ListMemories { workspace, project } => {
+            let scope = memory::requests::scope(state, workspace, project)?;
             memory::requests::list(state, request_id, scope)
         }
 
         RequestBody::ReadMemory {
-            console,
+            workspace,
             project,
             memory: id,
         } => {
-            let scope = memory::requests::scope(state, console, project)?;
+            let scope = memory::requests::scope(state, workspace, project)?;
             memory::requests::read(state, request_id, scope, id)
         }
 
         RequestBody::SaveMemory {
-            console,
+            workspace,
             project,
             memory: id,
             summary,
@@ -1488,7 +1488,7 @@ async fn handle_inner(
             local,
             version,
         } => {
-            let scope = memory::requests::scope(state, console, project)?;
+            let scope = memory::requests::scope(state, workspace, project)?;
             let draft = crate::protocol::MemoryDraft {
                 summary,
                 content,
@@ -1499,17 +1499,17 @@ async fn handle_inner(
         }
 
         RequestBody::DeleteMemory {
-            console,
+            workspace,
             project,
             memory: id,
         } => {
-            let scope = memory::requests::scope(state, console, project)?;
+            let scope = memory::requests::scope(state, workspace, project)?;
             memory::requests::delete(state, &scope, &id)?;
             Ok(None)
         }
 
-        RequestBody::DeleteMemories { console, project } => {
-            let scope = memory::requests::scope(state, console, project)?;
+        RequestBody::DeleteMemories { workspace, project } => {
+            let scope = memory::requests::scope(state, workspace, project)?;
             memory::requests::delete_all(state, &scope)?;
             Ok(None)
         }
@@ -1529,7 +1529,7 @@ async fn handle_inner(
         RequestBody::ListScheduledTasks => list_scheduled_tasks(state, request_id),
 
         RequestBody::CreateScheduledTask {
-            console_id,
+            workspace_id,
             project_id,
             launch,
             prompt,
@@ -1543,7 +1543,7 @@ async fn handle_inner(
                 state,
                 request_id,
                 NewScheduledTask {
-                    console_id,
+                    workspace_id,
                     project_id,
                     launch,
                     prompt,
@@ -1559,7 +1559,7 @@ async fn handle_inner(
 
         RequestBody::UpdateScheduledTask {
             task,
-            console_id,
+            workspace_id,
             project_id,
             launch,
             prompt,
@@ -1573,7 +1573,7 @@ async fn handle_inner(
                 request_id,
                 &task,
                 ScheduledTaskChanges {
-                    console_id,
+                    workspace_id,
                     project_id,
                     launch,
                     prompt,
@@ -1732,8 +1732,8 @@ async fn handle_inner(
             Ok(None)
         }
 
-        RequestBody::RefreshGitStatus { console } => {
-            refresh_git_status(state, &console)?;
+        RequestBody::RefreshGitStatus { workspace } => {
+            refresh_git_status(state, &workspace)?;
             Ok(None)
         }
 
@@ -1759,7 +1759,7 @@ async fn handle_inner(
 
         RequestBody::CreateShellTerminal {
             project,
-            console,
+            workspace,
             worktree,
             path,
             cols,
@@ -1770,7 +1770,7 @@ async fn handle_inner(
             let _admission = state.admit_change()?;
             let size = crate::terminal::shell::start_size(cols, rows);
             let target =
-                crate::terminal::shell::Target::from_request(project, console, worktree, path)?;
+                crate::terminal::shell::Target::from_request(project, workspace, worktree, path)?;
             let shell_terminal = crate::terminal::shell::create(state, target, size).await?;
             Ok(Some(Event::ShellTerminalCreated {
                 id: request_id,

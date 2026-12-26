@@ -127,7 +127,7 @@ pub fn guard_command_fired_by(
 }
 
 /// `json` with every non-ASCII character written as a `\u` escape. A hook's output can pass
-/// through a shell that re-decodes it with the console's code page (PowerShell running the
+/// through a shell that re-decodes it with the workspace's code page (PowerShell running the
 /// Windows script for Codex), and ASCII survives any code page. Outside strings JSON holds only
 /// ASCII, so escaping the whole text escapes only string contents.
 pub fn ascii_json(json: &str) -> String {

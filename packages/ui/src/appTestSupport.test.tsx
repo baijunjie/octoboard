@@ -9,16 +9,16 @@ import { collapsedQuestionSetsPreference } from "./questions/collapsedQuestionSe
 import { accentColor } from "./preferences/accentColor";
 import { remoteDevicePreference } from "./remoteDaemons/remoteDevicePreference";
 import { scheduledTaskPreference } from "./scheduledTasks/scheduledTaskPreference";
-import { consolePreference } from "./store";
+import { workspacePreference } from "./store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 it("resets every window preference held in memory after storage alone has been cleared", () => {
   onTestFinished(() => localStorage.clear());
-  stacksPreference.set({ project: { open: [], shares: {} }, report: { open: [], shares: {} }, console: { open: [], shares: {} } });
+  stacksPreference.set({ project: { open: [], shares: {} }, report: { open: [], shares: {} }, workspace: { open: [], shares: {} } });
   closedReportsPreference.set(["closed-session"]);
   collapsedQuestionSetsPreference.set(["collapsed-set"]);
-  consolePreference.set("other-console");
+  workspacePreference.set("other-workspace");
   remoteDevicePreference.set("other-device");
   scheduledTaskPreference.set("other-task");
   accentColor.set("orange");
@@ -26,10 +26,10 @@ it("resets every window preference held in memory after storage alone has been c
   visibility.aside.set(false);
   localStorage.clear();
   resetAppPreferences();
-  expect(stacksPreference.get()).toEqual({ project: defaultStack("project"), report: defaultStack("report"), console: defaultStack("console") });
+  expect(stacksPreference.get()).toEqual({ project: defaultStack("project"), report: defaultStack("report"), workspace: defaultStack("workspace") });
   expect(closedReportsPreference.get()).toEqual([]);
   expect(collapsedQuestionSetsPreference.get()).toEqual([]);
-  expect(consolePreference.get()).toBeUndefined();
+  expect(workspacePreference.get()).toBeUndefined();
   expect(remoteDevicePreference.get()).toBeUndefined();
   expect(scheduledTaskPreference.get()).toBeUndefined();
   expect(accentColor.get()).toBe("blue");

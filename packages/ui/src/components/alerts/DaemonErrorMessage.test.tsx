@@ -311,7 +311,7 @@ it.each([
 });
 
 it.each([
-  ["console", "consoles", "name"], ["project", "projects", "name"],
+  ["workspace", "workspaces", "name"], ["project", "projects", "name"],
   ["session", "sessions", "title"], ["shell_terminal", "shellTerminals", "title"],
   ["account", "accounts", "name"],
 ])("resolves %s names and missing IDs with distinct rich direction and plain text boundaries", (field, collection, label) => {
@@ -715,7 +715,7 @@ it("retains a named quota window as a rich name and a plain isolated value", () 
   expect(daemonMessage("en", "account_quota_exhausted", params, "fallback", createStateStore({}).getState())).toContain(`\u2068${params.window}\u2069`);
 });
 
-it.each(["path_not_absolute", "project_directory_shared", "agent_not_available", "console_has_running_sessions", "trust_answer_failed", "conversation_in_session", "session_locked", "queued_messages_lost", "queued_messages_lost.held"])("keeps %s recovery visible as the remedy, with only its own further explanation for Details, and preserves the complete plain wording", (entry) => {
+it.each(["path_not_absolute", "project_directory_shared", "agent_not_available", "workspace_has_running_sessions", "trust_answer_failed", "conversation_in_session", "session_locked", "queued_messages_lost", "queued_messages_lost.held"])("keeps %s recovery visible as the remedy, with only its own further explanation for Details, and preserves the complete plain wording", (entry) => {
   // `queued_messages_lost.held` is that code with `fragment: "held"`, worded as a variant with further explanation of its own.
   const [code, variant] = entry.split(".");
   const params = { path: "/tmp/مراجعة", project: "Docs", agent: "Codex", reason_code: "screen_gone", session: "missing", reason: "fallback reason", ...(variant ? { fragment: variant } : {}) };
@@ -768,9 +768,9 @@ it("retains the login producer's detail-only shell failure without inventing a c
   expect(daemonMessage("en", error.code, error.params, fallback, createStateStore({}).getState())).toBe(fallback);
 });
 
-it.each(["project", "console"])("preserves the held %s session's task and name as one raw directed chip", (owner) => {
+it.each(["project", "workspace"])("preserves the held %s session's task and name as one raw directed chip", (owner) => {
   const session = { id: "held", title: "مراجعة name", terminal_title: "  Task / 任务  " } as import("../../protocol").Session;
-  const store = createStateStore({ sessions: new Map([[session.id, session]]), projects: new Map([["owner", { id: "owner", name: "Owner" } as import("../../protocol").Project]]), consoles: new Map([["owner", { id: "owner", name: "Owner" } as import("../../protocol").Console]]) });
+  const store = createStateStore({ sessions: new Map([[session.id, session]]), projects: new Map([["owner", { id: "owner", name: "Owner" } as import("../../protocol").Project]]), workspaces: new Map([["owner", { id: "owner", name: "Owner" } as import("../../protocol").Workspace]]) });
   const params = { session: session.id, [owner]: "owner" };
   const error = new CodedError("fallback", `conversation_held_in_${owner}`, params);
   const container = mount(<DaemonProvider value={testDaemon({ store })}><DaemonErrorMessage error={error} /></DaemonProvider>);

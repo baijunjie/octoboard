@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import { createFixtureDaemon } from "./fixtureDaemon";
-import { consoleOf, projectOf, sameForEveryAgent, sessionOf, snapshotState } from "./builders";
+import { workspaceOf, projectOf, sameForEveryAgent, sessionOf, snapshotState } from "./builders";
 import type { Fixture } from "./fixture";
 
-const make = (extra: Partial<Fixture> = {}) => createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c", "Main")] }), ...extra });
+const make = (extra: Partial<Fixture> = {}) => createFixtureDaemon({ state: snapshotState({ workspaces: [workspaceOf("c", "Main")] }), ...extra });
 
 describe("fixture project detection", () => {
   it("distinguishes existing and new directories without adding a project", async () => {
@@ -31,21 +31,21 @@ describe("fixture project writes", () => {
     ["/../../", "/", "/"],
   ])("derives a blank name independently from the daemon path %s", async (path, expectedPath, name) => {
     const daemon = make();
-    await expect(daemon.request({ type: "add_project", console_id: "c", source: "local", path, name: " " })).resolves.toEqual({ type: "ack", id: null });
+    await expect(daemon.request({ type: "add_project", workspace_id: "c", source: "local", path, name: " " })).resolves.toEqual({ type: "ack", id: null });
     expect([...daemon.store.getState().projects.values()]).toMatchObject([{ path: expectedPath, name, trust_consent: false, source: "local" }]);
   });
 
   it.each(["https://example.com/team/review.git///", "git@example.com:team/review.git"])("clones %s beneath the configured default without filling the submitted name", async (remote_url) => {
     const daemon = make();
     const before = daemon.store.getState().settings.default_clone_dir;
-    await daemon.request({ type: "add_project", console_id: "c", source: "git", remote_url });
+    await daemon.request({ type: "add_project", workspace_id: "c", source: "git", remote_url });
     expect([...daemon.store.getState().projects.values()]).toMatchObject([{ name: "review", path: `${before}/review`, remote_url }]);
     expect(daemon.store.getState().settings.default_clone_dir).toBe(before);
   });
 
   it("keeps explicit text on one project, normalizes tags, and refuses duplicates without changing it", async () => {
     const daemon = make();
-    const request = { type: "add_project" as const, console_id: "c", source: "local" as const, path: "/code/review", name: "  Chosen name  ", description: " Description ", tags: [" Frontend ", "frontend", "", "Review"] };
+    const request = { type: "add_project" as const, workspace_id: "c", source: "local" as const, path: "/code/review", name: "  Chosen name  ", description: " Description ", tags: [" Frontend ", "frontend", "", "Review"] };
     await daemon.request(request);
     const saved = [...daemon.store.getState().projects.values()];
     expect(saved).toMatchObject([{ name: "Chosen name", description: "Description", tags: ["Frontend", "Review"] }]);
@@ -56,7 +56,7 @@ describe("fixture project writes", () => {
 
   it("adds a project with every agent's account and launch filled, naming only what the request names", async () => {
     const daemon = make();
-    await daemon.request({ type: "add_project", console_id: "c", source: "local", path: "/code/review", accounts: { codex: { kind: "default" } }, launch: { claude: { model: " opus " } } });
+    await daemon.request({ type: "add_project", workspace_id: "c", source: "local", path: "/code/review", accounts: { codex: { kind: "default" } }, launch: { claude: { model: " opus " } } });
     expect([...daemon.store.getState().projects.values()]).toMatchObject([{
       accounts: { claude: { kind: "inherit" }, codex: { kind: "default" }, grok: { kind: "inherit" } },
       launch: { claude: { model: "opus", effort: null }, codex: { model: null, effort: null }, grok: { model: null, effort: null } },
@@ -65,20 +65,20 @@ describe("fixture project writes", () => {
 
   it("puts an account back to inheriting with null and leaves the agents an update does not name alone", async () => {
     const project = projectOf("p", "c", "Site", { accounts: { claude: { kind: "account", id: "a" }, codex: { kind: "default" } } });
-    const daemon = make({ state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project] }) });
+    const daemon = make({ state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project] }) });
     await daemon.request({ type: "update_project", project: "p", accounts: { claude: null } });
     expect(daemon.store.getState().projects.get("p")?.accounts).toEqual({ ...sameForEveryAgent({ kind: "inherit" }), codex: { kind: "default" } });
   });
 
   it("associates only listed repositories of a parent and ignores shared single-project text for several", async () => {
     const daemon = make({ directories: { "/code": [{ name: "one", path: "/code/one", is_git_repo: true }, { name: "two", path: "/code/two", is_git_repo: true }, { name: "notes", path: "/code/notes", is_git_repo: false }] } });
-    await daemon.request({ type: "add_project", console_id: "c", source: "parent", path: "/code", name: "Ignored", description: "Ignored" });
+    await daemon.request({ type: "add_project", workspace_id: "c", source: "parent", path: "/code", name: "Ignored", description: "Ignored" });
     expect([...daemon.store.getState().projects.values()]).toMatchObject([{ name: "one", path: "/code/one", description: null }, { name: "two", path: "/code/two", description: null }]);
   });
 
   it("updates only mutable supplied settings and keeps stored legacy whitespace unchanged", async () => {
     const project = projectOf("p", "c", " Existing ", { remote_url: "git@example.com:o/original.git", trust_consent: true, launch: { claude: { model: "old", effort: "high" } }, description: " Before " });
-    const daemon = make({ state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project] }) });
+    const daemon = make({ state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project] }) });
     await daemon.request({ type: "update_project", project: "p", description: "Before" });
     expect(daemon.store.getState().projects.get("p")?.description).toBe(" Before ");
     await daemon.request({ type: "update_project", project: "p", name: "Existing", description: "", launch: { claude: { model: null, compatibility: {} } }, default_agent: null, tags: [" One ", "one"] });

@@ -648,7 +648,7 @@ uninstall() {
 say_data_left() {
   data_dir="$HOME/.octoboard"
   [ -d "$data_dir" ] || return 0
-  say "$data_dir, which holds the daemon's own data (your consoles, session records, settings and logs), was left as it is. To remove it as well: rm -rf $data_dir"
+  say "$data_dir, which holds the daemon's own data (your workspaces, session records, settings and logs), was left as it is. To remove it as well: rm -rf $data_dir"
 }
 
 main "$@"

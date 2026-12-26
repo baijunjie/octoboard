@@ -16,7 +16,7 @@ Ingin agen lain melanjutkan pekerjaan? Sesi baru menerima percakapan dan catatan
 ## Cara kerja
 
 - <strong>Sesi baru membaca paket penyerahan.</strong> {productName} menyusunnya sebagai file Markdown dari catatan sesi asal tanpa melibatkan model. Isinya mencakup detail sesi asal, cabang yang menjadi tanggung jawabnya beserta statusnya, sesi yang dimilikinya, daftar tugas terbaru, file yang diubahnya, serta percakapan (pesan Anda dan jawaban agen, tanpa keluaran alat, isi file, atau penalaran). Sesi baru diminta membaca seluruh paket sebelum melakukan hal lain.
-- <strong>Sesi baru mengambil alih peran sesi asal sepenuhnya.</strong> Sesi baru berada di proyek atau konsol yang sama, dengan nama, pemilik, peran, sesi yang dimiliki, cabang yang menjadi tanggung jawabnya, dan status sematan yang sama. Proses yang dimulai sesi asal terus berjalan dan menjadi milik sesi baru, kecuali proses yang ikut berakhir saat proses agen berhenti, seperti shell latar belakang Claude Code. Pesan yang menunggu sesi asal ikut diteruskan.
+- <strong>Sesi baru mengambil alih peran sesi asal sepenuhnya.</strong> Sesi baru berada di proyek atau ruang kerja yang sama, dengan nama, pemilik, peran, sesi yang dimiliki, cabang yang menjadi tanggung jawabnya, dan status sematan yang sama. Proses yang dimulai sesi asal terus berjalan dan menjadi milik sesi baru, kecuali proses yang ikut berakhir saat proses agen berhenti, seperti shell latar belakang Claude Code. Pesan yang menunggu sesi asal ikut diteruskan.
 - <strong>Penyerahan terjadi hanya atas permintaan Anda atau pemilik sesi.</strong> {productName} tidak menyerahkan sesi dengan sendirinya, sekalipun kuota akun habis. Jika Anda mengaktifkannya, sesi dapat dialihkan ke akun lain dari agen yang sama (lihat [Kelangsungan sesi antarakun](../account-continuity/)). Penyerahan digunakan untuk mengganti agen.
 - <strong>Batasan.</strong> Agen baru hanya membaca catatan, sehingga dapat melewatkan hal yang tidak pernah dicatat. Cabang dan worktree sesi asal tidak dibersihkan karena sudah dipindahkan. Jika tidak ada agen lain, <strong>Serahkan</strong> dinonaktifkan.
 
@@ -41,7 +41,7 @@ Setelah serah terima, periksa cabang dan proses yang berjalan di sesi baru sebel
 
 Penyerahan berhasil ketika dialog ditutup, sesi baru dipilih, dan sesi asal diarsipkan. Jika terjadi kegagalan setelah pekerjaan dipindahkan, peringatan <strong>Tidak dapat menyelesaikan penyerahan</strong> menunjukkan sesi yang perlu diarsipkan atau diperiksa.
 
-Sesi yang memiliki sesi lain, seperti sesi konsol atau koordinator, juga dapat menyerahkan sesi yang dimilikinya. Dialog <strong>Serahkan sesi?</strong> meminta persetujuan Anda terlebih dahulu. Anda dapat mengubah agen, akun, dan pengaturan atau menekan <strong>Tolak</strong>. Untuk melewati pertanyaan itu, aktifkan <strong>Setujui otomatis penyerahan</strong> di <strong>Pengaturan › Perilaku agen</strong>.
+Sesi yang memiliki sesi lain, seperti sesi hub atau koordinator, juga dapat menyerahkan sesi yang dimilikinya. Dialog <strong>Serahkan sesi?</strong> meminta persetujuan Anda terlebih dahulu. Anda dapat mengubah agen, akun, dan pengaturan atau menekan <strong>Tolak</strong>. Untuk melewati pertanyaan itu, aktifkan <strong>Setujui otomatis penyerahan</strong> di <strong>Pengaturan › Perilaku agen</strong>.
 
 ## Menggunakan konfigurasi agen lain
 
@@ -53,7 +53,7 @@ Beberapa agen dapat memuat konfigurasi agen lain, sehingga setelah penyerahan, s
 - Skill, subagen, dan perintah yang tidak dapat dimuat dicantumkan dalam pemberitahuan di sesi. Server yang tidak dapat diteruskan dengan aman oleh {productName} dilewati tanpa keterangan di jendela tentang server mana yang dilewati. Konfigurasi proyek Codex hanya berlaku di folder yang dipercaya Codex.
 - Grok Build memiliki dukungan Claude Code sendiri yang aktif kecuali dimatikan dalam konfigurasinya. Jadi meski opsi kompatibilitas mati, Grok Build mungkin masih memuat konfigurasi Claude Code. Grok Build memuat subagen Claude Code sekalipun konfigurasi itu mematikannya.
 
-Untuk mengatur opsi bagi semua akun suatu agen, buka <strong>Pengaturan › Akun agen</strong>, pilih <strong>Pengaturan</strong> dari menu agen, lalu cari opsinya di dialog <strong>Pengaturan agen</strong>. Konsol, proyek, atau sesi dapat menetapkan nilai sendiri. Di <strong>Lanjutan</strong>, pilihannya antara lain <strong>Sama dengan proyek</strong>.
+Untuk mengatur opsi bagi semua akun suatu agen, buka <strong>Pengaturan › Akun agen</strong>, pilih <strong>Pengaturan</strong> dari menu agen, lalu cari opsinya di dialog <strong>Pengaturan agen</strong>. Ruang kerja, proyek, atau sesi dapat menetapkan nilai sendiri. Di <strong>Lanjutan</strong>, pilihannya antara lain <strong>Sama dengan proyek</strong>.
 
 ## Selanjutnya
 

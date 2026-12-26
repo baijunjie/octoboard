@@ -2,20 +2,20 @@ import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { describing, type Step } from "../../fixtures/interact";
 import type { ConnectionCheck, ConnectorServer, LoopbackCallback, ExtensionPackage, ExtensionSkill, InspectedSkill, PluginServer } from "../../protocol";
-import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { ORCHESTRATE_CHILD_SESSIONS_SKILL, PLUGIN_ICON_PNG, WRITE_PRODUCT_DOCS_SKILL } from "./extensionFiles";
 
 const GROUP = "Settings";
 
-const { console: console_, web, api, sessions } = SAMPLE;
-const clients = consoleOf("c-clients", "Client work");
-const internal = consoleOf("c-internal", "Internal tools");
-/** A console a rule still names after it was deleted. */
-const RETIRED_CONSOLE = "c-retired";
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
+const clients = workspaceOf("c-clients", "Client work");
+const internal = workspaceOf("c-internal", "Internal tools");
+/** A workspace a rule still names after it was deleted. */
+const RETIRED_WORKSPACE = "c-retired";
 
 const state: Scenario["state"] = {
-  ...snapshotState({ consoles: [console_, clients, internal], projects: [web, api], sessions }),
+  ...snapshotState({ workspaces: [workspace_, clients, internal], projects: [web, api], sessions }),
   settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex", "copilot"] },
 };
 
@@ -223,10 +223,10 @@ const repositorySkills: InspectedSkill[] = [
 const library: ExtensionsFixture = {
   packages: [builtIn, reviewSkill, docsPlugin, lintPlugin, teamPlugin, orphan],
   rules: {
-    // The orchestration plugin is first given project sessions only (a coordinator branches a project; a console session never does).
+    // The orchestration plugin is first given project sessions only (a coordinator branches a project; a hub session never does).
     [builtIn.id]: [{ session_kinds: "project" }],
-    [reviewSkill.id]: [{ console_ids: [console_.id], session_kinds: "project", agents: ["claude", "codex"] }],
-    [docsPlugin.id]: [{ session_kinds: "project" }, { console_ids: [clients.id, internal.id, RETIRED_CONSOLE], session_kinds: "console", agents: ["claude"] }],
+    [reviewSkill.id]: [{ workspace_ids: [workspace_.id], session_kinds: "project", agents: ["claude", "codex"] }],
+    [docsPlugin.id]: [{ session_kinds: "project" }, { workspace_ids: [clients.id, internal.id, RETIRED_WORKSPACE], session_kinds: "hub", agents: ["claude"] }],
     [teamPlugin.id]: [{ session_kinds: "both" }],
   },
   files: {
@@ -388,7 +388,7 @@ export const connectorLibrary: ExtensionsFixture = {
     [internalDocs.id]: { result: "unreachable", failure: "connect_failed", message: "Connection refused (os error 61)" },
   },
   testRefused: { [bridge.id]: { code: "internal_error", params: { detail: "the connection test did not finish" }, message: "the connection test did not finish" } },
-  rules: { ...library.rules, [filesystem.id]: [{ session_kinds: "project" }], [linear.id]: [{ session_kinds: "both" }, { console_ids: [clients.id], session_kinds: "console", agents: ["claude"] }], [sentry.id]: [{ session_kinds: "both" }], [datadog.id]: [{ session_kinds: "project" }], [internalDocs.id]: [] },
+  rules: { ...library.rules, [filesystem.id]: [{ session_kinds: "project" }], [linear.id]: [{ session_kinds: "both" }, { workspace_ids: [clients.id], session_kinds: "hub", agents: ["claude"] }], [sentry.id]: [{ session_kinds: "both" }], [datadog.id]: [{ session_kinds: "project" }], [internalDocs.id]: [] },
 };
 
 /** The loopback address notion's sign-in waits on, on the daemon's machine, which the sign-in that is started answers with. */
@@ -457,7 +457,7 @@ export const extensionsScenarios: Scenario[] = [
     category: "normal",
     title: "Extensions, Plugins tab",
     description:
-      "The Plugins tab: the same groups, now of plugins, each row, pressable to open the plugin's files, with its version badge, an N skills badge (only when it holds skills) and a switch (Enable plus its name) before the menu. A plugin that declares MCP servers has only a count badge for them, N MCP servers (docs-writer 2, lint-fixer 2, team-conventions 1), after its skills badge: its servers are not listed or switched here but on the Connectors tab. docs-writer's second rule names several consoles, so its Rules line reads \"Console sessions · Client work, Internal tools, Deleted console · Claude Code\", the console that no longer exists named once as Deleted console. octoboard-orchestration is built in with a long description that truncates and no Delete in its menu; docs-writer, lint-fixer and team-conventions come from marketplaces, docs-writer updating automatically, lint-fixer with no rules so its line says it reaches no session; team-conventions is turned off, so its row carries a Disabled badge and its switch is off. Skill-only items are not listed here. Update all, the second icon button of the strip, checks the marketplaces and installs what is newer: pressing it installs 2.2.0 of docs-writer, which the row's version badge then shows, and a success notice says Updated 1 skill or plugin (a second press says everything is up to date). The notice goes away by itself, so it is not part of the initial view.",
+      "The Plugins tab: the same groups, now of plugins, each row, pressable to open the plugin's files, with its version badge, an N skills badge (only when it holds skills) and a switch (Enable plus its name) before the menu. A plugin that declares MCP servers has only a count badge for them, N MCP servers (docs-writer 2, lint-fixer 2, team-conventions 1), after its skills badge: its servers are not listed or switched here but on the Connectors tab. docs-writer's second rule names several workspaces, so its Rules line reads \"Hub sessions · Client work, Internal tools, Deleted workspace · Claude Code\", the workspace that no longer exists named once as Deleted workspace. octoboard-orchestration is built in with a long description that truncates and no Delete in its menu; docs-writer, lint-fixer and team-conventions come from marketplaces, docs-writer updating automatically, lint-fixer with no rules so its line says it reaches no session; team-conventions is turned off, so its row carries a Disabled badge and its switch is off. Skill-only items are not listed here. Update all, the second icon button of the strip, checks the marketplaces and installs what is newer: pressing it installs 2.2.0 of docs-writer, which the row's version badge then shows, and a success notice says Updated 1 skill or plugin (a second press says everything is up to date). The notice goes away by itself, so it is not part of the initial view.",
     state,
     extensions: library,
     steps: openPlugins,
@@ -924,7 +924,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rules dialog",
-    description: "The rules of docs-writer: a note that changes reach only new and restarted sessions, then two rule cards. Rule 1 takes project sessions in every console from every agent; rule 2 takes console sessions in chosen consoles from Claude Code only. Each card has a Consoles, a Sessions and an Agents select and a remove button. Rule 2's Consoles select says Chosen consoles, and under it, in the left column beside the Sessions select, the group \"Consoles to include\" lists Main (unticked), Client work and Internal tools (ticked) and one ticked Deleted console standing for every console the rule names that no longer exists; its agent checkboxes are shown below both selects. Add rule adds a card taking every session; choosing Chosen consoles or Chosen agents with none ticked and pressing Save says to choose at least one under that group. Save sends the rules and the row's rule lines follow.",
+    description: "The rules of docs-writer: a note that changes reach only new and restarted sessions, then two rule cards. Rule 1 takes project sessions in every workspace from every agent; rule 2 takes hub sessions in chosen workspaces from Claude Code only. Each card has a Workspaces, a Sessions and an Agents select and a remove button. Rule 2's Workspaces select says Chosen workspaces, and under it, in the left column beside the Sessions select, the group \"Workspaces to include\" lists Main (unticked), Client work and Internal tools (ticked) and one ticked Deleted workspace standing for every workspace the rule names that no longer exists; its agent checkboxes are shown below both selects. Add rule adds a card taking every session; choosing Chosen workspaces or Chosen agents with none ticked and pressing Save says to choose at least one under that group. Save sends the rules and the row's rule lines follow.",
     state,
     extensions: library,
     steps: [...openPlugins, ...openMenuOf("docs-writer"), (ui) => ui.pressMenuItem(ui.t("settings.extensions.rules.button"))],

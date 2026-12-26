@@ -50,11 +50,11 @@ function mount(onOpenDialog = vi.fn(), state: Partial<State> = {}, platform: Pla
   return container;
 }
 
-it("opens the new-console dialog from its action", () => {
+it("opens the new-workspace dialog from its action", () => {
   const onOpenDialog = vi.fn();
   const container = mount(onOpenDialog);
   act(() => container.querySelector("button")!.click());
-  expect(onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "new-console" });
+  expect(onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "new-workspace" });
 });
 
 it("is a named region of the window", () => {
@@ -99,7 +99,7 @@ it.each<[string, (index: number) => Availability]>([
   expect(notDetectedTrigger(container)).toBeNull();
   expect(foldedPanel(container)).toBeNull();
   expect(announcement(container)).toBe("");
-  // Unlike the sidebar's, the button is not disabled: a console's agents are only defaults.
+  // Unlike the sidebar's, the button is not disabled: a workspace's agents are only defaults.
   expect(container.querySelector("button")!.disabled).toBe(false);
 });
 

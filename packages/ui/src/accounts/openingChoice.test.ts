@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { agentOpeningChoice, avoidUnavailableAccount, currentChoice, settledInitialChoice } from "./openingChoice";
 import { choiceGroups, choiceKey } from "./choiceEntries";
-import { consoleOf, projectOf } from "../fixtures/builders";
+import { workspaceOf, projectOf } from "../fixtures/builders";
 import type { AccountQuota, Agent, QuotaWindow } from "../protocol";
 import { availability, account, accounts, initialChoice, NOW, HOUR, DAY, windowOf, reading, signedOut } from "./accountChoicesTestSupport";
 import { BASELINE_AGENTS, BASELINE_PROVIDERS } from "../test/testProviders";
 
 describe("settledInitialChoice", () => {
-  const owner = consoleOf("c-1", "Main", { accounts: { codex: "c" } });
+  const owner = workspaceOf("c-1", "Main", { accounts: { codex: "c" } });
   const project = (agent?: Agent) => projectOf("p-1", "c-1", "App", { default_agent: agent });
 
   it.each([
-    ["the console's default agent, on the default account when it pins nothing", undefined, {}, { agent: "claude", account: null }],
-    ["the project's agent over the console's, on the account the console holds for it", "codex", {}, { agent: "codex", account: "c" }],
+    ["the workspace's default agent, on the default account when it pins nothing", undefined, {}, { agent: "claude", account: null }],
+    ["the project's agent over the workspace's, on the account the workspace holds for it", "codex", {}, { agent: "codex", account: "c" }],
     ["the first agent that may be picked when the resolved one is known to be missing", "claude", { claude: "unavailable" }, { agent: "codex", account: "c" }],
     ["the resolved agent while availability is not determined", "claude", {}, { agent: "claude", account: null }],
     ["the resolved agent when none may be picked", "claude", Object.fromEntries(BASELINE_AGENTS.map((agent) => [agent, "unavailable" as const])), { agent: "claude", account: null }],
@@ -25,19 +25,19 @@ describe("settledInitialChoice", () => {
     expect(initialChoice(owner, project(), accounts, availability({}), ["codex", "grok"])).toEqual({ agent: "codex", account: "c" });
   });
 
-  it("opens a project session on the console's project session agent when the project names none", () => {
-    const split = consoleOf("c-1", "Main", { project_session_agent: "codex", accounts: { codex: "c" } });
+  it("opens a project session on the workspace's project session agent when the project names none", () => {
+    const split = workspaceOf("c-1", "Main", { project_session_agent: "codex", accounts: { codex: "c" } });
     expect(initialChoice(split, project(), accounts, availability({}), null)).toEqual({ agent: "codex", account: "c" });
     expect(initialChoice(split, project("grok"), accounts, availability({}), null)).toEqual({ agent: "grok", account: null });
   });
 
-  it("opens a console session on the console session agent, whatever the project session agent is", () => {
-    const split = consoleOf("c-1", "Main", { project_session_agent: "codex" });
+  it("opens a hub session on the hub session agent, whatever the project session agent is", () => {
+    const split = workspaceOf("c-1", "Main", { project_session_agent: "codex" });
     expect(initialChoice(split, undefined, accounts, availability({}), null)).toEqual({ agent: "claude", account: null });
   });
 
-  it("opens a project session on the console session agent for a console stored without the setting", () => {
-    const legacy = consoleOf("c-1", "Main", { default_agent: "codex" });
+  it("opens a project session on the hub session agent for a workspace stored without the setting", () => {
+    const legacy = workspaceOf("c-1", "Main", { default_agent: "codex" });
     expect(initialChoice(legacy, project(), accounts, availability({}), null)).toEqual({ agent: "codex", account: null });
   });
 
@@ -49,7 +49,7 @@ describe("settledInitialChoice", () => {
 });
 
 describe("settledInitialChoice when no account can be used", () => {
-  const owner = consoleOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
+  const owner = workspaceOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
   const stored = [account("w", "claude", "Work"), account("b", "claude", "B")];
   const settleAuto = (quotas: AccountQuota[], accountList = stored) =>
     settledInitialChoice(owner, undefined, accountList, availability({}), ["claude"], BASELINE_PROVIDERS, choiceGroups(accountList, availability({}), ["claude"], BASELINE_PROVIDERS, () => "Default", { quotas, now: NOW }), { now: NOW });
@@ -102,7 +102,7 @@ describe("settledInitialChoice when no account can be used", () => {
 });
 
 describe("settledInitialChoice with automatic account selection", () => {
-  const owner = consoleOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
+  const owner = workspaceOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
   const stored = [account("w", "claude", "Work"), account("soon", "claude", "Soon")];
   const quotas = [
     reading("w", [windowOf({ used_percent: 10, resets_at: NOW + 3 * DAY })]),
@@ -193,7 +193,7 @@ describe("avoidUnavailableAccount with only used-up accounts left", () => {
   });
 
   it("settles the initial choice on the used-up account, flagged by nothing else", () => {
-    const owner = consoleOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
+    const owner = workspaceOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
     const groups = groupsOf([spent(null)], ["w", "b"]);
     const settled = settledInitialChoice(owner, undefined, stored, availability({}), null, BASELINE_PROVIDERS, groups);
     expect(settled.choice).toEqual({ agent: "claude", account: null });

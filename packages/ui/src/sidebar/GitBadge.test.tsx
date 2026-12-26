@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { expectIndependentMarquees, stubMarquee } from "../components/motion/marqueeTestSupport";
 import { closeOpenTooltip, enter, leave, mountForTooltip, openPopover, openTooltip, press, tap } from "../components/hint/tooltipTestSupport";
-import { consoleOf, gitStatusOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, gitStatusOf, projectOf, sessionOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
 import type { GitStatus } from "../protocol";
 import type { Daemon, State } from "../store";
@@ -13,7 +13,7 @@ import { TestHost } from "../test/TestHost";
 import { testDaemon } from "../test/testDaemon";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS, READ_TIME_MS } from "../components/announce/StatusAnnouncer";
-import { ConsoleSessionFocusView, ProjectFocusView } from "./FocusView";
+import { HubSessionFocusView, ProjectFocusView } from "./FocusView";
 import { GitBadge } from "./GitBadge";
 import { Sidebar } from "./Sidebar";
 import type { SidebarHandlers } from "./types";
@@ -28,7 +28,7 @@ vi.mock("../format/useNow", () => ({ useNow: () => 0 }));
 // playing; the marquee test turns it off for itself.
 window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 
-const main = consoleOf("c-1", "Main");
+const main = workspaceOf("c-1", "Main");
 const web = projectOf("p-web", main.id, "Website");
 const sessions = [sessionOf("web-free", main.id, web.id, "Tidy the changelog", "idle")];
 const sidebarWidth = { width: 280, preferredWidth: 280, min: 280, max: 480, setWidth: () => {}, persist: () => {}, reset: () => {} };
@@ -55,7 +55,7 @@ function daemonWith(status: GitStatus): Daemon {
 }
 
 const handlers = () =>
-  ({ onFocus: vi.fn(), onOpenDialog: vi.fn(), onOpenArchive: vi.fn(), onSelectSession: vi.fn(), onSetPinned: vi.fn(), onSwitchConsoleSession: vi.fn() }) as unknown as SidebarHandlers;
+  ({ onFocus: vi.fn(), onOpenDialog: vi.fn(), onOpenArchive: vi.fn(), onSelectSession: vi.fn(), onSetPinned: vi.fn(), onSwitchHubSession: vi.fn() }) as unknown as SidebarHandlers;
 
 function mountOver(status: GitStatus, view: React.ReactElement): HTMLElement {
   // stubMarquee installs its clock before mounting so its pending-timer checks share that clock.
@@ -90,8 +90,8 @@ function partsOf(badge: HTMLElement): Element[] {
   return Array.from(only?.classList.contains("contents") ? only.children : badge.children);
 }
 
-const renderRow = (status: GitStatus) => mountOver(status, <Sidebar {...handlers()} projects={[web]} shownConsole={main} open sidebarWidth={sidebarWidth} />);
-const renderHeader = (status: GitStatus) => mountOver(status, <ProjectFocusView handlers={handlers()} console={main} project={web} sessions={sessions} owners={new Map()} />);
+const renderRow = (status: GitStatus) => mountOver(status, <Sidebar {...handlers()} projects={[web]} shownWorkspace={main} open sidebarWidth={sidebarWidth} />);
+const renderHeader = (status: GitStatus) => mountOver(status, <ProjectFocusView handlers={handlers()} workspace={main} project={web} sessions={sessions} owners={new Map()} />);
 
 const PLACEMENTS: Placement[] = [
   {
@@ -271,7 +271,7 @@ it("words a check that found no Git as Git missing, with the install remedy and 
 });
 
 it("checks the project again from the Git-missing mark's Try again, after the download link, without pulling", async () => {
-  const { container, request } = mountRetrying((project) => <ProjectFocusView handlers={handlers()} console={main} project={project} sessions={sessions} owners={new Map()} />);
+  const { container, request } = mountRetrying((project) => <ProjectFocusView handlers={handlers()} workspace={main} project={project} sessions={sessions} owners={new Map()} />);
   const mark = markOf(container);
   act(() => mark.focus());
   tap(mark, "Enter");
@@ -286,7 +286,7 @@ it("checks the project again from the Git-missing mark's Try again, after the do
 
 const api = projectOf("p-api", main.id, "API");
 const MISSING = gitStatusOf(web.id, { branch: null, upstream: null, error: "`git` was not found", error_code: "binary_not_found" });
-// A console session with a session of the website bound to it, for its focus mode's group of that project.
+// A hub session with a session of the website bound to it, for its focus mode's group of that project.
 const hub = sessionOf("s-hub", main.id, undefined, "Hub", "idle");
 const retrySessions = [...sessions, hub, sessionOf("web-bound", main.id, web.id, "Bound", "idle", { bound_to: hub.id })];
 
@@ -338,11 +338,11 @@ const spokenOf = (container: HTMLElement): string | undefined =>
 const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 const RETRY_PLACEMENTS = [
-  { name: "a sidebar project row", view: () => <Sidebar {...handlers()} projects={[web]} shownConsole={main} open sidebarWidth={sidebarWidth} /> },
-  { name: "focus mode's header", view: (project: typeof web) => <ProjectFocusView handlers={handlers()} console={main} project={project} sessions={sessions} owners={new Map()} /> },
+  { name: "a sidebar project row", view: () => <Sidebar {...handlers()} projects={[web]} shownWorkspace={main} open sidebarWidth={sidebarWidth} /> },
+  { name: "focus mode's header", view: (project: typeof web) => <ProjectFocusView handlers={handlers()} workspace={main} project={project} sessions={sessions} owners={new Map()} /> },
   {
-    name: "a console session's focus mode",
-    view: (project: typeof web) => <ConsoleSessionFocusView handlers={handlers()} console={main} consoleSession={hub} projects={[project]} sessions={retrySessions} />,
+    name: "a hub session's focus mode",
+    view: (project: typeof web) => <HubSessionFocusView handlers={handlers()} workspace={main} hubSession={hub} projects={[project]} sessions={retrySessions} />,
   },
 ];
 
@@ -515,9 +515,9 @@ it.each(PLACEMENTS)("runs only the hovered project name or branch in $name, leav
   const branch = lineOf(badge);
   expect(name).toBeDefined();
   const labels = [name, branch];
-  const consoleName = Array.from(surface.querySelectorAll<HTMLElement>(".overflow-hidden"))
+  const workspaceName = Array.from(surface.querySelectorAll<HTMLElement>(".overflow-hidden"))
     .find((element) => element.textContent === main.name);
-  if (consoleName) labels.unshift(consoleName);
+  if (workspaceName) labels.unshift(workspaceName);
   expectIndependentMarquees(labels, [surface, badge.querySelector("svg")!, badge.querySelector(".col-start-3")!, ...surface.querySelectorAll("button")]);
 });
 

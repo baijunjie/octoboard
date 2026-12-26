@@ -19,18 +19,18 @@ Trong phiên dự án, bạn có thể trò chuyện với tác tử ngay trong 
 - <strong>Phiên dùng nguyên cấu hình dự án.</strong> Tác tử tìm tệp chỉ dẫn, kỹ năng, hook và quy tắc cấp quyền của dự án như khi chạy bên ngoài {productName}. Máy chủ MCP của dự án hoạt động cùng với máy chủ của {productName}. Nếu cả dự án và {productName} đều có hook riêng, cả hai đều chạy.
 - <strong>{productName} không ghi gì vào dự án hay cài đặt của tác tử.</strong> Ứng dụng không thêm tệp chỉ dẫn, tệp cài đặt hay hook vào dự án và không sửa cấu hình riêng của tác tử. Những gì ứng dụng thêm cho phiên, như hook trạng thái và máy chủ MCP riêng, chỉ được cung cấp cho lần khởi chạy đó. Một vài ngoại lệ đều đến từ các tính năng bạn dùng hoặc bật. [Hệ thống của bạn vẫn như cũ](../../your-system/) liệt kê từng ngoại lệ và cách hoàn tác, hoặc lý do phần đó được giữ lại. Các thao tác Git (pull, kể cả pull tự động, đổi nhánh, khôi phục và push) chỉ thay đổi dự án khi bạn chọn hoặc bật chúng.
 - <strong>Việc tin cậy thư mục dự án do bạn và tác tử quyết định.</strong> {productName} không tự quyết định thay dự án. Khi tác tử hỏi có tin cậy thư mục dự án hay không, {productName} chỉ trả lời sau khi bạn cấp quyền cho dự án đó. Chính tác tử ghi lại việc tin cậy. Trước khi thư mục được tin cậy, tác tử giữ lại một phần cấu hình riêng của dự án. Grok Build không nạp chỉ dẫn, hook hay máy chủ MCP của dự án, còn Claude Code bỏ qua quy tắc cho phép của dự án. Với Grok Build, {productName} sau đó chuyển đúng mục tin cậy mà Grok đã ghi sang kho thông tin tin cậy của bạn.
-- <strong>Mỗi dự án có thể dùng tác tử, tài khoản và mô hình riêng.</strong> Cài đặt dự án lưu tác tử mặc định và tài khoản, mô hình cùng mức suy luận theo từng tác tử mà phiên sẽ dùng. Mục nào dự án chưa đặt sẽ theo cài đặt bảng điều khiển. Phiên của các dự án khác nhau chạy độc lập, mỗi phiên trong thư mục dự án của mình.
+- <strong>Mỗi dự án có thể dùng tác tử, tài khoản và mô hình riêng.</strong> Cài đặt dự án lưu tác tử mặc định và tài khoản, mô hình cùng mức suy luận theo từng tác tử mà phiên sẽ dùng. Mục nào dự án chưa đặt sẽ theo cài đặt không gian làm việc. Phiên của các dự án khác nhau chạy độc lập, mỗi phiên trong thư mục dự án của mình.
 - <strong>Có thể bật cơ chế giới hạn phiên trong dự án của nó.</strong> Khi bật <strong>Giữ phiên trong dự án của chính nó</strong>, phiên dự án sửa tệp hoặc cập nhật nhánh trong một dự án đã đăng ký khác sẽ bị chặn và được yêu cầu xin mở phiên của dự án kia.
 
 <Aside type="caution" title="Giới hạn của cơ chế bảo vệ">
-Cơ chế này mặc định tắt và chỉ áp dụng cho phiên dự án. Phiên bảng điều khiển và terminal của bạn nằm ngoài phạm vi. Cơ chế kiểm tra các công cụ sửa tệp của tác tử và thay đổi nhánh, nên tệp ghi bằng lệnh shell chỉ bị phát hiện khi được commit. Kiểm tra sửa tệp áp dụng từ lần khởi chạy tiếp theo của phiên, còn kiểm tra commit và cập nhật nhánh áp dụng ngay với cả phiên đang chạy. Cơ chế không hoàn nguyên thay đổi chưa commit trong dự án khác. Khi không đủ thông tin để quyết định, cơ chế cho phép thao tác tiếp tục.
+Cơ chế này mặc định tắt và chỉ áp dụng cho phiên dự án. Phiên trung tâm và terminal của bạn nằm ngoài phạm vi. Cơ chế kiểm tra các công cụ sửa tệp của tác tử và thay đổi nhánh, nên tệp ghi bằng lệnh shell chỉ bị phát hiện khi được commit. Kiểm tra sửa tệp áp dụng từ lần khởi chạy tiếp theo của phiên, còn kiểm tra commit và cập nhật nhánh áp dụng ngay với cả phiên đang chạy. Cơ chế không hoàn nguyên thay đổi chưa commit trong dự án khác. Khi không đủ thông tin để quyết định, cơ chế cho phép thao tác tiếp tục.
 </Aside>
 
 ## Cách sử dụng
 
 <Steps>
 
-1. Chọn <strong>Bảng điều khiển mới</strong>, đặt tên như “Dự án cá nhân”, chọn tác tử mặc định và tạo bảng điều khiển. Bảng điều khiển chứa các dự án và phiên. Bỏ qua bước này nếu đã có bảng điều khiển.
+1. Chọn <strong>Không gian làm việc mới</strong>, đặt tên như “Dự án cá nhân”, chọn tác tử mặc định và tạo không gian làm việc. Không gian làm việc chứa các dự án và phiên. Bỏ qua bước này nếu đã có không gian làm việc.
 2. Chọn <strong>Thêm dự án</strong> rồi chọn thư mục dự án mà bạn biết rõ.
 3. Chọn <strong>Phiên mới</strong> dưới tên dự án, xác nhận tác tử và tài khoản, rồi chọn <strong>Mở</strong>. Nếu tác tử hỏi có tin cậy thư mục không, hãy đối chiếu đường dẫn trước khi quyết định.
 4. Nhập “Cho tôi biết thư mục làm việc và các thư mục chính của dự án này”, rồi kiểm tra các đường dẫn trong câu trả lời.
@@ -39,11 +39,11 @@ Cơ chế này mặc định tắt và chỉ áp dụng cho phiên dự án. Phi
 
 ## Điều chỉnh mặc định của dự án
 
-Trong menu dự án, chọn <strong>Cài đặt dự án</strong>. Đặt tác tử mặc định, tài khoản, mô hình và mức suy luận. Khi mở phiên, lựa chọn tác tử thủ công được ưu tiên, sau đó đến cài đặt dự án rồi đến mặc định của bảng điều khiển.
+Trong menu dự án, chọn <strong>Cài đặt dự án</strong>. Đặt tác tử mặc định, tài khoản, mô hình và mức suy luận. Khi mở phiên, lựa chọn tác tử thủ công được ưu tiên, sau đó đến cài đặt dự án rồi đến mặc định của không gian làm việc.
 
 Mở <strong>Nâng cao</strong> và chọn thẻ tác nhân trong <strong>Cài đặt khởi chạy tác tử</strong> để đặt mô hình và mức suy luận. Phần <strong>Quy trình Git</strong> bên dưới áp dụng cho toàn bộ dự án.
 
-<Screenshot id="project-launch-settings" alt="Hộp thoại “Cài đặt dự án”, trong đó tác tử mặc định và cài đặt khởi chạy đều theo bảng điều khiển." />
+<Screenshot id="project-launch-settings" alt="Hộp thoại “Cài đặt dự án”, trong đó tác tử mặc định và cài đặt khởi chạy đều theo không gian làm việc." />
 
 ## Giới hạn phiên sửa các dự án khác
 

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import OctoboardProtocol
 
-/// A console's or a project place's memory as the daemon holds it, kept current while `follow` runs: ported from the
+/// A workspace's or a project place's memory as the daemon holds it, kept current while `follow` runs: ported from the
 /// desktop window's `useMemory`. The daemon sends no memory in its `snapshot`, so the index is asked for at the start
 /// and after every `snapshot`, and kept by the changes it broadcasts, whoever made them; a change broadcast while the
 /// index is being asked for is put over the reply. An entry's content is read when it is opened (`read`), and a content

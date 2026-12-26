@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Account, Agent, Session } from "../protocol";
 import { DaemonProvider, type Daemon } from "../store";
 import { testDaemon } from "../test/testDaemon";
@@ -26,19 +26,19 @@ const ASKING = '[role="alertdialog"]';
 const half = (agent: Agent): Account => ({ id: `${agent}-half`, agent, name: "Half", config_dir: `/a/${agent}`, share_default_config: true, share_default_config_incomplete: true, disabled: false, versions: {} });
 const complete = (agent: Agent): Account => ({ ...half(agent), share_default_config_incomplete: false });
 
-/** A console whose new sessions of every agent open on that agent's `account`. */
-const consoleOn = (accounts: Account[]) => consoleOf("c-1", "Main", { accounts: Object.fromEntries(accounts.map((account) => [account.agent, account.id])) });
+/** A workspace whose new sessions of every agent open on that agent's `account`. */
+const workspaceOn = (accounts: Account[]) => workspaceOf("c-1", "Main", { accounts: Object.fromEntries(accounts.map((account) => [account.agent, account.id])) });
 const project = projectOf("p-1", "c-1", "Search API");
 
 function render(accounts: Account[], ui: (daemon: Daemon) => React.ReactElement, sessions: Session[] = []) {
-  const parent = consoleOn(accounts);
+  const parent = workspaceOn(accounts);
   const request = vi.fn(async (body: { type: string }) => {
     if (body.type === "locate_conversation_to_resume") return { type: "conversation_located", id: null, location: { kind: "archived_session", session: "s-old" } };
     return body.type === "ack" ? { type: "ack", id: null } : { type: "session_opened", id: null, session: sessionOf("s-new", parent.id, undefined, "", "idle") };
   });
   const daemon = testDaemon({
     state: {
-      consoles: new Map([[parent.id, parent]]),
+      workspaces: new Map([[parent.id, parent]]),
       projects: new Map([[project.id, project]]),
       sessions: new Map(sessions.map((session) => [session.id, session])),
     },
@@ -78,7 +78,7 @@ function renderProbe(): ConfirmLaunch {
 const escape = () => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })));
 
 const sessionDialog = (daemon: Daemon, onResume: (sessionId: string) => Promise<void> = async () => {}) => (
-  <SessionDialog console={daemon.store.getState().consoles.get("c-1")!} project={project} binding={{ kind: "choose" }} sessions={[]} onClose={() => {}} onOpened={() => {}} onResume={onResume} />
+  <SessionDialog workspace={daemon.store.getState().workspaces.get("c-1")!} project={project} binding={{ kind: "choose" }} sessions={[]} onClose={() => {}} onOpened={() => {}} onResume={onResume} />
 );
 const handoffDialog = () => (
   <HandoffDialog session={sessionOf("s-1", "c-1", project.id, "Fix search", "idle")} onClose={() => {}} onHandedOff={() => {}} />
@@ -255,7 +255,7 @@ it("View in Settings on a new session's question closes the session dialog and s
   onTestFinished(registerSettingsLauncher(open));
   const onClose = vi.fn();
   const { request } = render([half("claude")], (daemon) => (
-    <SessionDialog console={daemon.store.getState().consoles.get("c-1")!} project={project} binding={{ kind: "choose" }} sessions={[]} onClose={onClose} onOpened={() => {}} onResume={async () => {}} />
+    <SessionDialog workspace={daemon.store.getState().workspaces.get("c-1")!} project={project} binding={{ kind: "choose" }} sessions={[]} onClose={onClose} onOpened={() => {}} onResume={async () => {}} />
   ));
   await press("Open");
   await press("View in Settings");

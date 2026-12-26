@@ -1,4 +1,4 @@
-//! The coordinator's SQLite storage: hosts, accounts, consoles and their memory, projects, sessions,
+//! The coordinator's SQLite storage: hosts, accounts, workspaces and their memory, projects, sessions,
 //! report-panel pages, the question sets sessions are waiting to have answered, trusted
 //! directories, the information held for interrupted sessions, branch origins, the application
 //! settings, and where the holders run the daemon's terminals.
@@ -17,7 +17,7 @@
 //! renamed variant cannot mean one thing in the database and another on the socket.
 //!
 //! Values that belong to a provider are rows keyed by the provider's id (an account's and a
-//! session's `agent`, the child tables of consoles and projects, `provider_settings`) or entries of
+//! session's `agent`, the child tables of workspaces and projects, `provider_settings`) or entries of
 //! a JSON column keyed by it. A provider that is no longer registered may still be named in the
 //! file: its rows and entries are kept, left out of what is loaded, and left in place by the writes
 //! of the registered providers' values. A default agent naming one reads as the first registered
@@ -28,13 +28,12 @@
 //! always read and written whole, so `read_project` stays a single-row read.
 //!
 //! `Report` is not among these tables: it is an in-flight struct passed between the project
-//! session's `report` tool and the console session, never stored of its own accord (see
+//! session's `report` tool and the hub session, never stored of its own accord (see
 //! `messaging/reporting.rs`).
 
 mod accounts;
 mod agents;
 mod branch_origins;
-mod consoles;
 mod extension_rules;
 mod extensions;
 mod failure;
@@ -56,6 +55,7 @@ mod sessions;
 mod settings;
 #[cfg(test)]
 mod test_support;
+mod workspaces;
 
 use std::path::Path;
 use std::sync::Mutex;

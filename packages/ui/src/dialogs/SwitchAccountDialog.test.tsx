@@ -18,9 +18,9 @@ vi.mock("../preferences/theme", () => ({ useOctoboardTheme: () => ({ resolved: "
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const target = accountOf("claude-work", "claude", "Work", "/accounts/work");
-const parent = sessionOf("parent", "console", undefined, "Coordinator", "idle");
-const child = sessionOf("child", "console", "project", "Child", "idle", { bound_to: parent.id });
-const unrelated = sessionOf("unrelated", "console", "other-project", "Unrelated", "idle");
+const parent = sessionOf("parent", "workspace", undefined, "Coordinator", "idle");
+const child = sessionOf("child", "workspace", "project", "Child", "idle", { bound_to: parent.id });
+const unrelated = sessionOf("unrelated", "workspace", "other-project", "Unrelated", "idle");
 const sessionsOf = (sessions: Session[]) => new Map(sessions.map((session) => [session.id, session]));
 const radios = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
 const confirm = () => buttons().find((button) => button.textContent === "Switch")!;
@@ -67,7 +67,7 @@ it("shows the descendant scope and count as information when both scopes contain
     { ...unrelated, id: "already-target", account_id: target.id },
     { ...unrelated, id: "archived-unrelated", status: "archived" as const },
     { ...unrelated, id: "other-agent", agent: "codex" },
-    { ...unrelated, id: "other-console", console_id: "elsewhere" },
+    { ...unrelated, id: "other-workspace", workspace_id: "elsewhere" },
     { ...unrelated, id: "switching", switching_account: true },
   ];
   const { store, onSwitchAccounts } = mount([parent, child, archived, grandchild, ...ineligible, unrelated]);
@@ -87,21 +87,21 @@ it("offers both scopes when an eligible unrelated session exists, defaulting to 
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id, child.id], target.id, target.name);
 });
 
-it("updates scope choices live and reads the chosen console targets when confirmed", async () => {
+it("updates scope choices live and reads the chosen workspace targets when confirmed", async () => {
   const { store, onSwitchAccounts } = mount([parent, child]);
   expect(radios()).toHaveLength(0);
   act(() => store.setState({ sessions: sessionsOf([parent, child, unrelated]) }));
   expect(radios().map((radio) => radio.checked)).toEqual([true, false]);
-  await click(radios().find((radio) => radio.value === "console")!);
+  await click(radios().find((radio) => radio.value === "workspace")!);
   const openedLater = { ...unrelated, id: "opened-later" };
   act(() => store.setState({ sessions: sessionsOf([parent, child, unrelated, openedLater]) }));
   await click(confirm());
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id, child.id, unrelated.id, openedLater.id], target.id, target.name);
 });
 
-it("falls back to the session scope when a previously selected console scope becomes redundant", async () => {
+it("falls back to the session scope when a previously selected workspace scope becomes redundant", async () => {
   const { store, onSwitchAccounts } = mount([parent, unrelated]);
-  await click(radios().find((radio) => radio.value === "console")!);
+  await click(radios().find((radio) => radio.value === "workspace")!);
   act(() => store.setState({ sessions: sessionsOf([parent, { ...unrelated, account_id: target.id }]) }));
   expect(radios()).toHaveLength(0);
   expect(document.body.textContent).toContain("Its process restarts under the new account and the conversation continues there.");
@@ -109,9 +109,9 @@ it("falls back to the session scope when a previously selected console scope bec
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id], target.id, target.name);
 });
 
-it("does not reuse a hidden console selection to include unrelated sessions during the launch confirmation", async () => {
+it("does not reuse a hidden workspace selection to include unrelated sessions during the launch confirmation", async () => {
   const { store, onSwitchAccounts } = mount([parent, child, unrelated]);
-  await click(radios().find((radio) => radio.value === "console")!);
+  await click(radios().find((radio) => radio.value === "workspace")!);
   act(() => store.setState({
     sessions: sessionsOf([parent, child]),
     settings: { ...store.getState().settings, accounts: [{ ...target, share_default_config_incomplete: true }] },
@@ -142,7 +142,7 @@ it("keeps the fresh-conversation explanation when only one unused session can sw
   expect(document.body.textContent).toContain("with a fresh conversation, as nothing has been typed into it yet.");
 });
 
-it("keeps the console choice available after the selected session is deleted", async () => {
+it("keeps the workspace choice available after the selected session is deleted", async () => {
   const { store, onSwitchAccounts } = mount([parent, unrelated]);
   act(() => store.setState({ sessions: sessionsOf([unrelated]) }));
   expect(radios().map((radio) => radio.checked)).toEqual([true, false]);
@@ -150,7 +150,7 @@ it("keeps the console choice available after the selected session is deleted", a
   expect(confirm().disabled).toBe(true);
   await click(confirm());
   expect(onSwitchAccounts).not.toHaveBeenCalled();
-  await click(radios().find((radio) => radio.value === "console")!);
+  await click(radios().find((radio) => radio.value === "workspace")!);
   expect(confirm().disabled).toBe(false);
   await click(confirm());
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([unrelated.id], target.id, target.name);
@@ -177,7 +177,7 @@ async function refusedAsSignedOut(agent: string, account: string) {
   withModality("pointer");
   fakeTimers({ now: new Date("2026-11-16T00:00:00Z") });
   onTestFinished(acknowledgeAllAlerts);
-  const own = sessionOf("own", "console", undefined, "Own", "idle", { agent });
+  const own = sessionOf("own", "workspace", undefined, "Own", "idle", { agent });
   const target = accountOf(account, agent, "Work", "/accounts/work");
   const daemon = testDaemon({ state: { sessions: sessionsOf([own]), accountQuotas: [signedOut(agent, account)] } });
   daemon.store.setState({ settings: { ...daemon.store.getState().settings, accounts: [target] } });

@@ -2,8 +2,8 @@ import Foundation
 import OctoboardProtocol
 
 /// What a dialog that starts a session of some agent asks for: a port of the desktop UI's `useLaunchChoice`. The agent
-/// and its account open on what a new session of the project (or, without one, the console) would use and the user can
-/// change them; the model, effort and compatibility switches follow the project or console until changed.
+/// and its account open on what a new session of the project (or, without one, the workspace) would use and the user can
+/// change them; the model, effort and compatibility switches follow the project or workspace until changed.
 public struct LaunchPicks: Equatable, Sendable {
   public private(set) var agent: String?
   public private(set) var accounts: [String: String?] = [:]
@@ -31,7 +31,7 @@ public struct LaunchPicks: Equatable, Sendable {
 
 /// What a launch choice is resolved from.
 public struct LaunchChoiceInput: Sendable {
-  public var console: ControlOutput.Console
+  public var workspace: ControlOutput.Workspace
   public var project: ControlOutput.Project?
   /// A session that is of a project even though `project` is nil (a handoff of a project session).
   public var projectSession: Bool
@@ -48,12 +48,12 @@ public struct LaunchChoiceInput: Sendable {
   public var defaultName: String
 
   public init(
-    console: ControlOutput.Console, project: ControlOutput.Project?, projectSession: Bool? = nil,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, projectSession: Bool? = nil,
     exclude: String? = nil,
     forced: AccountChoice? = nil, allowSignedOut: Bool = false, context: LaunchContext,
     defaultName: String
   ) {
-    self.console = console
+    self.workspace = workspace
     self.project = project
     self.projectSession = projectSession ?? (project != nil)
     self.exclude = exclude
@@ -103,14 +103,14 @@ public struct LaunchChoice: Sendable {
 }
 
 public enum LaunchChoices {
-  /// The agent a new session of the project (or, without one, the console) resolves to, whether or not it may be
-  /// picked: the project's default, else the console's project session default; a console session's: the console's
+  /// The agent a new session of the project (or, without one, the workspace) resolves to, whether or not it may be
+  /// picked: the project's default, else the workspace's project session default; a hub session's: the workspace's
   /// default.
   public static func targetAgent(
-    console: ControlOutput.Console, project: ControlOutput.Project?, projectSession: Bool
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, projectSession: Bool
   ) -> String {
     project?.defaultAgent
-      ?? (projectSession ? (console.projectSessionAgent ?? console.defaultAgent) : console.defaultAgent)
+      ?? (projectSession ? (workspace.projectSessionAgent ?? workspace.defaultAgent) : workspace.defaultAgent)
   }
 
   public static func resolve(_ picks: LaunchPicks, _ input: LaunchChoiceInput) -> LaunchChoice {
@@ -128,12 +128,12 @@ public enum LaunchChoices {
         return entry.choice
       }
       return AccountRules.agentOpening(
-        console: input.console, project: input.project, agent: agent, context: context, groups: groups)
+        workspace: input.workspace, project: input.project, agent: agent, context: context, groups: groups)
     }
     let selectable = AgentRules.pickable(context).filter { agent in
       groups.contains { $0.agent == agent && $0.selectable }
     }
-    let wanted = targetAgent(console: input.console, project: input.project, projectSession: input.projectSession)
+    let wanted = targetAgent(workspace: input.workspace, project: input.project, projectSession: input.projectSession)
     // A value is kept for the refusal when no agent can be chosen, without returning the excluded agent.
     let initialAgent =
       selectable.contains(wanted)
@@ -142,7 +142,7 @@ public enum LaunchChoices {
         ?? AgentRules.inListingOrder(context.addedAgents, AgentRules.served(context.providers))
         .first { $0 != input.exclude } ?? wanted
     let initial = AccountRules.agentOpening(
-      console: input.console, project: input.project, agent: initialAgent, context: context, groups: groups)
+      workspace: input.workspace, project: input.project, agent: initialAgent, context: context, groups: groups)
     let forcedSelectable = input.forced.flatMap { AccountRules.find(allGroups, $0) }?.selectable ?? false
     let choice =
       input.forced.flatMap { forcedSelectable ? $0 : nil }
@@ -154,7 +154,7 @@ public enum LaunchChoices {
     let overrides = picks.overrides[choice.agent] ?? LaunchRules.Overrides()
     let display = context.providers.first { $0.id == choice.agent }?.modelDisplay
     let inherited = LaunchRules.inherited(
-      console: input.console, project: input.project, agent: choice.agent, display: display,
+      workspace: input.workspace, project: input.project, agent: choice.agent, display: display,
       projectSession: input.projectSession)
     let chosen = AccountRules.find(groups, choice)?.entry
     var problem: AccountProblem?
@@ -209,15 +209,15 @@ extension LaunchPicks {
   }
 }
 
-/// The console sessions a new project session may report to.
+/// The hub sessions a new project session may report to.
 public enum OwnerChoices {
-  /// The console's console sessions that are neither archived nor still starting (a launch that may yet fail and remove
+  /// The workspace's hub sessions that are neither archived nor still starting (a launch that may yet fail and remove
   /// the session), the most recently started first.
   public static func offered(
-    _ sessions: [String: ControlOutput.Session], console: String
+    _ sessions: [String: ControlOutput.Session], workspace: String
   ) -> [ControlOutput.Session] {
     sessions.values.filter {
-      $0.consoleId == console && $0.kind == .console && $0.status != .archived && $0.status != .starting
+      $0.workspaceId == workspace && $0.kind == .hub && $0.status != .archived && $0.status != .starting
     }.sorted { ($0.startedAt, $1.id) > ($1.startedAt, $0.id) }
   }
 }

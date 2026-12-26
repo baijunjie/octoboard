@@ -8,7 +8,7 @@ public enum ControlOutput {}
 
 extension ControlOutput {
   /// A named config directory of one agent, kept once for the whole application and referred to by
-  /// id wherever a config directory is referred to — a console's per-agent setting, a session's own
+  /// id wherever a config directory is referred to — a workspace's per-agent setting, a session's own
   /// copy of it. Every agent also has a *default* account, which is not a row here: it is the state
   /// of pinning nothing. Its name is [`DEFAULT_ACCOUNT_NAME`] until the user gives it one of their
   /// own (`Settings::default_account_names`, set by `set_default_account_name`), and it cannot be
@@ -21,7 +21,7 @@ extension ControlOutput {
     /// against [`DEFAULT_ACCOUNT_NAME`] rather than left unchecked. Names are not compared across
     /// agents.
     public var name: String
-    /// Absolute, lexically normalised, exactly as a console's pinned directory is stored today.
+    /// Absolute, lexically normalised, exactly as a workspace's pinned directory is stored today.
     /// Existence is not checked when this is set: the directory is created on first launch (by
     /// Claude Code itself, by the Codex adapter for Codex), so a user pointing an account at a
     /// directory they are about to create should not be stopped — this may therefore name a
@@ -3624,8 +3624,8 @@ extension ControlOutput {
     /// The Octoboard version that produced the document, for diagnosing one that misbehaves. An
     /// import never reads it; `null` when the producer did not record one.
     public var exportedBy: String?
-    /// The application settings that are not console-scoped. Present when at least one section
-    /// of them was exported, whichever consoles the export holds.
+    /// The application settings that are not workspace-scoped. Present when at least one section
+    /// of them was exported, whichever workspaces the export holds.
     public var settings: ControlOutput.DocumentSettings?
     /// The account structure. Present exactly when the export included it; a reader that does not
     /// know the field ignores it.
@@ -3634,17 +3634,17 @@ extension ControlOutput {
     /// sign-in. Present exactly when the export included them, empty when the library has none; a
     /// reader that does not know the field ignores it.
     public var connectors: [ControlOutput.DocumentConnector]?
-    /// The consoles exported, which may be none.
-    public var consoles: [ControlOutput.DocumentConsole]
+    /// The workspaces exported, which may be none.
+    public var workspaces: [ControlOutput.DocumentWorkspace]
 
-    public init(format: String = "octoboard-configuration", version: Int, exportedBy: String? = nil, settings: ControlOutput.DocumentSettings? = nil, accounts: ControlOutput.DocumentAccounts? = nil, connectors: [ControlOutput.DocumentConnector]? = nil, consoles: [ControlOutput.DocumentConsole]) {
+    public init(format: String = "octoboard-configuration", version: Int, exportedBy: String? = nil, settings: ControlOutput.DocumentSettings? = nil, accounts: ControlOutput.DocumentAccounts? = nil, connectors: [ControlOutput.DocumentConnector]? = nil, workspaces: [ControlOutput.DocumentWorkspace]) {
       self.format = format
       self.version = version
       self.exportedBy = exportedBy
       self.settings = settings
       self.accounts = accounts
       self.connectors = connectors
-      self.consoles = consoles
+      self.workspaces = workspaces
     }
 
     enum CodingKeys: String, CodingKey {
@@ -3654,7 +3654,7 @@ extension ControlOutput {
       case settings
       case accounts
       case connectors
-      case consoles
+      case workspaces
     }
 
     public init(from decoder: any Decoder) throws {
@@ -3665,7 +3665,7 @@ extension ControlOutput {
       self.settings = try container.decodeIfPresent(ControlOutput.DocumentSettings.self, forKey: .settings)
       self.accounts = try container.decodeIfPresent(ControlOutput.DocumentAccounts.self, forKey: .accounts)
       self.connectors = try container.decodeIfPresent([ControlOutput.DocumentConnector].self, forKey: .connectors)
-      self.consoles = try container.decode([ControlOutput.DocumentConsole].self, forKey: .consoles)
+      self.workspaces = try container.decode([ControlOutput.DocumentWorkspace].self, forKey: .workspaces)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -3676,7 +3676,7 @@ extension ControlOutput {
       try container.encodeNullable(settings, forKey: .settings)
       try container.encodeIfPresent(accounts, forKey: .accounts)
       try container.encodeIfPresent(connectors, forKey: .connectors)
-      try container.encode(consoles, forKey: .consoles)
+      try container.encode(workspaces, forKey: .workspaces)
     }
   }
 
@@ -4573,187 +4573,6 @@ extension ControlOutput {
   }
 
 
-  public struct Console: Codable, Equatable, Sendable {
-    public var id: String
-    public var name: String
-    public var workdir: String
-    /// The agent a console session of this console is of.
-    public var defaultAgent: ControlOutput.Agent
-    /// The agent a project session falls back to when its project names none; `None` follows
-    /// `default_agent`. Read it through [`Console::project_session_default`].
-    public var projectSessionAgent: ControlOutput.Agent?
-    /// The account each agent's sessions opened in this console read, by id; one setting per
-    /// agent, and a session reads only its own agent's. `null` means that agent's default account
-    /// — the state of pinning nothing. What a referenced account resolves to at launch is
-    /// `Account.config_dir`, read through `crate::store`, not carried here.
-    public var accounts: [String: String?]
-    /// The model and reasoning effort a console session of this console is launched with, in the
-    /// agent's own spelling; one pair per agent, and a session reads only its own agent's. `null`
-    /// leaves the choice to the agent. Read when a console session is opened or resumed, so one
-    /// already running keeps what it started with; a project session never reads it.
-    public var launch: [String: ControlOutput.Launch]
-    /// The model and reasoning effort a project session of this console is launched with when
-    /// neither the session nor its project names one, in the agent's own spelling; one pair per
-    /// agent, as for the console session pair. `null` leaves the choice to the agent. Read at every
-    /// launch, so a session already running keeps what it started with.
-    public var projectSessionLaunch: [String: ControlOutput.Launch]
-    /// A custom avatar as an `image/*` `data:` URL of at most 256 KiB; unset shows the default
-    /// glyph.
-    public var icon: String?
-    /// The user's own text added after the console session's built-in instructions, inside user
-    /// tags; `None` adds nothing. Never reachable through the MCP tools.
-    public var consoleSessionPrompt: String?
-    public var createdAt: Int
-    /// The version of each field a form edits, by path (`crate::state::FieldVersions`): always
-    /// every path of the record. A write names the version it was based on in `base_versions`.
-    public var versions: [String: Int]
-
-    public init(id: String, name: String, workdir: String, defaultAgent: ControlOutput.Agent, projectSessionAgent: ControlOutput.Agent? = nil, accounts: [String: String?], launch: [String: ControlOutput.Launch], projectSessionLaunch: [String: ControlOutput.Launch], icon: String? = nil, consoleSessionPrompt: String? = nil, createdAt: Int, versions: [String: Int]) {
-      self.id = id
-      self.name = name
-      self.workdir = workdir
-      self.defaultAgent = defaultAgent
-      self.projectSessionAgent = projectSessionAgent
-      self.accounts = accounts
-      self.launch = launch
-      self.projectSessionLaunch = projectSessionLaunch
-      self.icon = icon
-      self.consoleSessionPrompt = consoleSessionPrompt
-      self.createdAt = createdAt
-      self.versions = versions
-    }
-
-    enum CodingKeys: String, CodingKey {
-      case id
-      case name
-      case workdir
-      case defaultAgent = "default_agent"
-      case projectSessionAgent = "project_session_agent"
-      case accounts
-      case launch
-      case projectSessionLaunch = "project_session_launch"
-      case icon
-      case consoleSessionPrompt = "console_session_prompt"
-      case createdAt = "created_at"
-      case versions
-    }
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.id = try container.decode(String.self, forKey: .id)
-      self.name = try container.decode(String.self, forKey: .name)
-      self.workdir = try container.decode(String.self, forKey: .workdir)
-      self.defaultAgent = try container.decode(ControlOutput.Agent.self, forKey: .defaultAgent)
-      self.projectSessionAgent = try container.decodeIfPresent(ControlOutput.Agent.self, forKey: .projectSessionAgent)
-      self.accounts = try container.decode([String: String?].self, forKey: .accounts)
-      self.launch = try container.decode([String: ControlOutput.Launch].self, forKey: .launch)
-      self.projectSessionLaunch = try container.decode([String: ControlOutput.Launch].self, forKey: .projectSessionLaunch)
-      self.icon = try container.decodeIfPresent(String.self, forKey: .icon)
-      self.consoleSessionPrompt = try container.decodeIfPresent(String.self, forKey: .consoleSessionPrompt)
-      self.createdAt = try container.decode(Int.self, forKey: .createdAt)
-      self.versions = try container.decode([String: Int].self, forKey: .versions)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(id, forKey: .id)
-      try container.encode(name, forKey: .name)
-      try container.encode(workdir, forKey: .workdir)
-      try container.encode(defaultAgent, forKey: .defaultAgent)
-      try container.encodeNullable(projectSessionAgent, forKey: .projectSessionAgent)
-      try container.encode(accounts, forKey: .accounts)
-      try container.encode(launch, forKey: .launch)
-      try container.encode(projectSessionLaunch, forKey: .projectSessionLaunch)
-      try container.encodeNullable(icon, forKey: .icon)
-      try container.encodeNullable(consoleSessionPrompt, forKey: .consoleSessionPrompt)
-      try container.encode(createdAt, forKey: .createdAt)
-      try container.encode(versions, forKey: .versions)
-    }
-  }
-
-
-  /// A console session's badge colour, one of a fixed palette of sixteen colour families, in hue
-  /// order around the colour wheel and then the muted ones, assigned on creation and changed
-  /// afterwards only by the user (see `Session.colour`). The daemon only ever hands the label
-  /// around; what each one looks like in the light and the dark appearance is the UI's own
-  /// (`packages/ui/src/sessions/sessionColours.ts`), not here. A stored label must stay readable,
-  /// so once a release has stored it, one is renamed or removed only together with a schema version
-  /// step (`SCHEMA_VERSION` in `apps/daemon/src/store/schema.rs`).
-  public enum ConsoleSessionColour: RawRepresentable, Codable, Hashable, Sendable {
-    case red
-    case orange
-    case amber
-    case yellow
-    case lime
-    case green
-    case teal
-    case cyan
-    case sky
-    case blue
-    case indigo
-    case violet
-    case fuchsia
-    case pink
-    case brown
-    case gray
-    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
-    case unrecognized(String)
-
-    public init(rawValue: String) {
-      switch rawValue {
-      case "red": self = .red
-      case "orange": self = .orange
-      case "amber": self = .amber
-      case "yellow": self = .yellow
-      case "lime": self = .lime
-      case "green": self = .green
-      case "teal": self = .teal
-      case "cyan": self = .cyan
-      case "sky": self = .sky
-      case "blue": self = .blue
-      case "indigo": self = .indigo
-      case "violet": self = .violet
-      case "fuchsia": self = .fuchsia
-      case "pink": self = .pink
-      case "brown": self = .brown
-      case "gray": self = .gray
-      default: self = .unrecognized(rawValue)
-      }
-    }
-
-    public var rawValue: String {
-      switch self {
-      case .red: "red"
-      case .orange: "orange"
-      case .amber: "amber"
-      case .yellow: "yellow"
-      case .lime: "lime"
-      case .green: "green"
-      case .teal: "teal"
-      case .cyan: "cyan"
-      case .sky: "sky"
-      case .blue: "blue"
-      case .indigo: "indigo"
-      case .violet: "violet"
-      case .fuchsia: "fuchsia"
-      case .pink: "pink"
-      case .brown: "brown"
-      case .gray: "gray"
-      case .unrecognized(let value): value
-      }
-    }
-
-    public init(from decoder: any Decoder) throws {
-      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.singleValueContainer()
-      try container.encode(rawValue)
-    }
-  }
-
-
   public enum ContentKind: RawRepresentable, Codable, Hashable, Sendable {
     case text
     case binary
@@ -5350,7 +5169,7 @@ extension ControlOutput {
     /// A session of the asking project that is not archived records it, running or without a
     /// process: its conversation is in use already.
     case liveSession(LiveSession)
-    /// A session outside the asking project, a console session included, records it in any state.
+    /// A session outside the asking project, a hub session included, records it in any state.
     case outsideProject(OutsideProject)
     /// No session records it, and an agent's own records do, in this account (`null` for the
     /// agent's default account).
@@ -5447,7 +5266,7 @@ extension ControlOutput {
       }
     }
 
-    /// A session outside the asking project, a console session included, records it in any state.
+    /// A session outside the asking project, a hub session included, records it in any state.
     public struct OutsideProject: Codable, Equatable, Sendable {
       public var session: String
 
@@ -6385,8 +6204,8 @@ extension ControlOutput {
     /// Whether it is turned on.
     public var enabled: Bool
     public var server: ControlOutput.ConnectorServer
-    /// Its assignment rules, in order. The export leaves out of a rule a console the document does
-    /// not carry, and a rule left with no console.
+    /// Its assignment rules, in order. The export leaves out of a rule a workspace the document does
+    /// not carry, and a rule left with no workspace.
     public var rules: [ControlOutput.DocumentConnectorRule]
 
     public init(name: String, description: String? = nil, enabled: Bool, server: ControlOutput.ConnectorServer, rules: [ControlOutput.DocumentConnectorRule]) {
@@ -6425,117 +6244,40 @@ extension ControlOutput {
   }
 
 
-  /// One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their
-  /// places in the document's `consoles` rather than by ids.
+  /// One assignment rule of a document's connector: `ExtensionRule` with its workspaces named by their
+  /// places in the document's `workspaces` rather than by ids.
   public struct DocumentConnectorRule: Codable, Equatable, Sendable {
-    /// The indices in `consoles` of the consoles whose sessions the rule matches; absent for every
-    /// console.
-    public var consoles: [Int]?
+    /// The indices in `workspaces` of the workspaces whose sessions the rule matches; absent for every
+    /// workspace.
+    public var workspaces: [Int]?
     public var sessionKinds: ControlOutput.ExtensionSessionKinds
     /// The agents whose sessions the rule matches; absent for every agent.
     public var agents: [ControlOutput.Agent]?
 
-    public init(consoles: [Int]? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
-      self.consoles = consoles
+    public init(workspaces: [Int]? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
+      self.workspaces = workspaces
       self.sessionKinds = sessionKinds
       self.agents = agents
     }
 
     enum CodingKeys: String, CodingKey {
-      case consoles
+      case workspaces
       case sessionKinds = "session_kinds"
       case agents
     }
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.consoles = try container.decodeIfPresent([Int].self, forKey: .consoles)
+      self.workspaces = try container.decodeIfPresent([Int].self, forKey: .workspaces)
       self.sessionKinds = try container.decode(ControlOutput.ExtensionSessionKinds.self, forKey: .sessionKinds)
       self.agents = try container.decodeIfPresent([ControlOutput.Agent].self, forKey: .agents)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encodeIfPresent(consoles, forKey: .consoles)
+      try container.encodeIfPresent(workspaces, forKey: .workspaces)
       try container.encode(sessionKinds, forKey: .sessionKinds)
       try container.encodeIfPresent(agents, forKey: .agents)
-    }
-  }
-
-
-  /// A console's own settings and the projects associated with it.
-  public struct DocumentConsole: Codable, Equatable, Sendable {
-    public var name: String
-    public var icon: String?
-    public var defaultAgent: ControlOutput.Agent
-    /// The agent a project session falls back to; absent or `null` follows `default_agent`.
-    public var projectSessionAgent: ControlOutput.Agent?
-    /// Each agent's account, by name; `null` is that agent's default account.
-    public var accounts: [String: ControlOutput.AccountName?]
-    /// Each agent's model and effort for a console session.
-    public var launch: [String: ControlOutput.Launch]
-    /// The model and effort a project session falls back to.
-    public var projectSessionLaunch: [String: ControlOutput.Launch]
-    /// The user's own addition to the console session's instructions; absent is none.
-    public var consoleSessionPrompt: String?
-    /// The console's memory entries, the most recently updated first, without its local ones,
-    /// which hold only on the exporting machine. Absent in a document written before memory
-    /// travelled, which gives the console none. A project's place's memory never travels.
-    public var memories: [ControlOutput.DocumentMemoryEntry]?
-    public var projects: [ControlOutput.DocumentProject]
-
-    public init(name: String, icon: String? = nil, defaultAgent: ControlOutput.Agent, projectSessionAgent: ControlOutput.Agent? = nil, accounts: [String: ControlOutput.AccountName?], launch: [String: ControlOutput.Launch], projectSessionLaunch: [String: ControlOutput.Launch], consoleSessionPrompt: String? = nil, memories: [ControlOutput.DocumentMemoryEntry]? = nil, projects: [ControlOutput.DocumentProject]) {
-      self.name = name
-      self.icon = icon
-      self.defaultAgent = defaultAgent
-      self.projectSessionAgent = projectSessionAgent
-      self.accounts = accounts
-      self.launch = launch
-      self.projectSessionLaunch = projectSessionLaunch
-      self.consoleSessionPrompt = consoleSessionPrompt
-      self.memories = memories
-      self.projects = projects
-    }
-
-    enum CodingKeys: String, CodingKey {
-      case name
-      case icon
-      case defaultAgent = "default_agent"
-      case projectSessionAgent = "project_session_agent"
-      case accounts
-      case launch
-      case projectSessionLaunch = "project_session_launch"
-      case consoleSessionPrompt = "console_session_prompt"
-      case memories
-      case projects
-    }
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.name = try container.decode(String.self, forKey: .name)
-      self.icon = try container.decodeIfPresent(String.self, forKey: .icon)
-      self.defaultAgent = try container.decode(ControlOutput.Agent.self, forKey: .defaultAgent)
-      self.projectSessionAgent = try container.decodeIfPresent(ControlOutput.Agent.self, forKey: .projectSessionAgent)
-      self.accounts = try container.decode([String: ControlOutput.AccountName?].self, forKey: .accounts)
-      self.launch = try container.decode([String: ControlOutput.Launch].self, forKey: .launch)
-      self.projectSessionLaunch = try container.decode([String: ControlOutput.Launch].self, forKey: .projectSessionLaunch)
-      self.consoleSessionPrompt = try container.decodeIfPresent(String.self, forKey: .consoleSessionPrompt)
-      self.memories = try container.decodeIfPresent([ControlOutput.DocumentMemoryEntry].self, forKey: .memories)
-      self.projects = try container.decode([ControlOutput.DocumentProject].self, forKey: .projects)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(name, forKey: .name)
-      try container.encodeNullable(icon, forKey: .icon)
-      try container.encode(defaultAgent, forKey: .defaultAgent)
-      try container.encodeNullable(projectSessionAgent, forKey: .projectSessionAgent)
-      try container.encode(accounts, forKey: .accounts)
-      try container.encode(launch, forKey: .launch)
-      try container.encode(projectSessionLaunch, forKey: .projectSessionLaunch)
-      try container.encodeNullable(consoleSessionPrompt, forKey: .consoleSessionPrompt)
-      try container.encodeIfPresent(memories, forKey: .memories)
-      try container.encode(projects, forKey: .projects)
     }
   }
 
@@ -6579,7 +6321,7 @@ extension ControlOutput {
   }
 
 
-  /// One entry of a console's memory as a document carries it: what its writer gave, without its
+  /// One entry of a workspace's memory as a document carries it: what its writer gave, without its
   /// id, who wrote it, when, or its version, which belong to the machine it was written on; an
   /// import gives it a new id, not local.
   public struct DocumentMemoryEntry: Codable, Equatable, Sendable {
@@ -6950,6 +6692,83 @@ extension ControlOutput {
   }
 
 
+  /// A workspace's own settings and the projects associated with it.
+  public struct DocumentWorkspace: Codable, Equatable, Sendable {
+    public var name: String
+    public var icon: String?
+    public var defaultAgent: ControlOutput.Agent
+    /// The agent a project session falls back to; absent or `null` follows `default_agent`.
+    public var projectSessionAgent: ControlOutput.Agent?
+    /// Each agent's account, by name; `null` is that agent's default account.
+    public var accounts: [String: ControlOutput.AccountName?]
+    /// Each agent's model and effort for a hub session.
+    public var launch: [String: ControlOutput.Launch]
+    /// The model and effort a project session falls back to.
+    public var projectSessionLaunch: [String: ControlOutput.Launch]
+    /// The user's own addition to the hub session's instructions; absent is none.
+    public var hubSessionPrompt: String?
+    /// The workspace's memory entries, the most recently updated first, without its local ones,
+    /// which hold only on the exporting machine. Absent in a document written before memory
+    /// travelled, which gives the workspace none. A project's place's memory never travels.
+    public var memories: [ControlOutput.DocumentMemoryEntry]?
+    public var projects: [ControlOutput.DocumentProject]
+
+    public init(name: String, icon: String? = nil, defaultAgent: ControlOutput.Agent, projectSessionAgent: ControlOutput.Agent? = nil, accounts: [String: ControlOutput.AccountName?], launch: [String: ControlOutput.Launch], projectSessionLaunch: [String: ControlOutput.Launch], hubSessionPrompt: String? = nil, memories: [ControlOutput.DocumentMemoryEntry]? = nil, projects: [ControlOutput.DocumentProject]) {
+      self.name = name
+      self.icon = icon
+      self.defaultAgent = defaultAgent
+      self.projectSessionAgent = projectSessionAgent
+      self.accounts = accounts
+      self.launch = launch
+      self.projectSessionLaunch = projectSessionLaunch
+      self.hubSessionPrompt = hubSessionPrompt
+      self.memories = memories
+      self.projects = projects
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case name
+      case icon
+      case defaultAgent = "default_agent"
+      case projectSessionAgent = "project_session_agent"
+      case accounts
+      case launch
+      case projectSessionLaunch = "project_session_launch"
+      case hubSessionPrompt = "hub_session_prompt"
+      case memories
+      case projects
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.icon = try container.decodeIfPresent(String.self, forKey: .icon)
+      self.defaultAgent = try container.decode(ControlOutput.Agent.self, forKey: .defaultAgent)
+      self.projectSessionAgent = try container.decodeIfPresent(ControlOutput.Agent.self, forKey: .projectSessionAgent)
+      self.accounts = try container.decode([String: ControlOutput.AccountName?].self, forKey: .accounts)
+      self.launch = try container.decode([String: ControlOutput.Launch].self, forKey: .launch)
+      self.projectSessionLaunch = try container.decode([String: ControlOutput.Launch].self, forKey: .projectSessionLaunch)
+      self.hubSessionPrompt = try container.decodeIfPresent(String.self, forKey: .hubSessionPrompt)
+      self.memories = try container.decodeIfPresent([ControlOutput.DocumentMemoryEntry].self, forKey: .memories)
+      self.projects = try container.decode([ControlOutput.DocumentProject].self, forKey: .projects)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(name, forKey: .name)
+      try container.encodeNullable(icon, forKey: .icon)
+      try container.encode(defaultAgent, forKey: .defaultAgent)
+      try container.encodeNullable(projectSessionAgent, forKey: .projectSessionAgent)
+      try container.encode(accounts, forKey: .accounts)
+      try container.encode(launch, forKey: .launch)
+      try container.encode(projectSessionLaunch, forKey: .projectSessionLaunch)
+      try container.encodeNullable(hubSessionPrompt, forKey: .hubSessionPrompt)
+      try container.encodeIfPresent(memories, forKey: .memories)
+      try container.encode(projects, forKey: .projects)
+    }
+  }
+
+
   public enum EntryKind: RawRepresentable, Codable, Hashable, Sendable {
     case file
     case directory
@@ -7068,8 +6887,8 @@ extension ControlOutput {
     /// It follows the setting, the sessions' work and what the host allows, so it is sent on its
     /// own rather than with the settings.
     case keepAwakeHeldUpdated(KeepAwakeHeldUpdated)
-    case consoleUpserted(ConsoleUpserted)
-    case consoleDeleted(ConsoleDeleted)
+    case workspaceUpserted(WorkspaceUpserted)
+    case workspaceDeleted(WorkspaceDeleted)
     case projectUpserted(ProjectUpserted)
     case projectDeleted(ProjectDeleted)
     case sessionUpserted(SessionUpserted)
@@ -7077,7 +6896,7 @@ extension ControlOutput {
     /// A shell terminal was created or changed: its title, its state, whether it is busy. The whole
     /// record, like every other upsert.
     case shellTerminalUpserted(ShellTerminalUpserted)
-    /// A shell terminal was closed, or ended with the removal of its project or console, or with the
+    /// A shell terminal was closed, or ended with the removal of its project or workspace, or with the
     /// daemon.
     case shellTerminalDeleted(ShellTerminalDeleted)
     /// The reply to `create_shell_terminal`, naming the terminal it started. The same record is
@@ -7171,11 +6990,11 @@ extension ControlOutput {
     case configurationExported(ConfigurationExported)
     /// The reply to `inspect_configuration` (see "Configuration import" in
     /// `apps/daemon/PROTOCOL.md`): the settings and accounts the document carries,
-    /// and one entry per console of the document, in its order.
+    /// and one entry per workspace of the document, in its order.
     case configurationInspected(ConfigurationInspected)
     /// The reply to `import_configuration`: what came of the settings and accounts asked for, and
-    /// one entry per console of the document, in its order, each naming the console created for
-    /// it; no entry at all with `apply_consoles` false.
+    /// one entry per workspace of the document, in its order, each naming the workspace created for
+    /// it; no entry at all with `apply_workspaces` false.
     case configurationImported(ConfigurationImported)
     /// Where one item of a running `import_configuration` stands, broadcast to every client; a
     /// client keeps the events whose `import_id` is the one it sent. Every item the import will
@@ -7194,8 +7013,8 @@ extension ControlOutput {
     case scheduledTaskSaved(ScheduledTaskSaved)
     /// A scheduled task was created or changed: the whole record.
     case scheduledTaskUpserted(ScheduledTaskUpserted)
-    /// A scheduled task was deleted, by id. The tasks of a deleted console or project go with it
-    /// and are not announced one by one: a client drops them on `console_deleted` and
+    /// A scheduled task was deleted, by id. The tasks of a deleted workspace or project go with it
+    /// and are not announced one by one: a client drops them on `workspace_deleted` and
     /// `project_deleted`.
     case scheduledTaskDeleted(ScheduledTaskDeleted)
     /// The reply to `list_scheduled_task_runs`: the task's kept runs, most recent first.
@@ -7311,8 +7130,8 @@ extension ControlOutput {
     case extensionUpdatesChecked(ExtensionUpdatesChecked)
     /// The assignment rules of the package `extension`, in order: the reply to
     /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
-    /// package's rules change: a replacement, or a console deletion taking that console out of the
-    /// rules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such
+    /// package's rules change: a replacement, or a workspace deletion taking that workspace out of the
+    /// rules naming it (a rule left with no workspace is deleted; a package's own deletion is not announced here). `revision` moves on at every such
     /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
     /// no later ones, and of two announcements a client keeps the one with the higher revision.
     /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
@@ -7479,8 +7298,8 @@ extension ControlOutput {
       case .trustedDirectoriesUpdated: "trusted_directories_updated"
       case .settingsUpdated: "settings_updated"
       case .keepAwakeHeldUpdated: "keep_awake_held_updated"
-      case .consoleUpserted: "console_upserted"
-      case .consoleDeleted: "console_deleted"
+      case .workspaceUpserted: "workspace_upserted"
+      case .workspaceDeleted: "workspace_deleted"
       case .projectUpserted: "project_upserted"
       case .projectDeleted: "project_deleted"
       case .sessionUpserted: "session_upserted"
@@ -7619,8 +7438,8 @@ extension ControlOutput {
       case "trusted_directories_updated": self = .trustedDirectoriesUpdated(try TrustedDirectoriesUpdated(from: decoder))
       case "settings_updated": self = .settingsUpdated(try SettingsUpdated(from: decoder))
       case "keep_awake_held_updated": self = .keepAwakeHeldUpdated(try KeepAwakeHeldUpdated(from: decoder))
-      case "console_upserted": self = .consoleUpserted(try ConsoleUpserted(from: decoder))
-      case "console_deleted": self = .consoleDeleted(try ConsoleDeleted(from: decoder))
+      case "workspace_upserted": self = .workspaceUpserted(try WorkspaceUpserted(from: decoder))
+      case "workspace_deleted": self = .workspaceDeleted(try WorkspaceDeleted(from: decoder))
       case "project_upserted": self = .projectUpserted(try ProjectUpserted(from: decoder))
       case "project_deleted": self = .projectDeleted(try ProjectDeleted(from: decoder))
       case "session_upserted": self = .sessionUpserted(try SessionUpserted(from: decoder))
@@ -7758,8 +7577,8 @@ extension ControlOutput {
       case .trustedDirectoriesUpdated(let value): try value.encode(to: encoder)
       case .settingsUpdated(let value): try value.encode(to: encoder)
       case .keepAwakeHeldUpdated(let value): try value.encode(to: encoder)
-      case .consoleUpserted(let value): try value.encode(to: encoder)
-      case .consoleDeleted(let value): try value.encode(to: encoder)
+      case .workspaceUpserted(let value): try value.encode(to: encoder)
+      case .workspaceDeleted(let value): try value.encode(to: encoder)
       case .projectUpserted(let value): try value.encode(to: encoder)
       case .projectDeleted(let value): try value.encode(to: encoder)
       case .sessionUpserted(let value): try value.encode(to: encoder)
@@ -8478,7 +8297,7 @@ extension ControlOutput {
 
     public struct Snapshot: Codable, Equatable, Sendable {
       public var hosts: [ControlOutput.Host]
-      public var consoles: [ControlOutput.Console]
+      public var workspaces: [ControlOutput.Workspace]
       public var projects: [ControlOutput.Project]
       public var sessions: [ControlOutput.Session]
       public var trustedDirectories: [String]
@@ -8544,9 +8363,9 @@ extension ControlOutput {
       /// and sends none of their requests.
       public var pushService: ControlOutput.PushService?
 
-      public init(hosts: [ControlOutput.Host], consoles: [ControlOutput.Console], projects: [ControlOutput.Project], sessions: [ControlOutput.Session], trustedDirectories: [String], settings: ControlOutput.Settings, providers: [ControlOutput.ProviderInfo], gitStatuses: [ControlOutput.GitStatus], agentAvailability: [ControlOutput.AgentAvailability], accountQuotas: [ControlOutput.AccountQuota], accountLogins: [ControlOutput.AccountLogin], accountSharing: [ControlOutput.AccountSharing], agentCliStatuses: [ControlOutput.AgentCliStatus], daemonUpdate: ControlOutput.DaemonUpdateStatus? = nil, homeDir: String? = nil, host: ControlOutput.HostInfo, keepAwakeHeld: Bool, shellTerminals: [ControlOutput.ShellTerminal], remoteAccess: ControlOutput.RemoteAccess? = nil, attachments: ControlOutput.AttachmentLimits? = nil, messageQueues: [ControlOutput.SessionMessageQueue]? = nil, heldMessages: [ControlOutput.SessionHeldMessages]? = nil, pushService: ControlOutput.PushService? = nil) {
+      public init(hosts: [ControlOutput.Host], workspaces: [ControlOutput.Workspace], projects: [ControlOutput.Project], sessions: [ControlOutput.Session], trustedDirectories: [String], settings: ControlOutput.Settings, providers: [ControlOutput.ProviderInfo], gitStatuses: [ControlOutput.GitStatus], agentAvailability: [ControlOutput.AgentAvailability], accountQuotas: [ControlOutput.AccountQuota], accountLogins: [ControlOutput.AccountLogin], accountSharing: [ControlOutput.AccountSharing], agentCliStatuses: [ControlOutput.AgentCliStatus], daemonUpdate: ControlOutput.DaemonUpdateStatus? = nil, homeDir: String? = nil, host: ControlOutput.HostInfo, keepAwakeHeld: Bool, shellTerminals: [ControlOutput.ShellTerminal], remoteAccess: ControlOutput.RemoteAccess? = nil, attachments: ControlOutput.AttachmentLimits? = nil, messageQueues: [ControlOutput.SessionMessageQueue]? = nil, heldMessages: [ControlOutput.SessionHeldMessages]? = nil, pushService: ControlOutput.PushService? = nil) {
         self.hosts = hosts
-        self.consoles = consoles
+        self.workspaces = workspaces
         self.projects = projects
         self.sessions = sessions
         self.trustedDirectories = trustedDirectories
@@ -8572,7 +8391,7 @@ extension ControlOutput {
 
       enum CodingKeys: String, CodingKey {
         case hosts
-        case consoles
+        case workspaces
         case projects
         case sessions
         case trustedDirectories = "trusted_directories"
@@ -8599,7 +8418,7 @@ extension ControlOutput {
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.hosts = try container.decode([ControlOutput.Host].self, forKey: .hosts)
-        self.consoles = try container.decode([ControlOutput.Console].self, forKey: .consoles)
+        self.workspaces = try container.decode([ControlOutput.Workspace].self, forKey: .workspaces)
         self.projects = try container.decode([ControlOutput.Project].self, forKey: .projects)
         self.sessions = try container.decode([ControlOutput.Session].self, forKey: .sessions)
         self.trustedDirectories = try container.decode([String].self, forKey: .trustedDirectories)
@@ -8626,7 +8445,7 @@ extension ControlOutput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(hosts, forKey: .hosts)
-        try container.encode(consoles, forKey: .consoles)
+        try container.encode(workspaces, forKey: .workspaces)
         try container.encode(projects, forKey: .projects)
         try container.encode(sessions, forKey: .sessions)
         try container.encode(trustedDirectories, forKey: .trustedDirectories)
@@ -8927,47 +8746,47 @@ extension ControlOutput {
       }
     }
 
-    public struct ConsoleUpserted: Codable, Equatable, Sendable {
-      public var console: ControlOutput.Console
+    public struct WorkspaceUpserted: Codable, Equatable, Sendable {
+      public var workspace: ControlOutput.Workspace
 
-      public init(console: ControlOutput.Console) {
-        self.console = console
+      public init(workspace: ControlOutput.Workspace) {
+        self.workspace = workspace
       }
 
       enum CodingKeys: String, CodingKey {
-        case console
+        case workspace
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.console = try container.decode(ControlOutput.Console.self, forKey: .console)
+        self.workspace = try container.decode(ControlOutput.Workspace.self, forKey: .workspace)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(console, forKey: .console)
+        try container.encode(workspace, forKey: .workspace)
       }
     }
 
-    public struct ConsoleDeleted: Codable, Equatable, Sendable {
-      public var console: String
+    public struct WorkspaceDeleted: Codable, Equatable, Sendable {
+      public var workspace: String
 
-      public init(console: String) {
-        self.console = console
+      public init(workspace: String) {
+        self.workspace = workspace
       }
 
       enum CodingKeys: String, CodingKey {
-        case console
+        case workspace
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.console = try container.decode(String.self, forKey: .console)
+        self.workspace = try container.decode(String.self, forKey: .workspace)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(console, forKey: .console)
+        try container.encode(workspace, forKey: .workspace)
       }
     }
 
@@ -9083,7 +8902,7 @@ extension ControlOutput {
       }
     }
 
-    /// A shell terminal was closed, or ended with the removal of its project or console, or with the
+    /// A shell terminal was closed, or ended with the removal of its project or workspace, or with the
     /// daemon.
     public struct ShellTerminalDeleted: Codable, Equatable, Sendable {
       public var shellTerminal: String
@@ -9372,16 +9191,16 @@ extension ControlOutput {
       public var session: String
       /// What an approval does.
       public var action: ControlOutput.SessionRequestAction
-      /// Whether the session asked for would be a console session or a project session; for
+      /// Whether the session asked for would be a hub session or a project session; for
       /// `switch` and `handoff`, which the target is; for the scheduled task actions, which
       /// session the task starts (a task's target after the change).
       public var kind: ControlOutput.SessionKind
-      /// The console the new session would be in, or the console of the session to bring back,
-      /// switch or hand off; for the scheduled task actions, the task's console after the change.
-      public var console: String
+      /// The workspace the new session would be in, or the workspace of the session to bring back,
+      /// switch or hand off; for the scheduled task actions, the task's workspace after the change.
+      public var workspace: String
       /// The project the new session would be in, or the project of the session to bring back,
-      /// switch or hand off; null for a console session; for the scheduled task actions, the
-      /// task's project after the change, null for a console task.
+      /// switch or hand off; null for a hub session; for the scheduled task actions, the
+      /// task's project after the change, null for a workspace task.
       public var project: String?
       /// The agent the new session would run, or the agent of the session to bring back or
       /// switch; for `handoff`, the receiving agent; for the scheduled task actions, the agent
@@ -9431,12 +9250,12 @@ extension ControlOutput {
       /// Milliseconds since the epoch, which is what orders several requests oldest first.
       public var requestedAt: Int
 
-      public init(requestId: String, session: String, action: ControlOutput.SessionRequestAction, kind: ControlOutput.SessionKind, console: String, project: String? = nil, agent: ControlOutput.Agent, target: String? = nil, owner: String? = nil, reopenedOwners: [String], account: String? = nil, conversation: String? = nil, branches: [String], model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], scheduledTask: ControlOutput.ScheduledTaskAsked? = nil, `extension`: ControlOutput.ExtensionAsked? = nil, prompt: String? = nil, requestedAt: Int) {
+      public init(requestId: String, session: String, action: ControlOutput.SessionRequestAction, kind: ControlOutput.SessionKind, workspace: String, project: String? = nil, agent: ControlOutput.Agent, target: String? = nil, owner: String? = nil, reopenedOwners: [String], account: String? = nil, conversation: String? = nil, branches: [String], model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], scheduledTask: ControlOutput.ScheduledTaskAsked? = nil, `extension`: ControlOutput.ExtensionAsked? = nil, prompt: String? = nil, requestedAt: Int) {
         self.requestId = requestId
         self.session = session
         self.action = action
         self.kind = kind
-        self.console = console
+        self.workspace = workspace
         self.project = project
         self.agent = agent
         self.target = target
@@ -9459,7 +9278,7 @@ extension ControlOutput {
         case session
         case action
         case kind
-        case console
+        case workspace
         case project
         case agent
         case target
@@ -9483,7 +9302,7 @@ extension ControlOutput {
         self.session = try container.decode(String.self, forKey: .session)
         self.action = try container.decode(ControlOutput.SessionRequestAction.self, forKey: .action)
         self.kind = try container.decode(ControlOutput.SessionKind.self, forKey: .kind)
-        self.console = try container.decode(String.self, forKey: .console)
+        self.workspace = try container.decode(String.self, forKey: .workspace)
         self.project = try container.decodeIfPresent(String.self, forKey: .project)
         self.agent = try container.decode(ControlOutput.Agent.self, forKey: .agent)
         self.target = try container.decodeIfPresent(String.self, forKey: .target)
@@ -9507,7 +9326,7 @@ extension ControlOutput {
         try container.encode(session, forKey: .session)
         try container.encode(action, forKey: .action)
         try container.encode(kind, forKey: .kind)
-        try container.encode(console, forKey: .console)
+        try container.encode(workspace, forKey: .workspace)
         try container.encodeNullable(project, forKey: .project)
         try container.encode(agent, forKey: .agent)
         try container.encodeNullable(target, forKey: .target)
@@ -9959,7 +9778,7 @@ extension ControlOutput {
 
     /// The reply to `inspect_configuration` (see "Configuration import" in
     /// `apps/daemon/PROTOCOL.md`): the settings and accounts the document carries,
-    /// and one entry per console of the document, in its order.
+    /// and one entry per workspace of the document, in its order.
     public struct ConfigurationInspected: Codable, Equatable, Sendable {
       public var id: String?
       public var settings: ControlOutput.InspectedSettings?
@@ -9969,18 +9788,18 @@ extension ControlOutput {
       public var accounts: ControlOutput.InspectedAccounts?
       /// One entry per connector of the document, in its order; absent when it carries none.
       public var connectors: [ControlOutput.InspectedConnector]?
-      public var consoles: [ControlOutput.InspectedConsole]
+      public var workspaces: [ControlOutput.InspectedWorkspace]
       /// The version of every settings field as it was read before the current values the
       /// reply shows, for `import_configuration`'s `settings_versions`.
       public var settingsVersions: [String: Int]
 
-      public init(id: String? = nil, settings: ControlOutput.InspectedSettings? = nil, settingsSections: [ControlOutput.SettingsSection], accounts: ControlOutput.InspectedAccounts? = nil, connectors: [ControlOutput.InspectedConnector]? = nil, consoles: [ControlOutput.InspectedConsole], settingsVersions: [String: Int]) {
+      public init(id: String? = nil, settings: ControlOutput.InspectedSettings? = nil, settingsSections: [ControlOutput.SettingsSection], accounts: ControlOutput.InspectedAccounts? = nil, connectors: [ControlOutput.InspectedConnector]? = nil, workspaces: [ControlOutput.InspectedWorkspace], settingsVersions: [String: Int]) {
         self.id = id
         self.settings = settings
         self.settingsSections = settingsSections
         self.accounts = accounts
         self.connectors = connectors
-        self.consoles = consoles
+        self.workspaces = workspaces
         self.settingsVersions = settingsVersions
       }
 
@@ -9990,7 +9809,7 @@ extension ControlOutput {
         case settingsSections = "settings_sections"
         case accounts
         case connectors
-        case consoles
+        case workspaces
         case settingsVersions = "settings_versions"
       }
 
@@ -10001,7 +9820,7 @@ extension ControlOutput {
         self.settingsSections = try container.decode([ControlOutput.SettingsSection].self, forKey: .settingsSections)
         self.accounts = try container.decodeIfPresent(ControlOutput.InspectedAccounts.self, forKey: .accounts)
         self.connectors = try container.decodeIfPresent([ControlOutput.InspectedConnector].self, forKey: .connectors)
-        self.consoles = try container.decode([ControlOutput.InspectedConsole].self, forKey: .consoles)
+        self.workspaces = try container.decode([ControlOutput.InspectedWorkspace].self, forKey: .workspaces)
         self.settingsVersions = try container.decode([String: Int].self, forKey: .settingsVersions)
       }
 
@@ -10012,14 +9831,14 @@ extension ControlOutput {
         try container.encode(settingsSections, forKey: .settingsSections)
         try container.encodeNullable(accounts, forKey: .accounts)
         try container.encodeIfPresent(connectors, forKey: .connectors)
-        try container.encode(consoles, forKey: .consoles)
+        try container.encode(workspaces, forKey: .workspaces)
         try container.encode(settingsVersions, forKey: .settingsVersions)
       }
     }
 
     /// The reply to `import_configuration`: what came of the settings and accounts asked for, and
-    /// one entry per console of the document, in its order, each naming the console created for
-    /// it; no entry at all with `apply_consoles` false.
+    /// one entry per workspace of the document, in its order, each naming the workspace created for
+    /// it; no entry at all with `apply_workspaces` false.
     public struct ConfigurationImported: Codable, Equatable, Sendable {
       public var id: String?
       public var settingsApplied: ControlOutput.DocumentSettings?
@@ -10031,16 +9850,16 @@ extension ControlOutput {
       /// What came of each connector of the document, in its order; absent unless
       /// `apply_connectors` asked for them.
       public var connectors: [ControlOutput.ImportedConnector]?
-      public var consoles: [ControlOutput.ImportedConsole]
+      public var workspaces: [ControlOutput.ImportedWorkspace]
 
-      public init(id: String? = nil, settingsApplied: ControlOutput.DocumentSettings? = nil, settingsError: ControlOutput.ImportFailure? = nil, cloneDirApplied: String? = nil, accounts: ControlOutput.ImportedAccounts? = nil, connectors: [ControlOutput.ImportedConnector]? = nil, consoles: [ControlOutput.ImportedConsole]) {
+      public init(id: String? = nil, settingsApplied: ControlOutput.DocumentSettings? = nil, settingsError: ControlOutput.ImportFailure? = nil, cloneDirApplied: String? = nil, accounts: ControlOutput.ImportedAccounts? = nil, connectors: [ControlOutput.ImportedConnector]? = nil, workspaces: [ControlOutput.ImportedWorkspace]) {
         self.id = id
         self.settingsApplied = settingsApplied
         self.settingsError = settingsError
         self.cloneDirApplied = cloneDirApplied
         self.accounts = accounts
         self.connectors = connectors
-        self.consoles = consoles
+        self.workspaces = workspaces
       }
 
       enum CodingKeys: String, CodingKey {
@@ -10050,7 +9869,7 @@ extension ControlOutput {
         case cloneDirApplied = "clone_dir_applied"
         case accounts
         case connectors
-        case consoles
+        case workspaces
       }
 
       public init(from decoder: any Decoder) throws {
@@ -10061,7 +9880,7 @@ extension ControlOutput {
         self.cloneDirApplied = try container.decodeIfPresent(String.self, forKey: .cloneDirApplied)
         self.accounts = try container.decodeIfPresent(ControlOutput.ImportedAccounts.self, forKey: .accounts)
         self.connectors = try container.decodeIfPresent([ControlOutput.ImportedConnector].self, forKey: .connectors)
-        self.consoles = try container.decode([ControlOutput.ImportedConsole].self, forKey: .consoles)
+        self.workspaces = try container.decode([ControlOutput.ImportedWorkspace].self, forKey: .workspaces)
       }
 
       public func encode(to encoder: any Encoder) throws {
@@ -10072,7 +9891,7 @@ extension ControlOutput {
         try container.encodeIfPresent(cloneDirApplied, forKey: .cloneDirApplied)
         try container.encodeNullable(accounts, forKey: .accounts)
         try container.encodeIfPresent(connectors, forKey: .connectors)
-        try container.encode(consoles, forKey: .consoles)
+        try container.encode(workspaces, forKey: .workspaces)
       }
     }
 
@@ -10206,8 +10025,8 @@ extension ControlOutput {
       }
     }
 
-    /// A scheduled task was deleted, by id. The tasks of a deleted console or project go with it
-    /// and are not announced one by one: a client drops them on `console_deleted` and
+    /// A scheduled task was deleted, by id. The tasks of a deleted workspace or project go with it
+    /// and are not announced one by one: a client drops them on `workspace_deleted` and
     /// `project_deleted`.
     public struct ScheduledTaskDeleted: Codable, Equatable, Sendable {
       public var task: String
@@ -11227,8 +11046,8 @@ extension ControlOutput {
 
     /// The assignment rules of the package `extension`, in order: the reply to
     /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
-    /// package's rules change: a replacement, or a console deletion taking that console out of the
-    /// rules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such
+    /// package's rules change: a replacement, or a workspace deletion taking that workspace out of the
+    /// rules naming it (a rule left with no workspace is deleted; a package's own deletion is not announced here). `revision` moves on at every such
     /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
     /// no later ones, and of two announcements a client keeps the one with the higher revision.
     /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
@@ -12881,8 +12700,8 @@ extension ControlOutput {
     public var enabled: Bool?
     /// For `set_extension_rules`, the rules that would replace the package's, in order; empty
     /// leaves the package reaching no session. For an install or an import, the rules the new
-    /// package will be given: those the call named, else the default ones (every console's
-    /// console and project sessions, of every agent).
+    /// package will be given: those the call named, else the default ones (every workspace's
+    /// hub and project sessions, of every agent).
     public var rules: [ControlOutput.ExtensionRule]?
     /// For `update_connector`, the name the connector `extension` is given, where the call
     /// renames it.
@@ -13500,39 +13319,39 @@ extension ControlOutput {
 
   /// One assignment rule of a package: the sessions it reaches, in three dimensions.
   public struct ExtensionRule: Codable, Equatable, Sendable {
-    /// The consoles whose sessions the rule matches, so that the package stays invisible to every
-    /// other console; absent for every console. A list names each console once and is never
-    /// empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+    /// The workspaces whose sessions the rule matches, so that the package stays invisible to every
+    /// other workspace; absent for every workspace. A list names each workspace once and is never
+    /// empty. A workspace is taken out of the rule when it is deleted, and the rule goes with its
     /// last one.
-    public var consoleIds: [String]?
+    public var workspaceIds: [String]?
     /// The kind of session the rule matches.
     public var sessionKinds: ControlOutput.ExtensionSessionKinds
     /// The agents whose sessions the rule matches; absent for every agent. An empty list matches
     /// none.
     public var agents: [ControlOutput.Agent]?
 
-    public init(consoleIds: [String]? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
-      self.consoleIds = consoleIds
+    public init(workspaceIds: [String]? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
+      self.workspaceIds = workspaceIds
       self.sessionKinds = sessionKinds
       self.agents = agents
     }
 
     enum CodingKeys: String, CodingKey {
-      case consoleIds = "console_ids"
+      case workspaceIds = "workspace_ids"
       case sessionKinds = "session_kinds"
       case agents
     }
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.consoleIds = try container.decodeIfPresent([String].self, forKey: .consoleIds)
+      self.workspaceIds = try container.decodeIfPresent([String].self, forKey: .workspaceIds)
       self.sessionKinds = try container.decode(ControlOutput.ExtensionSessionKinds.self, forKey: .sessionKinds)
       self.agents = try container.decodeIfPresent([ControlOutput.Agent].self, forKey: .agents)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encodeIfPresent(consoleIds, forKey: .consoleIds)
+      try container.encodeIfPresent(workspaceIds, forKey: .workspaceIds)
       try container.encode(sessionKinds, forKey: .sessionKinds)
       try container.encodeIfPresent(agents, forKey: .agents)
     }
@@ -13541,7 +13360,7 @@ extension ControlOutput {
 
   /// Which kind of session a rule matches.
   public enum ExtensionSessionKinds: RawRepresentable, Codable, Hashable, Sendable {
-    case console
+    case hub
     case project
     case both
     /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
@@ -13549,7 +13368,7 @@ extension ControlOutput {
 
     public init(rawValue: String) {
       switch rawValue {
-      case "console": self = .console
+      case "hub": self = .hub
       case "project": self = .project
       case "both": self = .both
       default: self = .unrecognized(rawValue)
@@ -13558,7 +13377,7 @@ extension ControlOutput {
 
     public var rawValue: String {
       switch self {
-      case .console: "console"
+      case .hub: "hub"
       case .project: "project"
       case .both: "both"
       case .unrecognized(let value): value
@@ -13630,19 +13449,15 @@ extension ControlOutput {
     public var pluginMcpServers: ControlOutput.ExtensionDelivery
     /// The agents a plugin defines, which the session's agent can start as agents of its own:
     /// loaded with the plugin, or given one by one per launch. There is no fallback for them.
-    ///
-    /// Not sent by a daemon released in this generation (0.2.5, 0.2.6, 0.2.7): nil from it.
-    public var pluginAgents: ControlOutput.ExtensionDelivery?
+    public var pluginAgents: ControlOutput.ExtensionDelivery
     /// The commands a plugin defines, which the user can run in the session: loaded with the plugin, or
     /// given one by one per launch. There is no fallback for them.
-    ///
-    /// Not sent by a daemon released in this generation (0.2.5, 0.2.6, 0.2.7): nil from it.
-    public var pluginCommands: ControlOutput.ExtensionDelivery?
+    public var pluginCommands: ControlOutput.ExtensionDelivery
     /// A plugin as a whole, its hooks, agents and commands included, loaded by the agent per
     /// launch. There is no fallback for it.
     public var plugins: ControlOutput.ExtensionDelivery
 
-    public init(skills: ControlOutput.ExtensionDelivery, pluginMcpServers: ControlOutput.ExtensionDelivery, pluginAgents: ControlOutput.ExtensionDelivery? = nil, pluginCommands: ControlOutput.ExtensionDelivery? = nil, plugins: ControlOutput.ExtensionDelivery) {
+    public init(skills: ControlOutput.ExtensionDelivery, pluginMcpServers: ControlOutput.ExtensionDelivery, pluginAgents: ControlOutput.ExtensionDelivery, pluginCommands: ControlOutput.ExtensionDelivery, plugins: ControlOutput.ExtensionDelivery) {
       self.skills = skills
       self.pluginMcpServers = pluginMcpServers
       self.pluginAgents = pluginAgents
@@ -13662,8 +13477,8 @@ extension ControlOutput {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       self.skills = try container.decode(ControlOutput.ExtensionDelivery.self, forKey: .skills)
       self.pluginMcpServers = try container.decode(ControlOutput.ExtensionDelivery.self, forKey: .pluginMcpServers)
-      self.pluginAgents = try container.decodeIfPresent(ControlOutput.ExtensionDelivery.self, forKey: .pluginAgents)
-      self.pluginCommands = try container.decodeIfPresent(ControlOutput.ExtensionDelivery.self, forKey: .pluginCommands)
+      self.pluginAgents = try container.decode(ControlOutput.ExtensionDelivery.self, forKey: .pluginAgents)
+      self.pluginCommands = try container.decode(ControlOutput.ExtensionDelivery.self, forKey: .pluginCommands)
       self.plugins = try container.decode(ControlOutput.ExtensionDelivery.self, forKey: .plugins)
     }
 
@@ -13671,8 +13486,8 @@ extension ControlOutput {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(skills, forKey: .skills)
       try container.encode(pluginMcpServers, forKey: .pluginMcpServers)
-      try container.encodeIfPresent(pluginAgents, forKey: .pluginAgents)
-      try container.encodeIfPresent(pluginCommands, forKey: .pluginCommands)
+      try container.encode(pluginAgents, forKey: .pluginAgents)
+      try container.encode(pluginCommands, forKey: .pluginCommands)
       try container.encode(plugins, forKey: .plugins)
     }
   }
@@ -14516,7 +14331,7 @@ extension ControlOutput {
     /// (the server form). A fact of the daemon on its host, which the snapshot fills in.
     public var application: Bool
     /// Whether `export_configuration` reads `projects`: always true for this daemon. Absent from
-    /// a daemon that predates it, which exports every project of the console asked for whatever
+    /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     public var exportProjects: Bool
 
@@ -14741,6 +14556,88 @@ extension ControlOutput {
   }
 
 
+  /// A hub session's badge colour, one of a fixed palette of sixteen colour families, in hue
+  /// order around the colour wheel and then the muted ones, assigned on creation and changed
+  /// afterwards only by the user (see `Session.colour`). The daemon only ever hands the label
+  /// around; what each one looks like in the light and the dark appearance is the UI's own
+  /// (`packages/ui/src/sessions/sessionColours.ts`), not here. A stored label must stay readable,
+  /// so once a release has stored it, one is renamed or removed only together with a schema version
+  /// step (`SCHEMA_VERSION` in `apps/daemon/src/store/schema.rs`).
+  public enum HubSessionColour: RawRepresentable, Codable, Hashable, Sendable {
+    case red
+    case orange
+    case amber
+    case yellow
+    case lime
+    case green
+    case teal
+    case cyan
+    case sky
+    case blue
+    case indigo
+    case violet
+    case fuchsia
+    case pink
+    case brown
+    case gray
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "red": self = .red
+      case "orange": self = .orange
+      case "amber": self = .amber
+      case "yellow": self = .yellow
+      case "lime": self = .lime
+      case "green": self = .green
+      case "teal": self = .teal
+      case "cyan": self = .cyan
+      case "sky": self = .sky
+      case "blue": self = .blue
+      case "indigo": self = .indigo
+      case "violet": self = .violet
+      case "fuchsia": self = .fuchsia
+      case "pink": self = .pink
+      case "brown": self = .brown
+      case "gray": self = .gray
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .red: "red"
+      case .orange: "orange"
+      case .amber: "amber"
+      case .yellow: "yellow"
+      case .lime: "lime"
+      case .green: "green"
+      case .teal: "teal"
+      case .cyan: "cyan"
+      case .sky: "sky"
+      case .blue: "blue"
+      case .indigo: "indigo"
+      case .violet: "violet"
+      case .fuchsia: "fuchsia"
+      case .pink: "pink"
+      case .brown: "brown"
+      case .gray: "gray"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
   /// The original file of a snapshot, resolved on the daemon at attachment time.
   /// Only the daemon sets this metadata. It is not an instruction to load the file.
   public struct ImageOrigin: Codable, Equatable, Sendable {
@@ -14813,7 +14710,7 @@ extension ControlOutput {
   /// One thing an import creates or applies, named by its place in the document: the indices are
   /// those of `resolutions` and `account_resolutions`.
   public indirect enum ImportItem: Codable, Equatable, Sendable {
-    case console(Console)
+    case workspace(Workspace)
     case project(Project)
     /// The `account`th account of `agent` in the document, the agent's parts read as one.
     case account(Account)
@@ -14821,7 +14718,7 @@ extension ControlOutput {
     case cloneDir
     /// The settings of the Agent accounts section, applied after the accounts.
     case agentSettings
-    /// The `connector`th connector of the document, created after the consoles.
+    /// The `connector`th connector of the document, created after the workspaces.
     case connector(Connector)
     /// The application settings, without the default clone directory.
     case settings
@@ -14835,7 +14732,7 @@ extension ControlOutput {
     /// The `kind` this value is written with.
     public var tag: String {
       switch self {
-      case .console: "console"
+      case .workspace: "workspace"
       case .project: "project"
       case .account: "account"
       case .cloneDir: "clone_dir"
@@ -14849,7 +14746,7 @@ extension ControlOutput {
     public init(from decoder: any Decoder) throws {
       let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
       switch tag {
-      case "console": self = .console(try Console(from: decoder))
+      case "workspace": self = .workspace(try Workspace(from: decoder))
       case "project": self = .project(try Project(from: decoder))
       case "account": self = .account(try Account(from: decoder))
       case "clone_dir": self = .cloneDir
@@ -14862,7 +14759,7 @@ extension ControlOutput {
 
     public func encode(to encoder: any Encoder) throws {
       switch self {
-      case .console(let value): try value.encode(to: encoder)
+      case .workspace(let value): try value.encode(to: encoder)
       case .project(let value): try value.encode(to: encoder)
       case .account(let value): try value.encode(to: encoder)
       case .connector(let value): try value.encode(to: encoder)
@@ -14872,51 +14769,51 @@ extension ControlOutput {
       try container.encode(tag, forKey: .tag)
     }
 
-    public struct Console: Codable, Equatable, Sendable {
-      public var console: Int
+    public struct Workspace: Codable, Equatable, Sendable {
+      public var workspace: Int
 
-      public init(console: Int) {
-        self.console = console
+      public init(workspace: Int) {
+        self.workspace = workspace
       }
 
       enum CodingKeys: String, CodingKey {
-        case console
+        case workspace
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.console = try container.decode(Int.self, forKey: .console)
+        self.workspace = try container.decode(Int.self, forKey: .workspace)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(console, forKey: .console)
+        try container.encode(workspace, forKey: .workspace)
       }
     }
 
     public struct Project: Codable, Equatable, Sendable {
-      public var console: Int
+      public var workspace: Int
       public var project: Int
 
-      public init(console: Int, project: Int) {
-        self.console = console
+      public init(workspace: Int, project: Int) {
+        self.workspace = workspace
         self.project = project
       }
 
       enum CodingKeys: String, CodingKey {
-        case console
+        case workspace
         case project
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.console = try container.decode(Int.self, forKey: .console)
+        self.workspace = try container.decode(Int.self, forKey: .workspace)
         self.project = try container.decode(Int.self, forKey: .project)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(console, forKey: .console)
+        try container.encode(workspace, forKey: .workspace)
         try container.encode(project, forKey: .project)
       }
     }
@@ -14949,7 +14846,7 @@ extension ControlOutput {
       }
     }
 
-    /// The `connector`th connector of the document, created after the consoles.
+    /// The `connector`th connector of the document, created after the workspaces.
     public struct Connector: Codable, Equatable, Sendable {
       public var connector: Int
 
@@ -14978,16 +14875,16 @@ extension ControlOutput {
   public indirect enum ImportItemState: Codable, Equatable, Sendable {
     /// Not reached yet.
     case waiting
-    /// Being created or applied; for a console, only until it exists.
+    /// Being created or applied; for a workspace, only until it exists.
     case creating
     /// A project being cloned, which may take minutes.
     case cloning
-    /// Created or applied, or an account that existed already and is used as it is. A console is
+    /// Created or applied, or an account that existed already and is used as it is. A workspace is
     /// done once it is created, before its projects are handled.
     case done
     /// The same failure the result reports for it.
     case failed(Failed)
-    /// Its console could not be created, so it was never tried.
+    /// Its workspace could not be created, so it was never tried.
     case notAttempted
     /// A `state` this build does not know, which a newer daemon of the same generation may send: ignored.
     case unrecognized(String)
@@ -15256,91 +15153,6 @@ extension ControlOutput {
   }
 
 
-  public struct ImportedConsole: Codable, Equatable, Sendable {
-    /// The id of the console created; absent when it could not be created.
-    public var console: String?
-    public var name: String
-    /// `created` or `failed`.
-    public var status: Status
-    public var error: ControlOutput.ImportFailure?
-    /// Empty unless the console was created.
-    public var accountFallbacks: [ControlOutput.AccountFallback]
-    /// All `not_attempted` when the console could not be created.
-    public var projects: [ControlOutput.ImportedProject]
-
-    public init(console: String? = nil, name: String, status: Status, error: ControlOutput.ImportFailure? = nil, accountFallbacks: [ControlOutput.AccountFallback], projects: [ControlOutput.ImportedProject]) {
-      self.console = console
-      self.name = name
-      self.status = status
-      self.error = error
-      self.accountFallbacks = accountFallbacks
-      self.projects = projects
-    }
-
-    enum CodingKeys: String, CodingKey {
-      case console
-      case name
-      case status
-      case error
-      case accountFallbacks = "account_fallbacks"
-      case projects
-    }
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.console = try container.decodeIfPresent(String.self, forKey: .console)
-      self.name = try container.decode(String.self, forKey: .name)
-      self.status = try container.decode(Status.self, forKey: .status)
-      self.error = try container.decodeIfPresent(ControlOutput.ImportFailure.self, forKey: .error)
-      self.accountFallbacks = try container.decode([ControlOutput.AccountFallback].self, forKey: .accountFallbacks)
-      self.projects = try container.decode([ControlOutput.ImportedProject].self, forKey: .projects)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encodeNullable(console, forKey: .console)
-      try container.encode(name, forKey: .name)
-      try container.encode(status, forKey: .status)
-      try container.encodeNullable(error, forKey: .error)
-      try container.encode(accountFallbacks, forKey: .accountFallbacks)
-      try container.encode(projects, forKey: .projects)
-    }
-
-    /// `created` or `failed`.
-    public enum Status: RawRepresentable, Codable, Hashable, Sendable {
-      case created
-      case failed
-      /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
-      case unrecognized(String)
-
-      public init(rawValue: String) {
-        switch rawValue {
-        case "created": self = .created
-        case "failed": self = .failed
-        default: self = .unrecognized(rawValue)
-        }
-      }
-
-      public var rawValue: String {
-        switch self {
-        case .created: "created"
-        case .failed: "failed"
-        case .unrecognized(let value): value
-        }
-      }
-
-      public init(from decoder: any Decoder) throws {
-        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
-      }
-
-      public func encode(to encoder: any Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(rawValue)
-      }
-    }
-  }
-
-
   public struct ImportedProject: Codable, Equatable, Sendable {
     public var name: String
     public var status: ControlOutput.ImportStatus
@@ -15388,6 +15200,91 @@ extension ControlOutput {
       try container.encodeNullable(project, forKey: .project)
       try container.encodeNullable(error, forKey: .error)
       try container.encode(accountFallbacks, forKey: .accountFallbacks)
+    }
+  }
+
+
+  public struct ImportedWorkspace: Codable, Equatable, Sendable {
+    /// The id of the workspace created; absent when it could not be created.
+    public var workspace: String?
+    public var name: String
+    /// `created` or `failed`.
+    public var status: Status
+    public var error: ControlOutput.ImportFailure?
+    /// Empty unless the workspace was created.
+    public var accountFallbacks: [ControlOutput.AccountFallback]
+    /// All `not_attempted` when the workspace could not be created.
+    public var projects: [ControlOutput.ImportedProject]
+
+    public init(workspace: String? = nil, name: String, status: Status, error: ControlOutput.ImportFailure? = nil, accountFallbacks: [ControlOutput.AccountFallback], projects: [ControlOutput.ImportedProject]) {
+      self.workspace = workspace
+      self.name = name
+      self.status = status
+      self.error = error
+      self.accountFallbacks = accountFallbacks
+      self.projects = projects
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case workspace
+      case name
+      case status
+      case error
+      case accountFallbacks = "account_fallbacks"
+      case projects
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.workspace = try container.decodeIfPresent(String.self, forKey: .workspace)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.status = try container.decode(Status.self, forKey: .status)
+      self.error = try container.decodeIfPresent(ControlOutput.ImportFailure.self, forKey: .error)
+      self.accountFallbacks = try container.decode([ControlOutput.AccountFallback].self, forKey: .accountFallbacks)
+      self.projects = try container.decode([ControlOutput.ImportedProject].self, forKey: .projects)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encodeNullable(workspace, forKey: .workspace)
+      try container.encode(name, forKey: .name)
+      try container.encode(status, forKey: .status)
+      try container.encodeNullable(error, forKey: .error)
+      try container.encode(accountFallbacks, forKey: .accountFallbacks)
+      try container.encode(projects, forKey: .projects)
+    }
+
+    /// `created` or `failed`.
+    public enum Status: RawRepresentable, Codable, Hashable, Sendable {
+      case created
+      case failed
+      /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+      case unrecognized(String)
+
+      public init(rawValue: String) {
+        switch rawValue {
+        case "created": self = .created
+        case "failed": self = .failed
+        default: self = .unrecognized(rawValue)
+        }
+      }
+
+      public var rawValue: String {
+        switch self {
+        case .created: "created"
+        case .failed: "failed"
+        case .unrecognized(let value): value
+        }
+      }
+
+      public init(from decoder: any Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+      }
     }
   }
 
@@ -15676,39 +15573,6 @@ extension ControlOutput {
       try container.encode(enabled, forKey: .enabled)
       try container.encode(secretsToSet, forKey: .secretsToSet)
       try container.encode(signsIn, forKey: .signsIn)
-    }
-  }
-
-
-  public struct InspectedConsole: Codable, Equatable, Sendable {
-    public var name: String
-    public var accountFallbacks: [ControlOutput.AccountFallback]
-    public var projects: [ControlOutput.InspectedProject]
-
-    public init(name: String, accountFallbacks: [ControlOutput.AccountFallback], projects: [ControlOutput.InspectedProject]) {
-      self.name = name
-      self.accountFallbacks = accountFallbacks
-      self.projects = projects
-    }
-
-    enum CodingKeys: String, CodingKey {
-      case name
-      case accountFallbacks = "account_fallbacks"
-      case projects
-    }
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.name = try container.decode(String.self, forKey: .name)
-      self.accountFallbacks = try container.decode([ControlOutput.AccountFallback].self, forKey: .accountFallbacks)
-      self.projects = try container.decode([ControlOutput.InspectedProject].self, forKey: .projects)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(name, forKey: .name)
-      try container.encode(accountFallbacks, forKey: .accountFallbacks)
-      try container.encode(projects, forKey: .projects)
     }
   }
 
@@ -16091,6 +15955,39 @@ extension ControlOutput {
       try container.encode(path, forKey: .path)
       try container.encode(name, forKey: .name)
       try container.encodeIfPresent(description, forKey: .description)
+    }
+  }
+
+
+  public struct InspectedWorkspace: Codable, Equatable, Sendable {
+    public var name: String
+    public var accountFallbacks: [ControlOutput.AccountFallback]
+    public var projects: [ControlOutput.InspectedProject]
+
+    public init(name: String, accountFallbacks: [ControlOutput.AccountFallback], projects: [ControlOutput.InspectedProject]) {
+      self.name = name
+      self.accountFallbacks = accountFallbacks
+      self.projects = projects
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case name
+      case accountFallbacks = "account_fallbacks"
+      case projects
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.accountFallbacks = try container.decode([ControlOutput.AccountFallback].self, forKey: .accountFallbacks)
+      self.projects = try container.decode([ControlOutput.InspectedProject].self, forKey: .projects)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(name, forKey: .name)
+      try container.encode(accountFallbacks, forKey: .accountFallbacks)
+      try container.encode(projects, forKey: .projects)
     }
   }
 
@@ -17174,8 +17071,8 @@ extension ControlOutput {
     public var summary: String
     /// Markdown.
     public var content: String
-    /// Whether a console entry is local to this machine. Always false for project entries.
-    /// Configuration exports omit local console entries and all project memory.
+    /// Whether a workspace entry is local to this machine. Always false for project entries.
+    /// Configuration exports omit local workspace entries and all project memory.
     public var local: Bool
     /// Milliseconds since the epoch.
     public var createdAt: Int
@@ -17297,8 +17194,8 @@ extension ControlOutput {
 
   /// Which memory an entry belongs to.
   public indirect enum MemoryScope: Codable, Equatable, Sendable {
-    /// A console's memory, which its console sessions keep; deleted with the console.
-    case console(Console)
+    /// A workspace's memory, which its hub sessions keep; deleted with the workspace.
+    case workspace(Workspace)
     /// A place's memory, which the project sessions of every project at the place keep: the
     /// project's host and its stored path. It outlives the projects, and is deleted only when the
     /// user asks.
@@ -17313,7 +17210,7 @@ extension ControlOutput {
     /// The `kind` this value is written with.
     public var tag: String {
       switch self {
-      case .console: "console"
+      case .workspace: "workspace"
       case .place: "place"
       case .unrecognized(let tag): tag
       }
@@ -17322,7 +17219,7 @@ extension ControlOutput {
     public init(from decoder: any Decoder) throws {
       let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
       switch tag {
-      case "console": self = .console(try Console(from: decoder))
+      case "workspace": self = .workspace(try Workspace(from: decoder))
       case "place": self = .place(try Place(from: decoder))
       default: self = .unrecognized(tag)
       }
@@ -17330,7 +17227,7 @@ extension ControlOutput {
 
     public func encode(to encoder: any Encoder) throws {
       switch self {
-      case .console(let value): try value.encode(to: encoder)
+      case .workspace(let value): try value.encode(to: encoder)
       case .place(let value): try value.encode(to: encoder)
       default: break
       }
@@ -17338,26 +17235,26 @@ extension ControlOutput {
       try container.encode(tag, forKey: .tag)
     }
 
-    /// A console's memory, which its console sessions keep; deleted with the console.
-    public struct Console: Codable, Equatable, Sendable {
-      public var consoleId: String
+    /// A workspace's memory, which its hub sessions keep; deleted with the workspace.
+    public struct Workspace: Codable, Equatable, Sendable {
+      public var workspaceId: String
 
-      public init(consoleId: String) {
-        self.consoleId = consoleId
+      public init(workspaceId: String) {
+        self.workspaceId = workspaceId
       }
 
       enum CodingKeys: String, CodingKey {
-        case consoleId = "console_id"
+        case workspaceId = "workspace_id"
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.consoleId = try container.decode(String.self, forKey: .consoleId)
+        self.workspaceId = try container.decode(String.self, forKey: .workspaceId)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(consoleId, forKey: .consoleId)
+        try container.encode(workspaceId, forKey: .workspaceId)
       }
     }
 
@@ -17900,14 +17797,14 @@ extension ControlOutput {
 
 
   public enum Origin: RawRepresentable, Codable, Hashable, Sendable {
-    case console
+    case session
     case user
     /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
     case unrecognized(String)
 
     public init(rawValue: String) {
       switch rawValue {
-      case "console": self = .console
+      case "session": self = .session
       case "user": self = .user
       default: self = .unrecognized(rawValue)
       }
@@ -17915,7 +17812,7 @@ extension ControlOutput {
 
     public var rawValue: String {
       switch self {
-      case .console: "console"
+      case .session: "session"
       case .user: "user"
       case .unrecognized(let value): value
       }
@@ -17974,8 +17871,8 @@ extension ControlOutput {
   }
 
 
-  /// One page a session pushed to its report panel: a console session, or a project session that
-  /// faces the user (`show_page`). It belongs to that session, not to its console or project:
+  /// One page a session pushed to its report panel: a hub session, or a project session that
+  /// faces the user (`show_page`). It belongs to that session, not to its workspace or project:
   /// `session_id` is the session that pushed it, of either kind. Every page is kept, so the
   /// panel can be paged back through.
   public struct Page: Codable, Equatable, Sendable {
@@ -18711,13 +18608,13 @@ extension ControlOutput {
   }
 
 
-  /// How many trees there are under one project, or for one console session, and the memory their
-  /// processes use, in the count of every project's and console session's trees. It names a project
-  /// or a console session, never both.
+  /// How many trees there are under one project, or for one hub session, and the memory their
+  /// processes use, in the count of every project's and hub session's trees. It names a project
+  /// or a hub session, never both.
   public struct ProcessCount: Codable, Equatable, Sendable {
-    /// The project the trees are listed under; absent for a console session.
+    /// The project the trees are listed under; absent for a hub session.
     public var projectId: String?
-    /// The console session whose trees these are; absent for a project.
+    /// The hub session whose trees these are; absent for a project.
     public var sessionId: String?
     /// How many trees, at least one.
     public var trees: Int
@@ -18858,7 +18755,7 @@ extension ControlOutput {
 
   public struct Project: Codable, Equatable, Sendable {
     public var id: String
-    public var consoleId: String
+    public var workspaceId: String
     public var hostId: String
     public var name: String
     public var path: String
@@ -18870,8 +18767,8 @@ extension ControlOutput {
     public var accounts: [String: ControlOutput.ProjectAccount]
     /// The model and reasoning effort a session of this project is launched with, in the agent's
     /// own spelling; one pair per agent, and a session reads only its own agent's. `null` leaves
-    /// the choice to the agent: there is no console-level fallback, the console's own pairs being
-    /// for its console sessions alone. Read when a session is opened or resumed, so one already
+    /// the choice to the agent: there is no workspace-level fallback, the workspace's own pairs being
+    /// for its hub sessions alone. Read when a session is opened or resumed, so one already
     /// running keeps what it started with.
     public var launch: [String: ControlOutput.Launch]
     /// The user has agreed that Octoboard may press an agent's own trust confirmation for this
@@ -18882,7 +18779,7 @@ extension ControlOutput {
     /// it, and it covers every later session of any agent in the project. It is not the agent's own
     /// trust record, which each agent writes when its confirmation is pressed.
     public var trustConsent: Bool
-    /// The user pinned this project to the top of its console's project list. Only the user's
+    /// The user pinned this project to the top of its workspace's project list. Only the user's
     /// `update_project` changes it.
     public var pinned: Bool
     /// The user's free-form labels for this project, used to filter the project list. There is no
@@ -18899,9 +18796,9 @@ extension ControlOutput {
     /// every path of the record. A write names the version it was based on in `base_versions`.
     public var versions: [String: Int]
 
-    public init(id: String, consoleId: String, hostId: String, name: String, path: String, defaultAgent: ControlOutput.Agent? = nil, source: ControlOutput.ProjectSource, remoteUrl: String? = nil, accounts: [String: ControlOutput.ProjectAccount], launch: [String: ControlOutput.Launch], trustConsent: Bool, pinned: Bool, tags: [String], description: String? = nil, gitWorkflow: ControlOutput.GitWorkflowOverride, versions: [String: Int]) {
+    public init(id: String, workspaceId: String, hostId: String, name: String, path: String, defaultAgent: ControlOutput.Agent? = nil, source: ControlOutput.ProjectSource, remoteUrl: String? = nil, accounts: [String: ControlOutput.ProjectAccount], launch: [String: ControlOutput.Launch], trustConsent: Bool, pinned: Bool, tags: [String], description: String? = nil, gitWorkflow: ControlOutput.GitWorkflowOverride, versions: [String: Int]) {
       self.id = id
-      self.consoleId = consoleId
+      self.workspaceId = workspaceId
       self.hostId = hostId
       self.name = name
       self.path = path
@@ -18920,7 +18817,7 @@ extension ControlOutput {
 
     enum CodingKeys: String, CodingKey {
       case id
-      case consoleId = "console_id"
+      case workspaceId = "workspace_id"
       case hostId = "host_id"
       case name
       case path
@@ -18940,7 +18837,7 @@ extension ControlOutput {
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       self.id = try container.decode(String.self, forKey: .id)
-      self.consoleId = try container.decode(String.self, forKey: .consoleId)
+      self.workspaceId = try container.decode(String.self, forKey: .workspaceId)
       self.hostId = try container.decode(String.self, forKey: .hostId)
       self.name = try container.decode(String.self, forKey: .name)
       self.path = try container.decode(String.self, forKey: .path)
@@ -18960,7 +18857,7 @@ extension ControlOutput {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(id, forKey: .id)
-      try container.encode(consoleId, forKey: .consoleId)
+      try container.encode(workspaceId, forKey: .workspaceId)
       try container.encode(hostId, forKey: .hostId)
       try container.encode(name, forKey: .name)
       try container.encode(path, forKey: .path)
@@ -18979,14 +18876,14 @@ extension ControlOutput {
   }
 
 
-  /// What a project says about one agent's account, which is one more state than a console's
-  /// reference has: a console's is an account or the agent's default account, while a project can
-  /// also decline to say and leave the choice to its console.
+  /// What a project says about one agent's account, which is one more state than a workspace's
+  /// reference has: a workspace's is an account or the agent's default account, while a project can
+  /// also decline to say and leave the choice to its workspace.
   public indirect enum ProjectAccount: Codable, Equatable, Sendable {
-    /// Take the console's reference for the agent. What a project that was never given one, and
+    /// Take the workspace's reference for the agent. What a project that was never given one, and
     /// one whose account was deleted, says.
     case inherit
-    /// The agent's default account, even where the console references a named account: pin
+    /// The agent's default account, even where the workspace references a named account: pin
     /// nothing, so the agent uses whatever the login shell exports, else its own config
     /// directory.
     case `default`
@@ -19056,9 +18953,9 @@ extension ControlOutput {
   /// A project's choice of account for one agent; `ProjectAccount` with the account named rather
   /// than numbered.
   public indirect enum ProjectAccountRef: Codable, Equatable, Sendable {
-    /// Take the console's reference for the agent.
+    /// Take the workspace's reference for the agent.
     case inherit
-    /// The agent's default account, even where the console references a named one.
+    /// The agent's default account, even where the workspace references a named one.
     case `default`
     case account(Account)
     /// A `kind` this build does not know, which a newer daemon of the same generation may send: ignored.
@@ -20904,7 +20801,7 @@ extension ControlOutput {
   /// What came of a run.
   public indirect enum ScheduledRunOutcome: Codable, Equatable, Sendable {
     /// The session `session` was started and handed the prompt (and the script's result, for a
-    /// task with a script). `started_independent` is true when the task names a console session
+    /// task with a script). `started_independent` is true when the task names a hub session
     /// to report to that could not take sessions by then (archived, deleted or still starting),
     /// so the session was started reporting to none.
     case started(Started)
@@ -20955,7 +20852,7 @@ extension ControlOutput {
     }
 
     /// The session `session` was started and handed the prompt (and the script's result, for a
-    /// task with a script). `started_independent` is true when the task names a console session
+    /// task with a script). `started_independent` is true when the task names a hub session
     /// to report to that could not take sessions by then (archived, deleted or still starting),
     /// so the session was started reporting to none.
     public struct Started: Codable, Equatable, Sendable {
@@ -21097,11 +20994,11 @@ extension ControlOutput {
   }
 
 
-  /// A scheduled task as the daemon stores it. A console session of `console_id` is started when
+  /// A scheduled task as the daemon stores it. A hub session of `workspace_id` is started when
   /// `project_id` is null, else a project session of that project.
   public struct ScheduledTask: Codable, Equatable, Sendable {
     public var id: String
-    public var consoleId: String
+    public var workspaceId: String
     public var projectId: String?
     /// What the session is started with, as the session dialog's New conversation offers it.
     public var launch: ControlOutput.ScheduledTaskLaunch
@@ -21112,7 +21009,7 @@ extension ControlOutput {
     /// A disabled task does not run on its schedule.
     public var enabled: Bool
     /// Whether the session a run starts is archived once its first turn ends while it is not
-    /// waiting on the user. Read at each run; a session that reports to a console session is left
+    /// waiting on the user. Read at each run; a session that reports to a hub session is left
     /// to that session's own archiving on its `done` report, so this does nothing for it.
     public var autoArchive: Bool
     /// How old a missed occurrence may be, in hours, and still be made up by one catch-up run;
@@ -21142,9 +21039,9 @@ extension ControlOutput {
     /// next sent.
     public var runSessions: [String]
 
-    public init(id: String, consoleId: String, projectId: String? = nil, launch: ControlOutput.ScheduledTaskLaunch, prompt: String, schedule: ControlOutput.Schedule, enabled: Bool, autoArchive: Bool, catchUpHours: Int, script: ControlOutput.ScheduledTaskScript? = nil, scriptRunning: Bool, createdAt: Int, updatedAt: Int, nextRunAt: Int? = nil, lastRunAt: Int? = nil, runSessions: [String]) {
+    public init(id: String, workspaceId: String, projectId: String? = nil, launch: ControlOutput.ScheduledTaskLaunch, prompt: String, schedule: ControlOutput.Schedule, enabled: Bool, autoArchive: Bool, catchUpHours: Int, script: ControlOutput.ScheduledTaskScript? = nil, scriptRunning: Bool, createdAt: Int, updatedAt: Int, nextRunAt: Int? = nil, lastRunAt: Int? = nil, runSessions: [String]) {
       self.id = id
-      self.consoleId = consoleId
+      self.workspaceId = workspaceId
       self.projectId = projectId
       self.launch = launch
       self.prompt = prompt
@@ -21163,7 +21060,7 @@ extension ControlOutput {
 
     enum CodingKeys: String, CodingKey {
       case id
-      case consoleId = "console_id"
+      case workspaceId = "workspace_id"
       case projectId = "project_id"
       case launch
       case prompt
@@ -21183,7 +21080,7 @@ extension ControlOutput {
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       self.id = try container.decode(String.self, forKey: .id)
-      self.consoleId = try container.decode(String.self, forKey: .consoleId)
+      self.workspaceId = try container.decode(String.self, forKey: .workspaceId)
       self.projectId = try container.decodeIfPresent(String.self, forKey: .projectId)
       self.launch = try container.decode(ControlOutput.ScheduledTaskLaunch.self, forKey: .launch)
       self.prompt = try container.decode(String.self, forKey: .prompt)
@@ -21203,7 +21100,7 @@ extension ControlOutput {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(id, forKey: .id)
-      try container.encode(consoleId, forKey: .consoleId)
+      try container.encode(workspaceId, forKey: .workspaceId)
       try container.encodeNullable(projectId, forKey: .projectId)
       try container.encode(launch, forKey: .launch)
       try container.encode(prompt, forKey: .prompt)
@@ -21313,24 +21210,24 @@ extension ControlOutput {
     /// The started session's title; absent or blank names it as `open_session` does by default.
     public var title: String?
     /// Absent, with no `account` either, leaves it to each run: the project's default agent, else
-    /// the console's, or the next added agent when none of its accounts can be used. Absent beside
+    /// the workspace's, or the next added agent when none of its accounts can be used. Absent beside
     /// an account, it is that account's agent.
     public var agent: ControlOutput.Agent?
     /// The account, by id. Absent leaves the choice to the project's reference, else the
-    /// console's, at each run, or another account of the agent when that one cannot be used; an
+    /// workspace's, at each run, or another account of the agent when that one cannot be used; an
     /// explicit `null` chooses the default account. A run keeps to the account named here.
     public var account: Tristate<String>
-    /// Absent inherits the project's (or console's) setting at each run; an explicit `null`
+    /// Absent inherits the project's (or workspace's) setting at each run; an explicit `null`
     /// leaves the choice to the agent; a value pins the model.
     public var model: Tristate<String>
     /// The reasoning effort, with the rule of `model`.
     public var effort: Tristate<String>
     /// The compatibility switches the session holds its own value for, by setting id; one left
-    /// out follows the project's, else the console's, else the agent's value. Absent in a request
+    /// out follows the project's, else the workspace's, else the agent's value. Absent in a request
     /// holds none.
     public var compatibility: [String: Bool]
-    /// The console session a project task's session reports to; absent for none. Ignored for a
-    /// console task.
+    /// The hub session a project task's session reports to; absent for none. Ignored for a
+    /// workspace task.
     public var boundTo: String?
 
     public init(title: String? = nil, agent: ControlOutput.Agent? = nil, account: Tristate<String> = .absent, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], boundTo: String? = nil) {
@@ -21877,17 +21774,17 @@ extension ControlOutput {
     public var id: String
     public var agent: ControlOutput.Agent
     public var agentSessionId: String?
-    public var consoleId: String
+    public var workspaceId: String
     public var projectId: String?
     public var hostId: String
     public var kind: ControlOutput.SessionKind
     /// Whether the session may own sessions (`Coordinator`) or reports to one and may not
-    /// (`Worker`), independent of the parent in `bound_to`: a project coordinator under a console
-    /// session keeps the coordinator role, including when it has no children. A console session
-    /// and a session with no parent are always coordinators; a session created under a console
+    /// (`Worker`), independent of the parent in `bound_to`: a project coordinator under a hub
+    /// session keeps the coordinator role, including when it has no children. A hub session
+    /// and a session with no parent are always coordinators; a session created under a hub
     /// session starts as a coordinator and one created under a project coordinator as a worker.
-    /// Binding an independent coordinator to a console session keeps it a coordinator, and a
-    /// transfer to another console session preserves that; a transfer to a project session makes
+    /// Binding an independent coordinator to a hub session keeps it a coordinator, and a
+    /// transfer to another hub session preserves that; a transfer to a project session makes
     /// it a worker, and a release makes it a coordinator again.
     public var role: ControlOutput.Role
     public var origin: ControlOutput.Origin
@@ -21990,20 +21887,20 @@ extension ControlOutput {
     /// conversation rather than failing.
     public var hasConversation: Bool
     /// The parent this session reports to, or `None` for an independent session. A parent is a
-    /// console session of the same console or a coordinator of the same project. The hierarchy
+    /// hub session of the same workspace or a coordinator of the same project. The hierarchy
     /// has at most two reporting edges. Binding and transfer set this id; release clears it.
-    /// Console sessions have no parent. Reports route directly by this id, since a console can
-    /// have several console sessions. The storage and wire field retain their existing name.
+    /// Hub sessions have no parent. Reports route directly by this id, since a workspace can
+    /// have several hub sessions. The storage and wire field retain their existing name.
     public var boundTo: String?
-    /// A console session's badge colour, assigned on creation and changed afterwards only by
-    /// `set_session_colour` (see `ConsoleSessionColour`). `None` for a project session, which
+    /// A hub session's badge colour, assigned on creation and changed afterwards only by
+    /// `set_session_colour` (see `HubSessionColour`). `None` for a project session, which
     /// carries no colour of its own.
-    public var colour: ControlOutput.ConsoleSessionColour?
-    /// A console session's place in its console's history, one past the highest ordinal ever
+    public var colour: ControlOutput.HubSessionColour?
+    /// A hub session's place in its workspace's history, one past the highest ordinal ever
     /// used there. Never reused after archiving or deletion. `None` for a project session.
     public var ordinal: Int?
     /// The account this session's own agent reads, by id: the one chosen for the session, else the
-    /// project's reference for that agent, else the console's, as they stood when the session was
+    /// project's reference for that agent, else the workspace's, as they stood when the session was
     /// opened. `None` means the default account. Written when the session is opened and by a
     /// successful switch of its account, and by nothing else.
     public var accountId: String?
@@ -22014,14 +21911,14 @@ extension ControlOutput {
     /// a later edit of the account's directory never reaches a session that already exists.
     /// Written together with `account_id`, never alone.
     public var configDir: String?
-    /// This session's model override: absent inherits its project's (or console's) current
+    /// This session's model override: absent inherits its project's (or workspace's) current
     /// setting, explicit null leaves the choice to the agent, and a value pins the model.
     public var model: Tristate<String>
     /// The reasoning effort override, with the same inheritance rule as `model`.
     public var effort: Tristate<String>
     /// The compatibility switches (provider settings declaring `compatibility_with`) this session
     /// holds its own value for, by setting id; only what it holds, so one left out follows the
-    /// project's, else the console's, else the agent's value, read at every launch like `model`.
+    /// project's, else the workspace's, else the agent's value, read at every launch like `model`.
     public var compatibility: [String: Bool]
     /// The user pinned this session to the top of its list. Only `set_session_pinned` changes it,
     /// and a pinned session stays pinned across archiving and resuming.
@@ -22038,11 +21935,11 @@ extension ControlOutput {
     public var statusChangedAt: Int
     public var endedAt: Int?
 
-    public init(id: String, agent: ControlOutput.Agent, agentSessionId: String? = nil, consoleId: String, projectId: String? = nil, hostId: String, kind: ControlOutput.SessionKind, role: ControlOutput.Role, origin: ControlOutput.Origin, title: String, defaultTitle: String? = nil, terminalTitle: String? = nil, context: ControlOutput.SessionContext? = nil, observedModel: String? = nil, observedEffort: String? = nil, defaultEffort: String? = nil, status: ControlOutput.SessionStatus, backgroundTasks: [ControlOutput.BackgroundTask]? = nil, switchingAccount: Bool? = nil, atUsageLimit: Bool? = nil, paused: Bool? = nil, promptOnLaunch: Bool? = nil, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil, interaction: ControlOutput.PendingInteraction? = nil, pendingQuestionSet: ControlOutput.PendingQuestionSet? = nil, standingNotices: [ControlOutput.StandingNotice]? = nil, hasConversation: Bool, boundTo: String? = nil, colour: ControlOutput.ConsoleSessionColour? = nil, ordinal: Int? = nil, accountId: String? = nil, configDir: String? = nil, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], pinned: Bool, locked: Bool, sendMode: ControlOutput.SendMode, startedAt: Int, statusChangedAt: Int, endedAt: Int? = nil) {
+    public init(id: String, agent: ControlOutput.Agent, agentSessionId: String? = nil, workspaceId: String, projectId: String? = nil, hostId: String, kind: ControlOutput.SessionKind, role: ControlOutput.Role, origin: ControlOutput.Origin, title: String, defaultTitle: String? = nil, terminalTitle: String? = nil, context: ControlOutput.SessionContext? = nil, observedModel: String? = nil, observedEffort: String? = nil, defaultEffort: String? = nil, status: ControlOutput.SessionStatus, backgroundTasks: [ControlOutput.BackgroundTask]? = nil, switchingAccount: Bool? = nil, atUsageLimit: Bool? = nil, paused: Bool? = nil, promptOnLaunch: Bool? = nil, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil, interaction: ControlOutput.PendingInteraction? = nil, pendingQuestionSet: ControlOutput.PendingQuestionSet? = nil, standingNotices: [ControlOutput.StandingNotice]? = nil, hasConversation: Bool, boundTo: String? = nil, colour: ControlOutput.HubSessionColour? = nil, ordinal: Int? = nil, accountId: String? = nil, configDir: String? = nil, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], pinned: Bool, locked: Bool, sendMode: ControlOutput.SendMode, startedAt: Int, statusChangedAt: Int, endedAt: Int? = nil) {
       self.id = id
       self.agent = agent
       self.agentSessionId = agentSessionId
-      self.consoleId = consoleId
+      self.workspaceId = workspaceId
       self.projectId = projectId
       self.hostId = hostId
       self.kind = kind
@@ -22087,7 +21984,7 @@ extension ControlOutput {
       case id
       case agent
       case agentSessionId = "agent_session_id"
-      case consoleId = "console_id"
+      case workspaceId = "workspace_id"
       case projectId = "project_id"
       case hostId = "host_id"
       case kind
@@ -22133,7 +22030,7 @@ extension ControlOutput {
       self.id = try container.decode(String.self, forKey: .id)
       self.agent = try container.decode(ControlOutput.Agent.self, forKey: .agent)
       self.agentSessionId = try container.decodeIfPresent(String.self, forKey: .agentSessionId)
-      self.consoleId = try container.decode(String.self, forKey: .consoleId)
+      self.workspaceId = try container.decode(String.self, forKey: .workspaceId)
       self.projectId = try container.decodeIfPresent(String.self, forKey: .projectId)
       self.hostId = try container.decode(String.self, forKey: .hostId)
       self.kind = try container.decode(ControlOutput.SessionKind.self, forKey: .kind)
@@ -22159,7 +22056,7 @@ extension ControlOutput {
       self.standingNotices = try container.decodeIfPresent([ControlOutput.StandingNotice].self, forKey: .standingNotices)
       self.hasConversation = try container.decode(Bool.self, forKey: .hasConversation)
       self.boundTo = try container.decodeIfPresent(String.self, forKey: .boundTo)
-      self.colour = try container.decodeIfPresent(ControlOutput.ConsoleSessionColour.self, forKey: .colour)
+      self.colour = try container.decodeIfPresent(ControlOutput.HubSessionColour.self, forKey: .colour)
       self.ordinal = try container.decodeIfPresent(Int.self, forKey: .ordinal)
       self.accountId = try container.decodeIfPresent(String.self, forKey: .accountId)
       self.configDir = try container.decodeIfPresent(String.self, forKey: .configDir)
@@ -22179,7 +22076,7 @@ extension ControlOutput {
       try container.encode(id, forKey: .id)
       try container.encode(agent, forKey: .agent)
       try container.encodeNullable(agentSessionId, forKey: .agentSessionId)
-      try container.encode(consoleId, forKey: .consoleId)
+      try container.encode(workspaceId, forKey: .workspaceId)
       try container.encodeNullable(projectId, forKey: .projectId)
       try container.encode(hostId, forKey: .hostId)
       try container.encode(kind, forKey: .kind)
@@ -22501,14 +22398,14 @@ extension ControlOutput {
 
 
   public enum SessionKind: RawRepresentable, Codable, Hashable, Sendable {
-    case console
+    case hub
     case project
     /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
     case unrecognized(String)
 
     public init(rawValue: String) {
       switch rawValue {
-      case "console": self = .console
+      case "hub": self = .hub
       case "project": self = .project
       default: self = .unrecognized(rawValue)
       }
@@ -22516,7 +22413,7 @@ extension ControlOutput {
 
     public var rawValue: String {
       switch self {
-      case .console: "console"
+      case .hub: "hub"
       case .project: "project"
       case .unrecognized(let value): value
       }
@@ -23110,7 +23007,7 @@ extension ControlOutput {
   /// that already grows without a new request shape or a new event for every addition, which is
   /// why the accounts live here rather than in a record of their own.
   public struct Settings: Codable, Equatable, Sendable {
-    /// Whether explicitly closing a project's or console's Terminal panel closes its idle shell
+    /// Whether explicitly closing a project's or workspace's Terminal panel closes its idle shell
     /// terminals.
     /// Off unless the user turns it on; running programs are kept.
     public var autoCloseIdleShellTerminals: Bool
@@ -23129,7 +23026,7 @@ extension ControlOutput {
     /// `auto_approve_session_requests` does for `request_session`, independently of the other
     /// approvals. Off unless the user turned it on; only the user's own client changes it.
     public var autoApproveBranchClaims: Bool
-    /// Whether a console session's calls of the extension library tools that write (adding or
+    /// Whether a hub session's calls of the extension library tools that write (adding or
     /// removing a marketplace, installing, importing, updating or deleting a package, turning it,
     /// one of its skills or its automatic updates on or off, setting its rules) run without asking
     /// the user, independently
@@ -23152,7 +23049,7 @@ extension ControlOutput {
     /// Whether the instructions given to every session at launch ask it to put each question that
     /// needs the user's decision or answer as options to pick from. On unless the user turned it
     /// off. Fixed per session when it starts, so a change reaches only sessions begun afterwards
-    /// (a console session's file is rewritten at each launch, so it follows at the next one). Only
+    /// (a hub session's file is rewritten at each launch, so it follows at the next one). Only
     /// the user's own client changes it.
     public var askQuestionsAsChoices: Bool
     /// Whether a project session is kept to its own project: its git is refused a ref update in
@@ -23162,7 +23059,7 @@ extension ControlOutput {
     /// launched with, so a change reaches it only in sessions launched afterwards. Only the
     /// user's own client changes it.
     public var keepSessionsInOwnProject: Bool
-    /// Whether Octoboard's memory is on: sessions are offered the memory tools, a console session's
+    /// Whether Octoboard's memory is on: sessions are offered the memory tools, a hub session's
     /// instruction file and a project session's role description carry the memory's index, and
     /// each session's launch turns its agent's own memory off where the agent has a switch for it.
     /// Off unless the user turned it on. The launch-time effects follow it at each launch, so a
@@ -23746,22 +23643,22 @@ extension ControlOutput {
   }
 
 
-  /// A plain shell the daemon runs in a project's directory, or in the home directory for a console,
+  /// A plain shell the daemon runs in a project's directory, or in the home directory for a workspace,
   /// beside its agent sessions. Live state held in memory, not stored in SQLite but for the name the
   /// user gave it: the record lasts as long as the shell, which its holder keeps running across a
   /// restart of the daemon.
   public struct ShellTerminal: Codable, Equatable, Sendable {
     public var id: String
-    /// The project the terminal belongs to; null on a console's terminal, which has `console_id`
+    /// The project the terminal belongs to; null on a workspace's terminal, which has `workspace_id`
     /// instead. A record has exactly one of the two.
     public var projectId: String?
-    /// The console a console-level terminal belongs to; absent on a project's terminal.
-    public var consoleId: String?
+    /// The workspace a workspace-level terminal belongs to; absent on a project's terminal.
+    public var workspaceId: String?
     /// The worktree of the project's repository it was started in (`worktree` of the browse
-    /// requests); null for the project's own directory and for a console's terminal.
+    /// requests); null for the project's own directory and for a workspace's terminal.
     public var worktree: String?
     /// The directory the shell was started in, with its symbolic links resolved: the project's, or
-    /// the home directory for a console's terminal. Where the shell is now is its own business: a
+    /// the home directory for a workspace's terminal. Where the shell is now is its own business: a
     /// `cd` in it changes nothing here.
     public var cwd: String
     /// What a tab shows: the title the shell last set with an OSC 0 or 2 sequence, the shell's
@@ -23774,7 +23671,7 @@ extension ControlOutput {
     /// shell's own, or the shell has a child process (a job sent to the background included).
     /// Always false once exited.
     public var busy: Bool
-    /// When it was created, in milliseconds since the epoch; a project's or console's terminals are
+    /// When it was created, in milliseconds since the epoch; a project's or workspace's terminals are
     /// listed in this order.
     public var createdAt: Int
     /// The screen a client is first painted was rebuilt, after a restart of the daemon that left
@@ -23786,10 +23683,10 @@ extension ControlOutput {
     /// be linked to, the shell going on unreachable, and absent while it can.
     public var holderLink: ControlOutput.HolderLink?
 
-    public init(id: String, projectId: String? = nil, consoleId: String? = nil, worktree: String? = nil, cwd: String, title: String, renamed: Bool, state: ControlOutput.ShellTerminalState, busy: Bool, createdAt: Int, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil) {
+    public init(id: String, projectId: String? = nil, workspaceId: String? = nil, worktree: String? = nil, cwd: String, title: String, renamed: Bool, state: ControlOutput.ShellTerminalState, busy: Bool, createdAt: Int, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil) {
       self.id = id
       self.projectId = projectId
-      self.consoleId = consoleId
+      self.workspaceId = workspaceId
       self.worktree = worktree
       self.cwd = cwd
       self.title = title
@@ -23804,7 +23701,7 @@ extension ControlOutput {
     enum CodingKeys: String, CodingKey {
       case id
       case projectId = "project_id"
-      case consoleId = "console_id"
+      case workspaceId = "workspace_id"
       case worktree
       case cwd
       case title
@@ -23820,7 +23717,7 @@ extension ControlOutput {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       self.id = try container.decode(String.self, forKey: .id)
       self.projectId = try container.decodeIfPresent(String.self, forKey: .projectId)
-      self.consoleId = try container.decodeIfPresent(String.self, forKey: .consoleId)
+      self.workspaceId = try container.decodeIfPresent(String.self, forKey: .workspaceId)
       self.worktree = try container.decodeIfPresent(String.self, forKey: .worktree)
       self.cwd = try container.decode(String.self, forKey: .cwd)
       self.title = try container.decode(String.self, forKey: .title)
@@ -23836,7 +23733,7 @@ extension ControlOutput {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(id, forKey: .id)
       try container.encodeNullable(projectId, forKey: .projectId)
-      try container.encodeIfPresent(consoleId, forKey: .consoleId)
+      try container.encodeIfPresent(workspaceId, forKey: .workspaceId)
       try container.encodeNullable(worktree, forKey: .worktree)
       try container.encode(cwd, forKey: .cwd)
       try container.encode(title, forKey: .title)
@@ -25078,6 +24975,105 @@ extension ControlOutput {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.singleValueContainer()
       try container.encode(rawValue)
+    }
+  }
+
+
+  public struct Workspace: Codable, Equatable, Sendable {
+    public var id: String
+    public var name: String
+    public var workdir: String
+    /// The agent a hub session of this workspace is of.
+    public var defaultAgent: ControlOutput.Agent
+    /// The agent a project session falls back to when its project names none; `None` follows
+    /// `default_agent`. Read it through [`Workspace::project_session_default`].
+    public var projectSessionAgent: ControlOutput.Agent?
+    /// The account each agent's sessions opened in this workspace read, by id; one setting per
+    /// agent, and a session reads only its own agent's. `null` means that agent's default account
+    /// — the state of pinning nothing. What a referenced account resolves to at launch is
+    /// `Account.config_dir`, read through `crate::store`, not carried here.
+    public var accounts: [String: String?]
+    /// The model and reasoning effort a hub session of this workspace is launched with, in the
+    /// agent's own spelling; one pair per agent, and a session reads only its own agent's. `null`
+    /// leaves the choice to the agent. Read when a hub session is opened or resumed, so one
+    /// already running keeps what it started with; a project session never reads it.
+    public var launch: [String: ControlOutput.Launch]
+    /// The model and reasoning effort a project session of this workspace is launched with when
+    /// neither the session nor its project names one, in the agent's own spelling; one pair per
+    /// agent, as for the hub session pair. `null` leaves the choice to the agent. Read at every
+    /// launch, so a session already running keeps what it started with.
+    public var projectSessionLaunch: [String: ControlOutput.Launch]
+    /// A custom avatar as an `image/*` `data:` URL of at most 256 KiB; unset shows the default
+    /// glyph.
+    public var icon: String?
+    /// The user's own text added after the hub session's built-in instructions, inside user
+    /// tags; `None` adds nothing. Never reachable through the MCP tools.
+    public var hubSessionPrompt: String?
+    public var createdAt: Int
+    /// The version of each field a form edits, by path (`crate::state::FieldVersions`): always
+    /// every path of the record. A write names the version it was based on in `base_versions`.
+    public var versions: [String: Int]
+
+    public init(id: String, name: String, workdir: String, defaultAgent: ControlOutput.Agent, projectSessionAgent: ControlOutput.Agent? = nil, accounts: [String: String?], launch: [String: ControlOutput.Launch], projectSessionLaunch: [String: ControlOutput.Launch], icon: String? = nil, hubSessionPrompt: String? = nil, createdAt: Int, versions: [String: Int]) {
+      self.id = id
+      self.name = name
+      self.workdir = workdir
+      self.defaultAgent = defaultAgent
+      self.projectSessionAgent = projectSessionAgent
+      self.accounts = accounts
+      self.launch = launch
+      self.projectSessionLaunch = projectSessionLaunch
+      self.icon = icon
+      self.hubSessionPrompt = hubSessionPrompt
+      self.createdAt = createdAt
+      self.versions = versions
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case id
+      case name
+      case workdir
+      case defaultAgent = "default_agent"
+      case projectSessionAgent = "project_session_agent"
+      case accounts
+      case launch
+      case projectSessionLaunch = "project_session_launch"
+      case icon
+      case hubSessionPrompt = "hub_session_prompt"
+      case createdAt = "created_at"
+      case versions
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.id = try container.decode(String.self, forKey: .id)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.workdir = try container.decode(String.self, forKey: .workdir)
+      self.defaultAgent = try container.decode(ControlOutput.Agent.self, forKey: .defaultAgent)
+      self.projectSessionAgent = try container.decodeIfPresent(ControlOutput.Agent.self, forKey: .projectSessionAgent)
+      self.accounts = try container.decode([String: String?].self, forKey: .accounts)
+      self.launch = try container.decode([String: ControlOutput.Launch].self, forKey: .launch)
+      self.projectSessionLaunch = try container.decode([String: ControlOutput.Launch].self, forKey: .projectSessionLaunch)
+      self.icon = try container.decodeIfPresent(String.self, forKey: .icon)
+      self.hubSessionPrompt = try container.decodeIfPresent(String.self, forKey: .hubSessionPrompt)
+      self.createdAt = try container.decode(Int.self, forKey: .createdAt)
+      self.versions = try container.decode([String: Int].self, forKey: .versions)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(id, forKey: .id)
+      try container.encode(name, forKey: .name)
+      try container.encode(workdir, forKey: .workdir)
+      try container.encode(defaultAgent, forKey: .defaultAgent)
+      try container.encodeNullable(projectSessionAgent, forKey: .projectSessionAgent)
+      try container.encode(accounts, forKey: .accounts)
+      try container.encode(launch, forKey: .launch)
+      try container.encode(projectSessionLaunch, forKey: .projectSessionLaunch)
+      try container.encodeNullable(icon, forKey: .icon)
+      try container.encodeNullable(hubSessionPrompt, forKey: .hubSessionPrompt)
+      try container.encode(createdAt, forKey: .createdAt)
+      try container.encode(versions, forKey: .versions)
     }
   }
 

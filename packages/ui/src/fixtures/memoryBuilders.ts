@@ -4,16 +4,16 @@ import { projectOf } from "./builders";
 import type { MemoryEntry, MemoryScope, MemoryWriter } from "../protocol";
 import type { EntryChangeEvent } from "../dialogs/memory/memoryState";
 
-/** The scope of console `c-1`'s memory. */
-export const CONSOLE_SCOPE: MemoryScope = { kind: "console", console_id: "c-1" };
+/** The scope of workspace `c-1`'s memory. */
+export const WORKSPACE_SCOPE: MemoryScope = { kind: "workspace", workspace_id: "c-1" };
 
 /** The scope of the memory of the place at `host_id` and `path`, which a project there shows. */
 export const placeScope = (host_id: string, path: string): MemoryScope => ({ kind: "place", host_id, path });
 
-/** An entry of console `c-1`'s memory (or another scope given in `extra`) with the id `id`, written by the user at version 1 unless `extra` says otherwise. */
+/** An entry of workspace `c-1`'s memory (or another scope given in `extra`) with the id `id`, written by the user at version 1 unless `extra` says otherwise. */
 export function entryOf(id: string, extra: Partial<MemoryEntry> = {}): MemoryEntry {
   return {
-    scope: CONSOLE_SCOPE,
+    scope: WORKSPACE_SCOPE,
     id,
     summary: `About ${id}`,
     local: false,
@@ -30,7 +30,7 @@ export function entryOf(id: string, extra: Partial<MemoryEntry> = {}): MemoryEnt
 export const byAgent = (agent: string): MemoryWriter => ({ kind: "agent", agent });
 
 export const savedEvent = (entry: MemoryEntry): EntryChangeEvent => ({ type: "memory_saved", entry });
-export const deletedEvent = (memories: string[], scope: MemoryScope = CONSOLE_SCOPE): EntryChangeEvent => ({ type: "memories_deleted", scope, memories });
+export const deletedEvent = (memories: string[], scope: MemoryScope = WORKSPACE_SCOPE): EntryChangeEvent => ({ type: "memories_deleted", scope, memories });
 
 /** The project the project memory tests open, at host `local` and path `/work/app`. */
 export const PROJECT = { ...projectOf("p-1", "c-1", "App"), host_id: "local", path: "/work/app" };

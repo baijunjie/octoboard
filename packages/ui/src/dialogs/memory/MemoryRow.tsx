@@ -19,7 +19,7 @@ export function MemoryRow({ line, flagged, actionsRef, onFocus, onView, onEdit, 
   actionsRef?: React.Ref<HTMLButtonElement>;
   /** Focus has moved into the row. */
   onFocus?: () => void;
-  /** Whether entries of this memory can be marked machine-only, and so show the tag: a console's, not a project's. */
+  /** Whether entries of this memory can be marked machine-only, and so show the tag: a workspace's, not a project's. */
   flagged: boolean;
   onView: () => void;
   onEdit: () => void;

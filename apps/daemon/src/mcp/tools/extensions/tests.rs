@@ -1,6 +1,6 @@
 use super::*;
 use crate::mcp::dispatch::call;
-use crate::mcp::test_support::{arguments, shared_console_state, wait_for_request};
+use crate::mcp::test_support::{arguments, shared_workspace_state, wait_for_request};
 use crate::protocol::{
     AgentId, ExtensionKind, ExtensionOrigin, ExtensionSessionKinds, ExtensionVersion, SessionKind,
     SessionRequestEnding,
@@ -33,8 +33,8 @@ const WRITES: [&str; 11] = [
     "update_connector",
 ];
 
-/// The console-only tools that change no package and run without asking.
-const CONSOLE_READS: [&str; 2] = ["refresh_extension_marketplace", "check_extension_updates"];
+/// The workspace-only tools that change no package and run without asking.
+const WORKSPACE_READS: [&str; 2] = ["refresh_extension_marketplace", "check_extension_updates"];
 
 fn write(dir: &Path, files: &[(&str, &str)]) {
     for (path, content) in files {
@@ -139,11 +139,11 @@ async fn nobody_waits(state: &Arc<AppState>) {
     assert!(session_request::pending_events(state).is_empty());
 }
 
-/// The reads are offered to every session, console sessions, coordinators and workers alike; the
-/// writes, and the reads that fetch, only to console sessions; and every write is withdrawn when
+/// The reads are offered to every session, hub sessions, coordinators and workers alike; the
+/// writes, and the reads that fetch, only to hub sessions; and every write is withdrawn when
 /// its call is cancelled.
 #[test]
-fn the_reads_are_offered_to_every_session_and_the_writes_to_console_sessions_only() {
+fn the_reads_are_offered_to_every_session_and_the_writes_to_hub_sessions_only() {
     let names = |kind, worker| -> Vec<&str> {
         tools_for(kind, worker)
             .iter()
@@ -151,7 +151,7 @@ fn the_reads_are_offered_to_every_session_and_the_writes_to_console_sessions_onl
             .collect()
     };
     for (kind, worker) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, false),
         (SessionKind::Project, true),
     ] {
@@ -159,15 +159,19 @@ fn the_reads_are_offered_to_every_session_and_the_writes_to_console_sessions_onl
         for tool in READS {
             assert!(offered.contains(&tool), "{kind:?} {worker}: {tool}");
         }
-        let console = kind == SessionKind::Console;
-        for tool in WRITES.iter().chain(&CONSOLE_READS) {
-            assert_eq!(offered.contains(tool), console, "{kind:?} {worker}: {tool}");
+        let workspace = kind == SessionKind::Hub;
+        for tool in WRITES.iter().chain(&WORKSPACE_READS) {
+            assert_eq!(
+                offered.contains(tool),
+                workspace,
+                "{kind:?} {worker}: {tool}"
+            );
         }
     }
     for tool in WRITES {
         assert!(WITHDRAWN_ON_CANCEL.contains(&tool), "{tool}");
     }
-    for tool in READS.iter().chain(&CONSOLE_READS) {
+    for tool in READS.iter().chain(&WORKSPACE_READS) {
         assert!(!WITHDRAWN_ON_CANCEL.contains(tool), "{tool}");
     }
 }
@@ -176,7 +180,7 @@ fn the_reads_are_offered_to_every_session_and_the_writes_to_console_sessions_onl
 /// every write and the reads that fetch, whatever its child announced.
 #[tokio::test]
 async fn a_project_session_reads_the_library_and_cannot_change_it() {
-    let (state, _dir) = shared_console_state("extensions-project-reads");
+    let (state, _dir) = shared_workspace_state("extensions-project-reads");
     let package = imported(&state, "pdf-tools").await;
     for caller in ["loose", "of-a"] {
         let guide = call(&state, caller, "extensions_guide", &arguments(json!({})))
@@ -231,7 +235,7 @@ async fn a_project_session_reads_the_library_and_cannot_change_it() {
         .unwrap();
         assert_eq!(marketplaces["marketplaces"], json!([]));
 
-        for tool in WRITES.iter().chain(&CONSOLE_READS) {
+        for tool in WRITES.iter().chain(&WORKSPACE_READS) {
             let err = call(
                 &state,
                 caller,
@@ -257,7 +261,7 @@ async fn a_project_session_reads_the_library_and_cannot_change_it() {
 /// approval imports the package and gives it its rules.
 #[tokio::test]
 async fn a_write_is_applied_only_after_the_users_approval() {
-    let (state, _dir) = shared_console_state("extensions-approved");
+    let (state, _dir) = shared_workspace_state("extensions-approved");
     running(&state, "a");
     let folder = skill_folder("notes");
     let path = folder.to_string_lossy().into_owned();
@@ -267,7 +271,7 @@ async fn a_write_is_applied_only_after_the_users_approval() {
         "import_extension",
         json!({
             "path": path,
-            "rules": [{ "session_kinds": "project", "console_ids": ["console-1"], "agents": ["codex"] }],
+            "rules": [{ "session_kinds": "project", "workspace_ids": ["workspace-1"], "agents": ["codex"] }],
         }),
     );
     let event = wait_for_request(&state, "a").await;
@@ -275,18 +279,21 @@ async fn a_write_is_applied_only_after_the_users_approval() {
     assert_eq!(action, SessionRequestAction::ImportExtension);
     assert_eq!(what.source.as_deref(), Some(path.as_str()));
     let rule = ExtensionRule {
-        console_ids: Some(vec!["console-1".to_string()]),
+        workspace_ids: Some(vec!["workspace-1".to_string()]),
         session_kinds: ExtensionSessionKinds::Project,
         agents: Some(vec![AgentId::CODEX]),
     };
     assert_eq!(what.rules, Some(vec![rule.clone()]));
     let Event::SessionRequest {
-        console, project, ..
+        workspace, project, ..
     } = &event
     else {
         unreachable!()
     };
-    assert_eq!((console.as_str(), project.as_deref()), ("console-1", None));
+    assert_eq!(
+        (workspace.as_str(), project.as_deref()),
+        ("workspace-1", None)
+    );
     assert!(state.store.list_extensions().unwrap().is_empty());
 
     answer(&state, "a", true).await;
@@ -305,7 +312,7 @@ async fn a_write_is_applied_only_after_the_users_approval() {
 /// ones, which an approval gives it.
 #[tokio::test]
 async fn an_import_without_rules_shows_the_default_rules() {
-    let (state, _dir) = shared_console_state("extensions-default-rules-asked");
+    let (state, _dir) = shared_workspace_state("extensions-default-rules-asked");
     running(&state, "a");
     let folder = skill_folder("drafts");
     let waiting = spawn_call(
@@ -330,7 +337,7 @@ async fn an_import_without_rules_shows_the_default_rules() {
 /// and only an approval changes it; the package then shows as off in the tools' reads.
 #[tokio::test]
 async fn turning_a_package_off_waits_for_the_users_approval() {
-    let (state, _dir) = shared_console_state("extensions-enable-approval");
+    let (state, _dir) = shared_workspace_state("extensions-enable-approval");
     running(&state, "a");
     let package = imported(&state, "pdf-tools").await;
     let waiting = spawn_call(
@@ -375,7 +382,7 @@ async fn turning_a_package_off_waits_for_the_users_approval() {
 /// the user is asked.
 #[tokio::test]
 async fn a_plugins_skill_is_turned_off_after_approval() {
-    let (state, _dir) = shared_console_state("extensions-skill-enable-approval");
+    let (state, _dir) = shared_workspace_state("extensions-skill-enable-approval");
     running(&state, "a");
     let folder = ScratchDir::new("mcp-extensions-kit");
     write(
@@ -446,7 +453,7 @@ async fn a_plugins_skill_is_turned_off_after_approval() {
 /// names.
 #[tokio::test]
 async fn a_plugins_server_is_given_values_after_approval() {
-    let (state, _dir) = shared_console_state("extensions-plugin-server-approval");
+    let (state, _dir) = shared_workspace_state("extensions-plugin-server-approval");
     running(&state, "a");
     let folder = ScratchDir::new("mcp-extensions-plugin-server-kit");
     write(
@@ -523,7 +530,7 @@ async fn a_plugins_server_is_given_values_after_approval() {
 /// naming both a skill and a server, are refused before the user is asked.
 #[tokio::test]
 async fn a_plugins_server_is_turned_off_after_approval() {
-    let (state, _dir) = shared_console_state("extensions-server-enable-approval");
+    let (state, _dir) = shared_workspace_state("extensions-server-enable-approval");
     running(&state, "a");
     let folder = ScratchDir::new("mcp-extensions-server-kit");
     write(
@@ -603,7 +610,7 @@ async fn a_plugins_server_is_turned_off_after_approval() {
 /// A refused write of each kind leaves the library as it was, and the call is told so.
 #[tokio::test]
 async fn a_refused_write_of_each_kind_changes_nothing() {
-    let (state, _dir) = shared_console_state("extensions-refused");
+    let (state, _dir) = shared_workspace_state("extensions-refused");
     running(&state, "a");
     let package = imported(&state, "pdf-tools").await;
     let market = marketplace_folder();
@@ -687,7 +694,7 @@ async fn a_refused_write_of_each_kind_changes_nothing() {
 /// cannot reach it afterwards.
 #[tokio::test]
 async fn a_withdrawn_write_changes_nothing() {
-    let (state, _dir) = shared_console_state("extensions-withdrawn");
+    let (state, _dir) = shared_workspace_state("extensions-withdrawn");
     running(&state, "a");
     let package = imported(&state, "pdf-tools").await;
     let mut events = state.subscribe();
@@ -727,7 +734,7 @@ async fn a_withdrawn_write_changes_nothing() {
 /// A second call of the same tool on the same package replaces the first, which is withdrawn.
 #[tokio::test]
 async fn a_request_replaces_the_same_tools_earlier_one_on_the_same_package() {
-    let (state, _dir) = shared_console_state("extensions-replaced");
+    let (state, _dir) = shared_workspace_state("extensions-replaced");
     running(&state, "a");
     let package = imported(&state, "pdf-tools").await;
     let first = spawn_call(
@@ -741,21 +748,21 @@ async fn a_request_replaces_the_same_tools_earlier_one_on_the_same_package() {
         &state,
         "a",
         "set_extension_rules",
-        json!({ "extension": package.id, "rules": [{ "session_kinds": "console" }] }),
+        json!({ "extension": package.id, "rules": [{ "session_kinds": "hub" }] }),
     );
     let err = first.await.unwrap().expect_err("replaced");
     assert!(err.to_string().contains("withdrawn"), "{err}");
     let (_, what) = asked(&answer(&state, "a", true).await);
     assert_eq!(what.rules.unwrap().len(), 1);
     let result = second.await.unwrap().unwrap();
-    assert_eq!(result["rules"][0]["session_kinds"], "console");
+    assert_eq!(result["rules"][0]["session_kinds"], "hub");
 }
 
 /// With the user's standing approval on, every write runs at once: nothing is asked and no hand
 /// goes up.
 #[tokio::test]
 async fn with_the_setting_on_a_write_runs_at_once() {
-    let (state, _dir) = shared_console_state("extensions-automatic");
+    let (state, _dir) = shared_workspace_state("extensions-automatic");
     running(&state, "a");
     assert!(!state.store.auto_approve_extension_changes().unwrap());
     state
@@ -882,11 +889,11 @@ async fn with_the_setting_on_a_write_runs_at_once() {
 }
 
 /// What could never be carried out is refused before the user is asked: a built-in package's
-/// delete, an imported package's update or automatic updates, a rule naming a console there is
+/// delete, an imported package's update or automatic updates, a rule naming a workspace there is
 /// none of, an unknown package or marketplace, and an import from nowhere.
 #[tokio::test]
 async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("extensions-refused-first");
+    let (state, _dir) = shared_workspace_state("extensions-refused-first");
     running(&state, "a");
     let package = imported(&state, "pdf-tools").await;
     let built_in = ExtensionPackage {
@@ -939,12 +946,12 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
         ),
         (
             "set_extension_rules",
-            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "console_ids": ["nope"] }] }),
-            "no console `nope`",
+            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "workspace_ids": ["nope"] }] }),
+            "no workspace `nope`",
         ),
         (
             "set_extension_rules",
-            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "console_ids": [] }] }),
+            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "workspace_ids": [] }] }),
             "names at least one",
         ),
         (
@@ -1002,7 +1009,7 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
 /// reaches only sessions started or restarted afterwards, and every write says it asks the user.
 #[test]
 fn the_descriptions_say_when_a_change_applies_and_that_the_user_is_asked() {
-    let tools = tools_for(SessionKind::Console, false);
+    let tools = tools_for(SessionKind::Hub, false);
     let description = |name: &str| {
         tools
             .iter()
@@ -1030,12 +1037,12 @@ fn the_descriptions_say_when_a_change_applies_and_that_the_user_is_asked() {
     }
 }
 
-/// A console session reads a marketplace again and checks for updates without asking the user,
+/// A hub session reads a marketplace again and checks for updates without asking the user,
 /// even with changes to the library left to approve: both answer at once, change no package, and
 /// the check names the package a marketplace now offers another version of.
 #[tokio::test]
 async fn refreshing_and_checking_for_updates_never_ask_the_user() {
-    let (state, _dir) = shared_console_state("extensions-fetching-reads");
+    let (state, _dir) = shared_workspace_state("extensions-fetching-reads");
     running(&state, "a");
     state
         .store

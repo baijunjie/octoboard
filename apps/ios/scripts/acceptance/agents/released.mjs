@@ -1,6 +1,6 @@
 // The daemon's half of D10, against a released daemon that ignores the content an edit began from: what it answers a
-// save and the mode's return with, also when another client changed the message meanwhile. What the app makes of the
-// answers is checked in the Simulator, so a pass here does not tick the item.
+// save and the mode's return with, also when another client changed the message meanwhile. This historical probe speaks the
+// generation 8 wire format directly. The current app refuses it at the handshake (ConnectionAcceptanceUITests).
 //
 //   node apps/ios/scripts/acceptance/agents/released.mjs --daemon <octoboardd> --claude <claude> --root <new directory>
 import { existsSync } from "node:fs";

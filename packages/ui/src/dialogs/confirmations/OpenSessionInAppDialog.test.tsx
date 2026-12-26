@@ -7,7 +7,7 @@ import { partSelector } from "../../primitives";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { mountForTooltip } from "../../components/hint/tooltipTestSupport";
 import { CodedError } from "../../errors/codedError";
-import { consoleOf, projectOf, sessionOf } from "../../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../../fixtures/builders";
 import type { ProcessTree, Session } from "../../protocol";
 import type { RequestHandler } from "../../requests";
 import { DaemonProvider, type Daemon } from "../../store";
@@ -16,9 +16,9 @@ import { OpenSessionInAppDialog } from "./OpenSessionInAppDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Search API");
-const session = sessionOf("s-1", console_.id, project.id, "Fix the parser", "idle");
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Search API");
+const session = sessionOf("s-1", workspace_.id, project.id, "Fix the parser", "idle");
 
 const TREE: ProcessTree = {
   id: "4242:1", session_id: session.id, command: "npm run dev", cwd: "/r-feature", cwd_missing: false, kept: false, keepable: true,
@@ -171,10 +171,10 @@ it("names the session by its current title while the store holds it, and by the 
 });
 
 it("lists the sessions bound to it that are archived with it, running ones included, and keeps the others out", async () => {
-  const worker = sessionOf("s-2", console_.id, project.id, "Worker", "working", { bound_to: session.id });
-  const nested = sessionOf("s-3", console_.id, project.id, "Nested", "waiting_user", { bound_to: worker.id });
-  const archived = sessionOf("s-4", console_.id, project.id, "Already archived", "archived", { bound_to: session.id });
-  const elsewhere = sessionOf("s-5", console_.id, project.id, "Elsewhere", "working", { bound_to: "other-owner" });
+  const worker = sessionOf("s-2", workspace_.id, project.id, "Worker", "working", { bound_to: session.id });
+  const nested = sessionOf("s-3", workspace_.id, project.id, "Nested", "waiting_user", { bound_to: worker.id });
+  const archived = sessionOf("s-4", workspace_.id, project.id, "Already archived", "archived", { bound_to: session.id });
+  const elsewhere = sessionOf("s-5", workspace_.id, project.id, "Elsewhere", "working", { bound_to: "other-owner" });
   const { daemon } = mount([], { sessions: [session, worker, nested, archived, elsewhere] });
   await act(async () => {});
 
@@ -190,12 +190,12 @@ it("lists the sessions bound to it that are archived with it, running ones inclu
 });
 
 it("follows the sessions bound to it live, and asks the daemon to open only the session", async () => {
-  const worker = sessionOf("s-2", console_.id, project.id, "Worker", "working", { bound_to: session.id });
+  const worker = sessionOf("s-2", workspace_.id, project.id, "Worker", "working", { bound_to: session.id });
   const { daemon, onClose } = mount([], { sessions: [session, worker] });
   await act(async () => {});
   expect(dialog().textContent).toContain("Archived with it (1)");
 
-  const late = sessionOf("s-3", console_.id, project.id, "Late", "idle", { bound_to: session.id });
+  const late = sessionOf("s-3", workspace_.id, project.id, "Late", "idle", { bound_to: session.id });
   act(() => daemon.store.setState({ sessions: new Map([...daemon.store.getState().sessions, [late.id, late]]) }));
   await act(async () => {});
   expect(dialog().textContent).toContain("Archived with it (2)");
@@ -208,7 +208,7 @@ it("follows the sessions bound to it live, and asks the daemon to open only the 
 });
 
 it("shows both the bound sessions and the processes, each under its own heading", async () => {
-  const worker = sessionOf("s-2", console_.id, project.id, "Worker", "working", { bound_to: session.id });
+  const worker = sessionOf("s-2", workspace_.id, project.id, "Worker", "working", { bound_to: session.id });
   mount([TREE], { sessions: [session, worker] });
   await act(async () => {});
 

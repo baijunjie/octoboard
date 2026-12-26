@@ -69,3 +69,18 @@ test("once the site is built, the integration writes each redirect page into the
     rmSync(output, { recursive: true, force: true });
   }
 });
+
+test("the retired extension guide keeps queries and fragments under current and retired language paths", () => {
+  const pages = retiredSegmentPages(
+    ["features/workspace-extensions/", "/de/features/workspace-extensions/", "zh-CN/features/workspace-extensions/", "zh-TW/features/workspace-extensions/", "features/workspace-extensions-extra/"],
+    "/site/docs/",
+    "/site/favicon.png",
+  );
+  for (const [source, target] of [["", ""], ["de/", "de/"], ["zh-CN/", "zh-CN/"], ["zh-TW/", "zh-TW/"], ["zh/", "zh-CN/"], ["zh-Hant/", "zh-TW/"]]) {
+    const path = `${source}features/console-extensions/index.html`;
+    const destination = `/site/docs/${target}features/workspace-extensions/`;
+    assert.equal(refresh(pages[path]!), destination);
+    assert.ok(pages[path]!.includes(`location.replace("${destination}" + location.search + location.hash)`));
+  }
+  assert.equal(Object.keys(pages).length, 8);
+});

@@ -80,15 +80,15 @@ public enum SessionRules {
     }
   }
 
-  /// What an independent project session can be bound to: the console's running console sessions and the project's
+  /// What an independent project session can be bound to: the workspace's running hub sessions and the project's
   /// running coordinators, each newest first.
   public struct BindOwners: Equatable, Sendable {
-    public var console: [ControlOutput.Session]
+    public var hub: [ControlOutput.Session]
     public var project: [ControlOutput.Session]
-    public var isEmpty: Bool { console.isEmpty && project.isEmpty }
+    public var isEmpty: Bool { hub.isEmpty && project.isEmpty }
   }
 
-  /// What `session` can be bound to by the rules the daemon keeps, or nil when it cannot be bound at all: a console
+  /// What `session` can be bound to by the rules the daemon keeps, or nil when it cannot be bound at all: a hub
   /// session, or a bound or archived one. Running is having a process that is not still starting; a project session
   /// that already has sessions of its own, archived ones included, cannot own another.
   public static func bindableOwners(
@@ -99,7 +99,7 @@ public enum SessionRules {
       .sorted { $0.startedAt > $1.startedAt }
     let owned = hasBoundSessions(sessions, owner: session.id)
     return BindOwners(
-      console: running.filter { $0.kind == .console && $0.consoleId == session.consoleId },
+      hub: running.filter { $0.kind == .hub && $0.workspaceId == session.workspaceId },
       project: owned
         ? []
         : running.filter {

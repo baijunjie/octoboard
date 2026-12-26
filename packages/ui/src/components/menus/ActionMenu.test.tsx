@@ -82,16 +82,16 @@ describe("a heading", () => {
   }));
 
   it("names the plain items after it, up to a separator or the next heading, as a group", async () => {
-    await openMenu([heading("Console sessions"), item("Hub"), item("Other hub"), "separator", heading("Project sessions"), item("Coordinator"), heading("Last"), item("Tail")]);
+    await openMenu([heading("Hub sessions"), item("Hub"), item("Other hub"), "separator", heading("Project sessions"), item("Coordinator"), heading("Last"), item("Tail")]);
     expect(groups()).toEqual([
-      { name: "Console sessions", items: ["Hub", "Other hub"] },
+      { name: "Hub sessions", items: ["Hub", "Other hub"] },
       { name: "Project sessions", items: ["Coordinator"] },
       { name: "Last", items: ["Tail"] },
     ]);
   });
 
   it("is not an item: only the items after it are menu items", async () => {
-    await openMenu([heading("Console sessions"), item("Hub"), item("Other hub")]);
+    await openMenu([heading("Hub sessions"), item("Hub"), item("Other hub")]);
     expect([...document.querySelectorAll("[role=menuitem]")].map((el) => el.textContent)).toEqual(["Hub", "Other hub"]);
     expect(document.querySelectorAll("[role=menuitem]")).toHaveLength(2);
   });
@@ -1208,7 +1208,7 @@ describe("a filter", () => {
 
   it.each<[string, ActionMenuEntry[], string]>([
     ["separator", [item("Website"), "separator", item("Docs")], "zzz"],
-    ["heading", [{ label: "Console sessions", heading: true }, item("Hub")], "console"],
+    ["heading", [{ label: "Hub sessions", heading: true }, item("Hub")], "workspace"],
   ])("does not count a %s as a match when announcing an empty result", async (_, entries, query) => {
     await openBy(mountFilter(entries), "pointer");
     await typeInFilter(query);

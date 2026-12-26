@@ -1,4 +1,4 @@
-//! The console session's tools for its projects, its console and the application settings,
+//! The hub session's tools for its projects, its workspace and the application settings,
 //! and the schemas only they take.
 
 use serde_json::{json, Value};
@@ -13,7 +13,7 @@ use crate::protocol::AgentId;
 
 pub(super) const ADD_PROJECT: ToolDef = ToolDef {
     name: "add_project",
-    description: "Associate a directory with this console, or clone a git repository and \
+    description: "Associate a directory with this workspace, or clone a git repository and \
                   associate the clone. `source` is `local` for one directory, `parent` for \
                   every git repository directly beneath `path`, or `git` to clone \
                   `remote_url` into `path`, which defaults to the user's default clone \
@@ -55,7 +55,7 @@ pub(super) const ADD_PROJECT: ToolDef = ToolDef {
                         "The agent sessions in this project use by default. When omitted, \
                          the agent the directory is set up for (from its top-level marker \
                          files) if exactly one is found and not known to be missing from \
-                         PATH; otherwise the project follows the console's project session \
+                         PATH; otherwise the project follows the workspace's project session \
                          agent (else its `default_agent`). {STARTED_BY_A_SESSION}"
                     ),
                 },
@@ -70,7 +70,7 @@ pub(super) const ADD_PROJECT: ToolDef = ToolDef {
                 "launch": launch_schema("the project's sessions"),
                 "pinned": {
                     "type": "boolean",
-                    "description": "Pin the project to the top of the console's project list.",
+                    "description": "Pin the project to the top of the workspace's project list.",
                 },
                 "git_workflow": git_workflow_schema(GitWorkflowFor::NewProject),
             }),
@@ -81,7 +81,7 @@ pub(super) const ADD_PROJECT: ToolDef = ToolDef {
 
 pub(super) const UPDATE_PROJECT: ToolDef = ToolDef {
     name: "update_project",
-    description: "Change settings of one of this console's projects; what is omitted is left \
+    description: "Change settings of one of this workspace's projects; what is omitted is left \
                   as it is. Returns the project's settings as `list_projects` gives them. \
                   Sessions already running keep what they were started with; a change \
                   reaches the ones opened or resumed afterwards. The project's directory, \
@@ -112,14 +112,14 @@ pub(super) const UPDATE_PROJECT: ToolDef = ToolDef {
                 "remove_tags": tags_schema("Tags to remove, matched ignoring letter case."),
                 "pinned": {
                     "type": "boolean",
-                    "description": "Pin the project to the top of the console's project list.",
+                    "description": "Pin the project to the top of the workspace's project list.",
                 },
                 "default_agent": {
                     "type": ["string", "null"],
                     "enum": agent_enum_or_null(),
                     "description": format!(
                         "The agent sessions in this project use by default; `null` goes back \
-                         to following the console's project session agent (else its \
+                         to following the workspace's project session agent (else its \
                          `default_agent`). {STARTED_BY_A_SESSION}"
                     ),
                 },
@@ -132,32 +132,32 @@ pub(super) const UPDATE_PROJECT: ToolDef = ToolDef {
     },
 };
 
-pub(super) const GET_CONSOLE: ToolDef = ToolDef {
-    name: "get_console",
+pub(super) const GET_WORKSPACE: ToolDef = ToolDef {
+    name: "get_workspace",
     description: concat!(
-        "This console's own settings: its id (`console`), `name`, `default_agent` (the agent \
-         of console sessions), `project_session_agent` (the agent a project session without \
+        "This workspace's own settings: its id (`workspace`), `name`, `default_agent` (the agent \
+         of hub sessions), `project_session_agent` (the agent a project session without \
          its own default uses; `null` follows `default_agent`), `accounts`, `launch` (the \
-         model, effort and held `compatibility` switches of console sessions like this one), \
+         model, effort and held `compatibility` switches of hub sessions like this one), \
          `project_session_launch` (what a project session takes when neither it nor its \
          project names one), \
          whether it has an avatar (`has_icon`), and its working directory (`workdir`, \
-         read-only). Only the console this session belongs to can be read. ",
+         read-only). Only the workspace this session belongs to can be read. ",
         started_by_a_session!()
     ),
     schema: || object_schema(json!({}), &[]),
 };
 
-pub(super) const UPDATE_CONSOLE: ToolDef = ToolDef {
-    name: "update_console",
-    description: "Change this console's own settings; what is omitted is left as it is. \
-                  Returns them as `get_console` gives them. Sessions already running keep \
-                  what they were started with: a new account reaches only console sessions \
-                  opened afterwards, and a new model or effort reaches this console \
+pub(super) const UPDATE_WORKSPACE: ToolDef = ToolDef {
+    name: "update_workspace",
+    description: "Change this workspace's own settings; what is omitted is left as it is. \
+                  Returns them as `get_workspace` gives them. Sessions already running keep \
+                  what they were started with: a new account reaches only hub sessions \
+                  opened afterwards, and a new model or effort reaches this hub \
                   session on its next launch unless it was given its own; a new \
                   `project_session_launch` reaches project sessions at their next launch, \
                   unless their project or the session sets its own. Only this \
-                  console can be changed. These are the user's \
+                  workspace can be changed. These are the user's \
                   settings: change one only when they asked you to.",
     schema: || {
         object_schema(
@@ -167,7 +167,7 @@ pub(super) const UPDATE_CONSOLE: ToolDef = ToolDef {
                     "type": "string",
                     "enum": agent_enum(),
                     "description": format!(
-                        "The agent console sessions use by default. {STARTED_BY_A_SESSION}"
+                        "The agent hub sessions use by default. {STARTED_BY_A_SESSION}"
                     ),
                 },
                 "project_session_agent": {
@@ -181,14 +181,14 @@ pub(super) const UPDATE_CONSOLE: ToolDef = ToolDef {
                 },
                 "icon": {
                     "type": ["string", "null"],
-                    "description": "The console's avatar, as an image `data:` URL (such as \
+                    "description": "The workspace's avatar, as an image `data:` URL (such as \
                                     `data:image/png;base64,…`) of at most 256 KiB; `null` \
                                     or blank removes it.",
                 },
                 "accounts": accounts_schema(false),
-                "launch": launch_schema("this console's console sessions"),
+                "launch": launch_schema("this workspace's hub sessions"),
                 "project_session_launch": launch_schema(
-                    "this console's project sessions whose project and own choice leave them \
+                    "this workspace's project sessions whose project and own choice leave them \
                      unset",
                 ),
             }),
@@ -291,7 +291,7 @@ pub(super) const UPDATE_SETTINGS: ToolDef = ToolDef {
                     "enum": ["always", "working"],
                     "description": "When Prevent sleep holds the computer awake: `always`, \
                                     for as long as `keep_awake` is on, or `working`, only \
-                                    while a session is working in any console or project.",
+                                    while a session is working in any workspace or project.",
                 },
                 "daemon_update_check": {
                     "type": "boolean",
@@ -362,13 +362,13 @@ fn tags_schema(description: &str) -> Value {
 }
 
 /// The `accounts` argument and result: an object keyed by agent. A project's setting for an agent
-/// can also be `inherit`, which takes the console's; a console has no one to inherit from, so its
+/// can also be `inherit`, which takes the workspace's; a workspace has no one to inherit from, so its
 /// `null` is the default account too.
 fn accounts_schema(project: bool) -> Value {
     let agents = agent_id_list();
     let (values, description) = if project {
         (
-            "`inherit` (the console's account), `default` (the agent's default account), or an \
+            "`inherit` (the workspace's account), `default` (the agent's default account), or an \
              account's id or name (see `get_settings`)",
             format!(
                 "Each agent's account for sessions opened here, keyed by agent ({agents}); an \
@@ -380,7 +380,7 @@ fn accounts_schema(project: bool) -> Value {
             "`default` or `null` (the agent's default account), or an account's id or name (see \
              `get_settings`)",
             format!(
-                "Each agent's account for sessions opened in this console, keyed by agent \
+                "Each agent's account for sessions opened in this workspace, keyed by agent \
                  ({agents}); an agent left out is left as it is."
             ),
         )
@@ -415,7 +415,7 @@ fn launch_schema(whose: &str) -> Value {
                 "effort": { "type": ["string", "null"] },
                 "compatibility": super::schemas::compatibility_schema(
                     "these launch settings",
-                    "the level behind this one (a project's console set, then the \
+                    "the level behind this one (a project's workspace set, then the \
                      application-wide value)",
                 ),
             },
@@ -549,11 +549,12 @@ fn git_workflow_schema(whose: GitWorkflowFor) -> Value {
     })
 }
 
-/// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the console
+/// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the workspace
 /// instructions name in their place.
 pub(super) const SETTINGS_GUIDE: ToolDef = ToolDef {
     name: "settings_guide",
-    description: "Read before you add a project or read or change a project's, this console's or \
+    description:
+        "Read before you add a project or read or change a project's, this workspace's or \
                   the application's settings: it says that they are the user's and change only \
                   when asked, and lists the settings tools, each with when to use it. Returns \
                   `{guide, tools}`, each tool `{tool, when}`.",

@@ -658,7 +658,7 @@ fn place_after_existing(state: &Arc<AppState>, agent: AgentId, created: &[String
 #[cfg(test)]
 mod tests {
     use super::super::tests::{
-        account, at, console, directory, document, foreign_path, project, stored_projects,
+        account, at, directory, document, foreign_path, project, stored_projects, workspace,
     };
     use super::super::{apply, apply_reporting, inspect, ApplyOptions, Inspection};
     use super::*;
@@ -938,7 +938,7 @@ mod tests {
         hub.accounts[AgentId::GROK] = ProjectAccountRef::Account {
             name: "Nowhere".to_string(),
         };
-        let mut hub = console("Hub", vec![hub]);
+        let mut hub = workspace("Hub", vec![hub]);
         hub.accounts[AgentId::CODEX] = Some(AccountName {
             name: "fresh".to_string(),
         });
@@ -961,13 +961,13 @@ mod tests {
             agent,
             name: name.to_string(),
         };
-        let console = &inspection.consoles[0];
+        let workspace = &inspection.workspaces[0];
         assert_eq!(
-            console.account_fallbacks,
+            workspace.account_fallbacks,
             [fallback(AgentId::CODEX, "fresh")]
         );
         assert_eq!(
-            console.projects[0].account_fallbacks,
+            workspace.projects[0].account_fallbacks,
             [
                 fallback(AgentId::CODEX, "Fresh"),
                 fallback(AgentId::GROK, "Nowhere")
@@ -1013,7 +1013,7 @@ mod tests {
         project_using.accounts[AgentId::CODEX] = ProjectAccountRef::Account {
             name: "Left".to_string(),
         };
-        let mut hub = console("Hub", vec![project_using]);
+        let mut hub = workspace("Hub", vec![project_using]);
         hub.accounts[AgentId::CLAUDE] = Some(AccountName {
             name: "NEW".to_string(),
         });
@@ -1054,7 +1054,7 @@ mod tests {
                     resolve(AgentId::CLAUDE, 3, Some(&path_text(&moved_to)), false),
                     resolve(AgentId::CODEX, 0, None, true),
                 ]),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1124,9 +1124,9 @@ mod tests {
 
         // The references bound to the account the import created; the one to a left-out account
         // fell back, and is reported so.
-        let console = &state.store.list_consoles().unwrap()[0];
+        let workspace = &state.store.list_workspaces().unwrap()[0];
         assert_eq!(
-            console.accounts[AgentId::CLAUDE].as_deref(),
+            workspace.accounts[AgentId::CLAUDE].as_deref(),
             Some(created.id.as_str())
         );
         let project = &stored_projects(&state)[0];
@@ -1135,9 +1135,9 @@ mod tests {
             ProjectAccount::Account { id: created.id }
         );
         assert_eq!(project.accounts[AgentId::CODEX], ProjectAccount::Default);
-        assert_eq!(imported.consoles[0].account_fallbacks, []);
+        assert_eq!(imported.workspaces[0].account_fallbacks, []);
         assert_eq!(
-            imported.consoles[0].projects[0].account_fallbacks,
+            imported.workspaces[0].projects[0].account_fallbacks,
             [AccountFallback {
                 agent: AgentId::CODEX,
                 name: "Left".to_string(),
@@ -1180,7 +1180,7 @@ mod tests {
                     directory: None,
                     leave_out: true,
                 }]),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1235,7 +1235,7 @@ mod tests {
                     directory: None,
                     leave_out: true,
                 }]),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1288,7 +1288,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1360,7 +1360,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1436,7 +1436,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1487,7 +1487,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1564,7 +1564,7 @@ mod tests {
         let area = ScratchDir::new("import-apply-accounts-asked-area");
         let (state, _state_dir) = account_state("import-apply-accounts-asked", &area);
         let with = with_accounts(
-            document(vec![console("Hub", Vec::new())]),
+            document(vec![workspace("Hub", Vec::new())]),
             &["claude"],
             vec![agent_entry(
                 "claude",
@@ -1580,7 +1580,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: None,
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1592,17 +1592,17 @@ mod tests {
         assert!(imported.accounts.is_none());
         assert!(state.store.list_accounts().unwrap().is_empty());
         assert_eq!(state.store.added_agents().unwrap(), None);
-        assert_eq!(state.store.list_consoles().unwrap().len(), 1);
+        assert_eq!(state.store.list_workspaces().unwrap().len(), 1);
 
-        let before = state.store.list_consoles().unwrap().len();
+        let before = state.store.list_workspaces().unwrap().len();
         let err = apply(
             &state,
-            &document(vec![console("Other", Vec::new())]),
+            &document(vec![workspace("Other", Vec::new())]),
             Vec::new(),
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1611,7 +1611,7 @@ mod tests {
         .await
         .expect_err("no accounts in the document");
         assert_eq!(code_of(&err), error_code::IMPORT_ACCOUNTS_MISSING);
-        assert_eq!(state.store.list_consoles().unwrap().len(), before);
+        assert_eq!(state.store.list_workspaces().unwrap().len(), before);
     }
 
     #[tokio::test]
@@ -1625,7 +1625,7 @@ mod tests {
         // The machine has the account "Left" of Claude Code already; "Right" only the document has.
         claude_account(&state, "claude-left", "Left", &area.join("left"));
         let referring_to = |name: &str, account: &str| {
-            let mut referring = console(name, Vec::new());
+            let mut referring = workspace(name, Vec::new());
             referring.accounts[AgentId::CLAUDE] = Some(AccountName {
                 name: account.to_string(),
             });
@@ -1668,7 +1668,7 @@ mod tests {
         let options = |agents: Vec<AgentId>| ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: Some(agents),
@@ -1685,7 +1685,7 @@ mod tests {
         assert_eq!(code_of(&err), error_code::IMPORT_AGENT_MISSING);
         assert_eq!(param_of(&err, "agent"), AgentId::GROK.label());
         assert_eq!(state.store.list_accounts().unwrap().len(), 1);
-        assert!(state.store.list_consoles().unwrap().is_empty());
+        assert!(state.store.list_workspaces().unwrap().is_empty());
         assert_eq!(
             state.store.added_agents().unwrap(),
             Some(vec![AgentId::GROK])
@@ -1736,8 +1736,8 @@ mod tests {
         assert!(state.store.disabled_default_accounts().unwrap().is_empty());
         // The account of the agent left out is not created, so a reference to it falls back, but
         // one to an account the machine has already still binds to it.
-        let consoles = state.store.list_consoles().unwrap();
-        let by_name = |name: &str| consoles.iter().find(|c| c.name == name).unwrap();
+        let workspaces = state.store.list_workspaces().unwrap();
+        let by_name = |name: &str| workspaces.iter().find(|c| c.name == name).unwrap();
         assert_eq!(
             by_name("Hub").accounts[AgentId::CLAUDE].as_deref(),
             Some("claude-left")
@@ -1745,7 +1745,7 @@ mod tests {
         assert_eq!(by_name("Second").accounts[AgentId::CLAUDE], None);
         let fallbacks = |name: &str| {
             imported
-                .consoles
+                .workspaces
                 .iter()
                 .find(|c| c.name == name)
                 .unwrap()
@@ -1767,7 +1767,7 @@ mod tests {
         let area = ScratchDir::new("import-apply-no-agents-area");
         let (state, _state_dir) = account_state("import-apply-no-agents", &area);
         let mut document = with_accounts(
-            document(vec![console("Hub", Vec::new())]),
+            document(vec![workspace("Hub", Vec::new())]),
             &["codex"],
             vec![agent_entry(
                 "codex",
@@ -1790,7 +1790,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: false,
+                workspaces: false,
                 clone_dir: true,
                 connectors: false,
                 agents: Some(Vec::new()),
@@ -1816,13 +1816,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn without_the_consoles_none_is_created_and_their_resolutions_are_not_read() {
-        let area = ScratchDir::new("import-apply-no-consoles-area");
-        let (state, _state_dir) = account_state("import-apply-no-consoles", &area);
+    async fn without_the_workspaces_none_is_created_and_their_resolutions_are_not_read() {
+        let area = ScratchDir::new("import-apply-no-workspaces-area");
+        let (state, _state_dir) = account_state("import-apply-no-workspaces", &area);
         let project_dir = area.join("site");
         std::fs::create_dir_all(&project_dir).unwrap();
         let document = with_accounts(
-            document(vec![console(
+            document(vec![workspace(
                 "Hub",
                 vec![project("Site", &path_text(&project_dir))],
             )]),
@@ -1833,10 +1833,10 @@ mod tests {
                 vec![doc_account("Work", &path_text(&area.join("work")))],
             )],
         );
-        let consoles_before = state.store.list_consoles().unwrap().len();
+        let workspaces_before = state.store.list_workspaces().unwrap().len();
         let projects_before = state.store.list_projects().unwrap().len();
 
-        // A resolution for a project the document does not have is no problem when the consoles
+        // A resolution for a project the document does not have is no problem when the workspaces
         // are not imported: it is not read.
         let imported = apply(
             &state,
@@ -1845,7 +1845,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: false,
+                workspaces: false,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1854,8 +1854,11 @@ mod tests {
         .await
         .unwrap();
 
-        assert!(imported.consoles.is_empty());
-        assert_eq!(state.store.list_consoles().unwrap().len(), consoles_before);
+        assert!(imported.workspaces.is_empty());
+        assert_eq!(
+            state.store.list_workspaces().unwrap().len(),
+            workspaces_before
+        );
         assert_eq!(state.store.list_projects().unwrap().len(), projects_before);
         let accounts = imported.accounts.unwrap();
         assert_eq!(
@@ -1863,7 +1866,7 @@ mod tests {
             AccountOutcome::Created
         );
 
-        // The same resolution is refused while the consoles are imported.
+        // The same resolution is refused while the workspaces are imported.
         let err = apply(
             &state,
             &document,
@@ -1871,7 +1874,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: None,
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -1888,7 +1891,7 @@ mod tests {
         let area = ScratchDir::new("import-apply-account-resolutions-area");
         let (state, _state_dir) = account_state("import-apply-account-resolutions", &area);
         let document = with_accounts(
-            document(vec![console("Hub", Vec::new())]),
+            document(vec![workspace("Hub", Vec::new())]),
             &["claude"],
             vec![agent_entry(
                 "claude",
@@ -1915,7 +1918,7 @@ mod tests {
                 ApplyOptions {
                     settings: Vec::new(),
                     accounts: Some(resolutions),
-                    consoles: true,
+                    workspaces: true,
                     clone_dir: true,
                     connectors: false,
                     agents: None,
@@ -1926,7 +1929,7 @@ mod tests {
             assert_eq!(code_of(&err), error_code::IMPORT_RESOLUTION_INVALID);
         }
         assert!(state.store.list_accounts().unwrap().is_empty());
-        assert!(state.store.list_consoles().unwrap().is_empty());
+        assert!(state.store.list_workspaces().unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -1971,7 +1974,7 @@ mod tests {
             export::build(
                 &source.store,
                 &export::Selection {
-                    consoles: export::ConsoleScope::None,
+                    workspaces: export::WorkspaceScope::None,
                     settings: Vec::new(),
                     accounts: true,
                     connectors: false,
@@ -1989,7 +1992,7 @@ mod tests {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: Some(Vec::new()),
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,

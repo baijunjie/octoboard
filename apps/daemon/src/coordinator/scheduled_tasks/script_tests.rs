@@ -181,7 +181,7 @@ async fn each_condition_decides_on_the_result_it_names() {
     }
 }
 
-/// A script runs in the console's directory for a console task and in the project's for a project
+/// A script runs in the workspace's directory for a workspace task and in the project's for a project
 /// task, with the variables naming the run (the project's directory only for a project task).
 #[tokio::test]
 async fn a_script_runs_in_the_tasks_directory_with_the_runs_variables() {
@@ -190,13 +190,13 @@ async fn a_script_runs_in_the_tasks_directory_with_the_runs_variables() {
                   echo \"$OCTOBOARD_RUN_ID\"; env | grep -c '^OCTOBOARD_PROJECT_DIR=' || true; \
                   echo \"$OCTOBOARD_PROJECT_DIR\"";
     let stand_ins = StandIns::new();
-    let console_task = ScheduledTask {
+    let workspace_task = ScheduledTask {
         prompt: String::new(),
         ..task_with(inline(report, ScriptCondition::Never))
     };
     let run = run_once(
         &state,
-        &console_task,
+        &workspace_task,
         ScheduledRunTrigger::CatchUp,
         &stand_ins.launcher(),
     )
@@ -206,11 +206,11 @@ async fn a_script_runs_in_the_tasks_directory_with_the_runs_variables() {
         .lines()
         .map(str::to_string)
         .collect();
-    let console_dir = crate::hostfs::canonical(dir.join("workdir")).unwrap();
+    let workspace_dir = crate::hostfs::canonical(dir.join("workdir")).unwrap();
     assert_eq!(
         lines,
         [
-            console_dir.to_string_lossy().as_ref(),
+            workspace_dir.to_string_lossy().as_ref(),
             "t",
             "catch_up",
             run.id.as_str(),
@@ -225,7 +225,7 @@ async fn a_script_runs_in_the_tasks_directory_with_the_runs_variables() {
         .store
         .insert_project(&crate::protocol::Project {
             path: project_dir.to_string_lossy().into_owned(),
-            ..project_of("console-1", "project-1")
+            ..project_of("workspace-1", "project-1")
         })
         .unwrap();
     let project_task = ScheduledTask {
@@ -434,7 +434,7 @@ async fn a_script_ended_by_a_signal_counts_as_a_nonzero_exit_without_a_code() {
     }
 }
 
-/// A script whose working directory is gone (the project's or the console's) cannot start.
+/// A script whose working directory is gone (the project's or the workspace's) cannot start.
 #[tokio::test]
 async fn a_script_whose_directory_is_gone_cannot_start() {
     let (state, dir) = state_for_opening("script-directory-gone");
@@ -442,7 +442,7 @@ async fn a_script_whose_directory_is_gone_cannot_start() {
         .store
         .insert_project(&crate::protocol::Project {
             path: dir.join("gone").to_string_lossy().into_owned(),
-            ..project_of("console-1", "project-1")
+            ..project_of("workspace-1", "project-1")
         })
         .unwrap();
     let project_task = ScheduledTask {
@@ -450,11 +450,11 @@ async fn a_script_whose_directory_is_gone_cannot_start() {
         ..task_with(inline("echo hi", ScriptCondition::Always))
     };
     std::fs::remove_dir_all(dir.join("workdir")).unwrap();
-    let console_task = ScheduledTask {
+    let workspace_task = ScheduledTask {
         id: "c".to_string(),
         ..task_with(inline("echo hi", ScriptCondition::Always))
     };
-    for task in [project_task, console_task] {
+    for task in [project_task, workspace_task] {
         let stand_ins = StandIns::new();
 
         let run = run_once(

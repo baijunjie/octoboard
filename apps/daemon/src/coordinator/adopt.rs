@@ -13,7 +13,7 @@
 //!   is gone, and the terminal is ended for it as for a server that dies while the session runs. A
 //!   terminal the welcome lists no companion with (an ordinary launch, or a holder that runs none)
 //!   is adopted without one, its messages going to the terminal.
-//! - A shell terminal whose project or console is still on record is put back among the shell
+//! - A shell terminal whose project or workspace is still on record is put back among the shell
 //!   terminals ([`crate::terminal::shell::restore`]).
 //! - Any other terminal is ended: the program is killed, what it started is swept and the terminal
 //!   released.

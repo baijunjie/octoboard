@@ -20,14 +20,14 @@ export interface PanelContentProps {
   owner: AsideOwner;
   /** The project a project owner names, once the store has it. */
   project: Project | undefined;
-  /** Whose terminals the Terminal panel holds: the owner's project, or its console (`useOwnerTerminalScope`). */
+  /** Whose terminals the Terminal panel holds: the owner's project, or its workspace (`useOwnerTerminalScope`). */
   terminalScope: ShellTerminalScope | undefined;
   /** Whether the panel is on screen (docked or floating in), so only then does it refresh on its
    * own. */
   active: boolean;
   /** The session selected in the sidebar. */
   selectedSessionId: string | undefined;
-  /** The session whose pages the Report panel shows: the console session that owns the pane, or the
+  /** The session whose pages the Report panel shows: the hub session that owns the pane, or the
    * selected project session while it has pages. */
   reportSessionId: string | undefined;
   /** The panel appears in a pane that is already on screen, as the content's key changes under it; not when
@@ -54,9 +54,9 @@ export interface PanelEntry {
   name: PlainMessageKey;
   /** The labels of the kind's toggle in the top bar, for what pressing it does. */
   toggle: { show: PlainMessageKey; hide: PlainMessageKey };
-  /** The panel's accessible name as a region. `consoleName` is the name of the console whose
-   * terminals the Terminal panel holds, when it holds a console's rather than a project's. */
-  label: (t: Translate, owner: AsideOwner, project: Project | undefined, consoleName: string | undefined) => string;
+  /** The panel's accessible name as a region. `workspaceName` is the name of the workspace whose
+   * terminals the Terminal panel holds, when it holds a workspace's rather than a project's. */
+  label: (t: Translate, owner: AsideOwner, project: Project | undefined, workspaceName: string | undefined) => string;
   /** Whether its header offers Maximize panel, which makes the docked card cover the agent terminal's
    * area (the sidebar and the other panels stay as they are) until it is restored. */
   maximizable?: boolean;
@@ -104,8 +104,8 @@ export const PANEL_ENTRIES: Record<PanelKind, PanelEntry> = {
   terminal: {
     ...PANEL_META.terminal,
     toggle: { show: "titleBar.terminal.show", hide: "titleBar.terminal.hide" },
-    label: (t, owner, project, consoleName) =>
-      owner.kind === "project" ? t("panel.terminal.label", { project: isolate(project?.name ?? "") }) : t("panel.terminal.label.console", { console: isolate(consoleName ?? "") }),
+    label: (t, owner, project, workspaceName) =>
+      owner.kind === "project" ? t("panel.terminal.label", { project: isolate(project?.name ?? "") }) : t("panel.terminal.label.workspace", { workspace: isolate(workspaceName ?? "") }),
     maximizable: true,
     Content: TerminalContent,
   },

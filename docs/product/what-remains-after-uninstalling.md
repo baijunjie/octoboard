@@ -94,10 +94,10 @@ Nothing runs when it is deleted, so nothing else is removed. Quit Octoboard firs
 
 ### What stays in Octoboard's own directories
 
-- **`~/.octoboard`**, the daemon's data directory: consoles, session records, settings, logs and everything else
+- **`~/.octoboard`**, the daemon's data directory: workspaces, session records, settings, logs and everything else
   `docs/product/files-octoboard-owns.md` lists, among them `secrets.json` where connector secrets were kept there in
   plain text (see "The secrets of the daemon's connectors" below). To remove it: `rm -rf ~/.octoboard`. A later
-  installation takes it up again as it is, so removing it loses every console, session record and setting.
+  installation takes it up again as it is, so removing it loses every workspace, session record and setting.
 - **`~/Library/Application Support/dev.octoboard.desktop`**, the application's config directory and, on macOS, its
   local data directory too: `window-state.json`, `daemon-window-state.json`, `remote-daemons.json`,
   `remote-windows.json`, `settings.json` and `remote-files/`, the copies of remote files opened on this computer with
@@ -374,12 +374,12 @@ before uninstalling are in "Moving the agent's own records to the Trash" in `doc
 Pi, Qwen Code and GitHub Copilot CLI can leave conversation records in the default account through sharing, or
 copies in another account through account switching, as described below.
 
-- **Entries for consoles' directories in the agents' trust lists**: the entry Claude Code records for a console's
-  directory, `~/.octoboard/consoles/<console id>`, and, only where a git repository holds that directory, the entry
+- **Entries for workspaces' directories in the agents' trust lists**: the entry Claude Code records for a workspace's
+  directory, `~/.octoboard/consoles/<workspace id>`, and, only where a git repository holds that directory, the entry
   Codex records for the repository's root. They stay; Claude Code's names only a directory of Octoboard's own and has
   no effect anywhere else, and Codex's covers its repository, as any Codex trust entry does. Grok Build records none for
-  a console, but an earlier version of Octoboard may have carried one into its `trusted_folders.toml`. Where each is
-  kept and how to remove it is in "Console sessions' trust confirmations" in `docs/product/folder-trust.md`.
+  a workspace, but an earlier version of Octoboard may have carried one into its `trusted_folders.toml`. Where each is
+  kept and how to remove it is in "Hub sessions' trust confirmations" in `docs/product/folder-trust.md`.
 - **Sharing the default configuration**: the conversation history sharing moved into the default account's directory
   stays there, but for the conversations of the account's own sessions that turning sharing off took back; so do the
   empty directories turning sharing on created there, which are directories the agent's client keeps there anyway (see

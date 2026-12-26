@@ -6,7 +6,7 @@ import { taskName } from "./taskName";
 function taskOf(prompt: string, title?: string): ScheduledTask {
   return {
     id: "t-1",
-    console_id: "c-1",
+    workspace_id: "c-1",
     project_id: null,
     launch: { ...(title !== undefined && { title }), compatibility: {} },
     prompt,

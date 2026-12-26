@@ -28,8 +28,8 @@ export interface Navigation {
   canGoForward: boolean;
   back: () => void;
   forward: () => void;
-  /** The console is about to change because a press inside the previewing sidebar committed it, and
-   * that press may go on to select something in it: the visit the console change makes and the one
+  /** The workspace is about to change because a press inside the previewing sidebar committed it, and
+   * that press may go on to select something in it: the visit the workspace change makes and the one
    * the selection makes are then recorded as one, so Back does not stop between them. Only a change
    * before the pointer is released joins it. `beforeEnd` runs once the press has ended, just before
    * the join does, so a change it makes (rendered at once) is still part of the visit. */
@@ -44,7 +44,7 @@ export interface Navigation {
  * The history starts once `ready`, when the first snapshot has given the location its meaning.
  *
  * A change the user did not make takes the place of the entry on screen instead of adding one: when
- * what that entry names has gone (the selected session deleted, the console shown deleted, a focus
+ * what that entry names has gone (the selected session deleted, the workspace shown deleted, a focus
  * mode that can no longer be shown), the UI falls back by itself and the fallback is what the entry
  * now stands for. `isLive` says, given the store's sessions, whether an entry still names things
  * that exist; those that do not are passed over when moving. Whether Back and Forward have

@@ -9,7 +9,7 @@ pub(crate) const CODEX_ID: &str = "019a0000-0000-7000-8000-000000000001";
 
 pub(crate) fn session(agent: AgentId, agent_id: &str, config_dir: Option<&Path>) -> Session {
     let mut session: Session = serde_json::from_value(serde_json::json!({
-        "id":"s","agent":"claude","agent_session_id":agent_id,"console_id":"console",
+        "id":"s","agent":"claude","agent_session_id":agent_id,"workspace_id":"workspace",
         "host_id":"local","kind":"project","origin":"user","title":"Session",
         "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0}))
     .unwrap();

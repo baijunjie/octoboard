@@ -6,7 +6,7 @@ import { AgentIcon } from "../../components/icons/AgentIcon";
 import { StatusIcon } from "../../components/status/StatusIcon";
 import { SessionComposer } from "../../composer/SessionComposer";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
-import { consoleOf, minutesAgo, processTreeOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, minutesAgo, processTreeOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 import { scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
 import { quotaFailure, quotaOf, quotaWindow } from "../../fixtures/quotas";
 import { useT } from "../../i18n/react";
@@ -20,9 +20,9 @@ import { DaemonProvider } from "../../store";
 import { RenderedDiff, useRendererScope } from "../../viewer/code/codeRenderer";
 import { ready } from "./main";
 
-const workspace = consoleOf("feature-console", "Workspace");
+const workspace = workspaceOf("feature-workspace", "Workspace");
 const project = projectOf("feature-api", workspace.id, "api");
-const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [workspace], projects: [project] }) });
+const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [workspace], projects: [project] }) });
 const accounts = [
   { provider: "Claude Code", name: "Work", quota: quotaOf("claude", "work", "max", [
     quotaWindow("session", 38, 117), quotaWindow("weekly", 72, 3 * 24 * 60),

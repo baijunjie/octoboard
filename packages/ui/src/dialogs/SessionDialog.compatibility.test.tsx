@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { fakeTimers } from "../test/clock";
 import { providerLabel, settingMessageKey } from "../agents/providers";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { translatorFor, type MessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { ClientRequestBody, Event } from "../protocol";
@@ -24,13 +24,13 @@ const name = withoutIsolates((t as (key: MessageKey, params: Record<string, stri
 const field = () => pickerNamed(name);
 const button = (name: string) => { const found = buttons().find((entry) => entry.textContent === name); expect(found).toBeDefined(); return found!; };
 const UUID = "11111111-2222-3333-4444-555555555555";
-async function mount(kind: "project" | "console" = "project", locate: "record" | "archived" = "record") {
+async function mount(kind: "project" | "hub" = "project", locate: "record" | "archived" = "record") {
   fakeTimers();
-  const owner = consoleOf("c", "Console", { default_agent: provider.id, launch: { [provider.id]: { compatibility: { [setting.id]: true } } }, project_session_launch: { [provider.id]: { compatibility: { [setting.id]: true } } } });
+  const owner = workspaceOf("c", "Workspace", { default_agent: provider.id, launch: { [provider.id]: { compatibility: { [setting.id]: true } } }, project_session_launch: { [provider.id]: { compatibility: { [setting.id]: true } } } });
   const project = projectOf("p", "c", "Project", { default_agent: provider.id, launch: { [provider.id]: { compatibility: { [setting.id]: false } } } });
   const existing = sessionOf("existing", owner.id, project.id, "Existing", "archived", { agent: provider.id, agent_session_id: UUID, compatibility: { [setting.id]: true } });
   const sent: ClientRequestBody[] = [];
-  const daemon = testDaemon({ state: { consoles: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]), sessions: new Map([[existing.id, existing]]) }, request: async (body): Promise<Event> => {
+  const daemon = testDaemon({ state: { workspaces: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]), sessions: new Map([[existing.id, existing]]) }, request: async (body): Promise<Event> => {
     sent.push(body);
     if (body.type === "list_agent_models") return { type: "agent_models", id: null, agent: body.agent, account: body.account ?? null, models: [], unavailable: null };
     if (body.type === "locate_conversation_to_resume") return { type: "conversation_located", id: null, location: locate === "record" ? { kind: "record", agent: provider.id, account: null } : { kind: "archived_session", session: existing.id } };
@@ -39,12 +39,12 @@ async function mount(kind: "project" | "console" = "project", locate: "record" |
   } });
   const container = document.body.appendChild(document.createElement("div")); const root = createRoot(container); const resume = vi.fn(async () => {});
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  await act(async () => root.render(<DaemonProvider value={daemon}><SessionDialog console={owner} project={kind === "project" ? project : undefined} sessions={[existing]} binding={{ kind: "unbound" }} onClose={() => {}} onOpened={() => {}} onResume={resume} /></DaemonProvider>));
+  await act(async () => root.render(<DaemonProvider value={daemon}><SessionDialog workspace={owner} project={kind === "project" ? project : undefined} sessions={[existing]} binding={{ kind: "unbound" }} onClose={() => {}} onOpened={() => {}} onResume={resume} /></DaemonProvider>));
   return { sent, resume, daemon, project, owner };
 }
-it.each(["project", "console"] as const)("opens a new %s session with the compatibility override picked in Advanced", async (kind) => {
+it.each(["project", "hub"] as const)("opens a new %s session with the compatibility override picked in Advanced", async (kind) => {
   const { sent } = await mount(kind); await click(button("Advanced"));
-  expect(field()).toBeDefined(); expect(field().textContent).toContain(kind === "project" ? "Same as project, Off" : "Same as console, On");
+  expect(field()).toBeDefined(); expect(field().textContent).toContain(kind === "project" ? "Same as project, Off" : "Same as workspace, On");
   await click(field()); await click(optionElements().find((entry) => entry.textContent === "Off"));
   await click(button("Open"));
   expect(sent.find((body) => body.type === "open_session")).toMatchObject({ compatibility: { [setting.id]: false } });

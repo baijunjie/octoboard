@@ -78,7 +78,7 @@ final class AcceptanceTerminalRowsUITests: AcceptanceTestCase {
   @MainActor
   private func openInstalled(_ agent: String) throws -> String {
     let project = try addProject("library", name: "Rows project")
-    let fields = ["console_id": consoleID, "project_id": project, "agent": agent, "title": "Rows of \(agent)"]
+    let fields = ["workspace_id": workspaceID, "project_id": project, "agent": agent, "title": "Rows of \(agent)"]
     do {
       let reply = try peer.ask("open_session", fields)
       let session = try XCTUnwrap((reply["session"] as? DaemonPeer.Record)?["id"] as? String)

@@ -13,13 +13,13 @@ import { leftBranchesText, leftBranchGroups, leftBranchItems } from "./branchCle
 import { providerLabel } from "../agents/providers";
 import { CODE, codeRecord, messageFacets, messageKey } from "./codes";
 import { sharingFailureCause, sharingFailureItems, sharingItemsText, sharingReasonKey } from "./sharingFailure";
-import { type Console, type Project, type ProviderInfo, type QuotaWindow, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { type Workspace, type Project, type ProviderInfo, type QuotaWindow, type Session, type Settings, type ShellTerminal } from "../protocol";
 import { nestedFailureParams, type MessageParams } from "./codedError";
 import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 
 /** The params that are record ids, and what each is shown as: the record's current name. */
 export const RECORD_NAMES: Record<string, (state: RecordNames, id: string) => string | undefined> = {
-  console: (state, id) => state.consoles.get(id)?.name,
+  workspace: (state, id) => state.workspaces.get(id)?.name,
   project: (state, id) => state.projects.get(id)?.name,
   session: (state, id) => state.sessions.get(id)?.title,
   receiving_session: (state, id) => state.sessions.get(id)?.title,
@@ -29,7 +29,7 @@ export const RECORD_NAMES: Record<string, (state: RecordNames, id: string) => st
 
 /** The records an error text names, as the store holds them: `State` satisfies it. */
 export interface RecordNames {
-  consoles: Map<string, Console>;
+  workspaces: Map<string, Workspace>;
   projects: Map<string, Project>;
   sessions: Map<string, Session>;
   homeDir?: string | null;
@@ -44,7 +44,7 @@ export interface RecordNames {
 /** No records to name anything by, for a message about none of them (a quota reading, a login) or worded where the
  * store is out of reach: a record id is then shown as it came. Each of its maps also stands for one a reader of the store
  * does not subscribe to. */
-export const NO_RECORDS: Required<Pick<RecordNames, "consoles" | "projects" | "sessions" | "shellTerminals">> = { consoles: new Map(), projects: new Map(), sessions: new Map(), shellTerminals: new Map() };
+export const NO_RECORDS: Required<Pick<RecordNames, "workspaces" | "projects" | "sessions" | "shellTerminals">> = { workspaces: new Map(), projects: new Map(), sessions: new Map(), shellTerminals: new Map() };
 
 /** A structured list never infers boundaries from user-provided names or punctuation. */
 export function runningSessionIds(params: MessageParams): string[] | undefined {
@@ -179,7 +179,7 @@ function recordName(records: RecordNames, name: string, id: string, language: La
 
 /** A param as plain text: a record id as that record's name, anything else as it came, isolated. */
 function paramText(records: RecordNames, name: string, value: string, code: string, language: Language): string {
-  if (name === "session" && (code === CODE.conversation_held_in_project || code === CODE.conversation_held_in_console)) {
+  if (name === "session" && (code === CODE.conversation_held_in_project || code === CODE.conversation_held_in_workspace)) {
     const session = records.sessions.get(value);
     if (session) return isolate(sessionDisplayTitle(translatorFor(language), session));
   }

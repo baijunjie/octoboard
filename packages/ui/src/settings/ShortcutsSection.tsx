@@ -92,7 +92,7 @@ export function ShortcutsSection(): React.ReactElement {
         return "consumed";
       }
       // Tab moves on as it always does (⌥Tab too, which on macOS is how a button is reached), which
-      // ends the recording; it is not a key to bind. Control with Tab is: it is the console-session switch's key.
+      // ends the recording; it is not a key to bind. Control with Tab is: it is the hub-session switch's key.
       if (event.key === "Tab" && !event.ctrlKey && !event.metaKey) {
         setRecording(undefined);
         setProblem(undefined);

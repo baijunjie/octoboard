@@ -396,7 +396,7 @@ mod tests {
                 project_id: Some("repo".to_string()),
                 ..crate::mcp::test_support::project_session(
                     "sibling",
-                    "console-1",
+                    "workspace-1",
                     Some("coordinator"),
                 )
             })

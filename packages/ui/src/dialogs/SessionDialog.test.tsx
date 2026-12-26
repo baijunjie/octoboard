@@ -12,7 +12,7 @@ import type { NewSessionBinding } from "./dialogRequest";
 import { accountOf, type ProjectExtra, sessionOf } from "../fixtures/builders";
 import { DaemonProvider } from "../store";
 import { SessionDialog } from "./SessionDialog";
-import { parentConsole, project, renderDialog, hub1, buttons, optionElements, choose, pickerNamed } from "./sessionDialogTestSupport";
+import { parentWorkspace, project, renderDialog, hub1, buttons, optionElements, choose, pickerNamed } from "./sessionDialogTestSupport";
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 
@@ -27,8 +27,8 @@ function everyAgentUnavailable(): Map<Agent, AgentAvailability> {
   return new Map(BASELINE_AGENTS.map((agent) => [agent, { agent, availability: "unavailable" as const, default_account_dir: null }]));
 }
 
-const hub2 = sessionOf("s-hub-2", parentConsole.id, undefined, "Hub 2", "working", { colour: "pink", started_at: 200 });
-const hubArchived = sessionOf("s-hub-3", parentConsole.id, undefined, "Hub 3", "archived", { colour: "cyan" });
+const hub2 = sessionOf("s-hub-2", parentWorkspace.id, undefined, "Hub 2", "working", { colour: "pink", started_at: 200 });
+const hubArchived = sessionOf("s-hub-3", parentWorkspace.id, undefined, "Hub 3", "archived", { colour: "cyan" });
 
 /** Renders the dialog over `sessions`, picks the owner option named `choose` if given, submits, and
  * returns the `open_session` request sent, the owner select's option labels (empty when the dialog
@@ -67,9 +67,9 @@ it("opens with focus in the Name prefix field, so Enter submits at once", () => 
 });
 
 it.each([
-  { name: "defaults to reporting directly to the user and offers every live console session", sessions: [hub1, hub2, hubArchived], pick: undefined, binding: choose, options: ["Me", "Hub 2", "Hub"], boundTo: undefined },
-  { name: "binds to the console session chosen", sessions: [hub1, hub2, hubArchived], pick: "Hub", binding: choose, options: ["Me", "Hub 2", "Hub"], boundTo: "s-hub-1" },
-  { name: "offers no choice with no live console session", sessions: [hubArchived], pick: undefined, binding: choose, options: [], boundTo: undefined },
+  { name: "defaults to reporting directly to the user and offers every live hub session", sessions: [hub1, hub2, hubArchived], pick: undefined, binding: choose, options: ["Me", "Hub 2", "Hub"], boundTo: undefined },
+  { name: "binds to the hub session chosen", sessions: [hub1, hub2, hubArchived], pick: "Hub", binding: choose, options: ["Me", "Hub 2", "Hub"], boundTo: "s-hub-1" },
+  { name: "offers no choice with no live hub session", sessions: [hubArchived], pick: undefined, binding: choose, options: [], boundTo: undefined },
   { name: "offers no choice and sends no binding when unbound", sessions: [hub1, hub2], pick: undefined, binding: { kind: "unbound" } as const, options: [], boundTo: undefined },
   { name: "binds to the fixed owner without offering a choice", sessions: [hub1, hub2], pick: undefined, binding: { kind: "bound", to: hub1 } as const, options: [], boundTo: "s-hub-1", fixedLine: "Reports to Hub" },
 ])("$name", async ({ sessions, pick, binding, options, boundTo, fixedLine }) => {
@@ -91,7 +91,7 @@ it.each(["archived", "removed"])("turns a fixed-owner form into a failure modal 
   act(() => root.render(
     <DaemonProvider value={daemon}>
       <SessionDialog
-        console={parentConsole}
+        workspace={parentWorkspace}
         project={project}
         binding={{ kind: "bound", to: hub1 }}
         sessions={change === "archived" ? [{ ...hub1, status: "archived" }] : []}
@@ -125,7 +125,7 @@ it("says only the owner's loss when both the fixed owner and every agent are una
   expect(dialog?.textContent).not.toContain("No agent is available");
 });
 
-it("keeps the owner select, back on none, when the chosen console session is archived under it", async () => {
+it("keeps the owner select, back on none, when the chosen hub session is archived under it", async () => {
   const { container, root, daemon, onClose } = renderDialog([hub1]);
   vi.mocked(daemon.request).mockResolvedValue({ type: "ack", id: null } as never);
   await act(async () => pickerNamed("Report to")?.click());
@@ -136,7 +136,7 @@ it("keeps the owner select, back on none, when the chosen console session is arc
     root.render(
       <DaemonProvider value={daemon}>
         <SessionDialog
-          console={parentConsole}
+          workspace={parentWorkspace}
           project={project}
           binding={choose}
           sessions={[{ ...hub1, status: "archived" }]}
@@ -169,8 +169,8 @@ it("turns into an acknowledgement-only failure modal when no agent is available 
   container.remove();
 });
 
-it("opens on a selectable agent, with the console's account for it, and sends both", async () => {
-  // Claude Code, the console's default agent, is known to be missing; Codex is the first left.
+it("opens on a selectable agent, with the workspace's account for it, and sends both", async () => {
+  // Claude Code, the workspace's default agent, is known to be missing; Codex is the first left.
   const { container, root, daemon } = renderDialog(
     [],
     {
@@ -317,14 +317,14 @@ it("refuses opening a session when every agent's accounts are turned off", () =>
   expect(view.daemon.request).not.toHaveBeenCalled();
 });
 
-it("opens a project session on the console's project session agent when the project names none", () => {
+it("opens a project session on the workspace's project session agent when the project names none", () => {
   const { container, root } = renderDialog([], {}, { default_agent: "claude", project_session_agent: "grok" });
   expect(pickerNamed("Agent").textContent).toContain("Grok Build");
   act(() => root.unmount());
   container.remove();
 });
 
-it("opens a console session on the console session agent whatever its project session agent is", () => {
+it("opens a hub session on the hub session agent whatever its project session agent is", () => {
   const { container, root } = renderDialog([], {}, { default_agent: "codex", project_session_agent: "grok" }, { kind: "unbound" }, null);
   expect(pickerNamed("Agent").textContent).toContain("Codex");
   act(() => root.unmount());
@@ -356,7 +356,7 @@ it("lists only the added agents in the agent picker, in the order they were adde
   container.remove();
 });
 
-it("opens on the first added agent when the console's default agent is not added", () => {
+it("opens on the first added agent when the workspace's default agent is not added", () => {
   const { container, root } = renderDialog([], {
     settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: ["codex"], default_clone_dir: "/p", git_workflow: DEFAULT_GIT_WORKFLOW, accounts: [] },
   });
@@ -376,7 +376,7 @@ it("turns into the same failure modal when agents are installed but none is adde
   container.remove();
 });
 
-/** Opens the dialog with two stored Claude Code accounts, the console pinning one and the project
+/** Opens the dialog with two stored Claude Code accounts, the workspace pinning one and the project
  * `projectPin`, presses Open and returns the `account` sent. */
 async function openedAccount(projectPin: ProjectExtra): Promise<unknown> {
   const { container, root, daemon } = renderDialog(
@@ -385,12 +385,12 @@ async function openedAccount(projectPin: ProjectExtra): Promise<unknown> {
       settings: { ...DEFAULT_SETTINGS,
         auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: null, default_clone_dir: "/p", git_workflow: DEFAULT_GIT_WORKFLOW,
         accounts: [
-          accountOf("a-console", "claude", "Console pick", "/home/me/.claude-console"),
+          accountOf("a-workspace", "claude", "Workspace pick", "/home/me/.claude-workspace"),
           accountOf("a-project", "claude", "Project pick", "/home/me/.claude-project"),
         ],
       },
     },
-    { accounts: { claude: "a-console" } },
+    { accounts: { claude: "a-workspace" } },
     { kind: "choose" },
     projectPin,
   );
@@ -403,12 +403,12 @@ async function openedAccount(projectPin: ProjectExtra): Promise<unknown> {
   return sent.account;
 }
 
-it("opens on the project's account for the agent, over the console's, and sends it", async () => {
+it("opens on the project's account for the agent, over the workspace's, and sends it", async () => {
   expect(await openedAccount({ accounts: { claude: { kind: "account", id: "a-project" } } })).toBe("a-project");
 });
 
-it("opens on the console's account when the project pins none", async () => {
-  expect(await openedAccount({})).toBe("a-console");
+it("opens on the workspace's account when the project pins none", async () => {
+  expect(await openedAccount({})).toBe("a-workspace");
 });
 
 it("updates the fixed owner's displayed name while the session dialog is open", () => {

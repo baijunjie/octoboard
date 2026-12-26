@@ -12,8 +12,8 @@ agents run on included. The row in the agent's settings dialog is the agent-leve
 
 Wherever a model and reasoning effort are set, each switch can also be held:
 
-- a console holds a value per agent for its console sessions and another for its project sessions, beside its two
-  sets of model and effort (see "Editing a console" in `docs/product/consoles.md`);
+- a workspace holds a value per agent for its hub sessions and another for its project sessions, beside its two
+  sets of model and effort (see "Editing a workspace" in `docs/product/workspaces.md`);
 - a project holds a value per agent, beside its model and effort (see "The project's account, model and reasoning
   effort" in `docs/product/projects.md`);
 - a session holds its own value, beside its own model and effort (see "A session's own switches" below).
@@ -37,15 +37,15 @@ Each switch is resolved on its own, taking the first level that holds a value:
 
 | Session | Levels, first to last |
 |---|---|
-| A project session | the session's own, its project's, its console's project session value, the agent-level value |
-| A console session | the session's own, its console's console session value, the agent-level value |
+| A project session | the session's own, its project's, its workspace's project session value, the agent-level value |
+| A hub session | the session's own, its workspace's hub session value, the agent-level value |
 
-The console session value never reaches a project session, and the project session value never reaches a console
+The hub session value never reaches a project session, and the project session value never reaches a hub
 session. The agent-level value is the switch's value in effect, its default included while the user has made no choice.
 
 The value is resolved afresh at every launch — a start, a resume or reopening, an account switch, the restart of a
 model change, a change of sharing — from the levels as they are then. A running process keeps what it was started
-with: a changed console, project or agent-level value reaches a session that follows it at its next launch.
+with: a changed workspace, project or agent-level value reaches a session that follows it at its next launch.
 
 ## A session's own switches
 
@@ -82,12 +82,12 @@ levels behind resolve it now.
 
 | Where | Follow option | Its badge shows |
 |---|---|---|
-| The console dialog's Advanced section, both kinds of session | **Same as agent setting** | the agent-level value |
-| Each agent tab in the project dialog | **Same as console** | the console's project session value, else the agent-level value |
-| A project session: the session dialog, the Change model dialog, the handoff dialog, the approval of an owner's switch or handoff, the Resume conversation tab's fields for a record | **Same as project** | the project's value, else its console's project session value, else the agent-level value |
-| A console session: the same dialogs | **Same as console** | the console's console session value, else the agent-level value |
+| The workspace dialog's Advanced section, both kinds of session | **Same as agent setting** | the agent-level value |
+| Each agent tab in the project dialog | **Same as workspace** | the workspace's project session value, else the agent-level value |
+| A project session: the session dialog, the Change model dialog, the handoff dialog, the approval of an owner's switch or handoff, the Resume conversation tab's fields for a record | **Same as project** | the project's value, else its workspace's project session value, else the agent-level value |
+| A hub session: the same dialogs | **Same as workspace** | the workspace's hub session value, else the agent-level value |
 
-In the console dialog each switch is a row of the agent tab's table, below the Reasoning effort row, its name and help
+In the workspace dialog each switch is a row of the agent tab's table, below the Reasoning effort row, its name and help
 tip once in the leading column and a picker under each kind of session; where the cells stack, the switch's name and
 help tip sit above each picker (see "The Advanced section" in `docs/product/model-and-reasoning-effort.md`). For a
 handoff, the receiving agent's switches are shown, following what a new session of that agent would get; in the
@@ -108,6 +108,6 @@ the tools share is in "Accounts and launch settings in arguments and results" in
 
 ## In a configuration document
 
-A console's and a project's launch settings in an exported configuration carry the switches they hold, among the
+A workspace's and a project's launch settings in an exported configuration carry the switches they hold, among the
 switches whose agent-level choice an export carries (today all of them); an import drops a switch it does not know (see
 "Models and efforts travel as stored" in `docs/product/configuration-export-and-import.md`).

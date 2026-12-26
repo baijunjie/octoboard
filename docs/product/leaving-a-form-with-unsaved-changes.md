@@ -20,10 +20,10 @@ changed. **While a save of the form is under way, an action that would leave it 
 ## What asks
 
 - choosing another item in the page's sidebar, or starting a new one;
-- the rail: a console's avatar, the current console's included, the waiting count, a session chosen from an avatar's
+- the rail: a workspace's avatar, the current workspace's included, the waiting count, a session chosen from an avatar's
   menu, the jump from the rail's Processes popover, and the other page's button (Remote devices from the Scheduled tasks
   page, and the reverse);
-- a session or a console this window opens, and a session chosen anywhere that leaves the page, such as a run's session
+- a session or a workspace this window opens, and a session chosen anywhere that leaves the page, such as a run's session
   on the Scheduled tasks page, the menu bar icon's menu or a waiting session's notification;
 - **Back** and **Forward**, by their buttons and their shortcuts: a move declined is not made, and nothing is recorded
   (see "Moving back and forward" in `docs/product/navigation-history.md`);
@@ -50,7 +50,7 @@ changed. **While a save of the form is under way, an action that would leave it 
 
 **A change the user did not make never drops a form's changes.** While a form holds changes:
 
-- the session or console the page was opened over being deleted, which would otherwise end the page, leaves the page
+- the session or workspace the page was opened over being deleted, which would otherwise end the page, leaves the page
   where it is;
 - the Remote devices page opened while the local daemon could not be used stays when the daemon becomes usable (see
   "Without the local daemon" in `docs/product/remote-devices-page.md`);

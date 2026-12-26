@@ -407,13 +407,20 @@ async fn mcp(state: Arc<AppState>, token: String, body: Bytes) -> Reply {
         serde_json::Value::Object(arguments) => arguments,
         _ => serde_json::Map::new(),
     };
-    let mut answer =
-        match crate::mcp::dispatch::call(&state, &session_id, &request.tool, &arguments).await {
-            Ok(result) => serde_json::json!({ "ok": true, "result": result }),
-            // The whole context chain, because this text is the only account the model gets of
-            // why its call did not work.
-            Err(err) => serde_json::json!({ "ok": false, "error": format!("{err:#}") }),
-        };
+    let mut answer = match crate::mcp::dispatch::forwarded(
+        &state,
+        &session_id,
+        &request.tool,
+        arguments,
+        request.workspace_tools,
+    )
+    .await
+    {
+        Ok(result) => serde_json::json!({ "ok": true, "result": result }),
+        // The whole context chain, because this text is the only account the model gets of
+        // why its call did not work.
+        Err(err) => serde_json::json!({ "ok": false, "error": format!("{err:#}") }),
+    };
     // Whether the session has a worker's tools as it stands after the call, which its binding
     // changing while it runs can have changed: the child announces the catalogue this names, and
     // tells the agent when it differs from the one it announced.
@@ -463,6 +470,8 @@ async fn channel(state: Arc<AppState>, session_id: String, body: Bytes) -> Reply
 
 #[derive(serde::Deserialize)]
 struct McpCall {
+    #[serde(default)]
+    workspace_tools: bool,
     tool: String,
     #[serde(default)]
     arguments: serde_json::Value,
@@ -630,11 +639,11 @@ mod tests {
         let (state, dir) = app_state("server-hook-event-name");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
+            .insert_session(&crate::test_support::hub_session(
                 "s",
                 crate::protocol::SessionStatus::Idle,
             ))
@@ -693,11 +702,11 @@ mod tests {
         let (state, dir) = app_state("server-hook-lenient-query");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
+            .insert_session(&crate::test_support::hub_session(
                 "s",
                 crate::protocol::SessionStatus::Idle,
             ))

@@ -1,22 +1,22 @@
 use crate::coordinator::handle;
-use crate::coordinator::test_support::{console, console_workdir_in};
+use crate::coordinator::test_support::{workspace, workspace_workdir_in};
 use crate::protocol::{error_code, AgentId, Event, RequestBody, SessionKind};
 use crate::test_support::code_of;
 use crate::test_support::{bare_session, idle_stand_in};
 
-/// A console session's pages are listed per session, a project session's too; only a session
+/// A hub session's pages are listed per session, a project session's too; only a session
 /// that does not exist is refused.
 #[tokio::test]
 async fn pages_are_listed_per_session() {
     let (state, dir) = crate::test_support::app_state("coordinator-list-pages");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     for (id, kind) in [
-        ("owner-a", SessionKind::Console),
-        ("owner-b", SessionKind::Console),
+        ("owner-a", SessionKind::Hub),
+        ("owner-b", SessionKind::Hub),
         ("project", SessionKind::Project),
     ] {
         state.store.insert_session(&bare_session(id, kind)).unwrap();
@@ -70,20 +70,20 @@ fn form_page(id: &str, session: &str, created_at: i64) -> crate::protocol::Page 
     }
 }
 
-/// `submit_page` takes no submission: the newest page of a running console session, with a form
+/// `submit_page` takes no submission: the newest page of a running hub session, with a form
 /// and valid data, is refused as no longer current, as is a stored page of decision questions, and
 /// an unknown page as unknown. Nothing is stored, announced or written to the session.
 #[tokio::test]
 async fn submit_page_refuses_every_submission() {
     let (state, dir) = crate::test_support::app_state("coordinator-submit-page-refused");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
-        .insert_session(&bare_session("owner", SessionKind::Console))
+        .insert_session(&bare_session("owner", SessionKind::Hub))
         .unwrap();
     let live = idle_stand_in("owner");
     state.register_live(live.clone());

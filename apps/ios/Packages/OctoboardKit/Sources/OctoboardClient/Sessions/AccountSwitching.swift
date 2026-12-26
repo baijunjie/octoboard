@@ -79,19 +79,19 @@ public enum AccountSwitching {
     return result
   }
 
-  public enum Scope: Sendable { case session, console }
+  public enum Scope: Sendable { case session, workspace }
 
   /// The sessions a switch to `account` applies to: the session with its descendants, or every session of its agent in
-  /// its console. A session an account switch already holds is left out: it is on its way.
+  /// its workspace. A session an account switch already holds is left out: it is on its way.
   public static func targets(
     session: ControlOutput.Session, account: String?, scope: Scope, sessions: [String: ControlOutput.Session]
   ) -> [ControlOutput.Session] {
     let eligible: (ControlOutput.Session) -> Bool = {
-      $0.consoleId == session.consoleId && $0.agent == session.agent && canSwitch($0, to: account)
+      $0.workspaceId == session.workspaceId && $0.agent == session.agent && canSwitch($0, to: account)
         && $0.switchingAccount != true
     }
     switch scope {
-    case .console: return sessions.values.filter(eligible).sorted { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) }
+    case .workspace: return sessions.values.filter(eligible).sorted { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) }
     case .session: return withDescendants(sessions, of: sessions[session.id] ?? session).filter(eligible)
     }
   }

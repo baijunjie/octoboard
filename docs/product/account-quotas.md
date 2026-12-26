@@ -53,7 +53,7 @@ whose quota is not read" in `docs/product/account-quota-readings.md`), and nothi
 
 Having no windows, its accounts are never used up (see "A used-up account" below), and nothing weighs one against
 another by quota. A new session that names no account finds none that ranks, so it takes the usable account inherited
-from the project or console, then the first usable account in the saved display order (see "Which account a session
+from the project or workspace, then the first usable account in the saved display order (see "Which account a session
 uses" in `docs/product/opening-sessions.md`); the automatic switch at a usage limit takes the first usable account in
 the saved display order (see "Which account it is switched to" in `docs/product/automatic-account-switch.md`); no usage
 window is ever started on them (see `docs/product/starting-usage-windows.md`). Whether an account is logged in counts
@@ -191,7 +191,7 @@ instead of the agent's colour, as in the rail's panel.
 
 A session row's **Switch account** submenu shows its accounts the same way: the same bar before each account's name,
 and the same words for assistive technology as the item's description, while its name stays the account's name (see
-"Session rows" in `docs/product/sidebar-session-rows.md`). The account pickers of the console and project dialogs, which
+"Session rows" in `docs/product/sidebar-session-rows.md`). The account pickers of the workspace and project dialogs, which
 set a default account, show no usage bar.
 
 The session and handoff dialogs show the account picker even for an agent with only its default account (see the
@@ -348,8 +348,8 @@ usable with a warning for a session the user opens:
   account is not logged in, so a session cannot use it, and to choose another account or log in to it. The session
   dialog lists it the same way but lets it be chosen, with a warning under the field in place of the reason (see "The
   session dialog" in `docs/product/opening-sessions.md`). An account that is turned off is described as turned off
-  instead. The console and project dialogs' account pickers do not mark
-  it, since a console's or project's account is a lasting preference.
+  instead. The workspace and project dialogs' account pickers do not mark
+  it, since a workspace's or project's account is a lasting preference.
 - **For an agent Octoboard cannot log in**, what the window says of such an account tells how to log in with the
   agent's own CLI instead of to log in to it (see "Agents Octoboard cannot log in" in
   `docs/product/logging-accounts-in.md`).
@@ -373,7 +373,7 @@ hollow inside its outline:
 - **One capsule** otherwise, 5 px tall.
 
 It follows session selection, a session's account switch and new quota readings, and fills a window's capsule once
-its reset time passes (see "How an account's quota is shown" above); the console's or project's account preference
+its reset time passes (see "How an account's quota is shown" above); the workspace's or project's account preference
 does not choose this reading.
 
 The macOS menu bar icon shows the same session's quota using the same window selection and hiding rules below.

@@ -12,7 +12,7 @@ private typealias F = ProtocolFixtures
 private func device(_ sessions: [(String, String?, String)], queue: Bool = true) throws -> DeviceTerminals {
   let client = DeviceClient(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d") { _ in }, errors: ErrorCenter())
   let snapshot = F.snapshot(
-    sessions: sessions.map { F.session(id: $0.0, console: "c1", project: $0.1, title: $0.0, status: $0.2) },
+    sessions: sessions.map { F.session(id: $0.0, workspace: "c1", project: $0.1, title: $0.0, status: $0.2) },
     messageQueues: queue ? [] : nil)
   client.store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
   return DeviceTerminals(client: client)
@@ -56,16 +56,16 @@ private func device(_ sessions: [(String, String?, String)], queue: Bool = true)
 
   @Test func theComposerOfTheSessionShownTakesItWhereItShowsOneAndBelongsToTheProject() throws {
     let terminals = try device([
-      ("work", "p1", "working"), ("idle", "p1", "idle"), ("other", "p2", "idle"), ("console", nil, "idle"),
+      ("work", "p1", "working"), ("idle", "p1", "idle"), ("other", "p2", "idle"), ("workspace", nil, "idle"),
       ("archived", "p1", "archived"), ("away", "p1", "interrupted"),
     ])
     #expect(terminals.inputComposer("idle", project: "p1") === terminals.composer("idle"))
     #expect(terminals.inputComposer("work", project: "p1") === terminals.composer("work"))
     // Without a project (the viewer of a file outside one), the session's own composer.
     #expect(terminals.inputComposer("other") === terminals.composer("other"))
-    // Another project's session, a console session, none selected and one the store does not hold take nothing.
+    // Another project's session, a hub session, none selected and one the store does not hold take nothing.
     #expect(terminals.inputComposer("other", project: "p1") == nil)
-    #expect(terminals.inputComposer("console", project: "p1") == nil)
+    #expect(terminals.inputComposer("workspace", project: "p1") == nil)
     #expect(terminals.inputComposer(nil, project: "p1") == nil)
     #expect(terminals.inputComposer("unknown", project: "p1") == nil)
     // No composer shows for an archived session; an interrupted one has it where the daemon keeps the queue.

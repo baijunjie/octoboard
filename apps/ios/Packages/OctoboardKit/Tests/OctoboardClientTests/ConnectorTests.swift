@@ -485,10 +485,10 @@ struct McpJsonImportTests {
 @Suite struct ImportConnectorsTests {
   @Test func theConnectorsAreAPartImportedByDefaultAndAnInvalidOneMarksIt() throws {
     let inspection = try C.inspection(
-      consoles: [C.console("Work", projects: [])],
+      workspaces: [C.workspace("Work", projects: [])],
       connectors: [C.connector("docs"), C.connector("bad", status: "invalid")])
     var review = ImportReviewState(inspection)
-    #expect(review.carriedParts == [.consoles, .connectors])
+    #expect(review.carriedParts == [.workspaces, .connectors])
     #expect(review.importedParts.contains(.connectors))
     #expect(review.connectorsNeedAttention)
     #expect(
@@ -497,7 +497,7 @@ struct McpJsonImportTests {
     #expect(review.request(document: .null, importId: "t").applyConnectors == true)
     review.checked[.connectors] = false
     #expect(review.request(document: .null, importId: "t").applyConnectors == nil)
-    review.checked[.consoles] = false
+    review.checked[.workspaces] = false
     #expect(review.nothingToImport)
   }
 
@@ -506,7 +506,7 @@ struct McpJsonImportTests {
     #expect(alone.carriedParts == [.connectors])
     #expect(!alone.nothingToImport)
     let empty = ImportReviewState(try C.inspection(connectors: []))
-    #expect(empty.carriedParts == [.consoles])
+    #expect(empty.carriedParts == [.workspaces])
   }
 
   @Test func aConnectorsProgressIsListed() throws {
@@ -521,12 +521,12 @@ struct McpJsonImportTests {
 
   @Test func anExportCarriesTheConnectorsOnlyWhenAsked() {
     var choices = ConfigurationExportChoices()
-    choices.consoles = .none
+    choices.workspaces = .none
     #expect(choices.nothing)
     choices.includeConnectors = true
     #expect(!choices.nothing)
-    #expect(choices.request(consoleProjects: nil).includeConnectors == true)
+    #expect(choices.request(workspaceProjects: nil).includeConnectors == true)
     choices.includeConnectors = false
-    #expect(choices.request(consoleProjects: nil).includeConnectors == nil)
+    #expect(choices.request(workspaceProjects: nil).includeConnectors == nil)
   }
 }

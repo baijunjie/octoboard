@@ -11,7 +11,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use crate::adapter;
-use crate::protocol::{Account, AgentId, CodedError, Console, Project, ProjectAccount};
+use crate::protocol::{Account, AgentId, CodedError, Project, ProjectAccount, Workspace};
 use crate::state::AppState;
 
 mod automatic;
@@ -49,18 +49,18 @@ pub(crate) fn account_dir(
 }
 
 /// The agent a session is of: an explicit choice wins over the project's default, then the
-/// console's project session default. A console session has no project, so it falls straight
-/// back to the console's console session default.
+/// workspace's project session default. A hub session has no project, so it falls straight
+/// back to the workspace's hub session default.
 pub(crate) fn session_agent(
     chosen: Option<AgentId>,
     project: Option<&Project>,
-    console: &Console,
+    workspace: &Workspace,
 ) -> AgentId {
     chosen.unwrap_or_else(|| match project {
         Some(project) => project
             .default_agent
-            .unwrap_or_else(|| console.project_session_default()),
-        None => console.default_agent,
+            .unwrap_or_else(|| workspace.project_session_default()),
+        None => workspace.default_agent,
     })
 }
 
@@ -68,24 +68,24 @@ pub(crate) fn session_agent(
 /// account's directory at this moment — `None` for both when it is the default account (the state
 /// of pinning nothing). In descending priority: the choice made for this session (`chosen`, where
 /// `Some(None)` is a choice of the default account), the project's account for the agent, the
-/// console's account for the agent, the agent's default account. A project that says the default
-/// account ends the chain there, whatever the console references; one that inherits falls through
-/// to the console. Mirrors the agent chain in
-/// [`open_session`]. A console session has no project, so its chain skips that step.
+/// workspace's account for the agent, the agent's default account. A project that says the default
+/// account ends the chain there, whatever the workspace references; one that inherits falls through
+/// to the workspace. Mirrors the agent chain in
+/// [`open_session`]. A hub session has no project, so its chain skips that step.
 ///
 /// [`open_session`]: crate::coordinator::open::open_session
 pub(crate) fn session_account(
     state: &Arc<AppState>,
     agent: AgentId,
-    console: &Console,
+    workspace: &Workspace,
     project: Option<&Project>,
     chosen: Option<Option<String>>,
 ) -> Result<(Option<String>, Option<String>)> {
     let account_id = match chosen {
         Some(choice) => checked_account_reference(state, agent, choice)?,
         None => match project {
-            Some(project) => console.resolve_project_account(agent, project.accounts.get(agent)),
-            None => console.accounts.get(agent).clone(),
+            Some(project) => workspace.resolve_project_account(agent, project.accounts.get(agent)),
+            None => workspace.accounts.get(agent).clone(),
         },
     };
     let config_dir = state.store.account_dir(&account_id)?;

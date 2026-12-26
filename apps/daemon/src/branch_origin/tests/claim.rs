@@ -365,15 +365,15 @@ fn a_claim_for_a_project_that_was_deleted_fails_and_writes_nothing() {
 }
 
 #[test]
-fn a_console_session_cannot_claim() {
+fn a_hub_session_cannot_claim() {
     let fixture = Fixture::new();
     git(&fixture.repo, &["branch", "topic"]);
-    let console = Session {
+    let workspace = Session {
         project_id: None,
         ..caller(&fixture, "b")
     };
 
-    claim_records(&fixture.state, &claim_of(&fixture, &["topic"]), &console).unwrap_err();
+    claim_records(&fixture.state, &claim_of(&fixture, &["topic"]), &workspace).unwrap_err();
 
     assert!(fixture.rows().is_empty());
 }

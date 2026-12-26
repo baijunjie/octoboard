@@ -42,7 +42,7 @@ export function SessionActions({
   accounts: Account[];
   hasBoundSessions: boolean;
   rowRef: RefObject<HTMLElement | null>;
-  /** Where the menu is opened from; `focused` is a console session's own focus mode. */
+  /** Where the menu is opened from; `focused` is a hub session's own focus mode. */
   placement?: MenuPlacement;
   selected?: boolean;
 }): React.ReactElement {
@@ -54,10 +54,10 @@ export function SessionActions({
   const { store } = useDaemon();
   const defaultNames = useDaemonStore((s) => s.settings.default_account_names);
   // Only what is bound to the session can ask for more than its status does, and that is all in its
-  // console, so a row reads its console's sessions alone, and none when nothing is bound to it.
+  // workspace, so a row reads its workspace's sessions alone, and none when nothing is bound to it.
   const atOnce = useDaemonStore((s) => {
     const index = indexSessions(s.sessions);
-    const related = index.boundOwnerIds.has(session.id) ? sessionsOf(index.byConsole, session.console_id) : [];
+    const related = index.boundOwnerIds.has(session.id) ? sessionsOf(index.byWorkspace, session.workspace_id) : [];
     return !archiveNeedsConfirmation(related, session);
   });
   const canHandoff = useDaemonStore((s) => pickableAgents(s.agentAvailability, s.settings.added_agents, s.providers).some((agent) => agent !== session.agent));

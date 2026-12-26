@@ -15,14 +15,14 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 功能說明
 
-- <strong>一項工作包含要啟動的工作階段和排程。</strong>工作設定會指定要啟動的內容（主控台中的主控台工作階段，或專案中的專案工作階段）、工作階段對話框的啟動設定（名稱、代理程式、帳號、模型等）、交給每個工作階段當作起始任務的<strong>提示詞</strong>（只有在指令碼永不啟動工作階段時可留空）、選用的指令碼，以及排程。未指定的設定會在每次執行時決定，規則與使用預設值開啟工作階段相同。
-- <strong>工作可在啟動工作階段前先執行指令碼。</strong>在<strong>指令碼</strong>卡片中，選擇<strong>指令碼文字</strong>，由登入 shell 執行（Windows 為 PowerShell），或選擇<strong>檔案</strong>，直接啟動執行檔，並在<strong>引數</strong>中逐行輸入引數。含有資料夾部分的相對路徑會以工作目錄為起點，開頭的 <code dir="ltr">~/</code> 表示你的個人專屬資料夾。所有執行方式（包括<strong>立即執行</strong>）都會在專案資料夾中執行指令碼，主控台工作則使用主控台資料夾。指令碼不會收到標準輸入。環境中也會提供 <code dir="ltr">{scheduledTasks.taskIdVariable}</code>、<code dir="ltr">{scheduledTasks.runIdVariable}</code>、<code dir="ltr">{scheduledTasks.triggerVariable}</code>（值為 <code dir="ltr">{scheduledTasks.triggerScheduled}</code>、<code dir="ltr">{scheduledTasks.triggerCatchUp}</code> 或 <code dir="ltr">{scheduledTasks.triggerRunNow}</code>）。專案工作還會收到 <code dir="ltr">{scheduledTasks.projectDirVariable}</code>。
+- <strong>一項工作包含要啟動的工作階段和排程。</strong>工作設定會指定要啟動的內容（工作區中的調度工作階段，或專案中的專案工作階段）、工作階段對話框的啟動設定（名稱、代理程式、帳號、模型等）、交給每個工作階段當作起始任務的<strong>提示詞</strong>（只有在指令碼永不啟動工作階段時可留空）、選用的指令碼，以及排程。未指定的設定會在每次執行時決定，規則與使用預設值開啟工作階段相同。
+- <strong>工作可在啟動工作階段前先執行指令碼。</strong>在<strong>指令碼</strong>卡片中，選擇<strong>指令碼文字</strong>，由登入 shell 執行（Windows 為 PowerShell），或選擇<strong>檔案</strong>，直接啟動執行檔，並在<strong>引數</strong>中逐行輸入引數。含有資料夾部分的相對路徑會以工作目錄為起點，開頭的 <code dir="ltr">~/</code> 表示你的個人專屬資料夾。所有執行方式（包括<strong>立即執行</strong>）都會在專案資料夾中執行指令碼，工作區工作則使用工作區資料夾。指令碼不會收到標準輸入。環境中也會提供 <code dir="ltr">{scheduledTasks.taskIdVariable}</code>、<code dir="ltr">{scheduledTasks.runIdVariable}</code>、<code dir="ltr">{scheduledTasks.triggerVariable}</code>（值為 <code dir="ltr">{scheduledTasks.triggerScheduled}</code>、<code dir="ltr">{scheduledTasks.triggerCatchUp}</code> 或 <code dir="ltr">{scheduledTasks.triggerRunNow}</code>）。專案工作還會收到 <code dir="ltr">{scheduledTasks.projectDirVariable}</code>。
 - <strong>是否啟動工作階段取決於指令碼結果。</strong><strong>啟動工作階段的時機</strong>提供<strong>一律</strong>、<strong>結束碼為 0 時</strong>、<strong>結束碼不為 0 時</strong>、<strong>標準輸出不是空的時</strong>及<strong>永不，只執行指令碼</strong>。條件符合時，會把提示詞交給工作階段，後面附上指令碼結束碼，以及標準輸出和標準錯誤的最後一部分（各最多 16 KB）。選擇<strong>永不，只執行指令碼</strong>時，不會啟動工作階段，提示詞也可以留空。條件不符合時，不會啟動工作階段，執行記錄會顯示<strong>條件未滿足，未啟動工作階段</strong>，此結果不算失敗。
 - <strong>執行過久的指令碼會停止。</strong><strong>逾時時間</strong>可設定為 1 秒至 1 天。超過時間或背景服務停止時，仍在執行的指令碼及其啟動的所有行程都會停止，並記為執行失敗。指令碼無法啟動也會記為執行失敗。
 - <strong>排程無須撰寫 cron 表達式。</strong>可選<strong>一次</strong>、<strong>每小時</strong>（整點後指定分鐘）、<strong>每天</strong>、<strong>平日</strong>、<strong>每週</strong>（在勾選的星期幾執行）、<strong>每月</strong>（在指定日執行，沒有該日期的月份則在月底執行）、<strong>每年</strong>（指定<strong>月份</strong>和<strong>日期</strong>，沒有 2 月 29 日的年份改在 2 月 28 日執行），或<strong>僅手動</strong>，完全由手動執行。
-- <strong>排程開啟的工作階段和手動開啟的一樣。</strong>它會依工作階段對話框的相同規則啟動，也和其他工作階段一樣由你掌控。開啟<strong>自動封存工作階段</strong>後，每次執行所啟動的工作階段都會在第一輪結束後封存。停下來等候你的批准或回答時，第一輪還沒結束。工作階段會等你回應且該輪完成後才封存。第一輪如果被取消、失敗、被拒絕或因帳號達到使用限制而停止，就不會自動封存。向主控台工作階段彙報的工作階段，會在彙報完成時自行封存。專案工作也可以讓它啟動的工作階段向主控台工作階段彙報，如同[跨專案協作](../cross-project-work/)。
+- <strong>排程開啟的工作階段和手動開啟的一樣。</strong>它會依工作階段對話框的相同規則啟動，也和其他工作階段一樣由你掌控。開啟<strong>自動封存工作階段</strong>後，每次執行所啟動的工作階段都會在第一輪結束後封存。停下來等候你的批准或回答時，第一輪還沒結束。工作階段會等你回應且該輪完成後才封存。第一輪如果被取消、失敗、被拒絕或因帳號達到使用限制而停止，就不會自動封存。向調度工作階段彙報的工作階段，會在彙報完成時自行封存。專案工作也可以讓它啟動的工作階段向調度工作階段彙報，如同[跨專案協作](../cross-project-work/)。
 - <strong>{productName} 關閉或電腦睡眠期間錯過的執行可以補跑一次。</strong>每個工作都有<strong>補跑錯過的執行</strong>設定，可選<strong>關閉</strong>（預設）、1 小時、6 小時、12 小時、24 小時、3 天或 7 天。選擇<strong>關閉</strong>時不會補跑。若啟用，排程時間到時背景服務未執行，或電腦因睡眠使執行延誤超過兩分鐘，只會在最近一次錯過的執行原定於所選時限內時，補跑該次執行。即使錯過多次，也只會補跑一次。<strong>僅手動</strong>不會顯示此設定。這項設定推出前已存在的工作，在 {productName} 更新時會設為<strong>關閉</strong>。停用的工作不會按排程執行，也不會補跑。
-- <strong>代理程式可以代你設定工作。</strong>主控台工作階段可讀取及修改所屬主控台的工作。可自行啟動工作階段的專案工作階段（由你或主控台工作階段開啟），只能讀取及修改在自己專案啟動工作階段的工作。由另一個專案工作階段開啟來處理部分工作的工作階段，無法讀取或修改任何工作。工作階段可列出工作及執行記錄，建立、修改（包括指令碼及自動封存）、啟用、停用、刪除或執行工作。它會收到指示，只在你提出要求時進行變更。讀取無須批准。這類工作啟動的工作階段仍由你掌控，並向你彙報，除非工作已在<strong>彙報給</strong>指定主控台工作階段。
+- <strong>代理程式可以代你設定工作。</strong>調度工作階段可讀取及修改所屬工作區的工作。可自行啟動工作階段的專案工作階段（由你或調度工作階段開啟），只能讀取及修改在自己專案啟動工作階段的工作。由另一個專案工作階段開啟來處理部分工作的工作階段，無法讀取或修改任何工作。工作階段可列出工作及執行記錄，建立、修改（包括指令碼及自動封存）、啟用、停用、刪除或執行工作。它會收到指示，只在你提出要求時進行變更。讀取無須批准。這類工作啟動的工作階段仍由你掌控，並向你彙報，除非工作已在<strong>彙報給</strong>指定調度工作階段。
 - <strong>代理程式提出的每項變更都由你批准。</strong>除非開啟下方說明的自動批准，否則每項變更都會透過對話框等待回應，其中會列出工作階段、工作和預計變更的內容。工作階段寫的提示詞和指令碼文字會折疊在下方，因為這些是代理程式自行撰寫的文字，批准就表示會執行。你可以依原樣批准或拒絕，無法在對話框中編輯。
 - <strong>每次執行都有記錄。</strong><strong>執行記錄</strong>保留每項工作最近 50 次執行，包含執行時間、觸發原因（<strong>依排程</strong>、<strong>補跑</strong>或<strong>立即執行</strong>）和結果（啟動了工作階段、<strong>條件未滿足，未啟動工作階段</strong>或失敗）。如果工作包含指令碼，記錄還會顯示指令碼如何結束、條件是否符合及輸出內容。
 - <strong>可自行選擇要接收哪些結果的通知。</strong>在<strong>設定 › 通知</strong>的<strong>排程工作</strong>下，有三個適用於所有工作的開關。<strong>排程工作執行失敗時通知</strong>預設開啟，<strong>指令碼條件未滿足時通知</strong>和<strong>執行啟動工作階段時通知</strong>則預設關閉。通知會列出工作名稱，如果執行失敗也會附上原因。選取通知即可開啟工作。
@@ -34,11 +34,11 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - 排程時間到時，若先前一次啟動的工作階段仍在工作，仍會啟動另一個工作階段。時間重疊的執行不會略過。
 - <strong>代理程式</strong>為<strong>自動</strong>時（新工作的初始設定），執行會使用預設代理程式，需要時先改用它的其他帳號，再改用其他已加入的代理程式，只有沒有任何帳號可用時才會失敗。
 - 選擇代理程式後，它的帳號一開始也是<strong>自動</strong>：每次執行時使用該代理程式的可用帳號，不會改用其他代理程式，只有它的帳號都不可用時才會失敗。若你也選擇了帳號（包括預設帳號），每次執行都固定使用它；該帳號已停用、用量已用完或未登入時，執行會失敗並顯示帳號無法使用的原因。
-- 若預定回報的主控台工作階段在執行當下已封存、已刪除或仍在啟動，工作仍會啟動工作階段，改為直接向你彙報，執行記錄也會註明。
+- 若預定回報的調度工作階段在執行當下已封存、已刪除或仍在啟動，工作仍會啟動工作階段，改為直接向你彙報，執行記錄也會註明。
 - 電腦時區改變時，已算出的下一次執行維持舊時區的時間，之後才按照新時區執行。
 - 批准工作階段要求的變更時，系統會再次檢查。若工作在這段時間被刪除或移出工作階段可存取的範圍、專案已移除、單次執行的時間已過，或指定帳號自提出請求後已停用，批准都會失敗，也不會進行變更。應用程式本來就會在頁面上拒絕的請求，例如空白提示詞，會在詢問你之前拒絕。每個請求最多等待 8 分鐘。
 - 是否自動封存是在開始執行時決定，且只在背景服務仍執行時有效。背景服務重新啟動後，第一輪尚未結束的工作階段不會再以這個方式封存，封存遭拒的工作階段也不會自動封存。
-- 工作儲存在背景服務自己的資料中，且不會隨設定匯出。刪除主控台或移除專案時，也會刪除其工作。
+- 工作儲存在背景服務自己的資料中，且不會隨設定匯出。刪除工作區或移除專案時，也會刪除其工作。
 </Aside>
 
 ## 為什麼這樣設計
@@ -52,7 +52,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 <Steps>
 
 1. 點選左側欄的<strong>排程工作</strong>（時鐘圖示），再選擇<strong>新增排程工作</strong>。
-2. 在<strong>工作階段</strong>中選擇<strong>主控台</strong>和<strong>專案</strong>。<strong>代理程式</strong>可以維持<strong>自動</strong>，也可以選擇一個代理程式；若要固定使用某個帳號，再選擇帳號。你可以將任務命名為「專案週報」。
+2. 在<strong>工作階段</strong>中選擇<strong>工作區</strong>和<strong>專案</strong>。<strong>代理程式</strong>可以維持<strong>自動</strong>，也可以選擇一個代理程式；若要固定使用某個帳號，再選擇帳號。你可以將任務命名為「專案週報」。
 3. 在<strong>提示詞</strong>中輸入「請根據上週一到週日的 Git 提交，依功能彙整變更，並列出相關的提交紀錄。僅讀取檔案。」
 4. <strong>指令碼</strong>的<strong>來源</strong>維持<strong>無</strong>。
 5. 在<strong>排程</strong>將<strong>執行</strong>設為<strong>每週</strong>，選取週一並設定上午的執行時間。
@@ -67,7 +67,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 <details>
 <summary>其他排程、指令稿和封存選項</summary>
 
-- 需要跨專案工作時，在<strong>專案</strong>選擇<strong>無（主控台工作階段）</strong>。專案任務也可以在<strong>彙報給</strong>指定主控台工作階段。
+- 需要跨專案工作時，在<strong>專案</strong>選擇<strong>無（調度工作階段）</strong>。專案任務也可以在<strong>彙報給</strong>指定調度工作階段。
 - 若只執行一次，請在<strong>排程</strong>指定日期和時間。需要補跑時，在<strong>補跑錯過的執行</strong>中選擇時限。
 - 若要先執行指令稿，選擇<strong>來源</strong>，填入指令稿或檔案路徑，再設定<strong>啟動工作階段的時機</strong>及<strong>逾時時間</strong>。選擇<strong>永不，只執行指令碼</strong>時，提示詞可以留空。
 - 若要在任務結束時自動收起工作階段，可以開啟<strong>自動封存工作階段</strong>。你可以從任務的選單停用或刪除任務。刪除後任務不再執行，已開啟的工作階段予以保留。
@@ -86,6 +86,6 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 下一步
 
-- [跨專案協作](../cross-project-work/)：了解指派工作給各專案的主控台工作階段，以及向它彙報的工作階段。
+- [跨專案協作](../cross-project-work/)：了解指派工作給各專案的調度工作階段，以及向它彙報的工作階段。
 - [工作階段狀態與介入](../session-intervention/)：找出執行所啟動且正在等你回應的工作階段。
 - [防止睡眠](../keep-awake/)：讓電腦保持喚醒，以便在你離開時執行工作。

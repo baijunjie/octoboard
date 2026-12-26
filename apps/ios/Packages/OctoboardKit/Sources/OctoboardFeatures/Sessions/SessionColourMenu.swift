@@ -37,7 +37,7 @@ private struct SessionColourSheet: View {
     NavigationStack {
       ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: touchTargetSide))]) {
-          ForEach(ConsoleSessionPalette.colours, id: \.self) { colour in
+          ForEach(HubSessionPalette.colours, id: \.self) { colour in
             swatch(colour, selected: colour == selected)
           }
         }
@@ -55,7 +55,7 @@ private struct SessionColourSheet: View {
     .presentationDetents([.medium, .large])
   }
 
-  private func swatch(_ colour: ControlOutput.ConsoleSessionColour, selected: Bool) -> some View {
+  private func swatch(_ colour: ControlOutput.HubSessionColour, selected: Bool) -> some View {
     Button {
       choose(colour)
     } label: {
@@ -79,7 +79,7 @@ private struct SessionColourSheet: View {
     .accessibilityIdentifier("session-colour-\(colour.rawValue)")
   }
 
-  private func colourName(_ colour: ControlOutput.ConsoleSessionColour) -> String {
+  private func colourName(_ colour: ControlOutput.HubSessionColour) -> String {
     #if canImport(UIKit)
       let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
       return UIColor(SessionColourSwatch.color(colour)).resolvedColor(with: traits).accessibilityName
@@ -88,10 +88,10 @@ private struct SessionColourSheet: View {
     #endif
   }
 
-  private func choose(_ colour: ControlOutput.ConsoleSessionColour) {
+  private func choose(_ colour: ControlOutput.HubSessionColour) {
     sheets?.dismiss()
-    guard let session = client.store.sessions[sessionID], ConsoleSessionPalette.offersColour(session),
-      colour != session.colour, let request = ConsoleSessionPalette.set(colour, on: session)
+    guard let session = client.store.sessions[sessionID], HubSessionPalette.offersColour(session),
+      colour != session.colour, let request = HubSessionPalette.set(colour, on: session)
     else { return }
     SessionSelection.send(request, client: client, localizer: l)
   }

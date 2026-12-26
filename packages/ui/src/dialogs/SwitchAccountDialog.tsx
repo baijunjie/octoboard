@@ -22,8 +22,8 @@ import { useConfirmIncompleteLaunch } from "./useConfirmIncompleteLaunch";
 import { Radio, RadioGroup } from "../primitives";
 
 /** Which sessions Confirm switches: the session with everything bound under it, or every session
- * of its agent in its console. */
-type Scope = "session" | "console";
+ * of its agent in its workspace. */
+type Scope = "session" | "workspace";
 
 export function SwitchAccountDialog({
   session,
@@ -59,18 +59,18 @@ export function SwitchAccountDialog({
   const [scope, setScope] = useState<Scope>("session");
   // A session an account switch already holds is left out: it is on its way, and cannot be claimed twice.
   const targetsIn = ({ sessions: all, queuedAccountSwitches }: Pick<State, "sessions" | "queuedAccountSwitches">, chosen: Scope): Session[] => {
-    const eligible = (candidate: Session) => all.has(candidate.id) && candidate.console_id === session.console_id
+    const eligible = (candidate: Session) => all.has(candidate.id) && candidate.workspace_id === session.workspace_id
       && candidate.agent === session.agent && canSwitchTo(candidate, account) && !holdsAccountSwitch(candidate, queuedAccountSwitches);
-    return chosen === "console"
+    return chosen === "workspace"
       ? Array.from(all.values()).filter(eligible)
       : sessionWithDescendants(all.values(), all.get(session.id) ?? session).filter(eligible);
   };
-  const counts = useDaemonStore(useShallow((s) => ({ session: targetsIn(s, "session").length, console: targetsIn(s, "console").length })));
-  const hasScopeChoice = counts.console > counts.session;
+  const counts = useDaemonStore(useShallow((s) => ({ session: targetsIn(s, "session").length, workspace: targetsIn(s, "workspace").length })));
+  const hasScopeChoice = counts.workspace > counts.session;
   const effectiveScope = hasScopeChoice ? scope : "session";
   const { confirmLaunch, confirmation } = useConfirmIncompleteLaunch(onClose);
   const agent = <ProviderName agent={session.agent} />;
-  const several = effectiveScope === "console" || counts.session > 1;
+  const several = effectiveScope === "workspace" || counts.session > 1;
   return (
     <ConfirmDialog
       title={t("dialog.switchAccount.title")}
@@ -115,8 +115,8 @@ export function SwitchAccountDialog({
             <Radio value="session" description={t("dialog.switchAccount.countSession", { count: counts.session })}>
               {t("dialog.switchAccount.scopeSession")}
             </Radio>
-            <Radio value="console" description={t("dialog.switchAccount.countConsole", { count: counts.console })}>
-              {t("dialog.switchAccount.scopeConsole")}
+            <Radio value="workspace" description={t("dialog.switchAccount.countWorkspace", { count: counts.workspace })}>
+              {t("dialog.switchAccount.scopeWorkspace")}
             </Radio>
           </RadioGroup> : counts.session !== 1 ? (
             <div>

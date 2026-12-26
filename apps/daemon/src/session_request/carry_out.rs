@@ -75,7 +75,7 @@ where
                 "kind": started.kind,
                 "agent": started.agent,
                 "title": started.title,
-                "console": started.console_id,
+                "workspace": started.workspace_id,
                 "project": started.project_id,
                 "note": note,
             });

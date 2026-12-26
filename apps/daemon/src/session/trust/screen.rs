@@ -113,9 +113,9 @@ pub(super) fn screen_of(agent: AgentId) -> &'static Screen {
     crate::adapter::provider(agent).screen().trust_screen()
 }
 
-/// How `agent`'s provider has a console's directory trusted (`Capabilities::console_trust`).
-pub(super) fn console_trust_of(agent: AgentId) -> ConsoleTrust {
-    agent.descriptor().capabilities.console_trust
+/// How `agent`'s provider has a workspace's directory trusted (`Capabilities::workspace_trust`).
+pub(super) fn workspace_trust_of(agent: AgentId) -> HubDirectoryTrust {
+    agent.descriptor().capabilities.workspace_trust
 }
 
 /// How much recent output is searched for the screen. Each screen's first drawing is a few KiB at
@@ -441,8 +441,8 @@ pub struct TrustState {
     /// An answer has been started. A session is answered at most once.
     pub(super) answered: AtomicBool,
     /// The session records its trust in a home of its own and nothing of it is the user's to
-    /// keep: a console session of a provider whose launch was to trust the console's directory
-    /// itself (`Capabilities::console_trust`), said by [`super::on_sighting`] before its screen is
+    /// keep: a hub session of a provider whose launch was to trust the workspace's directory
+    /// itself (`Capabilities::workspace_trust`), said by [`super::on_sighting`] before its screen is
     /// pressed. Only such a session is pressed with no carrier ([`super::press::press_yes`]).
     pub(super) carries_nothing: AtomicBool,
     /// Octoboard's press of the screen succeeded.

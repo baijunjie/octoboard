@@ -15,18 +15,18 @@ import type { TrayFlyoutFixture, TrayFlyoutTabFixture } from "./scenario";
 /** One daemon's menu as its window's UI sends it to the shell: the app's own builder over the tab's state. */
 async function menuOf(t: Translate, language: Language, appearance: Appearance, tab: TrayFlyoutTabFixture, updatesLabel: string): Promise<StatusItemMenu> {
   const state = tab.state!;
-  const consoles = state.consoles ?? new Map();
+  const workspaces = state.workspaces ?? new Map();
   const projects = state.projects ?? new Map();
   const sessions = state.sessions ?? new Map();
   const settings = state.settings!;
   const draft = buildStatusItemMenu(t, {
     os: "windows",
     selectedSessionId: tab.selectedSessionId,
-    currentConsoleId: tab.currentConsoleId,
-    consoles: [...consoles.values()],
+    currentWorkspaceId: tab.currentWorkspaceId,
+    workspaces: [...workspaces.values()],
     projects: [...projects.values()],
     sessions: [...sessions.values()],
-    consoleMap: consoles,
+    workspaceMap: workspaces,
     projectMap: projects,
     ranking: { delegating: indexSessions(sessions).delegatingIds, queuedSwitches: state.queuedAccountSwitches ?? new Set(), entries: state.rankEntries ?? NO_RANK_ENTRIES },
     order: sessionOrderPreference.get(),

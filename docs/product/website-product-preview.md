@@ -25,7 +25,7 @@ coordinator. Its working Codex session is selected. On desktop, the Files and Te
 the conversation view, with Files above Terminal. The Terminal panel contains a sample `zsh` shell whose `pwd` and
 `git branch --show-current` output match the project's directory and branch.
 
-Outside the Questions scene, seven sessions including the coordinator are working. The sessions for Promotion console and Checkout register are
+Outside the Questions scene, seven sessions including the coordinator are working. The sessions for Promotion workspace and Checkout register are
 done, having completed their current checks, with integration feedback still pending. Restaurant order API's
 order-validation review session is at its prompt while a test watcher (`pnpm test --watch`) runs in the background, so
 it shows as working in background. Its order-checking session waits for the user to confirm the discount rule. These
@@ -54,7 +54,7 @@ line of their own; the caption or label described below identifies the preview a
 
 Each of the eight projects has its own sample repository, with a distinct root, feature branch, business files and
 Git changes. Selecting another project shows that project's source and diffs. The examples cover promotion
-configuration in Promotion console, store availability and redemption in Store management console, browsing and
+configuration in Promotion workspace, store availability and redemption in Store management workspace, browsing and
 checkout in Customer ordering website, and order validation, stock reservation and duplicate-request handling in
 Restaurant order API. Mobile ordering app has browsing, order retry and paid-order collection passes; Staff ordering
 tablet has table orders, meal-deal extras and revision conflicts; Checkout register has server quotes, payment and
@@ -85,7 +85,7 @@ loaded, so no visit finds a reset already past. These readings are demonstration
 
 The rail's Scheduled tasks button opens the Scheduled tasks page on three sample tasks (see
 `docs/product/scheduled-tasks-page.md`): nightly checks of Restaurant order API every day at 2:00, a progress report
-in the console every weekday at 8:30, and a weekly redemption audit of Store management console every Friday at 16:00,
+in the workspace every weekday at 8:30, and a weekly redemption audit of Store management workspace every Friday at 16:00,
 each in the visitor's own time zone and with its last run at the latest of those moments before the preview loaded.
 The nightly checks have four runs in their history: two nights that started a session, a night whose account was not
 logged in, and an earlier Run now whose session no longer exists. These tasks and runs are demonstration data.

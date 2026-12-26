@@ -70,7 +70,7 @@ const version = () => panel().getByRole("textbox", { name: "Version" });
 const load = async (language, theme, width = 1440) => {
   console.error(`Report fixture: ${language}/${theme}/${width}`);
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(`${origin}/gallery-frame.html?scenario=report-two-console-sessions&theme=${theme}&lang=${language}&chrome=1`);
+  await page.goto(`${origin}/gallery-frame.html?scenario=report-two-hub-sessions&theme=${theme}&lang=${language}&chrome=1`);
   await page.locator("[data-gallery-ready]").waitFor({ timeout: 60000 });
   assert.deepEqual(await page.locator("[data-gallery-failure]").allTextContents(), [], `${language}/${theme}/${width}`);
   await page.evaluate(() => document.fonts.ready);

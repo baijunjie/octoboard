@@ -9,15 +9,15 @@ import type { Project } from "../protocol";
 import { useDaemon } from "../store";
 import type { ProjectPanelKind } from "../sidebar/types";
 
-/** Takes the user from the global process list to the Processes panel that owns a row: its console is made current,
- * and the panel opens for its project (every session's processes) or its console session, with focus sent into it: the
+/** Takes the user from the global process list to the Processes panel that owns a row: its workspace is made current,
+ * and the panel opens for its project (every session's processes) or its hub session, with focus sent into it: the
  * user asked for this panel, and the row they pressed is gone. A floating panel lands focus itself as it opens
- * (`useFloatingPanel`); a docked one is landed in here, once React has rendered the console and the panel, and not
+ * (`useFloatingPanel`); a docked one is landed in here, once React has rendered the workspace and the panel, and not
  * when a newer jump or the unmount comes first. Tells whether the row's project or session still exists to jump to. */
-export function useProcessJump({ asideFloats, switchConsole, openProjectPanel, showPanel }: {
+export function useProcessJump({ asideFloats, switchWorkspace, openProjectPanel, showPanel }: {
   /** The aside floats over the agent terminal, so opening its panel sends focus into it. */
   asideFloats: boolean;
-  switchConsole: (consoleId: string) => void;
+  switchWorkspace: (workspaceId: string) => void;
   openProjectPanel: (project: Project, kind: ProjectPanelKind) => void;
   showPanel: (owner: AsideOwner, kind: PanelKind) => void;
 }) {
@@ -40,17 +40,17 @@ export function useProcessJump({ asideFloats, switchConsole, openProjectPanel, s
   }, [landing]);
   return useStableHandler((target: ProcessJump): boolean => {
     const { projects, sessions } = store.getState();
-    if ("consoleSession" in target) {
-      const session = sessions.get(target.consoleSession);
+    if ("hubSession" in target) {
+      const session = sessions.get(target.hubSession);
       if (!session) return false;
-      switchConsole(session.console_id);
-      showPanel({ kind: "report", consoleSession: session.id }, "processes");
+      switchWorkspace(session.workspace_id);
+      showPanel({ kind: "report", hubSession: session.id }, "processes");
       if (!asideFloats) setLanding({});
       return true;
     }
     const project = projects.get(target.project);
     if (!project) return false;
-    switchConsole(project.console_id);
+    switchWorkspace(project.workspace_id);
     openProjectPanel(project, "processes");
     if (!asideFloats) setLanding({});
     return true;

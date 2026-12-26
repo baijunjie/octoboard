@@ -8,7 +8,7 @@ how packages are brought up to date. What the library is, and how its packages r
 ## Marketplaces
 
 A **marketplace** is a catalogue of plugins in the format of an agent that defines one. Marketplaces are only those the
-user (or a console session, with the user's approval) added: none is preset. Octoboard reads them itself and never
+user (or a hub session, with the user's approval) added: none is preset. Octoboard reads them itself and never
 records them in an agent's own configuration.
 
 ### Formats
@@ -149,7 +149,7 @@ version a fetch would install), when that differs from the current one:
 - the package's rules, and which of its skills and MCP servers are turned off, are kept, and so is what its MCP servers
   were given, by name (see "Configuring a plugin's MCP server" in `docs/product/skills-and-plugins.md`).
 
-A check alone, which installs nothing, is offered to console sessions' tools (see
+A check alone, which installs nothing, is offered to hub sessions' tools (see
 `docs/product/skill-and-plugin-tools.md`); in Settings, every Update (Update all, and Update now in a package's Versions dialog) checks and installs (see "Updating" in
 `docs/product/skills-and-plugins-settings.md`).
 

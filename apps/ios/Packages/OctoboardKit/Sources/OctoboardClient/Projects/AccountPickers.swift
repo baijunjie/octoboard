@@ -1,7 +1,7 @@
 import Foundation
 import OctoboardProtocol
 
-/// The account pickers of the console and project dialogs, ported from the UI's `dialogs/accountOptions.tsx` and
+/// The account pickers of the workspace and project dialogs, ported from the UI's `dialogs/accountOptions.tsx` and
 /// `accounts/accountInheritance.ts`: which accounts a picker offers, how a project's three-state account is keyed, and
 /// which account a session of the project resolves to.
 public enum AccountPickers {
@@ -21,12 +21,12 @@ public enum AccountPickers {
       .filter { !$0.off || kept.contains($0.key) }
   }
 
-  // MARK: Console
+  // MARK: Workspace
 
-  /// A console's picker key: the account id, empty for the agent's default account.
-  public static func consoleKey(_ account: String?) -> String { account ?? "" }
+  /// A workspace's picker key: the account id, empty for the agent's default account.
+  public static func workspaceKey(_ account: String?) -> String { account ?? "" }
 
-  public static func consoleAccount(key: String) -> String? { key.isEmpty ? nil : key }
+  public static func workspaceAccount(key: String) -> String? { key.isEmpty ? nil : key }
 
   /// The account `id` names for `agent`: nil, the default account, when it names none or one no longer stored.
   public static func stored(_ id: String?, agent: String, accounts: [ControlOutput.Account]) -> String? {
@@ -36,7 +36,7 @@ public enum AccountPickers {
 
   // MARK: Project
 
-  /// A project's picker key: empty inherits the console's reference, `default` and `account:<id>` cannot be taken for
+  /// A project's picker key: empty inherits the workspace's reference, `default` and `account:<id>` cannot be taken for
   /// one another or for an id.
   public static func projectKey(_ account: ControlOutput.ProjectAccount) -> String {
     switch account {
@@ -68,12 +68,12 @@ public enum AccountPickers {
   }
 
   /// The account a project session of the agent runs under: the project's own setting, which may be the default account
-  /// and then stops the chain, else the console's (`consoleAccount`, nil for none).
-  public static func resolved(_ own: ControlOutput.ProjectAccount, consoleAccount: String?) -> String? {
+  /// and then stops the chain, else the workspace's (`workspaceAccount`, nil for none).
+  public static func resolved(_ own: ControlOutput.ProjectAccount, workspaceAccount: String?) -> String? {
     switch own {
     case .default: nil
     case .account(let named): named.id
-    case .inherit, .unrecognized: consoleAccount
+    case .inherit, .unrecognized: workspaceAccount
     }
   }
 }

@@ -10,7 +10,7 @@ import { mountDialog, openTab, press } from "./testSupport";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const DOCUMENT = { format: "octoboard-configuration", version: 4, consoles: [{ name: "Work laptop" }], connectors: [] };
+const DOCUMENT = { format: "octoboard-configuration", version: 6, workspaces: [{ name: "Work laptop" }], connectors: [] };
 
 const CONNECTORS: InspectedConnector[] = [
   { name: "github", description: "GitHub's tools", status: "new", error: null, enabled: false, secrets_to_set: 2, signs_in: true },
@@ -117,11 +117,11 @@ it("does not ask for the connectors once their part is unchecked", async () => {
 it("imports the connectors alone: they are something to import", async () => {
   const mounted = mount();
   await press("Choose file");
-  await act(async () => regionBox("Consoles and projects").click());
+  await act(async () => regionBox("Workspaces and projects").click());
   const importButton = Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Import")!;
   expect(importButton.disabled).toBe(false);
   await press("Import");
-  expect(lastImport(mounted.sent())).toMatchObject({ apply_consoles: false, apply_connectors: true });
+  expect(lastImport(mounted.sent())).toMatchObject({ apply_workspaces: false, apply_connectors: true });
 });
 
 it("reports what came of each connector, with their totals, and that the new ones are still to be filled in", async () => {

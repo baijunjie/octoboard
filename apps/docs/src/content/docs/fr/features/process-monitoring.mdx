@@ -19,7 +19,7 @@ Quelle session a lancé le serveur de développement ? Quel programme utilise le
 - <strong>Les processus démarrés par une session s’arrêtent avec elle.</strong> Quand le processus de l’agent se termine, qu’il quitte de lui-même, que vous archiviez la session ou que l’application se ferme, {productName} arrête les processus qu’il rattache à ce lancement, sauf ceux que vous avez choisi de conserver. Sur macOS et Linux, il leur demande de se terminer, puis force l’arrêt de ceux qui tournent encore après 3 secondes.
 - <strong>Vous pouvez conserver un processus.</strong> Choisissez <strong>Conserver</strong> pour qu’il continue après la fin de sa session. Il rejoint la liste propre au projet et {productName} le laisse tourner jusqu’à ce que vous l’arrêtiez.
 - <strong>Les processus suivent la session lors d’une passation ou d’un redémarrage.</strong> Le changement de compte, le changement de modèle et la passation transfèrent les processus en cours à la session qui prend le relais. Les processus déjà conservés le restent.
-- <strong>Les processus sont visibles là où ils tournent.</strong> La barre latérale compte les arbres de processus de chaque projet et de chaque session de console. Le panneau <strong>Processus</strong> d’un projet donne pour chacun sa commande, son dossier, sa mémoire, ses ports d’écoute et un lien par port qui sert des pages web.
+- <strong>Les processus sont visibles là où ils tournent.</strong> La barre latérale compte les arbres de processus de chaque projet et de chaque session centrale. Le panneau <strong>Processus</strong> d’un projet donne pour chacun sa commande, son dossier, sa mémoire, ses ports d’écoute et un lien par port qui sert des pages web.
 - <strong>Les sessions survivent au redémarrage de l’app.</strong> Le terminal de chaque session s’exécute sous un processus distinct qui le maintient en vie. Un redémarrage prévu, par exemple pour une mise à jour, transmet donc les sessions au lieu de les arrêter. Lorsque l’app se ferme normalement, les sessions et les processus qu’elles ont démarrés s’arrêtent, sauf ceux que vous avez conservés.
 
 <Aside type="caution" title="Limites">
@@ -38,15 +38,15 @@ Quelle session a lancé le serveur de développement ? Quel programme utilise le
 
 <Steps>
 
-1. Le bouton <strong>Processus</strong> et son compteur vert sont visibles dans la barre latérale tant qu’un processus tourne. Survolez le bouton ou appuyez sur Entrée pour voir où les processus tournent, sous <strong>Sessions de console</strong> et <strong>Projets</strong>.
-2. Sélectionnez une ligne. Le volet de droite affiche le panneau <strong>Processus</strong> du projet ou de la session de console. Vous pouvez aussi l’ouvrir avec <strong>Afficher le panneau des processus</strong> dans la barre supérieure.
+1. Le bouton <strong>Processus</strong> et son compteur vert sont visibles dans la barre latérale tant qu’un processus tourne. Survolez le bouton ou appuyez sur Entrée pour voir où les processus tournent, sous <strong>Sessions centrales</strong> et <strong>Projets</strong>.
+2. Sélectionnez une ligne. Le volet de droite affiche le panneau <strong>Processus</strong> du projet ou de la session centrale. Vous pouvez aussi l’ouvrir avec <strong>Afficher le panneau des processus</strong> dans la barre supérieure.
 3. Consultez les cartes. Sous <strong>Processus des sessions</strong>, les processus sont regroupés par session de lancement. Ceux qui ne sont rattachés à aucune session figurent sous <strong>Processus du projet</strong>. Sélectionnez le lien web d’une carte pour ouvrir le serveur dans votre navigateur. <strong>Filtrer par session</strong> limite la liste à une seule session.
 4. Pour arrêter un processus immédiatement, survolez sa carte ou placez-y le focus, puis choisissez <strong>Arrêter</strong>. Confirmez dans <strong>Arrêter le processus</strong>.
-5. Pour laisser un processus tourner après la fin de la session, choisissez <strong>Conserver</strong>, puis confirmez dans <strong>Conserver le processus</strong>. Le processus rejoint <strong>Processus du projet</strong>. Seuls les processus d’une session de projet peuvent être conservés. Les cartes d’une session de console proposent uniquement <strong>Arrêter</strong>.
+5. Pour laisser un processus tourner après la fin de la session, choisissez <strong>Conserver</strong>, puis confirmez dans <strong>Conserver le processus</strong>. Le processus rejoint <strong>Processus du projet</strong>. Seuls les processus d’une session de projet peuvent être conservés. Les cartes d’une session centrale proposent uniquement <strong>Arrêter</strong>.
 
 </Steps>
 
-<Screenshot id="processes-on-rail" alt="Le menu « Processus » de la barre latérale liste les processus en cours par session de console et par projet." />
+<Screenshot id="processes-on-rail" alt="Le menu « Processus » de la barre latérale liste les processus en cours par session centrale et par projet." />
 
 Une notification confirme l’arrêt ou la conservation du processus. Sa carte disparaît ou change de liste. Si des processus doivent continuer à tourner après l’archivage, la confirmation les répertorie et vous permet de décocher ceux que vous voulez conserver.
 
@@ -55,5 +55,5 @@ Une notification confirme l’arrêt ou la conservation du processus. Sa carte d
 ## Et ensuite
 
 - [État des sessions et intervention](../session-intervention/) explique l’état d’une session dont le travail se poursuit en arrière-plan.
-- [Coordination entre projets](../cross-project-work/) présente les sessions de console, qui ont leur propre panneau <strong>Processus</strong>.
+- [Coordination entre projets](../cross-project-work/) présente les sessions centrales, qui ont leur propre panneau <strong>Processus</strong>.
 - [Empêcher la mise en veille](../keep-awake/) garde l’ordinateur éveillé pendant que les agents travaillent en votre absence.

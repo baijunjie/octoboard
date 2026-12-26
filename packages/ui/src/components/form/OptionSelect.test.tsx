@@ -252,7 +252,7 @@ it("replaces an empty select's placeholder and badge with localized loading text
   const { root, container } = componentRoot();
   act(() => setLanguage("zh-CN"));
   const render = (isLoading: boolean) => act(() => root.render(
-    <OptionSelect label="Model" value={null} onChange={() => {}} options={[]} placeholder="Same as console" placeholderBadge="Inherited model" isLoading={isLoading} />,
+    <OptionSelect label="Model" value={null} onChange={() => {}} options={[]} placeholder="Same as workspace" placeholderBadge="Inherited model" isLoading={isLoading} />,
   ));
   render(true);
   const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
@@ -263,7 +263,7 @@ it("replaces an empty select's placeholder and badge with localized loading text
   expect(trigger.querySelector(partSelector.selectIndicator)).toBeNull();
   expect(container.querySelector(partSelector.fieldDescription)).toBeNull();
   render(false);
-  expect(trigger.textContent).toContain("Same as console");
+  expect(trigger.textContent).toContain("Same as workspace");
   expect(trigger.textContent).toContain("Inherited model");
   expect(trigger.disabled).toBe(false);
   expect(trigger.hasAttribute("aria-busy")).toBe(false);

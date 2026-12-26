@@ -1,14 +1,14 @@
-//! The settings tools of the Octoboard MCP server: reading and changing the console's own settings,
+//! The settings tools of the Octoboard MCP server: reading and changing the workspace's own settings,
 //! its projects', and the application's, adding a project, and reading a project session's own
 //! project.
 //!
 //! A write runs the function the control request of the same name runs, so it is refused and
 //! broadcast exactly as the user's own would be, and answers with the record as stored. Scope is
-//! kept here: a console session reaches its own console and that console's projects, a project
+//! kept here: a hub session reaches its own workspace and that workspace's projects, a project
 //! session its own project. The settings of "Agent behavior" and "Agent accounts" (automatic
 //! approvals, asking questions as choices, accounts, added agents, automatic account selection and
 //! switching, starting usage windows, the providers' settings, agent tags), the permission settings
-//! (approval modes, trusted directories, a project's trust consent) and a console's session
+//! (approval modes, trusted directories, a project's trust consent) and a workspace's session
 //! instructions are the user's alone and never written here. Of the Agent accounts settings, the
 //! accounts, `auto_select_account`, the providers' settings that declare `shown_to_agents`
 //! (`provider_settings`) and `agent_tags` are returned read-only, as are the trusted directories. A
@@ -22,15 +22,15 @@ use serde_json::{json, Map, Value};
 use crate::accounts::choice;
 use crate::agents::launch_settings::apply_compatibility;
 use crate::coordinator::{
-    self, consoles::ConsoleChanges, projects::ProjectChanges, settings::SettingsChanges,
+    self, projects::ProjectChanges, settings::SettingsChanges, workspaces::WorkspaceChanges,
 };
 use crate::mcp::lookup::{
-    console_accounts_argument, git_workflow_argument, launch_argument, optional_agent,
-    optional_bool, optional_string, optional_string_list, own_console, own_project, present_agent,
-    present_text, project_accounts_argument, raw_text, required_str, resolve_project,
-    START_ONLY_IN,
+    git_workflow_argument, launch_argument, optional_agent, optional_bool, optional_string,
+    optional_string_list, own_project, own_workspace, present_agent, present_text,
+    project_accounts_argument, raw_text, required_str, resolve_project,
+    workspace_accounts_argument, START_ONLY_IN,
 };
-use crate::mcp::views::{describe_console, describe_project};
+use crate::mcp::views::{describe_project, describe_workspace};
 use crate::project_git::remote_url;
 use crate::protocol::{
     error_code, AgentId, CodedError, DaemonUpdateChannel, KeepAwakeWhen, Project, ProjectSource,
@@ -40,12 +40,12 @@ use crate::state::AppState;
 
 pub(in crate::mcp) async fn update_project(
     state: &Arc<AppState>,
-    console_session: &Session,
+    hub_session: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let project = resolve_project(
         state,
-        &console_session.console_id,
+        &hub_session.workspace_id,
         required_str(arguments, "project")?,
     )?;
     let default_agent = present_agent(arguments, "default_agent")?;
@@ -67,7 +67,7 @@ pub(in crate::mcp) async fn update_project(
 
 pub(in crate::mcp) async fn add_project(
     state: &Arc<AppState>,
-    console_session: &Session,
+    hub_session: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let source = match required_str(arguments, "source")? {
@@ -97,7 +97,7 @@ pub(in crate::mcp) async fn add_project(
     let added = coordinator::projects::add_project(
         state,
         coordinator::projects::AddProjectRequest {
-            console_id: console_session.console_id.clone(),
+            workspace_id: hub_session.workspace_id.clone(),
             source,
             path: optional_string(arguments, "path"),
             remote_url,
@@ -120,7 +120,7 @@ pub(in crate::mcp) async fn add_project(
     Ok(json!({ "projects": projects }))
 }
 
-/// Refuses a repository URL the console session may not clone from: one of a shape the import of a
+/// Refuses a repository URL the hub session may not clone from: one of a shape the import of a
 /// configuration document refuses too, so a tool call is no way to reach a path of this machine or
 /// run a helper transport, and one with a credential in it, which would be stored with the project
 /// and shown in every listing. The user's own git credentials are what a clone uses.
@@ -147,33 +147,31 @@ fn check_clone_url(url: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-pub(in crate::mcp) fn get_console(
-    state: &Arc<AppState>,
-    console_session: &Session,
-) -> Result<Value> {
-    Ok(describe_console(&own_console(state, console_session)?))
+pub(in crate::mcp) fn get_workspace(state: &Arc<AppState>, hub_session: &Session) -> Result<Value> {
+    Ok(describe_workspace(&own_workspace(state, hub_session)?))
 }
 
-pub(in crate::mcp) async fn update_console(
+pub(in crate::mcp) async fn update_workspace(
     state: &Arc<AppState>,
-    console_session: &Session,
+    hub_session: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
-    let changes = ConsoleChanges {
+    let changes = WorkspaceChanges {
         name: raw_text(arguments, "name")?,
         default_agent: optional_agent(arguments, "default_agent")?,
         project_session_agent: present_agent(arguments, "project_session_agent")?,
-        accounts: console_accounts_argument(state, arguments)?,
+        accounts: workspace_accounts_argument(state, arguments)?,
         launch: launch_argument(arguments, "launch")?,
         project_launch: launch_argument(arguments, "project_session_launch")?,
         icon: present_text(arguments, "icon")?,
-        // The user's addition to the console session's instructions is theirs alone: it shapes
-        // what console sessions are told.
-        console_session_prompt: None,
+        // The user's addition to the hub session's instructions is theirs alone: it shapes
+        // what hub sessions are told.
+        hub_session_prompt: None,
     };
     let updated =
-        coordinator::consoles::update_console(state, &console_session.console_id, changes).await?;
-    Ok(describe_console(&updated))
+        coordinator::workspaces::update_workspace(state, &hub_session.workspace_id, changes)
+            .await?;
+    Ok(describe_workspace(&updated))
 }
 
 pub(in crate::mcp) fn get_settings(state: &Arc<AppState>) -> Result<Value> {

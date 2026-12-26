@@ -14,7 +14,7 @@ private func request(_ fields: F.Fields) throws -> ControlOutput.Event.SessionRe
   let merged = F.merged(
     [
       "type": "session_request", "request_id": "r", "session": "s1", "action": "start", "kind": "project",
-      "console": "c1", "project": "p1", "agent": "claude", "target": NSNull(), "owner": NSNull(),
+      "workspace": "c1", "project": "p1", "agent": "claude", "target": NSNull(), "owner": NSNull(),
       "reopened_owners": [String](), "account": NSNull(), "conversation": NSNull(), "branches": [String](),
       "compatibility": F.Fields(), "requested_at": 0,
     ], fields)
@@ -36,14 +36,16 @@ private let words = RequestSentence.Words(
     store.apply(
       try event(
         F.snapshot(
-          consoles: [F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home")],
-          projects: [F.project(id: "p1", console: "c1", name: "api"), F.project(id: "p2", console: "c2", name: "web")],
+          workspaces: [F.workspace(id: "c1", name: "Work"), F.workspace(id: "c2", name: "Home")],
+          projects: [
+            F.project(id: "p1", workspace: "c1", name: "api"), F.project(id: "p2", workspace: "c2", name: "web"),
+          ],
           sessions: [
-            F.session(id: "s1", console: "c1", project: "p1", title: "Fix login"),
-            F.session(id: "s2", console: "c2", project: "p2", title: "Elsewhere"),
-            F.session(id: "s3", console: "c1", title: "Plan"),
+            F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix login"),
+            F.session(id: "s2", workspace: "c2", project: "p2", title: "Elsewhere"),
+            F.session(id: "s3", workspace: "c1", title: "Plan"),
             F.session(
-              id: "t1", console: "c1", project: "p1", title: "Old task", status: "archived", ["account_id": "acc1"]),
+              id: "t1", workspace: "c1", project: "p1", title: "Old task", status: "archived", ["account_id": "acc1"]),
           ],
           providers: [F.provider(id: "claude", label: "Claude Code")],
           settings: [
@@ -85,13 +87,13 @@ private let words = RequestSentence.Words(
     #expect(reopen.contains("reportsTo.owner[<Plan>]"))
   }
 
-  @Test func aRequesterElsewhereIsNamedByItsProjectAndConsole() throws {
+  @Test func aRequesterElsewhereIsNamedByItsProjectAndWorkspace() throws {
     let text = RequestSentence.text(try request(["session": "s2"]), store: try store(), words)
     #expect(text.contains("requester.projectElsewhere[Elsewhere|web|Home]"))
-    let consoleText = RequestSentence.text(
-      try request(["session": "s3", "kind": "console", "project": NSNull()]), store: try store(), words)
+    let workspaceText = RequestSentence.text(
+      try request(["session": "s3", "kind": "hub", "project": NSNull()]), store: try store(), words)
     #expect(
-      consoleText.hasPrefix("dialog.sessionRequest.question.console[dialog.sessionRequest.requester.console[Plan]"))
+      workspaceText.hasPrefix("dialog.sessionRequest.question.hub[dialog.sessionRequest.requester.hub[Plan]"))
   }
 
   @Test func branchesAreSaidAfterTheQuestion() throws {
@@ -102,7 +104,7 @@ private let words = RequestSentence.Words(
 
   @Test func aClaimNamesTheProjectAndListsTheBranchesItWouldHold() throws {
     // The project by its name, the branches as the user knows them (a wire-escaped `%` is shown as itself), and no
-    // agent, console or report line: nothing starts.
+    // agent, workspace or report line: nothing starts.
     let text = RequestSentence.text(
       try request(["action": "claim_branches", "branches": ["fix/refunds", "100%25-done"]]), store: try store(), words)
     #expect(
@@ -164,11 +166,12 @@ private let words = RequestSentence.Words(
     store.apply(
       try event(
         F.snapshot(
-          consoles: [F.console(id: "c1", name: "Work")], projects: [F.project(id: "p1", console: "c1", name: "api")],
+          workspaces: [F.workspace(id: "c1", name: "Work")],
+          projects: [F.project(id: "p1", workspace: "c1", name: "api")],
           sessions: [
-            F.session(id: "a", console: "c1", project: "p1", title: "Live", status: "working"),
-            F.session(id: "b", console: "c1", project: "p1", title: "Done", status: "archived"),
-            F.session(id: "c", console: "c1", title: "Console", status: "idle"),
+            F.session(id: "a", workspace: "c1", project: "p1", title: "Live", status: "working"),
+            F.session(id: "b", workspace: "c1", project: "p1", title: "Done", status: "archived"),
+            F.session(id: "c", workspace: "c1", title: "Workspace", status: "idle"),
           ])))
     var plan = ProjectRemovalPlan(project: "p1", store: store)
     #expect(plan.running.map(\.id) == ["a"])

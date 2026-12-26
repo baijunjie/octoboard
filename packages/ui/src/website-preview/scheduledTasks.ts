@@ -10,26 +10,26 @@ import type { previewCopy as english } from "./locales/en";
 export function previewScheduledTasks(
   copy: typeof english,
   now: number,
-  ids: { console: string; coordinator: string; server: string; merchant: string },
+  ids: { workspace: string; coordinator: string; server: string; merchant: string },
 ): ScheduledTasksFixture {
   const everyDay = () => true;
   const nightly = (earlier: number) => lastOccurrence(now, 2, 0, everyDay, earlier);
   const friday = (weekday: number) => weekday === 5;
   const tasks: ScheduledTask[] = [
-    scheduledTaskOf("preview-task-checks", ids.console, {
+    scheduledTaskOf("preview-task-checks", ids.workspace, {
       project_id: ids.server,
       launch: { title: copy.scheduledTasks.orderChecksTitle, agent: "claude", compatibility: {}, bound_to: ids.coordinator },
       prompt: copy.scheduledTasks.orderChecksPrompt,
       schedule: { kind: "daily", time: { hour: 2, minute: 0 } },
       last_run_at: nightly(0),
     }),
-    scheduledTaskOf("preview-task-progress", ids.console, {
+    scheduledTaskOf("preview-task-progress", ids.workspace, {
       launch: { title: copy.scheduledTasks.progressTitle, compatibility: {} },
       prompt: copy.scheduledTasks.progressPrompt,
       schedule: { kind: "weekdays", time: { hour: 8, minute: 30 } },
       last_run_at: lastOccurrence(now, 8, 30, (weekday) => weekday >= 1 && weekday <= 5),
     }),
-    scheduledTaskOf("preview-task-redemption", ids.console, {
+    scheduledTaskOf("preview-task-redemption", ids.workspace, {
       project_id: ids.merchant,
       launch: { title: copy.scheduledTasks.redemptionTitle, agent: "claude", compatibility: {}, bound_to: ids.coordinator },
       prompt: copy.scheduledTasks.redemptionPrompt,

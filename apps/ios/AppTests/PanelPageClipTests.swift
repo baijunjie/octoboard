@@ -18,7 +18,7 @@ import UIKit
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     let client = DeviceClient(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"), errors: ErrorCenter())
     let host = UIHostingController(
-      rootView: PanelContent(client: client, kind: .processes, owner: .consoleSession("s"), pageChange: 0)
+      rootView: PanelContent(client: client, kind: .processes, owner: .hubSession("s"), pageChange: 0)
         .environment(\.panelModels, PanelModels()))
     let window = UIWindow(windowScene: scene)
     defer { window.isHidden = true }

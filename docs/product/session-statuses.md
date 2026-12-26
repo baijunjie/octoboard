@@ -14,8 +14,8 @@
 | Switching account | any status except `archived`, with `switching_account` true, or queued in this window's account switch | the *starting* spinner | An account switch holds the session, or, in the window that confirmed the switch, the session waits for its turn in it (see "While a session is switching" in `docs/product/switching-session-accounts.md`). It appears in place of the session's stored status and shares the loading rank with *starting* (see "The status order" in `docs/product/order-of-projects-and-sessions.md`). |
 | Reconnecting | `starting`, `working`, `waiting_user`, `dormant` or `idle`, with `holder_link` `pending` | the *starting* spinner | The session's process still runs but Octoboard cannot reach it for now, and retries by itself (see "A holder that cannot be connected to" in `docs/product/process-holders.md`). Worked out by the client alone and shown in place of the session's own status and of *switching account*; the stored status, which may be out of date until the process is reached again, is unchanged, and lists ranked by status sort the session by it. |
 | Status unknown | any value the window does not know | a dashed empty circle in the muted grey | A status a daemon newer than the window gives the session. The session is still shown, and nothing is decided from its status. See "Status unknown" below. |
-| Interrupted | `interrupted` | a grey pause sign, with no circle | No process is running, and it did not end by being archived. The session stays in its project's list (a console session, in the console sessions section) and can be resumed. |
-| Archived | `archived` | an archive box | Ended by being archived (see "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`). No longer listed among its project's sessions (a console session, no longer in the console sessions section); reached through the archive (see "Archived sessions" in `docs/product/archiving-and-resuming-sessions.md`) and can be reopened. |
+| Interrupted | `interrupted` | a grey pause sign, with no circle | No process is running, and it did not end by being archived. The session stays in its project's list (a hub session, in the hub sessions section) and can be resumed. |
+| Archived | `archived` | an archive box | Ended by being archived (see "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`). No longer listed among its project's sessions (a hub session, no longer in the hub sessions section); reached through the archive (see "Archived sessions" in `docs/product/archiving-and-resuming-sessions.md`) and can be reopened. |
 
 *Working*, *waiting for the user* and *dormant* mean a process is running, and so do the five statuses of a session **at
 its prompt** — *paused*, *done*, *awaiting instructions*, *child sessions working* and *working in background*, all
@@ -468,12 +468,12 @@ and nothing is decided from that status:
 - **Nothing that depends on the status is offered for it.** Its action menu leaves those actions out (see "Session rows"
   in `docs/product/sidebar-session-rows.md`), and Change model opens for it from nowhere else either: an error alert
   about it has no Change model button (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`), and a
-  switch of every session in a console to another account leaves it out (see "Confirming a switch" in
+  switch of every session in a workspace to another account leaves it out (see "Confirming a switch" in
   `docs/product/switching-session-accounts.md`).
 
 ## The top status
 
-A collapsed project's row and a console session's focus-mode switch-strip chip mark several sessions with their **top
+A collapsed project's row and a hub session's focus-mode switch-strip chip mark several sessions with their **top
 status**: the shown status, as "Which status a session shows" above gives it, of the session that comes first in the
 status order (see "The status order" in `docs/product/order-of-projects-and-sessions.md`), a tie going to the one
 that entered that rank first, as the rows under Status order them (see "The order within one status" in
@@ -488,10 +488,10 @@ chip is its own name followed by that status ("Name, Working"; for a pinned proj
 each is drawn is in "Project rows" in `docs/product/sidebar-project-rows.md` and "The switch strip" in
 `docs/product/focus-mode.md`.
 
-**A console's avatar badge on the rail does not show a top status**: it shows the raised hand while any of the
-console's sessions is waiting for the user, and otherwise how many of its sessions are not archived. The avatar's
-tooltip and accessible name count all its console's unarchived sessions by shown status. Both are described in "The
-console switcher" in `docs/product/console-switcher.md`.
+**A workspace's avatar badge on the rail does not show a top status**: it shows the raised hand while any of the
+workspace's sessions is waiting for the user, and otherwise how many of its sessions are not archived. The avatar's
+tooltip and accessible name count all its workspace's unarchived sessions by shown status. Both are described in "The
+workspace switcher" in `docs/product/workspace-switcher.md`.
 
 The menu bar icon's session list selects only among sessions whose shown status is waiting for the user, paused, done
 or awaiting instructions, in that priority order, each status's sessions in the order the sidebar lists them (see
@@ -502,17 +502,17 @@ switch-strip chips.
 
 *Waiting for the user* is the raised hand, and it is made findable rather than left on the session's own row:
 
-- The session's row shows the raised hand. Its project row shows one while the project is collapsed, and its console's
-  avatar on the rail carries one when a session shows that waiting status. The rail shows every console at once, so a
-  waiting session can be found whatever the sidebar is showing (see "The console switcher" in
-  `docs/product/console-switcher.md` and "Project rows" in `docs/product/sidebar-project-rows.md`). In a console
-  session's focus mode, a console session's chip in the switch strip shows one too while it or a session bound to it is
+- The session's row shows the raised hand. Its project row shows one while the project is collapsed, and its workspace's
+  avatar on the rail carries one when a session shows that waiting status. The rail shows every workspace at once, so a
+  waiting session can be found whatever the sidebar is showing (see "The workspace switcher" in
+  `docs/product/workspace-switcher.md` and "Project rows" in `docs/product/sidebar-project-rows.md`). In a hub
+  session's focus mode, a hub session's chip in the switch strip shows one too while it or a session bound to it is
   waiting (see "The switch strip" in `docs/product/focus-mode.md`).
 - A system notification is raised as a session enters that state, unless the user is looking at that session, and is
   taken back once nobody needs to answer it: when, what it says, what choosing it does and when it is taken back are in
   `docs/product/waiting-session-notifications.md`. With its switch off (see "The Sessions group" in
   `docs/product/notification-settings.md`), the rest of this section holds as it is.
-- In the macOS application the Dock badge carries how many sessions are waiting, counted across every console of every
+- In the macOS application the Dock badge carries how many sessions are waiting, counted across every workspace of every
   daemon the application shows — the sum of every window's count, a closed remote window's going with it — and clears
   when none is; the Windows application puts no count on its icon. While the window is closed into the
   background Octoboard has no Dock icon; the count is still kept and shows once it returns to
@@ -520,8 +520,8 @@ switch-strip chips.
   waiting sessions too, each daemon's on its own tab (see "The icon's menu" in `docs/product/menu-bar-icon.md`), and the
   icon itself carries an orange dot while any is waiting or dormant (see "The icon's look" in `docs/product/menu-bar-icon.md`).
 - The rail carries the same count, as a raised hand and the number, shown only while at least one session is waiting.
-  Pressing it selects the next waiting session after the selected one — console by console in the order the consoles
-  were created, its console sessions before its projects' sessions, and both in the sidebar's order, as the sort chosen
+  Pressing it selects the next waiting session after the selected one — workspace by workspace in the order the workspaces
+  were created, its hub sessions before its projects' sessions, and both in the sidebar's order, as the sort chosen
   in Settings orders them (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`) — and wraps from
   the last back to the first; when the selected session is not waiting, it selects the first. The sidebar follows the
   session it selects (see "Selecting a session" in `docs/product/sidebar.md`).
@@ -541,7 +541,7 @@ the agent's next event, once a published prompt is seen gone from the screen, wh
 the screen that held it is no longer shown — or, where the answer was a decline and no event follows, on the decline
 showing up in the agent's own record of the conversation, which only Claude Code sessions are read for (see "Declining
 a Claude Code prompt or question" in `docs/product/turns-hooks-do-not-report.md`). Nobody can answer for them: a
-session driving others — a console session, or a project session that started sessions — is told to leave such a
+session driving others — a hub session, or a project session that started sessions — is told to leave such a
 session alone, a message addressed to it is held until the user is done — see "Messages held until a session can take
 them" in `docs/product/message-delivery.md` — and an interrupt of its turn is refused (see "When a key is sent" in
 `docs/product/interrupting-turns.md`).
@@ -565,7 +565,7 @@ permission prompt comes down with the next call to start or end, since it holds 
 until it is answered.
 
 A hand raised for a project session's folder-trust confirmation can be answered in its trust dialog or the conversation view, and
-one raised for a console session's, which Octoboard could not press, in the conversation view alone; see "What happens when a
+one raised for a hub session's, which Octoboard could not press, in the conversation view alone; see "What happens when a
 confirmation comes up" in `docs/product/folder-trust.md`.
 
 A hand Octoboard raised for a waiting session request is answered in that request's dialog instead, so a message

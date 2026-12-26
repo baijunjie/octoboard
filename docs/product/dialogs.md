@@ -130,9 +130,9 @@ show their own disabled look; nothing is laid over the dialog, and assistive tec
 unavailable. A link in a busy dialog cannot be followed, by a click, a middle click or the keyboard, and Tab passes over
 it; it is still read as a link, unavailable.
 
-It applies to every form dialog and confirmation that sends a request — renaming, the console, session and project
+It applies to every form dialog and confirmation that sends a request — renaming, the workspace, session and project
 dialogs, handing a session off, the account and Add agent dialogs, exporting and importing a configuration, and every
-confirmation — and lasts until the request has been answered, whether it succeeded or failed. The console dialog counts
+confirmation — and lasts until the request has been answered, whether it succeeded or failed. The workspace dialog counts
 an avatar image being read after it was picked as such a request. The export dialog's save dialog is part of its
 request, so the export dialog is busy while the save dialog is open (see "The export dialog" in
 `docs/product/configuration-export-and-import-dialogs.md`). Waiting on something the user can still walk away from is
@@ -155,7 +155,7 @@ conversation" in `docs/product/resuming-a-conversation-by-its-session-id.md`).
 
 A form dialog opens with keyboard focus in its first text field, so the user can type at once and Enter submits the
 form, however it was opened — by the mouse, the keyboard, or a press without a pointer such as one from assistive
-technology: the Name field of a console, session or account dialog and of editing a project, the Directory field of adding a
+technology: the Name field of a workspace, session or account dialog and of editing a project, the Directory field of adding a
 project, the field of a rename dialog, and the path field of the application's directory browser, where Enter lists the
 path typed. A field that appears only after a choice in the dialog does not take focus when it appears: switching a project session's
 dialog between its **New conversation** and **Resume conversation** tabs leaves focus on the tab, and switching **Add
@@ -167,7 +167,7 @@ its first step (see "The export dialog" and "Choosing the file to import" in
 ## What Enter submits in a form dialog
 
 Enter submits a form dialog from a control that holds a choice as well as from a text field or a checkbox: a closed
-picker (such as the agent, account, console-session or model picker), a tab (such as **New conversation** and **Resume
+picker (such as the agent, account, hub-session or model picker), a tab (such as **New conversation** and **Resume
 conversation**), a radio button or a switch. Space and the arrow keys still open or operate the control, and Enter in a
 picker's open list still picks the option. A button that acts, such as **Cancel**, a disclosure such as **Advanced** or
 a close button, keeps Enter for itself. While the submit button is disabled or the dialog is busy, Enter submits

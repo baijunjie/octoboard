@@ -75,25 +75,25 @@ public enum LaunchRules {
     return model
   }
 
-  static func consoleProjectLaunch(_ console: ControlOutput.Console, _ agent: String) -> ControlOutput.Launch {
-    console.projectSessionLaunch[agent] ?? none
+  static func workspaceProjectLaunch(_ workspace: ControlOutput.Workspace, _ agent: String) -> ControlOutput.Launch {
+    workspace.projectSessionLaunch[agent] ?? none
   }
 
-  /// What a session of `agent` takes when it chooses nothing: a project session's project value, else its console's
-  /// project session one; a console session's console session one.
+  /// What a session of `agent` takes when it chooses nothing: a project session's project value, else its workspace's
+  /// project session one; a hub session's hub session one.
   public static func inherited(
-    console: ControlOutput.Console, project: ControlOutput.Project?, agent: String,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, agent: String,
     display: ControlOutput.ModelDisplay?, projectSession: Bool
   ) -> ControlOutput.Launch {
     if let project {
-      let fallback = consoleProjectLaunch(console, agent)
+      let fallback = workspaceProjectLaunch(workspace, agent)
       let own = project.launch[agent] ?? none
       return ControlOutput.Launch(
         model: shownModel(display, own.model) ?? shownModel(display, fallback.model),
         effort: own.effort ?? fallback.effort,
         compatibility: fallback.compatibility.merging(own.compatibility) { _, own in own })
     }
-    let launch = projectSession ? consoleProjectLaunch(console, agent) : (console.launch[agent] ?? none)
+    let launch = projectSession ? workspaceProjectLaunch(workspace, agent) : (workspace.launch[agent] ?? none)
     return ControlOutput.Launch(
       model: shownModel(display, launch.model), effort: launch.effort, compatibility: launch.compatibility)
   }

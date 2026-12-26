@@ -19,7 +19,7 @@ Welche Sitzung hat den Entwicklungsserver gestartet, und welches Programm belegt
 - <strong>Von einer Sitzung gestartete Prozesse enden mit ihr.</strong> Endet der Agentenprozess aus beliebigem Grund (der Agent beendet sich, du archivierst die Sitzung oder die Anwendung wird beendet), stoppt {productName} die diesem Start zugeordneten Prozesse mit Ausnahme der Prozesse, die du behalten hast. Unter macOS und Linux fordert die App sie zum Beenden auf und beendet die verbliebenen Prozesse nach 3 Sekunden zwangsweise.
 - <strong>Du kannst einen Prozess weiterlaufen lassen.</strong> Wähle für ihn <strong>Behalten</strong>. Er wandert in die Liste des Projekts und wird nicht mehr automatisch mit der Sitzung beendet. Er läuft, bis du ihn beendest.
 - <strong>Bei Übergabe oder Neustart werden Prozesse übernommen.</strong> Wenn du das Konto oder Modell einer Sitzung wechselst oder die Sitzung übergibst, übernimmt die nachfolgende Sitzung ihre laufenden Prozesse. Bereits behaltene Prozesse laufen weiter.
-- <strong>Du siehst, wo die Prozesse laufen.</strong> Die Symbolleiste zählt die Prozessbäume aller Projekt- und Konsolensitzungen. Der Prozessbereich eines Projekts zeigt sie mit Befehl, Ordner, Arbeitsspeicher, lauschenden Ports und einem Link für jeden Port, der Webseiten ausliefert.
+- <strong>Du siehst, wo die Prozesse laufen.</strong> Die Symbolleiste zählt die Prozessbäume aller Projekt- und Hub-Sitzungen. Der Prozessbereich eines Projekts zeigt sie mit Befehl, Ordner, Arbeitsspeicher, lauschenden Ports und einem Link für jeden Port, der Webseiten ausliefert.
 - <strong>Sitzungen überdauern einen Neustart der App.</strong> Das Terminal jeder Sitzung läuft unter einem separaten Halteprozess. Ein geplanter Neustart, etwa für ein Update, übernimmt die Sitzungen daher in den neuen App-Prozess. Beim regulären Beenden enden die Sitzungen und die von ihnen gestarteten Prozesse mit Ausnahme der Prozesse, die du behalten hast.
 
 <Aside type="caution" title="Einschränkungen">
@@ -38,15 +38,15 @@ Welche Sitzung hat den Entwicklungsserver gestartet, und welches Programm belegt
 
 <Steps>
 
-1. Solange ein Prozess läuft, erscheint in der Symbolleiste <strong>Prozesse</strong> mit einer grünen Anzahl. Fahre mit dem Mauszeiger darüber oder drücke die Eingabetaste, um zu sehen, wo die Prozesse laufen. Sie sind nach <strong>Konsolensitzungen</strong> und <strong>Projekte</strong> gruppiert.
-2. Wähle eine Zeile. Rechts erscheint der Bereich <strong>Prozesse</strong> des jeweiligen Projekts oder der Konsolensitzung. Du kannst ihn auch oben über <strong>Prozessbereich einblenden</strong> öffnen.
+1. Solange ein Prozess läuft, erscheint in der Symbolleiste <strong>Prozesse</strong> mit einer grünen Anzahl. Fahre mit dem Mauszeiger darüber oder drücke die Eingabetaste, um zu sehen, wo die Prozesse laufen. Sie sind nach <strong>Hub-Sitzungen</strong> und <strong>Projekte</strong> gruppiert.
+2. Wähle eine Zeile. Rechts erscheint der Bereich <strong>Prozesse</strong> des jeweiligen Projekts oder der Hub-Sitzung. Du kannst ihn auch oben über <strong>Prozessbereich einblenden</strong> öffnen.
 3. Lies die Karten. Unter <strong>Sitzungsprozesse</strong> sind sie nach der Sitzung gruppiert, die sie gestartet hat. Unter <strong>Projektprozesse</strong> stehen die Prozesse, die zu keiner Sitzung gehören. Wähle einen Weblink auf einer Karte, um den Server im Browser zu öffnen. <strong>Nach Sitzung filtern</strong> schränkt die Liste auf eine Sitzung ein.
 4. Fahre mit dem Mauszeiger über eine Karte oder fokussiere sie und wähle <strong>Beenden</strong>, um den Prozess sofort zu stoppen. Bestätige im Dialog <strong>Prozess beenden</strong>.
-5. Wähle <strong>Behalten</strong>, wenn ein Prozess nach Sitzungsende weiterlaufen soll, und bestätige in <strong>Prozess behalten</strong>. Er erscheint danach unter <strong>Projektprozesse</strong>. Nur Prozesse von Projektsitzungen lassen sich behalten. Die Karten einer Konsolensitzung bieten lediglich <strong>Beenden</strong> an.
+5. Wähle <strong>Behalten</strong>, wenn ein Prozess nach Sitzungsende weiterlaufen soll, und bestätige in <strong>Prozess behalten</strong>. Er erscheint danach unter <strong>Projektprozesse</strong>. Nur Prozesse von Projektsitzungen lassen sich behalten. Die Karten einer Hub-Sitzung bieten lediglich <strong>Beenden</strong> an.
 
 </Steps>
 
-<Screenshot id="processes-on-rail" alt="Die eingeblendete Übersicht „Prozesse“ der Symbolleiste listet laufende Prozesse nach Konsolensitzung und Projekt." />
+<Screenshot id="processes-on-rail" alt="Die eingeblendete Übersicht „Prozesse“ der Symbolleiste listet laufende Prozesse nach Hub-Sitzung und Projekt." />
 
 Eine kurze Meldung zeigt an, ob der Prozess beendet oder behalten wurde. Die Karte verschwindet aus der Liste oder wechselt in die andere Liste. Wenn beim Archivieren Prozesse weiterlaufen würden, listet die Bestätigung sie auf. Entferne das Häkchen bei den Prozessen, die du behalten möchtest.
 
@@ -55,5 +55,5 @@ Eine kurze Meldung zeigt an, ob der Prozess beendet oder behalten wurde. Die Kar
 ## Als Nächstes
 
 - Unter [Sitzungsstatus und Eingreifen](../session-intervention/) erfährst du, welchen Status eine Sitzung zeigt, deren Arbeit im Hintergrund weiterläuft.
-- Bei der [Projektübergreifenden Koordination](../cross-project-work/) haben Konsolensitzungen einen eigenen Prozessbereich.
+- Bei der [Projektübergreifenden Koordination](../cross-project-work/) haben Hub-Sitzungen einen eigenen Prozessbereich.
 - Mit [Ruhezustand verhindern](../keep-awake/) bleibt der Computer wach, während Agenten in deiner Abwesenheit arbeiten.

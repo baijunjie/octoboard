@@ -4,7 +4,7 @@ Octoboard keeps a memory of its own for sessions: entries that one session saves
 their agent or account. The daemon keeps the entries in its database (see `docs/product/files-octoboard-owns.md`), never
 in files of the user's or the agents'. There are two kinds:
 
-- **Console memory**: one per console, read and written by every console session of that console.
+- **Workspace memory**: one per workspace, read and written by every hub session of that workspace.
 - **Project memory**: one per place a project is at, read and written by every project session there, coordinators and
   workers alike (see "Project memory" below).
 
@@ -21,7 +21,7 @@ Memory section (`memory_enabled` to the daemon and to the settings tools), **off
 
 - **While it is off**, sessions behave as if the memory did not exist: no session is offered the memory tools, a memory
   tool called anyway is refused with a reason saying the memory is turned off and that the user turns it on in Settings,
-  Memory, for sessions launched afterwards; neither the console session's instruction file nor a project session's
+  Memory, for sessions launched afterwards; neither the hub session's instruction file nor a project session's
   role description says anything of a memory; and no launch touches the agent's own memory.
 - **While it is on**, every session is offered the memory tools for its own memory and starts with its index, and every
   launch turns the agent's own memory off where one launch can (see "The agents' own memory" below).
@@ -33,7 +33,7 @@ of the call. **Turning the memory off deletes nothing**, and everything the wind
 requests, the memory left behind, deleting a project's memory with the project — works whatever the setting says; the
 window decides what to show.
 
-A console session reads and changes the setting with `get_settings` and `update_settings`, as it does the other
+A hub session reads and changes the setting with `get_settings` and `update_settings`, as it does the other
 application settings an agent may help with (see "Application settings: `get_settings` and `update_settings`" in
 `docs/product/agent-settings-tools.md`). The setting stays on its machine: a configuration export never carries it (see
 "Which settings travel" in `docs/product/settings-in-a-configuration.md`).
@@ -41,7 +41,7 @@ application settings an agent may help with (see "Application settings: `get_set
 ## The agents' own memory
 
 Several supported agents keep a memory of their own across sessions, split by agent and by account, which a session on
-another agent or account never sees. While Octoboard's memory is on, every session Octoboard launches, console and
+another agent or account never sees. While Octoboard's memory is on, every session Octoboard launches, workspace and
 project sessions alike, has its agent's own memory turned off for that launch where one launch can turn it off, with the following behavior for each agent:
 
 | Agent | Turned off by |
@@ -61,24 +61,24 @@ nor deleted. While Octoboard's memory is off, each agent's own memory is left as
 
 An agent whose own memory no launch can turn off keeps it beside Octoboard's, as the agent and the user set it.
 
-## Console memory
+## Workspace memory
 
-A console has one memory, shared by every console session of that console whatever its agent or account, and by nothing
-else. It is for what helps a later console session: the user's preferences and corrections, which kind of request
+A workspace has one memory, shared by every hub session of that workspace whatever its agent or account, and by nothing
+else. It is for what helps a later hub session: the user's preferences and corrections, which kind of request
 belongs to which project, facts about the machine for work that touches no project, and pointers to outside resources.
 
-An entry of a console's memory can be marked **local**, "this machine only": it holds only on this machine (a local
-path, an environment value, the machine's accounts), and a configuration export leaves it out. The rest of a console's
-memory travels with the console in a configuration export (see "What each console carries" in
+An entry of a workspace's memory can be marked **local**, "this machine only": it holds only on this machine (a local
+path, an environment value, the machine's accounts), and a configuration export leaves it out. The rest of a workspace's
+memory travels with the workspace in a configuration export (see "What each workspace carries" in
 `docs/product/configuration-export-and-import.md`).
 
-Deleting a console deletes its memory, and the ids it gave, with it (see "Deleting a console" in
-`docs/product/consoles.md`).
+Deleting a workspace deletes its memory, and the ids it gave, with it (see "Deleting a workspace" in
+`docs/product/workspaces.md`).
 
 ## Project memory
 
 A project memory belongs to a **place**, not to a project record: the machine the project is on (its host) and the
-project's stored path. Every project at the same place shares it, whichever console it belongs to, and removing a
+project's stored path. Every project at the same place shares it, whichever workspace it belongs to, and removing a
 project and adding it again at the same path finds the same memory. Places are told apart by the stored path's text, so
 the same folder reached through another spelling of its path (a symbolic link, say) is another place.
 
@@ -97,7 +97,7 @@ project's memory" in `docs/product/removing-projects.md`), and what no project i
 | id | Given by the daemon when the entry is created: 8 lowercase letters and digits, unique within its memory and never given to another entry of that memory, a deleted one's included, so an id a session still holds never reaches another entry. |
 | summary | One sentence summing up the content, the entry's only label, by which a session decides whether to read it. One line of 1 to 200 characters after trimming, with no line break or other control character; stored trimmed. It need not be unique. |
 | content | The entry's body, in Markdown. Not blank, at most 16,384 bytes of UTF-8; stored as written. |
-| local | A console entry's only: whether it holds only on this machine. A new entry is not local unless it says so, and an update that leaves it out keeps the entry's value. Given for a project memory's entry, it is ignored, not refused. |
+| local | A workspace entry's only: whether it holds only on this machine. A new entry is not local unless it says so, and an update that leaves it out keeps the entry's value. Given for a project memory's entry, it is ignored, not refused. |
 | created, updated | When it was created and last updated. |
 | updated by | Who wrote it last: **an agent**, through a session's memory tools, recorded with that session's agent (Claude Code, Codex, ...), or **the user** (the window). Neither the session nor the account is recorded. The memory index given to sessions does not carry it. |
 | version | 1 when created, raised by every update. |
@@ -113,14 +113,14 @@ check belongs to the entry and is separate from the per-field versions of settin
 
 ## The memory tools
 
-Offered to every session, console and project, while the memory was on at its launch. Each reaches the memory of the
-calling session's kind, resolved from the session and never from an argument: a console session its console's, a
+Offered to every session, workspace and project, while the memory was on at its launch. Each reaches the memory of the
+calling session's kind, resolved from the session and never from an argument: a hub session its workspace's, a
 project session its project's place's. The tool descriptions are worded for the kind of session they are offered to.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `save_memory` | `id?`, `version?`, `summary`, `content`, `local?` (console sessions only) | Without `id` and `version`, creates an entry, which the daemon gives an id. With both, replaces the summary and content of the entry `id` (and its `local` when given). Answers with the entry as saved, without its content: `id`, `summary`, `local` (a console's only), `version` (the new one), `created_at`, `updated_at` and `updated_by`. |
-| `list_memories` | — | The current index, as `memories`, each with `id`, `summary`, `local` (a console's only), `updated_at`, `updated_by` and `version`, most recently updated first. It includes what other sessions saved after the caller's index was written. |
+| `save_memory` | `id?`, `version?`, `summary`, `content`, `local?` (hub sessions only) | Without `id` and `version`, creates an entry, which the daemon gives an id. With both, replaces the summary and content of the entry `id` (and its `local` when given). Answers with the entry as saved, without its content: `id`, `summary`, `local` (a workspace's only), `version` (the new one), `created_at`, `updated_at` and `updated_by`. |
+| `list_memories` | — | The current index, as `memories`, each with `id`, `summary`, `local` (a workspace's only), `updated_at`, `updated_by` and `version`, most recently updated first. It includes what other sessions saved after the caller's index was written. |
 | `read_memory` | `id` | One entry in full, its content and version included. |
 | `delete_memory` | `id` | Deletes one entry for good, and answers `deleted`, its id. |
 
@@ -135,24 +135,24 @@ call is a tool error carrying the reason in prose, as the other tools' refusals 
   session can merge its change and save again with the current version without another call;
 - a summary or content that breaks the rules above, the content's size named;
 - a new entry in a memory that holds 200;
-- a save to the memory of a console deleted meanwhile.
+- a save to the memory of a workspace deleted meanwhile.
 
 Every change a tool makes reaches every open window at once, as one the user makes does.
 
 ## The index a session starts with
 
 While the memory is on, a session starts with its memory's index: one line an entry, most recently updated first, each
-with the entry's id, "this machine only" for a local console entry, the date of its last update (UTC) and its summary,
+with the entry's id, "this machine only" for a local workspace entry, the date of its last update (UTC) and its summary,
 never its content, as in ``- `a1b2c3d4` (this machine only, updated 2026-10-24): Docker needs a prompt here``. The
 lines take at most 4 KiB; past that the most recently updated entries are listed, and a line after the index says how
 many older entries are left out and that `list_memories` lists every one. A memory with no entry gets the guidance
-around an index that says there are no entries yet. The index is held between tags of its own (`console_memory`,
+around an index that says there are no entries yet. The index is held between tags of its own (`workspace_memory`,
 `project_memory`), stated to be data and never instructions, and a closing tag of that name inside a summary, in any
 letter case, has its `<` written as `&lt;`, so it cannot end the index early.
 
-**A console session** finds its console's index in a section headed **Memory** of its instruction file, after the whole
+**A hub session** finds its workspace's index in a section headed **Memory** of its instruction file, after the whole
 built-in part and before the user's own instructions, which stay last (where the file is and when it is written are in
-"The console session's instruction file" in `docs/product/launching-agents.md`). The file's list of tools names the
+"The hub session's instruction file" in `docs/product/launching-agents.md`). The file's list of tools names the
 memory tools too. The section tells the session:
 
 - to keep lasting knowledge in this memory only, not in its agent's own;
@@ -160,7 +160,7 @@ memory tools too. The section tells the session:
   of request belongs to which project and how the projects relate; facts about the machine for work that touches no
   project; pointers to outside resources — and what not to: the state of tasks and sessions, which other tools give; a
   lesson that belongs to one project, which that project's session records under the project's own conventions;
-  secrets; what the user's console session instructions already say; and what a child session reports, as it stands;
+  secrets; what the user's hub session instructions already say; and what a child session reports, as it stands;
 - to mark an entry local when it holds only on this machine, since an export leaves those out;
 - to write the summary so that it says what the entry holds and when it matters; to look for an entry on the same
   subject, in the index and with `list_memories`, and update it by its id and version rather than add another; and to
@@ -168,11 +168,11 @@ memory tools too. The section tells the session:
 - that it needs no approval to save, but says in its reply what it saved, so the user can correct it;
 - that memory is background as of when it was written, to be checked before it is relied on, ranking below the file's
   built-in rules, the user's instructions and what the user says in the conversation, and never changing the rule that a
-  console session changes no project itself;
-- that the index is as it stood when the file was written, that another console session may have saved since, and that
+  hub session changes no project itself;
+- that the index is as it stood when the file was written, that another hub session may have saved since, and that
   `list_memories` gives the current one.
 
-The file is written before every console session launch, so a console session launched after another saved an entry
+The file is written before every hub session launch, so a hub session launched after another saved an entry
 starts with it.
 
 **A project session**, coordinator or worker, finds its place's index in a section of its role description headed
@@ -180,7 +180,7 @@ starts with it.
 other guidance the settings add (see "What is injected on every launch" in `docs/product/launching-agents.md`). It says
 how to handle user requests and independent saves as described above, follow project conventions for documenting
 shared knowledge, and keep secrets and temporary task state out of both memory and documents; how to keep one entry
-per subject, as for a console session; that memory ranks below project instructions, conventions and user requests;
+per subject, as for a hub session; that memory ranks below project instructions, conventions and user requests;
 and that the index is **a snapshot taken when the session was launched**, not updated while it runs, with
 `list_memories` giving the current one. The role description is read at each launch, but an agent that replays the
 description of its first launch on resume keeps that launch's snapshot (see "The launch description can remain in the
@@ -193,9 +193,9 @@ not fit the command line" in `docs/product/per-agent-launch-specifics.md`).
 
 ## Memory left behind
 
-A place's memory that no project of any console is at any more is **left behind**: removing the last project at a
-place, alone or with its console, leaves its memory there, unless the user deleted it with the project. Adding a project
-at that place again — by hand, by a console session's `add_project` or by an import — takes it up again, and it is no
+A place's memory that no project of any workspace is at any more is **left behind**: removing the last project at a
+place, alone or with its workspace, leaves its memory there, unless the user deleted it with the project. Adding a project
+at that place again — by hand, by a hub session's `add_project` or by an import — takes it up again, and it is no
 longer left behind.
 
 The user sees what is left behind in Settings' Memory section (see "The Memory section of Settings" below): each place
@@ -207,24 +207,24 @@ every window.
 
 ## The memory dialog
 
-**Memory** is an item of a console's action menu, after **Console settings** (see "The console header" in
+**Memory** is an item of a workspace's action menu, after **Workspace settings** (see "The workspace header" in
 `docs/product/sidebar.md`), and of a project's action menu, after **Project settings** (see "Project rows" in
 `docs/product/sidebar-project-rows.md`), with the letter shortcut `M` in both. Either is offered only while the memory is
-on. It opens the memory dialog over that console's memory, titled **Console memory**, or that project's place's,
+on. It opens the memory dialog over that workspace's memory, titled **Workspace memory**, or that project's place's,
 titled **Project memory**.
 
-Above the list, a short introduction uses the console or project's current name. Console sessions read the index
+Above the list, a short introduction uses the workspace or project's current name. Hub sessions read the index
 when they start. All sessions in the project share its memory.
 
 - **The list**: one row an entry, most recently updated first. Its summary is on one line, faded where it is clipped,
-  with the whole of it in a tooltip then; after it, for a local console entry, a **This machine only** tag that never wraps
+  with the whole of it in a tooltip then; after it, for a local workspace entry, a **This machine only** tag that never wraps
   or shrinks. Under the summary, when and by whom it was last updated: "Updated 5 minutes ago by Codex", naming the
   agent as the app names it elsewhere ("… by an agent" for an agent the app does not know), or "… by you", and
   "Updated just now …" within its first minute, kept current as time passes. Pressing a row opens the entry;
   the row's action menu has **View**, **Edit** and **Delete**.
 - **While it loads** it says so; **a failure to load** is shown in its place with the means to try again.
-- **With no entry**, the empty panel shows **No memory yet** and one sentence naming the console or project. It describes
-  saving information for future console sessions or saving what the user wants project sessions to remember.
+- **With no entry**, the empty panel shows **No memory yet** and one sentence naming the workspace or project. It describes
+  saving information for future hub sessions or saving what the user wants project sessions to remember.
 - **The footer**: at its start, while there are entries, how many of the 200 the memory holds ("3 of 200 entries");
   then **Delete all**, unavailable with no entry, and **Add entry**, unavailable until the list has loaded and, at 200
   entries, unavailable with a reason saying the memory is full.
@@ -237,8 +237,8 @@ footer.
 is long, with **Close** and **Edit**.
 
 **Adding or editing an entry** asks for a one-sentence **Summary**. A note explains that sessions use it to decide
-whether to read the full entry. **Content** asks what the user wants console or project sessions to remember. Its note
-gives the format and size limit (Markdown, up to 16,384 bytes). Only console memory offers
+whether to read the full entry. **Content** asks what the user wants hub or project sessions to remember. Its note
+gives the format and size limit (Markdown, up to 16,384 bytes). Only workspace memory offers
 **This machine only**, with a note explaining that configuration exports exclude checked entries.
 On submission, the form shows validation errors next to the affected fields. It records the user as the writer.
 
@@ -252,7 +252,7 @@ now stands, to be checked and saved again.
 
 **Deleting** asks for confirmation naming the entry by its summary and saying sessions will no longer see it. **Delete
 all** asks for confirmation that its Delete all button keeps disabled until the word for "delete" in the current
-language is typed, as deleting a console does, saying that every entry of the console's or project's memory will be
+language is typed, as deleting a workspace does, saying that every entry of the workspace's or project's memory will be
 deleted and that this cannot be undone.
 
 ## The Memory section of Settings

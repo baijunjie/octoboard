@@ -36,7 +36,7 @@ const VIA_LABEL: Record<DirectoryChoiceKind, PlainMessageKey> = {
 const isVia = knownValues<DirectoryChoiceKind>({ exported_path: true, default_clone_dir: true, clone: true, directory: true });
 
 /** Whether `failure` is a settings write refused because a setting changed while the import ran, which its own words
- * tell apart from the generic conflict's: the consoles, projects and accounts were created, so "nothing was saved"
+ * tell apart from the generic conflict's: the workspaces, projects and accounts were created, so "nothing was saved"
  * would be untrue here. */
 const isConflict = (failure: ImportFailure): boolean => failure.code === "write_conflict";
 
@@ -118,10 +118,10 @@ function AgentResult({
 /**
  * What an import came to, as the daemon reported it: the regions the document carried as tabs (a single one stands
  * without a tab bar; see `RegionTabs`), each with a warning glyph on its tab when it holds a failure or a warning, and
- * the first such tab forward. Consoles and projects: a line of their totals, then a card for every console, as in the
+ * the first such tab forward. Workspaces and projects: a line of their totals, then a card for every workspace, as in the
  * review: its name and always its own outcome (created, or failed and why), a row for each of its projects (what came
  * of it: created and how it was placed, left out, failed, not tried; the reason of a failure written under the row),
- * and a warning mark after the name of every console or project whose account references fell back to a default
+ * and a warning mark after the name of every workspace or project whose account references fell back to a default
  * account. Settings: an alert when they could not be applied, beside it a card of the default clone directory when that
  * had been written already, else cards of what was applied, grouped and titled as in the review (see `SettingsGroups`),
  * where the git workflow and keyboard shortcuts also list the values they were set to. Accounts: a line of their
@@ -157,7 +157,7 @@ export function ImportResult({
   const settingsDialog = <InlineReference dir="auto" wrap><Message id="settings.title" /></InlineReference>;
   const providers = useProviders();
   const failureNode = useFailureNode();
-  const outcome = outcomeOf(result.consoles);
+  const outcome = outcomeOf(result.workspaces);
   const accounts = result.accounts;
   const accountsOutcome = accounts ? accountsOutcomeOf(accounts) : undefined;
   const applied = result.settings_applied;
@@ -165,13 +165,13 @@ export function ImportResult({
   const connectorsOutcome = connectors ? connectorsOutcomeOf(connectors) : undefined;
   const createdPlans = (connectors ?? []).filter((connector) => connector.status === "created").flatMap((connector) => plannedConnectors.filter((planned) => planned.name === connector.name));
   const [tab, setTab] = useState<Region>();
-  const consolesFailures = outcome.consolesFailed + outcome.projectsFailed;
+  const workspacesFailures = outcome.workspacesFailed + outcome.projectsFailed;
   const regions: Omit<RegionPanel, "content">[] = [];
-  if (result.consoles.length > 0) {
+  if (result.workspaces.length > 0) {
     regions.push({
-      id: "consoles",
-      label: t("configuration.import.tab.consoles"),
-      attention: consolesFailures + outcome.projectsNotAttempted > 0,
+      id: "workspaces",
+      label: t("configuration.import.tab.workspaces"),
+      attention: workspacesFailures + outcome.projectsNotAttempted > 0,
     });
   }
   if (applied || result.settings_error || result.clone_dir_applied) {
@@ -198,14 +198,14 @@ export function ImportResult({
   const announceSettingsFailure = selected === "settings";
   // One item per thing that happened, so a count and what it counts stay together; a thing that did not happen has
   // none, and "nothing failed" is said once instead of by a zero. Each region's totals depend on that region's own
-  // failures alone: the settings are told of on their own, and a failure there is not one of the consoles or accounts.
-  const consolesTotals = [
-    outcome.consolesCreated > 0 && t("configuration.import.result.consolesCreated", { count: outcome.consolesCreated }),
+  // failures alone: the settings are told of on their own, and a failure there is not one of the workspaces or accounts.
+  const workspacesTotals = [
+    outcome.workspacesCreated > 0 && t("configuration.import.result.workspacesCreated", { count: outcome.workspacesCreated }),
     outcome.projectsCreated > 0 && t("configuration.import.result.projectsCreated", { count: outcome.projectsCreated }),
     outcome.projectsLeftOut > 0 && t("configuration.import.result.projectsLeftOut", { count: outcome.projectsLeftOut }),
-    consolesFailures > 0 && t("configuration.import.result.failedCount", { count: consolesFailures }),
+    workspacesFailures > 0 && t("configuration.import.result.failedCount", { count: workspacesFailures }),
     outcome.projectsNotAttempted > 0 && t("configuration.import.result.notAttempted", { count: outcome.projectsNotAttempted }),
-    consolesFailures === 0 && outcome.projectsNotAttempted === 0 && t("configuration.import.result.noFailures"),
+    workspacesFailures === 0 && outcome.projectsNotAttempted === 0 && t("configuration.import.result.noFailures"),
   ].filter((item) => typeof item === "string");
   const accountsTotals = accountsOutcome
     ? [
@@ -226,16 +226,16 @@ export function ImportResult({
     ].filter((item) => typeof item === "string")
     : [];
 
-  const consolesContent = (
+  const workspacesContent = (
     <>
-      <RegionTotals label={t("configuration.import.result.totals.consoles")} items={consolesTotals} />
-      {result.consoles.map((console, index) => (
-        <ResultCard key={index} name={console.name} fallbacks={console.account_fallbacks} status={<Outcome status={console.status} />} failure={console.error}>
-          {console.projects.length === 0 ? (
-            <EmptyLine>{t("configuration.import.console.noProjects")}</EmptyLine>
+      <RegionTotals label={t("configuration.import.result.totals.workspaces")} items={workspacesTotals} />
+      {result.workspaces.map((workspace, index) => (
+        <ResultCard key={index} name={workspace.name} fallbacks={workspace.account_fallbacks} status={<Outcome status={workspace.status} />} failure={workspace.error}>
+          {workspace.projects.length === 0 ? (
+            <EmptyLine>{t("configuration.import.workspace.noProjects")}</EmptyLine>
           ) : (
             <FlatCard.Rows>
-              {console.projects.map((project, p) => (
+              {workspace.projects.map((project, p) => (
                 <ResultRow
                   key={p}
                   name={project.name}
@@ -245,7 +245,7 @@ export function ImportResult({
                     project.status === "created" && isVia(project.via)
                       ? t(VIA_LABEL[project.via])
                       : project.status === "not_attempted"
-                        ? t("configuration.import.result.detail.consoleFailed")
+                        ? t("configuration.import.result.detail.workspaceFailed")
                         : undefined
                   }
                   failure={project.status === "failed" ? project.error : undefined}
@@ -358,7 +358,7 @@ export function ImportResult({
       )}
     </>
   );
-  const content = { consoles: consolesContent, settings: settingsContent, accounts: accountsContent, connectors: connectorsContent };
+  const content = { workspaces: workspacesContent, settings: settingsContent, accounts: accountsContent, connectors: connectorsContent };
   return (
     <RegionTabs
       label={t("configuration.import.tabs.result")}

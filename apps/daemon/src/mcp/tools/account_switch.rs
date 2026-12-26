@@ -192,7 +192,7 @@ mod tests {
     use super::*;
     use crate::mcp::test_support::{
         account, arguments, default_env, live_and_watched, peer_state, prepare_relaunch,
-        sessions_as_stored, sessions_as_stored_but_stamp_of, shared_console_state, Launches,
+        sessions_as_stored, sessions_as_stored_but_stamp_of, shared_workspace_state, Launches,
         Started, CONVERSATION,
     };
     use crate::protocol::{
@@ -282,12 +282,12 @@ mod tests {
         );
     }
 
-    /// A console session moves a session of its own to another account by name: the conversation
+    /// A hub session moves a session of its own to another account by name: the conversation
     /// is copied there, the session is relaunched resuming it, the result names the account, and
     /// neither the caller nor the session is sent a message for it.
     #[tokio::test]
-    async fn a_console_session_switches_a_session_of_its_own() {
-        let (state, dir) = shared_console_state("switch-console");
+    async fn a_hub_session_switches_a_session_of_its_own() {
+        let (state, dir) = shared_workspace_state("switch-workspace");
         state.store.set_auto_approve_account_switches(true).unwrap();
         let snapshot = prepare(&state, &dir, "of-a");
         let caller = running(&state, "a");
@@ -342,7 +342,7 @@ mod tests {
     /// carry on, and the result tells the caller not to send one.
     #[tokio::test]
     async fn a_switch_that_cut_a_turn_off_continues_it() {
-        let (state, dir) = shared_console_state("switch-continue");
+        let (state, dir) = shared_workspace_state("switch-continue");
         state.store.set_auto_approve_account_switches(true).unwrap();
         let snapshot = prepare(&state, &dir, "of-a");
         end_on_a_tool_call(&dir);
@@ -373,7 +373,7 @@ mod tests {
     /// switch did not cut it off.
     #[tokio::test]
     async fn a_switch_of_a_session_already_down_does_not_continue_it() {
-        let (state, dir) = shared_console_state("switch-continue-down");
+        let (state, dir) = shared_workspace_state("switch-continue-down");
         state.store.set_auto_approve_account_switches(true).unwrap();
         let snapshot = prepare(&state, &dir, "of-a");
         end_on_a_tool_call(&dir);
@@ -455,7 +455,7 @@ mod tests {
     /// no session changes.
     #[tokio::test]
     async fn a_switch_that_is_refused_changes_nothing() {
-        let (state, dir) = shared_console_state("switch-refused");
+        let (state, dir) = shared_workspace_state("switch-refused");
         let _snapshot = prepare(&state, &dir, "of-a");
         let _a = running(&state, "a");
         let original = live_and_watched(&state, "of-a");
@@ -466,7 +466,7 @@ mod tests {
         for (input, reason) in [
             (
                 json!({ "session": "of-b", "account": "claude-a" }),
-                "bound to another console session, `b`",
+                "bound to another hub session, `b`",
             ),
             (
                 json!({ "session": "a", "account": "claude-a" }),
@@ -531,7 +531,7 @@ mod tests {
     /// session's own, and the result names what was done.
     #[tokio::test]
     async fn a_switch_waits_for_the_user_and_moves_to_the_chosen_account_at_its_limit() {
-        let (state, dir) = shared_console_state("switch-asks");
+        let (state, dir) = shared_workspace_state("switch-asks");
         let snapshot = prepare(&state, &dir, "of-a");
         add_second_account(&state, &dir);
         state.account_quotas.hold_in_dir_for_test(
@@ -619,7 +619,7 @@ mod tests {
     /// A refusal ends the call with an error saying the user refused and nothing changed.
     #[tokio::test]
     async fn a_refused_switch_returns_an_error_and_changes_nothing() {
-        let (state, dir) = shared_console_state("switch-refused-by-user");
+        let (state, dir) = shared_workspace_state("switch-refused-by-user");
         let snapshot = prepare(&state, &dir, "of-a");
         let _caller = running(&state, "a");
         let original = live_and_watched(&state, "of-a");
@@ -662,7 +662,7 @@ mod tests {
     /// relaunch fails, leaves the session on its account with its model and effort as they were.
     #[tokio::test]
     async fn a_failed_approved_switch_puts_back_the_account_model_and_effort() {
-        let (state, dir) = shared_console_state("switch-fails-after-approval");
+        let (state, dir) = shared_workspace_state("switch-fails-after-approval");
         let snapshot = prepare(&state, &dir, "of-a");
         let _caller = running(&state, "a");
         let _original = live_and_watched(&state, "of-a");
@@ -703,7 +703,7 @@ mod tests {
     /// stop it, and the outcome is written into the caller's session.
     #[tokio::test]
     async fn a_dropped_unasked_switch_finishes_and_tells_the_caller() {
-        let (state, dir) = shared_console_state("switch-unasked-dropped");
+        let (state, dir) = shared_workspace_state("switch-unasked-dropped");
         state.store.set_auto_approve_account_switches(true).unwrap();
         let snapshot = prepare(&state, &dir, "of-a");
         let caller = running(&state, "a");
@@ -747,7 +747,7 @@ mod tests {
             ("claude-b", "is disabled"),
             ("default", "on that account already"),
         ] {
-            let (state, dir) = shared_console_state(&format!("switch-{account}"));
+            let (state, dir) = shared_workspace_state(&format!("switch-{account}"));
             let snapshot = prepare(&state, &dir, "of-a");
             if account == "claude-b" {
                 add_second_account(&state, &dir);
@@ -775,13 +775,13 @@ mod tests {
     /// same session takes the first one's place and leaves the other session's alone.
     #[tokio::test]
     async fn switches_wait_per_session() {
-        let (state, dir) = shared_console_state("switch-per-session");
+        let (state, dir) = shared_workspace_state("switch-per-session");
         let snapshot = prepare(&state, &dir, "of-a");
         state
             .store
             .insert_session(&crate::mcp::test_support::project_session(
                 "of-a-too",
-                "console-1",
+                "workspace-1",
                 Some("a"),
             ))
             .unwrap();
@@ -827,7 +827,7 @@ mod tests {
     /// waits.
     #[tokio::test]
     async fn an_unasked_switch_withdraws_a_waiting_request_for_the_same_session() {
-        let (state, dir) = shared_console_state("switch-unasked-replaces");
+        let (state, dir) = shared_workspace_state("switch-unasked-replaces");
         let snapshot = prepare(&state, &dir, "of-a");
         let _caller = running(&state, "a");
         let _original = live_and_watched(&state, "of-a");

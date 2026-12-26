@@ -44,7 +44,7 @@ pub struct Identity {
     pub agent: AgentId,
     pub account: String,
     pub kind: SessionKind,
-    /// The project's name and directory, or the console's name.
+    /// The project's name and directory, or the workspace's name.
     pub place: String,
     pub status: String,
     /// The title of the session it is bound to, when it is bound.
@@ -120,10 +120,10 @@ fn build_with(
             .map(|project| format!("project {} ({})", project.name, project.path)),
         None => state
             .store
-            .get_console(&session.console_id)?
-            .map(|console| format!("console {}", console.name)),
+            .get_workspace(&session.workspace_id)?
+            .map(|workspace| format!("workspace {}", workspace.name)),
     }
-    .unwrap_or_else(|| "a project or console that no longer exists".to_owned());
+    .unwrap_or_else(|| "a project or workspace that no longer exists".to_owned());
     let sessions = state.store.list_sessions()?;
     let owner = session.bound_to.as_ref().and_then(|id| {
         sessions

@@ -1,16 +1,16 @@
 {
-  "description": "Which sessions a queued message may be transferred to, as the daemon's transfer scope (coordinator/composer.rs, in_transfer_scope) and the window's transfer targets (packages/ui/src/sessions/order.ts, transferableBetween) read it. A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `from` is the session holding the message and `to` the candidate target, each as its level `kind` (`console`, `project`, or `unknown` for a level the reader does not know; a reader fails on any other word), `console_id` and `project_id` (null for a console session or a project session with none); `allowed` is whether the target is offered by the window and accepted by the daemon. A session's own id, its status (archived or not) and other checks are outside the table: the target being the session itself and an archived target are refused or left out separately.",
+  "description": "Which sessions a queued message may be transferred to, as the daemon's transfer scope (coordinator/composer.rs, in_transfer_scope) and the window's transfer targets (packages/ui/src/sessions/order.ts, transferableBetween) read it. A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `from` is the session holding the message and `to` the candidate target, each as its level `kind` (`hub`, `project`, or `unknown` for a level the reader does not know; a reader fails on any other word), `workspace_id` and `project_id` (null for a hub session or a project session with none); `allowed` is whether the target is offered by the window and accepted by the daemon. A session's own id, its status (archived or not) and other checks are outside the table: the target being the session itself and an archived target are refused or left out separately.",
   "cases": [
     {
-      "name": "a project session to another session of the same project in the same console",
+      "name": "a project session to another session of the same project in the same workspace",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "to": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "allowed": true
@@ -19,96 +19,96 @@
       "name": "a project session to a session of another project",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "to": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p2"
       },
       "allowed": false
     },
     {
-      "name": "a project session to a console session",
+      "name": "a project session to a hub session",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "to": {
-        "kind": "console",
-        "console_id": "c1",
+        "kind": "hub",
+        "workspace_id": "c1",
         "project_id": null
       },
       "allowed": false
     },
     {
-      "name": "a project session to a session of the same project in another console",
+      "name": "a project session to a session of the same project in another workspace",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "to": {
         "kind": "project",
-        "console_id": "c2",
+        "workspace_id": "c2",
         "project_id": "p1"
       },
       "allowed": false
     },
     {
-      "name": "a console session to another console session of the same console",
+      "name": "a hub session to another hub session of the same workspace",
       "from": {
-        "kind": "console",
-        "console_id": "c1",
+        "kind": "hub",
+        "workspace_id": "c1",
         "project_id": null
       },
       "to": {
-        "kind": "console",
-        "console_id": "c1",
+        "kind": "hub",
+        "workspace_id": "c1",
         "project_id": null
       },
       "allowed": true
     },
     {
-      "name": "a console session to a console session of another console",
+      "name": "a hub session to a hub session of another workspace",
       "from": {
-        "kind": "console",
-        "console_id": "c1",
+        "kind": "hub",
+        "workspace_id": "c1",
         "project_id": null
       },
       "to": {
-        "kind": "console",
-        "console_id": "c2",
+        "kind": "hub",
+        "workspace_id": "c2",
         "project_id": null
       },
       "allowed": false
     },
     {
-      "name": "a console session to a project session of its console",
+      "name": "a hub session to a project session of its workspace",
       "from": {
-        "kind": "console",
-        "console_id": "c1",
+        "kind": "hub",
+        "workspace_id": "c1",
         "project_id": null
       },
       "to": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "allowed": false
     },
     {
-      "name": "a session of an unknown kind to a console session",
+      "name": "a session of an unknown kind to a hub session",
       "from": {
         "kind": "unknown",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": null
       },
       "to": {
-        "kind": "console",
-        "console_id": "c1",
+        "kind": "hub",
+        "workspace_id": "c1",
         "project_id": null
       },
       "allowed": false
@@ -117,12 +117,12 @@
       "name": "a session of an unknown kind to a session of the same unknown kind",
       "from": {
         "kind": "unknown",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "to": {
         "kind": "unknown",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "allowed": false
@@ -131,12 +131,12 @@
       "name": "a project session with no project to a project session with none",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": null
       },
       "to": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": null
       },
       "allowed": false
@@ -145,12 +145,12 @@
       "name": "a project session with no project to a project session of a project",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": null
       },
       "to": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "allowed": false
@@ -159,12 +159,12 @@
       "name": "a project session to a session of an unknown kind",
       "from": {
         "kind": "project",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "to": {
         "kind": "unknown",
-        "console_id": "c1",
+        "workspace_id": "c1",
         "project_id": "p1"
       },
       "allowed": false

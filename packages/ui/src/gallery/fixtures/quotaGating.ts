@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
-import { type Account, type AccountQuota, type Agent, type AgentAvailability, type Console, type Project, type Settings } from "../../protocol";
+import { type Account, type AccountQuota, type Agent, type AgentAvailability, type Workspace, type Project, type Settings } from "../../protocol";
 import { FIXTURE_AGENTS, NO_QUOTA_PROVIDER } from "../../fixtures/fixtureProviders";
 import type { Scenario } from "../scenario";
 import { describing, type Ui } from "../../fixtures/interact";
@@ -12,7 +12,7 @@ import { NO_QUOTA_AGENT, withNoQuotaProvider } from "./noQuotaProvider";
 const GROUP = "Sidebar sessions";
 const FOCUS_GROUP = "Focus mode";
 
-const { console: console_, web, consoleSession: hub } = SAMPLE;
+const { workspace: workspace_, web, hubSession: hub } = SAMPLE;
 
 /** Claude Code's accounts: Work (spent), Personal (nearly), Client (no reading) beside the default account, which has
  * plenty left. Codex has a second account, Team; Grok Build only its default one. */
@@ -56,28 +56,28 @@ const codexSpent: AccountQuota[] = [
 ];
 
 const website = { ...web, default_agent: "claude" as const };
-const searchApi = projectOf("p-api", console_.id, "Search API", { default_agent: "codex" });
-const chat = projectOf("p-chat", console_.id, "Chat Bot", { default_agent: "grok" });
+const searchApi = projectOf("p-api", workspace_.id, "Search API", { default_agent: "codex" });
+const chat = projectOf("p-chat", workspace_.id, "Chat Bot", { default_agent: "grok" });
 /** A project whose Claude Code sessions name Work, the spent account, to run under. */
 /** A project whose Claude Code sessions name Client to run under. */
 const onClient = projectWith(website, { accounts: { claude: { kind: "account", id: "a-client" } } });
 const onWork = projectWith(website, { accounts: { claude: { kind: "account", id: "a-work" } } });
 /** Projects whose default agent cannot be created on whatever its accounts: one the quick-create menu scenario has not
  * installed, one it has not added. */
-const docsSite = projectOf("p-docs", console_.id, "Docs site", { default_agent: "antigravity" });
-const designSystem = projectOf("p-design", console_.id, "Design system", { default_agent: "copilot" });
+const docsSite = projectOf("p-docs", workspace_.id, "Docs site", { default_agent: "antigravity" });
+const designSystem = projectOf("p-design", workspace_.id, "Design system", { default_agent: "copilot" });
 
-/** The console whose sessions run on Codex, for the buttons that create one. */
-const codexConsole: Console = { ...console_, default_agent: "codex" };
+/** The workspace whose sessions run on Codex, for the buttons that create one. */
+const codexWorkspace: Workspace = { ...workspace_, default_agent: "codex" };
 
-/** A window with `projects` and the readings `accountQuotas`, whose one console is `owner`: Hub, and an idle session of
+/** A window with `projects` and the readings `accountQuotas`, whose one workspace is `owner`: Hub, and an idle session of
  * each project's default agent beside it. */
-function launchState(projects: Project[], accountQuotas: AccountQuota[], owner: Console = console_) {
+function launchState(projects: Project[], accountQuotas: AccountQuota[], owner: Workspace = workspace_) {
   return {
     ...snapshotState({
-      consoles: [owner],
+      workspaces: [owner],
       projects,
-      sessions: [hub, ...projects.map((project) => sessionOf(`s-${project.id}`, console_.id, project.id, `${project.name} work`, "idle", { agent: project.default_agent ?? "claude" }))],
+      sessions: [hub, ...projects.map((project) => sessionOf(`s-${project.id}`, workspace_.id, project.id, `${project.name} work`, "idle", { agent: project.default_agent ?? "claude" }))],
       settings,
       accountQuotas,
     }),
@@ -91,12 +91,12 @@ const accountField = (ui: Ui, agent: string) => ui.t("dialog.agentSettings.accou
 /** A Claude Code session that can be switched, with its sibling, on the default account. */
 const switchState = (accountQuotas: AccountQuota[], onAccount?: Account) => ({
   ...snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [website],
     sessions: [
-      sessionOf("s-switch-hub", console_.id, undefined, "Release coordinator", "idle"),
-      sessionOf("s-switch-work", console_.id, website.id, "Review the release checklist", "idle", onAccount && { account_id: onAccount.id, config_dir: onAccount.config_dir }),
-      sessionOf("s-switch-bound", console_.id, website.id, "Verify the migration", "waiting_user", { bound_to: "s-switch-hub" }),
+      sessionOf("s-switch-hub", workspace_.id, undefined, "Release coordinator", "idle"),
+      sessionOf("s-switch-work", workspace_.id, website.id, "Review the release checklist", "idle", onAccount && { account_id: onAccount.id, config_dir: onAccount.config_dir }),
+      sessionOf("s-switch-bound", workspace_.id, website.id, "Verify the migration", "waiting_user", { bound_to: "s-switch-hub" }),
     ],
     settings,
     accountQuotas,
@@ -299,10 +299,10 @@ export const quotaGatingScenarios: Scenario[] = [
     description: "The question about starting on Client was closed without answering, so nothing was resumed: the selected session keeps its last output on screen, with a \"Not running\" bar and a primary Resume button floating at the bottom, and its row and the title bar show the interrupted pause sign. Pressing Resume starts the session.",
     state: {
       ...snapshotState({
-        consoles: [console_],
+        workspaces: [workspace_],
         projects: [website],
         sessions: [
-          sessionOf("s-resume-incomplete", console_.id, website.id, "Port the importer to the new parser", "interrupted", { account_id: "a-client", config_dir: "/Users/dev/.claude-client" }),
+          sessionOf("s-resume-incomplete", workspace_.id, website.id, "Port the importer to the new parser", "interrupted", { account_id: "a-client", config_dir: "/Users/dev/.claude-client" }),
         ],
         settings: clientIncomplete,
       }),
@@ -459,22 +459,22 @@ export const quotaGatingScenarios: Scenario[] = [
     category: "exceptional",
     held: true,
     title: "Quick create, the default agent's accounts not logged in or turned off",
-    description: "With the modifier held the new-session buttons are bolts. The console's sessions run on Codex, the default agent: its default account is not logged in and Team is turned off, so no Codex account can open a session. The bolt in the sidebar header looks disabled but can be focused and hovered: the pointer rests on it and its tooltip is the short reason \"No available account\", while its accessible name stays \"New console session with defaults\"; pressing it does nothing. Search API's project row has the same disabled bolt, whose tooltip shows the same reason on hover.",
-    state: { ...launchState([searchApi], [codexSignedOut[0]], codexConsole), settings: codexTeamOff },
+    description: "With the modifier held the new-session buttons are bolts. The workspace's sessions run on Codex, the default agent: its default account is not logged in and Team is turned off, so no Codex account can open a session. The bolt in the sidebar header looks disabled but can be focused and hovered: the pointer rests on it and its tooltip is the short reason \"No available account\", while its accessible name stays \"New hub session with defaults\"; pressing it does nothing. Search API's project row has the same disabled bolt, whose tooltip shows the same reason on hover.",
+    state: { ...launchState([searchApi], [codexSignedOut[0]], codexWorkspace), settings: codexTeamOff },
     // The "+" is still plain while the steps run: the modifier is pressed after them, and the open tooltip then reads the reason.
-    steps: [(ui) => ui.hoverTooltip(ui.t("sidebar.consoleSessions.new"))],
+    steps: [(ui) => ui.hoverTooltip(ui.t("sidebar.hubSessions.new"))],
   },
   {
     id: "sidebar-quick-create-unavailable",
     group: GROUP,
     category: "exceptional",
     title: "Quick create refused, the default agent has no available account",
-    description: "Automatic account selection is on, the console's sessions run on Codex, and neither of its accounts is logged in, while other agents could open one: no session is opened on another agent. Pressing New console session with the modifier opens a short error dialog: \"No account is currently available to open a session.\" It offers OK, with no recovery advice or account-management action.",
-    state: { ...launchState([searchApi], codexSignedOut, codexConsole), settings: { ...settings, auto_select_account: true } },
-    steps: [(ui) => ui.pressWithModifier(ui.t("sidebar.consoleSessions.new"))],
+    description: "Automatic account selection is on, the workspace's sessions run on Codex, and neither of its accounts is logged in, while other agents could open one: no session is opened on another agent. Pressing New hub session with the modifier opens a short error dialog: \"No account is currently available to open a session.\" It offers OK, with no recovery advice or account-management action.",
+    state: { ...launchState([searchApi], codexSignedOut, codexWorkspace), settings: { ...settings, auto_select_account: true } },
+    steps: [(ui) => ui.pressWithModifier(ui.t("sidebar.hubSessions.new"))],
   },
   {
-    id: "focus-console-session-quota-quick-menu",
+    id: "focus-hub-session-quota-quick-menu",
     group: FOCUS_GROUP,
     category: "exceptional",
     held: "from-start",
@@ -485,7 +485,7 @@ export const quotaGatingScenarios: Scenario[] = [
       settings: { ...settings, added_agents: FIXTURE_AGENTS.filter((agent) => agent !== "copilot") },
       agentAvailability: new Map(available).set("antigravity", { agent: "antigravity", availability: "unavailable", default_account_dir: null }),
     },
-    preferences: { sidebarConsole: console_.id, sidebarFocus: `consoleSession:${hub.id}` },
+    preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `hubSession:${hub.id}` },
     // Named plain or quick: the viewer's Released choice leaves the modifier up, which names it plain.
     steps: [(ui) => ui.press(describing("The focus header's new-session button, plain or quick", (name) => name === ui.t("sidebar.focus.newSession") || name === ui.t("sidebar.focus.newSessionQuick")))],
   },

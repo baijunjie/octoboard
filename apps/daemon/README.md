@@ -2,7 +2,7 @@
 
 The Octoboard daemon: a headless Rust binary that runs the agent sessions and keeps all of Octoboard's data. It owns the
 terminals and agent processes, receives the agents' hook callbacks, works on your repositories on behalf of the window,
-and stores consoles, projects, sessions and agent accounts in SQLite under `~/.octoboard`.
+and stores workspaces, projects, sessions and agent accounts in SQLite under `~/.octoboard`.
 
 The desktop shell starts the daemon as a sidecar. For development you can run it in the foreground and
 [connect the UI dev server](../../packages/ui/README.md#pointing-it-at-a-daemon). On a Linux server the release

@@ -1,9 +1,9 @@
 // What the fixture daemon answers for the agent accounts: their creation and removal, sharing, sign-in, the default
 // account's name and the use of a Codex reset credit, the refusals a session gets on an account, and the list of what
 // the daemon has in effect outside Octoboard's directories (the accounts that share) with its clearing.
-import { consoleAccount, inheritedAccount } from "../accounts/accountInheritance";
+import { workspaceAccount, inheritedAccount } from "../accounts/accountInheritance";
 import { FIXTURE_AGENTS, FIXTURE_PROVIDERS, servedLabel } from "./fixtureProviders";
-import { type Account, type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type PerAgent, type ResetCreditOutcome, type ProjectAccount, type Console, type Project, type ClientRequestBody, type McpSignInState, type SharingCause, type Session, type StandingNotice } from "../protocol";
+import { type Account, type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type PerAgent, type ResetCreditOutcome, type ProjectAccount, type Workspace, type Project, type ClientRequestBody, type McpSignInState, type SharingCause, type Session, type StandingNotice } from "../protocol";
 import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountDisabled } from "../accounts/choiceEntries";
@@ -113,11 +113,11 @@ function mappedPerAgent<T>(group: PerAgent<T>, map: (value: T) => T): PerAgent<T
 /** Account checks shared by the fixture daemon's session requests. */
 export function createAccountGuards({ store, fail }: Pick<FixtureContext, "store" | "fail">) {
   /** The account a new session of `agent` launches under: the one named, or, when none is, the one
-   * the project (else the console) resolves to. */
-  const launchAccount = (owner: Console, project: Project | undefined, agent: Agent, account: string | null | undefined) => {
+   * the project (else the workspace) resolves to. */
+  const launchAccount = (owner: Workspace, project: Project | undefined, agent: Agent, account: string | null | undefined) => {
     const current = store.getState();
     const accountId = account === undefined
-      ? project ? inheritedAccount(owner, project, agent, current.settings.accounts) : consoleAccount(owner, agent, current.settings.accounts)
+      ? project ? inheritedAccount(owner, project, agent, current.settings.accounts) : workspaceAccount(owner, agent, current.settings.accounts)
       : account;
     return current.settings.accounts.find((candidate) => candidate.id === accountId && candidate.agent === agent);
   };
@@ -494,7 +494,7 @@ export function createAccountReplies({ scenario, store, fail }: FixtureContext):
       const current = store.getState();
       if (!current.settings.accounts.some((account) => account.id === body.account)) return fail({ code: "unknown_account", params: { account: body.account }, message: `unknown account ${body.account}` });
       if (body.trash_directory && scenario.accountDeleteError) return fail(scenario.accountDeleteError);
-      const consoles = new Map([...current.consoles].map(([id, console]) => [id, { ...console, accounts: mappedPerAgent(console.accounts, (account) => account === body.account ? null : account) }]));
+      const workspaces = new Map([...current.workspaces].map(([id, workspace]) => [id, { ...workspace, accounts: mappedPerAgent(workspace.accounts, (account) => account === body.account ? null : account) }]));
       const projects = new Map([...current.projects].map(([id, project]) => [id, { ...project, accounts: mappedPerAgent(project.accounts, (account): ProjectAccount => account.kind === "account" && account.id === body.account ? { kind: "inherit" } : account) }]));
       // An account that shares has its sharing turned off first, at once; when that does not finish, the account stays,
       // incomplete, with the failure kept, as `set_account_sharing` leaves it.
@@ -507,7 +507,7 @@ export function createAccountReplies({ scenario, store, fail }: FixtureContext):
         }));
         return fail(error);
       }
-      store.setState({ consoles, projects, settings: { ...current.settings, accounts: current.settings.accounts.filter((account) => account.id !== body.account) } });
+      store.setState({ workspaces, projects, settings: { ...current.settings, accounts: current.settings.accounts.filter((account) => account.id !== body.account) } });
       return { type: "ack", id: null };
     },
     reorder_accounts: (body) => {

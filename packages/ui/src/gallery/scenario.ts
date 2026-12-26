@@ -76,12 +76,12 @@ export interface TrayFlyoutTabFixture {
   /** A remote daemon whose connection is held for the browser: no window sends its menu, so its tab offers only Open in
    * browser and Disconnect. */
   held?: true;
-  /** The window state the daemon's menu is built from (its sessions, consoles, accounts and quota readings), by the
+  /** The window state the daemon's menu is built from (its sessions, workspaces, accounts and quota readings), by the
    * app's own menu builder: the sessions waiting for the user raise the hand on the tab. Left out for a held daemon. */
   state?: Scenario["state"];
-  /** The session whose quota gives the icon its capsule, and the console whose account the quota rows' openers show. */
+  /** The session whose quota gives the icon its capsule, and the workspace whose account the quota rows' openers show. */
   selectedSessionId?: string;
-  currentConsoleId?: string;
+  currentWorkspaceId?: string;
 }
 
 /** The page of the Windows notification-area flyout (`TrayFlyout`), which has no daemon behind it: the model the shell
@@ -229,14 +229,14 @@ export interface Scenario extends Fixture {
   /** The platform has what the desktop app's window has, so a view that lists or uses it shows the app's: the
    * window chrome (the `chrome=1` of the frame URL, which a view that exists only in the app cannot leave to
    * the address), the native menu bar and the desktop platform kind, by which the app's shortcuts exist (the
-   * console-session switch on any system, Back and Forward on macOS; `chrome=1` alone does not give those), and the
+   * hub-session switch on any system, Back and Forward on macOS; `chrome=1` alone does not give those), and the
    * exit capability the shell always has (a quit confirms nothing and ends nothing; see `quitRequested`). */
   desktopApp?: boolean;
   /** The window is the desktop app's own on its local daemon, so what opens on the daemon's host is offered: the file
    * manager, a file's default application (and the stand-in's Open in default application) and the system terminal, in
    * the project and row menus, the viewer's header and the terminal's path-link menu. A browser never has them, nor does
    * a `remoteWindow`. It gives the page the desktop platform kind, so everything that follows from that kind applies (the
-   * shortcut labels and the console-session switch, the context-menu guard, link interception, the issue report's manual
+   * shortcut labels and the hub-session switch, the context-menu guard, link interception, the issue report's manual
    * form, the composer's desktop behaviour), and the local daemon; but not the window chrome, the native menu bar or the
    * exit capability, which `desktopApp` adds. A `desktopApp` already has this. */
   hostActions?: boolean;
@@ -268,7 +268,7 @@ export interface Scenario extends Fixture {
    * application's own daemon, or one that runs on its own). */
   shellSystemChanges?: ShellSystemChangesFixture;
   /** The platform offers the desktop shell's remote daemons, listing these, so the rail has its Remote devices
-   * button under the consoles (alone, and in a `desktopApp`, which is the window that has it). Saving and removing
+   * button under the workspaces (alone, and in a `desktopApp`, which is the window that has it). Saving and removing
    * change the list. */
   remoteDaemons?: RemoteDaemonsFixture;
   /** The window is a remote daemon's, as the shell opens one (`?remote=<name>`): the title bar names the daemon, and

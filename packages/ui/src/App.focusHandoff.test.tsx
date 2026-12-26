@@ -10,10 +10,10 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 
-import { byLabel, deliver, fakeDaemon, mountApp, pressElement, pressMenuItem, railConsole, regionOfFocus, row, stubWindow } from "./appTestSupport";
+import { byLabel, deliver, fakeDaemon, mountApp, pressElement, pressMenuItem, railWorkspace, regionOfFocus, row, stubWindow } from "./appTestSupport";
 import { withModality } from "./components/dialog/dialogTestSupport";
 import { press, tap } from "./components/hint/tooltipTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import type { UpdaterCapability } from "./platform";
 import { UpdatesProvider } from "./updates/UpdatesProvider";
@@ -46,24 +46,24 @@ vi.mock("./terminal/shell/shellTerminals", async (importOriginal) => {
   return { ...actual, startShellTerminal: vi.fn(async () => undefined) };
 });
 
-const console_ = consoleOf("c-main", "Main");
-const project = projectOf("p-site", console_.id, "Website");
-const live = sessionOf("s-live", console_.id, project.id, "Fix header", "idle");
-const other = consoleOf("c-other", "Other");
+const workspace_ = workspaceOf("c-main", "Main");
+const project = projectOf("p-site", workspace_.id, "Website");
+const live = sessionOf("s-live", workspace_.id, project.id, "Fix header", "idle");
+const other = workspaceOf("c-other", "Other");
 const agentInput = () => document.querySelector("[data-region=terminal] textarea[aria-label='Agent terminal']");
 /** The connection banner's Try again, where it is offered. */
 const bannerTryAgain = () => Array.from(document.querySelectorAll<HTMLElement>("[data-region=banner] button")).find((button) => button.textContent === "Try again");
 
 it.each([
-  ["console", "s-owner", undefined, "Release captain", "archived"],
-  // No console session above the selection re-renders on deletion. The interrupted owner keeps the
+  ["workspace", "s-owner", undefined, "Release captain", "archived"],
+  // No hub session above the selection re-renders on deletion. The interrupted owner keeps the
   // archived session under it in the archive preview.
   ["project", "s-coordinator", project.id, "Release coordinator", "interrupted"],
 ] as const)("hands focus from an archived session's deleted %s owner link to its history", async (_kind, id, projectId, name, status) => {
   stubWindow();
-  const owner = sessionOf(id, console_.id, projectId, name, status);
-  const archived = sessionOf("s-old", console_.id, project.id, "Old fix", "archived", { bound_to: owner.id });
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [owner, archived, live] }), (body) =>
+  const owner = sessionOf(id, workspace_.id, projectId, name, status);
+  const archived = sessionOf("s-old", workspace_.id, project.id, "Old fix", "archived", { bound_to: owner.id });
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [owner, archived, live] }), (body) =>
     body.type === "read_session_history" ? { type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } : defaultDaemonReply(body));
   mountApp(daemon);
   await pressElement(byLabel(`Actions for project ${isolate(project.name)}`));
@@ -81,15 +81,15 @@ it.each([
 
 it("hands focus on the terminal's creation action to the top bar when another window creates what it offered", async () => {
   stubWindow();
-  // Two projects and no console session: the terminal offers New console session, and nothing once there is one.
-  const other = projectOf("p-api", console_.id, "API");
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project, other] }));
+  // Two projects and no hub session: the terminal offers New hub session, and nothing once there is one.
+  const other = projectOf("p-api", workspace_.id, "API");
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project, other] }));
   mountApp(daemon);
-  const action = Array.from(document.querySelectorAll<HTMLElement>("[data-region=terminal] button")).find((button) => button.textContent === "New console session");
+  const action = Array.from(document.querySelectorAll<HTMLElement>("[data-region=terminal] button")).find((button) => button.textContent === "New hub session");
   expect(action).toBeDefined();
   act(() => action!.focus());
 
-  await deliver(daemon, { type: "session_upserted", session: sessionOf("s-new", console_.id, undefined, "Plan release", "idle") });
+  await deliver(daemon, { type: "session_upserted", session: sessionOf("s-new", workspace_.id, undefined, "Plan release", "idle") });
   expect(document.querySelector("[data-region=terminal] button")).toBeNull();
   expect(regionOfFocus()).toBe("topbar");
 });
@@ -98,7 +98,7 @@ it("hands focus on the update notice's Later to the agent terminal as the notice
   stubWindow();
   fakeTimers();
   const updater: UpdaterCapability = { currentVersion: async () => "0.1.0", check: async () => ({ version: "0.2.0" }), install: async () => {} };
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [live] }));
   mountApp(daemon, { platform: { kind: "browser", host: BROWSER_HOST, updater }, wrap: (app) => <UpdatesProvider firstCheckDelayMs={0}>{app}</UpdatesProvider> });
   await pressElement(row(live.title));
   await act(async () => { await vi.advanceTimersToNextTimerAsync(); });
@@ -113,7 +113,7 @@ it("hands focus on the update notice's Later to the agent terminal as the notice
 
 it("hands focus on the connection banner's Try again to the agent terminal once the client is retrying", async () => {
   stubWindow();
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [live] }));
   mountApp(daemon);
   await pressElement(row(live.title));
   await act(async () => daemon.store.setState({ connectionState: "closed" }));
@@ -133,7 +133,7 @@ it("hands focus on the connection banner's Try again to the agent terminal once 
 
 it("keeps Try again, and focus on it, on the banner of a window that retries until it connects, as Retry tries again", async () => {
   stubWindow();
-  const daemon = { ...fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [live] })), retriesUntilConnected: true };
+  const daemon = { ...fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [live] })), retriesUntilConnected: true };
   mountApp(daemon);
   await pressElement(row(live.title));
   await act(async () => daemon.store.setState({ connectionState: "reconnecting" }));
@@ -175,9 +175,9 @@ it("says a window that does not retry until it connects is connecting while it r
 
 it.each([
   // No session is selected yet, so focus meant for the terminal goes to the top bar.
-  { content: "a console", state: { consoles: [console_], projects: [project], sessions: [live] }, region: "topbar" },
+  { content: "a workspace", state: { workspaces: [workspace_], projects: [project], sessions: [live] }, region: "topbar" },
   // The welcome screen stands in for the terminal and takes focus only from somewhere else.
-  { content: "no console", state: {}, region: "welcome" },
+  { content: "no workspace", state: {}, region: "welcome" },
 ])("hands focus on Try again on, once the window has content ($content), where its first connection opened under it", async ({ state, region }) => {
   stubWindow();
   const daemon = { ...fakeDaemon({ connectionState: "reconnecting" }), retriesUntilConnected: true };
@@ -198,8 +198,8 @@ it.each([
 async function mountFocusedHistory(modality: "keyboard" | "pointer") {
   stubWindow();
   withModality(modality);
-  const archived = sessionOf("s-old", console_.id, project.id, "Old fix", "archived");
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_, other], projects: [project], sessions: [archived, live] }), (body) =>
+  const archived = sessionOf("s-old", workspace_.id, project.id, "Old fix", "archived");
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_, other], projects: [project], sessions: [archived, live] }), (body) =>
     body.type === "read_session_history" ? { type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } : defaultDaemonReply(body));
   mountApp(daemon);
   await pressElement(byLabel(`Actions for project ${isolate(project.name)}`));
@@ -215,20 +215,20 @@ async function mountFocusedHistory(modality: "keyboard" | "pointer") {
 it.each([
   ["pointer", false],
   ["keyboard", true],
-] as const)("hands focus on from an archived session's history, without forcing the ring, when %s selects a console with no session to show, ringed only after a key", async (modality, ringed) => {
+] as const)("hands focus on from an archived session's history, without forcing the ring, when %s selects a workspace with no session to show, ringed only after a key", async (modality, ringed) => {
   await mountFocusedHistory(modality);
 
-  // The rail's press leaves focus where it is, and the console remembers no session, so none is selected. The press
+  // The rail's press leaves focus where it is, and the workspace remembers no session, so none is selected. The press
   // is made by the input that sets the modality, which `element.click()` does not (react-aria reads it as virtual).
-  const avatar = railConsole(other.name)!;
+  const avatar = railWorkspace(other.name)!;
   if (modality === "pointer") press(avatar, "mouse");
   else tap(avatar, "Enter");
   await act(async () => {});
-  expect(railConsole(other.name)?.getAttribute("aria-current")).toBe("true");
+  expect(railWorkspace(other.name)?.getAttribute("aria-current")).toBe("true");
   expect(document.querySelector("[data-region=terminal] [role=region][tabindex]")).toBeNull();
   // The empty state's creation action, where focus meant for the terminal goes with no session on screen.
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New console session");
+  expect(document.activeElement?.textContent).toBe("New hub session");
   expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
@@ -248,7 +248,7 @@ it.each([
   expect(document.querySelector("[data-region=terminal] [role=region][tabindex]")).toBeNull();
   // The same place as from a live terminal: the empty state's action, which is offered here.
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New console session");
+  expect(document.activeElement?.textContent).toBe("New hub session");
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
 });
@@ -256,9 +256,9 @@ it.each([
 it.each([
   ["pointer", false],
   ["keyboard", true],
-] as const)("hands focus on from a live session's terminal, without forcing the ring, when %s selects a console with no session to show, ringed only after a key", async (modality, ringed) => {
+] as const)("hands focus on from a live session's terminal, without forcing the ring, when %s selects a workspace with no session to show, ringed only after a key", async (modality, ringed) => {
   stubWindow();
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_, other], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_, other], projects: [project], sessions: [live] }));
   mountApp(daemon);
   await pressElement(row(live.title));
   const input = agentInput() as HTMLElement | null;
@@ -267,13 +267,13 @@ it.each([
   expect(document.activeElement).toBe(input);
 
   // The press is made by the input that sets the modality, as in the history case above.
-  const avatar = railConsole(other.name)!;
+  const avatar = railWorkspace(other.name)!;
   if (modality === "pointer") press(avatar, "mouse");
   else tap(avatar, "Enter");
   await act(async () => {});
-  expect(railConsole(other.name)?.getAttribute("aria-current")).toBe("true");
+  expect(railWorkspace(other.name)?.getAttribute("aria-current")).toBe("true");
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New console session");
+  expect(document.activeElement?.textContent).toBe("New hub session");
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
 });
@@ -283,7 +283,7 @@ it.each([
   ["key", true, "keyboard"],
 ] as const)("hands focus on from a live session's terminal to the empty state's action when its record is deleted, ringed only when the last input was a %s", async (input, ringed, modality) => {
   stubWindow();
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [live] }));
   mountApp(daemon);
   await pressElement(row(live.title));
   act(() => (agentInput() as HTMLElement).focus());
@@ -292,14 +292,14 @@ it.each([
   await deliver(daemon, { type: "session_deleted", session: live.id });
   expect(agentInput()?.closest("[inert]")).not.toBeNull();
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New console session");
+  expect(document.activeElement?.textContent).toBe("New hub session");
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
 });
 
 it("hands focus on from a live session's terminal to the top bar, with no ring, when its record is deleted after a tap", async () => {
   stubWindow();
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [live] }));
   mountApp(daemon);
   await pressElement(row(live.title));
   act(() => (agentInput() as HTMLElement).focus());
@@ -313,17 +313,17 @@ it("hands focus on from a live session's terminal to the top bar, with no ring, 
   expect(getInteractionModality()).toBe("pointer");
 });
 
-it("hands focus on from a live session's terminal to the top bar, not the empty state's action, when a tap selects a console with no session to show", async () => {
+it("hands focus on from a live session's terminal to the top bar, not the empty state's action, when a tap selects a workspace with no session to show", async () => {
   stubWindow();
   withModality("pointer");
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_, other], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_, other], projects: [project], sessions: [live] }));
   mountApp(daemon);
   await pressElement(row(live.title));
   act(() => (agentInput() as HTMLElement).focus());
 
-  press(railConsole(other.name)!, "touch");
+  press(railWorkspace(other.name)!, "touch");
   await act(async () => {});
-  expect(railConsole(other.name)?.getAttribute("aria-current")).toBe("true");
+  expect(railWorkspace(other.name)?.getAttribute("aria-current")).toBe("true");
   expect(regionOfFocus()).toBe("topbar");
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(false);
   expect(getInteractionModality()).toBe("pointer");
@@ -332,7 +332,7 @@ it("hands focus on from a live session's terminal to the top bar, not the empty 
 /** The docked Terminal panel opened over a selected session, with focus in the shell input after a press on it. */
 async function mountFocusedShell() {
   stubWindow();
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [live] }));
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [live] }));
   mountApp(daemon);
   await pressElement(row(live.title));
   await pressElement(byLabel("Show terminal panel", document.querySelector("[data-region=topbar]")!));

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { accountOf, consoleOf, projectOf, sessionOf, snapshotState } from "./builders";
+import { accountOf, workspaceOf, projectOf, sessionOf, snapshotState } from "./builders";
 import { createFixtureDaemon } from "./fixtureDaemon";
 import type { Fixture } from "./fixture";
 import { scheduledRunOf, scheduledTaskOf } from "./scheduledTaskBuilders";
 import type { ScheduledTask, ScheduledTaskRun } from "../protocol";
 import { fakeTimers } from "../test/clock";
 
-const main = consoleOf("c-main", "Main");
-const other = consoleOf("c-other", "Other");
+const main = workspaceOf("c-main", "Main");
+const other = workspaceOf("c-other", "Other");
 const web = projectOf("p-web", main.id, "Website");
 const elsewhere = projectOf("p-elsewhere", other.id, "Elsewhere");
 const hub = sessionOf("s-hub", main.id, undefined, "Hub", "idle");
@@ -20,7 +20,7 @@ const KEPT_NEXT_RUN = 1_900_000_000_000;
 const task = (extra: Partial<ScheduledTask> = {}): ScheduledTask => scheduledTaskOf("t", main.id, { project_id: web.id, launch: { compatibility: {}, bound_to: hub.id }, next_run_at: KEPT_NEXT_RUN, ...extra });
 
 const make = (tasks: ScheduledTask[] = [task()], extra: Partial<Fixture> = {}) =>
-  createFixtureDaemon({ state: snapshotState({ consoles: [main, other], projects: [web, elsewhere], sessions: [hub] }), scheduledTasks: { tasks }, ...extra });
+  createFixtureDaemon({ state: snapshotState({ workspaces: [main, other], projects: [web, elsewhere], sessions: [hub] }), scheduledTasks: { tasks }, ...extra });
 
 /** The runs the daemon has recorded of task `t` once the first has been, as it lists them. */
 async function recordedRuns(daemon: ReturnType<typeof make>) {
@@ -38,7 +38,7 @@ const saved = (daemon: ReturnType<typeof make>): ScheduledTask | undefined => da
 describe("the fixture daemon's creating scheduled tasks", () => {
   it("creates a task off, with no next run, when it is asked to, and on otherwise", async () => {
     const daemon = make([]);
-    const base = { type: "create_scheduled_task" as const, console_id: main.id, prompt: "Report", schedule: { kind: "daily" as const, time: { hour: 9, minute: 0 } } };
+    const base = { type: "create_scheduled_task" as const, workspace_id: main.id, prompt: "Report", schedule: { kind: "daily" as const, time: { hour: 9, minute: 0 } } };
     const off = await daemon.request({ ...base, enabled: false });
     const on = await daemon.request(base);
     expect(off).toMatchObject({ task: { enabled: false, next_run_at: null } });
@@ -47,7 +47,7 @@ describe("the fixture daemon's creating scheduled tasks", () => {
 });
 
 describe("the fixture daemon's catch-up window and yearly schedules", () => {
-  const base = { type: "create_scheduled_task" as const, console_id: main.id, prompt: "Report" };
+  const base = { type: "create_scheduled_task" as const, workspace_id: main.id, prompt: "Report" };
   const yearly = (month: number, day: number) => ({ kind: "yearly" as const, month, day, time: { hour: 9, minute: 0 } });
 
   it("creates a task with the catch-up window it is given, off when it is left out, and changes it only when an update names it", async () => {
@@ -88,15 +88,15 @@ describe("the fixture daemon's catch-up window and yearly schedules", () => {
 });
 
 describe("the fixture daemon's editing scheduled tasks", () => {
-  it("keeps the project when only the console is named, and refuses one the new console does not hold", async () => {
+  it("keeps the project when only the workspace is named, and refuses one the new workspace does not hold", async () => {
     const daemon = make();
-    await expect(daemon.request({ type: "update_scheduled_task", task: "t", console_id: other.id })).rejects.toMatchObject({ code: "unknown_project" });
+    await expect(daemon.request({ type: "update_scheduled_task", task: "t", workspace_id: other.id })).rejects.toMatchObject({ code: "unknown_project" });
     await daemon.request({ type: "list_scheduled_tasks" });
-    await daemon.request({ type: "update_scheduled_task", task: "t", console_id: main.id });
-    expect(saved(daemon)).toMatchObject({ console_id: main.id, project_id: web.id });
+    await daemon.request({ type: "update_scheduled_task", task: "t", workspace_id: main.id });
+    expect(saved(daemon)).toMatchObject({ workspace_id: main.id, project_id: web.id });
   });
 
-  it("changes the project on its own, whatever the console, and a null one makes a console task that reports to none", async () => {
+  it("changes the project on its own, whatever the workspace, and a null one makes a workspace task that reports to none", async () => {
     const daemon = make([task(), task({ id: "u" })]);
     await daemon.request({ type: "list_scheduled_tasks" });
     await expect(daemon.request({ type: "update_scheduled_task", task: "t", project_id: elsewhere.id })).rejects.toMatchObject({ code: "unknown_project" });
@@ -137,7 +137,7 @@ describe("the fixture daemon's stamping of a task's changes", () => {
   it("stamps every stored change of the definition, of being on and of a cleared account past the one before, within one millisecond too, and leaves a change of nothing alone", async () => {
     fakeTimers({ now: 5_000, toFake: ["Date"] });
     const account = accountOf("a", "claude", "Work", "/Users/dev/.claude-work");
-    const base = snapshotState({ consoles: [main], projects: [web], sessions: [hub] });
+    const base = snapshotState({ workspaces: [main], projects: [web], sessions: [hub] });
     const daemon = createFixtureDaemon({ state: { ...base, settings: { ...base.settings!, accounts: [account] } }, scheduledTasks: { tasks: [task({ updated_at: 5_000, launch: { compatibility: {}, account: account.id } })] } });
     await daemon.request({ type: "list_scheduled_tasks" });
     // The clock does not move: each change is still stamped past the last.
@@ -159,7 +159,7 @@ describe("the fixture daemon's stamping of a task's changes", () => {
 describe("the fixture daemon's removing an account that tasks name", () => {
   it("clears it from those tasks and tells the window of each", async () => {
     const account = accountOf("a", "claude", "Work", "/Users/dev/.claude-work");
-    const base = snapshotState({ consoles: [main], projects: [web], sessions: [hub] });
+    const base = snapshotState({ workspaces: [main], projects: [web], sessions: [hub] });
     const named = task({ id: "named", launch: { compatibility: {}, account: account.id } });
     const inheriting = task({ id: "inheriting" });
     const daemon = createFixtureDaemon({ state: { ...base, settings: { ...base.settings!, accounts: [account] } }, scheduledTasks: { tasks: [named, inheriting] } });
@@ -184,15 +184,15 @@ describe("the fixture daemon's running scheduled tasks", () => {
   it.each([
     ["archived", sessionOf("s-hub", main.id, undefined, "Hub", "archived")],
     ["still starting", sessionOf("s-hub", main.id, undefined, "Hub", "starting")],
-    ["of another console", sessionOf("s-hub", other.id, undefined, "Hub", "idle")],
-  ])("starts independent when the console session to report to is %s", async (_, session) => {
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [main, other], projects: [web], sessions: [session] }), scheduledTasks: { tasks: [task()] } });
+    ["of another workspace", sessionOf("s-hub", other.id, undefined, "Hub", "idle")],
+  ])("starts independent when the hub session to report to is %s", async (_, session) => {
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [main, other], projects: [web], sessions: [session] }), scheduledTasks: { tasks: [task()] } });
     await daemon.request({ type: "list_scheduled_tasks" });
     await daemon.request({ type: "run_scheduled_task", task: "t" });
     expect((await recordedRuns(daemon))[0]).toMatchObject({ outcome: { kind: "started", started_independent: true } });
   });
 
-  it("starts independent when that console session is gone", async () => {
+  it("starts independent when that hub session is gone", async () => {
     const daemon = make([task({ launch: { compatibility: {}, bound_to: "s-gone" } })]);
     await daemon.request({ type: "list_scheduled_tasks" });
     await daemon.request({ type: "run_scheduled_task", task: "t" });
@@ -201,7 +201,7 @@ describe("the fixture daemon's running scheduled tasks", () => {
 
   it("records a refusal of the session as a failed run with its code, not as an error", async () => {
     const account = accountOf("a", "claude", "Work", "/Users/dev/.claude-work", { disabled: true });
-    const base = snapshotState({ consoles: [main], projects: [web], sessions: [hub] });
+    const base = snapshotState({ workspaces: [main], projects: [web], sessions: [hub] });
     const daemon = createFixtureDaemon({ state: { ...base, settings: { ...base.settings!, accounts: [account] } }, scheduledTasks: { tasks: [task({ launch: { compatibility: {}, agent: "claude", account: account.id } })] } });
     await daemon.request({ type: "list_scheduled_tasks" });
     await expect(daemon.request({ type: "run_scheduled_task", task: "t" })).resolves.toEqual({ type: "ack", id: null });
@@ -211,7 +211,7 @@ describe("the fixture daemon's running scheduled tasks", () => {
 
 describe("the fixture daemon's script step", () => {
   const script = (condition: "always" | "exit_code_zero" | "exit_code_nonzero" | "stdout_not_empty" | "never") => ({ source: { kind: "inline" as const, text: "ls" }, condition, timeout_seconds: 600 });
-  const base = { type: "create_scheduled_task" as const, console_id: main.id, prompt: "Report", schedule: { kind: "manual" as const } };
+  const base = { type: "create_scheduled_task" as const, workspace_id: main.id, prompt: "Report", schedule: { kind: "manual" as const } };
 
   it("stores the script a task is created and changed with, and removes it with null", async () => {
     const daemon = make([]);
@@ -276,7 +276,7 @@ describe("the run sessions the fixture daemon sends with a task", () => {
 
   it("lists the sessions of the kept runs most recent first, each once, leaving out archived and unheld ones and failed runs", async () => {
     const runs = [runOf("r1", "s-working"), failed, runOf("r2", "s-archived"), runOf("r3", "s-gone"), runOf("r4", "s-hub"), runOf("r5", "s-working")];
-    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [main], projects: [web], sessions: [hub, working, archived] }), scheduledTasks: { tasks: [task()], runs: { t: runs } } });
+    const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [main], projects: [web], sessions: [hub, working, archived] }), scheduledTasks: { tasks: [task()], runs: { t: runs } } });
     const reply = await daemon.request({ type: "list_scheduled_tasks" });
     expect(reply.tasks[0]!.run_sessions).toEqual(["s-working", "s-hub"]);
   });
@@ -303,15 +303,15 @@ describe("the fixture daemon's Report to at save", () => {
   const archived = sessionOf("s-archived", main.id, undefined, "Archived", "archived");
   const starting = sessionOf("s-starting", main.id, undefined, "Starting", "starting");
   const projectSession = sessionOf("s-project", main.id, web.id, "Project work", "idle");
-  const otherConsole = sessionOf("s-other", other.id, undefined, "Elsewhere", "idle");
-  const daemon = () => createFixtureDaemon({ state: snapshotState({ consoles: [main, other], projects: [web], sessions: [hub, archived, starting, projectSession, otherConsole] }), scheduledTasks: { tasks: [task()] } });
+  const otherWorkspace = sessionOf("s-other", other.id, undefined, "Elsewhere", "idle");
+  const daemon = () => createFixtureDaemon({ state: snapshotState({ workspaces: [main, other], projects: [web], sessions: [hub, archived, starting, projectSession, otherWorkspace] }), scheduledTasks: { tasks: [task()] } });
   const saveWith = (bound_to: string) => daemon().request({ type: "update_scheduled_task", task: "t", launch: { compatibility: {}, bound_to } });
 
-  it.each(["s-hub", "s-archived", "s-starting"])("accepts the console session %s of the task's console, whatever its status", async (session) => {
+  it.each(["s-hub", "s-archived", "s-starting"])("accepts the hub session %s of the task's workspace, whatever its status", async (session) => {
     await expect(saveWith(session)).resolves.toMatchObject({ task: { launch: { bound_to: session } } });
   });
 
-  it.each(["s-gone", "s-project", "s-other"])("refuses %s, which is no console session of the task's console, as an unknown session", async (session) => {
+  it.each(["s-gone", "s-project", "s-other"])("refuses %s, which is no hub session of the task's workspace, as an unknown session", async (session) => {
     await expect(saveWith(session)).rejects.toMatchObject({ code: "unknown_session", params: { session } });
   });
 });

@@ -139,14 +139,14 @@ it.each([
 });
 
 it("keys the Terminal panel's content by the terminals it holds, and every other panel's by its owner", () => {
-  const report = { kind: "report", consoleSession: "s1" } as const;
-  const sibling = { kind: "report", consoleSession: "s2" } as const;
-  const console1 = { kind: "console", console: "c" } as const;
-  const scope = { kind: "console", console: "c" } as const;
+  const report = { kind: "report", hubSession: "s1" } as const;
+  const sibling = { kind: "report", hubSession: "s2" } as const;
+  const workspace1 = { kind: "workspace", workspace: "c" } as const;
+  const scope = { kind: "workspace", workspace: "c" } as const;
   expect(contentKey("terminal", report, scope)).toBe(contentKey("terminal", sibling, scope));
-  expect(contentKey("terminal", report, scope)).toBe(contentKey("terminal", console1, scope));
-  expect(contentKey("terminal", report, scope)).not.toBe(contentKey("terminal", report, { kind: "console", console: "d" }));
-  expect(contentKey("terminal", { kind: "project", project: "c" }, { kind: "project", project: "c" })).not.toBe(contentKey("terminal", console1, scope));
+  expect(contentKey("terminal", report, scope)).toBe(contentKey("terminal", workspace1, scope));
+  expect(contentKey("terminal", report, scope)).not.toBe(contentKey("terminal", report, { kind: "workspace", workspace: "d" }));
+  expect(contentKey("terminal", { kind: "project", project: "c" }, { kind: "project", project: "c" })).not.toBe(contentKey("terminal", workspace1, scope));
   expect(contentKey("report", report, scope)).not.toBe(contentKey("report", sibling, scope));
-  expect(contentKey("processes", report, scope)).not.toBe(contentKey("processes", console1, scope));
+  expect(contentKey("processes", report, scope)).not.toBe(contentKey("processes", workspace1, scope));
 });

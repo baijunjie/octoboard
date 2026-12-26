@@ -7,7 +7,7 @@ import OctoboardProtocol
 /// says only what Octoboard knows. Names the store does not know stand in as their ids.
 public enum RequestSentence {
   /// How the sentence looks things up: `text` words a shared message key with its arguments, `app` an app-only one,
-  /// `isolate` keeps a value (a session's title, a project, console, agent or account name, a conversation id, a
+  /// `isolate` keeps a value (a session's title, a project, workspace, agent or account name, a conversation id, a
   /// branch) in its own direction where the sentence names it, and `list` joins items into one phrase in the language's
   /// list form (`ListWording`).
   public struct Words: Sendable {
@@ -78,7 +78,7 @@ public enum RequestSentence {
     _ request: ControlOutput.Event.SessionRequest, store: DeviceStore, _ words: Words
   ) -> String {
     let agent = words.isolate(store.provider(request.agent)?.label ?? request.agent)
-    let console = words.isolate(store.consoles[request.console]?.name ?? request.console)
+    let workspace = words.isolate(store.workspaces[request.workspace]?.name ?? request.workspace)
     let project = request.project.map { words.isolate(store.projects[$0]?.name ?? $0) }
     let requesting = store.sessions[request.session]
     let session = words.isolate(title(requesting, id: request.session))
@@ -88,7 +88,7 @@ public enum RequestSentence {
       let account = words.isolate(accountName(request.account, agent: request.agent, store: store, words))
       return words.shared(
         "dialog.sessionRequest.question.record",
-        [requester, words.isolate(request.conversation ?? ""), agent, account, project ?? "", console])
+        [requester, words.isolate(request.conversation ?? ""), agent, account, project ?? "", workspace])
     case .claimBranches:
       let question = words.shared("dialog.sessionRequest.question.claim", [requester, project ?? ""])
       let branches = words.list(request.branches.map { words.isolate(WirePath.displayed($0)) })
@@ -116,7 +116,7 @@ public enum RequestSentence {
       let key =
         request.action == .reopen ? "dialog.sessionRequest.question.reopen" : "dialog.sessionRequest.question.resume"
       let question = words.shared(
-        key, [requester, named, agent, account, project ?? "", console, reports])
+        key, [requester, named, agent, account, project ?? "", workspace, reports])
       guard !request.reopenedOwners.isEmpty else { return question }
       let owners = words.list(request.reopenedOwners.map { words.isolate(title(store.sessions[$0], id: $0)) })
       return words.shared(
@@ -124,9 +124,9 @@ public enum RequestSentence {
         [question, words.shared("dialog.sessionRequest.reopenedOwners", [owners, request.reopenedOwners.count])])
     default:
       let question =
-        request.kind == .console
-        ? words.shared("dialog.sessionRequest.question.console", [requester, agent, console])
-        : words.shared("dialog.sessionRequest.question.project", [requester, agent, project ?? "", console])
+        request.kind == .hub
+        ? words.shared("dialog.sessionRequest.question.hub", [requester, agent, workspace])
+        : words.shared("dialog.sessionRequest.question.project", [requester, agent, project ?? "", workspace])
       guard !request.branches.isEmpty else { return question }
       let branches = words.list(request.branches.map { words.isolate(WirePath.displayed($0)) })
       return words.shared(
@@ -135,7 +135,7 @@ public enum RequestSentence {
     }
   }
 
-  /// Who asks: named by its project and console only where they are not the ones the new session would be in, which
+  /// Who asks: named by its project and workspace only where they are not the ones the new session would be in, which
   /// the sentence names anyway.
   @MainActor
   static func requesterPhrase(
@@ -145,16 +145,16 @@ public enum RequestSentence {
     guard let requesting, requesting.projectId == nil || requesting.projectId != request.project else {
       return words.shared("dialog.sessionRequest.requester.session", [session])
     }
-    let elsewhere = requesting.consoleId != request.console
-    let console = words.isolate(store.consoles[requesting.consoleId]?.name ?? requesting.consoleId)
+    let elsewhere = requesting.workspaceId != request.workspace
+    let workspace = words.isolate(store.workspaces[requesting.workspaceId]?.name ?? requesting.workspaceId)
     if let id = requesting.projectId {
       let project = words.isolate(store.projects[id]?.name ?? id)
       return elsewhere
-        ? words.shared("dialog.sessionRequest.requester.projectElsewhere", [session, project, console])
+        ? words.shared("dialog.sessionRequest.requester.projectElsewhere", [session, project, workspace])
         : words.shared("dialog.sessionRequest.requester.project", [session, project])
     }
     return elsewhere
-      ? words.shared("dialog.sessionRequest.requester.consoleElsewhere", [session, console])
-      : words.shared("dialog.sessionRequest.requester.console", [session])
+      ? words.shared("dialog.sessionRequest.requester.hubElsewhere", [session, workspace])
+      : words.shared("dialog.sessionRequest.requester.hub", [session])
   }
 }

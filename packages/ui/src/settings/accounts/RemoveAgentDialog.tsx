@@ -11,9 +11,9 @@ import { useDaemon, useDaemonStoreEqual } from "../../store";
 import { ProviderName } from "../../components/text/ProviderName";
 import { agentUsage } from "./agentUsage";
 
-/** The confirmation of taking an agent off the added list. It says the agent's accounts are kept and, when consoles,
+/** The confirmation of taking an agent off the added list. It says the agent's accounts are kept and, when workspaces,
  * projects or sessions still use the agent, names them and says they keep their setting. Each line says how its
- * kind uses the agent: a console or project has it as its default agent, which is not the same as running sessions of
+ * kind uses the agent: a workspace or project has it as its default agent, which is not the same as running sessions of
  * it there. */
 export function RemoveAgentDialog({ agent, onRemoved, onCancel }: {
   agent: Agent;
@@ -23,13 +23,13 @@ export function RemoveAgentDialog({ agent, onRemoved, onCancel }: {
   const t = useT();
   const language = useCurrentLanguage();
   const { request } = useDaemon();
-  const usage = useDaemonStoreEqual((s) => agentUsage(agent, s.consoles, s.projects, s.sessions, (session) => sessionDisplayTitle(t, session)));
+  const usage = useDaemonStoreEqual((s) => agentUsage(agent, s.workspaces, s.projects, s.sessions, (session) => sessionDisplayTitle(t, session)));
   // Names are listed while they are few enough to read in a line, else only counted.
   const phrase = (names: string[], count: string): React.ReactNode => (names.length > 0 && names.length <= 5
     ? <Message id="settings.accounts.removeAgentNamed" params={{ what: count, names: joinNodes(language, names, (name, key) => <InlineReference key={key} dir="auto" wrap>{name}</InlineReference>) }} />
     : count);
   const uses = [
-    usage.consoles.length > 0 && phrase(usage.consoles, t("settings.accounts.removeAgentConsolesDefault", { count: usage.consoles.length })),
+    usage.workspaces.length > 0 && phrase(usage.workspaces, t("settings.accounts.removeAgentWorkspacesDefault", { count: usage.workspaces.length })),
     usage.projects.length > 0 && phrase(usage.projects, t("settings.accounts.removeAgentProjectsDefault", { count: usage.projects.length })),
     usage.sessions.length > 0 && phrase(usage.sessions, t("settings.accounts.removeAgentSessionsUsing", { count: usage.sessions.length })),
   ].filter((use): use is React.ReactNode => use !== false);

@@ -1,9 +1,9 @@
-//! Importing a document: the consoles and projects it creates, and the places they are put in.
+//! Importing a document: the workspaces and projects it creates, and the places they are put in.
 
 use super::*;
 
 #[tokio::test]
-async fn an_import_creates_a_console_and_its_projects_with_their_configuration() {
+async fn an_import_creates_a_workspace_and_its_projects_with_their_configuration() {
     let area = ScratchDir::new("import-apply-area");
     let (state, _dir) = app_state("import-apply");
     state
@@ -14,10 +14,10 @@ async fn an_import_creates_a_console_and_its_projects_with_their_configuration()
     // are all the same.
     crate::test_support::offer_models(&state, AgentId::CODEX, &[("offered", &[])]);
     let repo = directory(&area, "repo");
-    let mut hub = console("Hub", vec![project("renamed", &repo.to_string_lossy())]);
+    let mut hub = workspace("Hub", vec![project("renamed", &repo.to_string_lossy())]);
     hub.icon = Some("data:image/png;base64,AAAA".to_string());
     hub.launch[AgentId::CODEX].model = Some("gpt-x".to_string());
-    hub.console_session_prompt = Some("\n Be brief.\n".to_string());
+    hub.hub_session_prompt = Some("\n Be brief.\n".to_string());
     hub.accounts[AgentId::CLAUDE] = Some(AccountName {
         name: "WORK".to_string(),
     });
@@ -41,27 +41,30 @@ async fn an_import_creates_a_console_and_its_projects_with_their_configuration()
     .await
     .expect("imported");
 
-    let stored_console = state.store.list_consoles().unwrap().remove(0);
-    assert_eq!(imported[0].console.as_deref(), Some(&*stored_console.id));
-    assert_eq!(imported[0].status, ImportStatus::Created);
-    assert_eq!(stored_console.name, "Hub");
+    let stored_workspace = state.store.list_workspaces().unwrap().remove(0);
     assert_eq!(
-        stored_console.icon.as_deref(),
+        imported[0].workspace.as_deref(),
+        Some(&*stored_workspace.id)
+    );
+    assert_eq!(imported[0].status, ImportStatus::Created);
+    assert_eq!(stored_workspace.name, "Hub");
+    assert_eq!(
+        stored_workspace.icon.as_deref(),
         Some("data:image/png;base64,AAAA")
     );
     assert_eq!(
-        stored_console.launch[AgentId::CODEX].model.as_deref(),
+        stored_workspace.launch[AgentId::CODEX].model.as_deref(),
         Some("gpt-x")
     );
     assert_eq!(
-        stored_console.console_session_prompt.as_deref(),
+        stored_workspace.hub_session_prompt.as_deref(),
         Some("Be brief.")
     );
     assert_eq!(
-        stored_console.accounts[AgentId::CLAUDE].as_deref(),
+        stored_workspace.accounts[AgentId::CLAUDE].as_deref(),
         Some("acct-1")
     );
-    assert!(Path::new(&stored_console.workdir).is_dir());
+    assert!(Path::new(&stored_workspace.workdir).is_dir());
 
     let created = stored_projects(&state).remove(0);
     assert_eq!(
@@ -73,7 +76,7 @@ async fn an_import_creates_a_console_and_its_projects_with_their_configuration()
         imported[0].projects[0].via,
         Some(DirectoryChoiceKind::ExportedPath)
     );
-    assert_eq!(created.console_id, stored_console.id);
+    assert_eq!(created.workspace_id, stored_workspace.id);
     assert_eq!(created.name, "renamed");
     assert_eq!(created.path, repo.to_string_lossy());
     assert!(created.pinned);
@@ -105,7 +108,7 @@ async fn an_unmatched_account_is_bound_to_the_default_and_listed_in_the_result()
     let area = ScratchDir::new("import-fallback-area");
     let (state, _dir) = app_state("import-fallback");
     let repo = directory(&area, "repo");
-    let mut hub = console("Hub", vec![project("p", &repo.to_string_lossy())]);
+    let mut hub = workspace("Hub", vec![project("p", &repo.to_string_lossy())]);
     hub.accounts[AgentId::GROK] = Some(AccountName {
         name: "Team".to_string(),
     });
@@ -122,7 +125,7 @@ async fn an_unmatched_account_is_bound_to_the_default_and_listed_in_the_result()
     .unwrap();
 
     assert_eq!(
-        state.store.list_consoles().unwrap()[0].accounts[AgentId::GROK],
+        state.store.list_workspaces().unwrap()[0].accounts[AgentId::GROK],
         None
     );
     assert_eq!(
@@ -154,7 +157,7 @@ async fn each_choice_places_the_project_in_its_own_directory() {
     std::fs::write(recorded.join("CLAUDE.md"), "").unwrap();
     let derived = directory(&clone_dir, "derived");
     let chosen = directory(&area, "chosen");
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![
             project("recorded", &recorded.to_string_lossy()),
@@ -215,9 +218,9 @@ async fn a_remote_carrying_a_credential_is_not_cloned_from_nor_shown_with_it() {
     let (state, _dir) = state_cloning_into("import-credential", &clone_dir);
     let mut planted = project("planted", &host_path("/gone/planted"));
     planted.remote_url = Some("https://user:token@example.com/o/planted.git".to_string());
-    let doc = document(vec![console("Hub", vec![planted])]);
+    let doc = document(vec![workspace("Hub", vec![planted])]);
 
-    let inspected = inspect(&state, &doc).await.expect("inspected").consoles;
+    let inspected = inspect(&state, &doc).await.expect("inspected").workspaces;
     let shown = &inspected[0].projects[0];
     assert_eq!(shown.offers.clone, None);
     assert_eq!(
@@ -237,12 +240,12 @@ async fn a_remote_carrying_a_credential_is_not_cloned_from_nor_shown_with_it() {
 }
 
 #[tokio::test]
-async fn a_directory_already_associated_with_the_console_is_not_associated_twice() {
+async fn a_directory_already_associated_with_the_workspace_is_not_associated_twice() {
     let area = ScratchDir::new("import-duplicate-area");
     let (state, _dir) = app_state("import-duplicate");
     let repo = directory(&area, "repo");
     let path = repo.to_string_lossy().into_owned();
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![project("first", &path), project("second", &path)],
     );
@@ -268,27 +271,27 @@ async fn a_directory_already_associated_with_the_console_is_not_associated_twice
 }
 
 #[tokio::test]
-async fn importing_always_creates_a_console_even_beside_one_of_the_same_name() {
+async fn importing_always_creates_a_workspace_even_beside_one_of_the_same_name() {
     let (state, _dir) = app_state("import-same-name");
-    let hub = document(vec![console("Hub", Vec::new())]);
+    let hub = document(vec![workspace("Hub", Vec::new())]);
 
     import(&state, &hub, Vec::new()).await.unwrap();
     import(&state, &hub, Vec::new()).await.unwrap();
 
-    let consoles = state.store.list_consoles().unwrap();
-    assert_eq!(consoles.len(), 2);
-    assert_ne!(consoles[0].id, consoles[1].id);
-    assert_ne!(consoles[0].workdir, consoles[1].workdir);
+    let workspaces = state.store.list_workspaces().unwrap();
+    assert_eq!(workspaces.len(), 2);
+    assert_ne!(workspaces[0].id, workspaces[1].id);
+    assert_ne!(workspaces[0].workdir, workspaces[1].workdir);
 }
 
 #[tokio::test]
-async fn a_document_without_a_console_session_prompt_imports_a_console_with_none() {
+async fn a_document_without_a_hub_session_prompt_imports_a_workspace_with_none() {
     let (state, _dir) = app_state("import-no-prompt");
-    let mut without = document(vec![console("Hub", Vec::new())]);
-    without["consoles"][0]
+    let mut without = document(vec![workspace("Hub", Vec::new())]);
+    without["workspaces"][0]
         .as_object_mut()
         .unwrap()
-        .remove("console_session_prompt");
+        .remove("hub_session_prompt");
 
     apply(
         &state,
@@ -297,7 +300,7 @@ async fn a_document_without_a_console_session_prompt_imports_a_console_with_none
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -305,8 +308,8 @@ async fn a_document_without_a_console_session_prompt_imports_a_console_with_none
     )
     .await
     .unwrap();
-    let stored = state.store.list_consoles().unwrap().remove(0);
-    assert_eq!(stored.console_session_prompt, None);
+    let stored = state.store.list_workspaces().unwrap().remove(0);
+    assert_eq!(stored.hub_session_prompt, None);
 }
 
 #[tokio::test]
@@ -316,7 +319,7 @@ async fn importing_preserves_legacy_project_text_beyond_editing_limits() {
     let repo = directory(&area, "repo");
     let mut legacy = project(&"界".repeat(101), &repo.to_string_lossy());
     legacy.description = Some("😀".repeat(2_001));
-    let original = document(vec![console("Hub", vec![legacy.clone()])]);
+    let original = document(vec![workspace("Hub", vec![legacy.clone()])]);
     import(
         &state,
         &original,
@@ -345,11 +348,11 @@ async fn a_document_without_a_project_description_imports_a_project_with_none() 
     let area = ScratchDir::new("import-no-description-area");
     let (state, _dir) = app_state("import-no-description");
     let repo = directory(&area, "repo");
-    let mut without = document(vec![console(
+    let mut without = document(vec![workspace(
         "Hub",
         vec![project("repo", &repo.to_string_lossy())],
     )]);
-    without["consoles"][0]["projects"][0]
+    without["workspaces"][0]["projects"][0]
         .as_object_mut()
         .unwrap()
         .remove("description");
@@ -368,33 +371,33 @@ async fn a_document_without_a_project_description_imports_a_project_with_none() 
 async fn compatibility_configuration_drops_unknown_and_non_overridable_launch_entries() {
     let (state, dir) = app_state("config-compatibility");
     let repo = directory(&dir, "repo");
-    let mut doc = document(vec![console(
+    let mut doc = document(vec![workspace(
         "Hub",
         vec![project("Repo", &repo.to_string_lossy())],
     )]);
-    doc["consoles"][0]["launch"]["codex"] = json!({
+    doc["workspaces"][0]["launch"]["codex"] = json!({
         "compatibility": {
             "claude_compatibility": false, "future_switch": true, "approval_reviewer": true
         }
     });
-    doc["consoles"][0]["project_session_launch"]["grok"] =
+    doc["workspaces"][0]["project_session_launch"]["grok"] =
         json!({"compatibility":{"claude_compatibility":true,"future_switch":false}});
-    doc["consoles"][0]["projects"][0]["launch"]["codex"] = json!({"compatibility":{"claude_compatibility":true,"future_switch":false,"approval_reviewer":false}});
+    doc["workspaces"][0]["projects"][0]["launch"]["codex"] = json!({"compatibility":{"claude_compatibility":true,"future_switch":false,"approval_reviewer":false}});
     let imported = import(&state, &doc, vec![at(0, 0, DirectoryChoice::ExportedPath)])
         .await
         .unwrap();
     assert_eq!(imported[0].projects[0].status, ImportStatus::Created);
     let exported = export_everything(&state);
     assert_eq!(
-        exported["consoles"][0]["launch"]["codex"]["compatibility"],
+        exported["workspaces"][0]["launch"]["codex"]["compatibility"],
         json!({"claude_compatibility":false})
     );
     assert_eq!(
-        exported["consoles"][0]["project_session_launch"]["grok"]["compatibility"],
+        exported["workspaces"][0]["project_session_launch"]["grok"]["compatibility"],
         json!({"claude_compatibility":true})
     );
     assert_eq!(
-        exported["consoles"][0]["projects"][0]["launch"]["codex"]["compatibility"],
+        exported["workspaces"][0]["projects"][0]["launch"]["codex"]["compatibility"],
         json!({"claude_compatibility":true})
     );
 }
@@ -403,14 +406,15 @@ async fn compatibility_configuration_drops_unknown_and_non_overridable_launch_en
 async fn compatibility_configuration_round_trips_all_launch_sets() {
     let (state, dir) = app_state("config-compatibility");
     let repo = directory(&dir, "repo");
-    let mut doc = document(vec![console(
+    let mut doc = document(vec![workspace(
         "Hub",
         vec![project("Repo", &repo.to_string_lossy())],
     )]);
-    doc["consoles"][0]["launch"]["codex"] = json!({"compatibility":{"claude_compatibility":false}});
-    doc["consoles"][0]["project_session_launch"]["grok"] =
+    doc["workspaces"][0]["launch"]["codex"] =
+        json!({"compatibility":{"claude_compatibility":false}});
+    doc["workspaces"][0]["project_session_launch"]["grok"] =
         json!({"compatibility":{"claude_compatibility":true}});
-    doc["consoles"][0]["projects"][0]["launch"]["codex"] =
+    doc["workspaces"][0]["projects"][0]["launch"]["codex"] =
         json!({"compatibility":{"claude_compatibility":true}});
     let imported = import(&state, &doc, vec![at(0, 0, DirectoryChoice::ExportedPath)])
         .await
@@ -425,25 +429,28 @@ async fn compatibility_configuration_round_trips_all_launch_sets() {
     )
     .await
     .unwrap();
-    assert_eq!(export_everything(&target)["consoles"], exported["consoles"]);
+    assert_eq!(
+        export_everything(&target)["workspaces"],
+        exported["workspaces"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
 async fn compatibility_older_configuration_without_switches_imports_as_follow() {
     let (state, dir) = app_state("config-compatibility-legacy");
     let repo = directory(&dir, "repo");
-    let mut doc = document(vec![console(
+    let mut doc = document(vec![workspace(
         "Hub",
         vec![project("Repo", &repo.to_string_lossy())],
     )]);
     for set in ["launch", "project_session_launch"] {
-        doc["consoles"][0][set] = json!({"codex":{"model":null,"effort":null}});
+        doc["workspaces"][0][set] = json!({"codex":{"model":null,"effort":null}});
     }
-    doc["consoles"][0]["projects"][0]["launch"] = json!({"grok":{"model":null,"effort":null}});
+    doc["workspaces"][0]["projects"][0]["launch"] = json!({"grok":{"model":null,"effort":null}});
     import(&state, &doc, vec![at(0, 0, DirectoryChoice::ExportedPath)])
         .await
         .unwrap();
-    let hub = state.store.list_consoles().unwrap().remove(0);
+    let hub = state.store.list_workspaces().unwrap().remove(0);
     assert!(hub.launch[AgentId::CODEX].compatibility.is_empty());
     assert!(hub.project_session_launch[AgentId::CODEX]
         .compatibility

@@ -5,7 +5,7 @@ use crate::adapter::claude::screen::TRUST as CLAUDE;
 use crate::adapter::codex::screen::TRUST as CODEX;
 use crate::adapter::grok::screen::TRUST as GROK;
 use crate::platform::term::Input;
-use crate::protocol::{Console, ProjectSource, Role, SessionStatus};
+use crate::protocol::{ProjectSource, Role, SessionStatus, Workspace};
 use crate::session::spawn_reader_thread;
 use crate::session::wait::wait_for;
 use crate::state::WriteHold;
@@ -354,7 +354,7 @@ fn show(var: &str) -> String {
 /// program is started before the key, with the capture in hand, and prints it once the stand-in
 /// makes a file with a builtin after the read: an exec right after the key could land in a short
 /// window the test gives the agent to answer it. Only where it matters: the program passes on the
-/// escape sequences Git Bash's own console writes leave out, among them the colour queries of
+/// escape sequences Git Bash's own workspace writes leave out, among them the colour queries of
 /// Codex's screen, whose answers would then reach a stand-in still reading keys.
 fn whole_after_the_key(var: &str, dir: &Path) -> (String, String) {
     let (drawn, failed) = (quoted(&dir.join("drawn")), quoted(&dir.join("failed")));
@@ -690,18 +690,18 @@ fn a_session_is_answered_at_most_once_and_only_after_the_screen_was_sighted() {
     assert!(!state.claim_answer());
 }
 
-fn console() -> Console {
-    Console {
-        id: "console-1".to_string(),
-        name: "Console".to_string(),
-        workdir: "/tmp/console-1".to_string(),
+fn workspace() -> Workspace {
+    Workspace {
+        id: "workspace-1".to_string(),
+        name: "Workspace".to_string(),
+        workdir: "/tmp/workspace-1".to_string(),
         default_agent: AgentId::CLAUDE,
         project_session_agent: None,
         accounts: Default::default(),
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 0,
         versions: Default::default(),
     }
@@ -710,7 +710,7 @@ fn console() -> Console {
 fn project(consent: bool) -> Project {
     Project {
         id: "project-1".to_string(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         host_id: LOCAL_HOST_ID.to_string(),
         name: "Project".to_string(),
         path: "/work/project".to_string(),
@@ -737,9 +737,9 @@ fn session(id: &str, agent: AgentId, kind: SessionKind, project_id: Option<&str>
 }
 
 #[tokio::test]
-async fn a_console_session_is_always_answered_and_a_project_only_with_the_users_consent() {
+async fn a_hub_session_is_always_answered_and_a_project_only_with_the_users_consent() {
     let (state, dir, work) = state_with_real_project("consented-rule");
-    let console_session = session("s", AgentId::CLAUDE, SessionKind::Console, None);
+    let hub_session = session("s", AgentId::CLAUDE, SessionKind::Hub, None);
     let project_session = session(
         "s",
         AgentId::CLAUDE,
@@ -754,10 +754,10 @@ async fn a_console_session_is_always_answered_and_a_project_only_with_the_users_
     std::fs::create_dir_all(dir.join("elsewhere/project")).expect("elsewhere");
     elsewhere.path = text(&dir.join("elsewhere/project"));
     let asks = |session, project| consented(&state, session, project);
-    assert!(asks(&console_session, None).await.unwrap());
-    // A console's screen is Octoboard's to answer whichever way the provider has its directory
+    assert!(asks(&hub_session, None).await.unwrap());
+    // A workspace's screen is Octoboard's to answer whichever way the provider has its directory
     // trusted, one that comes up although the launch was to trust the directory itself included.
-    let per_launch = session("s", AgentId::GROK, SessionKind::Console, None);
+    let per_launch = session("s", AgentId::GROK, SessionKind::Hub, None);
     assert!(asks(&per_launch, None).await.unwrap());
     assert!(asks(&project_session, Some(&consenting)).await.unwrap());
     assert!(!asks(&project_session, Some(&inside)).await.unwrap());
@@ -1294,7 +1294,10 @@ fn never_moves_script() -> String {
 
 fn state_with_project(name: &str) -> (Arc<AppState>, ScratchDir) {
     let (state, dir) = crate::test_support::app_state(&format!("trust-{name}"));
-    state.store.insert_console(&console()).expect("console");
+    state
+        .store
+        .insert_workspace(&workspace())
+        .expect("workspace");
     state
         .store
         .insert_project(&project(false))
@@ -1307,7 +1310,10 @@ fn state_with_project(name: &str) -> (Arc<AppState>, ScratchDir) {
 /// cover it, and which folder its prompt offers.
 fn state_with_real_project(name: &str) -> (Arc<AppState>, ScratchDir, PathBuf) {
     let (state, dir) = crate::test_support::app_state(&format!("trust-{name}"));
-    state.store.insert_console(&console()).expect("console");
+    state
+        .store
+        .insert_workspace(&workspace())
+        .expect("workspace");
     let work = dir.join("work");
     std::fs::create_dir_all(work.join("project")).expect("project directory");
     let mut real = project(false);
@@ -1399,15 +1405,10 @@ async fn answered(live: &StandIn, received: &Path) {
 const DISMISSED_END: usize = 200;
 
 #[tokio::test]
-async fn a_console_sessions_screen_is_answered_without_asking() {
-    let (state, dir) = state_with_project("console-session");
+async fn a_hub_sessions_screen_is_answered_without_asking() {
+    let (state, dir) = state_with_project("hub-session");
     let mut events = state.subscribe();
-    let record = session(
-        "console-session-1",
-        AgentId::CLAUDE,
-        SessionKind::Console,
-        None,
-    );
+    let record = session("hub-session-1", AgentId::CLAUDE, SessionKind::Hub, None);
     let (live, received) = start(&state, &dir, record, &full_script(Path::new("%RECEIVED%")));
     supervise(&state, &live);
 
@@ -1415,18 +1416,27 @@ async fn a_console_sessions_screen_is_answered_without_asking() {
     while let Ok(event) = events.try_recv() {
         assert!(
             !matches!(event, Event::TrustPrompt { .. }),
-            "a console session is not asked about"
+            "a hub session is not asked about"
         );
     }
 }
 
-/// Every provider answers how a console's directory comes to be trusted, and only a provider with
+/// Every provider answers how a workspace's directory comes to be trusted, and only a provider with
 /// a way of the launch's own says the launch does it.
 #[test]
-fn each_released_provider_says_how_a_consoles_directory_is_trusted() {
-    assert_eq!(console_trust_of(AgentId::CLAUDE), ConsoleTrust::Answered);
-    assert_eq!(console_trust_of(AgentId::CODEX), ConsoleTrust::Answered);
-    assert_eq!(console_trust_of(AgentId::GROK), ConsoleTrust::PerLaunch);
+fn each_released_provider_says_how_a_workspaces_directory_is_trusted() {
+    assert_eq!(
+        workspace_trust_of(AgentId::CLAUDE),
+        HubDirectoryTrust::Answered
+    );
+    assert_eq!(
+        workspace_trust_of(AgentId::CODEX),
+        HubDirectoryTrust::Answered
+    );
+    assert_eq!(
+        workspace_trust_of(AgentId::GROK),
+        HubDirectoryTrust::PerLaunch
+    );
 }
 
 #[tokio::test]
@@ -1671,23 +1681,18 @@ async fn a_confirmation_for_a_stale_or_foreign_session_changes_nothing() {
         .expect_err("refused");
     assert!(err.to_string().contains("any more"), "{err}");
 
-    // A console session's screen is not the user's to confirm.
-    let console_session = session(
-        "console-session-1",
-        AgentId::CLAUDE,
-        SessionKind::Console,
-        None,
-    );
-    let (console_session_live, _) = start(&state, &dir, console_session, "sleep 30");
-    console_session_live.trust.feed(SCREEN, 0, 0);
-    let err = confirm(&state, "console-session-1", true, false)
+    // A hub session's screen is not the user's to confirm.
+    let hub_session = session("hub-session-1", AgentId::CLAUDE, SessionKind::Hub, None);
+    let (hub_session_live, _) = start(&state, &dir, hub_session, "sleep 30");
+    hub_session_live.trust.feed(SCREEN, 0, 0);
+    let err = confirm(&state, "hub-session-1", true, false)
         .await
         .expect_err("refused");
-    assert!(err.to_string().contains("console session"), "{err}");
+    assert!(err.to_string().contains("hub session"), "{err}");
     assert_eq!(
         err.downcast_ref::<CodedError>().map(|coded| coded.code),
-        Some(error_code::CONSOLE_SESSION_TRUST_NOT_ASKED),
-        "a console's confirmation is pressed without asking, so there is no go-ahead to give"
+        Some(error_code::HUB_SESSION_TRUST_NOT_ASKED),
+        "a workspace's confirmation is pressed without asking, so there is no go-ahead to give"
     );
 
     assert!(
@@ -1777,12 +1782,7 @@ async fn an_automatic_answer_that_fails_leaves_a_notice() {
     let (state, dir) = state_with_project("failed-auto");
     let mut events = state.subscribe();
     let script = never_moves_script();
-    let record = session(
-        "console-session-1",
-        AgentId::CLAUDE,
-        SessionKind::Console,
-        None,
-    );
+    let record = session("hub-session-1", AgentId::CLAUDE, SessionKind::Hub, None);
     let (live, _) = start(&state, &dir, record, &script);
     supervise(&state, &live);
 
@@ -1798,7 +1798,7 @@ async fn an_automatic_answer_that_fails_leaves_a_notice() {
     })
     .await
     .expect("the notice");
-    assert_eq!(notice.0, "console-session-1");
+    assert_eq!(notice.0, "hub-session-1");
     assert!(
         notice.1.contains("Answer it in the conversation view"),
         "{}",
@@ -1818,13 +1818,8 @@ async fn a_snapshot_is_followed_by_the_prompts_still_waiting() {
         Some("project-1"),
     );
     let (waiting_live, _) = start(&state, &dir, waiting, "sleep 30");
-    let console_session = session(
-        "console-session-1",
-        AgentId::CLAUDE,
-        SessionKind::Console,
-        None,
-    );
-    let (console_session_live, _) = start(&state, &dir, console_session, "sleep 30");
+    let hub_session = session("hub-session-1", AgentId::CLAUDE, SessionKind::Hub, None);
+    let (hub_session_live, _) = start(&state, &dir, hub_session, "sleep 30");
     let quiet = session(
         "quiet-1",
         AgentId::CLAUDE,
@@ -1847,7 +1842,7 @@ async fn a_snapshot_is_followed_by_the_prompts_still_waiting() {
     );
     let (also_live, _) = start(&state, &dir, also, "sleep 30");
     waiting_live.trust.feed(SCREEN, 0, 0);
-    console_session_live.trust.feed(SCREEN, 0, 0);
+    hub_session_live.trust.feed(SCREEN, 0, 0);
     answered_live.trust.feed(SCREEN, 0, 0);
     also_live.trust.feed(CODEX_SCREEN, 0, 0);
     assert!(answered_live.trust.claim_answer());
@@ -2095,7 +2090,7 @@ async fn nothing_is_trusted_when_the_answer_fails_or_is_refused() {
     assert!(trusted_in_store(&state).is_empty());
 
     // The same refusals as for one project: unknown, not at its own screen, not running, a
-    // console session's.
+    // hub session's.
     let codex = session(
         "codex-1",
         AgentId::CODEX,
@@ -2103,14 +2098,9 @@ async fn nothing_is_trusted_when_the_answer_fails_or_is_refused() {
         Some("project-1"),
     );
     let (_codex_live, _) = start(&state, &dir, codex, "sleep 30");
-    let console_session = session(
-        "console-session-1",
-        AgentId::CLAUDE,
-        SessionKind::Console,
-        None,
-    );
-    let (console_session_live, _) = start(&state, &dir, console_session, "sleep 30");
-    console_session_live.trust.feed(SCREEN, 0, 0);
+    let hub_session = session("hub-session-1", AgentId::CLAUDE, SessionKind::Hub, None);
+    let (hub_session_live, _) = start(&state, &dir, hub_session, "sleep 30");
+    hub_session_live.trust.feed(SCREEN, 0, 0);
     let gone = session(
         "gone-1",
         AgentId::CLAUDE,
@@ -2118,7 +2108,7 @@ async fn nothing_is_trusted_when_the_answer_fails_or_is_refused() {
         Some("project-1"),
     );
     state.store.insert_session(&gone).expect("session");
-    for id in ["nobody", "codex-1", "console-session-1", "gone-1"] {
+    for id in ["nobody", "codex-1", "hub-session-1", "gone-1"] {
         assert!(confirm(&state, id, true, true).await.is_err(), "{id}");
     }
     assert!(trusted_in_store(&state).is_empty());
@@ -2536,7 +2526,7 @@ async fn the_replay_leaves_out_a_screen_under_a_trusted_directory() {
 
 /// Trusting the directory from one session's dialog answers every other session's screen
 /// waiting under it, whichever agent's it is; a repeat neither announces nor answers anything
-/// again; a console session is left to its own rule.
+/// again; a hub session is left to its own rule.
 #[tokio::test]
 async fn one_sessions_go_ahead_answers_the_others_waiting_under_the_directory() {
     let (state, dir, work) = state_with_real_project("fan-out-end-to-end");
@@ -2559,20 +2549,15 @@ async fn one_sessions_go_ahead_answers_the_others_waiting_under_the_directory() 
     let (b_live, b_received) = start(&state, &dir, b, &full_script(Path::new("%RECEIVED%")));
     b_live.trust.feed(SCREEN, 0, 0);
     screen_printed(&b_live).await;
-    let console_session = session(
-        "console-session-1",
-        AgentId::CLAUDE,
-        SessionKind::Console,
-        None,
-    );
-    let (console_session_live, console_session_received) = start(
+    let hub_session = session("hub-session-1", AgentId::CLAUDE, SessionKind::Hub, None);
+    let (hub_session_live, hub_session_received) = start(
         &state,
         &dir,
-        console_session,
+        hub_session,
         &full_script(Path::new("%RECEIVED%")),
     );
-    console_session_live.trust.feed(SCREEN, 0, 0);
-    screen_printed(&console_session_live).await;
+    hub_session_live.trust.feed(SCREEN, 0, 0);
+    screen_printed(&hub_session_live).await;
     // Another agent's, at its own screen: the permission is the same for every agent.
     let codex = session(
         "codex-1",
@@ -2597,8 +2582,8 @@ async fn one_sessions_go_ahead_answers_the_others_waiting_under_the_directory() 
     });
     assert!(pressed.await.unwrap(), "Codex's own screen is pressed too");
     assert!(
-        sent(&console_session_received).is_empty(),
-        "a console session is not the fan-out's"
+        sent(&hub_session_received).is_empty(),
+        "a hub session is not the fan-out's"
     );
 
     // A repeat: nothing announced, and nothing more is answered.
@@ -2979,12 +2964,12 @@ async fn a_grok_entry_that_never_appears_is_reported_and_records_nothing() {
     assert!(told, "the user is told");
 }
 
-/// A Grok console session whose launch could not trust the console's directory itself shows
-/// Grok's confirmation after all. It is pressed without asking, as any console's is, with nothing
+/// A Grok hub session whose launch could not trust the workspace's directory itself shows
+/// Grok's confirmation after all. It is pressed without asking, as any workspace's is, with nothing
 /// carried anywhere: the press counts once Grok's hook has come.
 #[tokio::test]
-async fn a_grok_console_sessions_screen_is_pressed_and_nothing_is_carried() {
-    let (state, dir) = state_with_project("grok-console");
+async fn a_grok_hub_sessions_screen_is_pressed_and_nothing_is_carried() {
+    let (state, dir) = state_with_project("grok-workspace");
     let mut events = state.subscribe();
     let received = dir.join("received");
     let script = [
@@ -2994,10 +2979,10 @@ async fn a_grok_console_sessions_screen_is_pressed_and_nothing_is_carried() {
         "sleep 30".to_string(),
     ]
     .join("; ");
-    let record = session("grok-console-1", AgentId::GROK, SessionKind::Console, None);
+    let record = session("grok-workspace-1", AgentId::GROK, SessionKind::Hub, None);
     state.store.insert_session(&record).expect("session");
     let live = watched_live_session(
-        "grok-console-1",
+        "grok-workspace-1",
         AgentId::GROK,
         120,
         32,
@@ -3075,10 +3060,10 @@ fn grok_that_never_answers(
 /// the person.
 #[tokio::test]
 async fn a_press_that_carries_nothing_fails_when_the_screen_does_not_go() {
-    let (state, dir) = state_with_project("grok-console-stuck");
+    let (state, dir) = state_with_project("grok-workspace-stuck");
     let (live, received) =
-        grok_that_never_answers(&state, &dir, "grok-console-1", SessionKind::Console);
-    // What the sighting says of a console session whose launch was to trust its directory.
+        grok_that_never_answers(&state, &dir, "grok-workspace-1", SessionKind::Hub);
+    // What the sighting says of a hub session whose launch was to trust its directory.
     live.trust.carries_nothing.store(true, Ordering::Release);
 
     let pressing = live.clone();
@@ -3291,7 +3276,7 @@ async fn an_owner_is_told_that_its_session_waits_on_a_trust_confirmation() {
         let (state, dir) = state_with_project("owner-told");
         let hub = Session {
             project_id: None,
-            ..session("hub", AgentId::CLAUDE, SessionKind::Console, None)
+            ..session("hub", AgentId::CLAUDE, SessionKind::Hub, None)
         };
         state.store.insert_session(&hub).unwrap();
         let hub = crate::test_support::running(&state, "hub");

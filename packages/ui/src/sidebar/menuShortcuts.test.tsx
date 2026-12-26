@@ -6,22 +6,22 @@ import { Copy } from "lucide-react";
 
 import type { ActionMenuItem } from "../components/menus/menuEntries";
 import { ActionMenu } from "../components/menus/ActionMenu";
-import { consoleOf, gitStatusOf, projectOf } from "../fixtures/builders";
+import { workspaceOf, gitStatusOf, projectOf } from "../fixtures/builders";
 import { translatorFor } from "../i18n/catalog";
 import { partSelector } from "../primitives";
 import { mountHost } from "../test/mountHost";
-import { consoleMenu, projectMenu } from "./menus";
+import { workspaceMenu, projectMenu } from "./menus";
 import type { SidebarHandlers } from "./types";
 
 const t = translatorFor("en");
-const console = consoleOf("console", "Main");
-const project = projectOf("project", console.id, "Website");
+const workspace = workspaceOf("workspace", "Main");
+const project = projectOf("project", workspace.id, "Website");
 
 function mountMenus() {
   const handlers = { onOpenDialog: vi.fn(), onSetPinned: vi.fn(), onFocus: vi.fn(), onSelectSession: vi.fn(), onOpenArchive: vi.fn(), onOpenProjectDirectory: vi.fn(), onOpenSystemTerminal: vi.fn() } as unknown as SidebarHandlers;
   const host = mountHost(<>
     <ActionMenu label="Project actions" items={() => projectMenu(t, handlers, project, [], { gitStatus: gitStatusOf(project.id), memory: true })} />
-    <ActionMenu label="Console actions" items={() => consoleMenu(t, console, handlers, [], { memory: true })} />
+    <ActionMenu label="Workspace actions" items={() => workspaceMenu(t, workspace, handlers, [], { memory: true })} />
   </>);
   const open = async (label: string) => {
     await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
@@ -53,15 +53,15 @@ it.each([
   expect(document.querySelector("[role=menu]")).toBeNull();
 });
 
-describe("console menu letters", () => {
-  it.each([["Add project", "A", "new-project"], ["Console settings", "E", "edit-console"], ["Memory", "M", "console-memory"], ["Delete console", "D", "delete-console"]])("takes %s with %s", async (label, letter, kind) => {
+describe("workspace menu letters", () => {
+  it.each([["Add project", "A", "new-project"], ["Workspace settings", "E", "edit-workspace"], ["Memory", "M", "workspace-memory"], ["Delete workspace", "D", "delete-workspace"]])("takes %s with %s", async (label, letter, kind) => {
     const { handlers, open, key } = mountMenus();
-    const menu = await open("Console actions");
+    const menu = await open("Workspace actions");
     expect(item(menu, label).querySelector("kbd")?.textContent).toBe(letter);
     expect(item(menu, "View archive").querySelector("kbd")).toBeNull();
     expect(item(menu, "View archive").getAttribute("aria-keyshortcuts")).toBeNull();
     key(menu, letter.toLowerCase());
-    expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind, console });
+    expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind, workspace });
     expect(document.querySelector("[role=menu]")).toBeNull();
   });
 
@@ -71,8 +71,8 @@ describe("console menu letters", () => {
     expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "edit-project", project });
     key(document.body, "e");
     expect(handlers.onOpenDialog).toHaveBeenCalledTimes(1);
-    key(await open("Console actions"), "e");
-    expect(handlers.onOpenDialog).toHaveBeenLastCalledWith({ kind: "edit-console", console });
+    key(await open("Workspace actions"), "e");
+    expect(handlers.onOpenDialog).toHaveBeenLastCalledWith({ kind: "edit-workspace", workspace });
     expect(handlers.onOpenDialog).toHaveBeenCalledTimes(2);
   });
 });

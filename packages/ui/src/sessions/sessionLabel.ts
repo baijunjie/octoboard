@@ -5,7 +5,7 @@ import { displayColumns, ellipsize } from "../i18n/displayColumns";
 import { isolate } from "../i18n/isolate";
 import { joinPhrases } from "../i18n/joinPhrases";
 import type { Language } from "../i18n/languages";
-import type { Account, Console, Project, ProviderInfo, Session, Settings } from "../protocol";
+import type { Account, Workspace, Project, ProviderInfo, Session, Settings } from "../protocol";
 import type { ShownStatusKind } from "./sessionStatus";
 
 /** Keeps the current task between the custom name and the fixed default. Each name is
@@ -50,36 +50,36 @@ function titleText(t: Translate, session: Session, mark: (value: string) => stri
 }
 
 /** Where a session is, as `sessionLocation` and `sessionLocationContent` word it: the name of its project, which is
- * the whole answer, or a message of its own (a project that is gone, a console session, one whose console is gone),
- * with the console's name for the one that takes it. A console session has no project, so it is named for its
- * console instead. */
+ * the whole answer, or a message of its own (a project that is gone, a hub session, one whose workspace is gone),
+ * with the workspace's name for the one that takes it. A hub session has no project, so it is named for its
+ * workspace instead. */
 export type SessionLocationPhrase =
   | { name: string }
-  | { key: "session.location.project" | "session.location.ownConsoleSession" }
-  | { key: "session.location.consoleSession"; console: string };
+  | { key: "session.location.project" | "session.location.ownHubSession" }
+  | { key: "session.location.hubSession"; workspace: string };
 
 /** Chooses how to tell the user where a session is, since the daemon's `Session` record itself only carries ids. */
-export function sessionLocationPhrase(session: Session, consoles: Map<string, Console>, projects: Map<string, Project>): SessionLocationPhrase {
+export function sessionLocationPhrase(session: Session, workspaces: Map<string, Workspace>, projects: Map<string, Project>): SessionLocationPhrase {
   if (session.project_id) {
     const project = projects.get(session.project_id);
     return project ? { name: project.name } : { key: "session.location.project" };
   }
-  const owner = consoles.get(session.console_id);
-  return owner ? { key: "session.location.consoleSession", console: owner.name } : { key: "session.location.ownConsoleSession" };
+  const owner = workspaces.get(session.workspace_id);
+  return owner ? { key: "session.location.hubSession", workspace: owner.name } : { key: "session.location.ownHubSession" };
 }
 
 /** Where to tell the user a session is, as plain text. The name comes back isolated even where it is the whole
- * answer rather than part of a sentence: a caller cannot tell that case from the console session's wording, so
+ * answer rather than part of a sentence: a caller cannot tell that case from the hub session's wording, so
  * isolating there instead would isolate the sentence too. */
 export function sessionLocation(
   t: Translate,
   session: Session,
-  consoles: Map<string, Console>,
+  workspaces: Map<string, Workspace>,
   projects: Map<string, Project>,
 ): string {
-  const phrase = sessionLocationPhrase(session, consoles, projects);
+  const phrase = sessionLocationPhrase(session, workspaces, projects);
   if ("name" in phrase) return isolate(phrase.name);
-  return "console" in phrase ? t(phrase.key, { console: isolate(phrase.console) }) : t(phrase.key);
+  return "workspace" in phrase ? t(phrase.key, { workspace: isolate(phrase.workspace) }) : t(phrase.key);
 }
 
 /** The longest the location may be, in columns, within a line capped by `sessionWithLocation`'s `maxColumns`. */
@@ -94,7 +94,7 @@ const MIN_TITLE_COLUMNS = 8;
 export function sessionWithLocation(
   t: Translate,
   session: Session,
-  consoles: Map<string, Console>,
+  workspaces: Map<string, Workspace>,
   projects: Map<string, Project>,
   maxColumns?: number,
 ): string {
@@ -102,7 +102,7 @@ export function sessionWithLocation(
   const project = session.project_id ? projects.get(session.project_id) : undefined;
   const title = sessionDisplayTitle(t, session);
   if (project && (project.name === session.title || project.name === session.default_title)) return maxColumns === undefined ? title : ellipsize(title, maxColumns);
-  const location = sessionLocation(t, session, consoles, projects);
+  const location = sessionLocation(t, session, workspaces, projects);
   if (maxColumns === undefined) return t("session.withLocation", { session: isolate(title), location });
   const shortLocation = ellipsize(location, MAX_LOCATION_COLUMNS);
   // What the language puts between the two (" — ", "，"), measured by leaving both out.
@@ -175,7 +175,7 @@ export function sessionAccountModelLine(t: Translate, session: Session, accounts
 /** A session row's accessible name: the row is one button, so its icons are not announced, and the
  * title, agent and its account, status and pin all have to be in this. `owner` is the session this
  * (project) session is bound to, and naming it here is what tells assistive technology who it
- * reports to. For a console session that is the fact the binding badge shows visually — the badge
+ * reports to. For a hub session that is the fact the binding badge shows visually — the badge
  * carries no information its tooltip does not, so it carries none the row's own label does not
  * either. For a project session there is no badge at all: the row is listed under its owner, and
  * this name is the only place that nesting is put into words. */
@@ -199,7 +199,7 @@ export function sessionAriaLabel(
 
 /** A session row's whole accessible name: `sessionAriaLabel` for the first of `owners`, a `bound to` phrase for each
  * further one, and `modelLabel` last. The row is one button, so the model line beside the agent's mark reaches assistive
- * technology only through this name. Which owners a row names is the row's own call (what it is listed under, the console
+ * technology only through this name. Which owners a row names is the row's own call (what it is listed under, the hub
  * session above it); an absent one is skipped. */
 export function sessionRowName(
   t: Translate,

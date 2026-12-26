@@ -41,7 +41,7 @@ final class ProcessesModel {
       phase = .loaded
       refreshFailed = false
     } catch .daemon(let error) where error.code == "session_not_running" {
-      // A console session with no process lists none.
+      // A hub session with no process lists none.
       trees = []
       phase = .loaded
       refreshFailed = false
@@ -61,7 +61,7 @@ extension EnvironmentValues {
   @Entry var selectedSessionID: String? = nil
 }
 
-/// The content of the Processes panel of a project or a console session: the trees it follows, grouped by session
+/// The content of the Processes panel of a project or a hub session: the trees it follows, grouped by session
 /// with the project's own processes after them, each with Stop and, on a project session's tree, Keep. Read again every
 /// 3 seconds while on screen.
 struct ProcessesPanel: View {
@@ -75,8 +75,8 @@ struct ProcessesPanel: View {
     if case .project(let project) = owner { project } else { nil }
   }
 
-  private var consoleSession: String? {
-    if case .consoleSession(let session) = owner { session } else { nil }
+  private var hubSession: String? {
+    if case .hubSession(let session) = owner { session } else { nil }
   }
 
   var body: some View {
@@ -110,18 +110,18 @@ struct ProcessesPanel: View {
       followSelection(model)
       while !Task.isCancelled {
         if model.phase != .failed {
-          await model.read(client: client, project: project, session: model.filter ?? consoleSession)
+          await model.read(client: client, project: project, session: model.filter ?? hubSession)
         }
         try? await Task.sleep(for: .seconds(3))
       }
     }
     .onChange(of: selectedSession) { followSelection(model) }
     .onChange(of: model.filter) {
-      Task { await model.read(client: client, project: project, session: model.filter ?? consoleSession) }
+      Task { await model.read(client: client, project: project, session: model.filter ?? hubSession) }
     }
     .onChange(of: client.state) { _, state in
       if state == .connected {
-        Task { await model.read(client: client, project: project, session: model.filter ?? consoleSession) }
+        Task { await model.read(client: client, project: project, session: model.filter ?? hubSession) }
       }
     }
   }
@@ -164,7 +164,7 @@ struct ProcessesPanel: View {
       } actions: {
         Button(l.shared("error.tryAgain")) {
           model.phase = .loading
-          Task { await model.read(client: client, project: project, session: model.filter ?? consoleSession) }
+          Task { await model.read(client: client, project: project, session: model.filter ?? hubSession) }
         }
       }
     case .loaded:
@@ -192,7 +192,7 @@ struct ProcessesPanel: View {
               client: client, tree: tree, offersKeep: ProcessList.offersKeep(tree, inProjectPanel: project != nil)
             ) {
               model.removed.insert(tree.id)
-              Task { await model.read(client: client, project: project, session: model.filter ?? consoleSession) }
+              Task { await model.read(client: client, project: project, session: model.filter ?? hubSession) }
             }
           }
         }
@@ -206,7 +206,7 @@ struct ProcessesPanel: View {
         ForEach(sections.project, id: \.id) { tree in
           ProcessCard(client: client, tree: tree, offersKeep: false) {
             model.removed.insert(tree.id)
-            Task { await model.read(client: client, project: project, session: model.filter ?? consoleSession) }
+            Task { await model.read(client: client, project: project, session: model.filter ?? hubSession) }
           }
         }
       } header: {

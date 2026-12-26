@@ -16,8 +16,8 @@ keeps working, and such a value:
 
 - **A status the window does not know** is *status unknown*: see "Status unknown" in
   `docs/product/session-statuses.md`.
-- **A session of a kind the window does not know** that belongs to no project is listed among its console's console
-  sessions, for display only: none of a console session's own features, such as its colour, is offered for it. One that
+- **A session of a kind the window does not know** that belongs to no project is listed among its workspace's hub
+  sessions, for display only: none of a hub session's own features, such as its colour, is offered for it. One that
   belongs to a project is listed under that project as usual.
 - **A session request** of an action or a session kind the window does not know is not offered (see "The confirmation
   dialog" in `docs/product/session-requests.md`).

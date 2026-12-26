@@ -1,8 +1,8 @@
 # The Remote devices page
 
 The main window of the macOS and Windows applications has a **Remote devices page**, where the remote devices the
-owner has saved are listed, added, changed, removed and connected to. It is a page of the main window as a console's
-sessions are, and takes their place while it shows: the sidebar lists the saved remote devices instead of a console,
+owner has saved are listed, added, changed, removed and connected to. It is a page of the main window as a workspace's
+sessions are, and takes their place while it shows: the sidebar lists the saved remote devices instead of a workspace,
 and the content area shows the selected one's settings instead of a session. A remote window and a browser have no
 such page. What a remote device is, what is saved of one and what connecting to one does are in
 `docs/product/remote-daemons.md`.
@@ -14,7 +14,7 @@ The page is opened by:
 - the rail's **Remote devices** button, under the Scheduled tasks button (see "The rail" in
   `docs/product/window-layout.md`). The
   button only opens the page: pressed while the page shows, it does nothing. While the page shows, the button is drawn
-  with a filled circle behind its glyph and tells assistive technology it is the current item, and no console's avatar is
+  with a filled circle behind its glyph and tells assistive technology it is the current item, and no workspace's avatar is
   marked current. Its tooltip, and its name, are Remote devices, followed while any connection is held by how many
   are connected;
 - the **Remote Devices** item of the application's menus (see "Where remote devices are reached from" in
@@ -23,13 +23,13 @@ The page is opened by:
 - a question or a failure of a connection that the page has to show (see "Connecting from the page" and "What is handed
   to the page" below).
 
-**The page is left by going to another place of the window**: choosing a console's avatar on the rail, or anything that
-changes the current console or the selected session — a session chosen from a notification, the menu bar icon's menu
+**The page is left by going to another place of the window**: choosing a workspace's avatar on the rail, or anything that
+changes the current workspace or the selected session — a session chosen from a notification, the menu bar icon's menu
 or the waiting count — Back and Forward to a place without the page, the Scheduled tasks button, whose page then
 shows instead (see `docs/product/scheduled-tasks-page.md`), or Quote in the file viewer or the Find in files preview,
 which shows the conversation view it writes into (see "Selecting and copying" in `docs/product/file-viewer.md`). `Escape` does not leave it. What the window
 showed before is kept as it was while the page shows — the terminals go on with their state, the sidebar keeps its
-console's folds and filters — and is there again once the page is left.
+workspace's folds and filters — and is there again once the page is left.
 
 **The page is part of the navigation history** (see `docs/product/navigation-history.md`): opening it is a visit, and so
 is choosing another device on it. Opening a new device's form is not. A place naming a device that is no longer saved
@@ -53,7 +53,7 @@ Nothing but the frame is drawn, in the sidebar and in the content area, until th
 
 The sidebar lists the saved remote devices. It is the sessions' sidebar, docked, resized, hidden, floating and opened as
 a drawer as that one is (see `docs/product/pane-docking.md` and `docs/product/sidebar-drawer.md`), and it is there even
-with no console at all. To assistive technology it is named Remote devices.
+with no workspace at all. To assistive technology it is named Remote devices.
 
 - **Its header** reads **Remote devices**, with a **+** button, Add remote device.
 - **One row for each saved remote device**, in the order they were saved: a leading glyph that shows its connection
@@ -77,7 +77,7 @@ with no console at all. To assistive technology it is named Remote devices.
 - **With none saved**, one compact empty row says there are no remote devices yet; pressing it starts Add remote device
   (see "The compact row" in `docs/product/empty-states.md`). It stays while a new device's form is open.
 
-While the page shows, resting the mouse on a console's avatar does not float the sidebar in. In a window too narrow
+While the page shows, resting the mouse on a workspace's avatar does not float the sidebar in. In a window too narrow
 for the sidebar to dock, pressing the Remote devices button inside the open drawer leaves the drawer open, now listing
 the devices; choosing a device, or starting Add remote device, closes the drawer, as choosing a session does. The
 dimmed area behind the drawer is named Close remote devices.
@@ -258,19 +258,19 @@ Remote connections do not go through the local daemon, so the page works while t
 local daemon to show: while it connects to the daemon at launch, before anything has been read from it, and while
 that first connection is not answered; on the screen for a daemon that could not start; and on the screen for a daemon
 of another version, which takes the place of whatever the window showed. The main window then keeps its top bar, with
-Back and Forward, and its rail, which holds only the Remote devices button: no consoles, no New console and nothing of
+Back and Forward, and its rail, which holds only the Remote devices button: no workspaces, no New workspace and nothing of
 the rail's bottom group, Settings included. The content panel shows the daemon's state where the panes would be (see
 "The window chrome and the content panel" in `docs/product/window-layout.md`), with the connection banner as usual
 while that first connection is not answered.
 
 **A daemon lost once the window has shown what it read from it does not bring this frame back**: the window keeps the
-consoles, sessions and everything else it last read, with the connection banner along its bottom, while it reconnects
+workspaces, sessions and everything else it last read, with the connection banner along its bottom, while it reconnects
 (see "Losing the daemon connection" in `docs/product/application-lifecycle.md`).
 
 - **The page shows only when asked for**, by the Remote devices button, the menus' Remote Devices item or a question or
   failure handed to it; the brief connecting at launch never shows it.
 - **Back from the page returns to the daemon's state**, whichever of those states it is.
-- **A page opened while the local daemon could not be used is left once it can**, and the window shows its consoles,
+- **A page opened while the local daemon could not be used is left once it can**, and the window shows its workspaces,
   unless its form holds changes not saved: the page then stays, as one opened while the daemon could be used.
 - **A page opened while the local daemon could be used stays** when the daemon becomes unusable, and again when it
   becomes usable, with the form as it was.

@@ -1,6 +1,6 @@
 //! A task's script step: executing it for a run, what its result means, and what a started session
 //! is told of it. The script runs in the directory the task's session would (the project's, or the
-//! console's), with the environment the agents are launched with plus the variables that name the
+//! workspace's), with the environment the agents are launched with plus the variables that name the
 //! run, and is ended, with everything it started, once its timeout passes or the daemon stops.
 //! Which shell runs an inline script, and how a process group is ended, are the platform's
 //! (`platform::shell`, `processes::subprocess`).
@@ -27,7 +27,7 @@ pub(crate) const TASK_ID_VARIABLE: &str = "OCTOBOARD_TASK_ID";
 pub(crate) const RUN_ID_VARIABLE: &str = "OCTOBOARD_RUN_ID";
 /// `scheduled`, `catch_up` or `run_now`.
 pub(crate) const TRIGGER_VARIABLE: &str = "OCTOBOARD_TRIGGER";
-/// The project's directory; not set for a console task.
+/// The project's directory; not set for a workspace task.
 pub(crate) const PROJECT_DIR_VARIABLE: &str = "OCTOBOARD_PROJECT_DIR";
 
 /// One run of a task executing its script, counted in [`AppState::scripts_running`] for as long as
@@ -86,7 +86,7 @@ pub(super) async fn execute(
     let _running = Running::begin(state, &task.id);
     let Some(directory) = working_directory(state, task) else {
         return Executed::Ended(could_not_start(&anyhow::anyhow!(
-            "the task's project or console is gone"
+            "the task's project or workspace is gone"
         )));
     };
     let variables = variables(task, trigger, run_id, &directory);
@@ -140,7 +140,7 @@ fn runner_failed() -> Executed {
     )))
 }
 
-/// The directory a task's session starts in: the project's, or the console's. A directory that is
+/// The directory a task's session starts in: the project's, or the workspace's. A directory that is
 /// not there is the script's failure to start, as it is a session's.
 fn working_directory(state: &Arc<AppState>, task: &ScheduledTask) -> Option<PathBuf> {
     match &task.project_id {
@@ -151,9 +151,9 @@ fn working_directory(state: &Arc<AppState>, task: &ScheduledTask) -> Option<Path
             .map(|project| PathBuf::from(project.path)),
         None => state
             .store
-            .require_console(&task.console_id)
+            .require_workspace(&task.workspace_id)
             .ok()
-            .map(|console| PathBuf::from(console.workdir)),
+            .map(|workspace| PathBuf::from(workspace.workdir)),
     }
 }
 

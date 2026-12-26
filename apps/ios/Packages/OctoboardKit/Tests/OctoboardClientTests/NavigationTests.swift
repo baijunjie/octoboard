@@ -15,32 +15,32 @@ private let projectPanels = PanelAvailability(
 @Suite struct NavigationTests {
   private func withProjectSession() throws -> NavigationState {
     var state = NavigationState()
-    state.select(try session(F.session(id: "s1", console: "c1", project: "p1", title: "")))
+    state.select(try session(F.session(id: "s1", workspace: "c1", project: "p1", title: "")))
     return state
   }
 
   @Test func selectingASessionGivesTheRightPaneToItsOwnOwnerAndClosesThePanel() throws {
     var state = NavigationState()
     state.panel = .terminal
-    state.select(try session(F.session(id: "s1", console: "c1", project: "p1", title: "")))
+    state.select(try session(F.session(id: "s1", workspace: "c1", project: "p1", title: "")))
     #expect(state.owner == .project("p1"))
     #expect(state.panel == nil)
     #expect(state.selectedSession == "s1")
-    state.select(try session(F.session(id: "cs", console: "c2", title: "")))
-    #expect(state.owner == .consoleSession("cs"))
-    #expect(state.consoleID == "c2")
+    state.select(try session(F.session(id: "cs", workspace: "c2", title: "")))
+    #expect(state.owner == .hubSession("cs"))
+    #expect(state.workspaceID == "c2")
   }
 
-  @Test func switchingConsoleShowsTheSessionLastSelectedThere() throws {
+  @Test func switchingWorkspaceShowsTheSessionLastSelectedThere() throws {
     var state = try withProjectSession()
-    let other = try session(F.session(id: "s2", console: "c2", title: ""))
+    let other = try session(F.session(id: "s2", workspace: "c2", title: ""))
     state.select(other)
-    state.showConsole("c1", sessions: ["s2": other])
+    state.showWorkspace("c1", sessions: ["s2": other])
     // s1 is not among the sessions any more: no session is shown there, and no right pane.
     #expect(state.selectedSession == nil)
     #expect(state.owner == nil)
-    state.showConsole("c2", sessions: ["s2": other])
-    #expect(state.owner == .consoleSession("s2"))
+    state.showWorkspace("c2", sessions: ["s2": other])
+    #expect(state.owner == .hubSession("s2"))
   }
 
   @Test func aSwipeTowardTheLeadingEdgeOpensAndCyclesPanels() throws {
@@ -171,9 +171,9 @@ private let projectPanels = PanelAvailability(
 
   @Test func aProjectFoldsByDefaultOnlyWhileInactiveAndAChoiceLastsUntilThatChanges() throws {
     let project = try JSONDecoder().decode(
-      ControlOutput.Project.self, from: Data(F.frame(F.project(id: "p", console: "c", name: "p")).utf8))
+      ControlOutput.Project.self, from: Data(F.frame(F.project(id: "p", workspace: "c", name: "p")).utf8))
     let active = ProjectEntry(
-      project: project, rows: [NestedSession(session: try session(F.session(id: "s", console: "c", title: "")))],
+      project: project, rows: [NestedSession(session: try session(F.session(id: "s", workspace: "c", title: "")))],
       top: .idle)
     let inactive = ProjectEntry(project: project, rows: [], top: nil)
     var state = NavigationState()
@@ -199,11 +199,11 @@ private let projectPanels = PanelAvailability(
     #expect(withReport.swipeable == [.report, .files, .processes])
   }
 
-  @Test func aConsoleAlwaysCyclesBetweenReportAndProcesses() {
+  @Test func aWorkspaceAlwaysCyclesBetweenReportAndProcesses() {
     let store = DeviceStore()
-    let console = store.panels(for: .consoleSession("k"))
-    #expect(console.offered == [.report, .processes])
-    #expect(console.swipeable == console.offered)
+    let workspace = store.panels(for: .hubSession("k"))
+    #expect(workspace.offered == [.report, .processes])
+    #expect(workspace.swipeable == workspace.offered)
     #expect(store.panels(for: nil) == .none)
   }
 }

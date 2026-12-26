@@ -174,7 +174,7 @@ the agent may already have the copies.
 choosing one moves it there at once, with no confirmation. A message goes only to a session of its own level:
 
 - a project session's message to another session of the same project;
-- a console session's message to another console session of the same console.
+- a hub session's message to another hub session of the same workspace.
 
 The submenu lists every such session that is not archived — starting, running or interrupted alike, since each has a
 queue — other than the message's own, in one list with no headings, the newest first by when it started. The list is
@@ -378,7 +378,7 @@ Refusals:
 - `transfer_queued_message`, with nothing changed: `unknown_session` and `session_archived` for either session;
   `queued_message_not_found` for a message the queue no longer holds, or whose segments or command changed while it
   was being copied; `queued_message_sending` as for `withdraw_queued_message`; `unreadable_request` (`field` `to`) for
-  `to` being the session itself, of the other level, or outside its project or console, and (`field` `segments`) for a
+  `to` being the session itself, of the other level, or outside its project or workspace, and (`field` `segments`) for a
   file gone meanwhile; and, judged against the target's agent and queue as for
   `create_queued_message`, `field_required`, `provider_unsupported` and `limit_exceeded` (`limit` `queued_messages`,
   `max` 100).

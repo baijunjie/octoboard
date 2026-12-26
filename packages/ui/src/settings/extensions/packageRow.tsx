@@ -24,7 +24,7 @@ export function textMatches(query: string, ...texts: (string | undefined)[]): bo
  * line, or that there are none. */
 export function PackageDetails({ pkg, rules }: { pkg: ExtensionPackage; rules: readonly ExtensionRule[] | undefined }): React.ReactElement {
   const t = useT();
-  const consoles = useDaemonStore((s) => s.consoles);
+  const workspaces = useDaemonStore((s) => s.workspaces);
   const providers = useProviders();
   return (
     <>
@@ -34,7 +34,7 @@ export function PackageDetails({ pkg, rules }: { pkg: ExtensionPackage; rules: r
         <span className="flex gap-1">
           <span className="shrink-0">{t("settings.extensions.rules.label")}</span>
           <span className="flex min-w-0 flex-col gap-0.5">
-            {rules.map((rule, index) => <span key={index} dir="auto">{ruleWords(t, rule, consoles, providers)}</span>)}
+            {rules.map((rule, index) => <span key={index} dir="auto">{ruleWords(t, rule, workspaces, providers)}</span>)}
           </span>
         </span>
       )}

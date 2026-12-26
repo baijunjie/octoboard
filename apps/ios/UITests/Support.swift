@@ -71,7 +71,7 @@ class UITestCase: XCTestCase {
     if usesHomeColumns {
       let close = app.navigationBars.buttons["Close"].firstMatch
       if close.exists { close.tap() }
-      button("Switch console").waitOrFail()
+      button("Switch workspace").waitOrFail()
       return
     }
     let back = app.navigationBars.buttons["BackButton"].firstMatch
@@ -82,7 +82,7 @@ class UITestCase: XCTestCase {
   @MainActor
   func expectSessionList() {
     homeTab("Sessions").waitOrFail()
-    button("Switch console").waitOrFail()
+    button("Switch workspace").waitOrFail()
     if !usesHomeColumns {
       XCTAssertFalse(app.otherElements["Terminal input"].exists)
       XCTAssertFalse(app.textViews["Message to the session"].exists)
@@ -428,20 +428,20 @@ class UITestCase: XCTestCase {
     XCTAssertTrue(row.isSelected, "\(title) is not the session shown", file: file, line: line)
   }
 
-  /// Selects a console in the open native menu. Tap inside the row beyond the switcher's frame, which can
+  /// Selects a workspace in the open native menu. Tap inside the row beyond the switcher's frame, which can
   /// overlap the first option when the menu opens downwards.
   @MainActor
-  func selectConsoleMenuOption(_ name: String) {
+  func selectWorkspaceMenuOption(_ name: String) {
     let option = button(startingWith: name).waitOrFail()
-    eventually("The console menu option is not hittable") { option.isHittable }
+    eventually("The workspace menu option is not hittable") { option.isHittable }
     option.coordinate(withNormalizedOffset: CGVector(dx: 0.80, dy: 0.50)).tap()
   }
 
-  /// The console the sidebar's switcher shows: the first phrase of its value, which goes on to say when other consoles
+  /// The workspace the sidebar's switcher shows: the first phrase of its value, which goes on to say when other workspaces
   /// have updates.
   @MainActor
-  func shownConsole() -> String? {
-    (button("Switch console").value as? String)?.components(separatedBy: ", ").first
+  func shownWorkspace() -> String? {
+    (button("Switch workspace").value as? String)?.components(separatedBy: ", ").first
   }
 
 }

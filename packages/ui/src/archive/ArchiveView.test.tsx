@@ -9,9 +9,9 @@ import { partSelector } from "../primitives";
 import {
   archivedCoordinator,
   boundArchived,
-  boundConsoleSession,
-  console_,
-  otherConsoleSession,
+  boundHubSession,
+  workspace_,
+  otherHubSession,
   otherOwnerArchived,
   unboundArchived,
   underArchivedCoordinator,
@@ -31,12 +31,12 @@ import { fakeTimers, runOutTimers } from "../test/clock";
 // The clock's own timer would count as pending work in the marquee checks, which these tests do not use it for.
 vi.mock("../format/useNow", () => ({ useNow: () => 0 }));
 
-// Everything the fixture knows about besides `boundConsoleSession`'s own bound, archived sessions:
+// Everything the fixture knows about besides `boundHubSession`'s own bound, archived sessions:
 // its own (idle, not archived) row, a second owner, a session bound to that second owner, and an
 // unbound one. Passed in full so the view's own filtering, not the fixture, is what narrows it down.
-const OTHER_SESSIONS = [boundConsoleSession, otherConsoleSession, otherOwnerArchived, unboundArchived];
+const OTHER_SESSIONS = [boundHubSession, otherHubSession, otherOwnerArchived, unboundArchived];
 
-/** Renders the view for `boundConsoleSession`'s own scope and returns its container, for a test to
+/** Renders the view for `boundHubSession`'s own scope and returns its container, for a test to
  * query, and `rerender`, which renders it again with `changes` over the original arguments (changes
  * do not carry over from one call to the next). The root is unmounted when the test ends. */
 function renderArchiveView(
@@ -55,10 +55,10 @@ function renderArchiveView(
     act(() =>
       root.render(
         <ArchiveView
-          console={console_}
-          boundTo={boundConsoleSession}
+          workspace={workspace_}
+          boundTo={boundHubSession}
           sessions={sessions}
-          consoles={new Map([[console_.id, console_]])}
+          workspaces={new Map([[workspace_.id, workspace_]])}
           projects={new Map()}
           accounts={[]}
           defaultNames={{}}
@@ -77,7 +77,7 @@ function renderArchiveView(
   return { container, rerender: render };
 }
 
-it("lists a console session's own archived bound sessions, not its own archived row or an unrelated session", () => {
+it("lists a hub session's own archived bound sessions, not its own archived row or an unrelated session", () => {
   const { container } = renderArchiveView();
   const titles = Array.from(container.querySelectorAll("ul > li:has(button)")).map((li) => li.textContent ?? "");
   expect(titles).toHaveLength(boundArchived.length);
@@ -85,27 +85,27 @@ it("lists a console session's own archived bound sessions, not its own archived 
   for (const session of OTHER_SESSIONS) expect(titles.some((t) => t.includes(session.title))).toBe(false);
 });
 
-it("titles the view after the owning console session, not the console", () => {
+it("titles the view after the owning hub session, not the workspace", () => {
   const { container } = renderArchiveView();
   const section = container.querySelector("section[data-region='archive']");
-  expect(section?.getAttribute("aria-label")).toBe(`Archived sessions bound to ${isolate(boundConsoleSession.title)}`);
+  expect(section?.getAttribute("aria-label")).toBe(`Archived sessions bound to ${isolate(boundHubSession.title)}`);
 });
 
-it("deletes all of a console session's archive by naming that console session", () => {
+it("deletes all of a hub session's archive by naming that hub session", () => {
   const onOpenDialog = vi.fn();
   const { container } = renderArchiveView(onOpenDialog);
   const deleteAll = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Delete all");
   act(() => deleteAll?.click());
   expect(onOpenDialog).toHaveBeenCalledWith(
-    expect.objectContaining({ kind: "delete-archived", consoleSession: boundConsoleSession, project: undefined }),
+    expect.objectContaining({ kind: "delete-archived", hubSession: boundHubSession, project: undefined }),
   );
 });
 
 it("lists the sessions archived under a bound coordinator after it, inset, and names it for assistive technology", () => {
-  const { container } = renderArchiveView(undefined, undefined, [boundConsoleSession, archivedCoordinator, ...underArchivedCoordinator, ...boundArchived]);
+  const { container } = renderArchiveView(undefined, undefined, [boundHubSession, archivedCoordinator, ...underArchivedCoordinator, ...boundArchived]);
   const rows = Array.from(container.querySelectorAll<HTMLElement>("ul > li:has(button)"));
   // Newest first, except that the bound coordinator's own sessions follow it rather than being ranked
-  // against the console session's.
+  // against the hub session's.
   expect(rows.map((row) => [row.querySelector("[dir=auto]")?.textContent, row.className.includes("ms-[17px]")])).toEqual([
     [boundArchived[0].title, false],
     [archivedCoordinator.title, false],
@@ -134,10 +134,10 @@ it("leads a row's context badge with the ring of the share used where the agent 
   expect(row.textContent).toContain("130K");
 });
 
-it("shows the model and effort a row's session inherits from its console where it set and showed none", () => {
+it("shows the model and effort a row's session inherits from its workspace where it set and showed none", () => {
   const session = boundArchived[0];
-  const owner = { ...console_, project_session_launch: { ...console_.project_session_launch, [session.agent]: { compatibility: {}, model: "claude-sonnet-5-5", effort: "low" } } };
-  const { container } = renderArchiveView(undefined, undefined, [session], { consoles: new Map([[owner.id, owner]]) });
+  const owner = { ...workspace_, project_session_launch: { ...workspace_.project_session_launch, [session.agent]: { compatibility: {}, model: "claude-sonnet-5-5", effort: "low" } } };
+  const { container } = renderArchiveView(undefined, undefined, [session], { workspaces: new Map([[owner.id, owner]]) });
   expect(container.querySelector("ul > li:has(button)")?.textContent).toContain(`${isolate("Sonnet 5.5")} · ${isolate("low")}`);
 });
 

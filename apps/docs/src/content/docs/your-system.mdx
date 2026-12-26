@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../snippets/en/windows-uninstaller.mdx";
 ## The rule
 
 - <strong>What {productName} gives an agent reaches it at each launch, and only there.</strong> Its status hooks, its own MCP server and the role it describes to a session are passed when the agent starts, or kept in {productName}'s own folder. No file of yours or of an agent's is edited for them, so an agent you run on its own starts without any of it.
-- <strong>{productName} adds no hook of its own to your settings, and decides nothing about a project's folder for you.</strong> Whether a project's folder is trusted is for you to say and for the agent to record. The one folder {productName} answers for is a console's own, which is {productName}'s (see below).
+- <strong>{productName} adds no hook of its own to your settings, and decides nothing about a project's folder for you.</strong> Whether a project's folder is trusted is for you to say and for the agent to record. The one folder {productName} answers for is a workspace's own, which is {productName}'s (see below).
 - <strong>What an agent writes for itself is the agent's.</strong> Its conversation records, caches and logs, a login's credentials and the trust it records when its own question is answered are written as they are when you use the agent without {productName}. So is the set-up an agent's own program does the first time it runs in a configuration folder, which a background reading by {productName} can set off before your own first launch (see below).
 - <strong>Work inside your projects is not what this page is about.</strong> Editing a project's files, Git operations, branches and worktrees are the development work you add a project for.
 
@@ -50,14 +50,16 @@ Conversations, settings and trust records that agents save in their own accounts
 - <strong>Antigravity CLI</strong> may create the <code dir="ltr">antigravity-cli</code> and <code dir="ltr">config/projects</code> directories under <code dir="ltr">~/.gemini</code> at session startup.
 - If <strong>Grok Build</strong>'s <code dir="ltr">config.toml</code> is a link, changes to the theme, plugin switches and default model are written to its target when the session ends. Installed plugins are recorded in the existing plugin registry. Project folders you confirm as trusted are added to Grok's trust list.
 
-#### Trust records for console folders
+<span id="trust-records-for-console-folders"></span>
 
-Console sessions use a working folder belonging to {productName}. The app answers its trust prompt automatically. You decide whether to trust each project folder you add.
+#### Trust records for workspace folders
 
-| Agent | What stays after the console session ends? |
+Hub sessions use a working folder belonging to {productName}. The app answers its trust prompt automatically. You decide whether to trust each project folder you add.
+
+| Agent | What stays after the hub session ends? |
 | --- | --- |
-| Claude Code | The console folder keeps its entry in the trust list. |
-| Codex | Usually there is no entry. If the console folder is inside a Git repository, trust covers the whole repository. If you keep your entire home folder in Git, trust covers it all. |
+| Claude Code | The workspace folder keeps its entry in the trust list. |
+| Codex | Usually there is no entry. If the workspace folder is inside a Git repository, trust covers the whole repository. If you keep your entire home folder in Git, trust covers it all. |
 | Grok Build, Antigravity CLI, Qwen Code | The session uses a dedicated configuration or temporary files. Nothing is added to your personal trust list. |
 | GitHub Copilot CLI, Pi | The folder is trusted for the current session only. |
 | OpenCode | The agent does not ask whether to trust the folder. |
@@ -65,11 +67,11 @@ Console sessions use a working folder belonging to {productName}. The app answer
 <details>
 <summary>Where can I see or remove existing trust records?</summary>
 
-Trust records remain after deleting the console or uninstalling {productName}. Look in the account's configuration file to find and remove any relevant entries.
+Trust records remain after deleting the workspace or uninstalling {productName}. Look in the account's configuration file to find and remove any relevant entries.
 
-- For Claude Code, look in <code dir="ltr">.claude.json</code>, under <code dir="ltr">projects</code>, for an entry for the console folder.
+- For Claude Code, look in <code dir="ltr">.claude.json</code>, under <code dir="ltr">projects</code>, for an entry for the workspace folder.
 - For Codex, look in <code dir="ltr">config.toml</code> for <code dir="ltr">[projects."&lt;repository root&gt;"]</code>. The path here is the root of the repository.
-- Earlier versions may have left a <code dir="ltr">[folders."&lt;path&gt;"]</code> entry for the console folder in Grok Build's <code dir="ltr">trusted_folders.toml</code>.
+- Earlier versions may have left a <code dir="ltr">[folders."&lt;path&gt;"]</code> entry for the workspace folder in Grok Build's <code dir="ltr">trusted_folders.toml</code>.
 
 </details>
 
@@ -113,7 +115,7 @@ The folder the program was installed in stays, and so does any line you added to
 
 ### What stays
 
-{productName}'s own folders are left, so a later installation finds your consoles, sessions and settings again. To remove them as well, delete them: you lose every console, session record and setting.
+{productName}'s own folders are left, so a later installation finds your workspaces, sessions and settings again. To remove them as well, delete them: you lose every workspace, session record and setting.
 
 - <strong>Its data folder</strong>, on the computer or server where sessions ran: <code dir="ltr">{system.dataDir}</code> (<code dir="ltr">{system.dataDirWindows}</code> on Windows). On macOS and Linux, <code dir="ltr">{system.removeDataDir}</code> removes it.
 - <strong>The desktop app's own folder:</strong> <code dir="ltr">{system.appDataMac}</code> on macOS; <code dir="ltr">{system.appDataWindows}</code> and <code dir="ltr">{system.appLocalDataWindows}</code> on Windows.

@@ -1,7 +1,7 @@
 use super::*;
 use crate::protocol::{Account, AccountQuota, Event, QuotaWindow, QuotaWindowKind, Role};
 use crate::test_support::{
-    app_state, console, insert_project, output_containing, running, stand_in_launch, Launched,
+    app_state, insert_project, output_containing, running, stand_in_launch, workspace, Launched,
     ScratchDir, StandIn,
 };
 use crate::time::now_millis;
@@ -13,7 +13,7 @@ type Started = Arc<Mutex<Vec<StandIn>>>;
 
 const CONVERSATION: &str = "projects/slug/a0000000-0000-4000-8000-000000000001.jsonl";
 
-/// A project session `w` of Claude Code, owned by the console session `owner` (which has a
+/// A project session `w` of Claude Code, owned by the hub session `owner` (which has a
 /// process that takes messages), with its conversation in the default account's directory,
 /// ending on a usage limit, and a process watched for its end; two accounts, `claude-a`
 /// ("Work A") and `claude-b`; and the setting that switches sessions automatically on. The
@@ -47,9 +47,9 @@ impl Fixture {
         let (state, dir) = app_state(label);
         state
             .store
-            .insert_console(&crate::protocol::Console {
+            .insert_workspace(&crate::protocol::Workspace {
                 workdir: dir.to_string_lossy().into_owned(),
-                ..console(&dir)
+                ..workspace(&dir)
             })
             .unwrap();
         let project_dir = dir.join("project");
@@ -57,7 +57,7 @@ impl Fixture {
         insert_project(&state, &project_dir);
         state
             .store
-            .insert_session(&crate::test_support::console_session(
+            .insert_session(&crate::test_support::hub_session(
                 "owner",
                 SessionStatus::Idle,
             ))

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { launch, newBenchPage } from "./playwright.mjs";
 
-/** The profile of `reps` rounds of the step across the three consoles, printed to stdout. */
+/** The profile of `reps` rounds of the step across the three workspaces, printed to stdout. */
 export async function profileSteps({ url, dist, step = "avatar", reps = 6, throttle, chromium }) {
   // source-map-js is a dependency of Vite's PostCSS, not of this package: resolve it from Vite.
   const requireFromVite = createRequire(createRequire(import.meta.url).resolve("vite/package.json"));
@@ -24,7 +24,7 @@ export async function profileSteps({ url, dist, step = "avatar", reps = 6, throt
   try {
     const { page, cdp } = await newBenchPage(browser);
     await page.goto(url);
-    const avatar = (n) => page.getByRole("navigation", { name: "Consoles and window controls" }).getByRole("button", { name: new RegExp(`^⁨Console ${n}⁩`) });
+    const avatar = (n) => page.getByRole("navigation", { name: "Workspaces and window controls" }).getByRole("button", { name: new RegExp(`^⁨Workspace ${n}⁩`) });
     const card = (name) => page.getByRole("button", { name: new RegExp(`^⁨${name}⁩ session`) });
     const idle = () => page.evaluate(() => window.__perf.waitIdle(400));
     const stopProfile = async () => (await cdp.send("Profiler.stop")).profile;

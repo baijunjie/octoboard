@@ -1,4 +1,4 @@
-//! The Octoboard MCP server: the orchestration and settings tools the console session drives
+//! The Octoboard MCP server: the orchestration and settings tools the hub session drives
 //! Octoboard with, the narrower set a project session that can own sessions drives its own project
 //! with, the reporting tool a bound project session answers through, the reads every session has
 //! with one scope, and the tools every session shares information and asks the user for a session
@@ -14,7 +14,7 @@
 //! protection rejects loopback HTTP outright, which is already why its hooks cannot be HTTP either.
 //!
 //! What the server announces and what sessions are told of it — the tool catalogue, the role
-//! descriptions and the console session's instruction text — is static data in
+//! descriptions and the hub session's instruction text — is static data in
 //! [`crate::session_tools`], which the adapters and messaging read too; this module announces the
 //! catalogue and runs its calls: [`dispatch`] checks and routes a call, [`tools`] holds one file
 //! per family of tools, and [`lookup`] and [`views`] are what the tools share, reading arguments
@@ -22,6 +22,7 @@
 
 pub mod connector_bridge;
 pub(crate) mod dispatch;
+mod legacy;
 mod lookup;
 pub mod stdio;
 #[cfg(test)]

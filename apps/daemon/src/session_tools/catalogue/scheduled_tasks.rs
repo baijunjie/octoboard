@@ -1,5 +1,5 @@
-//! The tools that read and change scheduled tasks, for the sessions that may: console sessions
-//! (their console's tasks) and project coordinators (their own project's).
+//! The tools that read and change scheduled tasks, for the sessions that may: hub sessions
+//! (their workspace's tasks) and project coordinators (their own project's).
 
 use serde_json::{json, Value};
 
@@ -15,7 +15,7 @@ macro_rules! about_tasks {
          opening task, after running the task's script first when it has one; schedules are read \
          in the daemon machine's local time zone. The sessions a task starts are the user's own: \
          they report to the user, not to you, and you and they can only exchange information \
-         (`inform_session`) — unless the task reports to a console session (`launch.bound_to`), \
+         (`inform_session`) — unless the task reports to a hub session (`launch.bound_to`), \
          which then owns them. Tasks belong to the user: create, \
          change, turn on or off, delete or run one only when the user asked you to."
     };
@@ -35,10 +35,10 @@ macro_rules! asks_first {
 /// What a task is shown as, in the reads and in the writes' `task`.
 macro_rules! task_fields {
     () => {
-        "a task is shown with its `id`, `console`, `project` (null for a console task), `launch` \
+        "a task is shown with its `id`, `workspace`, `project` (null for a workspace task), `launch` \
          (the launch settings as stored: `title`, `agent`, `account` as an account's id, `model`, \
          `effort`, `compatibility` and `bound_to`; one left out follows the project's, else the \
-         console's, setting at each run, and `null` for `account`, `model` or `effort` is the \
+         workspace's, setting at each run, and `null` for `account`, `model` or `effort` is the \
          default account, the default model and the agent's own effort), `prompt`, `schedule`, \
          `enabled`, `auto_archive`, `catch_up_hours`, `script` (the script step as \
          `create_scheduled_task` takes it; null for a task without one), `script_running` \
@@ -56,7 +56,7 @@ fn launch_schema() -> Value {
         "description": "The launch settings of the sessions the task starts, as `open_session` \
                         takes them (`list_agent_models` lists the models and efforts an agent \
                         offers); each is checked as `open_session` checks it when the task is \
-                        saved. A setting left out follows the project's, else the console's, \
+                        saved. A setting left out follows the project's, else the workspace's, \
                         setting at each run. On an update it replaces the task's launch settings \
                         whole, so name every setting to keep.",
         "properties": {
@@ -72,7 +72,7 @@ fn launch_schema() -> Value {
                 "enum": agent_enum_or_null(),
                 "description": "The agent the session runs. Left out or null with no \
                                 `account` either, it is automatic: each run picks the \
-                                project's default agent, else the console's, or the next added \
+                                project's default agent, else the workspace's, or the next added \
                                 agent when none of its accounts can be used, with the model, \
                                 effort and switches that agent inherits. Named, every run \
                                 keeps to it. Pass one only when the user asked for it.",
@@ -84,7 +84,7 @@ fn launch_schema() -> Value {
                                 account. It must belong to `agent`; without an `agent`, a name \
                                 that fits accounts of several agents is refused. Left out, it \
                                 is automatic: each run starts from the project's account for \
-                                the agent, else the console's, or with automatic account \
+                                the agent, else the workspace's, or with automatic account \
                                 selection on the one whose weekly quota resets soonest, and \
                                 takes another account of the same agent when that one cannot \
                                 be used. Named, the default account included, every run \
@@ -96,28 +96,28 @@ fn launch_schema() -> Value {
                 "description": "The model of the session; blank or null is the default model \
                                 (`list_agent_models` names it, and lists the ones the agent \
                                 offers). Left out, it follows the project's setting, else the \
-                                console's.",
+                                workspace's.",
             },
             "effort": {
                 "type": ["string", "null"],
                 "description": "The reasoning effort of the session; blank or null is the \
                                 agent's own default. `list_agent_models` lists the levels each \
                                 model offers. Left out, it follows the project's setting, else \
-                                the console's.",
+                                the workspace's.",
             },
             "compatibility": {
                 "type": "object",
                 "description": "The compatibility switches the session holds its own value for, \
                                 by setting id (`get_settings` lists each agent's switches): \
                                 `true` or `false` holds that value; one left out follows the \
-                                project's, else the console's, else the application-wide value.",
+                                project's, else the workspace's, else the application-wide value.",
                 "additionalProperties": { "type": "boolean" },
             },
             "bound_to": {
                 "type": "string",
-                "description": "For a project task, the id of a console session of the task's \
-                                console that the started sessions report to, which then owns \
-                                them. Left out, they report to the user. Ignored for a console \
+                "description": "For a project task, the id of a hub session of the task's \
+                                workspace that the started sessions report to, which then owns \
+                                them. Left out, they report to the user. Ignored for a workspace \
                                 task.",
             },
         },
@@ -184,7 +184,7 @@ fn auto_archive_schema() -> Value {
                         are stopped as in any archive, except those marked Keep. A first turn \
                         that stops on the account's usage limit, was cancelled or failed is not \
                         archived, and neither is a later turn. It does nothing for a session \
-                        that reports to a console session (`launch.bound_to`), which archives \
+                        that reports to a hub session (`launch.bound_to`), which archives \
                         itself on its `done` report. Left out, false on a create, and unchanged \
                         on an update. Set it only when the user asked for the sessions to be \
                         cleaned up after they ran.",
@@ -213,7 +213,7 @@ fn script_schema() -> Value {
                         task's session; the script's exit code and the last 16 KB of its \
                         standard output and of its standard error are recorded on the run, and \
                         handed to the session after the prompt. It runs in the project's \
-                        directory (the console's directory for a console task), with the user's \
+                        directory (the workspace's directory for a workspace task), with the user's \
                         login shell environment plus `OCTOBOARD_TASK_ID`, `OCTOBOARD_RUN_ID`, \
                         `OCTOBOARD_TRIGGER` (`scheduled`, `catch_up` or `run_now`) and, for a \
                         project task, `OCTOBOARD_PROJECT_DIR`. It is killed, with everything it \
@@ -262,8 +262,8 @@ fn script_schema() -> Value {
     })
 }
 
-/// The `project` argument of the tools of a console session, which names one among its console's.
-fn console_project(what: &str) -> Value {
+/// The `project` argument of the tools of a hub session, which names one among its workspace's.
+fn workspace_project(what: &str) -> Value {
     json!({
         "type": ["string", "null"],
         "description": what,
@@ -278,13 +278,13 @@ fn task_schema() -> Value {
     })
 }
 
-/// `list_scheduled_tasks`, for a console session and for a project coordinator alike: what it
+/// `list_scheduled_tasks`, for a hub session and for a project coordinator alike: what it
 /// returns is the tasks within the caller's reach.
 pub(super) const LIST_SCHEDULED_TASKS: ToolDef = ToolDef {
     name: "list_scheduled_tasks",
     description: concat!(
-        "List the scheduled tasks within your reach: for a console session, the tasks of this \
-         console, console tasks and those of its projects; for a project session, the tasks of \
+        "List the scheduled tasks within your reach: for a hub session, the tasks of this \
+         workspace, workspace tasks and those of its projects; for a project session, the tasks of \
          your own project. ",
         about_tasks!(),
         " Returns `tasks`, oldest first, where ",
@@ -304,7 +304,7 @@ pub(super) const LIST_SCHEDULED_TASK_RUNS: ToolDef = ToolDef {
                   `catch_up` for an occurrence missed while the daemon was not running, made up \
                   once, or `run_now`) and `outcome`: `{kind: \"started\", session, \
                   started_independent}` for a run that started the session `session` \
-                  (`started_independent` is true when the task names a console session to report \
+                  (`started_independent` is true when the task names a hub session to report \
                   to that could not take sessions by then, so the session reports to none), or \
                   `{kind: \"condition_not_met\", script}` for one whose script ended but whose \
                   condition did not hold, so it started none and did not fail, or \
@@ -318,13 +318,13 @@ pub(super) const LIST_SCHEDULED_TASK_RUNS: ToolDef = ToolDef {
     schema: || object_schema(json!({ "task": task_schema() }), &["task"]),
 };
 
-/// `create_scheduled_task` as a console session has it: a console task, or a task of any of the
-/// console's projects.
-pub(super) const CONSOLE_CREATE_SCHEDULED_TASK: ToolDef = ToolDef {
+/// `create_scheduled_task` as a hub session has it: a workspace task, or a task of any of the
+/// workspace's projects.
+pub(super) const WORKSPACE_CREATE_SCHEDULED_TASK: ToolDef = ToolDef {
     name: "create_scheduled_task",
     description: concat!(
-        "Create a scheduled task in this console: a console task, which starts a console session, \
-         or a task of one of this console's projects, which starts a project session. ",
+        "Create a scheduled task in this workspace: a workspace task, which starts a hub session, \
+         or a task of one of this workspace's projects, which starts a project session. ",
         about_tasks!(),
         " ",
         asks_first!(),
@@ -340,7 +340,7 @@ pub(super) const PROJECT_CREATE_SCHEDULED_TASK: ToolDef = ToolDef {
     name: "create_scheduled_task",
     description: concat!(
         "Create a scheduled task of this project, which starts a project session of it. You \
-         cannot create a task for another project or for the console. ",
+         cannot create a task for another project or for the workspace. ",
         about_tasks!(),
         " ",
         asks_first!(),
@@ -371,20 +371,20 @@ fn create_schema(with_project: bool) -> Value {
         "catch_up_hours": catch_up_hours_schema(),
     });
     if with_project {
-        properties["project"] = console_project(
+        properties["project"] = workspace_project(
             "The project's id, or its name when that is unambiguous, for a project task. Left \
-             out or null, it is a console task, which starts a console session.",
+             out or null, it is a workspace task, which starts a hub session.",
         );
     }
     object_schema(properties, &["schedule"])
 }
 
-/// `update_scheduled_task` as a console session has it.
-pub(super) const CONSOLE_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
+/// `update_scheduled_task` as a hub session has it.
+pub(super) const WORKSPACE_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
     name: "update_scheduled_task",
     description: concat!(
-        "Change a scheduled task of this console. Name only what changes: `project` moves the \
-         task to another project of this console, or to the console with null; `launch` replaces \
+        "Change a scheduled task of this workspace. Name only what changes: `project` moves the \
+         task to another project of this workspace, or to the workspace with null; `launch` replaces \
          its launch settings whole; `prompt`, `schedule`, `script` (null removes it), \
          `auto_archive` and `catch_up_hours` replace theirs. Every field of the result is checked, \
          not only the changed \
@@ -408,7 +408,7 @@ pub(super) const PROJECT_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
          launch settings whole; `prompt`, `schedule`, `script` (null removes it), \
          `auto_archive` and `catch_up_hours` replace theirs. The task stays a task of this project: \
          you cannot move it \
-         to another project or to the console. Every field of the result is checked, not only the \
+         to another project or to the workspace. Every field of the result is checked, not only the \
          changed ones. Turning the task on or off is `set_scheduled_task_enabled`. ",
         about_tasks!(),
         " ",
@@ -435,9 +435,9 @@ fn update_schema(with_project: bool) -> Value {
         "catch_up_hours": catch_up_hours_schema(),
     });
     if with_project {
-        properties["project"] = console_project(
+        properties["project"] = workspace_project(
             "The project's id, or its name when that is unambiguous, to move the task to; null \
-             makes it a console task. Left out, the task stays where it is.",
+             makes it a workspace task. Left out, the task stays where it is.",
         );
     }
     object_schema(properties, &["task"])
@@ -496,7 +496,7 @@ pub(super) const RUN_SCHEDULED_TASK: ToolDef = ToolDef {
 };
 
 /// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the role
-/// descriptions and the console instructions name in their place.
+/// descriptions and the workspace instructions name in their place.
 pub(super) const SCHEDULED_TASKS_GUIDE: ToolDef = ToolDef {
     name: "scheduled_tasks_guide",
     description: "Read before you list, create, change, turn on or off, run or delete scheduled \

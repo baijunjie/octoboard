@@ -201,7 +201,7 @@ pub(crate) async fn ask_to_change(
     let request = Request::new(
         caller,
         agent,
-        target.console_id.clone(),
+        target.workspace_id.clone(),
         target.project_id.clone(),
         Ask::Change(change),
         false,

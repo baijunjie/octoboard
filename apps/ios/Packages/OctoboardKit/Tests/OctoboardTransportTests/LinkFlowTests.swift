@@ -284,10 +284,10 @@ let ownerKey = String(repeating: "a1", count: 32)
 let hello = #"{"type":"hello","generation":\#(ProtocolGeneration.current),"daemon_version":"0.1.0-beta.7"}"#
 /// An event that is not the snapshot.
 let sessionDeleted = #"{"type":"session_deleted","session":"s-1"}"#
-/// A snapshot the daemon's first release sent (`OctoboardProtocolTests/Fixtures`).
+/// A snapshot of this protocol generation (`OctoboardProtocolTests/Fixtures`).
 let snapshot: String = {
   let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("OctoboardProtocolTests/Fixtures/control-output/released-snapshot.json")
+    .appendingPathComponent("OctoboardProtocolTests/Fixtures/control-output/snapshot.json")
   return (try? String(contentsOf: file, encoding: .utf8)) ?? ""
 }()
 
@@ -516,8 +516,8 @@ func reconnected(_ states: inout AsyncStream<LinkState>.AsyncIterator) async thr
     #expect(order.devices.map(\.name) == ["first", "second"])
   }
 
-  @Test func aDaemonOfAnotherGenerationIsRefusedWithoutReconnecting() async throws {
-    let other = ProtocolGeneration.current + 1
+  @Test(arguments: [ProtocolGeneration.current - 1, ProtocolGeneration.current + 1])
+  func aDaemonOfAnotherGenerationIsRefusedWithoutReconnecting(other: Int) async throws {
     let host = ScriptedHost(
       fingerprint: "SHA256:host",
       answer: {
@@ -540,12 +540,22 @@ func reconnected(_ states: inout AsyncStream<LinkState>.AsyncIterator) async thr
             appGeneration: ProtocolGeneration.current)))
   }
 
-  @Test func aHelloOfAnotherGenerationIsRefusedToo() async throws {
-    let otherHello = #"{"type":"hello","generation":99,"daemon_version":"9.0.0"}"#
+  @Test(arguments: [true, false])
+  func aHelloOfAnotherGenerationIsRefusedToo(released: Bool) async throws {
+    // The daemon may have been replaced between the address probe and the first control frame.
+    let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("OctoboardProtocolTests/Fixtures/generation-8")
+    let frames =
+      released
+      ? try ["hello.json", "released-snapshot.json"].map {
+        try String(contentsOf: fixtures.appendingPathComponent($0), encoding: .utf8)
+      }
+      : [#"{"type":"hello","generation":99,"daemon_version":"9.0.0"}"#]
+    let socket = ScriptedChannel(acceptedKey: ownerKey, frames: frames)
     let host = ScriptedHost(
       fingerprint: "SHA256:host",
       answer: { $0 == RemoteShell.probe ? CommandResult(status: 0, stdout: "", stderr: "") : address() },
-      channel: { _ in ScriptedChannel(acceptedKey: ownerKey, frames: [otherHello]) })
+      channel: { _ in socket })
     var pinned = device
     pinned.fingerprint = "SHA256:host"
     let link = ManagedDaemonLink(
@@ -555,7 +565,9 @@ func reconnected(_ states: inout AsyncStream<LinkState>.AsyncIterator) async thr
     link.connect()
     let state = try await reach(link) { if case .stopped = $0 { true } else { false } }
     guard case .stopped(.generationMismatch(let daemon, _)) = state else { Issue.record("\(state)"); return }
-    #expect(daemon.daemonVersion == "9.0.0")
+    #expect(daemon.daemonVersion == (released ? "0.2.5" : "9.0.0"))
+    #expect(daemon.generation == (released ? 8 : 99))
+    #expect(socket.written.dropFirst().allSatisfy { $0.first == 0x88 })
   }
 
   @Test func whereNoDaemonRunsTheUserIsOfferedToStartIt() async throws {

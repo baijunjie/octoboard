@@ -1600,7 +1600,7 @@ mod tests {
     /// of it was given, and go with the session's record when it is deleted.
     #[test]
     fn the_versions_a_launch_was_given_go_with_the_session() {
-        use super::super::test_support::{console, console_session};
+        use super::super::test_support::{hub_session, workspace};
         let (store, _dir) = temp_store("extensions-version-uses");
         store
             .insert_extension(&package("e1", "lint", ExtensionOrigin::Import))
@@ -1608,9 +1608,11 @@ mod tests {
         store
             .insert_extension(&package("e2", "review", ExtensionOrigin::Import))
             .unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         for id in ["s1", "s2"] {
-            store.insert_session(&console_session(id)).unwrap();
+            store.insert_session(&hub_session(id)).unwrap();
         }
         let (lint, review) = ("e1-v".to_string(), "e2-v".to_string());
         store

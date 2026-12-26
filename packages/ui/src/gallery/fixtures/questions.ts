@@ -2,14 +2,14 @@ import { tokenMarker } from "../../composer/draftSegments";
 import type { QuestionImage } from "../../protocol";
 import type { Preferences } from "../../fixtures/preferences";
 import type { Ui } from "../../fixtures/interact";
-import { consoleOf, markdownContent, pageOf, projectOf, queuedMessage, questionSetContent, questionSetOf, sessionOf, shellTerminalOf, snapshotState, standingNoticeOf, type FieldsQuestionSpec, type QuestionSpec } from "../../fixtures/builders";
+import { workspaceOf, markdownContent, pageOf, projectOf, queuedMessage, questionSetContent, questionSetOf, sessionOf, shellTerminalOf, snapshotState, standingNoticeOf, type FieldsQuestionSpec, type QuestionSpec } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { attachmentFiles } from "./composer";
 
 const GROUP = "Questions";
 
-const console_ = consoleOf("c-q", "Main");
-const project = projectOf("p-q", console_.id, "Website");
+const workspace_ = workspaceOf("c-q", "Main");
+const project = projectOf("p-q", workspace_.id, "Website");
 
 /** An image as a question carries it, a flat coloured picture of the given size (the thumbnail keeps its proportions). */
 function sketch(description: string, fill: string, accent: string, width: number, height: number): QuestionImage {
@@ -46,11 +46,11 @@ const retryQuestions: QuestionSpec[] = [
   },
 ];
 
-const retrySession = sessionOf("s-q-retry", console_.id, project.id, "Choose the retry strategy", "idle");
+const retrySession = sessionOf("s-q-retry", workspace_.id, project.id, "Choose the retry strategy", "idle");
 const retrySet = questionSetOf("qs-retry", retrySession.id, questionSetContent(retryQuestions));
 
 // One question with ten options, each with a description, to show scrolling when the window is too short for the page.
-const longSession = sessionOf("s-q-long", console_.id, project.id, "Choose the rollout regions", "idle");
+const longSession = sessionOf("s-q-long", workspace_.id, project.id, "Choose the rollout regions", "idle");
 const longSet = questionSetOf(
   "qs-long",
   longSession.id,
@@ -77,7 +77,7 @@ const longSet = questionSetOf(
 );
 
 // Two questions, the first showing three pictures of different shapes.
-const illustrationSession = sessionOf("s-q-images", console_.id, project.id, "Pick the empty-state illustration", "idle");
+const illustrationSession = sessionOf("s-q-images", workspace_.id, project.id, "Pick the empty-state illustration", "idle");
 const illustrationSet = questionSetOf(
   "qs-images",
   illustrationSession.id,
@@ -106,7 +106,7 @@ const illustrationSet = questionSetOf(
 
 // Two questions, the first a multiple choice with Other chosen and its written answer left empty. The second is
 // unanswered: Submit on the last page finds the first fault, which is back on the first question.
-const environmentSession = sessionOf("s-q-invalid", console_.id, project.id, "Decide the test environments", "idle");
+const environmentSession = sessionOf("s-q-invalid", workspace_.id, project.id, "Decide the test environments", "idle");
 const environmentSet = questionSetOf(
   "qs-invalid",
   environmentSession.id,
@@ -123,7 +123,7 @@ const environmentSet = questionSetOf(
 );
 
 // Two questions, both answered with a note on the last, so Submit can be pressed.
-const rolloutSession = sessionOf("s-q-submit", console_.id, project.id, "Plan the rollout", "idle");
+const rolloutSession = sessionOf("s-q-submit", workspace_.id, project.id, "Plan the rollout", "idle");
 const rolloutSet = questionSetOf(
   "qs-submit",
   rolloutSession.id,
@@ -137,7 +137,7 @@ const rolloutSet = questionSetOf(
 const SCRATCH = "/Users/dev/.octoboard/scratch/s-q-attach";
 const LOGIN_ERROR = `${SCRATCH}/login-error.png`;
 const BUILD_LOG = `${SCRATCH}/build.log`;
-const attachSession = sessionOf("s-q-attach", console_.id, project.id, "Write the migration notes", "idle");
+const attachSession = sessionOf("s-q-attach", workspace_.id, project.id, "Write the migration notes", "idle");
 const attachSet = questionSetOf(
   "qs-attach",
   attachSession.id,
@@ -153,11 +153,11 @@ const attachNote =
   + ". The stack trace " + tokenMarker({ kind: "attachment", id: "att-trace" }) + " is on its way.";
 
 // One session whose card the user collapsed.
-const collapsedSession = sessionOf("s-q-collapsed", console_.id, project.id, "Rename the config keys", "idle");
+const collapsedSession = sessionOf("s-q-collapsed", workspace_.id, project.id, "Rename the config keys", "idle");
 const collapsedSet = questionSetOf("qs-collapsed", collapsedSession.id, questionSetContent(retryQuestions.slice(0, 2)));
 
 // A session with a standing notice, whose banner the expanded card is stacked below.
-const noticeSession = sessionOf("s-q-notice", console_.id, project.id, "Check the lockfile", "idle", {
+const noticeSession = sessionOf("s-q-notice", workspace_.id, project.id, "Check the lockfile", "idle", {
   standing_notices: [
     standingNoticeOf("hooks_not_received", { agent: "Claude Code" }, "Claude Code has not reported through its hooks, so the session runs as it would in a plain terminal: its status comes from what the program itself shows."),
   ],
@@ -166,7 +166,7 @@ const noticeSet = questionSetOf("qs-notice", noticeSession.id, questionSetConten
 
 // A set that arrives while the Terminal panel is maximized: the session is selected and the terminal maximized first, and the
 // daemon then names the set on the session's record and sends it, as it does when the agent asks.
-const terminalSession = sessionOf("s-q-terminal", console_.id, project.id, "Move the build to Vite", "idle");
+const terminalSession = sessionOf("s-q-terminal", workspace_.id, project.id, "Move the build to Vite", "idle");
 const arrivingSet = questionSetOf("qs-terminal", terminalSession.id, questionSetContent(retryQuestions.slice(0, 2)));
 const setArrives = (ui: Ui) =>
   ui.daemonEvents(
@@ -174,14 +174,14 @@ const setArrives = (ui: Ui) =>
     { type: "question_set", id: null, session: terminalSession.id, question_set: arrivingSet },
   );
 
-const hub = sessionOf("s-q-hub", console_.id, undefined, "Release hub", "idle", { colour: "teal" });
+const hub = sessionOf("s-q-hub", workspace_.id, undefined, "Release hub", "idle", { colour: "teal" });
 const hubSet = questionSetOf("qs-hub", hub.id, questionSetContent(retryQuestions.slice(0, 2)));
 
 // A set whose question pages, between them, show every kind of field a question can hold: the first three pages the
 // report form's input fields (text, text area, number, then date, time and date and time, then radio, select,
 // checkboxes, toggle and slider), the last a decision among them (presets, Other, a note) and a short question after it.
 // The first question carries a description and pictures, keyed by its first field.
-const fieldsSession = sessionOf("s-q-fields", console_.id, project.id, "Prepare the 1.4.0 release", "idle");
+const fieldsSession = sessionOf("s-q-fields", workspace_.id, project.id, "Prepare the 1.4.0 release", "idle");
 const platforms = [{ value: "macos", label: "macOS", recommended: true }, { value: "windows", label: "Windows", recommended: true }, { value: "linux", label: "Linux", recommended: true }];
 const fieldQuestions: Array<QuestionSpec | FieldsQuestionSpec> = [
   {
@@ -243,7 +243,7 @@ const fieldsSet = questionSetOf("qs-fields", fieldsSession.id, questionSetConten
 
 // Three questions in which later parts wait for an answer: a field under the first, and a whole question after the
 // second. Nothing is chosen yet.
-const conditionSession = sessionOf("s-q-conditions", console_.id, project.id, "Deploy the search index", "idle");
+const conditionSession = sessionOf("s-q-conditions", workspace_.id, project.id, "Deploy the search index", "idle");
 const conditionSet = questionSetOf(
   "qs-conditions",
   conditionSession.id,
@@ -267,7 +267,7 @@ const conditionSet = questionSetOf(
 
 // Texts written with the inline marks and lists every description takes: the short question's description in paragraphs with
 // bold headings, one with lists, and an option's; then the labels and descriptions of the other fields.
-const markdownSession = sessionOf("s-q-markdown", console_.id, project.id, "检查提交前的误报", "idle");
+const markdownSession = sessionOf("s-q-markdown", workspace_.id, project.id, "检查提交前的误报", "idle");
 const markdownSet = questionSetOf(
   "qs-markdown",
   markdownSession.id,
@@ -301,7 +301,7 @@ const markdownSet = questionSetOf(
 
 // Descriptions with the blocks of a whole Markdown document: a short question's with a table wider than a narrow window, a
 // field's with a small and a wide one, and one with headings, a quote, code and a task list.
-const tableSession = sessionOf("s-q-table", console_.id, project.id, "选择迁移方案", "idle");
+const tableSession = sessionOf("s-q-table", workspace_.id, project.id, "选择迁移方案", "idle");
 const tableSet = questionSetOf(
   "qs-table",
   tableSession.id,
@@ -332,11 +332,11 @@ const tableSet = questionSetOf(
   ]),
 );
 
-const failedSession = sessionOf("s-q-failed", console_.id, project.id, "Trim the dependency list", "idle");
+const failedSession = sessionOf("s-q-failed", workspace_.id, project.id, "Trim the dependency list", "idle");
 const failedSet = questionSetOf("qs-failed", failedSession.id, questionSetContent(retryQuestions.slice(0, 1)));
 
 const stateOf = (sessions: ReturnType<typeof sessionOf>[], extra: Partial<Parameters<typeof snapshotState>[0]> = {}) =>
-  snapshotState({ consoles: [console_], projects: [project], sessions, ...extra });
+  snapshotState({ workspaces: [workspace_], projects: [project], sessions, ...extra });
 
 const TERMINAL_ONLY: Preferences = { panelStacks: { project: { open: ["terminal"], shares: {} } } };
 // No panel beside the conversation: the card spans the terminal's width.
@@ -523,10 +523,10 @@ export const questionsScenarios: Scenario[] = [
     steps: [openSession(terminalSession.title), (ui) => ui.pressInPanel("terminal", ui.t("panel.maximize")), setArrives],
   },
   {
-    id: "questions-console-session",
+    id: "questions-hub-session",
     group: GROUP,
     category: "normal",
-    title: "A console session's Questions card beside its Report panel",
+    title: "A hub session's Questions card beside its Report panel",
     description:
       "In a wide window, the Questions card and the docked Report card start at the same height, with a 10 px gap between them. At 768 px and narrower, the Report card floats over the conversation area and covers the Questions card. In a wide window at a preview height of 700 the card covers the message composer's editor: select words of the report, right-click them and choose Quote. The card collapses into its banner and the composer, focused, holds the words as a block quote.",
     state: stateOf([hub], { pages: { [hub.id]: [pageOf("p-q-hub", hub.id, markdownContent("Two sessions finished since the last report.", "Release status"), 20)] } }),

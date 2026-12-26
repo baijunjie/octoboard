@@ -11,7 +11,7 @@ use super::agents::{AgentId, Change, Launch, LaunchChange, PerAgent};
 #[cfg(test)]
 use super::bindings;
 use super::configuration::{
-    AccountResolution, ExportedConsoles, ProjectResolution, SettingsSection,
+    AccountResolution, ExportedWorkspaces, ProjectResolution, SettingsSection,
 };
 use super::daemon_update::DaemonUpdateChannel;
 use super::extension_rules::ExtensionRule;
@@ -20,7 +20,7 @@ use super::fields::{default_true, present_option};
 use super::git_workflow::{
     GitWorkflowOverride, GitWorkflowOverrideChanges, GitWorkflowSettingsChanges,
 };
-use super::records::{ConsoleSessionColour, ProjectAccount, ProjectSource};
+use super::records::{HubSessionColour, ProjectAccount, ProjectSource};
 use super::scheduled_tasks::{Schedule, ScheduledTaskLaunch, ScheduledTaskScript};
 use super::session_branches::SessionBranchTarget;
 use super::settings::KeepAwakeWhen;
@@ -42,7 +42,7 @@ pub enum TerminalAppearance {
 /// changes are broadcast to every client instead and carry no id.
 ///
 /// `id` belongs to the envelope alone. Inside a request, what it acts on is named for its kind —
-/// `console`, `project`, `session` — because one flattened object carries both: a request field
+/// `workspace`, `project`, `session` — because one flattened object carries both: a request field
 /// named `id` would collide with the envelope's and silently lose one of the two, leaving the
 /// daemon acting on the request id as if it were a record id.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
@@ -60,7 +60,7 @@ pub struct Request {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RequestBody {
-    CreateConsole {
+    CreateWorkspace {
         name: String,
         default_agent: AgentId,
         /// Absent means project sessions follow `default_agent`.
@@ -72,12 +72,12 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable, as = "bindings::PartialPerAgent<String>"))]
         accounts: PerAgent<Option<String>>,
-        /// Each agent's model and reasoning effort for the console's console sessions; an agent
+        /// Each agent's model and reasoning effort for the workspace's hub sessions; an agent
         /// or a field left out, or blank, means the agent's own default.
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable, as = "bindings::PartialPerAgent<bindings::LaunchRequest>"))]
         launch: PerAgent<Launch>,
-        /// Each agent's model and reasoning effort for the console's project sessions whose
+        /// Each agent's model and reasoning effort for the workspace's project sessions whose
         /// project and session name none, with the same rule as `launch`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable, as = "bindings::PartialPerAgent<bindings::LaunchRequest>"))]
@@ -85,13 +85,13 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         icon: Option<String>,
-        /// Absent or blank means no addition to the console session's instructions.
+        /// Absent or blank means no addition to the hub session's instructions.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console_session_prompt: Option<String>,
+        hub_session_prompt: Option<String>,
     },
-    UpdateConsole {
-        console: String,
+    UpdateWorkspace {
+        workspace: String,
         #[cfg_attr(test, ts(optional))]
         name: Option<String>,
         #[cfg_attr(test, ts(optional))]
@@ -107,7 +107,7 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable, as = "bindings::PartialPerAgent<Change<String>>"))]
         accounts: PerAgent<Change<String>>,
-        /// Each agent's console session model and effort: an agent or a field left out is left
+        /// Each agent's hub session model and effort: an agent or a field left out is left
         /// alone; an explicit `null` (or a blank string) clears it back to the agent's own
         /// default.
         #[serde(default)]
@@ -125,7 +125,7 @@ pub enum RequestBody {
         /// Absent leaves the addition alone; an explicit `null` (or a blank string) clears it.
         #[serde(default, deserialize_with = "present_option")]
         #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
-        console_session_prompt: Option<Option<String>>,
+        hub_session_prompt: Option<Option<String>>,
         /// The version of each field this request changes that the client read it at (the
         /// record's `versions`), by path. Absent or empty means the write is not checked. A path
         /// that is not a versioned field of the record is refused with `unreadable_request`; any
@@ -135,11 +135,11 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional, type = "Record<string, number>"))]
         base_versions: Option<BTreeMap<String, u64>>,
     },
-    DeleteConsole {
-        console: String,
+    DeleteWorkspace {
+        workspace: String,
     },
     AddProject {
-        console_id: String,
+        workspace_id: String,
         source: ProjectSource,
         #[cfg_attr(test, ts(optional))]
         path: Option<String>,
@@ -150,7 +150,7 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         default_agent: Option<AgentId>,
         /// Each agent's account as a [`ProjectAccount`]; an agent left out, or `null`, inherits
-        /// the console's reference. An account that names none of that agent's is refused with
+        /// the workspace's reference. An account that names none of that agent's is refused with
         /// `unknown_account`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable, as = "bindings::PartialPerAgent<ProjectAccount>"))]
@@ -162,7 +162,7 @@ pub enum RequestBody {
         launch: PerAgent<Launch>,
         /// Whether an absent `default_agent` is filled in from the directory's marker files. Absent
         /// is true; a client that has already shown the user the detection, and so sends what it
-        /// showed, sends false to have "inherit from console" kept as chosen.
+        /// showed, sends false to have "inherit from workspace" kept as chosen.
         #[serde(default = "default_true")]
         #[cfg_attr(test, ts(optional = nullable))]
         detect_default_agent: bool,
@@ -192,7 +192,7 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         name: Option<String>,
         /// Absent leaves the project's default agent alone; an explicit `null` clears it, which is
-        /// how the project goes back to following the console's project session agent (else its
+        /// how the project goes back to following the workspace's project session agent (else its
         /// `default_agent`). The attribute is what keeps those two apart: serde otherwise reads a
         /// present `null` into the outer `Option` as `None`, exactly as if the field had not been
         /// sent.
@@ -200,7 +200,7 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
         default_agent: Option<Option<AgentId>>,
         /// Each agent's account as a [`ProjectAccount`]: an agent left out is left alone; an
-        /// explicit `null` puts it back to inheriting the console's reference. An account that
+        /// explicit `null` puts it back to inheriting the workspace's reference. An account that
         /// names none of that agent's is refused with `unknown_account`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable, as = "bindings::PartialPerAgent<Change<ProjectAccount>>"))]
@@ -259,7 +259,7 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         inspection: Option<String>,
         /// Deletes the memory of the project's place as well (see `list_memories`). Refused with
-        /// `memory_place_in_use` while another project, of any console, is at the same place.
+        /// `memory_place_in_use` while another project, of any workspace, is at the same place.
         /// Absent is false, which keeps it: `list_orphaned_memories` finds it afterwards.
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable))]
@@ -316,19 +316,19 @@ pub enum RequestBody {
         agent_session_id: String,
     },
     /// The configuration document, answered with `configuration_exported`: the regions picked by
-    /// `consoles` (`one`, the console `console`; `all`; or `none`), `settings_sections` (the
+    /// `workspaces` (`one`, the workspace `workspace`; `all`; or `none`), `settings_sections` (the
     /// application settings of those sections of Settings, written in one `settings` region) and
     /// `include_accounts` (the account structure, never a credential). Absent fields keep their
-    /// older meaning: `consoles` is `one` when `console` is given and `all` otherwise,
-    /// `settings_sections` is every section exactly when every console is exported (none
+    /// older meaning: `workspaces` is `one` when `workspace` is given and `all` otherwise,
+    /// `settings_sections` is every section exactly when every workspace is exported (none
     /// otherwise; an empty list writes no `settings` region), and `include_accounts` is false.
     /// A section is written with the keys the daemon holds, so General carries only
     /// `interface_language`, and only when the daemon holds one. A request that would export
-    /// nothing is refused with `export_empty`, `consoles: "one"` without a `console` with
-    /// `field_required`, and a console that does not exist with `unknown_console`. `console` is
+    /// nothing is refused with `export_empty`, `workspaces: "one"` without a `workspace` with
+    /// `field_required`, and a workspace that does not exist with `unknown_workspace`. `workspace` is
     /// read only for `one`. Reads what is stored; touches no session, runs no `git`.
-    /// `projects`, read only for `one`, lists the ids of the console's projects to export; absent
-    /// is every one of them, empty is none, and an id that is not a project of that console is
+    /// `projects`, read only for `one`, lists the ids of the workspace's projects to export; absent
+    /// is every one of them, empty is none, and an id that is not a project of that workspace is
     /// refused with `unknown_project`.
     /// `include_paths` says whether each project's absolute directory path is written; absent is
     /// true. False writes only the directory's name, and a remote that cannot be cloned from (a
@@ -340,10 +340,10 @@ pub enum RequestBody {
     ExportConfiguration {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        consoles: Option<ExportedConsoles>,
+        workspaces: Option<ExportedWorkspaces>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         projects: Option<Vec<String>>,
@@ -374,15 +374,15 @@ pub enum RequestBody {
         document: serde_json::Value,
     },
     /// Applies a configuration document and answers with `configuration_imported`: creates a new
-    /// console for each console in it, and associates each project with the directory its
+    /// workspace for each workspace in it, and associates each project with the directory its
     /// `resolutions` entry chooses. A project with no entry is left out. The document is refused
-    /// as `inspect_configuration` refuses it, and a resolution naming a console or project the
+    /// as `inspect_configuration` refuses it, and a resolution naming a workspace or project the
     /// document does not have, naming one twice, or choosing a `directory` that is neither an
     /// absolute path nor starts with `~/`, is refused with `import_resolution_invalid`; all of
     /// that before anything is created.
     ///
-    /// With `apply_accounts` the document's accounts are created first, so the consoles' and
-    /// projects' account references bind to them, then the consoles and projects, then the
+    /// With `apply_accounts` the document's accounts are created first, so the workspaces' and
+    /// projects' account references bind to them, then the workspaces and projects, then the
     /// settings. `account_resolutions` give a document account another directory or leave it out.
     ImportConfiguration {
         #[cfg_attr(test, ts(type = "unknown"))]
@@ -417,13 +417,13 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable))]
         account_resolutions: Vec<AccountResolution>,
-        /// Whether to create the document's consoles and projects; absent means true. Without
-        /// them no console or project is created and `resolutions` are not read.
+        /// Whether to create the document's workspaces and projects; absent means true. Without
+        /// them no workspace or project is created and `resolutions` are not read.
         #[serde(default = "default_true")]
         #[cfg_attr(test, ts(optional = nullable))]
-        apply_consoles: bool,
+        apply_workspaces: bool,
         /// Whether to create the document's connectors in the extension library, after the
-        /// consoles; absent means false. A connector whose name the library has already is kept
+        /// workspaces; absent means false. A connector whose name the library has already is kept
         /// as it is. Asking for them of a document that carries none is refused with
         /// `import_connectors_missing`.
         #[serde(default)]
@@ -452,22 +452,22 @@ pub enum RequestBody {
         settings_versions: Option<BTreeMap<String, u64>>,
     },
     OpenSession {
-        console_id: String,
+        workspace_id: String,
         #[cfg_attr(test, ts(optional))]
         project_id: Option<String>,
-        /// The session's agent; absent takes the project's default, else the console's project
+        /// The session's agent; absent takes the project's default, else the workspace's project
         /// session agent, else its `default_agent`.
         #[cfg_attr(test, ts(optional))]
         agent: Option<AgentId>,
         /// The account this session's agent reads, by id. Absent leaves the choice to the
-        /// project's reference for that agent, else the console's, else the default account; an
-        /// explicit `null` chooses the default account outright, whatever the project or console
+        /// project's reference for that agent, else the workspace's, else the default account; an
+        /// explicit `null` chooses the default account outright, whatever the project or workspace
         /// refers to. A reference that names no account of the session's agent is refused with
         /// `unknown_account`.
         #[serde(default, deserialize_with = "present_option")]
         #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
         account: Option<Option<String>>,
-        /// Absent inherits the project's (or console's) current setting; null or blank uses the
+        /// Absent inherits the project's (or workspace's) current setting; null or blank uses the
         /// agent's own default. A string is trimmed and kept for every later launch.
         #[serde(default, deserialize_with = "present_option")]
         #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
@@ -478,7 +478,7 @@ pub enum RequestBody {
         /// The compatibility switches (provider settings declaring `compatibility_with`) the
         /// session holds its own value for, by setting id, with the rule `effort` has: absent for a
         /// switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-        /// to following the project's (else the console's, else the agent's). An unknown setting,
+        /// to following the project's (else the workspace's, else the agent's). An unknown setting,
         /// or one a launch cannot hold, is refused with `unreadable_request`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -492,8 +492,8 @@ pub enum RequestBody {
         default_title: Option<String>,
         /// The session this (project) session should report to. Absent means none: a session the
         /// user opens by hand stays outside the orchestration unless they choose one. Ignored for
-        /// the console session itself, which is never bound. Must name a console session of
-        /// `console_id`, or an unbound project session of `project_id`, or the request is refused
+        /// the hub session itself, which is never bound. Must name a hub session of
+        /// `workspace_id`, or an unbound project session of `project_id`, or the request is refused
         /// with `unknown_session`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -577,7 +577,7 @@ pub enum RequestBody {
         /// The compatibility switches (provider settings declaring `compatibility_with`) the
         /// session holds its own value for, by setting id, with the rule `effort` has: absent for a
         /// switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-        /// to following the project's (else the console's, else the agent's). An unknown setting,
+        /// to following the project's (else the workspace's, else the agent's). An unknown setting,
         /// or one a launch cannot hold, is refused with `unreadable_request`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -596,7 +596,7 @@ pub enum RequestBody {
         terminal_appearance: Option<TerminalAppearance>,
     },
     /// Hands a session off to a new session of another agent, which takes its whole place: kind,
-    /// project or console, role, owner, the branches it is responsible for and the sessions it
+    /// project or workspace, role, owner, the branches it is responsible for and the sessions it
     /// owns. `agent` is required and must differ from the session's own (moving to another account
     /// of the same agent is `switch_session_account`). `account`, `model` and `effort` are as in
     /// `open_session`. The session must exist, not be archived, locked or starting, and not be busy:
@@ -621,7 +621,7 @@ pub enum RequestBody {
         /// The compatibility switches (provider settings declaring `compatibility_with`) the
         /// session holds its own value for, by setting id, with the rule `effort` has: absent for a
         /// switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-        /// to following the project's (else the console's, else the agent's). An unknown setting,
+        /// to following the project's (else the workspace's, else the agent's). An unknown setting,
         /// or one a launch cannot hold, is refused with `unreadable_request`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -694,7 +694,7 @@ pub enum RequestBody {
         #[cfg_attr(test, schemars(with = "super::schema::Flattened<ProcessTarget>"))]
         target: ProcessTarget,
     },
-    /// How many process trees each project and each console session has: running sessions' trees,
+    /// How many process trees each project and each hub session has: running sessions' trees,
     /// leftovers and kept trees alike. See `crate::coordinator::processes`.
     ListAllProcesses,
     /// Stops the process trees `ids` name that still qualify: a tree of a launch being followed,
@@ -734,16 +734,16 @@ pub enum RequestBody {
         keep: Vec<SessionBranchTarget>,
     },
     /// Removes every archived session of `project`, or every archived session under
-    /// `console_session` (bound to it, or to an archived coordinator bound to it), or, with
-    /// neither, every archived console session of `console`. Naming both is refused as
+    /// `hub_session` (bound to it, or to an archived coordinator bound to it), or, with
+    /// neither, every archived hub session of `workspace`. Naming both is refused as
     /// unreadable.
     DeleteArchivedSessions {
-        console: String,
+        workspace: String,
         #[cfg_attr(test, ts(optional))]
         project: Option<String>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console_session: Option<String>,
+        hub_session: Option<String>,
         /// Moves native records to the Trash for every session deleted; defaults to false.
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable))]
@@ -768,7 +768,7 @@ pub enum RequestBody {
     /// Refused for a project session, which carries no colour.
     SetSessionColour {
         session: String,
-        colour: ConsoleSessionColour,
+        colour: HubSessionColour,
     },
     /// The user's own message into a running session, `segments` in order
     /// ([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,
@@ -893,8 +893,8 @@ pub enum RequestBody {
     },
     /// Moves a queued message to the end of another session's queue, as a new message: `to` must
     /// be a different session that is not archived and of the same level as `session`: a project
-    /// session's message goes only to another session of the same project, a console session's
-    /// only to another console session of the same console. The new message keeps the mode, is
+    /// session's message goes only to another session of the same project, a hub session's
+    /// only to another hub session of the same workspace. The new message keeps the mode, is
     /// `waiting` with no `failure`, and has an id of its own; the images and files it has in
     /// `session`'s composer directory are copied into
     /// `to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message
@@ -903,7 +903,7 @@ pub enum RequestBody {
     /// `unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a
     /// message whose content changed while it was copied), `queued_message_sending`,
     /// `unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of
-    /// its project or console, (`field: segments`) for a file gone meanwhile, `field_required`,
+    /// its project or workspace, (`field: segments`) for a file gone meanwhile, `field_required`,
     /// `provider_unsupported` as `create_queued_message` is for the agent of `to`, and
     /// `limit_exceeded` (`queued_messages`) for a full queue of `to`.
     TransferQueuedMessage {
@@ -1029,29 +1029,29 @@ pub enum RequestBody {
     ReleaseSession {
         session: String,
     },
-    /// Binds an unbound project session to an owner at the user's request: a console session of
-    /// its console or a coordinator of its project (see
+    /// Binds an unbound project session to an owner at the user's request: a hub session of
+    /// its workspace or a coordinator of its project (see
     /// `crate::coordinator::bindings::bind_session`).
     BindSession {
         session: String,
         owner: String,
     },
-    /// The pages a session pushed. `session` is the session that pushed them, a console session
+    /// The pages a session pushed. `session` is the session that pushed them, a hub session
     /// or a project session.
     ListPages {
         session: String,
     },
-    /// The index of a memory, a console's (`console`) or a project's place's (`project`): every
+    /// The index of a memory, a workspace's (`workspace`) or a project's place's (`project`): every
     /// entry without its content, the most recently updated first. Answered with `memory_list`.
-    /// Neither or both of `console` and `project` is refused with `field_required` (`field`
-    /// `console`) or `unreadable_request`.
+    /// Neither or both of `workspace` and `project` is refused with `field_required` (`field`
+    /// `workspace`) or `unreadable_request`.
     ListMemories {
-        /// The console whose memory this is; exactly one of `console` and `project` is given.
+        /// The workspace whose memory this is; exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         /// A project whose place's memory this is (its host and stored path, shared by every
-        /// project there); exactly one of `console` and `project` is given.
+        /// project there); exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         project: Option<String>,
@@ -1059,12 +1059,12 @@ pub enum RequestBody {
     /// One entry of a memory, content included, by its id. Answered with `memory_content`;
     /// refused with `unknown_memory` when the memory has no entry of that id.
     ReadMemory {
-        /// The console whose memory this is; exactly one of `console` and `project` is given.
+        /// The workspace whose memory this is; exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         /// A project whose place's memory this is (its host and stored path, shared by every
-        /// project there); exactly one of `console` and `project` is given.
+        /// project there); exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         project: Option<String>,
@@ -1080,12 +1080,12 @@ pub enum RequestBody {
     /// `memory_content_too_long`; a new one past the memory's limit with `memory_full`. Answered
     /// with `ack`; every client hears of the entry saved, with its id, from `memory_saved`.
     SaveMemory {
-        /// The console whose memory this is; exactly one of `console` and `project` is given.
+        /// The workspace whose memory this is; exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         /// A project whose place's memory this is (its host and stored path, shared by every
-        /// project there); exactly one of `console` and `project` is given.
+        /// project there); exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         project: Option<String>,
@@ -1097,7 +1097,7 @@ pub enum RequestBody {
         summary: String,
         /// Markdown.
         content: String,
-        /// Whether a console's entry holds only on this machine: absent is false for a new entry
+        /// Whether a workspace's entry holds only on this machine: absent is false for a new entry
         /// and keeps the entry's value on an update. Ignored for project memory, which is never exported.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -1110,12 +1110,12 @@ pub enum RequestBody {
     /// Deletes one entry of a memory by its id, refused with `unknown_memory` when there is no
     /// such entry. Answered with `ack`; every client hears of it from `memories_deleted`.
     DeleteMemory {
-        /// The console whose memory this is; exactly one of `console` and `project` is given.
+        /// The workspace whose memory this is; exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         /// A project whose place's memory this is (its host and stored path, shared by every
-        /// project there); exactly one of `console` and `project` is given.
+        /// project there); exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         project: Option<String>,
@@ -1125,12 +1125,12 @@ pub enum RequestBody {
     /// Deletes every entry of a memory. Answered with `ack`; every client hears of the entries
     /// deleted from `memories_deleted`, unless there were none.
     DeleteMemories {
-        /// The console whose memory this is; exactly one of `console` and `project` is given.
+        /// The workspace whose memory this is; exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         /// A project whose place's memory this is (its host and stored path, shared by every
-        /// project there); exactly one of `console` and `project` is given.
+        /// project there); exactly one of `workspace` and `project` is given.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         project: Option<String>,
@@ -1342,7 +1342,7 @@ pub enum RequestBody {
     },
     /// Replaces the assignment rules of the package `extension` with `rules`, in order; an empty
     /// list leaves the package reaching no session. Reaches new and restarted sessions only.
-    /// Refused with `unknown_extension`, `unknown_console` for a rule naming a console there is
+    /// Refused with `unknown_extension`, `unknown_workspace` for a rule naming a workspace there is
     /// none of, `limit_exceeded` (`limit` `extension_rules`) past `max_rules` (of the
     /// `extension_rules` event) rules, and `extension_rules_changed` when `base_revision` is given
     /// and the rules are no longer at it. Answered with `extension_rules`; every client hears of
@@ -1629,7 +1629,7 @@ pub enum RequestBody {
         /// The compatibility switches (provider settings declaring `compatibility_with`) the
         /// session holds its own value for, by setting id, with the rule `effort` has: absent for a
         /// switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-        /// to following the project's (else the console's, else the agent's). An unknown setting,
+        /// to following the project's (else the workspace's, else the agent's). An unknown setting,
         /// or one a launch cannot hold, is refused with `unreadable_request`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -1763,10 +1763,10 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional, type = "Record<string, number>"))]
         base_versions: Option<BTreeMap<String, u64>>,
     },
-    /// Clears the reference of every console that refers to this account, which puts each one back
+    /// Clears the reference of every workspace that refers to this account, which puts each one back
     /// on its agent's default account, then removes the account. A session holding it is left
     /// alone — it already carries its own copy of the directory it launches with. Broadcasts
-    /// `settings_updated`, and a `console_upserted` for every console whose reference was cleared.
+    /// `settings_updated`, and a `workspace_upserted` for every workspace whose reference was cleared.
     ///
     /// With `trash_directory`, the account's config directory is moved to the system Trash first
     /// (never deleted outright), and the account removed only if that worked. Judged once before
@@ -1799,7 +1799,7 @@ pub enum RequestBody {
     AddAgent {
         agent: AgentId,
     },
-    /// Takes an agent off `Settings.added_agents`; its accounts, and the consoles, projects and
+    /// Takes an agent off `Settings.added_agents`; its accounts, and the workspaces, projects and
     /// sessions that use it, are left as they are. An undecided list is first filled, as for
     /// `add_agent`, and the request is refused with `added_agents_undecided` while it stays
     /// undecided. Answered with `ack` and no `settings_updated` of its own when the agent is not
@@ -2214,12 +2214,12 @@ pub enum RequestBody {
         binding: String,
         occurrence: String,
     },
-    /// Checks every project of this console's current git status against its remote, concurrently.
+    /// Checks every project of this workspace's current git status against its remote, concurrently.
     /// Answered with `ack` at once; the statuses follow as `project_git_status` broadcasts, one per
     /// project as its check finishes. A project already being checked — by an earlier call this
     /// client raced ahead of, or one from another client — is not checked again.
     RefreshGitStatus {
-        console: String,
+        workspace: String,
     },
     /// Checks one project against its remote and pulls its current branch right now, ignoring the
     /// one-minute floor and whether `auto_pull_repositories` is on. Without `merge`, the check
@@ -2243,7 +2243,7 @@ pub enum RequestBody {
         merge: bool,
     },
     /// Checks one project's git status against its remote right now, as `refresh_git_status` does
-    /// for each project of a console, but ignoring the one-minute floor, looking once more for a
+    /// for each project of a workspace, but ignoring the one-minute floor, looking once more for a
     /// `git` the cached shell snapshot does not find, and never fast-forwarding, whether or not
     /// `auto_pull_repositories` is on. Answered with `project_git_rechecked` once that check has
     /// ended, its statuses broadcast as `project_git_status` meanwhile. A project already being
@@ -2251,10 +2251,10 @@ pub enum RequestBody {
     RefreshProjectGitStatus {
         project: String,
     },
-    /// Starts a shell terminal for exactly one of `project` and `console` (both, or neither, is
-    /// refused: `conflicting_fields`, `field_required`). With `console` it is a console-level
+    /// Starts a shell terminal for exactly one of `project` and `workspace` (both, or neither, is
+    /// refused: `conflicting_fields`, `field_required`). With `workspace` it is a workspace-level
     /// terminal, started in the home directory; `worktree` and a non-empty `path` are refused
-    /// with `conflicting_fields`, and an unknown console with `unknown_console`. With `project`
+    /// with `conflicting_fields`, and an unknown workspace with `unknown_workspace`. With `project`
     /// it starts in the project's directory, or with `worktree` in the project's
     /// place in that worktree of its repository (the same scoped root as browsing). A non-empty
     /// `path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below
@@ -2269,7 +2269,7 @@ pub enum RequestBody {
         project: Option<String>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console: Option<String>,
+        workspace: Option<String>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         worktree: Option<String>,
@@ -2434,9 +2434,9 @@ pub enum RequestBody {
     /// Creates a scheduled task and answers `scheduled_task_saved`. See "Scheduled tasks" in
     /// `apps/daemon/PROTOCOL.md` for what is refused.
     CreateScheduledTask {
-        console_id: String,
-        /// Absent makes a task that starts a console session of `console_id`; a project must be
-        /// one of that console's.
+        workspace_id: String,
+        /// Absent makes a task that starts a hub session of `workspace_id`; a project must be
+        /// one of that workspace's.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         project_id: Option<String>,
@@ -2468,13 +2468,13 @@ pub enum RequestBody {
     /// alone; `launch` replaces the task's launch settings whole.
     UpdateScheduledTask {
         task: String,
-        /// Present moves the task to that console; its project stays only when `project_id` is
-        /// absent and the project belongs to the new console, else `unknown_project`.
+        /// Present moves the task to that workspace; its project stays only when `project_id` is
+        /// absent and the project belongs to the new workspace, else `unknown_project`.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
-        console_id: Option<String>,
-        /// Absent leaves the project alone; an explicit `null` makes a console task; a value makes
-        /// a task of that project, which must belong to the resulting console.
+        workspace_id: Option<String>,
+        /// Absent leaves the project alone; an explicit `null` makes a workspace task; a value makes
+        /// a task of that project, which must belong to the resulting workspace.
         #[serde(default, deserialize_with = "present_option")]
         #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
         project_id: Option<Option<String>>,
@@ -2555,9 +2555,9 @@ impl RequestBody {
             | Self::SetBrowserAccess { .. }
             | Self::RotateOwnerKey
             | Self::SetRemoteAccessPort { .. } => true,
-            Self::CreateConsole { .. }
-            | Self::UpdateConsole { .. }
-            | Self::DeleteConsole { .. }
+            Self::CreateWorkspace { .. }
+            | Self::UpdateWorkspace { .. }
+            | Self::DeleteWorkspace { .. }
             | Self::AddProject { .. }
             | Self::UpdateProject { .. }
             | Self::DeleteProject { .. }

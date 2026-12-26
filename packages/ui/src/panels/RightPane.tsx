@@ -14,13 +14,13 @@ import type { PanelKind } from "../layout/panelKind";
  * The right pane: the pane's frame (`layout/AsidePane.tsx`) around the stack of its owner's panels.
  * The frame paints nothing, as the cards carry their own surface and edge. It is shared by every
  * owner; the panels' contents are keyed by owner (the Terminal panel's by its scope, `PanelStack.tsx`'s
- * `contentKey`), so nothing read for one project or console session can land in another's.
+ * `contentKey`), so nothing read for one project or hub session can land in another's.
  */
 export function RightPane({
   owner,
   project,
   terminalScope,
-  terminalConsoleName,
+  terminalWorkspaceName,
   layout,
   active,
   selectedSessionId,
@@ -43,8 +43,8 @@ export function RightPane({
   project: Project | undefined;
   /** Whose terminals the Terminal panel holds (`PanelContentProps`). */
   terminalScope?: ShellTerminalScope;
-  /** The name of the console whose terminals the Terminal panel holds, when it holds a console's rather than a project's. */
-  terminalConsoleName?: string;
+  /** The name of the workspace whose terminals the Terminal panel holds, when it holds a workspace's rather than a project's. */
+  terminalWorkspaceName?: string;
   layout: AsideLayout;
   /** Whether the pane is on screen, docked or floating in. */
   active: boolean;
@@ -81,7 +81,7 @@ export function RightPane({
   const hover = useLatest(onHoverChange);
   useEffect(() => { if (!overlay) clearTimeout(edgeDwell.current); }, [overlay]);
   useEffect(() => () => clearTimeout(edgeDwell.current), []);
-  const shared = { owner, project, terminalScope, terminalConsoleName, selectedSessionId, reportSessionId, focusTerminal, peekKind, onViewFile, onDismiss, onPanelClose, maximizeArea, areaEasing };
+  const shared = { owner, project, terminalScope, terminalWorkspaceName, selectedSessionId, reportSessionId, focusTerminal, peekKind, onViewFile, onDismiss, onPanelClose, maximizeArea, areaEasing };
   return (
     <>
       {overlay && (

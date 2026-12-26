@@ -207,7 +207,7 @@ collection say on their doc comments when a test needs them.
   asserting something was sent waits for the text with `test_support::output_containing`;** "the owner was not told of
   an end" first waits with `test_support::exit_settled` for every process whose end could have told it. The marker
   orders only against writes already made.
-- **A daemon test that creates or edits a console or project, or opens a session, with a model or effort calls
+- **A daemon test that creates or edits a workspace or project, or opens a session, with a model or effort calls
   `test_support::offer_models` for that agent first:** the check runs against the CLI installed on the machine, so an
   unseeded test depends on it.
 - **No daemon test may be able to reach the real agent CLI with an action that spends anything.** A request handler or
@@ -265,9 +265,9 @@ all are expected to pass there. These are the ways a test that passes on the Mac
 - **A fixture name Windows `git` cannot hold (`a:b`, `CON`) goes in through a commit, on every host, not gated to
   Unix:** `test_support::commit_holding` or `tree_holding`. Stage `CON` only with `-c core.protectNTFS=false`.
 - **A stand-in session on Windows is a native stand-in** (`stand_in_launch_echoing`, `stand_in_running_steps`,
-  `idle_stand_in`), not a Git Bash script; a fixture of your own sets the console raw before signalling ready, and the
+  `idle_stand_in`), not a Git Bash script; a fixture of your own sets the workspace raw before signalling ready, and the
   test writes nothing before that signal.
-- **A line written to a program that reads its console a line at a time ends with `\r`, not `\n`;** a Codex stand-in
+- **A line written to a program that reads its workspace a line at a time ends with `\r`, not `\n`;** a Codex stand-in
   uses `stand_in_launch_echoing` or the test provider (`AgentId::TEST`); a screen that must arrive whole is drawn with
   `test_support::console_writer`, started before the window the production code times.
 - **A committed file a test compares byte for byte with rendered output is named in `.gitattributes` with
@@ -280,8 +280,8 @@ The code-level rules for gallery scenarios and the fixture daemon (`packages/ui/
 `packages/ui/src/fixtures/`); what a scenario shows and its steps are in `packages/ui/src/gallery/README.md`,
 "Writing scenarios", and its viewing conditions in `.claude/skills/agent-gallery/SKILL.md`, "Project conventions".
 
-- **Scenario `state` is built with `snapshotState`; consoles and projects with `consoleWith` / `projectWith` or a typed
-  `new Map<string, Console>(...)`,** never an un-annotated `new Map([...])` of spread objects: leftover keys go
+- **Scenario `state` is built with `snapshotState`; workspaces and projects with `workspaceWith` / `projectWith` or a typed
+  `new Map<string, Workspace>(...)`,** never an un-annotated `new Map([...])` of spread objects: leftover keys go
   unchecked and a removed protocol field survives in the fixture.
 - **Mocks are shaped for the target and typed to the real contract,** so a contract change fails the mock instead of
   relying on someone to sync it; supply only the fields the target needs.

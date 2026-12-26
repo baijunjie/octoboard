@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 ## 規則
 
 - <strong>{productName} 交給代理程式的東西只在每次啟動時傳入。</strong>它的狀態鉤子、它自己的 MCP 伺服器，以及向工作階段說明的角色，都在代理程式啟動時傳給它，或者放在 {productName} 自己的檔案夾裡。為此不會編輯你的任何檔案，也不會編輯代理程式的任何檔案，所以你單獨執行代理程式時，這些東西一概不在。
-- <strong>{productName} 不會在你的設定裡加入自己的鉤子，也不替你對專案的檔案夾做任何決定。</strong>是否信任某個專案的檔案夾，由你來決定、由代理程式來記錄。{productName} 只替一個檔案夾作答：主控台自己的檔案夾，它屬於 {productName}（見下文）。
+- <strong>{productName} 不會在你的設定裡加入自己的鉤子，也不替你對專案的檔案夾做任何決定。</strong>是否信任某個專案的檔案夾，由你來決定、由代理程式來記錄。{productName} 只替一個檔案夾作答：工作區自己的檔案夾，它屬於 {productName}（見下文）。
 - <strong>代理程式為自己寫下的東西屬於代理程式。</strong>它的對話記錄、快取和記錄檔、登入憑證，以及在它自己的詢問得到回答後記下的信任，寫法都和你不透過 {productName} 使用它時一樣。代理程式自己的程式第一次在某個組態檔案夾裡執行時所做的初始設定也是如此；{productName} 在背景讀取資訊時，可能會讓這一步早於你自己的第一次啟動發生（見下文）。
 - <strong>專案內的工作不在本頁討論範圍內。</strong>編輯專案檔案、Git 操作、分支和工作樹，正是你加入專案要做的開發工作。
 
@@ -51,14 +51,16 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 - <strong>在 Grok Build 工作階段裡變更的設定和外掛。</strong>如果你的 <code dir="ltr">config.toml</code> 是指向某個檔案的連結，你在工作階段中變更的主題、外掛開關或預設模型，會在工作階段結束時寫入那個檔案，和 Grok 自己儲存時一樣。你在工作階段中安裝的外掛，會記錄到你的 Grok 檔案夾自己的外掛登錄表中（如果它有的話）。
 - <strong>Grok Build 對專案檔案夾的信任。</strong>在你同意信任某個專案的檔案夾之後（選擇<strong>信任並繼續</strong>，或者你自己在終端機裡回答），Grok 寫下的那一筆記錄會原樣帶入你的 Grok 檔案夾中的信任清單。
 
-#### 主控台資料夾的信任紀錄
+<span id="主控台資料夾的信任紀錄"></span>
 
-主控台工作階段使用 {productName} 自己的工作資料夾，應用程式會自動回應這個資料夾的信任提示。新增的專案資料夾仍由你決定是否信任。
+#### 工作區資料夾的信任紀錄
 
-| 代理程式 | 主控台工作階段結束後會留下什麼？ |
+調度工作階段使用 {productName} 自己的工作資料夾，應用程式會自動回應這個資料夾的信任提示。新增的專案資料夾仍由你決定是否信任。
+
+| 代理程式 | 調度工作階段結束後會留下什麼？ |
 | --- | --- |
-| Claude Code | 信任清單會保留主控台資料夾的紀錄。 |
-| Codex | 通常沒有紀錄。如果主控台資料夾在 Git 儲存庫中，信任範圍涵蓋整個儲存庫。如果整個個人資料夾由 Git 管理，信任範圍也包括整個個人資料夾。 |
+| Claude Code | 信任清單會保留工作區資料夾的紀錄。 |
+| Codex | 通常沒有紀錄。如果工作區資料夾在 Git 儲存庫中，信任範圍涵蓋整個儲存庫。如果整個個人資料夾由 Git 管理，信任範圍也包括整個個人資料夾。 |
 | Grok Build, Antigravity CLI, Qwen Code | 使用這次工作階段專用的設定或暫存檔，個人信任清單不會新增紀錄。 |
 | GitHub Copilot CLI, Pi | 只在這次工作階段中信任資料夾。 |
 | OpenCode | 不會詢問是否信任資料夾。 |
@@ -66,11 +68,11 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 <details>
 <summary>在哪裡查看或移除已有的信任紀錄？</summary>
 
-刪除主控台或解除安裝 {productName} 後，已有的信任紀錄仍會保留。你可以在對應帳號的設定檔中尋找並移除相關項目。
+刪除工作區或解除安裝 {productName} 後，已有的信任紀錄仍會保留。你可以在對應帳號的設定檔中尋找並移除相關項目。
 
-- 在 Claude Code 的 <code dir="ltr">.claude.json</code> 中查看 <code dir="ltr">projects</code> 下對應主控台資料夾的項目。
+- 在 Claude Code 的 <code dir="ltr">.claude.json</code> 中查看 <code dir="ltr">projects</code> 下對應工作區資料夾的項目。
 - 在 Codex 的 <code dir="ltr">config.toml</code> 中查看 <code dir="ltr">[projects."&lt;repository root&gt;"]</code>。這裡的路徑是儲存庫根目錄。
-- 舊版可能在 Grok Build 的 <code dir="ltr">trusted_folders.toml</code> 中留下對應主控台資料夾的 <code dir="ltr">[folders."&lt;path&gt;"]</code> 項目。
+- 舊版可能在 Grok Build 的 <code dir="ltr">trusted_folders.toml</code> 中留下對應工作區資料夾的 <code dir="ltr">[folders."&lt;path&gt;"]</code> 項目。
 
 </details>
 
@@ -114,7 +116,7 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 
 ### 會留下什麼
 
-{productName} 自己的檔案夾會留下，所以之後重新安裝時，你的主控台、工作階段和設定都還在。如果想把它們也移除，刪除這些檔案夾即可：所有主控台、工作階段記錄和設定都會遺失。
+{productName} 自己的檔案夾會留下，所以之後重新安裝時，你的工作區、工作階段和設定都還在。如果想把它們也移除，刪除這些檔案夾即可：所有工作區、工作階段記錄和設定都會遺失。
 
 - <strong>它的資料檔案夾</strong>，位於執行工作階段的那台電腦或伺服器上：<code dir="ltr">{system.dataDir}</code>（Windows 上是 <code dir="ltr">{system.dataDirWindows}</code>）。在 macOS 和 Linux 上，可以用 <code dir="ltr">{system.removeDataDir}</code> 刪除它。
 - <strong>桌面應用程式自己的檔案夾：</strong>macOS 上是 <code dir="ltr">{system.appDataMac}</code>；Windows 上是 <code dir="ltr">{system.appDataWindows}</code> 和 <code dir="ltr">{system.appLocalDataWindows}</code>。

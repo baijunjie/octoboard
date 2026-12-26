@@ -33,9 +33,9 @@ export function useSessionRequests({ confirmLaunch, announce }: { confirmLaunch:
   const runOnce = (key: string, alert: AlertOptions, action: () => Promise<void>): Promise<boolean> =>
     runOnceGuarded(inFlightRef.current, key, action, (error) => raiseError(error, alert));
 
-  /** Resumes a session; resolves to whether the daemon accepted it. A console may now
-   * hold any number of live console sessions, so there is nothing to pre-emptively refuse here —
-   * selecting, resuming or reopening one simply works, whatever else is running in the console. An
+  /** Resumes a session; resolves to whether the daemon accepted it. A workspace may now
+   * hold any number of live hub sessions, so there is nothing to pre-emptively refuse here —
+   * selecting, resuming or reopening one simply works, whatever else is running in the workspace. An
    * account whose last sharing change did not finish is asked about first; cancelling resolves
    * false and sends nothing. */
   const resumeSession = async (sessionId: string): Promise<boolean> => {

@@ -13,12 +13,12 @@ use crate::session_tools;
 use crate::state::bindings::bound_sessions;
 use crate::state::AppState;
 
-/// What a new session should be bound to, as the owner's record: always `None` for a console
+/// What a new session should be bound to, as the owner's record: always `None` for a hub
 /// session, which is never bound; for a project session, whatever `requested` names, which must be
-/// a console session of `console_id`, or a project session of the new session's own project that is
+/// a hub session of `workspace_id`, or a project session of the new session's own project that is
 /// unbound or a bound coordinator session, or the request is refused with `unknown_session` — a
 /// binding changes afterwards only at the session's or its owner's own request, so naming one that
-/// does not exist, or belongs to another console, must not be let through to be discovered later. A
+/// does not exist, or belongs to another workspace, must not be let through to be discovered later. A
 /// project session with the role of a worker is refused as an owner for the same reason, and this
 /// is where the depth limit is enforced, not only by which tools are offered: a session bound to a
 /// bound coordinator would otherwise make a third level. A session still starting is refused too:
@@ -28,12 +28,12 @@ use crate::state::AppState;
 /// invariant that an archived owner has none (`coordinator/lifecycle.rs`).
 pub(super) fn resolve_owner(
     state: &Arc<AppState>,
-    console_id: &str,
+    workspace_id: &str,
     project_id: Option<&str>,
     kind: SessionKind,
     requested: Option<String>,
 ) -> Result<Option<Session>> {
-    if kind == SessionKind::Console {
+    if kind == SessionKind::Hub {
         return Ok(None);
     }
     let Some(target_id) = requested else {
@@ -43,13 +43,13 @@ pub(super) fn resolve_owner(
         .store
         .get_session(&target_id)?
         .filter(|target| {
-            target.console_id == console_id
+            target.workspace_id == workspace_id
                 && !matches!(
                     target.status,
                     SessionStatus::Starting | SessionStatus::Archived
                 )
                 && match target.kind {
-                    SessionKind::Console => true,
+                    SessionKind::Hub => true,
                     SessionKind::Project => {
                         !target.is_worker()
                             && target.project_id.is_some()
@@ -64,10 +64,10 @@ pub(super) fn resolve_owner(
 /// Why `owner` cannot own `session`, in prose for the model, or `None` when it can. These are the
 /// rules every binding made after a session was opened keeps, whether the session binds itself
 /// ([`bind_session`]) or its owner hands it to another ([`transfer_session`]): an owner is a
-/// running console session of the session's console, or a running project session of its project
+/// running hub session of the session's workspace, or a running project session of its project
 /// that can own sessions (unbound, or a bound coordinator); and a session bound to a project
 /// session owns none, so one that has sessions of its own, archived ones included since its owner
-/// can reopen them, can only be bound to a console session. Orchestration stays at most two levels
+/// can reopen them, can only be bound to a hub session. Orchestration stays at most two levels
 /// deep, and no binding can close a cycle.
 pub(crate) fn owner_refusal(
     state: &Arc<AppState>,
@@ -77,9 +77,9 @@ pub(crate) fn owner_refusal(
     if owner.id == session.id {
         return Ok(Some(format!("{} cannot be its own owner", label(session))));
     }
-    if owner.console_id != session.console_id {
+    if owner.workspace_id != session.workspace_id {
         return Ok(Some(format!(
-            "{} belongs to another console, and an owner must be in the console of the session \
+            "{} belongs to another workspace, and an owner must be in the workspace of the session \
              it owns",
             label(owner)
         )));
@@ -103,7 +103,7 @@ pub(crate) fn owner_refusal(
         if !owned.is_empty() {
             return Ok(Some(format!(
                 "{} has sessions of its own ({}), and a session bound to a project session cannot \
-                 own any: only a console session can own it",
+                 own any: only a hub session can own it",
                 label(session),
                 owned
                     .iter()
@@ -168,13 +168,13 @@ fn refuse_if_owner_claimed(state: &Arc<AppState>, session_id: &str, owner_id: &s
 }
 
 /// Binds the unbound project session `session_id` to `owner_id`, at its own request or the user's,
-/// and tells every client. Bound to a console session it stays a coordinator, keeping the sessions
+/// and tells every client. Bound to a hub session it stays a coordinator, keeping the sessions
 /// it started and the tools it drives them with; bound to a project session it becomes a worker,
 /// which only one with no sessions of its own may (see [`owner_refusal`]).
 ///
 /// Refused, with nothing changed, for a session or an owner under a claim (see
-/// [`claim_for_binding`], [`refuse_if_owner_claimed`]), a console session
-/// ([`error_code::CONSOLE_SESSION_NEVER_BOUND`]), an archived one
+/// [`claim_for_binding`], [`refuse_if_owner_claimed`]), a hub session
+/// ([`error_code::HUB_SESSION_NEVER_BOUND`]), an archived one
 /// ([`error_code::SESSION_ARCHIVED`]), a session that is already bound
 /// ([`error_code::SESSION_ALREADY_BOUND`]), and an owner [`owner_refusal`] refuses, or that stopped
 /// being able to own the session while the binding was being made, the owner being looked at but
@@ -190,11 +190,11 @@ pub fn bind_session(
     let _claim = claim_for_binding(state, session_id)?;
     let session = state.session_record(session_id)?;
     let params = [("session", session_id), ("owner", owner_id)];
-    if session.kind == SessionKind::Console {
+    if session.kind == SessionKind::Hub {
         return Err(CodedError::raised(
-            error_code::CONSOLE_SESSION_NEVER_BOUND,
+            error_code::HUB_SESSION_NEVER_BOUND,
             format!(
-                "`{session_id}` is a console session, and a console session cannot be bound to \
+                "`{session_id}` is a hub session, and a hub session cannot be bound to \
                  another session"
             ),
             &params[..1],
@@ -226,10 +226,10 @@ pub fn bind_session(
             &params,
         ));
     }
-    // Under a console session it stays the coordinator it is; under a project session it becomes
+    // Under a hub session it stays the coordinator it is; under a project session it becomes
     // a worker, which may then have no sessions of its own.
-    let to_console = owner.kind == SessionKind::Console;
-    let role = if to_console {
+    let to_hub = owner.kind == SessionKind::Hub;
+    let role = if to_hub {
         Role::Coordinator
     } else {
         Role::Worker
@@ -239,7 +239,7 @@ pub fn bind_session(
     let running = owner_notices::is_running(state, &session);
     let bound = state
         .store
-        .set_binding(session_id, None, owner_id, role, !to_console, !running)?
+        .set_binding(session_id, None, owner_id, role, !to_hub, !running)?
         .ok_or_else(|| {
             // The session's own binding cannot have changed under its claim: the owner stopped
             // being able to own sessions, or the session gained sessions of its own.
@@ -318,7 +318,7 @@ fn withdraw_pages_if_now_worker(state: &Arc<AppState>, before: &Session, after: 
 
 /// Hands `session_id`, bound to `from_id`, to the owner `to_id`, at `from_id`'s request, and tells
 /// every client. What the session is bound to changes and nothing else: the sessions bound to it
-/// stay bound to it. A coordinator handed to another console session stays one; handed to a
+/// stay bound to it. A coordinator handed to another hub session stays one; handed to a
 /// project session it no longer can own sessions, which only one with none of its own may be (see
 /// [`owner_refusal`]).
 ///
@@ -349,7 +349,7 @@ pub fn transfer_session(
         anyhow::bail!(reason);
     }
     let to_project = owner.kind == SessionKind::Project;
-    let role = if owner.kind == SessionKind::Console && session.role == Role::Coordinator {
+    let role = if owner.kind == SessionKind::Hub && session.role == Role::Coordinator {
         Role::Coordinator
     } else {
         Role::Worker
@@ -386,12 +386,12 @@ pub struct Released {
 /// Unbinds `session_id` from its owner, at the owner's request (`owner_id` names it) or the
 /// user's (`None`), and tells every client. The session becomes an ordinary unbound project
 /// session: `bound_to` is cleared and it is a coordinator, and what it owns stays bound to it,
-/// so a coordinator that reported to a console session keeps its sessions. Its branches stay with
+/// so a coordinator that reported to a hub session keeps its sessions. Its branches stay with
 /// it. Any running or no-process state will do.
 ///
 /// Refused, with nothing changed, for the session or its owner under a claim (see
-/// [`claim_for_binding`], [`refuse_if_owner_claimed`]), a console session
-/// ([`error_code::CONSOLE_SESSION_NEVER_BOUND`]), a session that is not bound
+/// [`claim_for_binding`], [`refuse_if_owner_claimed`]), a hub session
+/// ([`error_code::HUB_SESSION_NEVER_BOUND`]), a session that is not bound
 /// ([`error_code::SESSION_NOT_BOUND`]), and, with `owner_id`, one not bound to it
 /// ([`error_code::SESSION_NOT_BOUND_TO_OWNER`]); [`error_code::SESSION_BINDING_CHANGED`] when the
 /// binding moved between the check and the write. Returns the session as it is now, whether it has
@@ -407,11 +407,11 @@ pub fn release_session(
 ) -> Result<Released> {
     let _claim = claim_for_binding(state, session_id)?;
     let session = state.session_record(session_id)?;
-    if session.kind == SessionKind::Console {
+    if session.kind == SessionKind::Hub {
         return Err(CodedError::raised(
-            error_code::CONSOLE_SESSION_NEVER_BOUND,
+            error_code::HUB_SESSION_NEVER_BOUND,
             format!(
-                "`{session_id}` is a console session, which is never bound, so it has no owner \
+                "`{session_id}` is a hub session, which is never bound, so it has no owner \
                  to be released from"
             ),
             &[("session", session_id)],
@@ -481,8 +481,8 @@ pub(super) async fn release_requested(state: &Arc<AppState>, id: String) -> Resu
 
 /// Who `session` reports to, for the launch that tells it so: `None` for a session with no parent,
 /// which launches with an unbound project session's role description and tools. A coordinator has
-/// a console session for a parent, and its role description names it. An owner that is no longer
-/// on record reads as a console session: the text is the generic one, and a report to it fails on
+/// a hub session for a parent, and its role description names it. An owner that is no longer
+/// on record reads as a hub session: the text is the generic one, and a report to it fails on
 /// its own.
 pub(super) fn owner_of(
     state: &Arc<AppState>,
@@ -495,8 +495,8 @@ pub(super) fn owner_of(
         Some(owner) if owner.kind == SessionKind::Project => session_tools::Owner::Project {
             session_id: owner.id,
         },
-        _ if session.is_worker() => session_tools::Owner::Console,
-        _ => session_tools::Owner::ConsoleOfCoordinator,
+        _ if session.is_worker() => session_tools::Owner::Hub,
+        _ => session_tools::Owner::HubOfCoordinator,
     }))
 }
 

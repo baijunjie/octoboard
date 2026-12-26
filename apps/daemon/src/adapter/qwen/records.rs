@@ -376,8 +376,7 @@ mod tests {
     use crate::session::title_interrupt::{polls_settled, with_settle_held, without_settle};
     use crate::state::TurnClose;
     use crate::test_support::{
-        app_state, console, console_session, idle_stand_in_of, within, ScratchDir, StandIn,
-        PATIENCE,
+        app_state, hub_session, idle_stand_in_of, within, workspace, ScratchDir, StandIn, PATIENCE,
     };
 
     const REWOUND: &str = include_str!("../../../testdata/qwen_record_rewind.jsonl");
@@ -556,12 +555,15 @@ mod tests {
     /// terminal printed can be fed to it.
     fn fixture(name: &str) -> Fixture {
         let (state, dir) = app_state(&format!("qwen-records-{name}"));
-        state.store.insert_console(&console(&dir)).expect("console");
+        state
+            .store
+            .insert_workspace(&workspace(&dir))
+            .expect("workspace");
         state
             .store
             .insert_session(&Session {
                 agent: AgentId::QWEN,
-                ..console_session("s", SessionStatus::Working)
+                ..hub_session("s", SessionStatus::Working)
             })
             .expect("session");
         let live = idle_stand_in_of("s", AgentId::QWEN);
@@ -961,7 +963,7 @@ mod tests {
     async fn a_cancel_shown_only_by_the_title_puts_the_session_at_its_prompt() {
         let title = |prefix: &str| format!("\x1b]0;{prefix}Qwen - proj{:<60}\x07", "").into_bytes();
         let fixture = fixture("title-only");
-        // A rendered console ignores titles before the agent draws its first row.
+        // A rendered workspace ignores titles before the agent draws its first row.
         fixture.live.on_output(b"Qwen prompt");
         arm_unsettled(&fixture, interrupt());
         fixture.live.on_output(&title("\u{25D0}\u{FE0E} "));

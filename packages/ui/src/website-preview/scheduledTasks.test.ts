@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { previewCopy } from "./locales/en";
 import { previewScheduledTasks } from "./scheduledTasks";
 
-const IDS = { console: "c-1", coordinator: "s-coordinator", server: "p-server", merchant: "p-merchant" };
+const IDS = { workspace: "c-1", coordinator: "s-coordinator", server: "p-server", merchant: "p-merchant" };
 
 // Local dates: the preview's daemon reads schedules in the visitor's own zone. 19 November 2026 is a Thursday.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
@@ -26,10 +26,10 @@ it("seeds a daily 2:00 check, a weekdays 8:30 report and a weekly Friday 16:00 a
     previewCopy.scheduledTasks.progressPrompt,
     previewCopy.scheduledTasks.redemptionPrompt,
   ]);
-  expect(tasks.every((task) => task.enabled && task.console_id === IDS.console)).toBe(true);
+  expect(tasks.every((task) => task.enabled && task.workspace_id === IDS.workspace)).toBe(true);
 });
 
-it("puts the checks and the audit in their projects, reporting to the coordinator, and the report in the console", () => {
+it("puts the checks and the audit in their projects, reporting to the coordinator, and the report in the workspace", () => {
   const [checks, report, audit] = seed(at(19, 12)).tasks;
   expect(checks).toMatchObject({ project_id: IDS.server, launch: { bound_to: IDS.coordinator } });
   expect(report!.project_id).toBeNull();

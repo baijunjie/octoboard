@@ -16,7 +16,7 @@ exposes it.
 ## Code merged in that reads the whole `sessions` map in `App` or a list's parent is rewritten, never given the map back
 
 A branch written before `App` stopped subscribing to the map may still read it there, or count on `App` or a list's
-parent (the sidebar's `ConsoleBody`) rendering on every session change. When it is merged, rewrite it to select the
+parent (the sidebar's `WorkspaceBody`) rendering on every session change. When it is merged, rewrite it to select the
 value it waits for (`archivingStatus` in `packages/ui/src/app/useArchiveSession.ts`) or to watch the DOM.
 
 ## A gate on `hosts !== undefined` is caught by a hook's unit test, not by the gallery

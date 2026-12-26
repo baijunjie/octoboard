@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { TestHost } from "../test/TestHost";
 import { testDaemon } from "../test/testDaemon";
 import { type SidebarView, useSidebarView } from "./sidebarView";
@@ -11,8 +11,8 @@ import type { FocusTarget } from "./types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-1", "Main");
-const other = consoleOf("c-2", "Other");
+const main = workspaceOf("c-1", "Main");
+const other = workspaceOf("c-2", "Other");
 const project = projectOf("p-1", main.id, "Search API");
 const hub = sessionOf("s-hub", main.id, undefined, "Hub", "idle", { colour: "teal" });
 const bound = sessionOf("s-bound", main.id, project.id, "Bound", "idle", { bound_to: hub.id });
@@ -23,7 +23,7 @@ const sessions = byId([hub, bound, unbound, { ...hub, id: "s-archived-hub", stat
 const daemonOver = () => testDaemon({ state: { projects, sessions } });
 
 const projectFocus: FocusTarget = { project };
-const hubFocus: FocusTarget = { consoleSession: hub };
+const hubFocus: FocusTarget = { hubSession: hub };
 
 /** Mounts `useSidebarView` over the fixtures and gives the latest view back. */
 function mountView(): { view: () => SidebarView; unmount: () => void } {
@@ -40,20 +40,20 @@ function mountView(): { view: () => SidebarView; unmount: () => void } {
 }
 
 describe("the remembered focus mode", () => {
-  it.each([projectFocus, hubFocus])("is left by switching console, and comes back only with its own console", (focus) => {
+  it.each([projectFocus, hubFocus])("is left by switching workspace, and comes back only with its own workspace", (focus) => {
     const { view, unmount } = mountView();
-    act(() => view().selectConsole(main.id));
+    act(() => view().selectWorkspace(main.id));
     act(() => view().setFocus(focus));
     expect(view().focus).toBeDefined();
-    act(() => view().selectConsole(other.id));
+    act(() => view().selectWorkspace(other.id));
     expect(view().focus).toBeUndefined();
-    act(() => view().selectConsole(main.id));
+    act(() => view().selectWorkspace(main.id));
     expect(view().focus).toBeUndefined();
     unmount();
   });
 });
 
-it("forgets a console session that was archived while in focus, so reopening it does not bring focus mode back", () => {
+it("forgets a hub session that was archived while in focus, so reopening it does not bring focus mode back", () => {
   let latest!: SidebarView;
   function Probe() {
     latest = useSidebarView([main, other]);
@@ -63,7 +63,7 @@ it("forgets a console session that was archived while in focus, so reopening it 
   const root = createRoot(container);
   const daemon = daemonOver();
   act(() => root.render(<TestHost daemon={daemon}><Probe /></TestHost>));
-  act(() => latest.selectConsole(main.id));
+  act(() => latest.selectWorkspace(main.id));
   act(() => latest.setFocus(hubFocus));
   act(() => daemon.store.setState({ sessions: byId([{ ...hub, status: "archived" as const }, bound, unbound]) }));
   expect(latest.focus).toBeUndefined();

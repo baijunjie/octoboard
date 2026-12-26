@@ -63,7 +63,7 @@ uses to connect. Features groups its pages by task.
 | Features › Accounts and usage | Usage monitor | `features/usage-monitor/` |
 | Features › Accounts and usage | Start usage windows automatically | `features/start-usage-windows/` |
 | Features › Accounts and usage | Shared configuration | `features/shared-configuration/` |
-| Features › Extensions and automation | Extensions | `features/console-extensions/` |
+| Features › Extensions and automation | Extensions | `features/workspace-extensions/` |
 | Features › Extensions and automation | Scheduled tasks | `features/scheduled-tasks/` |
 | Features › Extensions and automation | Prevent sleep | `features/keep-awake/` |
 | Remote connections | Choose how to connect | `choose-how-to-connect/` |
@@ -81,15 +81,15 @@ the website's translated group labels. Its 22 pages follow the website's feature
 navigation" in `docs/product/website.md`). The pages cover:
 
 - **Introduction** directs readers to local installation, Linux server setup or remote connections. It walks them
-  through checking for an installed agent, creating a console, adding a project and opening a first session. A sample
+  through checking for an installed agent, creating a workspace, adding a project and opening a first session. A sample
   prompt asks the agent to explain the project without changing files. The page links to practical tasks, system
   cleanup and the official installation instructions for all eight supported agents.
-- **Your first cross-project task** walks through adding a frontend and an API to one console and asking a console
+- **Your first cross-project task** walks through adding a frontend and an API to one workspace and asking a hub
   session to compare their order statuses without editing files. Readers follow both project sessions, answer questions,
-  return to the console session to check the report, then request a scoped change and review it before delivery.
+  return to the hub session to check the report, then request a scoped change and review it before delivery.
 - **Your system stays as it was** explains what each feature writes outside Octoboard's folders, how to undo it and
   what remains after uninstalling on each system. It separates conversation records from changes to agent settings.
-  A table covers all eight agents, distinguishing lasting console folder trust records from session-only trust and
+  A table covers all eight agents, distinguishing lasting workspace folder trust records from session-only trust and
   agents that never prompt. It explains where to find and remove persistent entries, including the case where Codex
   trusts an entire Git repository. The user's choice to trust a project folder is separate.
 - **macOS** and **Windows** cover system requirements, downloads, installation, updates, uninstalling and terminal
@@ -107,7 +107,7 @@ navigation" in `docs/product/website.md`). The pages cover:
   details and checking the version. It identifies Linux-only operations such as restarting, upgrading, rolling back
   and uninstalling. It also explains how commands interact with the desktop app and where to find further help.
 - **Features** pages, one per feature:
-  - **Cross-project coordination**: giving one request to a console session, which starts a session in each project it
+  - **Cross-project coordination**: giving one request to a hub session, which starts a session in each project it
     touches, follows them and brings their reports together.
     Project sessions can delegate work within their project and exchange information with peers.
   - **Native project sessions**: each session being the agent's own command-line program in one project, so the
@@ -120,7 +120,7 @@ navigation" in `docs/product/website.md`). The pages cover:
   - **Questions card** covers answering one page at a time, choosing options, writing a custom answer, adding notes
     or attachments, filling conditional fields and quoting question text. It explains how to resize or collapse the card,
     what happens to drafts when a session updates or withdraws questions and how answers reach the session.
-  - **Reports** covers requesting a read-only report from a console session or project coordinator, tracking unseen
+  - **Reports** covers requesting a read-only report from a hub session or project coordinator, tracking unseen
     pages, comparing revisions, inspecting charts, sorting and filtering tables and quoting a finding in a follow-up.
     The guide explains what happens to a coordinator's pages when it becomes a worker.
   - **Message composer**: editing multiline instructions below the terminal so a message from another session can arrive
@@ -136,7 +136,7 @@ navigation" in `docs/product/website.md`). The pages cover:
     The guide explains searches in folded lines and synchronized image comparisons.
   - **Process monitoring**: the processes agents start, with their memory, ports and local web links, and stopping
     them when a session ends unless they are kept.
-  - **Shared memory**: the console memory and project memory that sessions of every agent and account read and save,
+  - **Shared memory**: the workspace memory and project memory that sessions of every agent and account read and save,
     the setting being off by default, sessions starting from an index of entry summaries, the agent's own memory being
     turned off while it is on, the limits of an entry and of a memory, saves that conflict, a project's memory belonging
     to its folder and what happens to removed projects' memory, and viewing, adding, editing and deleting entries.
@@ -160,7 +160,7 @@ navigation" in `docs/product/website.md`). The pages cover:
   - **Extensions** covers configuring connectors, skills and plugins in one place for supported agents while
     preserving their user-level settings, and finding and installing plugins in the marketplace. The guide shows
     the Extensions settings, explains how rules select sessions and when changes apply, and shows how to limit an
-    extension to one console and check agent support.
+    extension to one workspace and check agent support.
   - **Scheduled tasks**: what a task holds and the schedules it can run on, the script a task can run first and the
     condition on its result that decides whether the session starts, automatic archiving of the sessions a run starts,
     times being read on the computer that runs the daemon, missed runs being caught up once, the run history and the

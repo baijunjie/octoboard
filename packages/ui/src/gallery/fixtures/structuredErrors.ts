@@ -1,15 +1,15 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { Scenario } from "../scenario";
 import type { PlainMessageKey } from "../../i18n/catalog";
-import { accountOf, broadcastErrorNotification, consoleOf, failureTitle, projectOf, sessionNoticeNotification, sessionOf, snapshotState } from "../../fixtures/builders";
+import { accountOf, broadcastErrorNotification, workspaceOf, failureTitle, projectOf, sessionNoticeNotification, sessionOf, snapshotState } from "../../fixtures/builders";
 import type { NotificationFixture } from "../../fixtures/fixture";
 
-const console_ = consoleOf("c-errors", "الإصدار Release coordination");
-const project = projectOf("p-errors", console_.id, "البحث Search API");
-const session = sessionOf("s-errors", console_.id, project.id, "مراجعة Review index", "idle");
+const workspace_ = workspaceOf("c-errors", "الإصدار Release coordination");
+const project = projectOf("p-errors", workspace_.id, "البحث Search API");
+const session = sessionOf("s-errors", workspace_.id, project.id, "مراجعة Review index", "idle");
 const account = accountOf("account-errors", "claude", "العمل Work", "/Users/dev/.claude-work");
 const state = snapshotState({
-  consoles: [console_], projects: [project], sessions: [session],
+  workspaces: [workspace_], projects: [project], sessions: [session],
   settings: { ...DEFAULT_SETTINGS, added_agents: null, default_clone_dir: "/Users/dev/Projects", accounts: [account] },
 });
 
@@ -58,10 +58,10 @@ const withDiagnostics = (scenario: Scenario): Scenario => ({ ...scenario, steps:
 
 /** Each acknowledgement replaces the last one, so each distinct layout has its own direct entry. */
 export const structuredErrorScenarios: Scenario[] = [
-  error("error-unknown-session-known", "Unknown session with a retained name", "unknown_session", { session: session.id }, "The current record name is a prose chip whose Arabic and Latin text keeps its own direction, and the refusal's remedy follows it. The other records (console, project, shell terminal) read alike."),
+  error("error-unknown-session-known", "Unknown session with a retained name", "unknown_session", { session: session.id }, "The current record name is a prose chip whose Arabic and Latin text keeps its own direction, and the refusal's remedy follows it. The other records (workspace, project, shell terminal) read alike."),
   error("error-unknown-session-missing", "Unknown session with only its ID", "unknown_session", { session: "missing-session-42" }, "The missing record's technical ID is a left-to-right code chip, without inventing a name."),
   error("error-unknown-account-known", "Unknown account with a retained name", "unknown_account", { account: account.id }, "The remedy for a missing account comes with a Manage accounts button in the footer, before OK."),
-  error("error-schema-conflicting-fields", "Conflicting schema field refusal", "conflicting_fields", { first: "project_id", second: "console_id" }, "A request the window should never send: both conflicting schema identifiers use technical chips, and the unexpected-failure guidance and Report issue button come with them."),
+  error("error-schema-conflicting-fields", "Conflicting schema field refusal", "conflicting_fields", { first: "project_id", second: "workspace_id" }, "A request the window should never send: both conflicting schema identifiers use technical chips, and the unexpected-failure guidance and Report issue button come with them."),
   withDiagnostics(launchError("error-nested-launch-diagnostics", "Nested launch failure with raw diagnostics", { title: session.title, reason_code: "provider.codex.unarchive_failed", detail: "error: failed to restore archived rollout\n    /Users/dev/.codex/archived_sessions/مرحبا/rollout.jsonl: permission denied" }, "The alert is titled \"Could not start the session\", with the session's name a chip on the \"Session:\" line and the nested restore failure worded by the application alone; its raw multiline diagnostics are in the Error details disclosure, open here, and never in the explanation.")),
   error("error-agent-not-available", "Agent not available, with the supported agents", "agent_not_available", { agent: "Codex" }, "The unavailable agent is plain text in the first paragraph, with PATH a code chip; the second is the sentence \"To open a session, make sure one of these supported agents is on your PATH:\" over a bulleted list of the agents the daemon serves, one per item and in plain text, Claude Code, Codex and Grok Build. OK is the only button."),
   launchError("error-nested-launch-grok-home", "Nested launch failure, a Grok Build home not initialized", { title: session.title, reason_code: "provider.grok.home_not_initialized", path: "/Users/dev/.grok-studio" }, "The alert is titled \"Could not start the session\", with the session's name a chip on the \"Session:\" line. Under it, the account's directory is a monospace path chip in the sentence that says it is not a Grok home yet, and a line of its own says to run Grok against it directly at least once before pointing an account at it. Manage accounts stands before OK."),

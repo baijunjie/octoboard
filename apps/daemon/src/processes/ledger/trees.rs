@@ -126,11 +126,11 @@ impl ProcessLedger {
         trees
     }
 
-    /// How many trees each project and each console session has, and the memory footprint of their
+    /// How many trees each project and each hub session has, and the memory footprint of their
     /// processes, from one read of the table and without describing any tree: one entry per
     /// project of `projects` (by id, in this order, with its directory when it is local) that has
-    /// any, then one per console session of `sessions` (by id, with its project, `None` for a
-    /// console session) that has any. A project's trees are those of its sessions' launches, the
+    /// any, then one per hub session of `sessions` (by id, with its project, `None` for a
+    /// hub session) that has any. A project's trees are those of its sessions' launches, the
     /// ones left behind in its directory and the ones kept under it. **Blocks**, where a directory
     /// does not answer, for the deadline of each pass of looks it makes: at the projects'
     /// directories ([`Self::roots`]), then at the working directories ([`Self::cwds`]).
@@ -147,13 +147,13 @@ impl ProcessLedger {
         };
         let ids: Vec<String> = sessions.iter().map(|(id, _)| id.clone()).collect();
         let mut by_project: HashMap<String, Tally> = HashMap::new();
-        let mut by_console: HashMap<String, Tally> = HashMap::new();
+        let mut by_hub: HashMap<String, Tally> = HashMap::new();
         for (session, _, members) in self.session_tops(&table, &ids) {
             match sessions.iter().find(|(id, _)| *id == session) {
                 Some((_, Some(project))) => {
                     by_project.entry(project.clone()).or_default().add(&members)
                 }
-                Some((id, None)) => by_console.entry(id.clone()).or_default().add(&members),
+                Some((id, None)) => by_hub.entry(id.clone()).or_default().add(&members),
                 None => {}
             }
         }
@@ -206,8 +206,8 @@ impl ProcessLedger {
                 memory_bytes: tally.memory_bytes,
             })
         });
-        let of_consoles = sessions.iter().filter_map(|(id, _)| {
-            let tally = by_console.get(id)?;
+        let of_hubs = sessions.iter().filter_map(|(id, _)| {
+            let tally = by_hub.get(id)?;
             Some(ProcessCount {
                 project_id: None,
                 session_id: Some(id.clone()),
@@ -215,7 +215,7 @@ impl ProcessLedger {
                 memory_bytes: tally.memory_bytes,
             })
         });
-        of_projects.chain(of_consoles).collect()
+        of_projects.chain(of_hubs).collect()
     }
 
     /// The trees listed for a client under `key` less than `floor` ago, unless a stop, a keep or
@@ -366,7 +366,7 @@ impl ProcessLedger {
     /// among the project's processes (see [`Self::trees_of_project`]). The project is the one
     /// `session_projects` gives the session whose tree it was (by session id), or the one whose
     /// directory a tree left behind is in; a tree of a session that `session_projects` gives no
-    /// project, a console session's, is not kept. Returns the ids of the trees it kept, or, with
+    /// project, a hub session's, is not kept. Returns the ids of the trees it kept, or, with
     /// nothing kept, the first process of a tree named that is attached to its agent's own
     /// console or in the process group of one of its agent's commands ([`Self::unkeepable`]).
     /// **Blocks.**
@@ -426,7 +426,7 @@ impl ProcessLedger {
                     Some(projects[index].0.clone())
                 }),
             };
-            // A tree of a session in no project, a console session's, is not the user's to keep.
+            // A tree of a session in no project, a hub session's, is not the user's to keep.
             let Some(project) = project else {
                 continue;
             };
@@ -909,7 +909,7 @@ impl ProcessLedger {
     }
 }
 
-/// The trees counted under one project or console session, and their memory footprints summed.
+/// The trees counted under one project or hub session, and their memory footprints summed.
 #[derive(Default)]
 struct Tally {
     trees: usize,

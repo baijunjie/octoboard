@@ -19,7 +19,7 @@ import {
   accountSharing,
   availability,
   cliStatuses,
-  consoles,
+  workspaces,
   projects,
   readMcpInventory,
   request,
@@ -48,7 +48,7 @@ beforeEach(() => {
   request.mockReset().mockResolvedValue({});
   readMcpInventory.mockReset().mockReturnValue(new Promise(() => {}));
   settings.added_agents = ["claude", "codex", "grok"];
-  consoles.clear();
+  workspaces.clear();
   projects.clear();
   sessions.clear();
   settings.accounts = [account("claude-work", "claude"), account("codex-work", "codex"), account("grok-work", "grok")];

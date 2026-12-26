@@ -125,7 +125,7 @@ export function takeShellTerminalFocus(terminal: string): boolean {
 /**
  * Starts a shell terminal for `scope` and makes it the scope's tab once the daemon has it. A
  * project's starts in `place`, or in the worktree its Git mode shows (`gitModeWorktree`) when none
- * is given, the project's own directory when it shows none; a console's starts in the home
+ * is given, the project's own directory when it shows none; a workspace's starts in the home
  * directory, and takes no `place`. `focus` asks the panel to focus the terminal once it
  * shows it, for a start made from outside the panel (`takeShellTerminalFocus`). `ifNone` starts one
  * only while the scope has none and none is being started, as opening the Terminal panel does;
@@ -163,7 +163,7 @@ async function createShellTerminal(daemon: Pick<Daemon, "request" | "store">, sc
   const key = shellScopeKey(scope);
   setStarting(key, true);
   try {
-    const where = scope.kind === "console" ? { console: scope.console } : { project: scope.project, ...placeFields(place ?? { worktree: gitModeWorktree(scope.project) }) };
+    const where = scope.kind === "workspace" ? { workspace: scope.workspace } : { project: scope.project, ...placeFields(place ?? { worktree: gitModeWorktree(scope.project) }) };
     // The shell starts at the grid its view will be shown at, so its first prompt is drawn for that width.
     const size = await shellTerminalStartSize(key);
     const reply = await daemon.request({ type: "create_shell_terminal", ...where, ...size });

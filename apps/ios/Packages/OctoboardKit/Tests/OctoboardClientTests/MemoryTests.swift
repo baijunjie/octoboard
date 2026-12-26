@@ -11,10 +11,10 @@ private func event(_ fields: F.Fields) throws -> ControlOutput.Event {
   try JSONDecoder().decode(ControlOutput.Event.self, from: Data(F.frame(fields).utf8))
 }
 
-private let consoleScope: F.Fields = ["kind": "console", "console_id": "c-1"]
+private let workspaceScope: F.Fields = ["kind": "workspace", "workspace_id": "c-1"]
 
 private func entryFields(
-  _ id: String, version: Int = 1, updatedAt: Int = 1, summary: String = "S", scope: F.Fields = consoleScope,
+  _ id: String, version: Int = 1, updatedAt: Int = 1, summary: String = "S", scope: F.Fields = workspaceScope,
   writer: F.Fields = ["kind": "user"]
 ) -> F.Fields {
   [
@@ -68,10 +68,10 @@ struct HeldMemoryTests {
   }
 
   @Test func aChangeIsTheTargetsOnlyWhenItsScopeIsTheTargets() throws {
-    let console = MemoryTarget.console("c-1")
+    let workspace = MemoryTarget.workspace("c-1")
     let place = MemoryTarget.project("p-1", hostID: "local", path: "/w")
     let saved = try event(["type": "memory_saved", "entry": entryFields("a")])
-    #expect(MemoryChange(saved, for: console) != nil)
+    #expect(MemoryChange(saved, for: workspace) != nil)
     #expect(MemoryChange(saved, for: place) == nil)
     let deleted = try event([
       "type": "memories_deleted", "scope": ["kind": "place", "host_id": "local", "path": "/w"] as F.Fields,
@@ -80,17 +80,17 @@ struct HeldMemoryTests {
     #expect(MemoryChange(deleted, for: place) == .deleted(["a"]))
     #expect(MemoryChange(deleted, for: .project("p-2", hostID: "local", path: "/other")) == nil)
     let unknown = try event(["type": "memories_deleted", "scope": ["kind": "galaxy"] as F.Fields, "memories": ["a"]])
-    #expect(MemoryChange(unknown, for: console) == nil)
+    #expect(MemoryChange(unknown, for: workspace) == nil)
   }
 }
 
 struct MemoryTargetTests {
-  @Test func requestsNameTheMemoryAndOnlyAConsoleMarksEntriesLocal() throws {
-    let console = MemoryTarget.console("c-1")
-    #expect(console.list == .listMemories(.init(console: "c-1")))
+  @Test func requestsNameTheMemoryAndOnlyAWorkspaceMarksEntriesLocal() throws {
+    let workspace = MemoryTarget.workspace("c-1")
+    #expect(workspace.list == .listMemories(.init(workspace: "c-1")))
     #expect(
-      console.save(summary: "s", content: "c", local: true, editing: ("m", 4))
-        == .saveMemory(.init(console: "c-1", memory: "m", summary: "s", content: "c", local: true, version: 4)))
+      workspace.save(summary: "s", content: "c", local: true, editing: ("m", 4))
+        == .saveMemory(.init(workspace: "c-1", memory: "m", summary: "s", content: "c", local: true, version: 4)))
     let place = MemoryTarget.project("p-1", hostID: "h", path: "/w")
     #expect(!place.flagsLocal)
     #expect(
@@ -138,13 +138,15 @@ struct MemoryModelTests {
   @Test func eventsOfTheTargetAreAppliedAndOthersIgnored() async throws {
     let link = ScriptedLink(deviceID: "d")
     let client = DeviceClient(id: "d", name: "D", link: link, errors: ErrorCenter())
-    let model = MemoryModel(target: .console("c-1"))
+    let model = MemoryModel(target: .workspace("c-1"))
     model.take(try event(["type": "memory_saved", "entry": entryFields("a")]), client: client)
     model.take(
-      try event(["type": "memory_saved", "entry": entryFields("b", scope: ["kind": "console", "console_id": "c-2"])]),
+      try event([
+        "type": "memory_saved", "entry": entryFields("b", scope: ["kind": "workspace", "workspace_id": "c-2"]),
+      ]),
       client: client)
     #expect(model.memory.index.map(\.id) == ["a"])
-    model.take(try event(["type": "memories_deleted", "scope": consoleScope, "memories": ["a"]]), client: client)
+    model.take(try event(["type": "memories_deleted", "scope": workspaceScope, "memories": ["a"]]), client: client)
     #expect(model.memory.index.isEmpty)
   }
 
@@ -216,9 +218,9 @@ struct ProjectRemovalMemoryTests {
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(projects: [
-            F.project(id: "p-1", console: "c-1", name: "web"),
-            F.project(id: "p-2", console: "c-2", name: "web"),
-            F.project(id: "p-3", console: "c-1", name: "api"),
+            F.project(id: "p-1", workspace: "c-1", name: "web"),
+            F.project(id: "p-2", workspace: "c-2", name: "web"),
+            F.project(id: "p-3", workspace: "c-1", name: "api"),
           ]).utf8)))
     #expect(ProjectRemovalPlan.sharesPlace(store.projects["p-1"]!, among: store.projects))
     #expect(!ProjectRemovalPlan.sharesPlace(store.projects["p-3"]!, among: store.projects))
@@ -231,9 +233,9 @@ struct ProjectRemovalMemoryTests {
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(projects: [
-            F.project(id: "p-1", console: "c-1", name: "web"),
-            F.project(id: "p-2", console: "c-1", name: "web", ["host_id": "other"]),
-            F.project(id: "p-3", console: "c-1", name: "web", ["path": "/home/dev/web2"]),
+            F.project(id: "p-1", workspace: "c-1", name: "web"),
+            F.project(id: "p-2", workspace: "c-1", name: "web", ["host_id": "other"]),
+            F.project(id: "p-3", workspace: "c-1", name: "web", ["path": "/home/dev/web2"]),
           ]).utf8)))
     // The same path on another host, or another path on the same host, is another place.
     #expect(!ProjectRemovalPlan.sharesPlace(store.projects["p-1"]!, among: store.projects))
@@ -250,12 +252,12 @@ private func indexLine(_ id: String, version: Int, updatedAt: Int = 1) -> F.Fiel
 }
 
 private func listReply(_ id: String, _ lines: [F.Fields]) -> String {
-  F.frame(["type": "memory_list", "id": id, "scope": consoleScope, "memories": lines])
+  F.frame(["type": "memory_list", "id": id, "scope": workspaceScope, "memories": lines])
 }
 
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct MemoryModelRequestTests {
-  private let consoleTarget = MemoryTarget.console("c-1")
+  private let workspaceTarget = MemoryTarget.workspace("c-1")
 
   /// A client connected to a daemon that answers as `answer` says.
   private func connected(
@@ -292,7 +294,7 @@ private func listReply(_ id: String, _ lines: [F.Fields]) -> String {
       default: break
       }
     }
-    let model = MemoryModel(target: consoleTarget)
+    let model = MemoryModel(target: workspaceTarget)
     model.take(try event(["type": "memory_saved", "entry": entryFields("a", version: 1)]), client: client)
     #expect(model.status == .loading)
     await model.list(client)
@@ -314,7 +316,7 @@ private func listReply(_ id: String, _ lines: [F.Fields]) -> String {
       default: break
       }
     }
-    let model = MemoryModel(target: consoleTarget)
+    let model = MemoryModel(target: workspaceTarget)
     await model.list(client)
     let first = try await model.read("a", client: client)
     #expect(first?.version == 1)
@@ -337,7 +339,7 @@ private func listReply(_ id: String, _ lines: [F.Fields]) -> String {
       }
     }
     refuse.set(true)
-    let model = MemoryModel(target: consoleTarget)
+    let model = MemoryModel(target: workspaceTarget)
     await model.list(client)
     #expect(model.status == .failed)
     #expect(model.failure?.code == "store_write_failed")
@@ -359,7 +361,7 @@ private func listReply(_ id: String, _ lines: [F.Fields]) -> String {
       guard let id = request.id, case .listMemories = request.body else { return }
       connection.deliver(listReply(id, []))
     }
-    let model = MemoryModel(target: consoleTarget)
+    let model = MemoryModel(target: workspaceTarget)
     model.take(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(F.snapshot().utf8)), client: client)
     await eventually { listings(link) == 1 }
     await eventually { model.status == .ready }
@@ -372,7 +374,7 @@ private func listReply(_ id: String, _ lines: [F.Fields]) -> String {
       connection.deliver(F.frame(["type": "memory_saved", "entry": entryFields("b", updatedAt: 9)]))
       connection.deliver(listReply(id, [indexLine("a", version: 1)]))
     }
-    let model = MemoryModel(target: consoleTarget)
+    let model = MemoryModel(target: workspaceTarget)
     let following = Task { await model.follow(client) }
     await eventually { model.status == .ready }
     #expect(model.memory.index.map(\.id) == ["b", "a"])

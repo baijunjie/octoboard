@@ -19,7 +19,7 @@ Want to know which session started a development server or what is using a port?
 - <strong>What a session started ends with the session.</strong> When the agent's process ends, for any reason (it exits, you archive the session, the application quits), {productName} stops the processes it attributes to that launch, except those you chose to keep. On macOS and Linux it asks them to exit and forces the survivors to end after 3 seconds.
 - <strong>You can spare a process.</strong> Choose <strong>Keep</strong> on it, and it no longer stops with the session. It moves to the project's own list, never stops by itself, and stays until you stop it.
 - <strong>A handoff or a restart is not an end.</strong> Switching a session's account, changing its model and handing it off carry its running processes over to the session that replaces it. Kept processes stay kept.
-- <strong>You see them where they run.</strong> The rail counts the process trees of every project and console session. A project's Processes panel lists them, with each one's command, folder, memory, listening ports and a link for each port that serves web pages.
+- <strong>You see them where they run.</strong> The rail counts the process trees of every project and hub session. A project's Processes panel lists them, with each one's command, folder, memory, listening ports and a link for each port that serves web pages.
 - <strong>Sessions outlive the app's own restart.</strong> Each session's terminal runs under a separate holder process, so a planned restart, such as the one for an update, hands the sessions over instead of ending them. An ordinary quit ends the sessions and the processes they started, except those you kept.
 
 <Aside type="caution" title="Limits">
@@ -38,16 +38,16 @@ Want to know which session started a development server or what is using a port?
 
 <Steps>
 
-1. The <strong>Processes</strong> button, with a green count, appears on the rail while any process runs. Rest the pointer on it, or press Enter, to see where they run, grouped under <strong>Console sessions</strong> and <strong>Projects</strong>.
-2. Choose a row. The right pane switches to that project's or console session's <strong>Processes</strong> panel. You can also open it with <strong>Show processes panel</strong> in the top bar.
+1. The <strong>Processes</strong> button, with a green count, appears on the rail while any process runs. Rest the pointer on it, or press Enter, to see where they run, grouped under <strong>Hub sessions</strong> and <strong>Projects</strong>.
+2. Choose a row. The right pane switches to that project's or hub session's <strong>Processes</strong> panel. You can also open it with <strong>Show processes panel</strong> in the top bar.
 3. Read the cards. Under <strong>Session processes</strong> they are grouped by the session that started them; under <strong>Project processes</strong> are those that belong to no session. Choose a web link on a card to open that server in your browser. <strong>Filter by session</strong> narrows the list to one session.
 4. To end one now, hover over its card (or focus it) and choose <strong>Stop</strong>. Confirm in the <strong>Stop process</strong> dialog.
-5. To let one outlive its session, choose <strong>Keep</strong> and confirm in <strong>Keep process</strong>. It moves to <strong>Project processes</strong>. Only a project session's processes can be kept: a console session's cards offer <strong>Stop</strong> alone.
+5. To let one outlive its session, choose <strong>Keep</strong> and confirm in <strong>Keep process</strong>. It moves to <strong>Project processes</strong>. Only a project session's processes can be kept: a hub session's cards offer <strong>Stop</strong> alone.
 
 </Steps>
 
 
-<Screenshot id="processes-on-rail" alt="The rail's “Processes” popover listing the running processes by console session and project." />
+<Screenshot id="processes-on-rail" alt="The rail's “Processes” popover listing the running processes by hub session and project." />
 
 You'll know it worked when a toast says the process was stopped or kept and its card leaves or moves lists. When an archive would leave processes running, the archive confirmation lists them and lets you uncheck the ones to keep.
 
@@ -56,5 +56,5 @@ You'll know it worked when a toast says the process was stopped or kept and its 
 ## Next
 
 - [Session status and intervention](../session-intervention/): a session's status when its work continues in the background.
-- [Cross-project coordination](../cross-project-work/): console sessions have a Processes panel of their own.
+- [Cross-project coordination](../cross-project-work/): hub sessions have a Processes panel of their own.
 - [Prevent sleep](../keep-awake/): keep the computer awake while agents work and you are away.

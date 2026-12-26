@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accountOf, consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { format } from "../i18n/catalog";
 import type { Translate } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
@@ -15,7 +15,7 @@ import { buildQuotaSubmenus, type StatusItemQuotaSource } from "./statusItemQuot
 
 const t: Translate = ((key: string, ...args: unknown[]) => format("en", key as never, args[0] as never)) as Translate;
 
-const consoles = [consoleOf("c", "Main")];
+const workspaces = [workspaceOf("c", "Main")];
 const projects = [projectOf("p", "c", "Alpha")];
 
 const NOW = Date.UTC(2026, 9, 19, 12);
@@ -28,10 +28,10 @@ const menuOf = (sessions: Session[], quota: StatusItemQuotaSource = NO_QUOTA, qu
   buildStatusItemMenu(t, {
     os,
     quota,
-    consoles,
+    workspaces,
     projects,
     sessions,
-    consoleMap: new Map(consoles.map((c) => [c.id, c])),
+    workspaceMap: new Map(workspaces.map((c) => [c.id, c])),
     projectMap: new Map(projects.map((p) => [p.id, p])),
     ranking: { delegating: delegatingSessionIds(sessions), queuedSwitches, entries: NO_RANK_ENTRIES },
     order: DEFAULT_SESSION_ORDER,
@@ -66,7 +66,7 @@ describe("buildStatusItemMenu", () => {
     expect(menuOf([]).attention).toBe(false);
   });
 
-  it("leaves the hand down for a waiting session that sits in no console the source holds", () => {
+  it("leaves the hand down for a waiting session that sits in no workspace the source holds", () => {
     const orphan = sessionOf("o", "gone", "p", "o", "waiting_user");
     expect(menuOf([orphan]).attention).toBe(false);
   });
@@ -105,7 +105,7 @@ describe("buildStatusItemMenu", () => {
     const sessions = [waiting("first", 10), waiting("middle", 20), waiting("arrived", 5)];
     const menuWith = (rankEntries: RankEntries) =>
       buildStatusItemMenu(t, {
-        quota: NO_QUOTA, consoles, projects, sessions, consoleMap: new Map(consoles.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
+        quota: NO_QUOTA, workspaces, projects, sessions, workspaceMap: new Map(workspaces.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
         ranking: { delegating: new Set(), queuedSwitches: new Set(), entries: rankEntries }, order: DEFAULT_SESSION_ORDER,
       }).sections.find((section) => section.icon === "status:waiting_user")?.items.map((item) => item.session);
     expect(menuWith(NO_RANK_ENTRIES)).toEqual(["arrived", "first", "middle"]);
@@ -235,7 +235,7 @@ describe("buildStatusItemMenu quota submenus", () => {
     const [submenu] = buildQuotaSubmenus(t, source({
       agentAvailability: available("claude"),
       accountQuotas: [quotaOf("claude", null, { windows })],
-    }), consoles[0]);
+    }), workspaces[0]);
     expect(submenu!.quota_remaining).toBe(main);
     expect(submenu!.quota_weekly_remaining).toBeUndefined();
   });
@@ -312,15 +312,15 @@ describe("buildStatusItemMenu quota submenus", () => {
     const quota = source({ agentAvailability: available("claude", "test_agent"), accountQuotas: [quotaOf("claude", null), quotaOf("test_agent", null)] });
     const menu = (selectedSessionId: string) => buildStatusItemMenu(t, {
       quota,
-      consoles,
+      workspaces,
       projects,
       sessions: sessionsOf,
-      consoleMap: new Map(consoles.map((c) => [c.id, c])),
+      workspaceMap: new Map(workspaces.map((c) => [c.id, c])),
       projectMap: new Map(projects.map((p) => [p.id, p])),
       ranking: NO_RANKING,
       order: DEFAULT_SESSION_ORDER,
       selectedSessionId,
-      currentConsoleId: "c",
+      currentWorkspaceId: "c",
     });
     const own = menu("own");
     expect(own.quota_remaining).toBeUndefined();
@@ -567,16 +567,16 @@ describe("buildStatusItemMenu quota submenus", () => {
     const menu = menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [quota] }));
     expect(labels(menu)[1]).toBe("Session | 100% Remaining · Resets Now");
     expect(menu.submenus[0].items[1]).toMatchObject({ fraction: 1, label: "Session 100% remaining · resets now" });
-    const [opener] = buildQuotaSubmenus(t, source({ agentAvailability: available("claude"), accountQuotas: [quota] }), consoles[0]);
+    const [opener] = buildQuotaSubmenus(t, source({ agentAvailability: available("claude"), accountQuotas: [quota] }), workspaces[0]);
     expect(opener!.quota_remaining).toBe(100);
     expect(opener!.quota_label).toContain("Session 100% remaining");
   });
 
-  it("draws no bar or account name on the opener when the current console's account is turned off", () => {
+  it("draws no bar or account name on the opener when the current workspace's account is turned off", () => {
     const home = accountOf("home", "claude", "Home", "/h");
     const work = accountOf("work", "claude", "Work", "/w");
     const accountQuotas = [quotaOf("claude", null), quotaOf("claude", "home"), quotaOf("claude", "work")];
-    const onWork = consoleOf("c", "Main", { accounts: { claude: "work" } });
+    const onWork = workspaceOf("c", "Main", { accounts: { claude: "work" } });
     const [on] = buildQuotaSubmenus(t, source({ accounts: [home, work], agentAvailability: available("claude"), accountQuotas }), onWork);
     expect(on!.quota_label).toContain("Work");
     const [off] = buildQuotaSubmenus(t, source({ accounts: [home, { ...work, disabled: true }], agentAvailability: available("claude"), accountQuotas }), onWork);
@@ -584,7 +584,7 @@ describe("buildStatusItemMenu quota submenus", () => {
     expect(off!.quota_weekly_remaining).toBeUndefined();
     expect(off!.quota_label).toBeUndefined();
     // The agent's default account likewise.
-    const [defaultOff] = buildQuotaSubmenus(t, source({ accounts: [home], disabledDefaultAccounts: ["claude"], agentAvailability: available("claude"), accountQuotas }), consoles[0]);
+    const [defaultOff] = buildQuotaSubmenus(t, source({ accounts: [home], disabledDefaultAccounts: ["claude"], agentAvailability: available("claude"), accountQuotas }), workspaces[0]);
     expect(defaultOff!.quota_label).toBeUndefined();
     expect(defaultOff!.items.length).toBeGreaterThan(0);
     // Unless the selected running session is on it: the submenu then lists it, so the opener heads it again.
@@ -597,8 +597,8 @@ describe("buildStatusItemMenu quota submenus", () => {
     const quota = source({ accounts: [work], disabledDefaultAccounts: ["claude"], agentAvailability: available("claude"), accountQuotas: [quotaOf("claude", null), quotaOf("claude", "work")] });
     const on = (status: SessionStatus) => ({ ...inProject("s", status), account_id: "work", config_dir: "/w" });
     const menu = (status: SessionStatus) => buildStatusItemMenu(t, {
-      quota, consoles, projects, sessions: [on(status)], selectedSessionId: "s", ranking: NO_RANKING, order: DEFAULT_SESSION_ORDER,
-      consoleMap: new Map(consoles.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
+      quota, workspaces, projects, sessions: [on(status)], selectedSessionId: "s", ranking: NO_RANKING, order: DEFAULT_SESSION_ORDER,
+      workspaceMap: new Map(workspaces.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
     });
     const headers = (status: SessionStatus) => menu(status).submenus.flatMap((submenu) => submenu.items.filter((item) => item.kind === "header").map((item) => (item as { title: string }).title.replace(/[\u2068\u2069]/g, "")));
     expect(headers("working")).toEqual(["Work · Max"]);
@@ -613,8 +613,8 @@ describe("buildStatusItemMenu quota submenus", () => {
     const quota = source({ accounts: [work], agentAvailability: available("claude"), accountQuotas: [quotaOf("claude", null), quotaOf("claude", "work")] });
     const on = (status: SessionStatus) => ({ ...inProject("s", status), account_id: "work", config_dir: "/w" });
     const menu = (status: SessionStatus) => buildStatusItemMenu(t, {
-      quota, consoles, projects, sessions: [on(status)], selectedSessionId: "s", ranking: NO_RANKING, order: DEFAULT_SESSION_ORDER,
-      consoleMap: new Map(consoles.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
+      quota, workspaces, projects, sessions: [on(status)], selectedSessionId: "s", ranking: NO_RANKING, order: DEFAULT_SESSION_ORDER,
+      workspaceMap: new Map(workspaces.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
     });
     expect(menu("idle").quota_label).toContain("Work");
     expect(menu("working").quota_remaining).toBe(82);

@@ -104,7 +104,7 @@ final class PanelsUITests: UITestCase {
     XCTAssertFalse(button("Show sessions").exists)
     if !usesHomeColumns {
       app.tabBars.firstMatch.waitGone()
-      XCTAssertFalse(button("Switch console").exists)
+      XCTAssertFalse(button("Switch workspace").exists)
       button("More").waitOrFail()
       XCTAssertFalse(button("Show files panel").exists, "A panel toggle stands in the bar beside the More menu")
       tap("More")
@@ -174,7 +174,7 @@ final class PanelsUITests: UITestCase {
     device.orientation = .landscapeLeft
     launchDetail(["-demoDevice", "0", "-demoSession", "s-sidebar"])
     try XCTSkipUnless(app.frame.width >= 960)
-    let sidebar = button("Switch console").waitOrFail()
+    let sidebar = button("Switch workspace").waitOrFail()
     let session = app.textViews["Message to the session"].waitOrFail()
     let title = app.staticTexts["Review the iOS sidebar"].firstMatch
     let tools = ["Terminal size", "Show terminal panel", "Show files panel", "Show processes panel"]
@@ -306,7 +306,7 @@ final class PanelsUITests: UITestCase {
     defer { device.orientation = original }
     device.orientation = .portrait
     openFiles(["-demoQuestions", "YES"])
-    button("Switch console").waitOrFail()
+    button("Switch workspace").waitOrFail()
     app.navigationBars["Questions"].waitOrFail()
     XCTAssertFalse(button("Sources").exists)
     button("Terminal size").waitGone()
@@ -391,7 +391,7 @@ final class PanelsUITests: UITestCase {
   }
 
   @MainActor
-  func testConsolePanelsCycleWithEmptyLists() throws {
+  func testWorkspacePanelsCycleWithEmptyLists() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
     launchDetail([
       "-demoDevice", "0", "-demoSession", "s-coord", "-demoEmptyReport", "YES", "-demoEmptyProcesses", "YES",
@@ -415,7 +415,7 @@ final class PanelsUITests: UITestCase {
   }
 
   @MainActor
-  func testConsolePanelsCycleWithContent() throws {
+  func testWorkspacePanelsCycleWithContent() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
     launchDetail(["-demoDevice", "0", "-demoSession", "s-coord"])
     swipe(from: 0.8, to: 0.2)
@@ -586,7 +586,7 @@ final class PanelsUITests: UITestCase {
     openFiles(["-demoFilesMode", "git"])
     tap("M, SidebarView.swift, \(isolated("Sources/Sidebar")), +2, −2")
     let diff = app.scrollViews.containing(.staticText, identifier: "@@ -1,7 +1,7 @@").firstMatch.waitOrFail()
-    let line = diff.textViews["/// The sidebar: projects, their sessions and the consoles."].firstMatch.waitOrFail()
+    let line = diff.textViews["/// The sidebar: projects, their sessions and the workspaces."].firstMatch.waitOrFail()
     if line.frame.maxX > diff.frame.maxX { diff.swipeLeft() }
     eventually("The end of the added line is still outside the diff") { line.frame.maxX <= diff.frame.maxX }
 

@@ -220,7 +220,7 @@ async fn withdrawing_takes_the_pending_set_and_is_refused_while_it_is_submitting
     assert_eq!(state.pending_question_set_id("starter"), None);
 }
 
-/// Every role asks: a console session, a coordinator and a worker.
+/// Every role asks: a hub session, a coordinator and a worker.
 #[tokio::test]
 async fn every_role_can_ask() {
     let fixture = RepoState::new("ask-every-role");
@@ -435,7 +435,7 @@ async fn a_caller_cannot_set_the_origin_of_a_question_image() {
     );
 }
 
-/// A console session's relative path starts at its console's directory, and a file that cannot be
+/// A hub session's relative path starts at its workspace's directory, and a file that cannot be
 /// read refuses the whole call naming it, leaving the set the session has.
 #[tokio::test]
 async fn a_failed_image_refuses_the_call_and_keeps_the_set() {

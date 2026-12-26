@@ -1,4 +1,4 @@
-// The docs' pages under the paths the two Chinese languages had before their path segments became their tags: a static
+// The docs' pages under their former paths and retired Chinese language tags: a static
 // redirect page at each one's former address, written once the site is built, so a link or a search result that
 // still names a former address arrives at the same page. The website keeps the same table, `retiredLocaleCodes` in
 // `apps/web/seo/site-seo.ts`, and writes the same page for its own former addresses (`apps/web/seo/redirect-pages.ts`);
@@ -55,23 +55,31 @@ a { color: #f5f5f5; }
 `;
 }
 
-// The redirect pages for the built pages `pathnames` (relative to the docs' base, `base`, which ends in a slash), keyed
-// by their path in the output: one at the former address of each page under a language that moved, which carries the
-// visitor's query and fragment on to the page. `favicon` is the address of the site icon.
+// Derive aliases only from pages Astro actually emitted. Where both the language and the guide
+// moved, every former address goes straight to the current page with its query and fragment.
 export function retiredSegmentPages(pathnames: readonly string[], base: string, favicon: string): Record<string, string> {
   const pages: Record<string, string> = {};
   for (const pathname of pathnames) {
-    const [segment, ...rest] = pathname.replace(/^\/+/, "").split("/");
+    const current = pathname.replace(/^\/+/, "");
+    const [segment, ...rest] = current.split("/");
     const retired = Object.keys(RETIRED_SEGMENTS).find((key) => RETIRED_SEGMENTS[key] === segment);
-    if (!retired) continue;
-    const path = rest.join("/");
-    pages[`${retired}/${path}${path === "" || path.endsWith("/") ? "" : "/"}index.html`] = redirectPage({
-      url: `${base}${pathname.replace(/^\/+/, "")}`,
+    const aliases = new Set<string>();
+    if (retired) aliases.add([retired, ...rest].join("/"));
+    const guide = /(^|\/)features\/workspace-extensions\/?$/;
+    if (guide.test(current)) {
+      for (const path of [current, ...aliases]) {
+        aliases.add(path.replace(guide, "$1features/console-extensions/"));
+      }
+    }
+    if (!aliases.size) continue;
+    const html = redirectPage({
+      url: `${base}${current}`,
       title: "Documentation",
       notice: "This page has moved. If nothing happens, use the link below.",
       favicon,
       carry: true,
     });
+    for (const path of aliases) pages[`${path.replace(/\/?$/, "/")}index.html`] = html;
   }
   return pages;
 }

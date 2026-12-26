@@ -9,11 +9,11 @@ const a2 = sessionOf("a2", "c1", "pa", "A2", "idle");
 const b1 = sessionOf("b1", "c2", "pb", "B1", "idle");
 const mapOf = (...sessions: ReturnType<typeof sessionOf>[]) => new Map(sessions.map((s) => [s.id, s]));
 
-it("groups the sessions by project and by console, and names the owners something is bound to", () => {
+it("groups the sessions by project and by workspace, and names the owners something is bound to", () => {
   const index = indexSessions(mapOf(hub, a1, a2, b1));
   expect(sessionsOf(index.byProject, "pa")).toEqual([a1, a2]);
   expect(sessionsOf(index.byProject, "missing")).toEqual([]);
-  expect(sessionsOf(index.byConsole, "c1")).toEqual([hub, a1, a2]);
+  expect(sessionsOf(index.byWorkspace, "c1")).toEqual([hub, a1, a2]);
   expect(Array.from(index.boundOwnerIds)).toEqual(["hub"]);
 });
 
@@ -22,7 +22,7 @@ it("keeps the group of every project an update did not touch, and the owner set 
   const after = indexSessions(mapOf(hub, { ...a1, title: "Renamed" }, a2, b1));
   expect(sessionsOf(after.byProject, "pa")).not.toBe(sessionsOf(before.byProject, "pa"));
   expect(sessionsOf(after.byProject, "pb")).toBe(sessionsOf(before.byProject, "pb"));
-  expect(sessionsOf(after.byConsole, "c2")).toBe(sessionsOf(before.byConsole, "c2"));
+  expect(sessionsOf(after.byWorkspace, "c2")).toBe(sessionsOf(before.byWorkspace, "c2"));
   expect(after.boundOwnerIds).toBe(before.boundOwnerIds);
 });
 

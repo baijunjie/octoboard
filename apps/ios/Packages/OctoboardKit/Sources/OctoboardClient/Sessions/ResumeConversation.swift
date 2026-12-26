@@ -38,7 +38,7 @@ public enum ResumeConversation {
   /// What else the answer says is wrong with the conversation, shown under the ID field.
   public enum Problem: Equatable, Sendable {
     case heldInProject(session: String, project: String)
-    case heldInConsole(session: String, console: String)
+    case heldInWorkspace(session: String, workspace: String)
     /// A session outside the project holds it, which the store cannot name.
     case outsideProject
     /// The agent or account that holds the record is no longer offered.
@@ -76,8 +76,8 @@ public enum ResumeConversation {
             ?? .outsideProject
         } else {
           resolution.problem =
-            store.consoles[session.consoleId].map {
-              .heldInConsole(session: sessionDisplayTitle(session), console: $0.name)
+            store.workspaces[session.workspaceId].map {
+              .heldInWorkspace(session: sessionDisplayTitle(session), workspace: $0.name)
             }
             ?? .outsideProject
         }

@@ -1,6 +1,6 @@
 //! Octoboard's memory: the rules an entry is held to, and its operations, for every caller (the
 //! sessions' memory tools, the clients' requests of the same names, a project's removal and the
-//! configuration import). A memory is a console's or a place's ([`MemoryScope`]); the rules are
+//! configuration import). A memory is a workspace's or a place's ([`MemoryScope`]); the rules are
 //! the same for both. A refusal is a [`MemoryRefusal`] rather than an error of its own wording, so
 //! that each caller words it for whom it answers: the tools in prose for the model, the requests
 //! as coded failures.
@@ -49,7 +49,7 @@ pub enum MemoryRefusal {
 }
 
 /// The memory of `project`'s place: its host and stored path, which every project there shares,
-/// whatever its console, and which outlives the project.
+/// whatever its workspace, and which outlives the project.
 pub fn place_of(project: &Project) -> MemoryScope {
     MemoryScope::Place {
         host_id: project.host_id.clone(),
@@ -290,29 +290,29 @@ fn coded_refusal(refusal: MemoryRefusal, id: Option<&str>) -> anyhow::Error {
     }
 }
 
-/// The client requests on a memory: each names a console, which must exist, or a project, whose
+/// The client requests on a memory: each names a workspace, which must exist, or a project, whose
 /// place's memory it reaches, and is written by the user. A refusal is answered as a coded failure.
 pub(super) mod requests {
     use super::*;
 
-    /// The memory a request names by exactly one of `console` and `project`.
+    /// The memory a request names by exactly one of `workspace` and `project`.
     pub fn scope(
         state: &Arc<AppState>,
-        console: Option<String>,
+        workspace: Option<String>,
         project: Option<String>,
     ) -> Result<MemoryScope> {
-        match (console, project) {
-            (Some(console), None) => {
-                state.store.require_console(&console)?;
-                Ok(MemoryScope::Console {
-                    console_id: console,
+        match (workspace, project) {
+            (Some(workspace), None) => {
+                state.store.require_workspace(&workspace)?;
+                Ok(MemoryScope::Workspace {
+                    workspace_id: workspace,
                 })
             }
             (None, Some(project)) => Ok(place_of(&state.store.require_project(&project)?)),
-            (None, None) => Err(super::super::validate::field_required("console")),
+            (None, None) => Err(super::super::validate::field_required("workspace")),
             (Some(_), Some(_)) => Err(CodedError::raised(
                 error_code::UNREADABLE_REQUEST,
-                "a memory request names a console or a project, not both",
+                "a memory request names a workspace or a project, not both",
                 &[],
             )),
         }
@@ -423,10 +423,10 @@ pub(super) mod requests {
 mod tests {
     use super::*;
 
-    /// The memory of the console the tests' state holds.
-    fn console_scope() -> MemoryScope {
-        MemoryScope::Console {
-            console_id: "console-1".to_string(),
+    /// The memory of the workspace the tests' state holds.
+    fn workspace_scope() -> MemoryScope {
+        MemoryScope::Workspace {
+            workspace_id: "workspace-1".to_string(),
         }
     }
 
@@ -476,7 +476,7 @@ mod tests {
                 Some(MemoryRefusal::InvalidSummary),
             ),
             ("two\nlines", "c", Some(MemoryRefusal::InvalidSummary)),
-            ("a</console_memory>", "c", None),
+            ("a</workspace_memory>", "c", None),
             ("d", " \n", Some(MemoryRefusal::EmptyContent)),
             ("d", at_content.as_str(), None),
             (
@@ -497,12 +497,12 @@ mod tests {
         let (state, dir) = crate::test_support::app_state("memory-rules");
         let store = &state.store;
         store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         let writer = MemoryWriter::User;
         let saved = save_memory(
             store,
-            &console_scope(),
+            &workspace_scope(),
             &MemoryTarget::Create,
             draft("d", "c"),
             &writer,
@@ -514,7 +514,7 @@ mod tests {
         assert_eq!(
             save_memory(
                 store,
-                &console_scope(),
+                &workspace_scope(),
                 &update(&padded, 7),
                 draft("d", "c"),
                 &writer
@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(
             save_memory(
                 store,
-                &console_scope(),
+                &workspace_scope(),
                 &update("nowhere0", 1),
                 draft("d", "c"),
                 &writer
@@ -536,7 +536,7 @@ mod tests {
         assert_eq!(
             save_memory(
                 store,
-                &console_scope(),
+                &workspace_scope(),
                 &MemoryTarget::Create,
                 draft("", "c"),
                 &writer
@@ -545,19 +545,19 @@ mod tests {
             Err(MemoryRefusal::InvalidSummary)
         );
         assert_eq!(
-            read_memory(store, &console_scope(), &padded).unwrap(),
+            read_memory(store, &workspace_scope(), &padded).unwrap(),
             Ok(saved.clone())
         );
         assert_eq!(
-            delete_memory(store, &console_scope(), &padded).unwrap(),
+            delete_memory(store, &workspace_scope(), &padded).unwrap(),
             Ok(())
         );
         assert_eq!(
-            delete_memory(store, &console_scope(), &saved.id).unwrap(),
+            delete_memory(store, &workspace_scope(), &saved.id).unwrap(),
             Err(MemoryRefusal::Unknown)
         );
         assert_eq!(
-            read_memory(store, &console_scope(), &saved.id).unwrap(),
+            read_memory(store, &workspace_scope(), &saved.id).unwrap(),
             Err(MemoryRefusal::Unknown)
         );
     }
@@ -570,7 +570,7 @@ mod tests {
 
         fn save(memory: Option<&str>, content: &str, version: Option<i64>) -> RequestBody {
             RequestBody::SaveMemory {
-                console: Some("console-1".to_string()),
+                workspace: Some("workspace-1".to_string()),
                 project: None,
                 memory: memory.map(str::to_string),
                 summary: "about it".to_string(),
@@ -586,7 +586,7 @@ mod tests {
 
         fn read(memory: &str) -> RequestBody {
             RequestBody::ReadMemory {
-                console: Some("console-1".to_string()),
+                workspace: Some("workspace-1".to_string()),
                 project: None,
                 memory: memory.to_string(),
             }
@@ -594,7 +594,7 @@ mod tests {
 
         fn delete(memory: &str) -> RequestBody {
             RequestBody::DeleteMemory {
-                console: Some("console-1".to_string()),
+                workspace: Some("workspace-1".to_string()),
                 project: None,
                 memory: memory.to_string(),
             }
@@ -604,11 +604,11 @@ mod tests {
             MemoryWriter::agent(crate::protocol::AgentId::CODEX)
         }
 
-        fn console_state(name: &str) -> (Arc<AppState>, crate::test_support::ScratchDir) {
+        fn workspace_state(name: &str) -> (Arc<AppState>, crate::test_support::ScratchDir) {
             let (state, dir) = crate::test_support::app_state(name);
             state
                 .store
-                .insert_console(&crate::test_support::console(&dir))
+                .insert_workspace(&crate::test_support::workspace(&dir))
                 .unwrap();
             (state, dir)
         }
@@ -624,8 +624,8 @@ mod tests {
         /// The user creates, lists, reads, updates by id with the version read, and deletes an
         /// entry; each write records the user and is told to every client, by id.
         #[tokio::test]
-        async fn the_user_manages_a_consoles_memory_and_every_client_hears_of_it() {
-            let (state, _dir) = console_state("memory-requests");
+        async fn the_user_manages_a_workspaces_memory_and_every_client_hears_of_it() {
+            let (state, _dir) = workspace_state("memory-requests");
             let mut events = state.subscribe();
             assert!(handle(&state, None, create("first"))
                 .await
@@ -641,7 +641,7 @@ mod tests {
                 &state,
                 Some("r1".to_string()),
                 RequestBody::ListMemories {
-                    console: Some("console-1".to_string()),
+                    workspace: Some("workspace-1".to_string()),
                     project: None,
                 },
             )
@@ -656,7 +656,7 @@ mod tests {
                 panic!("a list is answered with memory_list");
             };
             assert_eq!(request.as_deref(), Some("r1"));
-            assert_eq!(scope, console_scope());
+            assert_eq!(scope, workspace_scope());
             assert_eq!(memories.len(), 1);
             assert_eq!(memories[0].id, id);
             assert_eq!(memories[0].updated_by, MemoryWriter::User);
@@ -681,7 +681,7 @@ mod tests {
             assert!(matches!(
                 events.try_recv().unwrap(),
                 Event::MemoriesDeleted { ref scope, ref memories }
-                    if scope == &console_scope() && memories == std::slice::from_ref(&id)
+                    if scope == &workspace_scope() && memories == std::slice::from_ref(&id)
             ));
         }
 
@@ -689,13 +689,13 @@ mod tests {
         /// back as a coded failure naming what it is about; nothing refused is announced.
         #[tokio::test]
         async fn a_refused_request_is_a_coded_failure() {
-            let (state, _dir) = console_state("memory-request-refusals");
+            let (state, _dir) = workspace_state("memory-request-refusals");
             let mut events = state.subscribe();
             handle(&state, None, create("first")).await.unwrap();
             let id = saved_entry(&mut events).id;
             save_and_announce(
                 &state,
-                &console_scope(),
+                &workspace_scope(),
                 &MemoryTarget::Update {
                     id: id.clone(),
                     version: 1,
@@ -762,10 +762,10 @@ mod tests {
             assert!(events.try_recv().is_err(), "nothing refused is announced");
         }
 
-        /// A full console refuses a new entry with its limit.
+        /// A full workspace refuses a new entry with its limit.
         #[tokio::test]
-        async fn a_full_console_refuses_a_new_entry() {
-            let (state, _dir) = console_state("memory-request-full");
+        async fn a_full_workspace_refuses_a_new_entry() {
+            let (state, _dir) = workspace_state("memory-request-full");
             for _ in 0..MEMORY_MAX_ENTRIES {
                 handle(&state, None, create("c")).await.unwrap();
             }
@@ -780,7 +780,7 @@ mod tests {
         /// Deleting every entry announces their ids at once, and deleting none announces nothing.
         #[tokio::test]
         async fn deleting_every_entry_announces_them() {
-            let (state, _dir) = console_state("memory-request-delete-all");
+            let (state, _dir) = workspace_state("memory-request-delete-all");
             let mut events = state.subscribe();
             handle(&state, None, create("one")).await.unwrap();
             let first = saved_entry(&mut events).id;
@@ -791,7 +791,7 @@ mod tests {
                     &state,
                     None,
                     RequestBody::DeleteMemories {
-                        console: Some("console-1".to_string()),
+                        workspace: Some("workspace-1".to_string()),
                         project: None,
                     },
                 )
@@ -812,14 +812,14 @@ mod tests {
         /// Every write is announced in the order it was made, whoever made it.
         #[tokio::test]
         async fn writes_are_announced_in_the_order_they_were_made() {
-            let (state, _dir) = console_state("memory-request-order");
+            let (state, _dir) = workspace_state("memory-request-order");
             let mut events = state.subscribe();
             handle(&state, None, create("one")).await.unwrap();
             let first = saved_entry(&mut events).id;
             handle(&state, None, delete(&first)).await.unwrap();
             let second = save_and_announce(
                 &state,
-                &console_scope(),
+                &workspace_scope(),
                 &MemoryTarget::Create,
                 draft("d", "two"),
                 &session(),
@@ -855,31 +855,31 @@ mod tests {
             );
         }
 
-        /// A request names a console that must exist, whichever it is.
+        /// A request names a workspace that must exist, whichever it is.
         #[tokio::test]
-        async fn a_request_for_an_unknown_console_is_refused() {
-            let (state, _dir) = console_state("memory-request-console");
+        async fn a_request_for_an_unknown_workspace_is_refused() {
+            let (state, _dir) = workspace_state("memory-request-workspace");
             for body in [
                 RequestBody::DeleteMemories {
-                    console: Some("nowhere".to_string()),
+                    workspace: Some("nowhere".to_string()),
                     project: None,
                 },
                 RequestBody::DeleteMemory {
-                    console: Some("nowhere".to_string()),
+                    workspace: Some("nowhere".to_string()),
                     project: None,
                     memory: "a".to_string(),
                 },
                 RequestBody::ReadMemory {
-                    console: Some("nowhere".to_string()),
+                    workspace: Some("nowhere".to_string()),
                     project: None,
                     memory: "a".to_string(),
                 },
                 RequestBody::ListMemories {
-                    console: Some("nowhere".to_string()),
+                    workspace: Some("nowhere".to_string()),
                     project: None,
                 },
                 RequestBody::SaveMemory {
-                    console: Some("nowhere".to_string()),
+                    workspace: Some("nowhere".to_string()),
                     project: None,
                     memory: None,
                     summary: "d".to_string(),
@@ -889,7 +889,7 @@ mod tests {
                 },
             ] {
                 let err = handle(&state, None, body).await.expect_err("refused");
-                assert_eq!(code_of(&err), error_code::UNKNOWN_CONSOLE);
+                assert_eq!(code_of(&err), error_code::UNKNOWN_WORKSPACE);
             }
         }
 
@@ -897,10 +897,10 @@ mod tests {
         /// writer over a session's.
         #[tokio::test]
         async fn a_users_update_replaces_the_writer_and_a_delete_needs_no_version() {
-            let (state, _dir) = console_state("memory-request-writer");
+            let (state, _dir) = workspace_state("memory-request-writer");
             let id = save_and_announce(
                 &state,
-                &console_scope(),
+                &workspace_scope(),
                 &MemoryTarget::Create,
                 draft("d", "theirs"),
                 &session(),
@@ -911,7 +911,7 @@ mod tests {
             handle(&state, None, save(Some(&id), "mine", Some(1)))
                 .await
                 .unwrap();
-            let entry = read_memory(&state.store, &console_scope(), &id)
+            let entry = read_memory(&state.store, &workspace_scope(), &id)
                 .unwrap()
                 .unwrap();
             assert_eq!(
@@ -920,24 +920,24 @@ mod tests {
             );
             handle(&state, None, delete(&id)).await.unwrap();
             assert_eq!(
-                read_memory(&state.store, &console_scope(), &id).unwrap(),
+                read_memory(&state.store, &workspace_scope(), &id).unwrap(),
                 Err(MemoryRefusal::Unknown)
             );
         }
 
-        /// Two projects of two consoles at one place, `p1` in `console-1` and `p2` in
-        /// `console-2`, and the place's memory scope.
+        /// Two projects of two workspaces at one place, `p1` in `workspace-1` and `p2` in
+        /// `workspace-2`, and the place's memory scope.
         fn shared_place(
             state: &Arc<AppState>,
             dir: &crate::test_support::ScratchDir,
         ) -> MemoryScope {
             let first = crate::test_support::insert_project(state, &dir.join("repo"));
-            let mut second_console = crate::test_support::console(dir);
-            second_console.id = "console-2".to_string();
-            state.store.insert_console(&second_console).unwrap();
+            let mut second_workspace = crate::test_support::workspace(dir);
+            second_workspace.id = "workspace-2".to_string();
+            state.store.insert_workspace(&second_workspace).unwrap();
             let mut second = first.clone();
             second.id = "p2".to_string();
-            second.console_id = "console-2".to_string();
+            second.workspace_id = "workspace-2".to_string();
             state.store.insert_project(&second).unwrap();
             place_of(&first)
         }
@@ -947,19 +947,19 @@ mod tests {
         }
 
         /// A request naming a project reaches its place's memory, which every project at the
-        /// place shares whatever its console, apart from each console's own; its broadcasts name
+        /// place shares whatever its workspace, apart from each workspace's own; its broadcasts name
         /// the place.
         #[tokio::test]
         async fn a_project_request_reaches_the_memory_of_its_place() {
-            let (state, dir) = console_state("memory-request-place");
+            let (state, dir) = workspace_state("memory-request-place");
             let place = shared_place(&state, &dir);
             let mut events = state.subscribe();
-            let (console, project) = in_project("p1");
+            let (workspace, project) = in_project("p1");
             handle(
                 &state,
                 None,
                 RequestBody::SaveMemory {
-                    console,
+                    workspace,
                     project,
                     memory: None,
                     summary: "Docker needs a prompt here".to_string(),
@@ -974,10 +974,14 @@ mod tests {
             assert_eq!(entry.scope, place);
             assert!(!entry.local, "a place's entry is never marked");
 
-            let (console, project) = in_project("p2");
-            let listed = handle(&state, None, RequestBody::ListMemories { console, project })
-                .await
-                .unwrap();
+            let (workspace, project) = in_project("p2");
+            let listed = handle(
+                &state,
+                None,
+                RequestBody::ListMemories { workspace, project },
+            )
+            .await
+            .unwrap();
             let Some(Event::MemoryList {
                 scope, memories, ..
             }) = listed
@@ -989,16 +993,16 @@ mod tests {
             assert_eq!(memories[0].id, entry.id);
             assert!(state
                 .store
-                .memory_index(&console_scope())
+                .memory_index(&workspace_scope())
                 .unwrap()
                 .is_empty());
 
-            let (console, project) = in_project("p2");
+            let (workspace, project) = in_project("p2");
             handle(
                 &state,
                 None,
                 RequestBody::DeleteMemory {
-                    console,
+                    workspace,
                     project,
                     memory: entry.id.clone(),
                 },
@@ -1010,23 +1014,27 @@ mod tests {
                 Event::MemoriesDeleted { ref scope, ref memories }
                     if scope == &place && memories == std::slice::from_ref(&entry.id)
             ));
-            let (console, project) = in_project("nowhere");
-            let err = handle(&state, None, RequestBody::ListMemories { console, project })
-                .await
-                .expect_err("refused");
+            let (workspace, project) = in_project("nowhere");
+            let err = handle(
+                &state,
+                None,
+                RequestBody::ListMemories { workspace, project },
+            )
+            .await
+            .expect_err("refused");
             assert_eq!(code_of(&err), error_code::UNKNOWN_PROJECT);
         }
 
-        /// A request names its memory by exactly one of a console and a project.
+        /// A request names its memory by exactly one of a workspace and a project.
         #[tokio::test]
-        async fn a_request_names_a_console_or_a_project_not_both_or_neither() {
-            let (state, dir) = console_state("memory-request-owner");
+        async fn a_request_names_a_workspace_or_a_project_not_both_or_neither() {
+            let (state, dir) = workspace_state("memory-request-owner");
             crate::test_support::insert_project(&state, &dir.join("repo"));
             let err = handle(
                 &state,
                 None,
                 RequestBody::ListMemories {
-                    console: None,
+                    workspace: None,
                     project: None,
                 },
             )
@@ -1037,7 +1045,7 @@ mod tests {
                 &state,
                 None,
                 RequestBody::ListMemories {
-                    console: Some("console-1".to_string()),
+                    workspace: Some("workspace-1".to_string()),
                     project: Some("p1".to_string()),
                 },
             )
@@ -1051,7 +1059,7 @@ mod tests {
         /// after it.
         #[tokio::test]
         async fn memory_left_behind_is_listed_and_deleted_only_without_a_project() {
-            let (state, dir) = console_state("memory-request-orphaned");
+            let (state, dir) = workspace_state("memory-request-orphaned");
             let project = crate::test_support::insert_project(&state, &dir.join("repo"));
             let place = place_of(&project);
             let id = save_memory(
@@ -1125,7 +1133,7 @@ mod tests {
         /// place a project is at, tells each place's deletion and then what is left behind once.
         #[tokio::test]
         async fn deleting_all_the_memory_left_behind_keeps_a_place_in_use() {
-            let (state, dir) = console_state("memory-request-orphaned-all");
+            let (state, dir) = workspace_state("memory-request-orphaned-all");
             let in_use = crate::test_support::insert_project(&state, &dir.join("repo"));
             let kept_place = place_of(&in_use);
             let gone = MemoryScope::Place {

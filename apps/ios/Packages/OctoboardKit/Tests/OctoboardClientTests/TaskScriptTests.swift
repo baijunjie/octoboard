@@ -18,7 +18,7 @@ private func task(prompt: String = "Check", title: String? = nil, _ extra: F.Fie
   var launch: F.Fields = ["compatibility": F.Fields()]
   if let title { launch["title"] = title }
   var fields: F.Fields = [
-    "id": "t-1", "console_id": "c-1", "project_id": NSNull(), "launch": launch, "prompt": prompt,
+    "id": "t-1", "workspace_id": "c-1", "project_id": NSNull(), "launch": launch, "prompt": prompt,
     "schedule": ["kind": "manual"] as F.Fields, "enabled": true, "created_at": 1, "updated_at": 1,
     "next_run_at": NSNull(), "last_run_at": NSNull(), "run_sessions": [String](),
     "auto_archive": false, "catch_up_hours": 0, "script_running": false,
@@ -46,7 +46,7 @@ private let home = HostPaths(home: "/home/dev")
 @MainActor
 @Suite struct TaskScriptFormTests {
   @Test func aNewTaskHasNoScriptAndKeepsItsSessions() {
-    let fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    let fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     #expect(fields.scriptKind == .none && !fields.autoArchive)
     #expect(fields.scriptCondition == .always)
     #expect(fields.scriptTimeout == 10 && fields.scriptTimeoutUnit == .minutes)
@@ -57,7 +57,7 @@ private let home = HostPaths(home: "/home/dev")
       "auto_archive": true,
       "script": file("/home/dev/bin/check", args: ["-a", "b c"], condition: "never", timeout: 7200),
     ])
-    let fields = TaskFields(task: saved, console: "c-1", now: 0, zone: zone, paths: home)
+    let fields = TaskFields(task: saved, workspace: "c-1", now: 0, zone: zone, paths: home)
     #expect(fields.autoArchive)
     #expect(fields.scriptKind == .file)
     #expect(fields.scriptPath == "~/bin/check")
@@ -71,7 +71,7 @@ private let home = HostPaths(home: "/home/dev")
   /// form shows but the user did not touch, are never cleared or rewritten by an edit of another part.
   @Test func anEditOfAnotherPartLeavesTheScriptAndArchivingAlone() throws {
     let saved = try task(["auto_archive": true, "script": inline("make check", condition: "stdout_not_empty")])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone, paths: home)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone, paths: home)
     draft.fields.prompt = "Another"
     let save = draft.changes(nil)
     #expect(save.prompt == "Another")
@@ -84,7 +84,7 @@ private let home = HostPaths(home: "/home/dev")
   }
 
   @Test func aChangedScriptIsSentWholeAndARemovedOneAsNull() throws {
-    let draft = TaskDraft(task: try task(["script": inline("make check")]), console: "c-1", zone: zone, paths: home)
+    let draft = TaskDraft(task: try task(["script": inline("make check")]), workspace: "c-1", zone: zone, paths: home)
     draft.fields.scriptTimeout = 30
     draft.fields.scriptTimeoutUnit = .seconds
     #expect(
@@ -97,7 +97,7 @@ private let home = HostPaths(home: "/home/dev")
   }
 
   @Test func aFilesPathIsSavedTrimmedWithItsHomeExpandedAndItsArgumentsOneToALine() throws {
-    var fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     fields.scriptKind = .file
     fields.scriptPath = "  ~/bin/check "
     fields.scriptArgs = "-a\n   \n b c \r\n"
@@ -109,13 +109,13 @@ private let home = HostPaths(home: "/home/dev")
             timeoutSeconds: 600)))
     // A path stored with a literal `~` is shown as stored, so saving what is shown gives it back.
     let literal = try task(["script": file("~/x")])
-    #expect(TaskFields(task: literal, console: "c-1", now: 0, zone: zone, paths: home).scriptPath == "~/x")
+    #expect(TaskFields(task: literal, workspace: "c-1", now: 0, zone: zone, paths: home).scriptPath == "~/x")
     #expect(TaskScriptRules.shownPath("~/x", paths: HostPaths()) == "~/x")
   }
 
   @Test func savedArgumentsTheFieldCannotHoldSurviveAnEditOfAnotherScriptField() throws {
     let saved = try task(["script": file("/bin/x", args: ["first\nsecond", "", " "])])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone, paths: home)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone, paths: home)
     draft.fields.scriptTimeout = 11
     guard case .value(let sent) = draft.changes(nil).script, case .file(let file) = sent.source else {
       Issue.record("not sent")
@@ -138,14 +138,14 @@ private let home = HostPaths(home: "/home/dev")
         "timeout_seconds": 5,
       ] as F.Fields
     ])
-    let draft = TaskDraft(task: unknown, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: unknown, workspace: "c-1", zone: zone)
     #expect(draft.fields.scriptKind == .unknown)
     draft.fields.scriptTimeout = 9
     #expect(draft.changes(nil).script == .absent)
     draft.fields.scriptKind = .none
     #expect(draft.changes(nil).script == .null)
 
-    let newer = TaskDraft(task: try task(["script": inline("x", condition: "sometimes")]), console: "c-1", zone: zone)
+    let newer = TaskDraft(task: try task(["script": inline("x", condition: "sometimes")]), workspace: "c-1", zone: zone)
     newer.fields.scriptText = "y"
     guard case .value(let sent) = newer.changes(nil).script else {
       Issue.record("not sent")
@@ -155,7 +155,7 @@ private let home = HostPaths(home: "/home/dev")
   }
 
   @Test func aScriptThatNeverStartsASessionMayHaveABlankPrompt() {
-    var fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     fields.prompt = " "
     #expect(fields.problems(now: 0, checkPast: false).contains(.promptMissing))
     fields.scriptKind = .inline
@@ -167,7 +167,7 @@ private let home = HostPaths(home: "/home/dev")
   }
 
   @Test func aNewTaskSendsItsScriptAndArchivingOnlyWhereItHasThem() throws {
-    var fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     fields.prompt = "Go"
     guard case .createScheduledTask(let plain)? = TaskSave.create(fields: fields, launch: TaskLaunch()) else {
       Issue.record("no create")
@@ -187,7 +187,7 @@ private let home = HostPaths(home: "/home/dev")
   }
 
   @Test func changingTheUnitKeepsTheNumberWithinADay() {
-    var fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     fields.scriptTimeout = 30
     fields.setTimeoutUnit(.hours)
     #expect(fields.scriptTimeout == 24)
@@ -197,7 +197,7 @@ private let home = HostPaths(home: "/home/dev")
   }
 
   @Test func theScriptAndArchivingFollowAChangeMadeElsewhereUnlessEdited() throws {
-    let draft = TaskDraft(task: try task(), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.follow(try task(["auto_archive": true, "script": inline("ls")]), zone: zone, settled: nil)
     #expect(draft.fields.autoArchive && draft.fields.scriptKind == .inline && draft.fields.scriptText == "ls")
@@ -217,8 +217,8 @@ private let home = HostPaths(home: "/home/dev")
 
   @Test func aTaskIsAtWorkWhileItsScriptRunsOrASessionItStartedWorks() throws {
     let sessions: [String: ControlOutput.Session] = try [
-      "s-1": decoded(F.session(id: "s-1", console: "c-1", title: "A", status: "working")),
-      "s-2": decoded(F.session(id: "s-2", console: "c-1", title: "B", status: "idle")),
+      "s-1": decoded(F.session(id: "s-1", workspace: "c-1", title: "A", status: "working")),
+      "s-2": decoded(F.session(id: "s-2", workspace: "c-1", title: "B", status: "idle")),
     ]
     #expect(try task(["script_running": true]).atWork(sessions: [:]))
     #expect(try task(["run_sessions": ["s-1"]]).atWork(sessions: sessions))
@@ -233,8 +233,8 @@ private let home = HostPaths(home: "/home/dev")
     -> ControlOutput.Event.SessionRequest
   {
     var fields: F.Fields = [
-      "type": "session_request", "request_id": "q1", "session": "s-1", "action": action, "kind": "console",
-      "console": "c-1", "project": NSNull(), "agent": "claude", "target": NSNull(), "owner": NSNull(),
+      "type": "session_request", "request_id": "q1", "session": "s-1", "action": action, "kind": "hub",
+      "workspace": "c-1", "project": NSNull(), "agent": "claude", "target": NSNull(), "owner": NSNull(),
       "reopened_owners": [String](), "account": NSNull(), "conversation": NSNull(), "branches": [String](),
       "compatibility": F.Fields(), "requested_at": 1, "scheduled_task": task,
     ]
@@ -294,8 +294,8 @@ private let home = HostPaths(home: "/home/dev")
   private func store(_ settings: F.Fields) throws -> (DeviceStore, ScheduledTaskStore) {
     let store = DeviceStore()
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c-1", name: "Work")],
-      sessions: [F.session(id: "s-1", console: "c-1", title: "Nightly")],
+      workspaces: [F.workspace(id: "c-1", name: "Work")],
+      sessions: [F.session(id: "s-1", workspace: "c-1", title: "Nightly")],
       providers: [F.provider(id: "claude", label: "Claude Code")], settings: settings)
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     let tasks = ScheduledTaskStore()
@@ -304,7 +304,7 @@ private let home = HostPaths(home: "/home/dev")
         "type": "scheduled_tasks_listed", "id": "r1", "time_zone": "UTC",
         "tasks": [
           [
-            "id": "t-1", "console_id": "c-1", "project_id": NSNull(),
+            "id": "t-1", "workspace_id": "c-1", "project_id": NSNull(),
             "launch": ["title": "Backup", "compatibility": F.Fields()] as F.Fields, "prompt": "x",
             "schedule": ["kind": "manual"] as F.Fields, "enabled": true, "created_at": 1, "updated_at": 1,
             "next_run_at": NSNull(), "last_run_at": NSNull(), "run_sessions": [String](),
@@ -354,7 +354,7 @@ private let home = HostPaths(home: "/home/dev")
     }
     let recorder = Recorder()
     let watcher = RunWatcher(sink: recorder)
-    let snapshot = F.snapshot(consoles: [F.console(id: "c-1", name: "Work")])
+    let snapshot = F.snapshot(workspaces: [F.workspace(id: "c-1", name: "Work")])
     let link = ScriptedLink(deviceID: "d1") { $0.deliver(snapshot) }
     let client = DeviceClient(id: "d1", name: "Mac", link: link, errors: ErrorCenter())
     watcher.follow([client])

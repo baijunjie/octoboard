@@ -109,8 +109,8 @@ final class GeneralSettingsUITests: UITestCase {
     button(startingWith: "Dependency updates").waitOrFail()
 
     app.terminate()
-    launch(["-demoDevice", "0", "-demoDaemonLanguage", "ja", "-demoSheet", "editConsole"], reset: false)
-    app.navigationBars["Konsoleneinstellungen"].waitOrFail()
+    launch(["-demoDevice", "0", "-demoDaemonLanguage", "ja", "-demoSheet", "editWorkspace"], reset: false)
+    app.navigationBars["Arbeitsbereichseinstellungen"].waitOrFail()
   }
 
   @MainActor
@@ -179,11 +179,11 @@ final class GeneralSettingsUITests: UITestCase {
     app.navigationBars["Allgemein"].waitOrFail()
 
     app.terminate()
-    launch(["-testAppLock", "failed,succeeded", "-demoDevice", "0", "-demoSheet", "editConsole"], reset: false)
+    launch(["-testAppLock", "failed,succeeded", "-demoDevice", "0", "-demoSheet", "editWorkspace"], reset: false)
     app.buttons["Entsperren"].waitOrFail()
-    XCTAssertFalse(app.navigationBars["Konsoleneinstellungen"].isHittable)
+    XCTAssertFalse(app.navigationBars["Arbeitsbereichseinstellungen"].isHittable)
     app.buttons["Entsperren"].tap()
-    app.navigationBars["Konsoleneinstellungen"].waitOrFail()
+    app.navigationBars["Arbeitsbereichseinstellungen"].waitOrFail()
     app.buttons["Abbrechen"].waitOrFail().tap()
     openSettings(settings: "Einstellungen")
     tap("Sicherheit")

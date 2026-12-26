@@ -42,9 +42,9 @@ def rgb(r, g, b):
 def bgrgb(r, g, b):
     return f"\x1b[48;2;{r};{g};{b}m"
 
-WORDS = ("the session terminal replay buffer parse render daemon console project branch status "
+WORDS = ("the session terminal replay buffer parse render daemon workspace project branch status "
          "worktree commit diff layout style react xterm scrollback contrast frame socket").split()
-CJK = ["终端的输出被重放到界面上", "コンソールを切り替えると遅延が発生します", "세션 출력이 다시 그려집니다",
+CJK = ["终端的输出被重放到界面上", "ワークスペースを切り替えると遅延が発生します", "세션 출력이 다시 그려집니다",
        "滚动时帧率下降", "差分を確認してください", "已完成测试用例的编写"]
 
 def sentence(n):

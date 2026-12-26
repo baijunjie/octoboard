@@ -1,4 +1,4 @@
-import { consoleAccount } from "../accounts/accountInheritance";
+import { workspaceAccount } from "../accounts/accountInheritance";
 import { defaultAccountName, listedAgents, servedAgents } from "../agents/agents";
 import { hasPlanQuota, providerShortName } from "../agents/providers";
 import type { Translate } from "../i18n/catalog";
@@ -7,7 +7,7 @@ import { isolate } from "../i18n/isolate";
 import type { Language } from "../i18n/languages";
 import type { HostFacts, StatusItemMeterLayer, StatusItemSubmenuDraft, StatusItemSubmenuDraftItem } from "../platform";
 import { joinPhrases } from "../i18n/joinPhrases";
-import type { Account, AccountQuota, Agent, AgentAvailability, Console, ProviderInfo, QuotaWindow, Settings } from "../protocol";
+import type { Account, AccountQuota, Agent, AgentAvailability, Workspace, ProviderInfo, QuotaWindow, Settings } from "../protocol";
 import { exhaustedQuotaWindow, isNotLoggedIn, knownQuotaWindows, orderedQuotaWindows, planLabel, quotaNaming, quotaResetsIn, quotaWindowLabel, remainingPercentAt, remainingTimePercentAt, twoLayerWindows, usageBarWindows, type QuotaNaming } from "../accounts/quotaFormat";
 import { formatRelativeTime, isJustNow } from "../format/relativeTime";
 import { listedQuotaAccounts, type QuotaRow } from "../quota/quotaListing";
@@ -161,14 +161,14 @@ function accountLines(t: Translate, source: StatusItemQuotaSource, agent: Agent,
  * whose accounts are all turned off: unlike the rail's panel, which lists an undetermined agent, a submenu
  * without readings to fill it would be empty. Nor for an agent whose provider declares no plan quota
  * (`hasPlanQuota`). */
-export function buildQuotaSubmenus(t: Translate, source: StatusItemQuotaSource, currentConsole?: Console, inUse?: { agent: Agent; account: string | null }): StatusItemSubmenuDraft[] {
+export function buildQuotaSubmenus(t: Translate, source: StatusItemQuotaSource, currentWorkspace?: Workspace, inUse?: { agent: Agent; account: string | null }): StatusItemSubmenuDraft[] {
   const available = listedAgents(source.addedAgents, servedAgents(source.providers)).filter((agent) => source.agentAvailability.get(agent)?.availability === "available" && hasPlanQuota(source.providers, agent));
   return listedQuotaAccounts(available, source, inUse).flatMap(({ agent, rows }): StatusItemSubmenuDraft[] => {
     const items = rows.flatMap((row, index): StatusItemSubmenuDraftItem[] => [
       ...(index > 0 ? [{ kind: "separator" as const }] : []),
       ...accountLines(t, source, agent, row),
     ]);
-    const accountId = currentConsole ? consoleAccount(currentConsole, agent, source.accounts) : undefined;
+    const accountId = currentWorkspace ? workspaceAccount(currentWorkspace, agent, source.accounts) : undefined;
     // A turned-off account has no lines in the submenu unless it is the one in use, so otherwise its bar and name would
     // head a list that does not hold it.
     const listed = accountId !== undefined && rows.some(({ account }) => (account?.id ?? null) === accountId);

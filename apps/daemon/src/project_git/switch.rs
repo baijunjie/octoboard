@@ -199,7 +199,7 @@ mod tests {
         let repo = repo_with("switch-parent", &[(b"sub/a", b"one")]);
         for path in [&*_scratch, &repo.join("sub")] {
             let project: Project = serde_json::from_value(serde_json::json!({
-                "id": "project", "console_id": "console", "host_id": "host", "name": "Project",
+                "id": "project", "workspace_id": "workspace", "host_id": "host", "name": "Project",
                 "path": path, "source": "local", "trust_consent": false, "pinned": false, "tags": []
             }))
             .unwrap();

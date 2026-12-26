@@ -33,7 +33,7 @@ pub(super) struct TurnState {
     /// When this turn last showed any sign of life. A clock-attributed turn end (Grok's
     /// `idle_prompt`) can only belong to a turn that has been quiet at least as long as that
     /// signal's own delay; without this, one left over from a finished turn would close the turn
-    /// running now and hand the console session a report for work still in flight.
+    /// running now and hand the hub session a report for work still in flight.
     last_event_at: i64,
     /// A turn of this session has ended through a signal that names its own turn, and Grok's
     /// clock-attributed echo of that ending has not been seen yet. The quiet gate alone is not
@@ -850,7 +850,7 @@ mod tests {
     }
 
     /// A clock-attributed end left over from a finished turn must not close the turn running now,
-    /// or the console session gets a report for work still in flight and the real end finds nothing
+    /// or the hub session gets a report for work still in flight and the real end finds nothing
     /// open.
     #[test]
     fn a_clock_attributed_end_is_refused_while_the_open_turn_is_still_active() {
@@ -892,8 +892,8 @@ mod tests {
         assert!(!state.echo_pending("s"));
     }
 
-    /// A report that never reached the console session must not leave the session looking as
-    /// though it reported, or its stop produces no synthesised report either and the console
+    /// A report that never reached the hub session must not leave the session looking as
+    /// though it reported, or its stop produces no synthesised report either and the hub
     /// session gets nothing at all.
     #[test]
     fn credit_for_reporting_can_be_taken_back() {

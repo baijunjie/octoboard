@@ -16,7 +16,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 ## Qué hace
 
 - <strong>La sesión nueva lee un paquete de relevo.</strong> Es un archivo Markdown que {productName} genera a partir de los registros originales sin usar un modelo. Contiene los datos de la sesión original, las ramas a su cargo y su estado, las sesiones que dependen de ella, su última lista de tareas, los archivos que modificó y la conversación (tus mensajes y las respuestas del agente, sin resultados de herramientas, contenido de archivos ni razonamiento). La sesión nueva recibe la instrucción de leerlo entero antes de hacer nada más.
-- <strong>La sesión nueva ocupa por completo el lugar de la anterior.</strong> Conserva el proyecto o la consola, el nombre, la sesión de la que depende, el rol, las sesiones y ramas a su cargo y su estado de fijación. Los procesos que inició la original siguen ejecutándose y pasan a la nueva, salvo los que terminan al salir el proceso del agente, como los intérpretes de comandos en segundo plano de Claude Code. Los mensajes que esperaban a la sesión original también pasan a la nueva.
+- <strong>La sesión nueva ocupa por completo el lugar de la anterior.</strong> Conserva el proyecto o el espacio de trabajo, el nombre, la sesión de la que depende, el rol, las sesiones y ramas a su cargo y su estado de fijación. Los procesos que inició la original siguen ejecutándose y pasan a la nueva, salvo los que terminan al salir el proceso del agente, como los intérpretes de comandos en segundo plano de Claude Code. Los mensajes que esperaban a la sesión original también pasan a la nueva.
 - <strong>El relevo solo ocurre si lo pides tú o la sesión responsable.</strong> {productName} nunca releva una sesión por sí solo, ni siquiera si se agota la cuota de una cuenta. Puede pasar una sesión a otra cuenta del mismo agente si activas esa opción (consulta [Continuidad entre cuentas](../account-continuity/)). El relevo sirve para cambiar de agente.
 - <strong>Límites.</strong> El nuevo agente solo lee un registro, de modo que puede perderse algo que nunca se anotó. Las ramas y los árboles de trabajo de la sesión original se conservan porque pasan a la nueva. Si no hay otro agente disponible, <strong>Relevar</strong> aparece desactivado.
 
@@ -41,7 +41,7 @@ Tras el traspaso, revisa las ramas y los procesos en ejecución de la nueva sesi
 
 Sabrás que ha funcionado cuando se cierre el diálogo, quede seleccionada la sesión nueva y se archive la original. Si algo falla después de transferir el trabajo, la alerta <strong>No se pudo completar el relevo</strong> indica qué sesión debes archivar o revisar.
 
-Una sesión con otras a su cargo, como una sesión de consola o una coordinadora, también puede pedir su relevo. Primero aparece el diálogo <strong>¿Relevar una sesión?</strong>, donde puedes cambiar el agente, la cuenta y los ajustes, o pulsar <strong>Rechazar</strong>. Para omitir la pregunta, activa <strong>Aprobar automáticamente los relevos</strong> en <strong>Ajustes › Comportamiento de los agentes</strong>.
+Una sesión con otras a su cargo, como una sesión central o una coordinadora, también puede pedir su relevo. Primero aparece el diálogo <strong>¿Relevar una sesión?</strong>, donde puedes cambiar el agente, la cuenta y los ajustes, o pulsar <strong>Rechazar</strong>. Para omitir la pregunta, activa <strong>Aprobar automáticamente los relevos</strong> en <strong>Ajustes › Comportamiento de los agentes</strong>.
 
 ## Usar la configuración del otro agente
 
@@ -53,7 +53,7 @@ Algunos agentes también pueden cargar la configuración de otro agente para que
 - Los skills, subagentes y comandos que no se han podido cargar aparecen en un aviso en la sesión. Si {productName} no puede pasar un servidor de forma segura, lo omite sin indicarlo en la ventana. La configuración de proyecto de Codex solo cuenta en las carpetas en las que Codex confía.
 - Grok Build tiene su propia compatibilidad con Claude Code, activa salvo que su configuración la deshabilite. Por eso puede cargar la configuración de Claude Code incluso con la opción desactivada. Carga los subagentes de Claude Code aunque esa configuración los desactive.
 
-Para ajustar la opción en todas las cuentas de un agente, abre <strong>Ajustes › Cuentas de agentes</strong>, elige <strong>Ajustes</strong> en el menú del agente y busca la opción en <strong>Ajustes del agente</strong>. La consola, el proyecto o una sesión pueden tener su propio valor. En <strong>Avanzado</strong> verás opciones como <strong>Igual que el proyecto</strong>.
+Para ajustar la opción en todas las cuentas de un agente, abre <strong>Ajustes › Cuentas de agentes</strong>, elige <strong>Ajustes</strong> en el menú del agente y busca la opción en <strong>Ajustes del agente</strong>. El espacio de trabajo, el proyecto o una sesión pueden tener su propio valor. En <strong>Avanzado</strong> verás opciones como <strong>Igual que el proyecto</strong>.
 
 ## Siguiente
 

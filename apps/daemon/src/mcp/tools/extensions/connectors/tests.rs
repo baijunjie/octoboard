@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use crate::coordinator::extensions;
 use crate::host_tools::Pace;
 use crate::mcp::dispatch::call;
-use crate::mcp::test_support::{arguments, shared_console_state, wait_for_request};
+use crate::mcp::test_support::{arguments, shared_workspace_state, wait_for_request};
 use crate::protocol::{
     ConnectorServer, ConnectorServerInput, ConnectorTransport, ConnectorValue, ConnectorValueInput,
     Event, ExtensionAsked, ExtensionKind, ExtensionPackage, SessionRequestAction,
@@ -97,7 +97,7 @@ fn no_secret_in(value: &Value) {
 /// Every session reads a connector through `list_extensions`: its server, each secret only as set.
 #[tokio::test]
 async fn the_reads_show_a_connector_with_its_secrets_only_as_set() {
-    let (state, _dir) = shared_console_state("connector-tools-reads");
+    let (state, _dir) = shared_workspace_state("connector-tools-reads");
     running(&state, "a");
     let package = connector_with_secret(&state, "acme").await;
     for caller in ["a", "loose", "of-a"] {
@@ -139,7 +139,7 @@ async fn the_reads_show_a_connector_with_its_secrets_only_as_set() {
 /// rules; only an approval records it, and the result shows it as the reads do.
 #[tokio::test]
 async fn creating_a_connector_waits_for_the_users_approval() {
-    let (state, _dir) = shared_console_state("connector-tools-create");
+    let (state, _dir) = shared_workspace_state("connector-tools-create");
     running(&state, "a");
     let server = json!({
         "type": "local",
@@ -202,7 +202,7 @@ async fn creating_a_connector_waits_for_the_users_approval() {
 /// the keys before anything is asked.
 #[tokio::test]
 async fn a_connector_is_created_from_an_mcp_json() {
-    let (state, _dir) = shared_console_state("connector-tools-json");
+    let (state, _dir) = shared_workspace_state("connector-tools-json");
     running(&state, "a");
     let mcp_json = r#"{"mcpServers": {
         "github": {"command": "npx", "args": ["-y", "@gh/mcp"],
@@ -223,7 +223,7 @@ async fn a_connector_is_created_from_an_mcp_json() {
     let waiting = spawn_call(
         &state,
         "create_connector",
-        json!({ "mcp_json": mcp_json, "name": "GitHub", "rules": [{ "session_kinds": "console" }] }),
+        json!({ "mcp_json": mcp_json, "name": "GitHub", "rules": [{ "session_kinds": "hub" }] }),
     );
     let (action, what) = answer(&state, true).await;
     assert_eq!(action, SessionRequestAction::CreateConnector);
@@ -240,7 +240,7 @@ async fn a_connector_is_created_from_an_mcp_json() {
     );
     let result = waiting.await.unwrap().unwrap();
     assert_eq!(result["extension"]["name"], "github");
-    assert_eq!(result["extension"]["rules"][0]["session_kinds"], "console");
+    assert_eq!(result["extension"]["rules"][0]["session_kinds"], "hub");
 
     // A JSON of one server is created under its key, or under `name`, which renames it.
     let one = r#"{"mcpServers": {"docs": {"url": "https://docs.example.com/mcp"}}}"#;
@@ -260,7 +260,7 @@ async fn a_connector_is_created_from_an_mcp_json() {
 /// nothing, and keeping a secret that is not set.
 #[tokio::test]
 async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("connector-tools-refused");
+    let (state, _dir) = shared_workspace_state("connector-tools-refused");
     running(&state, "a");
     let package = connector_with_secret(&state, "acme").await;
     let skill_dir = ScratchDir::new("connector-tools-skill");
@@ -377,7 +377,7 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
 /// same value; a refused update changes nothing.
 #[tokio::test]
 async fn updating_a_connector_waits_for_the_users_approval_and_keeps_its_secret() {
-    let (state, _dir) = shared_console_state("connector-tools-update");
+    let (state, _dir) = shared_workspace_state("connector-tools-update");
     running(&state, "a");
     let package = connector_with_secret(&state, "acme").await;
     let listed = call(&state, "a", "list_extensions", &arguments(json!({})))
@@ -469,7 +469,7 @@ async fn updating_a_connector_waits_for_the_users_approval_and_keeps_its_secret(
 /// With extension changes approved automatically, a connector is created and changed at once.
 #[tokio::test]
 async fn with_the_setting_on_the_connector_writes_run_at_once() {
-    let (state, _dir) = shared_console_state("connector-tools-automatic");
+    let (state, _dir) = shared_workspace_state("connector-tools-automatic");
     running(&state, "a");
     state
         .store

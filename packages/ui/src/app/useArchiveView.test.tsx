@@ -11,7 +11,7 @@ import { getInteractionModality } from "react-aria/private/interactions/useFocus
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { ArchiveLayer } from "../archive/ArchiveLayer";
-import { consoleOf, projectOf } from "../fixtures/builders";
+import { workspaceOf, projectOf } from "../fixtures/builders";
 import type { ArchiveScope } from "../sidebar/types";
 import { DaemonProvider, useDaemonStore } from "../store";
 import { testDaemon } from "../test/testDaemon";
@@ -25,22 +25,22 @@ vi.mock("../archive/ArchiveView", () => ({
 // Motion is reduced, so that what leaves with an exit leaves at once.
 vi.mock("../components/motion/reducedMotion", () => ({ prefersReducedMotion: () => true, onReducedMotion: () => () => {} }));
 
-const main = consoleOf("c-main", "Main");
+const main = workspaceOf("c-main", "Main");
 const site = projectOf("p-site", main.id, "Website");
-const scope: ArchiveScope = { console: main.id, project: site.id };
+const scope: ArchiveScope = { workspace: main.id, project: site.id };
 
 /** The hook under the layer, with the archive open on `scope`. */
 async function mountOpen({ opened = true }: { opened?: boolean } = {}) {
-  const daemon = testDaemon({ state: { consoles: new Map([[main.id, main]]), projects: new Map([[site.id, site]]) } });
+  const daemon = testDaemon({ state: { workspaces: new Map([[main.id, main]]), projects: new Map([[site.id, site]]) } });
   const focusTerminal = vi.fn();
   let archive!: ReturnType<typeof useArchiveView>;
   function Probe() {
-    const consoles = useDaemonStore((s) => s.consoles);
+    const workspaces = useDaemonStore((s) => s.workspaces);
     const projects = useDaemonStore((s) => s.projects);
-    archive = useArchiveView({ consoles, projects, revealArchive: () => {}, sidebarOpen: false, closeSidebar: () => {}, handOffToTerminal: focusTerminal });
+    archive = useArchiveView({ workspaces, projects, revealArchive: () => {}, sidebarOpen: false, closeSidebar: () => {}, handOffToTerminal: focusTerminal });
     return (
       <ArchiveLayer
-        view={archive.archiveOpen && archive.archiveConsole ? ({ console: archive.archiveConsole, project: archive.archiveProject } as never) : undefined}
+        view={archive.archiveOpen && archive.archiveWorkspace ? ({ workspace: archive.archiveWorkspace, project: archive.archiveProject } as never) : undefined}
       />
     );
   }
@@ -113,7 +113,7 @@ it.each(INPUTS)("still follows %s for the ring of a close nobody made after the 
   const { daemon, archive, section } = await mountOpen();
   send();
   act(() => daemon.store.setState({ projects: new Map([[site.id, site], [second.id, second]]) }));
-  act(() => archive().setArchiveScopeByUser({ console: main.id, project: second.id }));
+  act(() => archive().setArchiveScopeByUser({ workspace: main.id, project: second.id }));
   expect(section()).not.toBeNull();
   act(() => daemon.store.setState({ projects: new Map([[site.id, site]]) }));
   expect(section()).toBeNull();

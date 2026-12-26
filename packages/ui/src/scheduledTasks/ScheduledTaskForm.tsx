@@ -19,12 +19,12 @@ import { AgentAccountField } from "../dialogs/AgentAccountField";
 import { LaunchSettingsFields } from "../dialogs/LaunchSettingsFields";
 import type { PlainMessageKey } from "../i18n/catalog";
 import { useCurrentLanguage, useT } from "../i18n/react";
-import type { Console, Project, ScriptCondition } from "../protocol";
+import type { Workspace, Project, ScriptCondition } from "../protocol";
 import { Button, Checkbox, NumberField, partSelector, Switch } from "../primitives";
-import { liveConsoleSessions } from "../sessions/order";
+import { liveHubSessions } from "../sessions/order";
 import { sessionChoiceTitle, sessionDisplayTitle } from "../sessions/sessionLabel";
 import { SettingRow } from "../settings/SettingRow";
-import { useConsoleSessions, useDaemonStore } from "../store";
+import { useHubSessions, useDaemonStore } from "../store";
 import { SCHEDULE_KINDS, type ScheduleKind } from "../values/scheduleKind";
 import { formatMonthDay, maxDayOfMonth, monthName, SCHEDULE_KIND_LABELS, weekdayName, WEEKDAYS } from "./scheduleText";
 import { catchUpWindowWords, type TimeoutUnit } from "../format/duration";
@@ -72,9 +72,9 @@ const ROW = "grid grid-cols-1 gap-5 @md:grid-cols-2 @md:items-start";
  * the draft comes to equal the task, hand focus to the Name field then. A Save pressed with something wrong moves focus
  * to the first invalid field.
  */
-export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCancel, autoFocus = false }: {
+export function ScheduledTaskForm({ draft, workspaces, projects, actionBar, onCancel, autoFocus = false }: {
   draft: TaskDraft;
-  consoles: Console[];
+  workspaces: Workspace[];
   projects: Project[];
   /** The element Save and Revert (Cancel) are drawn in, pinned by the page below the form's scroll; none draws neither. */
   actionBar: HTMLElement | null;
@@ -105,10 +105,10 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
   // Automatic takes the launch settings away: focus inside them goes to the agent picker, which says why.
   const handoffToAgent = useHandoffAfterRemoval(() => formRef.current?.querySelector<HTMLElement>(`[data-task-agent] ${partSelector.selectTrigger}`));
 
-  const consoleOptions = consoles.map((one) => ({ value: one.id, label: one.name }));
+  const workspaceOptions = workspaces.map((one) => ({ value: one.id, label: one.name }));
   const projectOptions = [
     { value: NO_PROJECT, label: t("scheduledTasks.form.project.none") },
-    ...projects.filter((project) => project.console_id === target.console.id).map((project) => ({ value: project.id, label: project.name })),
+    ...projects.filter((project) => project.workspace_id === target.workspace.id).map((project) => ({ value: project.id, label: project.name })),
   ];
   const kindOptions: Option<ScheduleKind | "">[] = SCHEDULE_KINDS.map((kind) => ({ value: kind, label: t(SCHEDULE_KIND_LABELS[kind]) }));
   const months = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -151,7 +151,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             label={t("common.name")}
             value={fields.name}
             onChange={(name) => change({ name })}
-            placeholder={t("session.defaultName", { name: target.project?.name ?? target.console.name })}
+            placeholder={t("session.defaultName", { name: target.project?.name ?? target.workspace.name })}
             description={t("scheduledTasks.form.name.description")}
             autoFocus={autoFocus}
           />
@@ -159,10 +159,10 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
         <div className={ROW}>
           <div className="min-w-0">
             <OptionSelect
-              label={t("scheduledTasks.form.console")}
-              options={consoleOptions}
-              value={target.console.id}
-              onChange={(value) => change({ consoleId: value, projectId: NO_PROJECT, boundTo: NO_OWNER })}
+              label={t("scheduledTasks.form.workspace")}
+              options={workspaceOptions}
+              value={target.workspace.id}
+              onChange={(value) => change({ workspaceId: value, projectId: NO_PROJECT, boundTo: NO_OWNER })}
             />
           </div>
           <div className="min-w-0">
@@ -189,7 +189,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
           placeholders={launchPickers.gone ? { agent: t("scheduledTasks.form.agent.placeholder"), account: t("scheduledTasks.form.account.placeholder") } : undefined}
           errorMessage={launchPickers.gone ? t("scheduledTasks.form.agent.gone") : draft.accountError}
         /></div>
-        {projectTask && <ReportToField consoleId={target.console.id} value={fields.boundTo} onChange={(boundTo) => change({ boundTo })} />}
+        {projectTask && <ReportToField workspaceId={target.workspace.id} value={fields.boundTo} onChange={(boundTo) => change({ boundTo })} />}
         <TextAreaInput
           label={t("scheduledTasks.form.prompt")}
           value={fields.prompt}
@@ -212,7 +212,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
           </SettingRow>
         </div></>}
         {!launchPickers.automatic && <>{handoffToAgent("[data-task-launch]")}<div data-task-launch="">
-          <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
+          <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.hubSession.launchInheritanceNote")} />
         </div></>}
       </FormCard>
       {/* Kept in a box of no layout of its own, so that focus inside it is handed on when it leaves. */}
@@ -456,14 +456,14 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
   );
 }
 
-/** Report to of a project task: None, the default, then the console's console sessions that are not archived, each
+/** Report to of a project task: None, the default, then the workspace's hub sessions that are not archived, each
  * beside its colour, as the session dialog offers them. A saved choice that is no longer among them (an archived
- * or still starting console session, which the daemon takes as well) stays listed while it is the value, so an untouched
+ * or still starting hub session, which the daemon takes as well) stays listed while it is the value, so an untouched
  * form does not change it; an archived one carries the Archived badge, since a run cannot report to it and starts without. */
-function ReportToField({ consoleId, value, onChange }: { consoleId: string; value: string; onChange: (value: string) => void }): React.ReactElement {
+function ReportToField({ workspaceId, value, onChange }: { workspaceId: string; value: string; onChange: (value: string) => void }): React.ReactElement {
   const t = useT();
-  const sessions = useConsoleSessions(consoleId);
-  const owners = liveConsoleSessions(sessions, consoleId);
+  const sessions = useHubSessions(workspaceId);
+  const owners = liveHubSessions(sessions, workspaceId);
   const held = useDaemonStore((s) => (value !== NO_OWNER && !owners.some((one) => one.id === value) ? s.sessions.get(value) : undefined));
   const listed = held ? [...owners, held] : owners;
   return (

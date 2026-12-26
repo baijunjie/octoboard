@@ -10,7 +10,7 @@ public final class ConfirmedActions {
     case restoreChanges(project: String)
     case mergePull(project: String)
     case unbind(session: String)
-    case deleteConsole(String)
+    case deleteWorkspace(String)
     case deleteSession(String)
     case deleteMemory(String)
     case deleteAllMemories(MemoryTarget)

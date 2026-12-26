@@ -53,14 +53,14 @@
         "工作中的子会话"
       ],
       "unused": [
-        "未使用的控制台会话",
+        "未使用的调度会话",
         "长按 Coordinate the iOS app。"
       ],
       "archive": [
         "项目归档"
       ],
-      "consoleArchive": [
-        "控制台归档"
+      "workspaceArchive": [
+        "工作区归档"
       ],
       "waiting": [
         "等待回复",
@@ -75,8 +75,8 @@
       "banner": [
         "收起的提问横幅"
       ],
-      "consoleQuestions": [
-        "控制台提问"
+      "hubQuestions": [
+        "调度会话提问"
       ],
       "prompt-trust": [
         "信任目录"
@@ -93,7 +93,7 @@
     },
     "弹窗与表单": {
       "newSession": [
-        "新建控制台会话"
+        "新建调度会话"
       ],
       "newProjectSession": [
         "新建项目会话"
@@ -110,18 +110,18 @@
       "changeModel": [
         "更改模型"
       ],
-      "newConsole": [
-        "新建控制台"
+      "newWorkspace": [
+        "新建工作区"
       ],
-      "editConsole": [
-        "编辑控制台"
+      "editWorkspace": [
+        "编辑工作区"
       ],
       "avatar": [
-        "编辑已有头像的控制台"
+        "编辑已有头像的工作区"
       ],
       "purple": [
         "紫色强调色",
-        "查看新建控制台表单。"
+        "查看新建工作区表单。"
       ],
       "addProject": [
         "添加项目"
@@ -134,14 +134,14 @@
       ],
       "refused": [
         "提交失败",
-        "输入控制台名称并提交，触发账户停用提示。"
+        "输入工作区名称并提交，触发账户停用提示。"
       ],
       "error": [
         "账户停用错误"
       ],
       "stored": [
         "已保存的智能体设置",
-        "展开控制台的高级设置。"
+        "展开工作区的高级设置。"
       ],
       "later": [
         "中断后更改模型",
@@ -174,7 +174,7 @@
       ],
       "page2": [
         "历史表单（未提交）",
-        "只读显示默认值，不显示提交按钮。要填写并提交答案，请打开项目提问或控制台提问。"
+        "只读显示默认值，不显示提交按钮。要填写并提交答案，请打开项目提问或调度会话提问。"
       ],
       "page3": [
         "历史表单（已提交）",
@@ -276,8 +276,8 @@
         "项目进程树",
         "切换会话筛选，查看不同进程。"
       ],
-      "consoleProcesses": [
-        "控制台进程"
+      "hubProcesses": [
+        "调度会话进程"
       ],
       "longSession": [
         "超长会话名筛选"
@@ -285,14 +285,14 @@
       "emptyProcesses": [
         "进程空态"
       ],
-      "consoleMemory": [
-        "控制台记忆"
+      "workspaceMemory": [
+        "工作区记忆"
       ],
       "projectMemory": [
         "项目记忆"
       ],
-      "emptyConsoleMemory": [
-        "控制台记忆空态"
+      "emptyWorkspaceMemory": [
+        "工作区记忆空态"
       ],
       "emptyProjectMemory": [
         "项目记忆空态"

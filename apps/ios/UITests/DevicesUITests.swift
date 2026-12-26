@@ -269,7 +269,7 @@ final class DevicesUITests: UITestCase {
     openDevice("server", name: "Build server")
     expectSessionList()
     expectShown("Watch the deploy agents")
-    XCTAssertEqual(shownConsole(), "Infrastructure")
+    XCTAssertEqual(shownWorkspace(), "Infrastructure")
     homeTab("Devices").tap()
     openDevice("laptop", name: "MacBook Pro")
     expectSessionList()
@@ -285,7 +285,7 @@ final class DevicesUITests: UITestCase {
     app.alerts["Cancel connection?"].waitOrFail().buttons["Keep connecting"].tap()
     XCTAssertTrue(homeTab("Devices").isSelected)
     expectLaptopLoading()
-    button("Switch console").waitOrFail(20)
+    button("Switch workspace").waitOrFail(20)
     loading.firstMatch.waitGone()
     expectSessionList()
     expectShown("Coordinate the iOS app")
@@ -320,7 +320,7 @@ final class DevicesUITests: UITestCase {
     retry.tap()
     expectInitialConnection()
     XCTAssertFalse(retry.exists)
-    button("Switch console").waitOrFail(20)
+    button("Switch workspace").waitOrFail(20)
     loading.firstMatch.waitGone()
     expectSessionList()
   }
@@ -418,12 +418,12 @@ final class DevicesUITests: UITestCase {
   }
 
   @MainActor
-  func testConnectedDeviceWithoutSessionsOffersConsoleManagement() {
+  func testConnectedDeviceWithoutSessionsOffersWorkspaceManagement() {
     launch(["-demoDevice", "1", "-demoEmptyServer", "YES"])
     expectSessionList()
     XCTAssertFalse(text("Connect a device first").exists)
     expectSessionList()
-    button("New console session").waitOrFail()
+    button("New hub session").waitOrFail()
   }
 
   @MainActor
@@ -757,7 +757,7 @@ final class DevicesUITests: UITestCase {
     XCTAssertFalse(loading.firstMatch.exists)
     alert.buttons["Try again"].tap()
     expectLaptopLoading()
-    button("Switch console").waitOrFail(20)
+    button("Switch workspace").waitOrFail(20)
     loading.firstMatch.waitGone()
     expectShown("Coordinate the iOS app")
     XCTAssertTrue(homeTab("Sessions").isSelected)
@@ -1215,7 +1215,7 @@ final class DevicesUITests: UITestCase {
     tap("Cancel")
   }
 
-  /// The row explains the failure and retry opens the workspace when the next connection succeeds.
+  /// The row explains the failure and retry opens the device view when the next connection succeeds.
   @MainActor
   func testDetailsShowTheConnectionFailure() {
     launch(["-demoConnection", "disconnected"])

@@ -8,7 +8,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { errorAlerts } from "./components/alerts/errorAlerts";
 import type { ConnectionState } from "./daemon-client";
 import { byLabel, deliver, fakeDaemon, mountApp, pressElement, stubWindow } from "./appTestSupport";
-import { consoleOf, projectOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, snapshotState } from "./fixtures/builders";
 import { PREFERENCE_KEYS } from "./preferences/preferenceKeys";
 import type { ClientRequestBody, DaemonUpdateStatus } from "./protocol";
 import { defaultDaemonReply } from "./test/testDaemon";
@@ -39,8 +39,8 @@ afterEach(() => {
   page.reloading = false;
 });
 
-const console_ = consoleOf("c-main", "Main");
-const project = projectOf("p-site", console_.id, "Website");
+const workspace_ = workspaceOf("c-main", "Main");
+const project = projectOf("p-site", workspace_.id, "Website");
 /** The version of the page's own build, which the daemon runs until it restarts into the installed one. */
 const OLD_VERSION = __OCTOBOARD_VERSION__;
 const INSTALLED: DaemonUpdateStatus = { phase: "installed", available: null, progress: null, installed: { version: "99.0.0", holder_floor: null }, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
@@ -52,7 +52,7 @@ const restartReply = (body: ClientRequestBody) => body.type === "handover_check"
 it("raises the failure to restart, sends no restart and waits for no reload, while the connection is not open", async () => {
   stubWindow();
   const daemon = fakeDaemon({
-    ...snapshotState({ consoles: [console_], projects: [project], sessions: [] }),
+    ...snapshotState({ workspaces: [workspace_], projects: [project], sessions: [] }),
     connectionState: "reconnecting",
     daemon: { version: OLD_VERSION, generation: 1 },
     daemonUpdate: INSTALLED,
@@ -77,7 +77,7 @@ const IDLE: DaemonUpdateStatus = { ...INSTALLED, phase: "idle", installed: null 
 function mountRestartable() {
   stubWindow();
   const daemon = fakeDaemon(
-    { ...snapshotState({ consoles: [console_], projects: [project], sessions: [] }), connectionState: "open", daemon: { version: OLD_VERSION, generation: 1 }, daemonUpdate: INSTALLED },
+    { ...snapshotState({ workspaces: [workspace_], projects: [project], sessions: [] }), connectionState: "open", daemon: { version: OLD_VERSION, generation: 1 }, daemonUpdate: INSTALLED },
     restartReply,
   );
   mountApp(daemon, { wrap: (app) => <UpdatesProvider firstCheckDelayMs={null}>{app}</UpdatesProvider> });

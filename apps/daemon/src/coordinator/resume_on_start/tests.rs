@@ -1,6 +1,6 @@
 use super::*;
 use crate::protocol::{AgentId, SessionStatus};
-use crate::test_support::{console_with_project_and_accounts, project_session};
+use crate::test_support::{project_session, workspace_with_project_and_accounts};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -38,7 +38,7 @@ fn a_cycle_of_bindings_does_not_hang_the_ordering() {
 /// listed, one interrupted by an earlier run included; an archived one is not.
 #[test]
 fn every_interrupted_session_is_listed_once_the_start_has_marked_the_rest() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-pick");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-pick");
     let insert = |id: &str, status| {
         state
             .store
@@ -69,7 +69,7 @@ fn ids(names: &[&str]) -> Vec<String> {
 /// at the same time.
 #[tokio::test(start_paused = true)]
 async fn the_resumes_are_limited_in_width_and_a_failure_does_not_stop_the_rest() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-run");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-run");
     let in_flight = Arc::new(AtomicUsize::new(0));
     let widest = Arc::new(AtomicUsize::new(0));
     let resumed = Arc::new(Mutex::new(Vec::new()));
@@ -107,7 +107,7 @@ async fn the_resumes_are_limited_in_width_and_a_failure_does_not_stop_the_rest()
 /// Nothing new is started once the daemon is shutting down.
 #[tokio::test]
 async fn no_resume_starts_once_the_daemon_is_shutting_down() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-shutdown");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-shutdown");
     state.stop_all_sessions().await;
     let started = Arc::new(AtomicUsize::new(0));
     let counted = started.clone();
@@ -126,7 +126,7 @@ async fn no_resume_starts_once_the_daemon_is_shutting_down() {
 /// none is cancelled between its launch and its registration.
 #[tokio::test(start_paused = true)]
 async fn a_shutdown_mid_burst_waits_for_the_resumes_running() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-mid-burst");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-mid-burst");
     let finished = Arc::new(AtomicUsize::new(0));
     let counted = finished.clone();
     let stopper = state.clone();
@@ -151,7 +151,7 @@ async fn a_shutdown_mid_burst_waits_for_the_resumes_running() {
 /// A resume that found its session being started already is tried once more, and no more than once.
 #[tokio::test]
 async fn a_session_being_started_already_is_retried_once() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-retry");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-retry");
     let tries = Arc::new(Mutex::new(Vec::new()));
     let recorded = tries.clone();
     run(&state, ids(&["a", "b"]), Duration::ZERO, move |_, id| {
@@ -179,7 +179,7 @@ async fn a_session_being_started_already_is_retried_once() {
 /// A session the user archived or resumed since the start is left as it is.
 #[tokio::test]
 async fn a_session_no_longer_interrupted_is_not_resumed() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-recheck");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-recheck");
     for (id, status) in [
         ("archived", SessionStatus::Archived),
         ("working", SessionStatus::Working),
@@ -196,7 +196,7 @@ async fn a_session_no_longer_interrupted_is_not_resumed() {
 /// With the setting off, nothing is resumed and nothing is spawned.
 #[tokio::test(start_paused = true)]
 async fn the_setting_off_resumes_nothing() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-off");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-off");
     let called = Arc::new(AtomicUsize::new(0));
     let counted = called.clone();
     state
@@ -222,7 +222,7 @@ async fn the_setting_off_resumes_nothing() {
 /// A clean-up run resumes none at start, whatever the setting says.
 #[tokio::test]
 async fn a_clean_up_run_wants_no_resume_at_start_with_the_setting_on() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-clean-up");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-clean-up");
     state.store.set_resume_sessions_on_start(true).unwrap();
     assert!(wanted(&state));
     state.set_clean_up_run();
@@ -232,7 +232,7 @@ async fn a_clean_up_run_wants_no_resume_at_start_with_the_setting_on() {
 /// With the setting on, the interrupted sessions are resumed and the others are not.
 #[tokio::test(start_paused = true)]
 async fn the_setting_on_resumes_the_interrupted_sessions() {
-    let (state, _dir) = console_with_project_and_accounts("resume-on-start-on");
+    let (state, _dir) = workspace_with_project_and_accounts("resume-on-start-on");
     state.store.set_resume_sessions_on_start(true).unwrap();
     for (id, status) in [
         ("interrupted", SessionStatus::Interrupted),

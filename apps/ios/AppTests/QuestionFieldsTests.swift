@@ -164,7 +164,7 @@ import UIKit
     let page = Page(
       draft: draft, page: try #require(draft.currentPage),
       client: DeviceClient(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"), errors: ErrorCenter()),
-      session: try decoded(F.session(id: "s", console: "c", title: "Check the layout")))
+      session: try decoded(F.session(id: "s", workspace: "c", title: "Check the layout")))
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     let window = UIWindow(windowScene: scene)
     let host = UIHostingController(rootView: page)

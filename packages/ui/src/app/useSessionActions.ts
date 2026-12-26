@@ -1,6 +1,6 @@
 import { useStableHandler } from "../components/hooks/useLatest";
 import { ownerForSession, type AsideOwner } from "../layout/asideOwner";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { holdsAccountSwitch } from "../sessions/sessionStatus";
 import { focusAfterSelect } from "../sidebar/focus";
 import type { ArchiveScope, FocusTarget } from "../sidebar/types";
@@ -9,8 +9,8 @@ import { nextWaitingSession, waitingSessionsInTreeOrder } from "../sessions/wait
 
 /**
  * Putting a session on screen, whichever control asked: selecting it (which resumes an interrupted one), reopening an
- * archived one, a chip of a console session's switch strip, the next waiting session, and a session this window just
- * opened. The terminal, the aside's owner and the sidebar's console and focus mode follow it, and an open archive view
+ * archived one, a chip of a hub session's switch strip, the next waiting session, and a session this window just
+ * opened. The terminal, the aside's owner and the sidebar's workspace and focus mode follow it, and an open archive view
  * gives way. The stable members are for the sidebar's, the rail's and the archive's rows.
  *
  * Each of them is a way of leaving a page with a form that holds changes not saved, so each goes through `leavePage`
@@ -19,7 +19,7 @@ import { nextWaitingSession, waitingSessionsInTreeOrder } from "../sessions/wait
 export function useSessionActions({
   focus,
   setFocus,
-  selectConsole,
+  selectWorkspace,
   setSelectionByUser,
   setOwnerByUser,
   archiveOpen,
@@ -30,7 +30,7 @@ export function useSessionActions({
   asideFloats,
   sidebarOpen,
   closeSidebar,
-  consoleList,
+  workspaceList,
   projectList,
   selectedSessionId,
   leavePage,
@@ -38,7 +38,7 @@ export function useSessionActions({
   /** The sidebar's focus mode. */
   focus: FocusTarget | undefined;
   setFocus: (target: FocusTarget | undefined) => void;
-  selectConsole: (consoleId: string) => void;
+  selectWorkspace: (workspaceId: string) => void;
   setSelectionByUser: (id: string | undefined) => void;
   setOwnerByUser: (owner: AsideOwner | undefined) => void;
   archiveOpen: boolean;
@@ -51,7 +51,7 @@ export function useSessionActions({
   asideFloats: boolean;
   sidebarOpen: boolean;
   closeSidebar: () => void;
-  consoleList: Console[];
+  workspaceList: Workspace[];
   projectList: Project[];
   selectedSessionId: string | undefined;
   /** Runs `go` as a way of leaving the page that shows, after the question about changes not saved where there are any
@@ -60,8 +60,8 @@ export function useSessionActions({
 }) {
   const { store } = useDaemon();
 
-  /** Puts a session this window just opened on screen; it is in the console the sidebar shows
-   * (a dialog holds the window still, and a quick create does not call this once the console has
+  /** Puts a session this window just opened on screen; it is in the workspace the sidebar shows
+   * (a dialog holds the window still, and a quick create does not call this once the workspace has
    * changed under it), so only the archive view, were it open, has to give way. */
   const showOpenedNow = useStableHandler((sessionId: string) => {
     setSelectionByUser(sessionId);
@@ -73,12 +73,12 @@ export function useSessionActions({
 
   const showSession = useStableHandler((session: Session, { enterFocus = false, resume = true } = {}) => {
     setSelectionByUser(session.id);
-    // A console session brings its report into the aside, a project session its project's browser.
+    // A hub session brings its report into the aside, a project session its project's browser.
     setOwnerByUser(ownerForSession(session));
     // Whatever led here — the sidebar, the archive, the waiting-count button — the sidebar follows
-    // the session: its console is the one shown, and focus mode on something the session does not
-    // belong to is left, unless `enterFocus` asks for the focus mode of this console session itself.
-    selectConsole(session.console_id);
+    // the session: its workspace is the one shown, and focus mode on something the session does not
+    // belong to is left, unless `enterFocus` asks for the focus mode of this hub session itself.
+    selectWorkspace(session.workspace_id);
     const nextFocus = focusAfterSelect(focus, session, enterFocus, store.getState().sessions);
     if (nextFocus !== focus) setFocus(nextFocus);
     if (archiveOpen) {
@@ -102,12 +102,12 @@ export function useSessionActions({
     });
 
   // Pressing a chip is a selection like pressing the session's row, which also enters its focus mode.
-  const switchConsoleSession = (session: Session) => selectSession(session, { enterFocus: true });
+  const switchHubSession = (session: Session) => selectSession(session, { enterFocus: true });
 
   const selectNextWaiting = () => {
     const state = store.getState();
     const sessions = Array.from(state.sessions.values());
-    const next = nextWaitingSession(waitingSessionsInTreeOrder(consoleList, projectList, sessions, sessionRankingOf(state), sessionOrderPreference.get()), selectedSessionId);
+    const next = nextWaitingSession(waitingSessionsInTreeOrder(workspaceList, projectList, sessions, sessionRankingOf(state), sessionOrderPreference.get()), selectedSessionId);
     if (!next) return;
     leavePage(() => {
       showSession(next);
@@ -129,7 +129,7 @@ export function useSessionActions({
       if (asideFloats && sidebarOpen) closeSidebar();
     }),
   );
-  const stableSwitchConsoleSession = useStableHandler(switchConsoleSession);
+  const stableSwitchHubSession = useStableHandler(switchHubSession);
   const stableReopenSession = useStableHandler(reopenSession);
   const stableNextWaiting = useStableHandler(selectNextWaiting);
   return {
@@ -137,7 +137,7 @@ export function useSessionActions({
     selectSession,
     stableSelectSession,
     stableSelectFromSidebar,
-    stableSwitchConsoleSession,
+    stableSwitchHubSession,
     stableReopenSession,
     stableNextWaiting,
   };

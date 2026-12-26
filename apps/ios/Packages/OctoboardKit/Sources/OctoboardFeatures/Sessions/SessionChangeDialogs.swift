@@ -99,8 +99,8 @@ struct HandoffDialogView: View {
   var body: some View {
     NavigationStack {
       Group {
-        if let console = store.consoles[session.consoleId] {
-          form(console: console, project: session.projectId.flatMap { store.projects[$0] })
+        if let workspace = store.workspaces[session.workspaceId] {
+          form(workspace: workspace, project: session.projectId.flatMap { store.projects[$0] })
         } else {
           LoadingIndicator()
         }
@@ -115,10 +115,10 @@ struct HandoffDialogView: View {
   }
 
   @ViewBuilder
-  private func form(console: ControlOutput.Console, project: ControlOutput.Project?) -> some View {
+  private func form(workspace: ControlOutput.Workspace, project: ControlOutput.Project?) -> some View {
     let context = store.launchContext(now: clock)
     let input = LaunchChoiceInput(
-      console: console, project: project, projectSession: session.kind == .project, exclude: session.agent,
+      workspace: workspace, project: project, projectSession: session.kind == .project, exclude: session.agent,
       context: context, defaultName: l.shared("settings.accounts.defaultName"))
     let resolved = LaunchChoices.resolve(picks, input)
     if resolved.blocked {
@@ -135,9 +135,9 @@ struct HandoffDialogView: View {
           client: client, store: store, agent: resolved.choice.agent, account: resolved.choice.account,
           display: resolved.display, inherited: resolved.inherited, model: resolved.effective.model,
           effort: resolved.effective.effort, heldSwitches: resolved.overrides.compatibility.compactMapValues { $0 },
-          followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+          followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace",
           note: l.shared(
-            project != nil ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.consoleLaunchInheritanceNote"),
+            project != nil ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.workspaceLaunchInheritanceNote"),
           expanded: $advanced,
           onModel: { picks.setModel($0, agent: resolved.choice.agent) },
           onEffort: { picks.setEffort($0, agent: resolved.choice.agent) },
@@ -188,7 +188,7 @@ struct HandoffDialogView: View {
   private var movesSection: some View {
     let moves = frozen ?? HandoffRules.moves(of: session, store: store)
     return Section {
-      if case .pending = inspection, session.kind != .console {
+      if case .pending = inspection, session.kind != .hub {
         Text(verbatim: l.shared("dialog.handoff.movesChecking")).foregroundStyle(.secondary)
       }
       if case .found(let branches) = inspection, branches > 0 {
@@ -223,13 +223,13 @@ struct HandoffDialogView: View {
   }
 
   private func nothingMoves(_ moves: HandoffRules.Moves) -> Bool {
-    if case .pending = inspection, session.kind != .console { return false }
+    if case .pending = inspection, session.kind != .hub { return false }
     if case .found(let branches) = inspection, branches > 0 { return false }
     return moves.owned == 0 && moves.ownerTitle == nil
   }
 
   private func inspect() async {
-    guard session.kind != .console else {
+    guard session.kind != .hub else {
       inspection = .found(0)
       return
     }
@@ -299,7 +299,7 @@ struct HandoffDialogView: View {
 
 // MARK: - Switch account
 
-/// Switches the session, or everything bound under it or every session of its agent in its console, to another account
+/// Switches the session, or everything bound under it or every session of its agent in its workspace, to another account
 /// of the same agent (see `docs/product/switching-session-accounts.md`).
 struct SwitchAccountDialogView: View {
   let client: DeviceClient
@@ -348,18 +348,18 @@ struct SwitchAccountDialogView: View {
     .interactiveDismissDisabled(busy)
   }
 
-  private func countsFor(account: String?) -> (session: Int, console: Int) {
+  private func countsFor(account: String?) -> (session: Int, workspace: Int) {
     (
       AccountSwitching.targets(session: live, account: account, scope: .session, sessions: store.sessions).count,
-      AccountSwitching.targets(session: live, account: account, scope: .console, sessions: store.sessions).count
+      AccountSwitching.targets(session: live, account: account, scope: .workspace, sessions: store.sessions).count
     )
   }
 
   private func form(entries: [AccountSwitching.Entry], target: AccountSwitching.Entry?) -> some View {
-    let counts = target.map { countsFor(account: $0.account) } ?? (session: 0, console: 0)
-    let hasScopeChoice = counts.console > counts.session
+    let counts = target.map { countsFor(account: $0.account) } ?? (session: 0, workspace: 0)
+    let hasScopeChoice = counts.workspace > counts.session
     let effective = hasScopeChoice ? scope : .session
-    let several = effective == .console || counts.session > 1
+    let several = effective == .workspace || counts.session > 1
     let agent = l.providerLabel(live.agent, store.providers)
     let showsScope = hasScopeChoice || counts.session != 1
     let consequence = l.shared(
@@ -407,8 +407,10 @@ struct SwitchAccountDialogView: View {
             Picker(selection: $scope) {
               LabeledContent(l.shared("dialog.switchAccount.scopeSession")) { Text(verbatim: l.number(counts.session)) }
                 .tag(AccountSwitching.Scope.session)
-              LabeledContent(l.shared("dialog.switchAccount.scopeConsole")) { Text(verbatim: l.number(counts.console)) }
-                .tag(AccountSwitching.Scope.console)
+              LabeledContent(l.shared("dialog.switchAccount.scopeWorkspace")) {
+                Text(verbatim: l.number(counts.workspace))
+              }
+              .tag(AccountSwitching.Scope.workspace)
             } label: {
               Text(verbatim: l.shared("dialog.switchAccount.scopeLabel"))
             }
@@ -436,7 +438,7 @@ struct SwitchAccountDialogView: View {
         } label: {
           Text(verbatim: l.shared("dialog.switchAccount.confirm"))
         }
-        .disabled(target == nil || (effective == .console ? counts.console : counts.session) == 0)
+        .disabled(target == nil || (effective == .workspace ? counts.workspace : counts.session) == 0)
         .disabled(busy)
       }
     }
@@ -651,8 +653,8 @@ struct SessionModelDialogView: View {
           BlockedView(
             title: l.shared("dialog.sessionModel.blockedTitle"),
             message: l.shared("daemon.session_model_session_archived", l.isolated(title)))
-        } else if let console = store.consoles[current.consoleId] {
-          form(current, console: console)
+        } else if let workspace = store.workspaces[current.workspaceId] {
+          form(current, workspace: workspace)
         } else {
           LoadingIndicator()
         }
@@ -663,13 +665,13 @@ struct SessionModelDialogView: View {
     .interactiveDismissDisabled(busy)
   }
 
-  /// What the session is launched with: its own choice, else what its project or console gives it.
-  private func start(_ current: ControlOutput.Session, console: ControlOutput.Console) -> (
+  /// What the session is launched with: its own choice, else what its project or workspace gives it.
+  private func start(_ current: ControlOutput.Session, workspace: ControlOutput.Workspace) -> (
     launch: ControlOutput.Launch, inherited: ControlOutput.Launch, display: ControlOutput.ModelDisplay?
   ) {
     let display = store.provider(current.agent)?.modelDisplay
     let inherited = LaunchRules.inherited(
-      console: console, project: current.projectId.flatMap { store.projects[$0] }, agent: current.agent,
+      workspace: workspace, project: current.projectId.flatMap { store.projects[$0] }, agent: current.agent,
       display: display, projectSession: current.kind == .project)
     var own = LaunchRules.Overrides()
     own.model = current.model
@@ -682,8 +684,8 @@ struct SessionModelDialogView: View {
     )
   }
 
-  private func form(_ current: ControlOutput.Session, console: ControlOutput.Console) -> some View {
-    let start = start(current, console: console)
+  private func form(_ current: ControlOutput.Session, workspace: ControlOutput.Workspace) -> some View {
+    let start = start(current, workspace: workspace)
     let answer = models.answer
     let runningLaunch = RunningLaunch.shown(
       current, launch: start.launch, models: answer?.models ?? [], defaultModel: answer?.defaultModel,
@@ -700,7 +702,7 @@ struct SessionModelDialogView: View {
     let restart = current.hasConversation ? "dialog.sessionModel.restart" : "dialog.sessionModel.restartFresh"
     let followKey =
       current.kind == .project
-      ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole"
+      ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace"
     return Form {
       if heldNow {
         Section {

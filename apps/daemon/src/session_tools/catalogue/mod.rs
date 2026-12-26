@@ -1,7 +1,7 @@
 //! The catalogue of the Octoboard MCP tools. The server that announces the tools, the one that runs
 //! a call and the role descriptions ([`super::role`]) that name them all read this one list, so
-//! they cannot drift apart. The console session's instruction file is held to it by a test in
-//! [`super::console_instructions`], which fails when a tool it names is not in the catalogue. The
+//! they cannot drift apart. The hub session's instruction file is held to it by a test in
+//! [`super::workspace_instructions`], which fails when a tool it names is not in the catalogue. The
 //! names an agent actually shows the model are prefixed per agent — `mcp__octoboard__x` on Claude
 //! Code and Codex, `octoboard__x` on Grok (see "Across the agents" in
 //! `docs/agent-cli-reference.md`), which is why [`qualified_tool_name`] exists rather than the role
@@ -41,8 +41,8 @@ use extensions::{
     UPDATE_CONNECTOR, UPDATE_PLUGIN_SERVER,
 };
 use memory::{
-    CONSOLE_DELETE_MEMORY, CONSOLE_LIST_MEMORIES, CONSOLE_READ_MEMORY, CONSOLE_SAVE_MEMORY,
     PROJECT_DELETE_MEMORY, PROJECT_LIST_MEMORIES, PROJECT_READ_MEMORY, PROJECT_SAVE_MEMORY,
+    WORKSPACE_DELETE_MEMORY, WORKSPACE_LIST_MEMORIES, WORKSPACE_READ_MEMORY, WORKSPACE_SAVE_MEMORY,
 };
 use messages::{INFORM_SESSION, REPORT};
 use moves::{
@@ -57,25 +57,25 @@ pub(crate) use questions::{
 use questions::{ASK_QUESTIONS, WITHDRAW_QUESTIONS};
 use reads::{
     list_agent_models, list_agents, GET_PROJECT, GET_SESSION, LIST_ARCHIVED_SESSIONS,
-    LIST_CONSOLES, LIST_PROJECTS, LIST_SESSIONS, READ_SESSION_HISTORY,
+    LIST_PROJECTS, LIST_SESSIONS, LIST_WORKSPACES, READ_SESSION_HISTORY,
 };
 use repository::{
     LIST_PROJECT_BRANCHES, LIST_PROJECT_CHANGES, LIST_SESSION_BRANCHES, READ_PROJECT_DIFF,
 };
 use requests::{CLAIM_BRANCHES, REQUEST_RESUME_SESSION, REQUEST_SESSION};
 use scheduled_tasks::{
-    CONSOLE_CREATE_SCHEDULED_TASK, CONSOLE_UPDATE_SCHEDULED_TASK, DELETE_SCHEDULED_TASK,
-    LIST_SCHEDULED_TASKS, LIST_SCHEDULED_TASK_RUNS, PROJECT_CREATE_SCHEDULED_TASK,
-    PROJECT_UPDATE_SCHEDULED_TASK, RUN_SCHEDULED_TASK, SCHEDULED_TASKS_GUIDE,
-    SET_SCHEDULED_TASK_ENABLED,
+    DELETE_SCHEDULED_TASK, LIST_SCHEDULED_TASKS, LIST_SCHEDULED_TASK_RUNS,
+    PROJECT_CREATE_SCHEDULED_TASK, PROJECT_UPDATE_SCHEDULED_TASK, RUN_SCHEDULED_TASK,
+    SCHEDULED_TASKS_GUIDE, SET_SCHEDULED_TASK_ENABLED, WORKSPACE_CREATE_SCHEDULED_TASK,
+    WORKSPACE_UPDATE_SCHEDULED_TASK,
 };
 use sessions::{
-    ARCHIVE_SELF, ARCHIVE_SESSION, CONSOLE_OPEN_SESSION, INSTRUCT_SESSION, INTERRUPT_SESSION,
-    PROJECT_OPEN_SESSION, RENAME_SESSION, RESUME_SESSION, SET_SESSION_PINNED,
+    ARCHIVE_SELF, ARCHIVE_SESSION, INSTRUCT_SESSION, INTERRUPT_SESSION, PROJECT_OPEN_SESSION,
+    RENAME_SESSION, RESUME_SESSION, SET_SESSION_PINNED, WORKSPACE_OPEN_SESSION,
 };
 use settings::{
-    ADD_PROJECT, GET_CONSOLE, GET_SETTINGS, SETTINGS_GUIDE, UPDATE_CONSOLE, UPDATE_PROJECT,
-    UPDATE_SETTINGS,
+    ADD_PROJECT, GET_SETTINGS, GET_WORKSPACE, SETTINGS_GUIDE, UPDATE_PROJECT, UPDATE_SETTINGS,
+    UPDATE_WORKSPACE,
 };
 
 /// The tools whose call the daemon has to learn the agent cancelled: a session request, or a
@@ -142,14 +142,14 @@ pub struct ToolDef {
 }
 
 /// The tools a session may call, by session kind and orchestration capability. Nothing else is
-/// announced to it: workers cannot manage child sessions, and console sessions cannot report.
+/// announced to it: workers cannot manage child sessions, and hub sessions cannot report.
 ///
 /// `worker` is `Session::is_worker`, not the presence of a parent: a project coordinator
-/// reporting to a console still has the coordinator set. The daemon checks the current capability
+/// reporting to a hub session still has the coordinator set. The daemon checks the current capability
 /// on every call, and the MCP child is told when its catalogue changes.
 pub fn tools_for(kind: SessionKind, worker: bool) -> &'static [ToolDef] {
     match (kind, worker) {
-        (SessionKind::Console, _) => CONSOLE_SESSION_TOOLS.as_slice(),
+        (SessionKind::Hub, _) => HUB_SESSION_TOOLS.as_slice(),
         (SessionKind::Project, true) => WORKER_PROJECT_SESSION_TOOLS.as_slice(),
         (SessionKind::Project, false) => COORDINATOR_PROJECT_SESSION_TOOLS.as_slice(),
     }
@@ -195,21 +195,21 @@ pub fn qualified_tool_name(agent: AgentId, tool: &str) -> String {
     )
 }
 
-static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
+static HUB_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
     vec![
         LIST_PROJECTS,
         SETTINGS_GUIDE,
         ADD_PROJECT,
         UPDATE_PROJECT,
-        GET_CONSOLE,
-        UPDATE_CONSOLE,
+        GET_WORKSPACE,
+        UPDATE_WORKSPACE,
         GET_SETTINGS,
         UPDATE_SETTINGS,
-        CONSOLE_SAVE_MEMORY,
-        CONSOLE_LIST_MEMORIES,
-        CONSOLE_READ_MEMORY,
-        CONSOLE_DELETE_MEMORY,
-        CONSOLE_OPEN_SESSION,
+        WORKSPACE_SAVE_MEMORY,
+        WORKSPACE_LIST_MEMORIES,
+        WORKSPACE_READ_MEMORY,
+        WORKSPACE_DELETE_MEMORY,
+        WORKSPACE_OPEN_SESSION,
         INSTRUCT_SESSION,
         INTERRUPT_SESSION,
         GET_SESSION,
@@ -232,8 +232,8 @@ static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         SCHEDULED_TASKS_GUIDE,
         LIST_SCHEDULED_TASKS,
         LIST_SCHEDULED_TASK_RUNS,
-        CONSOLE_CREATE_SCHEDULED_TASK,
-        CONSOLE_UPDATE_SCHEDULED_TASK,
+        WORKSPACE_CREATE_SCHEDULED_TASK,
+        WORKSPACE_UPDATE_SCHEDULED_TASK,
         SET_SCHEDULED_TASK_ENABLED,
         DELETE_SCHEDULED_TASK,
         RUN_SCHEDULED_TASK,
@@ -244,7 +244,7 @@ static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         READ_PROJECT_DIFF,
         READ_SESSION_HISTORY,
         list_agent_models(),
-        LIST_CONSOLES,
+        LIST_WORKSPACES,
         INFORM_SESSION,
         list_agents(),
         LIST_PAGES,
@@ -289,7 +289,7 @@ static WORKER_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         READ_PROJECT_DIFF,
         READ_SESSION_HISTORY,
         list_agent_models(),
-        LIST_CONSOLES,
+        LIST_WORKSPACES,
         LIST_PROJECTS,
         LIST_ARCHIVED_SESSIONS,
         INFORM_SESSION,
@@ -311,7 +311,7 @@ static WORKER_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
 });
 
 /// Project coordinators manage child sessions in their own project and have report-panel tools.
-/// Their catalogue stays the same with or without a console parent: `report` refuses independent
+/// Their catalogue stays the same with or without a hub parent: `report` refuses independent
 /// sessions, and `archive_self` refuses a coordinator with a parent, which finishes with a report.
 static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
     vec![
@@ -353,7 +353,7 @@ static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new
         READ_PROJECT_DIFF,
         READ_SESSION_HISTORY,
         list_agent_models(),
-        LIST_CONSOLES,
+        LIST_WORKSPACES,
         LIST_PROJECTS,
         INFORM_SESSION,
         GET_PROJECT,

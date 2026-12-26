@@ -859,7 +859,7 @@ mod tests {
         git(repo, &["push", "-q", "-u", "origin", "main"]);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         crate::test_support::insert_project(&state, repo);
         let mut events = state.subscribe();
@@ -1178,7 +1178,7 @@ mod tests {
         git(&repo, &["push", "-q", "-u", "origin", "main"]);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         crate::test_support::insert_project(&state, &repo);
         *state.git_watch.lock() = watch_tracking(&[("p1", &repo)]).lock().take();
@@ -1213,7 +1213,7 @@ mod tests {
         let (state, dir) = app_state(label);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         let project = crate::test_support::insert_project(&state, repo);
         let watcher =

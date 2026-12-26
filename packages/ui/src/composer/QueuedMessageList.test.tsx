@@ -467,7 +467,7 @@ describe("a message's Transfer to submenu", () => {
   };
   const shown = (entries: HTMLElement[]) => entries.map((entry) => entry.getAttribute("role") === "separator" ? "-" : entry.textContent);
 
-  it("lists the unarchived sessions of the source's project, newest first, and no console session", async () => {
+  it("lists the unarchived sessions of the source's project, newest first, and no hub session", async () => {
     const entries = await openTransfer(setUp([first], { sessions }));
     expect(shown(entries)).toEqual(["Newer peer", "Peer"]);
   });
@@ -478,7 +478,7 @@ describe("a message's Transfer to submenu", () => {
     expect(items.find((item) => item.textContent === "Peer")!.getAttribute("aria-label")).toBe(t("sidebar.session.bindOwnerName", { title: isolate("Peer"), agent: isolate(agent) }));
   });
 
-  it("lists a console session's message only the other console sessions of its console, newest first", async () => {
+  it("lists a hub session's message only the other hub sessions of its workspace, newest first", async () => {
     const setup = setUp([first], { sessions: [sessionOf("s", "c", undefined, "Source", "idle"), ...sessions.slice(1)] });
     expect(shown(await openTransfer(setup))).toEqual(["New hub", "Old hub"]);
   });

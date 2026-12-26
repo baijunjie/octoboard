@@ -447,6 +447,8 @@ pub(crate) enum Command {
         session: String,
         #[arg(long)]
         kind: McpKind,
+        #[arg(long, hide = true)]
+        workspace_tools: bool,
         /// The session is a worker, which narrows what it is offered.
         #[arg(long)]
         worker: bool,
@@ -492,14 +494,15 @@ fn parse_channel(text: &str) -> Result<protocol::DaemonUpdateChannel, String> {
 /// clap has to derive a value parser for it, and the protocol types are the wire's, not the CLI's.
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub(crate) enum McpKind {
-    Console,
+    #[value(alias = "console")]
+    Hub,
     Project,
 }
 
 impl From<McpKind> for protocol::SessionKind {
     fn from(kind: McpKind) -> Self {
         match kind {
-            McpKind::Console => protocol::SessionKind::Console,
+            McpKind::Hub => protocol::SessionKind::Hub,
             McpKind::Project => protocol::SessionKind::Project,
         }
     }
@@ -657,6 +660,7 @@ pub(crate) fn run(command: Command) -> Result<()> {
         } => holder::run(holder_id, registry_dir),
         // The MCP child owns its stdout for the protocol, so it installs no log subscriber either.
         Command::Mcp {
+            workspace_tools,
             session,
             kind,
             worker,
@@ -664,7 +668,15 @@ pub(crate) fn run(command: Command) -> Result<()> {
             port,
             key_file,
             token,
-        } => mcp::stdio::run(session, kind.into(), worker, memory, port, &key_file, token),
+        } => mcp::stdio::run(
+            session,
+            (kind.into(), workspace_tools),
+            worker,
+            memory,
+            port,
+            &key_file,
+            token,
+        ),
         // Its stdout belongs to the protocol too.
         Command::Connector {
             id,

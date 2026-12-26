@@ -5,7 +5,7 @@ import { SAMPLE, daemonUpdateOf, snapshotState } from "../../fixtures/builders";
 
 const GROUP = "Settings";
 
-const state = snapshotState({ consoles: [SAMPLE.console], projects: [SAMPLE.web], sessions: SAMPLE.sessions });
+const state = snapshotState({ workspaces: [SAMPLE.workspace], projects: [SAMPLE.web], sessions: SAMPLE.sessions });
 
 const MIT = [
   "MIT License",
@@ -101,7 +101,7 @@ export const aboutScenarios: Scenario[] = [
     title: "About, the version known",
     description:
       "The icon, the name and \"Version\" with the daemon's version in the header, then the Website, GitHub repository and Issue tracker links, License, Third-party licenses and Copyright; no update control is here, they are in the Updates section above About in the list. Shown on a daemon that updates itself, so the version is the daemon's.",
-    state: snapshotState({ consoles: [SAMPLE.console], projects: [SAMPLE.web], sessions: SAMPLE.sessions, daemonUpdate: daemonUpdateOf() }),
+    state: snapshotState({ workspaces: [SAMPLE.workspace], projects: [SAMPLE.web], sessions: SAMPLE.sessions, daemonUpdate: daemonUpdateOf() }),
     steps: openAbout,
   },
   {

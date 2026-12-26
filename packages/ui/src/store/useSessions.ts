@@ -8,39 +8,39 @@ import { holdsAccountSwitch, sessionShownStatusKind, type ShownStatusKind } from
 import { countWaiting, countWaitingInTree } from "../sessions/waiting";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
 
-/** Every session of a console, console sessions included. The array is the same one until a
- * session of this console is added, removed or changed, so an event about another console's
+/** Every session of a workspace, hub sessions included. The array is the same one until a
+ * session of this workspace is added, removed or changed, so an event about another workspace's
  * session does not render what reads it. */
-export function useConsoleSessions(consoleId: string): Session[] {
-  return useDaemonStore((s) => sessionsOf(indexSessions(s.sessions).byConsole, consoleId));
+export function useHubSessions(workspaceId: string): Session[] {
+  return useDaemonStore((s) => sessionsOf(indexSessions(s.sessions).byWorkspace, workspaceId));
 }
 
-/** Every session of a project, kept the same way as `useConsoleSessions`. */
+/** Every session of a project, kept the same way as `useHubSessions`. */
 export function useProjectSessions(projectId: string): Session[] {
   return useDaemonStore((s) => sessionsOf(indexSessions(s.sessions).byProject, projectId));
 }
 
-/** A console's console sessions, the same array while none of them changes. */
-export function useOwnerSessions(consoleId: string): Session[] {
-  return useDaemonStore(useShallow((s) => sessionsOf(indexSessions(s.sessions).byConsole, consoleId).filter((x) => x.kind === "console")));
+/** A workspace's hub sessions, the same array while none of them changes. */
+export function useOwnerSessions(workspaceId: string): Session[] {
+  return useDaemonStore(useShallow((s) => sessionsOf(indexSessions(s.sessions).byWorkspace, workspaceId).filter((x) => x.kind === "hub")));
 }
 
-/** A console's archived console sessions, the same array while none of them changes: all a console's
+/** A workspace's archived hub sessions, the same array while none of them changes: all a workspace's
  * menu reads of its sessions. */
-export function useArchivedOwnerSessions(consoleId: string): Session[] {
+export function useArchivedOwnerSessions(workspaceId: string): Session[] {
   return useDaemonStore(
     useShallow((s) =>
-      sessionsOf(indexSessions(s.sessions).byConsole, consoleId).filter((x) => x.kind === "console" && x.status === "archived"),
+      sessionsOf(indexSessions(s.sessions).byWorkspace, workspaceId).filter((x) => x.kind === "hub" && x.status === "archived"),
     ),
   );
 }
 
-/** Counts the shown statuses of a console's unarchived sessions, including its console sessions. */
-export function useConsoleStatusCounts(consoleId: string): Partial<Record<ShownStatusKind, number>> {
+/** Counts the shown statuses of a workspace's unarchived sessions, including its hub sessions. */
+export function useWorkspaceStatusCounts(workspaceId: string): Partial<Record<ShownStatusKind, number>> {
   return useDaemonStore(useShallow((s) => {
     const index = indexSessions(s.sessions);
     const counts: Partial<Record<ShownStatusKind, number>> = {};
-    for (const session of sessionsOf(index.byConsole, consoleId)) {
+    for (const session of sessionsOf(index.byWorkspace, workspaceId)) {
       if (session.status === "archived") continue;
       const status = sessionShownStatusKind(session, index.delegatingIds, s.queuedAccountSwitches);
       counts[status] = (counts[status] ?? 0) + 1;
@@ -102,7 +102,7 @@ export function useSession(id: string | null | undefined): Session | undefined {
   return useDaemonStore((s) => (id ? s.sessions.get(id) : undefined));
 }
 
-/** The project the session `id` names belongs to, none for a console session or an unknown id: it
+/** The project the session `id` names belongs to, none for a hub session or an unknown id: it
  * changes only when that does, not with the session's every status event. */
 export function useSessionProjectId(id: string | null | undefined): string | null | undefined {
   return useDaemonStore((s) => (id ? s.sessions.get(id)?.project_id : undefined));
@@ -111,7 +111,7 @@ export function useSessionProjectId(id: string | null | undefined): string | nul
 /** How many sessions are waiting for the user in the sidebar's tree (`countWaitingInTree`): a number,
  * so a status event that changes nothing about who waits renders nothing. */
 export function useWaitingCount(): number {
-  return useDaemonStore((s) => countWaitingInTree(s.consoles, s.projects, s.sessions));
+  return useDaemonStore((s) => countWaitingInTree(s.workspaces, s.projects, s.sessions));
 }
 
 /** The ids of the sessions waiting for the user, the same array until one starts or stops

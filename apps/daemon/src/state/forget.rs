@@ -16,16 +16,16 @@ impl AppState {
         });
     }
 
-    /// What follows sessions' records going with their console or project, which the store
+    /// What follows sessions' records going with their workspace or project, which the store
     /// cascades: dropping what the daemon holds for each. No event is sent for them, since every
-    /// client drops a console's or project's sessions on its own deletion event.
+    /// client drops a workspace's or project's sessions on its own deletion event.
     pub fn forget_cascaded_sessions(&self, ids: &[impl AsRef<str>]) {
         for id in ids {
             self.forget_held_for_session(id.as_ref());
         }
     }
 
-    /// What follows projects' records being deleted, on their own or with their console: dropping
+    /// What follows projects' records being deleted, on their own or with their workspace: dropping
     /// what the daemon holds for each and stopping the watch on its repository. Whether it held
     /// server overrides for them, which the library's listing carries: the caller announces it.
     #[must_use]

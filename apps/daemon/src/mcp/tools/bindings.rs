@@ -299,7 +299,7 @@ mod tests {
         .expect_err("no longer a's");
         assert!(
             err.to_string()
-                .contains("bound to another console session, `b`"),
+                .contains("bound to another hub session, `b`"),
             "{err}"
         );
     }
@@ -309,9 +309,9 @@ mod tests {
     /// that received the note.
     #[tokio::test(flavor = "current_thread")]
     async fn a_transfer_names_the_owner_it_told_when_the_new_owner_was_handed_off() {
-        use crate::mcp::test_support::{console_session, with_status};
+        use crate::mcp::test_support::{hub_session, with_status};
         let (state, _dir) = peer_state("transfer-owner-handed-off");
-        state.store.insert_session(&console_session("c")).unwrap();
+        state.store.insert_session(&hub_session("c")).unwrap();
         let _a = running(&state, "a");
         let _of_a = running(&state, "of-a");
         let _b = running(&state, "b");
@@ -365,7 +365,7 @@ mod tests {
 
         let result = transfer.await.unwrap().unwrap();
         assert_eq!(result["owner"], "c", "{result}");
-        assert_eq!(result["owner_kind"], "console", "{result}");
+        assert_eq!(result["owner_kind"], "hub", "{result}");
         let note = result["note"].as_str().unwrap();
         assert!(note.contains("`c`"), "{note}");
         assert!(!note.contains("`b`"), "{note}");
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(
             bound["note"],
             format!(
-                "Your role is coordinator. You now report to the console session `a` (\"Hub\"), your \
+                "Your role is coordinator. You now report to the hub session `a` (\"Hub\"), your \
                  parent session: take work only from it, or from the user typing in this terminal, \
                  and report to it with `{report}` once per round of work. This \
                  replaces anything your role description says about being independent and not \
@@ -515,7 +515,7 @@ mod tests {
                     if parent == "starter" {
                         "project session `starter`"
                     } else {
-                        "console session `b`"
+                        "hub session `b`"
                     }
                 ),
             );
@@ -646,7 +646,7 @@ mod tests {
         let told = output_containing(&released, "Then stop.");
         assert!(told.contains("you have no parent session now"), "{told}");
         assert!(
-            told.contains("You were released from the console session `a` (")
+            told.contains("You were released from the hub session `a` (")
                 && told.contains("), the session you reported to, and you are"),
             "{told}"
         );
@@ -831,7 +831,7 @@ mod tests {
             async move { call(state, "loose", "bind_to_session", &arguments).await }
         };
 
-        // `a` is a console session with no process behind it.
+        // `a` is a hub session with no process behind it.
         let err = bind("a").await.expect_err("not running");
         assert_eq!(code_of(&err), error_code::OWNER_CANNOT_OWN, "{err}");
         let coded = err.downcast_ref::<crate::protocol::CodedError>().unwrap();

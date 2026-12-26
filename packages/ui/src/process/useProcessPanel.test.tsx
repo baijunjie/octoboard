@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { CodedError } from "../errors/codedError";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { AsideOwner } from "../layout/asideOwner";
 import type { Event, ProcessTree, ClientRequestBody } from "../protocol";
 import { TestHost } from "../test/TestHost";
@@ -14,10 +14,10 @@ import { useProcessPanel } from "./useProcessPanel";
 import { fakeTimers } from "../test/clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const console_ = consoleOf("c", "Main");
-const project = projectOf("p", console_.id, "App");
-const first = sessionOf("a", console_.id, project.id, "First", "idle");
-const second = sessionOf("b", console_.id, project.id, "Second", "idle");
+const workspace_ = workspaceOf("c", "Main");
+const project = projectOf("p", workspace_.id, "App");
+const first = sessionOf("a", workspace_.id, project.id, "First", "idle");
+const second = sessionOf("b", workspace_.id, project.id, "Second", "idle");
 const tree = (id: string, session_id?: string): ProcessTree => ({ id, session_id, command: "dev", cwd: "/app", cwd_missing: false, kept: false, keepable: true, started_at: 0, process_count: 1, memory_bytes: 0, ports: [] });
 
 async function mount(handler: (body: ClientRequestBody) => Promise<Event>, initialSelection?: string) {
@@ -118,12 +118,12 @@ it("stops polling when inactive, resumes when active, and ignores late answers f
   let finish!: (answer: Event) => void;
   const panel = await mount(async (body) => body.type === "list_processes" && "project_id" in body
     ? new Promise<Event>((resolve) => { finish = resolve; })
-    : { type: "processes_listed", id: null, trees: [tree("console", "console")] });
+    : { type: "processes_listed", id: null, trees: [tree("workspace", "workspace")] });
   expect(panel.data().trees).toBeUndefined();
-  await panel.owner({ kind: "report", consoleSession: "console" });
-  expect(panel.data().trees?.map((item) => item.id)).toEqual(["console"]);
+  await panel.owner({ kind: "report", hubSession: "workspace" });
+  expect(panel.data().trees?.map((item) => item.id)).toEqual(["workspace"]);
   await act(async () => finish({ type: "processes_listed", id: null, trees: [tree("stale", first.id)] }));
-  expect(panel.data().trees?.map((item) => item.id)).toEqual(["console"]);
+  expect(panel.data().trees?.map((item) => item.id)).toEqual(["workspace"]);
   await panel.polling("off");
   const calls = panel.request.mock.calls.length;
   await act(async () => void vi.advanceTimersByTime(3 * POLL_MS.live));
@@ -177,9 +177,9 @@ it("pauses while the document is hidden and asks at once when it is shown again"
   expect(calls()).toBe(before + 1);
 });
 
-it("asks for no processes while the console owns the aside, which has no Processes panel, and polls for none", async () => {
+it("asks for no processes while the workspace owns the aside, which has no Processes panel, and polls for none", async () => {
   const panel = await mount(async () => ({ type: "processes_listed", id: null, trees: [tree("1")] }));
-  await panel.owner({ kind: "console", console: console_.id });
+  await panel.owner({ kind: "workspace", workspace: workspace_.id });
   panel.request.mockClear();
   await act(async () => void vi.advanceTimersByTime(3 * POLL_MS.live));
   expect(panel.request).not.toHaveBeenCalled();

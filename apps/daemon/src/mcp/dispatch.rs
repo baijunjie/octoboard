@@ -1,4 +1,4 @@
-//! The daemon side of the MCP tools: running one call against the real consoles, projects and
+//! The daemon side of the MCP tools: running one call against the real workspaces, projects and
 //! sessions.
 //!
 //! The calling session is resolved from the token the call arrived with, never from an argument,
@@ -7,7 +7,7 @@
 //! checked here as well as in the child: the child is a separate process and its announcement is
 //! not something the daemon can rely on.
 //!
-//! Every tool goes through the same coordinator functions the control socket uses. The console
+//! Every tool goes through the same coordinator functions the control socket uses. The hub
 //! session is a second client of the same operations, not a second implementation of them, and a
 //! project session that can own sessions is a third that runs the same implementations scoped to
 //! its own project.
@@ -39,6 +39,34 @@ use super::tools::{
     pages, project_branches, project_changes, questions, reads, resume_request, scheduled_tasks,
     session_branches, session_model, settings, transfer,
 };
+
+pub(crate) async fn forwarded(
+    state: &Arc<AppState>,
+    session_id: &str,
+    tool: &str,
+    mut arguments: Map<String, Value>,
+    workspace_tools: bool,
+) -> Result<Value> {
+    let legacy = super::legacy::old_call(tool, &arguments)
+        || (!workspace_tools && !super::legacy::current_call(tool, &arguments));
+    if legacy {
+        super::legacy::arguments(&mut arguments)?;
+    }
+    let mut answer = call(
+        state,
+        session_id,
+        super::legacy::current_name(tool),
+        &arguments,
+    )
+    .await?;
+    if legacy {
+        super::legacy::result(&mut answer);
+        if tool == "settings_guide" {
+            super::legacy::settings_guide(&mut answer);
+        }
+    }
+    Ok(answer)
+}
 
 /// Runs one tool call. The `Err` case is what the model is shown as the reason the call failed, so
 /// the messages are written for it rather than for a log.
@@ -92,11 +120,11 @@ async fn dispatch(
 
     match tool {
         "list_projects" => reads::list_projects(state, &session, arguments).await,
-        "list_consoles" => reads::list_consoles(state, &session),
+        "list_workspaces" => reads::list_workspaces(state, &session),
         "add_project" => add_project(state, &session, arguments).await,
         "update_project" => settings::update_project(state, &session, arguments).await,
-        "get_console" => settings::get_console(state, &session),
-        "update_console" => settings::update_console(state, &session, arguments).await,
+        "get_workspace" => settings::get_workspace(state, &session),
+        "update_workspace" => settings::update_workspace(state, &session, arguments).await,
         "get_settings" => settings::get_settings(state),
         "update_settings" => settings::update_settings(state, arguments),
         "save_memory" => memory::save_memory(state, &session, arguments),
@@ -261,7 +289,7 @@ async fn dispatch(
 mod tests {
     use super::*;
     use crate::mcp::test_support::{
-        arguments, bound_coordinator_state, peer_state, shared_console_state,
+        arguments, bound_coordinator_state, peer_state, shared_workspace_state,
     };
     use crate::protocol::{AgentAvailability, AgentId, Availability};
     use crate::test_support::{output_containing, running};
@@ -271,7 +299,7 @@ mod tests {
     /// while it waits for its session's hook events to be applied still reaches the owner.
     #[tokio::test]
     async fn a_call_cut_off_part_way_still_runs_to_its_end() {
-        let (state, _dir) = shared_console_state("cut-off-call");
+        let (state, _dir) = shared_workspace_state("cut-off-call");
         let owner = running(&state, "a");
         // An event still being applied holds the report back until it is done.
         state

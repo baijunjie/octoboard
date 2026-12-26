@@ -212,7 +212,7 @@ const INPUTS = [
   {
     rule: "joins a paragraph's address beside a thumb",
     ...withThumb(screen(107, [
-      "     A plain paragraph: see http://localhost:5180/gallery.html?scenario=sidebar-console-",
+      "     A plain paragraph: see http://localhost:5180/gallery.html?scenario=sidebar-hub-",
       "     session-menu-handoff-and-more&theme=light&lang=zh-Hans for details.",
     ])),
   },

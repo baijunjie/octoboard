@@ -19,7 +19,7 @@ struct MentionPickerView: View {
       sessions: client.store.sessions.values, current: session, title: SessionFormat.title,
       location: { other in
         if let project = other.projectId { return client.store.projects[project]?.name }
-        return client.store.consoles[other.consoleId]?.name
+        return client.store.workspaces[other.workspaceId]?.name
       })
   }
 

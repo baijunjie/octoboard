@@ -1,4 +1,4 @@
-//! The read tools for sessions, projects, consoles, agents and their models.
+//! The read tools for sessions, projects, workspaces, agents and their models.
 
 use std::sync::LazyLock;
 
@@ -69,16 +69,16 @@ macro_rules! session_record_fields {
          session list shows (custom name, current task and fixed default when present), `agent_session_id` the \
          agent's own id of the conversation (null until reported), which `request_resume_session` \
          takes as its `conversation`, and only when the user asked for that conversation, `origin` \
-         is `console` for a session started with `open_session`, `user` for the user's own and for \
+         is `session` for a session started with `open_session`, `user` for the user's own and for \
          one opened through `request_session` or `request_resume_session`, and a handoff's \
          replacement copies the original's, and `has_conversation` says a turn was taken, not that \
          the agent still holds the record: a `resume_session` that finds it gone is refused \
          (`resumable` in `get_session`, and in `list_archived_sessions` with `check_resumable`, \
          tells beforehand). `model` and `effort`, when present, are the session's own choices, \
          `null` leaving them to the agent's default; absent, it follows its project's (else \
-         console's) setting; `compatibility`, when present, holds the session's own values for \
+         workspace's) setting; `compatibility`, when present, holds the session's own values for \
          the agent's compatibility switches (setting id to `true` or `false`, the rest following \
-         its project's, console's or the application-wide value). `set_session_model` changes \
+         its project's, workspace's or the application-wide value). `set_session_model` changes \
          them for a session of yours. \
          `role` is `coordinator` (can manage child sessions) or `worker` (cannot); \
          `owner` is the parent session, null when independent, and `owner_kind` its kind. A \
@@ -97,12 +97,12 @@ pub(super) const GET_SESSION: ToolDef = ToolDef {
          `output_bytes` of it; a session that has ended keeps its last output; `null` if none was \
          kept). With `session` left out it reads this session itself, which is how a session \
          learns its own Octoboard id (`session`) and record. Any session can be read, in any \
-         project or console, but one with `yours: false` is not yours to act on, whether nobody \
+         project or workspace, but one with `yours: false` is not yours to act on, whether nobody \
          owns it (`owner: null` on a project session) or it reports to a different session: leave \
          it alone. A session that is waiting for the user, or `dormant` over its background-agents \
          view, must be left alone until they have answered or left it. `owner` says whose it is, \
-         `owner_kind` whether that is a console or a project session, and `kind` whether the \
-         session itself is a console session. An idle session with a non-empty \
+         `owner_kind` whether that is a hub or a project session, and `kind` whether the \
+         session itself is a hub session. An idle session with a non-empty \
          `background_tasks` takes messages like any idle session but still has work running in \
          the background, unless every task in it is `standing: true` (a service listening on a \
          port, or a passive watcher), which nobody waits on. A non-null \
@@ -143,22 +143,22 @@ pub(super) const GET_SESSION: ToolDef = ToolDef {
     },
 };
 
-/// The projects of a console, the caller's own unless `console` names another. Offered to every
-/// role: reads are not limited to the caller's console, writes are.
+/// The projects of a workspace, the caller's own unless `workspace` names another. Offered to every
+/// role: reads are not limited to the caller's workspace, writes are.
 pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
     name: "list_projects",
     description: concat!(
-        "List the projects of this session's console (or another console's, see `console`): name, \
+        "List the projects of this session's workspace (or another workspace's, see `workspace`): name, \
          host, directory, source, remote URL (credentials removed), pin, the tags and the \
          description (what the project is for) the user gave each, the settings (`default_agent`, \
          `accounts`, `launch`: each agent's model, reasoning effort and held `compatibility` \
-         switches, as stored), `effective` (what they resolve to under the console), the \
+         switches, as stored), `effective` (what they resolve to under the workspace), the \
          `git_workflow` settings (the project's own `override`, `null` following the \
          application-wide value, and the `effective` values), whether the user has \
          `trust_consent`ed to Octoboard pressing the agent's folder-trust confirmation \
          (read-only), its `git_status`, and the sessions currently running in each — every session \
-         of the console, whichever session owns it. Each carries `owner`, the session it reports \
-         to, `owner_kind` (a `console` or a `project` session) and `yours`; a project session with \
+         of the workspace, whichever session owns it. Each carries `owner`, the session it reports \
+         to, `owner_kind` (a `hub` or a `project` session) and `yours`; a project session with \
          `owner: null` is independent, which the user opened themselves and kept outside the \
          orchestration. A session with `yours: false` is not this caller's to drive — it is \
          independent, or reports to a different parent session — leave it alone. An idle session \
@@ -169,7 +169,7 @@ pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
          session are queued rather than written into it, whatever its `status` reads; \
          `queued_messages` counts them, and the messages kept for an interrupted session to take \
          when it is resumed (shared information, and the reports and notices for an owner). With \
-         `console` naming another console (`list_consoles` lists them), only what is needed to \
+         `workspace` naming another workspace (`list_workspaces` lists them), only what is needed to \
          target a project of it with `request_session` or `request_resume_session` is returned: \
          each project's id (`project`), name, description and tags, and none of its sessions or \
          settings. `project` narrows the list to one project. With `refresh` the git status of the \
@@ -185,17 +185,17 @@ pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
     schema: || {
         object_schema(
             json!({
-                "console": {
+                "workspace": {
                     "type": "string",
-                    "description": "Another console to list the projects of: its id, or its \
-                                    name when that is unambiguous (`list_consoles`). Defaults \
-                                    to this session's own console, and giving that one lists \
-                                    the whole entry of each project. Reads reach any console; \
+                    "description": "Another workspace to list the projects of: its id, or its \
+                                    name when that is unambiguous (`list_workspaces`). Defaults \
+                                    to this session's own workspace, and giving that one lists \
+                                    the whole entry of each project. Reads reach any workspace; \
                                     what a call changes stays in your own.",
                 },
                 "project": {
                     "type": "string",
-                    "description": "Only this project of the console: its id, or its name when \
+                    "description": "Only this project of the workspace: its id, or its name when \
                                     that is unambiguous.",
                 },
                 "refresh": {
@@ -207,7 +207,7 @@ pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
                                     application's own check, it fast-forwards the repository's \
                                     local branches that are behind their upstream and have not \
                                     diverged while `auto_pull_repositories` is on. Not for \
-                                    another console's projects, which carry no git status. \
+                                    another workspace's projects, which carry no git status. \
                                     Defaults to false; \
                                     ask only when a status is too old to decide on.",
                 },
@@ -217,23 +217,23 @@ pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
     },
 };
 
-/// The consoles there are, for the `console` of `list_projects` and `request_session`.
-pub(super) const LIST_CONSOLES: ToolDef = ToolDef {
-    name: "list_consoles",
-    description: "List the consoles, read-only: each one's id (`console`) and `name`, and \
+/// The workspaces there are, for the `workspace` of `list_projects` and `request_session`.
+pub(super) const LIST_WORKSPACES: ToolDef = ToolDef {
+    name: "list_workspaces",
+    description: "List the workspaces, read-only: each one's id (`workspace`) and `name`, and \
                   whether it is this session's own (`yours`). Use the id, or the name when it is \
-                  unambiguous, as the `console` of `list_projects` to find the projects of \
-                  another console, and of `request_session` to ask for a session there.",
+                  unambiguous, as the `workspace` of `list_projects` to find the projects of \
+                  another workspace, and of `request_session` to ask for a session there.",
     schema: || object_schema(json!({}), &[]),
 };
 
-/// The archived sessions of a project of any console, whichever role asks.
+/// The archived sessions of a project of any workspace, whichever role asks.
 pub(super) const LIST_ARCHIVED_SESSIONS: ToolDef = ToolDef {
     name: "list_archived_sessions",
     description: concat!(
-        "List archived sessions, in any console, whichever session owns them: those of one \
-         project, or with `project` left out those of every project and the console sessions too. \
-         `console`, `project`, `owner`, `yours`, `kind` and `branch` narrow the list, and a \
+        "List archived sessions, in any workspace, whichever session owns them: those of one \
+         project, or with `project` left out those of every project and the hub sessions too. \
+         `workspace`, `project`, `owner`, `yours`, `kind` and `branch` narrow the list, and a \
          session must match every one given; give `yours`, `owner` or `project` when you can, \
          since an unfiltered list is long. `branch` finds the sessions responsible for a branch \
          by name (their `branches` name it). With `check_resumable` each session also carries \
@@ -254,15 +254,15 @@ pub(super) const LIST_ARCHIVED_SESSIONS: ToolDef = ToolDef {
     schema: || {
         object_schema(
             json!({
-                "console": {
+                "workspace": {
                     "type": "string",
-                    "description": "Only sessions in this console, by id or name.",
+                    "description": "Only sessions in this workspace, by id or name.",
                 },
                 "project": {
                     "type": "string",
                     "description": "Only sessions in this project: its id, or its name when \
-                                    that is unambiguous (among `console`'s projects when it \
-                                    is given, else among this console's projects first, then \
+                                    that is unambiguous (among `workspace`'s projects when it \
+                                    is given, else among this workspace's projects first, then \
                                     among all).",
                 },
                 "owner": {
@@ -277,8 +277,8 @@ pub(super) const LIST_ARCHIVED_SESSIONS: ToolDef = ToolDef {
                 },
                 "kind": {
                     "type": "string",
-                    "enum": ["console", "project"],
-                    "description": "Only console sessions, or only project sessions.",
+                    "enum": ["hub", "project"],
+                    "description": "Only hub sessions, or only project sessions.",
                 },
                 "branch": {
                     "type": "string",
@@ -368,7 +368,7 @@ fn list_agent_models_description() -> &'static str {
              or lowered by the agent for a model that does not advertise it. A catalogue belongs \
              to an account (a plan can offer fewer models), and `account` and `account_name` \
              say whose this is: with `account` left out, the account a session of the agent \
-             that you opened, or requested in your own console, now without naming one would run \
+             that you opened, or requested in your own workspace, now without naming one would run \
              on (in `project`, where you name one), which can change as quotas move.{cache} When the agent \
              cannot be asked, `models` is empty and `unavailable` (`code` and `message`) says \
              why: leave `model` out then, which takes the default."
@@ -397,10 +397,10 @@ pub(super) fn list_agent_models() -> ToolDef {
                         "description": "An account's id or name, or `default` for the agent's \
                                         default account. It must belong to `agent`. Left out, the \
                                         account a session of `agent` that you opened, or \
-                                        requested in your own console, now without naming one \
+                                        requested in your own workspace, now without naming one \
                                         would run on, chosen as such a session's is: \
                                         automatic selection where it is on, your own account for \
-                                        your own agent, the project's or console's account for \
+                                        your own agent, the project's or workspace's account for \
                                         the agent, or another account of the agent when that one \
                                         cannot be used.",
                     },
@@ -408,9 +408,9 @@ pub(super) fn list_agent_models() -> ToolDef {
                         "type": "string",
                         "description": "The project, by id or name, that the session `account` \
                                         is left out for would open in; ignored when `account` is \
-                                        given. From a console session, the project of your \
-                                        console the session would open in; leave it out for a \
-                                        console session (one in no project). A project session \
+                                        given. From a hub session, the project of your \
+                                        workspace the session would open in; leave it out for a \
+                                        hub session (one in no project). A project session \
                                         can name only its own project, which leaving it out also \
                                         reads.",
                     },
@@ -430,7 +430,7 @@ pub(super) const READ_SESSION_HISTORY: ToolDef = ToolDef {
                   the agent's final reply to each, never its tool calls or the progress notes \
                   before a reply. In a session that is running, the last `agent` entry of the turn \
                   still open can be a progress note rather than a final reply. Any session can be \
-                  read, in any project or console, as with `get_session`, and with `session` left \
+                  read, in any project or workspace, as with `get_session`, and with `session` left \
                   out this session's own is. It is paged by entry count from the most recent entry \
                   backwards: `entries` are the latest `limit` ones, oldest first, each with its \
                   `index` (its position in the whole history from 0), `speaker` (`user`, \
@@ -474,14 +474,14 @@ pub(super) const READ_SESSION_HISTORY: ToolDef = ToolDef {
 pub(super) const LIST_SESSIONS: ToolDef = ToolDef {
     name: "list_sessions",
     description: concat!(
-        "List the running sessions other than this one, in every console and project, \
-         console sessions included (`status` selects the interrupted ones instead, or \
-         both): id, title, agent, status, `kind` (a console or a project session), \
-         `console`, `project` (null for a console session), and `owner` (the session it \
-         reports to, `owner_kind` saying whether that is a console or a project session; \
+        "List the running sessions other than this one, in every workspace and project, \
+         hub sessions included (`status` selects the interrupted ones instead, or \
+         both): id, title, agent, status, `kind` (a hub or a project session), \
+         `workspace`, `project` (null for a hub session), and `owner` (the session it \
+         reports to, `owner_kind` saying whether that is a hub or a project session; \
          null when nobody owns it and it reports to the user). `yours` marks a session \
          that reports to you, and `your_owner` the session you report to, which is also \
-         given at the top level. `console`, `project`, `owner`, `yours`, `kind` and `branch` \
+         given at the top level. `workspace`, `project`, `owner`, `yours`, `kind` and `branch` \
          narrow the list, and a session must match every one given. Use it to find who to share \
          information with, or an owner to hand a session to or bind to. An idle session \
          with a non-empty `background_tasks` takes messages like any idle session but \
@@ -498,15 +498,15 @@ pub(super) const LIST_SESSIONS: ToolDef = ToolDef {
     schema: || {
         object_schema(
             json!({
-                "console": {
+                "workspace": {
                     "type": "string",
-                    "description": "Only sessions in this console, by id or name.",
+                    "description": "Only sessions in this workspace, by id or name.",
                 },
                 "project": {
                     "type": "string",
                     "description": "Only sessions in this project: its id, or its name when \
-                                    that is unambiguous (among `console`'s projects when it \
-                                    is given, else among this console's projects first, then \
+                                    that is unambiguous (among `workspace`'s projects when it \
+                                    is given, else among this workspace's projects first, then \
                                     among all).",
                 },
                 "owner": {
@@ -520,8 +520,8 @@ pub(super) const LIST_SESSIONS: ToolDef = ToolDef {
                 },
                 "kind": {
                     "type": "string",
-                    "enum": ["console", "project"],
-                    "description": "Only console sessions, or only project sessions.",
+                    "enum": ["hub", "project"],
+                    "description": "Only hub sessions, or only project sessions.",
                 },
                 "branch": {
                     "type": "string",
@@ -555,10 +555,10 @@ pub(super) const GET_PROJECT: ToolDef = ToolDef {
          confirmation), `default_agent`, `accounts` and `launch` (the model, effort and held \
          `compatibility` switches sessions of each agent start with) as set on the project, where \
          `null` or `inherit` means unset, and `effective`, those three resolved against the \
-         console's settings: the project's default agent, the account id (or `default`) and the \
+         workspace's settings: the project's default agent, the account id (or `default`) and the \
          model and effort (`null` is unset: the default model, which `list_agent_models` names, \
          and the agent's own default effort) and every `compatibility` switch's value (the agent's \
-         own application-wide value where neither the project nor its console holds one) a session \
+         own application-wide value where neither the project nor its workspace holds one) a session \
          of each agent gets when nothing names otherwise, before session-specific selection, and \
          `git_workflow` (the project's own `override` of the git workflow settings, `null` \
          following the application-wide value, and the `effective` resolved values; \

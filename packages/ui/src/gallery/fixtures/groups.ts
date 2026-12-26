@@ -33,7 +33,7 @@ import {
 export const GROUPS = [
   { title: "Startup and connection", icon: Plug },
   { title: "Welcome", icon: Inbox },
-  { title: "Consoles", icon: Rows3 },
+  { title: "Workspaces", icon: Rows3 },
   { title: "Projects", icon: FolderTree },
   { title: "Sidebar sessions", icon: Rows3 },
   { title: "Branch badges", icon: GitBranch },

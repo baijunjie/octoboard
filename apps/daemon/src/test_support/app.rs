@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::{isolated_git_env, ScratchDir, SYSTEM_GIT};
-use crate::protocol::{Account, AgentId, Console, Project, ProjectSource};
+use crate::protocol::{Account, AgentId, Project, ProjectSource, Workspace};
 use crate::state::AppState;
 use crate::store::Store;
 
@@ -17,9 +17,9 @@ pub(crate) const TEST_KEY: &str =
 /// The installation's entry point an [`app_state`] names, another path than its running image.
 pub(crate) const INSTALL_EXE: &str = "/opt/octoboard/bin/octoboardd";
 
-/// An `AppState` over a fresh store in a scratch directory labelled `label`, with no console in
-/// it. The caller keeps the directory alive for as long as the state is used. A console added to
-/// the state needs a workdir of its own rather than this directory, because deleting a console
+/// An `AppState` over a fresh store in a scratch directory labelled `label`, with no workspace in
+/// it. The caller keeps the directory alive for as long as the state is used. A workspace added to
+/// the state needs a workdir of its own rather than this directory, because deleting a workspace
 /// removes its workdir. The directory is removed again once the state and its process ledger are
 /// gone, since the state's exit watchers and blocking tasks can outlive the test and save a
 /// session's output or the ledger into it.
@@ -59,7 +59,7 @@ fn state_in(dir: &mut ScratchDir, key: &str) -> Arc<AppState> {
         "/opt/octoboardd".to_string(),
         INSTALL_EXE.to_string(),
         dir.join("output"),
-        dir.join("consoles"),
+        dir.join("workspaces"),
         dir.join("handoff"),
         dir.join("composer"),
         dir.join("agent-query-homes"),
@@ -180,12 +180,12 @@ pub(crate) fn shell_env() -> HashMap<String, String> {
     .collect()
 }
 
-/// A console whose working directory is below `dir`, for a store that needs one to hold projects
+/// A workspace whose working directory is below `dir`, for a store that needs one to hold projects
 /// and sessions.
-pub(crate) fn console(dir: &Path) -> crate::protocol::Console {
-    crate::protocol::Console {
-        id: "console-1".to_string(),
-        name: "Console".to_string(),
+pub(crate) fn workspace(dir: &Path) -> crate::protocol::Workspace {
+    crate::protocol::Workspace {
+        id: "workspace-1".to_string(),
+        name: "Workspace".to_string(),
         workdir: dir.join("workdir").to_string_lossy().into_owned(),
         default_agent: AgentId::CLAUDE,
         project_session_agent: None,
@@ -193,25 +193,25 @@ pub(crate) fn console(dir: &Path) -> crate::protocol::Console {
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 0,
         versions: Default::default(),
     }
 }
 
-/// The local project `p1` of [`console`]'s console, at `path`, inserted into `state`'s store.
+/// The local project `p1` of [`workspace`]'s workspace, at `path`, inserted into `state`'s store.
 pub(crate) fn insert_project(state: &AppState, path: &Path) -> crate::protocol::Project {
     insert_project_with_id(state, "p1", path)
 }
 
-/// The local project `id` of [`console`]'s console, at `path`, inserted into `state`'s store.
+/// The local project `id` of [`workspace`]'s workspace, at `path`, inserted into `state`'s store.
 pub(crate) fn insert_project_with_id(
     state: &AppState,
     id: &str,
     path: &Path,
 ) -> crate::protocol::Project {
     let project = serde_json::from_value(serde_json::json!({
-        "id": id, "console_id": "console-1", "host_id": crate::store::LOCAL_HOST_ID,
+        "id": id, "workspace_id": "workspace-1", "host_id": crate::store::LOCAL_HOST_ID,
         "name": "Project", "path": path, "source": "local",
         "trust_consent": false, "pinned": false, "tags": [],
     }))
@@ -220,13 +220,13 @@ pub(crate) fn insert_project_with_id(
     project
 }
 
-/// `repo` as project `p1` of a console on `state`'s store, whose workdir is under `dir`.
+/// `repo` as project `p1` of a workspace on `state`'s store, whose workdir is under `dir`.
 pub(crate) fn checked_project(
     state: &AppState,
     dir: &Path,
     repo: &Path,
 ) -> crate::protocol::Project {
-    state.store.insert_console(&console(dir)).unwrap();
+    state.store.insert_workspace(&workspace(dir)).unwrap();
     insert_project(state, repo)
 }
 
@@ -260,23 +260,23 @@ pub(crate) fn offer_models(state: &AppState, agent: AgentId, models: &[(&str, &[
     }
 }
 
-/// A console and a project (whose directory does not exist, so a relaunch is refused at the
+/// A workspace and a project (whose directory does not exist, so a relaunch is refused at the
 /// launch's first check before it writes anything), and one account of each agent whose
 /// directory is under `dir`. `prefix` labels the scratch directory.
-pub(crate) fn console_with_project_and_accounts(prefix: &str) -> (Arc<AppState>, ScratchDir) {
+pub(crate) fn workspace_with_project_and_accounts(prefix: &str) -> (Arc<AppState>, ScratchDir) {
     let (state, dir) = app_state(prefix);
     state
         .store
-        .insert_console(&Console {
+        .insert_workspace(&Workspace {
             workdir: dir.join("no-such-workdir").to_string_lossy().into_owned(),
-            ..console(&dir)
+            ..workspace(&dir)
         })
         .unwrap();
     state
         .store
         .insert_project(&Project {
             id: "project-1".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             host_id: crate::store::LOCAL_HOST_ID.to_string(),
             name: "Project".to_string(),
             path: dir.join("no-such-project").to_string_lossy().into_owned(),

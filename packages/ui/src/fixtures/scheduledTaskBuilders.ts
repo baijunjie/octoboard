@@ -3,16 +3,16 @@ import type { ScheduledRunOutcome, ScheduledTask, ScheduledTaskRun } from "../pr
 import { minutesAgo } from "./builders";
 import { nextRun } from "./scheduledTaskNextRun";
 
-/** A console task of `consoleId`, enabled, that runs every day at 9:00 and has never run, with a prompt that names it;
+/** A workspace task of `workspaceId`, enabled, that runs every day at 9:00 and has never run, with a prompt that names it;
  * its `run_sessions` is empty: the fixture daemon derives it from the scenario's runs and sessions when it sends the task,
  * as the daemon does, so what a scenario gives here is replaced;
  * `extra` sets what a scenario shows otherwise (the project, the schedule, the launch settings, that it is off). Its next
  * run is the one the daemon computes for its schedule, in `zone` (the window's own where `undefined`), unless `extra`
  * gives one. */
-export function scheduledTaskOf(id: string, consoleId: string, extra: Partial<ScheduledTask> = {}, zone?: string): ScheduledTask {
+export function scheduledTaskOf(id: string, workspaceId: string, extra: Partial<ScheduledTask> = {}, zone?: string): ScheduledTask {
   const task = {
     id,
-    console_id: consoleId,
+    workspace_id: workspaceId,
     project_id: null,
     launch: { compatibility: {} },
     prompt: "Summarise yesterday's commits",

@@ -9,15 +9,15 @@ private enum TaskRoute: Hashable {
 }
 
 extension DeviceStore {
-  /// What a task starts a session in: its project's name where it has one, else its console's, and the same as a
+  /// What a task starts a session in: its project's name where it has one, else its workspace's, and the same as a
   /// sentence part.
-  func taskTarget(console: String, project: String?, _ l: Localizer) -> (name: String, words: String) {
-    let consoleName = consoles[console]?.name ?? ""
+  func taskTarget(workspace: String, project: String?, _ l: Localizer) -> (name: String, words: String) {
+    let workspaceName = workspaces[workspace]?.name ?? ""
     if let project {
       let name = projects[project]?.name ?? ""
       return (name, l.shared("scheduledTasks.form.target.project", l.isolated(name)))
     }
-    return (consoleName, l.shared("scheduledTasks.form.target.console", l.isolated(consoleName)))
+    return (workspaceName, l.shared("scheduledTasks.form.target.hub", l.isolated(workspaceName)))
   }
 }
 
@@ -38,7 +38,7 @@ struct ScheduledTasksScreen: View {
   @State private var failure: DialogFailure?
 
   private var tasks: ScheduledTaskStore { client.scheduledTasks }
-  private var canAdd: Bool { !client.store.consoles.isEmpty }
+  private var canAdd: Bool { !client.store.workspaces.isEmpty }
 
   var body: some View {
     ZStack {
@@ -121,7 +121,7 @@ struct ScheduledTasksScreen: View {
       )
     case .new:
       NewTaskScreen(
-        client: client, consoleID: navigation.consoleID, draft: $newDraft,
+        client: client, workspaceID: navigation.workspaceID, draft: $newDraft,
         onCancel: { if path.last == .new { path.removeLast() } }
       ) {
         select(.task($0))
@@ -171,17 +171,17 @@ struct ScheduledTasksScreen: View {
         EmptyStateView(
           lucide: .clock, title: Text(verbatim: l.shared(canAdd ? "scheduledTasks.empty" : "welcome.heading")),
           message: Text(
-            verbatim: l.shared(canAdd ? "scheduledTasks.empty.description" : "scheduledTasks.noConsoles.description"))
+            verbatim: l.shared(canAdd ? "scheduledTasks.empty.description" : "scheduledTasks.noWorkspaces.description"))
         ) {
           if canAdd {
             EmptyStateActionButton(action: { open(.new) }) {
               Label(l.shared("scheduledTasks.new"), lucide: .plus)
             }
           } else {
-            // A task starts its session in a console, so there is nothing to make until there is one. The page comes
-            // back once the console dialog closes, which takes the device's one sheet meanwhile.
-            EmptyStateActionButton(action: addConsole) {
-              Label(l.shared("rail.newConsole"), lucide: .plus)
+            // A task starts its session in a workspace, so there is nothing to make until there is one. The page comes
+            // back once the workspace dialog closes, which takes the device's one sheet meanwhile.
+            EmptyStateActionButton(action: addWorkspace) {
+              Label(l.shared("rail.newWorkspace"), lucide: .plus)
             }
           }
         }
@@ -225,8 +225,8 @@ struct ScheduledTasksScreen: View {
     }
   }
 
-  private func addConsole() {
-    sheets?.present(ConsoleDialogs.newConsole(client: client, navigation: $navigation))
+  private func addWorkspace() {
+    sheets?.present(WorkspaceDialogs.newWorkspace(client: client, navigation: $navigation))
   }
 }
 
@@ -243,7 +243,7 @@ private struct TaskRow: View {
   var body: some View {
     let tasks = client.scheduledTasks
     let zone = TaskZone(daemon: tasks.timeZone)
-    let target = client.store.taskTarget(console: task.consoleId, project: task.projectId, l)
+    let target = client.store.taskTarget(workspace: task.workspaceId, project: task.projectId, l)
     let short = ScheduleText.short(task.schedule, locale: l.locale, zone: zone, l.words)
     let meta = short.map { l.shared("scheduledTasks.row.meta", $0, l.isolated(target.name)) } ?? target.name
     let when: String? =

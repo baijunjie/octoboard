@@ -3,23 +3,23 @@
 The **report panel** is the right pane's Report panel, to the right of the conversation view (to its left under a right-to-left
 language, see `docs/product/right-to-left-layout.md`): a card like any other in the right pane, with its own toggle in
 the top bar (see `docs/product/right-pane-panels.md`), showing the pages a session pushed. Two kinds of session push
-pages: a **console session** and a **project coordinator**, whether independent or reporting to a parent (see
+pages: a **hub session** and a **project coordinator**, whether independent or reporting to a parent (see
 `docs/product/hub-orchestration.md`). A **worker** has no report panel tools; becoming a worker withdraws the session's
 pages (see "When a session becomes a worker" below).
 
-**Pages belong to the session that pushed them**, not to its console or project: each session has its own pages, and
+**Pages belong to the session that pushed them**, not to its workspace or project: each session has its own pages, and
 the panel shows those of the selected session only, so two sessions never share a history.
 
-- **A console session**: the report panel comes first in its right pane, followed by its Processes panel (see
+- **A hub session**: the report panel comes first in its right pane, followed by its Processes panel (see
   `docs/product/processes-panel.md`). Their arrangement follows "Opening and closing panels" in
-  `docs/product/right-pane-panels.md`. Selecting the console session gives it the right pane, where the report panel
+  `docs/product/right-pane-panels.md`. Selecting the hub session gives it the right pane, where the report panel
   shows while it is open.
 - **A project session**: its Report panel comes first in its project's right pane, followed by the project's Terminal,
   Files and Processes panels, arranged at most two per column. Those panels stay the project's own and are shared by
   all its sessions. It is offered only while the selected project session has pages, or listing them failed (see "A
   project session's Report panel" in `docs/product/right-pane-panels.md`).
 
-When the right pane shows something else instead — a project's Files panel in a console session's place, or nothing — is
+When the right pane shows something else instead — a project's Files panel in a hub session's place, or nothing — is
 in "What the right pane shows" in `docs/product/window-layout.md`. How the panel is opened, closed, floated in and
 maximized is in `docs/product/right-pane-panels.md`, and how wide the pane is and how the user resizes it in
 "Resizing the sidebar and the right pane" in `docs/product/pane-docking.md`.
@@ -32,7 +32,7 @@ asks in the Questions card (see `docs/product/questions-card.md` and "Every page
 
 ## Pushing a page
 
-The session pushes a page with its `show_page` tool (see "The console session's tools" and "Project coordinators' tools"
+The session pushes a page with its `show_page` tool (see "The hub session's tools" and "Project coordinators' tools"
 in `docs/product/hub-orchestration.md`), whose arguments are the page itself: an optional `title` and `body`, the
 components top to bottom (see "The page object" in `docs/product/report-page-components.md`). The call answers with the
 new page's **id**, by which the session later reads back or withdraws it. Its description tells the session
@@ -62,7 +62,7 @@ If the focused control disappears, focus moves to the start of the Report panel.
 ## Pages that maximize the panel
 
 **Every time the agent pushes a page in the session whose pages the right pane shows** —
-the console session that owns the pane, or the selected project session of the project that does — its Report panel is
+the hub session that owns the pane, or the selected project session of the project that does — its Report panel is
 maximized (see "Maximizing a panel" in `docs/product/right-pane-panels.md`), opened first where it was closed, a project
 session's panel closed for that session included. It happens while the user is typing too.
 
@@ -141,7 +141,7 @@ Deleting is for good: there is no undo.
 The panel follows a deletion at once, in every window: the deleted pages leave the pager, and the total shrinks. A
 view on a page that was deleted moves to the newest page; one on a history page that is still there stays on it, and
 follows new pages again when the pages after it are gone. When
-the last page goes, a console session's panel shows its empty state (see "Paging through the history" below), while a
+the last page goes, a hub session's panel shows its empty state (see "Paging through the history" below), while a
 project session's Report panel goes, its toggle with it (see "A project session's Report panel" in
 `docs/product/right-pane-panels.md`).
 
@@ -155,8 +155,8 @@ coordinator with a parent handed to a project session with `transfer_session` (s
 withdraws them: the panel follows in every window as in "Withdrawing pages" above. Nothing brings the pages back, a
 later release included.
 
-- **Keeping the coordinator role keeps its pages.** Setting a console session as parent, or transferring a
-  coordinator to another console session, keeps the report panel tools and pages.
+- **Keeping the coordinator role keeps its pages.** Setting a hub session as parent, or transferring a
+  coordinator to another hub session, keeps the report panel tools and pages.
 - **The agent is told.** The descriptions of `show_page`, `bind_to_session` and `transfer_session`, and what `session_moves_guide` says of the
   latter two, say beforehand that such a binding withdraws the pages, and the
   binding's own word to the session — the `bind_to_session` result, the message a transfer or the user's bind writes
@@ -170,9 +170,9 @@ later release included.
 
 **Every page pushed is kept** until the session that pushed it withdraws it (see "Withdrawing pages" above), becomes a
 worker (see "When a session becomes a worker" above), or is deleted itself: a page is deleted
-with its session, and so with the session's project or console, which delete their sessions (see "Deleting archived
+with its session, and so with the session's project or workspace, which delete their sessions (see "Deleting archived
 sessions" and "Deleting an unused session" in `docs/product/deleting-sessions.md`, `docs/product/removing-projects.md`
-and "Deleting a console" in `docs/product/consoles.md`). Nothing else deletes a page.
+and "Deleting a workspace" in `docs/product/workspaces.md`). Nothing else deletes a page.
 
 The panel's header (see "A panel's header" in `docs/product/right-pane-panels.md`) carries, after its title, left to
 right (mirrored under a right-to-left language, except for what `docs/product/right-to-left-layout.md` lists as keeping
@@ -212,9 +212,9 @@ As pages arrive and are listed:
   to it.
 - A page pushed while the user is reading **history** does not move them. The view stays on the page
   they paged to, and only the total grows.
-- A console session with no pages — none pushed yet, or all withdrawn — shows, under the panel's header, an empty panel
+- A hub session with no pages — none pushed yet, or all withdrawn — shows, under the panel's header, an empty panel
   filling the card, saying there are no pages yet (see "The full panel" in `docs/product/empty-states.md`). While the
-  console session's pages are first being listed, the card shows its header alone; keyboard focus on a header control
+  hub session's pages are first being listed, the card shows its header alone; keyboard focus on a header control
   stays there when the listing arrives. A project session's Report panel never shows this empty state: it is not offered
   while the session has no pages.
 - The pages are listed when the session's panel is shown — for a project session, as soon as it is selected, to know

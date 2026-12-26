@@ -3,7 +3,7 @@ import { act, useState } from "react";
 import { expect, it, vi } from "vitest";
 
 import { firstWriteDelayPassed } from "../../components/announce/statusAnnouncerTestSupport";
-import { consoleOf, SAMPLE } from "../../fixtures/builders";
+import { workspaceOf, SAMPLE } from "../../fixtures/builders";
 import type { ClientRequestBody, Event, ExtensionPackage, ExtensionRule } from "../../protocol";
 import { createExtensionListeners, DEFAULT_SETTINGS } from "../../store";
 import { daemonError } from "../../test/daemonError";
@@ -15,9 +15,9 @@ import { ExtensionRulesDialog } from "./ExtensionRulesDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const clients = consoleOf("c-clients", "Client work");
+const clients = workspaceOf("c-clients", "Client work");
 const pkg: ExtensionPackage = { id: "ext-review", kind: "skill", origin: "import", name: "code-review", skills: [], auto_update: false, enabled: true, created_at: 1, current_version: "v1", versions: [{ id: "v1", path: "/lib/v1", installed_at: 1 }] };
-const held: ExtensionRule = { console_ids: [clients.id], session_kinds: "project", agents: ["claude"] };
+const held: ExtensionRule = { workspace_ids: [clients.id], session_kinds: "project", agents: ["claude"] };
 
 /** A daemon that keeps the package's rules and their revision as the real one does: a save naming a revision other
  * than the current one is refused as `extension_rules_changed`, and one that goes through is broadcast before it is
@@ -39,7 +39,7 @@ async function mount(initial: readonly ExtensionRule[], maxRules = 32) {
     return reply();
   });
   const daemon = testDaemon({
-    state: { connectionState: "open", snapshotEpoch: 1, consoles: new Map([SAMPLE.console, clients].map((console_) => [console_.id, console_])), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
+    state: { connectionState: "open", snapshotEpoch: 1, workspaces: new Map([SAMPLE.workspace, clients].map((workspace_) => [workspace_.id, workspace_])), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
     request: request as never,
     onExtensionChange: listeners.subscribe,
   });
@@ -90,7 +90,7 @@ it("never shows or announces the rules as changed elsewhere over a save of its o
   expect(seen.join("")).not.toContain("changed elsewhere");
 });
 
-it("saves a rule added with its choices untouched as one matching every console, both kinds of session and every agent", async () => {
+it("saves a rule added with its choices untouched as one matching every workspace, both kinds of session and every agent", async () => {
   const { saved, onClose } = await mount([held]);
   await click(button("Add rule"));
   await click(button("Save"));
@@ -128,116 +128,116 @@ it("holds a rule that names chosen agents and none until one is chosen", async (
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-/** The ticks of the consoles group of the dialog's `index`-th rule card, by label. */
-const consoleBoxes = (index = 0) => {
-  const group = [...dialog().querySelectorAll<HTMLElement>('[role="group"]')].filter((element) => element.textContent?.includes("Consoles to include"))[index];
+/** The ticks of the workspaces group of the dialog's `index`-th rule card, by label. */
+const workspaceBoxes = (index = 0) => {
+  const group = [...dialog().querySelectorAll<HTMLElement>('[role="group"]')].filter((element) => element.textContent?.includes("Workspaces to include"))[index];
   return group === undefined ? undefined : [...group.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((box) => [box.closest("label")?.textContent, box.checked] as const);
 };
-const consoleBox = (name: string) => [...dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((box) => box.closest("label")?.textContent === name);
-/** The Consoles select trigger of the dialog's `index`-th rule card. */
-const consolesSelect = (index: number) =>
+const workspaceBox = (name: string) => [...dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((box) => box.closest("label")?.textContent === name);
+/** The Workspaces select trigger of the dialog's `index`-th rule card. */
+const workspacesSelect = (index: number) =>
   [...dialog().querySelectorAll<HTMLElement>(partSelector.selectTrigger)].filter((trigger) =>
-    trigger.getAttribute("aria-labelledby")?.split(" ").some((id) => withoutIsolates(document.getElementById(id)?.textContent) === "Consoles"),
+    trigger.getAttribute("aria-labelledby")?.split(" ").some((id) => withoutIsolates(document.getElementById(id)?.textContent) === "Workspaces"),
   )[index];
-const chooseConsoles = async (mode: "Every console" | "Chosen consoles") => {
-  await click(pickerNamed("Consoles"));
+const chooseWorkspaces = async (mode: "Every workspace" | "Chosen workspaces") => {
+  await click(pickerNamed("Workspaces"));
   await click(optionElements().find((option) => option.textContent?.includes(mode)));
 };
 
-it("opens a rule that names consoles as Chosen with those ticked, and one that names none as Every console", async () => {
+it("opens a rule that names workspaces as Chosen with those ticked, and one that names none as Every workspace", async () => {
   await mount([held, { session_kinds: "both" }]);
-  expect(consoleBoxes(0)).toEqual([["Main", false], ["Client work", true]]);
-  expect(consoleBoxes(1)).toBeUndefined();
-  expect(consolesSelect(0)!.textContent).toContain("Chosen consoles");
-  expect(consolesSelect(1)!.textContent).toContain("Every console");
+  expect(workspaceBoxes(0)).toEqual([["Main", false], ["Client work", true]]);
+  expect(workspaceBoxes(1)).toBeUndefined();
+  expect(workspacesSelect(0)!.textContent).toContain("Chosen workspaces");
+  expect(workspacesSelect(1)!.textContent).toContain("Every workspace");
 });
 
-it("puts the chosen consoles right under the Consoles select, before the Sessions select", async () => {
+it("puts the chosen workspaces right under the Workspaces select, before the Sessions select", async () => {
   await mount([held]);
-  const group = [...dialog().querySelectorAll<HTMLElement>('[role="group"]')].find((element) => element.textContent?.includes("Consoles to include"))!;
+  const group = [...dialog().querySelectorAll<HTMLElement>('[role="group"]')].find((element) => element.textContent?.includes("Workspaces to include"))!;
   const sessions = [...dialog().querySelectorAll<HTMLElement>(partSelector.selectTrigger)].find((trigger) =>
     trigger.getAttribute("aria-labelledby")?.split(" ").some((id) => document.getElementById(id)?.textContent === "Sessions"),
   )!;
   expect(group).toBeDefined();
   expect(sessions).toBeDefined();
-  expect(consolesSelect(0)!.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(workspacesSelect(0)!.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(group.compareDocumentPosition(sessions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-it("lists every console the window holds under Chosen consoles, and a gone console the rule names as ticked Deleted console", async () => {
-  await mount([{ console_ids: [clients.id, "c-gone"], session_kinds: "both" }]);
-  expect(consoleBoxes()).toEqual([["Main", false], ["Client work", true], ["Deleted console", true]]);
+it("lists every workspace the window holds under Chosen workspaces, and a gone workspace the rule names as ticked Deleted workspace", async () => {
+  await mount([{ workspace_ids: [clients.id, "c-gone"], session_kinds: "both" }]);
+  expect(workspaceBoxes()).toEqual([["Main", false], ["Client work", true], ["Deleted workspace", true]]);
 });
 
-it("shows every gone console a rule names as one ticked Deleted console, which drops them all, and is no longer offered, once unticked", async () => {
-  const { saved } = await mount([{ console_ids: ["c-gone-1", clients.id, "c-gone-2"], session_kinds: "both" }]);
-  expect(consoleBoxes()).toEqual([["Main", false], ["Client work", true], ["Deleted console", true]]);
-  await click(consoleBox("Deleted console"));
-  expect(consoleBoxes()).toEqual([["Main", false], ["Client work", true]]);
+it("shows every gone workspace a rule names as one ticked Deleted workspace, which drops them all, and is no longer offered, once unticked", async () => {
+  const { saved } = await mount([{ workspace_ids: ["c-gone-1", clients.id, "c-gone-2"], session_kinds: "both" }]);
+  expect(workspaceBoxes()).toEqual([["Main", false], ["Client work", true], ["Deleted workspace", true]]);
+  await click(workspaceBox("Deleted workspace"));
+  expect(workspaceBoxes()).toEqual([["Main", false], ["Client work", true]]);
   await click(button("Save"));
   await settle();
-  expect(saved()).toEqual([{ console_ids: [clients.id], session_kinds: "both" }]);
+  expect(saved()).toEqual([{ workspace_ids: [clients.id], session_kinds: "both" }]);
 });
 
-it("drops a gone console from the rule when it is unticked", async () => {
-  const { saved } = await mount([{ console_ids: [clients.id, "c-gone"], session_kinds: "both" }]);
-  await click(consoleBox("Deleted console"));
+it("drops a gone workspace from the rule when it is unticked", async () => {
+  const { saved } = await mount([{ workspace_ids: [clients.id, "c-gone"], session_kinds: "both" }]);
+  await click(workspaceBox("Deleted workspace"));
   await click(button("Save"));
   await settle();
-  expect(saved()).toEqual([{ console_ids: [clients.id], session_kinds: "both" }]);
+  expect(saved()).toEqual([{ workspace_ids: [clients.id], session_kinds: "both" }]);
 });
 
-it("saves the ticked consoles of a Chosen rule, and none for Every console", async () => {
+it("saves the ticked workspaces of a Chosen rule, and none for Every workspace", async () => {
   const { saved } = await mount([]);
   await click(button("Add rule"));
-  await chooseConsoles("Chosen consoles");
-  expect(consoleBoxes()).toEqual([["Main", false], ["Client work", false]]);
-  await click(consoleBox("Client work"));
-  await click(consoleBox("Main"));
+  await chooseWorkspaces("Chosen workspaces");
+  expect(workspaceBoxes()).toEqual([["Main", false], ["Client work", false]]);
+  await click(workspaceBox("Client work"));
+  await click(workspaceBox("Main"));
   await click(button("Add rule"));
   await click(button("Save"));
   await settle();
   expect(saved()).toHaveLength(2);
-  expect(new Set(saved()[0]!.console_ids)).toEqual(new Set([SAMPLE.console.id, clients.id]));
-  expect(saved()[0]!.console_ids).toHaveLength(2);
-  expect(saved()[1]).not.toHaveProperty("console_ids");
+  expect(new Set(saved()[0]!.workspace_ids)).toEqual(new Set([SAMPLE.workspace.id, clients.id]));
+  expect(saved()[0]!.workspace_ids).toHaveLength(2);
+  expect(saved()[1]).not.toHaveProperty("workspace_ids");
 });
 
-it("sends no console list once a Chosen rule is switched back to Every console", async () => {
+it("sends no workspace list once a Chosen rule is switched back to Every workspace", async () => {
   const { saved } = await mount([held]);
-  await chooseConsoles("Every console");
-  expect(consoleBoxes()).toBeUndefined();
+  await chooseWorkspaces("Every workspace");
+  expect(workspaceBoxes()).toBeUndefined();
   await click(button("Save"));
   await settle();
   expect(saved()).toEqual([{ session_kinds: "project", agents: ["claude"] }]);
 });
 
-it("keeps the earlier ticks when a rule is switched to Every console and back to Chosen consoles", async () => {
+it("keeps the earlier ticks when a rule is switched to Every workspace and back to Chosen workspaces", async () => {
   await mount([held]);
-  await chooseConsoles("Every console");
-  await chooseConsoles("Chosen consoles");
-  expect(consoleBoxes()).toEqual([["Main", false], ["Client work", true]]);
+  await chooseWorkspaces("Every workspace");
+  await chooseWorkspaces("Chosen workspaces");
+  expect(workspaceBoxes()).toEqual([["Main", false], ["Client work", true]]);
 });
 
-it("holds a rule that chooses consoles and none until one is ticked", async () => {
+it("holds a rule that chooses workspaces and none until one is ticked", async () => {
   const { saved, onClose } = await mount([]);
   await click(button("Add rule"));
-  await chooseConsoles("Chosen consoles");
+  await chooseWorkspaces("Chosen workspaces");
   await click(button("Save"));
   await settle();
-  expect(dialog().textContent).toContain("Choose at least one console.");
+  expect(dialog().textContent).toContain("Choose at least one workspace.");
   expect(saved()).toEqual([]);
   expect(onClose).not.toHaveBeenCalled();
 
-  await click(consoleBox("Client work"));
+  await click(workspaceBox("Client work"));
   await click(button("Save"));
   await settle();
-  expect(saved()).toEqual([{ console_ids: [clients.id], session_kinds: "both" }]);
+  expect(saved()).toEqual([{ workspace_ids: [clients.id], session_kinds: "both" }]);
   expect(onClose).toHaveBeenCalledOnce();
 });
 
 it("takes no more rules than the daemon says a package can have", async () => {
-  const many = Array.from({ length: 3 }, (): ExtensionRule => ({ session_kinds: "console" }));
+  const many = Array.from({ length: 3 }, (): ExtensionRule => ({ session_kinds: "hub" }));
   await mount(many, 3);
   const add = button("Add rule")!;
   expect(add.getAttribute("aria-disabled")).toBe("true");
@@ -274,7 +274,7 @@ it("keeps the edits when the rules change elsewhere meanwhile, says so, holds Sa
   const { changeElsewhere, saved, onClose } = await mount([held]);
   await click(button("Add rule"));
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(2);
-  changeElsewhere([{ session_kinds: "console" }]);
+  changeElsewhere([{ session_kinds: "hub" }]);
   await settle();
   expect(dialog().textContent).toContain("The rules were changed elsewhere while you were editing.");
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(2);
@@ -282,14 +282,14 @@ it("keeps the edits when the rules change elsewhere meanwhile, says so, holds Sa
   button("Reload")!.focus();
   await click(button("Reload"));
   await settle();
-  // The button is gone: focus goes to the first rule's console field, not to the page and not to Remove.
+  // The button is gone: focus goes to the first rule's workspace field, not to the page and not to Remove.
   expect(document.activeElement).toBe(dialog().querySelector("[data-first-field] button"));
   expect(document.activeElement).not.toBe(dialog().querySelector('[aria-label="Remove rule 1"]'));
   expect(dialog().textContent).not.toContain("changed elsewhere");
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(1);
   await click(button("Save"));
   await settle();
-  expect(saved()).toEqual([{ session_kinds: "console" }]);
+  expect(saved()).toEqual([{ session_kinds: "hub" }]);
   expect(onClose).toHaveBeenCalledOnce();
 });
 
@@ -348,14 +348,14 @@ it("hands focus to Add rule when Try again succeeds and the package has no rules
   expect(document.activeElement).toBe(button("Add rule"));
 });
 
-it("hands focus to the first rule's Console select when Try again succeeds and the package has rules", async () => {
+it("hands focus to the first rule's Workspace select when Try again succeeds and the package has rules", async () => {
   let attempts = 0;
   const daemon = testDaemon({
-    state: { connectionState: "open", snapshotEpoch: 1, consoles: new Map([SAMPLE.console, clients].map((console_) => [console_.id, console_])), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
+    state: { connectionState: "open", snapshotEpoch: 1, workspaces: new Map([SAMPLE.workspace, clients].map((workspace_) => [workspace_.id, workspace_])), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
     request: (async (body: ClientRequestBody) => {
       if (body.type !== "get_extension_rules") throw new Error(`unexpected ${body.type}`);
       if (attempts++ === 0) throw new Error("offline");
-      return { type: "extension_rules", id: null, extension: pkg.id, rules: [held, { session_kinds: "console" }], revision: 1, max_rules: 32 };
+      return { type: "extension_rules", id: null, extension: pkg.id, rules: [held, { session_kinds: "hub" }], revision: 1, max_rules: 32 };
     }) as never,
   });
   mountHost(<ExtensionRulesDialog pkg={pkg} onClose={vi.fn()} />, { daemon });

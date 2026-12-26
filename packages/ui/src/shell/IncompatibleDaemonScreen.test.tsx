@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { setLanguage } from "../i18n/language";
 import type { PlatformAdapter } from "../platform";
 import { reloadPage } from "../platform/reloadPage";
+import { PROTOCOL_GENERATION } from "../protocol";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { IncompatibleDaemonScreen } from "./IncompatibleDaemonScreen";
@@ -74,4 +75,11 @@ it("releases Restart once the restart did not happen, so it can be pressed again
   expect(button(container, "Restart")!.getAttribute("aria-busy")).not.toBe("true");
   await act(async () => button(container, "Restart")!.click());
   expect(onRestart).toHaveBeenCalledTimes(2);
+});
+
+it.each([[PROTOCOL_GENERATION - 1, "Update the daemon"], [PROTOCOL_GENERATION + 1, "Update the app"]] as const)("names the side to upgrade for generation %i", async (generation, guidance) => {
+  const daemon = testDaemon({ state: { connectionState: "incompatible", daemon: { version: "1.0", generation } } });
+  const container = mountHost(<IncompatibleDaemonScreen onRestart={vi.fn(async () => true)} />, { daemon, platform: desktop });
+  await act(async () => {});
+  expect(container.textContent).toContain(guidance);
 });

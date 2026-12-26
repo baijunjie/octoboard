@@ -14,28 +14,28 @@ use crate::protocol::{
     ProjectAccount, ProjectSource,
 };
 
-const PROJECT_COLUMNS: &str = "id, console_id, host_id, name, path, default_agent, source,
+const PROJECT_COLUMNS: &str = "id, workspace_id, host_id, name, path, default_agent, source,
                                remote_url, trust_consent, pinned, tags, description, development,
                                rebase_before_delivery, delivery, revert_gate,
                                squash_before_delivery";
 
 impl Store {
-    /// Inserts the project. A second project at a path its console already has trips the unique
-    /// index on `(console_id, path)` and fails with `all_projects_already_added`, naming the path.
+    /// Inserts the project. A second project at a path its workspace already has trips the unique
+    /// index on `(workspace_id, path)` and fails with `all_projects_already_added`, naming the path.
     /// `coordinator` checks and claims before it gets here, so this is a backstop for what that
     /// check cannot tell apart, such as two non-UTF-8 names that collide once converted to text.
     pub fn insert_project(&self, project: &Project) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         tx.execute(
-            "INSERT INTO projects (id, console_id, host_id, name, path, default_agent, source,
+            "INSERT INTO projects (id, workspace_id, host_id, name, path, default_agent, source,
                                    remote_url, trust_consent, pinned, tags, description,
                                    development, rebase_before_delivery, delivery, revert_gate,
                                    squash_before_delivery)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 project.id,
-                project.console_id,
+                project.workspace_id,
                 project.host_id,
                 project.name,
                 project.path,
@@ -60,8 +60,8 @@ impl Store {
                 StoreError::from(CodedError::raised(
                     error_code::ALL_PROJECTS_ALREADY_ADDED,
                     format!(
-                        "console {} already has a project at {}",
-                        project.console_id, project.path
+                        "workspace {} already has a project at {}",
+                        project.workspace_id, project.path
                     ),
                     &[],
                 ))
@@ -165,12 +165,12 @@ impl Store {
             .ok_or_else(|| CodedError::unknown_project(id).into())
     }
 
-    /// The paths of this console's projects, as stored: absolute and lexically normalised.
-    pub fn project_paths(&self, console_id: &str) -> Result<Vec<String>> {
+    /// The paths of this workspace's projects, as stored: absolute and lexically normalised.
+    pub fn project_paths(&self, workspace_id: &str) -> Result<Vec<String>> {
         let conn = self.lock();
-        let mut stmt = conn.prepare("SELECT path FROM projects WHERE console_id = ?1")?;
+        let mut stmt = conn.prepare("SELECT path FROM projects WHERE workspace_id = ?1")?;
         let paths = stmt
-            .query_map(params![console_id], |row| row.get(0))?
+            .query_map(params![workspace_id], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<String>>>()?;
         Ok(paths)
     }
@@ -226,7 +226,7 @@ fn read_project(row: &Row<'_>) -> rusqlite::Result<Project> {
     let default_agent: Option<String> = row.get(5)?;
     Ok(Project {
         id,
-        console_id: row.get(1)?,
+        workspace_id: row.get(1)?,
         host_id: row.get(2)?,
         name: row.get(3)?,
         path: row.get(4)?,
@@ -369,8 +369,8 @@ mod tests {
         let path = temp_db("require-project");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
 
         assert_eq!(
@@ -394,8 +394,8 @@ mod tests {
         let path = temp_db("project-account-states");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut stored = project(false);
         stored.accounts[AgentId::CLAUDE] = named("claude-acct");
         stored.accounts[AgentId::CODEX] = ProjectAccount::Default;
@@ -464,8 +464,8 @@ mod tests {
         let path = temp_db("project-setting-columns");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(true)).expect("project");
         let mut kept = store.get_project("project-1").unwrap().expect("kept");
         assert!(kept.trust_consent);
@@ -550,8 +550,8 @@ mod tests {
         let path = temp_db("remote-url");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
 
         store
@@ -585,8 +585,8 @@ mod tests {
         let path = temp_db("project-pinned");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         assert!(!store.get_project("project-1").unwrap().unwrap().pinned);
 
@@ -603,8 +603,8 @@ mod tests {
         let path = temp_db("trust-consent");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         let consented = |store: &Store| {
             store
@@ -633,23 +633,23 @@ mod tests {
         assert!(!consented(&store));
     }
 
-    /// A console's project paths are listed as stored, and only its own.
+    /// A workspace's project paths are listed as stored, and only its own.
     #[test]
-    fn a_console_lists_only_its_own_project_paths() {
+    fn a_workspace_lists_only_its_own_project_paths() {
         let path = temp_db("project-paths");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut stored = project(false);
         stored.path = "/work/project".to_string();
         store.insert_project(&stored).expect("project");
 
         assert_eq!(
-            store.project_paths("console-1").unwrap(),
+            store.project_paths("workspace-1").unwrap(),
             vec!["/work/project".to_string()]
         );
-        assert!(store.project_paths("console-2").unwrap().is_empty());
+        assert!(store.project_paths("workspace-2").unwrap().is_empty());
     }
 
     /// A fresh database starts with no trusted directories, and what is added survives opening it
@@ -681,8 +681,8 @@ mod tests {
         let path = temp_db("project-tags");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         let mut project = store.get_project("project-1").unwrap().expect("kept");
         assert!(project.tags.is_empty());
@@ -702,8 +702,8 @@ mod tests {
         let path = temp_db("project-description");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         let mut project = store.get_project("project-1").unwrap().expect("kept");
         assert_eq!(project.description, None);
@@ -740,8 +740,8 @@ mod tests {
         let path = temp_db("project-every-provider");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut stored = project(false);
         for (position, agent) in AgentId::ALL.into_iter().enumerate() {
             let id = agent.wire_name();
@@ -781,8 +781,8 @@ mod tests {
         let path = temp_db("project-unregistered-provider");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut stored = project(false);
         stored.accounts[AgentId::CODEX] = named("codex-account");
         store.insert_project(&stored).expect("insert");
@@ -846,7 +846,9 @@ mod tests {
         let path = temp_db("compatibility-project");
         let store = Store::open(&path).unwrap();
         let mut record = project(false);
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         record.launch[AgentId::CODEX]
             .compatibility
             .insert("claude_compatibility".into(), false);
@@ -869,7 +871,9 @@ mod tests {
             let path = temp_db("compatibility-project");
             let store = Store::open(&path).unwrap();
             let mut record = project(false);
-            store.insert_console(&console(None, None, None)).unwrap();
+            store
+                .insert_workspace(&workspace(None, None, None))
+                .unwrap();
             record.launch[AgentId::CODEX]
                 .compatibility
                 .insert("claude_compatibility".into(), false);
@@ -892,7 +896,9 @@ mod tests {
         let path = temp_db("compatibility-project");
         let store = Store::open(&path).unwrap();
         let mut record = project(false);
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         record.launch[AgentId::CODEX].compatibility = [
             ("claude_compatibility".into(), false),
             ("future_switch".into(), true),

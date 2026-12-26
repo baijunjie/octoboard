@@ -5,16 +5,16 @@ import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { ACCOUNT_SWITCH_CONCURRENCY, canSwitchTo, runAccountSwitchBatch } from "./accountSwitchBatch";
 import { CodedError } from "../errors/codedError";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Session } from "../protocol";
 import { sessionWithDescendants } from "../sessions/order";
 import { holdsAccountSwitch, sessionShownStatusKind } from "../sessions/sessionStatus";
 import { applyDaemonEvent, createStateStore, setAccountSwitchesQueued } from "../store";
 import { afterQueuedWork } from "../test/clock";
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Search API");
-const session = (id: string, extra: Partial<Session> = {}): Session => ({ ...sessionOf(id, console_.id, project.id, id, "idle"), ...extra });
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Search API");
+const session = (id: string, extra: Partial<Session> = {}): Session => ({ ...sessionOf(id, workspace_.id, project.id, id, "idle"), ...extra });
 
 function storeOf(sessions: Session[]) {
   return createStateStore({ sessions: new Map(sessions.map((s) => [s.id, s])) });

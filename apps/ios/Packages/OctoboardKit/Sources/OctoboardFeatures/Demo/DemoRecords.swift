@@ -4,7 +4,7 @@
   import OctoboardProtocol
   import Synchronization
 
-  /// The demo laptop's consoles, projects, sessions and settings as its daemon keeps them: creating, editing,
+  /// The demo laptop's workspaces, projects, sessions and settings as its daemon keeps them: creating, editing,
   /// renaming, archiving and deleting a record, or changing a setting, is answered as the daemon answers it (an ack, or
   /// the session opened) and broadcast as the record's upsert or deletion, or the settings updated, so the forms and
   /// switches that change them can be seen taking effect. Each connection starts again from its snapshot's records
@@ -14,7 +14,7 @@
     typealias Fields = ProtocolFixtures.Fields
 
     private struct Records {
-      var consoles: [String: Fields] = [:]
+      var workspaces: [String: Fields] = [:]
       var projects: [String: Fields] = [:]
       var sessions: [String: Fields] = [:]
       var settings = "{}"
@@ -23,13 +23,13 @@
 
     private static let records = Mutex(Records())
 
-    static func reset(consoles: [Fields], projects: [Fields], sessions: [Fields], settings: Fields) {
+    static func reset(workspaces: [Fields], projects: [Fields], sessions: [Fields], settings: Fields) {
       func keyed(_ list: [Fields]) -> [String: Fields] {
         Dictionary(list.compactMap { record in (record["id"] as? String).map { ($0, record) } }) { first, _ in first }
       }
       records.withLock {
         $0 = Records(
-          consoles: keyed(consoles), projects: keyed(projects), sessions: keyed(sessions),
+          workspaces: keyed(workspaces), projects: keyed(projects), sessions: keyed(sessions),
           settings: F.frame(settings))
       }
     }
@@ -38,33 +38,33 @@
       records.withLock { $0.projects[id]?["path"] as? String }
     }
 
-    /// Answers a request that changes a console, a project or a session; false for any other request.
+    /// Answers a request that changes a workspace, a project or a session; false for any other request.
     static func answer(_ request: ControlInput.Request, on connection: ScriptedConnection) -> Bool {
       let id = request.id
       var frames: [String] = []
       switch request.body {
-      case .createConsole(let create):
-        // `-demoRefuse <code>` refuses a new console with that code, for a dialog's failure alert and its remedy.
+      case .createWorkspace(let create):
+        // `-demoRefuse <code>` refuses a new workspace with that code, for a dialog's failure alert and its remedy.
         if let code = UserDefaults.standard.string(forKey: "demoRefuse") {
           connection.deliver(F.error(id: id, code: code, message: "Refused.", params: ["account": "Work"]))
           return true
         }
-        let console = records.withLock { records in
+        let workspace = records.withLock { records in
           records.created += 1
-          let console = F.console(
+          let workspace = F.workspace(
             id: "c-new-\(records.created)", name: create.name, createdAt: nowMilliseconds(),
             [
               "default_agent": create.defaultAgent,
               "launch": mergeLaunch(creationChanges(create.launch), into: [:]),
               "project_session_launch": mergeLaunch(creationChanges(create.projectSessionLaunch), into: [:]),
             ])
-          records.consoles[console["id"] as! String] = console
-          return console
+          records.workspaces[workspace["id"] as! String] = workspace
+          return workspace
         }
-        frames = [F.consoleUpserted(console)]
-      case .updateConsole(let update):
-        let console = change(
-          \.consoles, update.console,
+        frames = [F.workspaceUpserted(workspace)]
+      case .updateWorkspace(let update):
+        let workspace = change(
+          \.workspaces, update.workspace,
           ["name": update.name.map { $0 as any Sendable }, "default_agent": update.defaultAgent]
         ) { record in
           if let launch = update.launch {
@@ -75,8 +75,8 @@
               launch, into: record["project_session_launch"] as? Fields ?? [:])
           }
         }
-        guard let console else { return refuse(id, on: connection) }
-        frames = [F.consoleUpserted(console)]
+        guard let workspace else { return refuse(id, on: connection) }
+        frames = [F.workspaceUpserted(workspace)]
       case .listAgentModels(let list):
         let models: [Fields] = ["Standard", "Extended"].map { name in
           [
@@ -86,15 +86,15 @@
         }
         connection.deliver(F.frame(["type": "agent_models", "id": id ?? "", "agent": list.agent, "models": models]))
         return true
-      case .deleteConsole(let delete):
-        _ = records.withLock { $0.consoles.removeValue(forKey: delete.console) }
-        frames = [F.consoleDeleted(delete.console)]
+      case .deleteWorkspace(let delete):
+        _ = records.withLock { $0.workspaces.removeValue(forKey: delete.workspace) }
+        frames = [F.workspaceDeleted(delete.workspace)]
       case .addProject(let add):
         let project = records.withLock { records in
           records.created += 1
           let name = add.name ?? add.path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "project"
           let project = F.project(
-            id: "p-new-\(records.created)", console: add.consoleId, name: name,
+            id: "p-new-\(records.created)", workspace: add.workspaceId, name: name,
             [
               "path": add.path ?? "/home/dev/\(name)",
               "description": add.description.map { $0 as any Sendable } ?? NSNull(),
@@ -122,7 +122,7 @@
         let session = records.withLock { records in
           records.created += 1
           let session = F.session(
-            id: "s-new-\(records.created)", console: open.consoleId, project: open.projectId,
+            id: "s-new-\(records.created)", workspace: open.workspaceId, project: open.projectId,
             title: open.title ?? "New session", status: "idle", startedAt: nowMilliseconds(),
             ["agent": open.agent ?? "claude"])
           records.sessions[session["id"] as! String] = session

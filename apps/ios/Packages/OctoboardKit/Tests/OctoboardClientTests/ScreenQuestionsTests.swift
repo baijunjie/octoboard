@@ -197,7 +197,8 @@ import Testing
   @Test func aMergeStandsOnlyWhileItsDeviceIsConnected() async {
     typealias F = ProtocolFixtures
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c1", name: "Console")], projects: [F.project(id: "p1", console: "c1", name: "p1")])
+      workspaces: [F.workspace(id: "c1", name: "Workspace")],
+      projects: [F.project(id: "p1", workspace: "c1", name: "p1")])
     let link = ScriptedLink(deviceID: "d") { $0.deliver(snapshot) }
     let client = DeviceClient(id: "d", name: "D", link: link, errors: ErrorCenter(), heartbeat: .idle)
     client.start()
@@ -228,7 +229,8 @@ import Testing
       if let branch { status["branch"] = branch }
       let store = DeviceStore()
       let snapshot = F.snapshot(
-        consoles: [F.console(id: "c1", name: "Console")], projects: [F.project(id: "p1", console: "c1", name: "p1")],
+        workspaces: [F.workspace(id: "c1", name: "Workspace")],
+        projects: [F.project(id: "p1", workspace: "c1", name: "p1")],
         gitStatuses: [status])
       store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
       return store

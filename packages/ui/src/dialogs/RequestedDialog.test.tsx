@@ -7,7 +7,7 @@ import { partSelector } from "../primitives";
 import type { RequestHandler } from "../requests";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { enter, leave, mountForTooltip, openTooltip } from "../components/hint/tooltipTestSupport";
-import { accountOf, consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { isolate } from "../i18n/isolate";
 import type { Account, Project, Session, SessionBranchItem } from "../protocol";
@@ -25,9 +25,9 @@ import { mountHost } from "../test/mountHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Search API");
-const owner = sessionOf("s-owner", console_.id, project.id, "Owner", "idle");
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Search API");
+const owner = sessionOf("s-owner", workspace_.id, project.id, "Owner", "idle");
 const account: Account = accountOf("a-1", "claude", "Work", "/home/dev/.claude-work");
 
 /** Mounts the dialog for `dialog` over a store holding `sessions` and `accounts`. */
@@ -72,21 +72,21 @@ function hoverAgentIcon(): string | undefined {
 
 // Each of the confirmations that list sessions, over the session it lists.
 const CONFIRMATIONS: Array<[string, DialogRequest, Session]> = [
-  ["removing a project", { kind: "delete-project", project }, sessionOf("s-1", console_.id, project.id, "Running", "working")],
+  ["removing a project", { kind: "delete-project", project }, sessionOf("s-1", workspace_.id, project.id, "Running", "working")],
   [
     "archiving a session",
     { kind: "archive-session", session: owner },
-    sessionOf("s-2", console_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id }),
+    sessionOf("s-2", workspace_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id }),
   ],
   [
     "opening a session in its agent's app",
     { kind: "open-session-in-app", session: owner, label: "Open in Claude app" },
-    sessionOf("s-4", console_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id }),
+    sessionOf("s-4", workspace_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id }),
   ],
   [
     "deleting an archived session",
     { kind: "delete-session", session: { ...owner, status: "archived" } },
-    sessionOf("s-3", console_.id, project.id, "Gone", "archived", { bound_to: owner.id }),
+    sessionOf("s-3", workspace_.id, project.id, "Gone", "archived", { bound_to: owner.id }),
   ],
 ];
 
@@ -99,13 +99,13 @@ it.each([
   ["a named account", { account_id: account.id }, "Claude Code, Work"],
   ["an account that is no longer stored", { account_id: "gone", config_dir: "/home/dev/.claude-old" }, "Claude Code, /home/dev/.claude-old"],
 ])("says the account of a session on %s", (_, extra, text) => {
-  const listed = sessionOf("s-2", console_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id, ...extra });
+  const listed = sessionOf("s-2", workspace_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id, ...extra });
   mount({ kind: "archive-session", session: owner }, [owner, listed], [account]);
   expect(hoverAgentIcon()).toBe(text);
 });
 
 it("leaves the screen-reader-only name of the agent beside the icon as it was, set apart from the title by a comma", () => {
-  const listed = sessionOf("s-2", console_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id, account_id: account.id });
+  const listed = sessionOf("s-2", workspace_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id, account_id: account.id });
   mount({ kind: "archive-session", session: owner }, [owner, listed], [account]);
   const row = document.body.querySelector("[role=alertdialog] li")!;
   const name = row.querySelector(".sr-only")!;
@@ -120,7 +120,7 @@ it.each([
   { pause: 100, opensAtOnce: true },
   { pause: 1000, opensAtOnce: false },
 ])("hands the glyph's tooltip over to the agent icon's after a pause of $pause ms: at once $opensAtOnce", ({ pause, opensAtOnce }) => {
-  const listed = sessionOf("s-2", console_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id });
+  const listed = sessionOf("s-2", workspace_.id, project.id, "Stopped", "interrupted", { bound_to: owner.id });
   mount({ kind: "archive-session", session: owner }, [owner, listed]);
   fakeTimers();
   const glyph = document.body.querySelector("[role=alertdialog] li")!.children[0];
@@ -210,12 +210,12 @@ async function submitDialog(): Promise<void> {
 }
 
 it("lists every bound descendant before archiving and refreshes the list while open", async () => {
-  const hub = sessionOf("hub", console_.id, undefined, "Console", "idle", { kind: "console" });
-  const manual = sessionOf("manual", console_.id, project.id, "Manual session", "working", { bound_to: hub.id, origin: "user" });
-  const coordinator = sessionOf("coordinator", console_.id, project.id, "Bound coordinator", "idle", { bound_to: hub.id });
-  const nested = sessionOf("nested", console_.id, project.id, "Nested session", "waiting_user", { bound_to: coordinator.id });
-  const archived = sessionOf("archived", console_.id, project.id, "Archived session", "archived", { bound_to: hub.id });
-  const elsewhere = sessionOf("elsewhere", console_.id, project.id, "Unbound session", "working");
+  const hub = sessionOf("hub", workspace_.id, undefined, "Workspace", "idle", { kind: "hub" });
+  const manual = sessionOf("manual", workspace_.id, project.id, "Manual session", "working", { bound_to: hub.id, origin: "user" });
+  const coordinator = sessionOf("coordinator", workspace_.id, project.id, "Bound coordinator", "idle", { bound_to: hub.id });
+  const nested = sessionOf("nested", workspace_.id, project.id, "Nested session", "waiting_user", { bound_to: coordinator.id });
+  const archived = sessionOf("archived", workspace_.id, project.id, "Archived session", "archived", { bound_to: hub.id });
+  const elsewhere = sessionOf("elsewhere", workspace_.id, project.id, "Unbound session", "working");
   const onClose = vi.fn();
   const { daemon } = mount({ kind: "archive-session", session: hub }, [hub, manual, coordinator, nested, archived, elsewhere], [], {
     onClose, request: async () => ({ type: "ack", id: null }),
@@ -224,7 +224,7 @@ it("lists every bound descendant before archiving and refreshes the list while o
   expect(titles()).toHaveLength(3);
   for (const title of [manual.title, coordinator.title, nested.title]) expect(titles().some((text) => text?.includes(title))).toBe(true);
   expect(sent(daemon, "archive_session")).toEqual([]);
-  const late = sessionOf("late", console_.id, project.id, "New session", "starting", { bound_to: hub.id });
+  const late = sessionOf("late", workspace_.id, project.id, "New session", "starting", { bound_to: hub.id });
   act(() => daemon.store.setState({ sessions: new Map([...daemon.store.getState().sessions, [late.id, late]]) }));
   expect(titles()).toHaveLength(4);
   expect(document.querySelector("[role=alertdialog]")?.textContent).toContain("Archived with it (4)");
@@ -263,13 +263,13 @@ it("moves the agent's records to the Trash only when the checkbox is selected", 
 });
 
 it("moves the agents' records to the Trash only when the checkbox of deleting archived sessions is selected", async () => {
-  const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [{ ...owner, status: "archived" }]);
+  const { daemon } = mount({ kind: "delete-archived", workspace: workspace_, project }, [{ ...owner, status: "archived" }]);
   expect(checkbox().checked).toBe(false);
   await submitDialog();
-  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_archived_sessions", console: console_.id, project: project.id, trash_agent_records: false });
+  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_archived_sessions", workspace: workspace_.id, project: project.id, trash_agent_records: false });
   act(() => checkbox().click());
   await submitDialog();
-  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_archived_sessions", console: console_.id, project: project.id, trash_agent_records: true });
+  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_archived_sessions", workspace: workspace_.id, project: project.id, trash_agent_records: true });
 });
 
 /** The confirm button. */
@@ -282,7 +282,7 @@ const archivedOwner = { ...owner, status: "archived" as const };
 // is ticked, and the request it sends.
 const TRASH_CONFIRMATIONS: Array<[string, DialogRequest, Session[], string, string, string]> = [
   ["deleting a session", { kind: "delete-session", session: archivedOwner }, [archivedOwner], "Delete", "Delete all", "delete_session"],
-  ["deleting all archived sessions", { kind: "delete-archived", console: console_, project }, [archivedOwner], "Delete all", "Delete all", "delete_archived_sessions"],
+  ["deleting all archived sessions", { kind: "delete-archived", workspace: workspace_, project }, [archivedOwner], "Delete all", "Delete all", "delete_archived_sessions"],
   ["removing a project", { kind: "delete-project", project }, [], "Remove", "Remove", "delete_project"],
   ["removing a project that has running sessions", { kind: "delete-project", project }, [{ ...owner, status: "working" }], "End and remove", "End and remove", "delete_project"],
 ];
@@ -312,7 +312,7 @@ it.each(TRASH_CONFIRMATIONS)("gives confirming %s its label for a ticked Trash o
 it.each<[string, DialogRequest, Session[], string, string]>([
   ["archiving a session", { kind: "archive-session", session: owner }, [owner], "Archive", "Archive and delete"],
   ["deleting a session", { kind: "delete-session", session: archivedOwner }, [archivedOwner], "Delete", "Delete all"],
-  ["deleting all archived sessions", { kind: "delete-archived", console: console_, project }, [archivedOwner], "Delete all", "Delete all"],
+  ["deleting all archived sessions", { kind: "delete-archived", workspace: workspace_, project }, [archivedOwner], "Delete all", "Delete all"],
 ])("labels confirming %s for a ticked force option, and back once it is unticked", async (_, dialog, sessions, plain, ticked) => {
   mount(dialog, sessions, [], {
     request: async (body) => body.type === "inspect_session_branches"
@@ -334,7 +334,7 @@ it.each([
   ["a task someone waits on", [{ id: "wait" }], "Its background work stops."],
   ["a task that stands beside one someone waits on", [{ id: "srv", standing: true }, { id: "wait" }], "Its background work stops."],
 ])("tells what archiving does to a session with %s", (_, tasks, message) => {
-  const idle = sessionOf("s-bg", console_.id, project.id, "Serving", "idle", { background_tasks: tasks });
+  const idle = sessionOf("s-bg", workspace_.id, project.id, "Serving", "idle", { background_tasks: tasks });
   mount({ kind: "archive-session", session: idle }, [idle]);
   const text = document.querySelector("[role=alertdialog]")?.textContent ?? "";
   expect(text).toContain(message);
@@ -363,15 +363,15 @@ it("labels archiving for deletion when only locked worktrees are ticked", async 
   expect(confirmText()).toBe("Archive and delete");
 });
 
-const hub = sessionOf("s-hub", console_.id, undefined, "Hub", "idle", { kind: "console" });
-const coordinator = sessionOf("s-coordinator", console_.id, project.id, "Coordinator", "idle", { bound_to: hub.id });
-const bound = sessionOf("s-bound", console_.id, project.id, "Bound", "idle", { bound_to: coordinator.id });
-const unrelated = sessionOf("s-unrelated", console_.id, project.id, "Unrelated", "idle");
+const hub = sessionOf("s-hub", workspace_.id, undefined, "Hub", "idle", { kind: "hub" });
+const coordinator = sessionOf("s-coordinator", workspace_.id, project.id, "Coordinator", "idle", { bound_to: hub.id });
+const bound = sessionOf("s-bound", workspace_.id, project.id, "Bound", "idle", { bound_to: coordinator.id });
+const unrelated = sessionOf("s-unrelated", workspace_.id, project.id, "Unrelated", "idle");
 const excluded = [
   { ...owner, id: "already", account_id: account.id, bound_to: hub.id },
   { ...owner, id: "archived", status: "archived" as const, bound_to: hub.id },
   { ...owner, id: "other-agent", agent: "codex" as const, bound_to: hub.id },
-  { ...owner, id: "other-console", console_id: "c-other" },
+  { ...owner, id: "other-workspace", workspace_id: "c-other" },
 ];
 
 function chooseScope(label: RegExp): void {
@@ -406,11 +406,11 @@ it("switches the session with every session bound under it, however deep, and no
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-it("switches every eligible session of the agent in the console when that scope is chosen", async () => {
+it("switches every eligible session of the agent in the workspace when that scope is chosen", async () => {
   const onSwitchAccounts = vi.fn();
   mount({ kind: "switch-account", session: coordinator, account: account.id, accountName: account.name }, [hub, coordinator, bound, unrelated, ...excluded], [account], { onSwitchAccounts });
   expect(document.body.textContent).toContain("2 sessions can switch");
-  chooseScope(/Every session in this console/);
+  chooseScope(/Every session in this workspace/);
   await submitDialog();
   const [ids] = onSwitchAccounts.mock.calls[0] as [string[]];
   expect([...ids].sort()).toEqual([bound.id, hub.id, coordinator.id, unrelated.id].sort());
@@ -520,7 +520,7 @@ it("reports a refused unused deletion without offering an unguarded confirmation
 
 it("checks the native records of archived children as well as their owner", async () => {
   const archived = { ...owner, status: "archived" as const };
-  const child = sessionOf("s-child", console_.id, project.id, "Child", "archived", { bound_to: owner.id });
+  const child = sessionOf("s-child", workspace_.id, project.id, "Child", "archived", { bound_to: owner.id });
   const { daemon } = mount({ kind: "delete-session", session: archived }, [archived, child], [], {
     request: async () => ({ type: "session_records_inspected", id: null, presence: "present" }),
   });
@@ -532,7 +532,7 @@ it("checks the native records of archived children as well as their owner", asyn
 
 it("keeps the bulk deletion confirmation but removes cleanup for a file-free scope", async () => {
   const archived = { ...owner, status: "archived" as const };
-  const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [archived], [], {
+  const { daemon } = mount({ kind: "delete-archived", workspace: workspace_, project }, [archived], [], {
     request: async () => ({ type: "session_records_inspected", id: null, presence: "absent" }),
   });
   await act(async () => {});
@@ -559,7 +559,7 @@ it.each(["single", "bulk"] as const)("keeps keyboard focus in the %s confirmatio
   const waiting = new Promise<{ type: "session_records_inspected"; id: null; presence: "absent" }>((done) => { resolve = done; });
   mount(kind === "single"
     ? { kind: "delete-session", session: archived }
-    : { kind: "delete-archived", console: console_, project }, [archived], [], {
+    : { kind: "delete-archived", workspace: workspace_, project }, [archived], [], {
     request: () => waiting,
   });
   const option = checkbox();
@@ -618,8 +618,8 @@ const BRANCH_CONFIRMATIONS: Array<[string, DialogRequest, Record<string, unknown
   ["archiving a session", { kind: "archive-session", session: owner }, { type: "archive_session", session: owner.id }],
   ["deleting an archived session", { kind: "delete-session", session: { ...owner, status: "archived" } },
     { type: "delete_session", session: owner.id, trash_agent_records: false }],
-  ["deleting all archived sessions", { kind: "delete-archived", console: console_, project },
-    { type: "delete_archived_sessions", console: console_.id, project: project.id, trash_agent_records: false }],
+  ["deleting all archived sessions", { kind: "delete-archived", workspace: workspace_, project },
+    { type: "delete_archived_sessions", workspace: workspace_.id, project: project.id, trash_agent_records: false }],
 ];
 
 it.each(BRANCH_CONFIRMATIONS)("lists what git refuses to remove when %s and forces it only once the checkbox is selected", async (_, dialog, body) => {
@@ -670,7 +670,7 @@ it("lists the processes an archive stops, stops those ticked by default and keep
 });
 
 it("heads each topic of an archive as a labelled group, with a divider only between the groups shown and a group's consequences inside it", async () => {
-  const child = sessionOf("s-child", console_.id, project.id, "Child", "idle", { bound_to: owner.id });
+  const child = sessionOf("s-child", workspace_.id, project.id, "Child", "idle", { bound_to: owner.id });
   mount({ kind: "archive-session", session: owner, inspection: { sessions: [owner.id, child.id], items: [UNMERGED], processes: [TREE] } }, [owner, child]);
   await act(async () => {});
   act(() => boxes()[0].click());
@@ -682,27 +682,27 @@ it("heads each topic of an archive as a labelled group, with a divider only betw
   expect(groups[2].textContent).toContain("1 process will be stopped.");
 });
 
-it("lists a console session's trees as rows that are always stopped, with no checkbox, and counts them with the ticked ones", async () => {
-  const consoleSession = sessionOf("s-console", console_.id, undefined, "Main", "idle");
-  const consoleTree = { ...TREE, id: "4400:3", session_id: consoleSession.id, command: "node console.js" };
-  const bound = { ...owner, bound_to: consoleSession.id };
-  const { daemon } = mount({ kind: "archive-session", session: consoleSession, inspection: { sessions: [consoleSession.id, bound.id], items: [], processes: [consoleTree, TREE] } }, [consoleSession, bound]);
+it("lists a hub session's trees as rows that are always stopped, with no checkbox, and counts them with the ticked ones", async () => {
+  const hubSession = sessionOf("s-workspace", workspace_.id, undefined, "Main", "idle");
+  const workspaceTree = { ...TREE, id: "4400:3", session_id: hubSession.id, command: "node workspace.js" };
+  const bound = { ...owner, bound_to: hubSession.id };
+  const { daemon } = mount({ kind: "archive-session", session: hubSession, inspection: { sessions: [hubSession.id, bound.id], items: [], processes: [workspaceTree, TREE] } }, [hubSession, bound]);
   await act(async () => {});
   const dialog = document.querySelector("[role=alertdialog]")!;
   expect(boxes()).toHaveLength(1);
-  expect(dialog.textContent).toContain("A console session's processes are always stopped.");
-  expect(dialog.textContent).toContain("node console.js");
+  expect(dialog.textContent).toContain("A hub session's processes are always stopped.");
+  expect(dialog.textContent).toContain("node workspace.js");
   expect(dialog.textContent).toContain("2 processes will be stopped.");
   act(() => boxes()[0].click());
   expect(dialog.textContent).toContain("1 process will be stopped.");
   expect(dialog.textContent).toContain("The process you keep stays running.");
   await submitDialog();
-  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "archive_session", session: consoleSession.id, keep_process_ids: [TREE.id] });
+  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "archive_session", session: hubSession.id, keep_process_ids: [TREE.id] });
 });
 
-it("offers no checkbox at all when every process of an archive is a console session's", async () => {
-  const consoleSession = sessionOf("s-console", console_.id, undefined, "Main", "idle");
-  mount({ kind: "archive-session", session: consoleSession, inspection: { sessions: [consoleSession.id], items: [], processes: [{ ...TREE, session_id: consoleSession.id }] } }, [consoleSession]);
+it("offers no checkbox at all when every process of an archive is a hub session's", async () => {
+  const hubSession = sessionOf("s-workspace", workspace_.id, undefined, "Main", "idle");
+  mount({ kind: "archive-session", session: hubSession, inspection: { sessions: [hubSession.id], items: [], processes: [{ ...TREE, session_id: hubSession.id }] } }, [hubSession]);
   await act(async () => {});
   expect(boxes()).toHaveLength(0);
   const dialog = document.querySelector("[role=alertdialog]")!;
@@ -745,7 +745,7 @@ it("shows no section, and no divider, for an archive with nothing to list", asyn
 });
 
 it("preserves process choices through another inspection and selects newly found trees for stopping", async () => {
-  const late = sessionOf("s-late", console_.id, project.id, "Late", "idle", { bound_to: owner.id });
+  const late = sessionOf("s-late", workspace_.id, project.id, "Late", "idle", { bound_to: owner.id });
   const answer = deferred();
   const { daemon } = mount({ kind: "archive-session", session: owner, inspection: { sessions: [owner.id], items: [], processes: [TREE] } }, [owner], [], {
     request: async (body) => {
@@ -765,9 +765,9 @@ it("preserves process choices through another inspection and selects newly found
 });
 
 it.each(["rejection", "empty success"] as const)("preserves only in-scope keep choices after a reinspection %s, while a successful empty result clears them", async (outcome) => {
-  const child = sessionOf("s-child", console_.id, project.id, "Child", "idle", { bound_to: owner.id });
+  const child = sessionOf("s-child", workspace_.id, project.id, "Child", "idle", { bound_to: owner.id });
   const childTree = { ...TREE, id: "4300:2", session_id: child.id, command: "node child.js" };
-  const joined = sessionOf("s-joined", console_.id, project.id, "Joined", "idle", { bound_to: owner.id });
+  const joined = sessionOf("s-joined", workspace_.id, project.id, "Joined", "idle", { bound_to: owner.id });
   const answer = deferred();
   const { daemon } = mount({ kind: "archive-session", session: owner, inspection: { sessions: [owner.id, child.id], items: [UNMERGED], processes: [TREE, childTree] } }, [owner, child], [], {
     request: async (body) => {
@@ -865,7 +865,7 @@ it("lists locked worktrees apart, with their changes, under a checkbox of their 
 });
 
 it("unchecks a choice once the list it was made over changes, and keeps the list up while asking again", async () => {
-  const late = sessionOf("s-late", console_.id, project.id, "Late", "idle", { bound_to: owner.id });
+  const late = sessionOf("s-late", workspace_.id, project.id, "Late", "idle", { bound_to: owner.id });
   const second = deferred();
   const { daemon } = mount({ kind: "archive-session", session: { ...owner, status: "working" } }, [owner], [], {
     request: async (body) => {
@@ -889,7 +889,7 @@ it("unchecks a choice once the list it was made over changes, and keeps the list
 });
 
 it("drops an answer that arrives after a newer question", async () => {
-  const late = sessionOf("s-late", console_.id, project.id, "Late", "idle", { bound_to: owner.id });
+  const late = sessionOf("s-late", workspace_.id, project.id, "Late", "idle", { bound_to: owner.id });
   const first = deferred();
   const { daemon } = mount({ kind: "archive-session", session: { ...owner, status: "working" } }, [owner], [], {
     request: async (body) => {
@@ -944,11 +944,11 @@ it("lists the project processes a removal stops from the project's process list 
   expect(group.querySelector("input[type=checkbox]")).toBeNull();
 });
 
-it("lists the project processes a console's deletion stops, one request per project of the console, and none of another console's", async () => {
-  const second = projectOf("p-2", console_.id, "Docs");
+it("lists the project processes a workspace's deletion stops, one request per project of the workspace, and none of another workspace's", async () => {
+  const second = projectOf("p-2", workspace_.id, "Docs");
   const elsewhere = projectOf("p-3", "c-2", "Other");
   const stray = { ...TREE, id: "4300:2", session_id: undefined };
-  const { daemon } = mount({ kind: "delete-console", console: console_ }, [], [], {
+  const { daemon } = mount({ kind: "delete-workspace", workspace: workspace_ }, [], [], {
     projects: [project, second, elsewhere],
     request: async (body) => body.type === "list_processes" ? { type: "processes_listed", id: null, trees: "project_id" in body && body.project_id === second.id ? [{ ...stray, id: "4300:9" }, stray] : [stray, TREE] } : { type: "ack", id: null },
   });
@@ -961,19 +961,19 @@ it("lists the project processes a console's deletion stops, one request per proj
   expect(dialog.querySelectorAll(".hairline-t")).toHaveLength(0);
 });
 
-it("shows no project processes section in a console's deletion when none of its projects has any", async () => {
-  mount({ kind: "delete-console", console: console_ }, [], [], {
-    projects: [project, projectOf("p-2", console_.id, "Docs")],
+it("shows no project processes section in a workspace's deletion when none of its projects has any", async () => {
+  mount({ kind: "delete-workspace", workspace: workspace_ }, [], [], {
+    projects: [project, projectOf("p-2", workspace_.id, "Docs")],
     request: async (body) => body.type === "list_processes" ? { type: "processes_listed", id: null, trees: [TREE] } : { type: "ack", id: null },
   });
   await act(async () => {});
   expect(document.querySelector("[role=alertdialog] [role=group]")).toBeNull();
 });
 
-it("says in a console's deletion that a project's processes could not be listed, and still lists those of the others", async () => {
+it("says in a workspace's deletion that a project's processes could not be listed, and still lists those of the others", async () => {
   const stray = { ...TREE, id: "4300:2", session_id: undefined };
-  mount({ kind: "delete-console", console: console_ }, [], [], {
-    projects: [project, projectOf("p-2", console_.id, "Docs")],
+  mount({ kind: "delete-workspace", workspace: workspace_ }, [], [], {
+    projects: [project, projectOf("p-2", workspace_.id, "Docs")],
     request: async (body) => {
       if (body.type !== "list_processes") return { type: "ack", id: null };
       if ("project_id" in body && body.project_id === "p-2") throw new Error("gone");
@@ -1014,7 +1014,7 @@ it("announces the failed project process list once the dialog's focus has settle
 
 it.each<[string, DialogRequest]>([
   ["a project's removal", { kind: "delete-project", project }],
-  ["a console's deletion", { kind: "delete-console", console: console_ }],
+  ["a workspace's deletion", { kind: "delete-workspace", workspace: workspace_ }],
 ])("holds %s until its project processes have been listed", async (_name, request) => {
   const answer = deferred();
   const { daemon } = mount(request, [], [], {
@@ -1027,7 +1027,7 @@ it.each<[string, DialogRequest]>([
   });
   await act(async () => document.body.querySelector("[role=alertdialog] form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(sent(daemon, "delete_project")).toEqual([]);
-  expect(sent(daemon, "delete_console")).toEqual([]);
+  expect(sent(daemon, "delete_workspace")).toEqual([]);
   await act(async () => answer.resolve());
   expect(projectProcessesGroup()).not.toBeNull();
 });
@@ -1316,7 +1316,7 @@ it("marks that more may go along with a project beside the Trash option, outside
 });
 
 it("adds what a ticked option does as body text after the list, which holds no checkbox", async () => {
-  const child = sessionOf("s-child", console_.id, project.id, "Child", "archived", { bound_to: owner.id });
+  const child = sessionOf("s-child", workspace_.id, project.id, "Child", "archived", { bound_to: owner.id });
   mount({ kind: "delete-session", session: { ...owner, status: "archived" } }, [owner, child], [], {
     request: async (body) => body.type === "inspect_session_branches"
       ? { type: "session_branches_inspected", id: null, items: [UNCOMMITTED, UNMERGED, LOCKED] }
@@ -1411,7 +1411,7 @@ function disclosure(text: string): HTMLButtonElement {
 }
 
 it("folds what an option covers under a Details button described by its option, left as the user leaves it", async () => {
-  const late = sessionOf("s-late", console_.id, project.id, "Late", "idle", { bound_to: owner.id });
+  const late = sessionOf("s-late", workspace_.id, project.id, "Late", "idle", { bound_to: owner.id });
   const { daemon } = mount({ kind: "archive-session", session: { ...owner, status: "working" } }, [owner], [], {
     request: async (body) => {
       if (body.type !== "inspect_session_branches") return { type: "ack", id: null };
@@ -1460,7 +1460,7 @@ it("leaves what goes with a project's folder open when the locked option changes
 });
 
 it("puts the consequences under the options, so a line they gain moves no checkbox, and says what moving the records does", async () => {
-  const child = sessionOf("s-child", console_.id, project.id, "Child", "archived", { bound_to: owner.id });
+  const child = sessionOf("s-child", workspace_.id, project.id, "Child", "archived", { bound_to: owner.id });
   mount({ kind: "delete-session", session: { ...owner, status: "archived" } }, [owner, child], [], {
     request: async (body) => body.type === "inspect_session_branches"
       ? { type: "session_branches_inspected", id: null, items: [UNMERGED] }
@@ -1493,8 +1493,8 @@ it("validates a project rename before requesting it, retaining excess Unicode te
   expect(daemon.request).toHaveBeenCalledWith({ type: "update_project", project: project.id, name: "😀".repeat(100) });
 });
 
-const unbindOwner = sessionOf("s-unbind-owner", console_.id, undefined, "Hub", "idle", { kind: "console" });
-const unbindable = sessionOf("s-unbindable", console_.id, project.id, "Worker", "idle", { bound_to: unbindOwner.id });
+const unbindOwner = sessionOf("s-unbind-owner", workspace_.id, undefined, "Hub", "idle", { kind: "hub" });
+const unbindable = sessionOf("s-unbindable", workspace_.id, project.id, "Worker", "idle", { bound_to: unbindOwner.id });
 const cancelButton = () => document.body.querySelector(`${partSelector.dialogFooter} button:first-child`);
 
 it("names the session and its owner in the unbind confirmation and releases only on confirm", async () => {
@@ -1559,7 +1559,7 @@ it("closes the unbind confirmation silently when the daemon refuses with session
 
 it("shows session_binding_changed and keeps the unbind confirmation open, naming the new owner once the store has it", async () => {
   const onClose = vi.fn();
-  const newOwner = sessionOf("s-new-owner", console_.id, undefined, "Other hub", "idle", { kind: "console" });
+  const newOwner = sessionOf("s-new-owner", workspace_.id, undefined, "Other hub", "idle", { kind: "hub" });
   const { daemon } = mount({ kind: "unbind-session", session: unbindable }, [unbindOwner, newOwner, unbindable], [], {
     onClose,
     request: async () => { throw new CodedError("raw daemon text", "session_binding_changed", { session: unbindable.id }); },
@@ -1628,11 +1628,11 @@ it.each([
 });
 
 it("counts the archived sessions it deletes as they are now, not as they were when it opened", () => {
-  const archivedIn = (id: string) => sessionOf(id, console_.id, project.id, id, "archived");
-  const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [archivedIn("s-a"), archivedIn("s-b")]);
+  const archivedIn = (id: string) => sessionOf(id, workspace_.id, project.id, id, "archived");
+  const { daemon } = mount({ kind: "delete-archived", workspace: workspace_, project }, [archivedIn("s-a"), archivedIn("s-b")]);
   const message = () => document.body.querySelector("[role=alertdialog] p")?.textContent;
   expect(message()).toContain("2 archived sessions will be deleted");
-  // A console session's agent archives another session while the confirmation is open.
+  // A hub session's agent archives another session while the confirmation is open.
   act(() => daemon.store.setState((state) => ({ sessions: new Map([...state.sessions, ["s-c", archivedIn("s-c")]]) })));
   expect(message()).toContain("3 archived sessions will be deleted");
 });
@@ -1640,8 +1640,8 @@ it("counts the archived sessions it deletes as they are now, not as they were wh
 // Nothing left to delete ends the confirmation's purpose: it closes rather than offering to delete nothing.
 it("closes by itself once another client empties the archive it would delete", () => {
   const onClose = vi.fn();
-  const archived = sessionOf("s-a", console_.id, project.id, "s-a", "archived");
-  const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [archived], [], { onClose });
+  const archived = sessionOf("s-a", workspace_.id, project.id, "s-a", "archived");
+  const { daemon } = mount({ kind: "delete-archived", workspace: workspace_, project }, [archived], [], { onClose });
   expect(onClose).not.toHaveBeenCalled();
   act(() => daemon.store.setState({ sessions: new Map() }));
   expect(onClose).toHaveBeenCalledOnce();
@@ -1649,9 +1649,9 @@ it("closes by itself once another client empties the archive it would delete", (
 
 it.each(["succeeds", "fails"])("waits until its own deletion %s to close when the archive empties meanwhile", async (outcome) => {
   const onClose = vi.fn();
-  const archived = sessionOf("s-a", console_.id, project.id, "s-a", "archived");
+  const archived = sessionOf("s-a", workspace_.id, project.id, "s-a", "archived");
   const answer = deferred();
-  const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [archived], [], {
+  const { daemon } = mount({ kind: "delete-archived", workspace: workspace_, project }, [archived], [], {
     onClose,
     request: async (body) => {
       if (body.type !== "delete_archived_sessions") return { type: "session_records_inspected", id: null, presence: "absent" };
@@ -1674,7 +1674,7 @@ it.each(["succeeds", "fails"])("waits until its own deletion %s to close when th
 // merge confirmation before it turned into, and it is the same dialog that moves on (`resetKey`), not a remounted one.
 it.each([
   ["the same project's other counts", { kind: "pull-merge-project-branch", project, ahead: 4, behind: 5 }],
-  ["another project", { kind: "pull-merge-project-branch", project: projectOf("p-2", console_.id, "Other API"), ahead: 2, behind: 3 }],
+  ["another project", { kind: "pull-merge-project-branch", project: projectOf("p-2", workspace_.id, "Other API"), ahead: 2, behind: 3 }],
 ] as const)("shows a merge confirmation for %s afresh, not as the failure form of the one before", async (_, next) => {
   withModality("pointer");
   fakeTimers();
@@ -1698,14 +1698,14 @@ it.each([
   expect(document.querySelector('[role="alertdialog"]')!.textContent).toContain(next.project.name);
 });
 
-it("opens the memory dialog of the console a console-memory request names", async () => {
+it("opens the memory dialog of the workspace a workspace-memory request names", async () => {
   const request = vi.fn(async (body: Parameters<RequestHandler>[0]) =>
-    body.type === "list_memories" ? { type: "memory_list", id: null, scope: { kind: "console", console_id: console_.id }, memories: [] } : defaultDaemonReply(body));
-  mount({ kind: "console-memory", console: console_ }, [], [], { request: request as never });
+    body.type === "list_memories" ? { type: "memory_list", id: null, scope: { kind: "workspace", workspace_id: workspace_.id }, memories: [] } : defaultDaemonReply(body));
+  mount({ kind: "workspace-memory", workspace: workspace_ }, [], [], { request: request as never });
   await act(async () => {});
-  expect(request).toHaveBeenCalledWith({ type: "list_memories", console: console_.id });
-  expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe("Console memory");
-  expect(document.body.textContent).toContain(console_.name);
+  expect(request).toHaveBeenCalledWith({ type: "list_memories", workspace: workspace_.id });
+  expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe("Workspace memory");
+  expect(document.body.textContent).toContain(workspace_.name);
   expect(document.body.textContent).toContain("No memory yet");
 });
 
@@ -1768,7 +1768,7 @@ describe("removing a project whose place has memory", () => {
     expect(sent(daemon, "delete_project")).toEqual([{ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false }]);
   });
 
-  it("leaves the option out while another project, of any console, is at the same place", async () => {
+  it("leaves the option out while another project, of any workspace, is at the same place", async () => {
     const twin = { ...projectOf("p-9", "c-2", "Twin"), host_id: project.host_id, path: project.path };
     const { daemon } = mount({ kind: "delete-project", project }, [], [], { request: listing([entry]) as never });
     memoryOn(daemon);

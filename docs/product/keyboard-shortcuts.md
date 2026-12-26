@@ -10,11 +10,11 @@ there are, how they are changed and how a key press is matched against them.
 
 ## Menu keyboard shortcuts
 
-Session, project and console action menus show fixed single-letter shortcuts on their top-level actions, apart from
+Session, project and workspace action menus show fixed single-letter shortcuts on their top-level actions, apart from
 the selected session's Focus mode item described below. While a menu is open, a letter takes that action immediately,
-on the session, project or console the menu belongs to, regardless of the selected session. The mappings are in "Session menu keyboard shortcuts" in
+on the session, project or workspace the menu belongs to, regardless of the selected session. The mappings are in "Session menu keyboard shortcuts" in
 `docs/product/sidebar-session-rows.md`, "Project menu keyboard shortcuts" in `docs/product/sidebar-project-rows.md`
-and "The console header" in `docs/product/sidebar.md`.
+and "The workspace header" in `docs/product/sidebar.md`.
 
 Only items that perform an action have these keys. Entries that open another menu or a custom panel, such as Colour,
 Switch account, Open in and View archive, have no letter or key cap; they keep their usual pointer and keyboard
@@ -56,7 +56,7 @@ The modifiers are written the same on every platform:
 So a default means the same thing on every platform, and a shortcut carried from one machine to another in a
 configuration file (see "The shortcuts as data" below) is the same combination there. **Control** is the one exception:
 it is the Control key on every keyboard, so on an Apple keyboard it is the other modifier and elsewhere the primary
-one, and a combination written with it is compared, matched and shown as that modifier. The console-session keys'
+one, and a combination written with it is compared, matched and shown as that modifier. The hub-session keys'
 defaults are written with it (see "What is listed" below); a recorded shortcut never is. Wherever a shortcut is shown
 its key caps read in the order the platform writes a combination in, then the key, and keep that order under a
 right-to-left language (see `docs/product/right-to-left-layout.md`):
@@ -74,15 +74,15 @@ Windows key is said as "Windows".
 
 The section lists the window, system, conversation view and file-viewer shortcuts in six groups, in this order. Within a group the
 commands that can be changed come first. The defaults are written for an Apple keyboard; elsewhere each modifier is the
-one the table above maps it to, except the console-session keys', which are Control with Tab on every keyboard: `⌃Tab`
+one the table above maps it to, except the hub-session keys', which are Control with Tab on every keyboard: `⌃Tab`
 and `⌃⇧Tab` on an Apple keyboard, `Ctrl+Tab` and `Ctrl+Shift+Tab` elsewhere.
 
 | Group | Command | Default | Can be changed | Listed in |
 |---|---|---|---|---|
 | Navigation | **Back** | `Cmd+[` | yes | the desktop app on macOS |
 | Navigation | **Forward** | `Cmd+]` | yes | the desktop app on macOS |
-| Navigation | **Next console session** | `Ctrl+Tab` | yes | the desktop app on any system |
-| Navigation | **Previous console session** | `Ctrl+Shift+Tab` | yes | the desktop app on any system |
+| Navigation | **Next hub session** | `Ctrl+Tab` | yes | the desktop app on any system |
+| Navigation | **Previous hub session** | `Ctrl+Shift+Tab` | yes | the desktop app on any system |
 | Navigation | **Next region of the window** | `F6` | no | every client |
 | Navigation | **Previous region of the window** | `Shift+F6` | no | every client |
 | Focus mode | **Enter focus mode** | `Option+Cmd+→` | yes | every client |
@@ -99,10 +99,10 @@ and `⌃⇧Tab` on an Apple keyboard, `Ctrl+Tab` and `Ctrl+Shift+Tab` elsewhere.
 | Editing | **Open attachment at caret** | `Shift+Cmd+O` | no | every client |
 | Window | **Hide Octoboard**, **Hide others**, **Toggle full screen**, **Minimize**, **Close window**, **Quit Octoboard** | `Cmd+H`, `Option+Cmd+H`, `Ctrl+Cmd+F`, `Cmd+M`, `Cmd+W`, `Cmd+Q` | no | the desktop app (its native menu) |
 
-**A command the client does not have is not listed**: in a browser, Back and Forward, the console-session keys and the
+**A command the client does not have is not listed**: in a browser, Back and Forward, the hub-session keys and the
 native menu's keys are left out, and so is the Window group, which holds nothing else; the Editing group holds only Find
 and Open attachment at caret there. The Windows desktop app, which has no native menu, leaves
-out the same commands but the console-session keys, which it lists. Undo, Redo, Cut, Copy, Paste and Select all, and
+out the same commands but the hub-session keys, which it lists. Undo, Redo, Cut, Copy, Paste and Select all, and
 the Window group's keys, are the macOS menu's: elsewhere the engine or the system keeps them (and Ctrl+C interrupts the terminal's program), so the
 page does not take them. Such a command keeps its key all the same, and that key cannot
 be given to another command there either (see "Which combinations are refused" below).
@@ -126,7 +126,7 @@ in the US `-` position, or `-` on Turkish Q's key in the US `=` position, is its
 default keys, and nothing otherwise.
 
 What each command does: Back and Forward in "Keyboard shortcuts" in `docs/product/navigation-history.md`; the
-console-session keys in "The switch strip" in `docs/product/focus-mode.md`; the region keys in
+hub-session keys in "The switch strip" in `docs/product/focus-mode.md`; the region keys in
 `docs/product/moving-focus-between-regions.md`; Enter focus mode and Leave focus mode in "The focus mode shortcuts" in
 `docs/product/focus-mode.md`; the two New session commands in "Creating sessions from the keyboard" in
 `docs/product/sidebar.md`; Find in files in "Opening it" in `docs/product/finding-in-files.md`; the three conversation
@@ -192,7 +192,7 @@ A few keys are not recorded:
 - **Escape**, with no modifier, cancels the recording, as pressing the recording row's Cancel does.
 - **Tab** held with neither `Ctrl` nor `Cmd` (the Windows key elsewhere) — so `Shift+Tab` and `Option+Tab` too — ends
   the recording and moves keyboard focus as Tab always does. Tab with either of them is recorded, as the
-  console-session keys use `Ctrl+Tab`.
+  hub-session keys use `Ctrl+Tab`.
 - **Enter** and **Space**, with no modifier, are left to the focused button, so on the recording row's Cancel they
   cancel.
 
@@ -229,7 +229,7 @@ The same rules decide what a recording accepts, what a reset may put back and wh
 - **No primary modifier.** A shortcut needs ⌘ (Ctrl elsewhere), so that it cannot clash with typing. On an Apple
   keyboard a combination of ⌃ without ⌘ is refused as one of the terminal's control keys; elsewhere a combination of the
   Windows key without Ctrl is refused as the system's. The one exception is Tab with ⌃ on an Apple keyboard, with any
-  mix of ⌥ and ⇧, which the console-session keys use.
+  mix of ⌥ and ⇧, which the hub-session keys use.
 - **An editing key with the primary modifier**: the arrow keys, Home, End, Page Up, Page Down, Backspace, Delete and
   Enter, which with ⌘ (Ctrl) move the caret or edit text in every text field and in the terminal. The one exception is
   an arrow key with ⌘ and ⌥ (Ctrl and Alt elsewhere) and no other modifier, which neither moves the caret in a text
@@ -287,7 +287,7 @@ its default.
 { "enterFocusMode": { "code": "KeyK", "primary": true, "shift": true }, "back": { "code": "BracketLeft", "primary": true, "alt": true } }
 ```
 
-The command ids are `back`, `forward`, `nextConsoleSession`, `previousConsoleSession`, `enterFocusMode`,
+The command ids are `back`, `forward`, `nextHubSession`, `previousHubSession`, `enterFocusMode`,
 `exitFocusMode` (Leave focus mode), `increaseTerminalFontSize`, `decreaseTerminalFontSize`, `resetTerminalFontSize`,
 `newSession`, `quickCreate` (New session with defaults), `findInFiles` and `openSettings`. The fixed window keys and
 menu letters have none.

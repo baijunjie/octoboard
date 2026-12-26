@@ -13,7 +13,7 @@ shorter than its text needs, counted up to 12 lines.
 
 This holds for every such field:
 
-- in dialogs: a memory entry's content, a project's description, a console's Console session instructions, the
+- in dialogs: a memory entry's content, a project's description, a workspace's Hub session instructions, the
   connector editor's arguments, the Import MCP JSON dialog's text, the Connection details dialog's text (see "Filling
   in from connection details" in `docs/product/remote-devices-page.md`) and the Paste private key dialog's key (see
   "What a connection asks or reports" in `docs/product/remote-daemons.md`);

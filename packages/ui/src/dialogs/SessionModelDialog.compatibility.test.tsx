@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { fakeTimers } from "../test/clock";
 import { settingMessageKey, providerLabel } from "../agents/providers";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { translatorFor, type MessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import { DaemonProvider } from "../store";
@@ -29,12 +29,12 @@ const listed = [
   { id: "fable", name: "Fable", efforts: ["low", "max"] },
   { id: "opus", name: "Opus", efforts: ["low", "high"] },
 ];
-async function mount(kind: "project" | "console" = "project", held: Record<string, boolean> = {}, running?: { model: string; effort: string }) {
+async function mount(kind: "project" | "hub" = "project", held: Record<string, boolean> = {}, running?: { model: string; effort: string }) {
   fakeTimers();
   const session = sessionOf("s", "c", kind === "project" ? "p" : undefined, "Session", "idle", { agent: provider.id, compatibility: held, ...(running && { observed_model: running.model, observed_effort: running.effort }) });
-  const owner = consoleOf("c", "Console", { launch: { [provider.id]: { compatibility: { [first.id]: true } } }, project_session_launch: { [provider.id]: { compatibility: { [first.id]: true, [second.id]: false } } } });
+  const owner = workspaceOf("c", "Workspace", { launch: { [provider.id]: { compatibility: { [first.id]: true } } }, project_session_launch: { [provider.id]: { compatibility: { [first.id]: true, [second.id]: false } } } });
   const project = projectOf("p", "c", "Project", { launch: { [provider.id]: { compatibility: { [first.id]: false }, ...(running && { model: "opus", effort: "high" }) } } });
-  const daemon = testDaemon({ state: { consoles: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]), sessions: new Map([[session.id, session]]) }, request: async (body) => {
+  const daemon = testDaemon({ state: { workspaces: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]), sessions: new Map([[session.id, session]]) }, request: async (body) => {
     if (body.type === "list_agent_models") return { type: "agent_models", id: null, agent: body.agent, account: body.account ?? null, models: running ? listed : [], unavailable: null };
     throw new Error(`Unexpected request: ${body.type}`);
   } });
@@ -43,17 +43,17 @@ async function mount(kind: "project" | "console" = "project", held: Record<strin
   await act(async () => root.render(<DaemonProvider value={daemon}><SessionModelDialog session={session} onClose={() => {}} onChangeModel={changed} /></DaemonProvider>));
   return { changed, daemon, session, project, owner };
 }
-it.each(["project", "console"] as const)("shows the %s session's follow level and its live effective value", async (kind) => {
+it.each(["project", "hub"] as const)("shows the %s session's follow level and its live effective value", async (kind) => {
   const { daemon, project, owner } = await mount(kind);
   expect(confirm().disabled).toBe(true);
-  expect(field().textContent).toContain(kind === "project" ? "Same as project, Off" : "Same as console, On");
+  expect(field().textContent).toContain(kind === "project" ? "Same as project, Off" : "Same as workspace, On");
   if (kind === "project") {
     act(() => daemon.store.setState({ projects: new Map([[project.id, { ...project, launch: {} }]]) }));
     expect(field().textContent).toContain("Same as project, On");
   }
-  act(() => daemon.store.setState({ projects: new Map(), consoles: new Map([[owner.id, { ...owner, launch: {}, project_session_launch: {} }]]) }));
+  act(() => daemon.store.setState({ projects: new Map(), workspaces: new Map([[owner.id, { ...owner, launch: {}, project_session_launch: {} }]]) }));
   act(() => daemon.store.setState((state) => ({ settings: { ...state.settings, provider_settings: { [provider.id]: { [first.id]: false } } } })));
-  expect(field().textContent).toContain(kind === "project" ? "Same as project, Off" : "Same as console, Off");
+  expect(field().textContent).toContain(kind === "project" ? "Same as project, Off" : "Same as workspace, Off");
 });
 it("sends a difference from held session values, including null when an inherited value happens to match", async () => {
   const { changed, session } = await mount("project", { [first.id]: false, [second.id]: true });

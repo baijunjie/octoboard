@@ -33,7 +33,7 @@ fn latest_occurrence(schedule: &Schedule, first: i64, now: i64, zone: &TimeZone)
 fn task(id: &str, schedule: Schedule, next_run_at: Option<i64>, enabled: bool) -> ScheduledTask {
     ScheduledTask {
         id: id.to_string(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         launch: Default::default(),
         prompt: PROMPT.to_string(),
@@ -473,17 +473,17 @@ async fn a_run_the_stop_refuses_gives_its_occurrence_back() {
         .is_empty());
 }
 
-/// A project task whose console session to report to is gone starts its session independent, and
+/// A project task whose hub session to report to is gone starts its session independent, and
 /// the run says so.
 #[tokio::test]
-async fn a_task_whose_console_session_is_gone_starts_independent() {
+async fn a_task_whose_hub_session_is_gone_starts_independent() {
     let (state, dir) = state_for_opening("scheduled-run-owner-gone");
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     project.path = dir.to_string_lossy().into_owned();
     state.store.insert_project(&project).unwrap();
     let mut gone = task("t", Schedule::Manual, None, true);
     gone.project_id = Some("project-1".to_string());
-    gone.launch.bound_to = Some("gone-console-session".to_string());
+    gone.launch.bound_to = Some("gone-hub-session".to_string());
     state.store.insert_scheduled_task(&gone).unwrap();
     let mut events = state.subscribe();
     let stand_ins = StandIns::new();
@@ -790,19 +790,19 @@ async fn catch_up_judges_the_most_recent_occurrence_not_the_stored_one() {
     assert_eq!(earliest, Some(at("2026-11-20T09:00:00Z")));
 }
 
-/// A project task reports to its console session while that session is there, and starts
+/// A project task reports to its hub session while that session is there, and starts
 /// independent, saying so, when it has been archived.
 #[tokio::test]
-async fn a_project_task_reports_to_its_console_session_unless_it_is_archived() {
+async fn a_project_task_reports_to_its_hub_session_unless_it_is_archived() {
     let (state, dir) = state_for_opening("scheduled-run-owner-archived");
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     project.path = dir.to_string_lossy().into_owned();
     state.store.insert_project(&project).unwrap();
     state
         .store
         .insert_session(&crate::test_support::bare_session(
             "hub",
-            crate::protocol::SessionKind::Console,
+            crate::protocol::SessionKind::Hub,
         ))
         .unwrap();
     let mut reporting = task("t", Schedule::Manual, None, true);
@@ -1005,7 +1005,7 @@ async fn only_a_task_that_names_no_agent_or_account_runs_on_another_agent() {
     }
 }
 
-/// A project task left to the run starts from its project's default agent, ahead of the console's,
+/// A project task left to the run starts from its project's default agent, ahead of the workspace's,
 /// with the task's model, effort and switches; on another agent it takes none of them, so a switch
 /// only the first agent has does not fail the run.
 #[tokio::test]
@@ -1017,7 +1017,7 @@ async fn a_run_on_another_agent_takes_none_of_the_tasks_launch_settings() {
         .store
         .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::CODEX])
         .unwrap();
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     project.path = dir.to_string_lossy().into_owned();
     project.default_agent = Some(AgentId::CODEX);
     state.store.insert_project(&project).unwrap();
@@ -1321,36 +1321,41 @@ fn the_occurrence_to_make_up_for_a_monthly_task_follows_the_last_day_rule() {
     );
 }
 
-/// A project task whose console session to report to cannot take sessions (still starting,
-/// archived, or a session of another console) starts independent and says so, not failed; one
-/// whose console session is working keeps reporting to it.
+/// A project task whose hub session to report to cannot take sessions (still starting,
+/// archived, or a session of another workspace) starts independent and says so, not failed; one
+/// whose hub session is working keeps reporting to it.
 #[tokio::test]
-async fn a_console_session_that_cannot_take_sessions_leaves_the_run_independent() {
-    use crate::protocol::{Console, SessionKind};
+async fn a_hub_session_that_cannot_take_sessions_leaves_the_run_independent() {
+    use crate::protocol::{SessionKind, Workspace};
     use crate::test_support::bare_session;
 
     let (state, dir) = state_for_opening("scheduled-run-owner-states");
-    let mut project = project_of("console-1", "project-1");
+    let mut project = project_of("workspace-1", "project-1");
     project.path = dir.to_string_lossy().into_owned();
     state.store.insert_project(&project).unwrap();
     state
         .store
-        .insert_console(&Console {
-            id: "console-2".to_string(),
+        .insert_workspace(&Workspace {
+            id: "workspace-2".to_string(),
             workdir: dir.join("other").to_string_lossy().into_owned(),
-            ..crate::test_support::console(&dir)
+            ..crate::test_support::workspace(&dir)
         })
         .unwrap();
     let owners = [
-        ("working", SessionStatus::Working, "console-1", false),
-        ("starting", SessionStatus::Starting, "console-1", true),
-        ("archived", SessionStatus::Archived, "console-1", true),
-        ("of-another-console", SessionStatus::Idle, "console-2", true),
+        ("working", SessionStatus::Working, "workspace-1", false),
+        ("starting", SessionStatus::Starting, "workspace-1", true),
+        ("archived", SessionStatus::Archived, "workspace-1", true),
+        (
+            "of-another-workspace",
+            SessionStatus::Idle,
+            "workspace-2",
+            true,
+        ),
     ];
-    for (id, status, console_id, _) in owners {
-        let mut owner = bare_session(id, SessionKind::Console);
+    for (id, status, workspace_id, _) in owners {
+        let mut owner = bare_session(id, SessionKind::Hub);
         owner.status = status;
-        owner.console_id = console_id.to_string();
+        owner.workspace_id = workspace_id.to_string();
         state.store.insert_session(&owner).unwrap();
         let mut reporting = task(id, Schedule::Manual, None, true);
         reporting.project_id = Some("project-1".to_string());
@@ -1403,7 +1408,7 @@ async fn an_edit_does_not_drop_a_run_that_is_due() {
                 ScheduledTaskChanges {
                     prompt: Some("Edited".to_string()),
                     schedule,
-                    console_id: None,
+                    workspace_id: None,
                     project_id: None,
                     launch: None,
                     auto_archive: None,

@@ -1,4 +1,4 @@
-//! The index of a memory as a session is given it at launch: a console session's in its
+//! The index of a memory as a session is given it at launch: a hub session's in its
 //! instruction file, a project session's in its role description. Both hold the index between
 //! tags of their own, newest first, within one size limit, and escape a closing tag in what the
 //! entries say, so that it cannot end the index early and have what follows read as Octoboard's.
@@ -6,7 +6,7 @@
 use crate::protocol::MemoryIndexEntry;
 use crate::time::utc_date;
 
-/// About how many bytes the index may take. The console session's built-in text is some 21 KiB,
+/// About how many bytes the index may take. The hub session's built-in text is some 21 KiB,
 /// and Codex reads at most 32 KiB of instruction files by default; the user's own text needs the
 /// rest. A project session's role description is held to the same.
 pub(super) const MEMORY_INDEX_LIMIT: usize = 4 * 1024;

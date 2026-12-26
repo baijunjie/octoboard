@@ -17,7 +17,7 @@ Sessions store no branch or worktree of their own.
   session that claimed it (see `docs/product/claiming-branches.md`). A branch no session's git reported creating, and
   that no session has claimed, has no responsible session, so it is never bound and never touched by this cleanup.
 - **A linked worktree is bound** when it has such a branch checked out.
-- Only the repository of the session's project is looked in. A console session has no project, so nothing is bound to
+- Only the repository of the session's project is looked in. A hub session has no project, so nothing is bound to
   it.
 - What an archive or a deletion takes into account is everything bound to every session it archives or deletes: the
   sessions an owner's archive takes along, and the archived sessions deleted with an archived owner, included.
@@ -36,7 +36,7 @@ Sessions store no branch or worktree of their own.
 Ending a session's process otherwise — an interruption, an account switch — removes nothing, and neither does the
 archive that ends a handoff to another agent (see `docs/product/handing-off-sessions.md`). Removing a project
 without moving its folder to the Trash ends its sessions and removes no branch or worktree, and neither does deleting
-a console.
+a workspace.
 
 ## Where each item stands
 
@@ -237,7 +237,7 @@ leaves is not reported to anyone: it is only written to the daemon's log.
 
 ## Archives made by an agent
 
-`archive_session`, `archive_self`, and the archive a `done` report with no open items brings (see "The console
+`archive_session`, `archive_self`, and the archive a `done` report with no open items brings (see "The hub
 session's tools" and "A session archiving itself" in `docs/product/hub-orchestration.md`, and "Automatic archiving" in
 `docs/product/reporting-to-owners.md`)
 remove what is bound to the sessions archived the same way, and **never force anything**: an agent's archive removes

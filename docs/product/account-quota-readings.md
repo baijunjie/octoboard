@@ -67,7 +67,7 @@ in. A Codex or Grok Build refusal for want of a sign-in that comes without the s
 nor no quota to report is a failed reading.
 
 Readings live in the daemon's memory only, the sign-in email included. They are never stored, are not part of the
-application settings a console session can read, and are never exported with the configuration (see "What is not
+application settings a hub session can read, and are never exported with the configuration (see "What is not
 configuration and never travels" in `docs/product/configuration-export-and-import.md`), so after the daemon restarts
 every account starts unread again.
 

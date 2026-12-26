@@ -14,7 +14,7 @@ pub(super) const TRANSFER_BRANCHES: ToolDef = ToolDef {
                   changes which session is responsible for the branches and replaces no \
                   session (to move a whole session to another agent, use `handoff_session`). \
                   `from` and `to` are each this session or a session of yours (`yours: true`); \
-                  leave either out for this session (a console session is responsible for no \
+                  leave either out for this session (a hub session is responsible for no \
                   branch, so it names both). `from` may be archived, to recover the branches an \
                   archived session left behind (`branches_left`); `to` may not. Use \
                   it to take over a branch a session of yours developed, to give a branch of yours \
@@ -173,7 +173,7 @@ pub(super) const HANDOFF_SESSION: ToolDef = ToolDef {
                     "description": "The new session's model; blank is the default model \
                                     (`list_agent_models` names it). `list_agent_models` lists \
                                     the ones the agent offers. Left out, it takes the model \
-                                    its project (else its console) sets for sessions; a \
+                                    its project (else its workspace) sets for sessions; a \
                                     project session reads it in `get_project`'s \
                                     `effective.launch`.",
                 },
@@ -182,12 +182,12 @@ pub(super) const HANDOFF_SESSION: ToolDef = ToolDef {
                     "description": "The new session's reasoning effort; blank is the agent's \
                                     own default. `list_agent_models` lists the levels each \
                                     model offers. Left out, it takes the effort its project \
-                                    (else its console) sets for sessions; a project session \
+                                    (else its workspace) sets for sessions; a project session \
                                     reads it in `get_project`'s `effective.launch`.",
                 },
                 "compatibility": compatibility_schema(
                     "this session",
-                    "the project's, else the console's, else the application-wide value",
+                    "the project's, else the workspace's, else the application-wide value",
                 ),
                 "note": {
                     "type": "string",
@@ -268,7 +268,7 @@ pub(super) const SET_SESSION_MODEL: ToolDef = ToolDef {
                   its prompt or view from — a usage-limit dialog alone is not such a wait: the \
                   restart ends it, and the turn it stopped is continued. Returns the session, \
                   whether it was `restarted`, and its own `model` and `effort` (`null` is the \
-                  agent's own default; absent where it follows its project's or console's), plus \
+                  agent's own default; absent where it follows its project's or workspace's), plus \
                   `compatibility`, the switches it holds its own boolean value for, where any.",
     schema: || {
         object_schema(
@@ -292,7 +292,7 @@ pub(super) const SET_SESSION_MODEL: ToolDef = ToolDef {
                 },
                 "compatibility": compatibility_schema(
                     "this session",
-                    "the project's, else the console's, else the application-wide value",
+                    "the project's, else the workspace's, else the application-wide value",
                 ),
             }),
             &["session"],
@@ -300,16 +300,16 @@ pub(super) const SET_SESSION_MODEL: ToolDef = ToolDef {
     },
 };
 
-/// How an owner — a console session, or a project session that can own sessions — passes one of
+/// How an owner — a hub session, or a project session that can own sessions — passes one of
 /// its sessions to another owner, without the user: the session is its to pass, and the rules a
 /// binding keeps are checked as for any binding.
 pub(super) const TRANSFER_SESSION: ToolDef = ToolDef {
     name: "transfer_session",
     description: "Hand one of your child sessions (`yours: true`) to another parent session, to \
                   pass its task over: from then on it reports to that parent, which drives it, and \
-                  it is no longer yours. Needs no approval. The new parent is a console session of \
-                  this console, or a coordinator of the session's own project. A coordinator with \
-                  child sessions, archived ones included, can go only to a console session. The \
+                  it is no longer yours. Needs no approval. The new parent is a hub session of \
+                  this workspace, or a coordinator of the session's own project. A coordinator with \
+                  child sessions, archived ones included, can go only to a hub session. The \
                   new parent session must be running. The session is told who its parent session \
                   now is, when it next starts if it is not running, and the new parent session is \
                   sent `note`. A coordinator handed to a project session becomes a worker and \
@@ -335,7 +335,7 @@ pub(super) const TRANSFER_SESSION: ToolDef = ToolDef {
     },
 };
 
-/// How an owner — a console session, or a project session that can own sessions — lets one of its
+/// How an owner — a hub session, or a project session that can own sessions — lets one of its
 /// sessions go, without the user: the session is its to release, and becomes the user's own.
 pub(super) const RELEASE_SESSION: ToolDef = ToolDef {
     name: "release_session",
@@ -377,13 +377,13 @@ pub(super) const RELEASE_SESSION: ToolDef = ToolDef {
 pub(super) const BIND_TO_SESSION: ToolDef = ToolDef {
     name: "bind_to_session",
     description: "Set a parent for this independent coordinator: from then on you report to it \
-                  with `report` and take work from it. Needs no approval. A console parent of this \
-                  console preserves your coordinator role and child sessions. A project \
+                  with `report` and take work from it. Needs no approval. A hub parent of this \
+                  workspace preserves your coordinator role and child sessions. A project \
                   coordinator of this project can be your parent only if you have no child \
                   sessions, archived ones included; you become a worker and can no longer start or \
                   manage child sessions, and lose `show_page` and the other tools for the report \
                   panel: every page you pushed there is withdrawn when you bind (binding to a \
-                  console session keeps them). The parent session must be running, and is sent \
+                  hub session keeps them). The parent session must be running, and is sent \
                   `summary` as your first report. The result says which tools you have from then \
                   on. Refused once this session has a parent. To tell a session something without \
                   changing the reporting relationship, use `inform_session`.",
@@ -404,7 +404,7 @@ pub(super) const BIND_TO_SESSION: ToolDef = ToolDef {
 };
 
 /// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the role
-/// descriptions and the console instructions name in their place.
+/// descriptions and the workspace instructions name in their place.
 pub(super) const SESSION_MOVES_GUIDE: ToolDef = ToolDef {
     name: "session_moves_guide",
     description: "Read before you move a session of yours or what it holds: to another account or \

@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use super::*;
 use crate::protocol::{error_code, AgentId, ConversationBody, ConversationEntry, SessionStatus};
 use crate::test_support::{
-    console_with_project_and_accounts, project_session, ScratchDir, PATIENCE,
+    project_session, workspace_with_project_and_accounts, ScratchDir, PATIENCE,
 };
 
 const AGENT_ID: &str = "0b0e3a2c-6a52-4a49-8b64-0f3c1a1d9b11";
@@ -24,7 +24,7 @@ struct Client {
 
 impl Client {
     fn new() -> Self {
-        let (state, dir) = console_with_project_and_accounts("conversation-feed");
+        let (state, dir) = workspace_with_project_and_accounts("conversation-feed");
         let (outbound, events) = mpsc::channel(256);
         let connection = Connection::start(state.clone(), outbound);
         Self {

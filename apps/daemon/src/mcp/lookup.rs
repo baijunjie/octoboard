@@ -1,11 +1,11 @@
 //! Reading a tool call's arguments, and finding the records they name within the caller's reach:
-//! projects, consoles, sessions and accounts, and the bounds of a page (`page_bounds`).
+//! projects, workspaces, sessions and accounts, and the bounds of a page (`page_bounds`).
 //!
 //! A malformed boolean, string list or text argument is refused with a reason rather than read as
 //! absent: a `"false"` that quietly changed nothing would look like success to the model that sent
 //! it. A project named for a write (`resolve_project`) is found only among the caller's own
-//! console's, so an id from another console resolves to nothing; the reads (`find_project`) take
-//! an id from any console, and a name from the caller's console first, else from all. A session is
+//! workspace's, so an id from another workspace resolves to nothing; the reads (`find_project`) take
+//! an id from any workspace, and a name from the caller's workspace first, else from all. A session is
 //! read by any caller, but acted on only when it is bound to the caller (`resolve_owned_session`).
 
 use std::collections::{BTreeMap, HashMap};
@@ -15,8 +15,8 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{Map, Value};
 
 use crate::protocol::{
-    AgentId, CodedError, Console, LaunchChange, Project, ProjectAccount, Session, SessionKind,
-    SessionStatus,
+    AgentId, CodedError, LaunchChange, Project, ProjectAccount, Session, SessionKind,
+    SessionStatus, Workspace,
 };
 use crate::state::AppState;
 use crate::text::trimmed_or_none;
@@ -232,8 +232,8 @@ pub(super) fn project_accounts_argument(
         .collect()
 }
 
-/// The `accounts` argument of `update_console`: `default` or `null`, or an account of that agent.
-pub(super) fn console_accounts_argument(
+/// The `accounts` argument of `update_workspace`: `default` or `null`, or an account of that agent.
+pub(super) fn workspace_accounts_argument(
     state: &Arc<AppState>,
     arguments: &Map<String, Value>,
 ) -> Result<HashMap<AgentId, Option<String>>> {
@@ -344,18 +344,21 @@ pub(super) fn launch_argument(
         .collect()
 }
 
-pub(super) fn console_projects(state: &Arc<AppState>, console_id: &str) -> Result<Vec<Project>> {
+pub(super) fn workspace_projects(
+    state: &Arc<AppState>,
+    workspace_id: &str,
+) -> Result<Vec<Project>> {
     Ok(state
         .store
         .list_projects()?
         .into_iter()
-        .filter(|project| project.console_id == console_id)
+        .filter(|project| project.workspace_id == workspace_id)
         .collect())
 }
 
 /// The one of `named`, which are the records whose name is `wanted`, or `None` for none; more than
 /// one is refused, because a name half-remembered must not resolve to whichever record happens to
-/// sort first. `kind` and `scope` word the refusal: "projects" and " in this console".
+/// sort first. `kind` and `scope` word the refusal: "projects" and " in this workspace".
 fn unique<'a, T>(
     named: impl Iterator<Item = &'a T>,
     wanted: &str,
@@ -373,26 +376,26 @@ fn unique<'a, T>(
     }
 }
 
-/// Finds a project of the console by id, or by name when that names exactly one. The console
+/// Finds a project of the workspace by id, or by name when that names exactly one. The hub
 /// session works from what `list_projects` told it, which is both.
 pub(super) fn resolve_project(
     state: &Arc<AppState>,
-    console_id: &str,
+    workspace_id: &str,
     wanted: &str,
 ) -> Result<Project> {
-    project_of_console(state, console_id, wanted, "this console")
+    project_of_workspace(state, workspace_id, wanted, "this workspace")
 }
 
-/// The project of console `console_id` that `wanted` names, by id or by a name that names exactly
+/// The project of workspace `workspace_id` that `wanted` names, by id or by a name that names exactly
 /// one. `place` words the refusals: "in {place}" for an ambiguous name, "{place} has no project"
 /// for none.
-fn project_of_console(
+fn project_of_workspace(
     state: &Arc<AppState>,
-    console_id: &str,
+    workspace_id: &str,
     wanted: &str,
     place: &str,
 ) -> Result<Project> {
-    let projects = console_projects(state, console_id)?;
+    let projects = workspace_projects(state, workspace_id)?;
     if let Some(project) = projects.iter().find(|project| project.id == wanted) {
         return Ok(project.clone());
     }
@@ -403,7 +406,7 @@ fn project_of_console(
     }
 }
 
-/// A project by id in any console, or by a name that is unambiguous in the caller's own console,
+/// A project by id in any workspace, or by a name that is unambiguous in the caller's own workspace,
 /// else in all of them.
 pub(super) fn find_project(
     state: &Arc<AppState>,
@@ -415,7 +418,7 @@ pub(super) fn find_project(
         return Ok(project.clone());
     }
     let named = || projects.iter().filter(|project| project.name == wanted);
-    let own = named().filter(|project| project.console_id == caller.console_id);
+    let own = named().filter(|project| project.workspace_id == caller.workspace_id);
     let found = match unique(own, wanted, "project", "")? {
         Some(project) => Some(project),
         None => unique(named(), wanted, "project", "")?,
@@ -426,36 +429,38 @@ pub(super) fn find_project(
     }
 }
 
-/// [`find_project`] for a read that also names a console: the project is looked for among that
-/// console's only, not the caller's first, so `{console: "Other", project: "app"}` means Other's
-/// `app`. Without a console it is [`find_project`].
+/// [`find_project`] for a read that also names a workspace: the project is looked for among that
+/// workspace's only, not the caller's first, so `{workspace: "Other", project: "app"}` means Other's
+/// `app`. Without a workspace it is [`find_project`].
 pub(super) fn find_project_in(
     state: &Arc<AppState>,
     caller: &Session,
-    console: Option<&Console>,
+    workspace: Option<&Workspace>,
     wanted: &str,
 ) -> Result<Project> {
-    let Some(console) = console else {
+    let Some(workspace) = workspace else {
         return find_project(state, caller, wanted);
     };
-    project_of_console(
+    project_of_workspace(
         state,
-        &console.id,
+        &workspace.id,
         wanted,
-        &format!("console `{}`", console.id),
+        &format!("workspace `{}`", workspace.id),
     )
 }
 
-/// A console by id, or by a name that is unambiguous.
-pub(super) fn find_console(state: &Arc<AppState>, wanted: &str) -> Result<Console> {
-    let consoles = state.store.list_consoles()?;
-    if let Some(console) = consoles.iter().find(|console| console.id == wanted) {
-        return Ok(console.clone());
+/// A workspace by id, or by a name that is unambiguous.
+pub(super) fn find_workspace(state: &Arc<AppState>, wanted: &str) -> Result<Workspace> {
+    let workspaces = state.store.list_workspaces()?;
+    if let Some(workspace) = workspaces.iter().find(|workspace| workspace.id == wanted) {
+        return Ok(workspace.clone());
     }
-    let named = consoles.iter().filter(|console| console.name == wanted);
-    match unique(named, wanted, "console", "")? {
-        Some(console) => Ok(console.clone()),
-        None => bail!("there is no console `{wanted}`"),
+    let named = workspaces
+        .iter()
+        .filter(|workspace| workspace.name == wanted);
+    match unique(named, wanted, "workspace", "")? {
+        Some(workspace) => Ok(workspace.clone()),
+        None => bail!("there is no workspace `{wanted}`"),
     }
 }
 
@@ -490,15 +495,15 @@ pub(super) fn own_project(
     Ok(project)
 }
 
-/// The console the caller belongs to; the only one a console session reads or changes.
-pub(super) fn own_console(state: &Arc<AppState>, caller: &Session) -> Result<Console> {
+/// The workspace the caller belongs to; the only one a hub session reads or changes.
+pub(super) fn own_workspace(state: &Arc<AppState>, caller: &Session) -> Result<Workspace> {
     state
         .store
-        .get_console(&caller.console_id)?
-        .ok_or_else(|| anyhow!("this session's console is no longer on record"))
+        .get_workspace(&caller.workspace_id)?
+        .ok_or_else(|| anyhow!("this session's workspace is no longer on record"))
 }
 
-/// Finds a session the caller may read: any session on record, of any console or project. What a
+/// Finds a session the caller may read: any session on record, of any workspace or project. What a
 /// session may *do* to another is narrower, and is [`resolve_owned_session`]'s.
 pub(super) fn resolve_session(state: &Arc<AppState>, wanted: &str) -> Result<Session> {
     state
@@ -545,7 +550,7 @@ pub(super) fn resolve_owned_session(
             )
         }
     };
-    // Including a console session's own: one that ended itself would leave its console's project
+    // Including a hub session's own: one that ended itself would leave its workspace's project
     // sessions reporting to nothing.
     if wanted == caller.id {
         bail!(
@@ -553,9 +558,9 @@ pub(super) fn resolve_owned_session(
              to say something, say it to the user"
         );
     }
-    if session.kind == SessionKind::Console {
+    if session.kind == SessionKind::Hub {
         bail!(
-            "session `{wanted}` is a console session; acting on one is the user's to do, not \
+            "session `{wanted}` is a hub session; acting on one is the user's to do, not \
              yours.{}",
             tell_it("")
         );
@@ -565,7 +570,7 @@ pub(super) fn resolve_owned_session(
         Some(owner) => {
             let owner_record = state.store.get_session(owner)?;
             // "Another" only when the owner is the caller's own kind: a project session is not
-            // told that a console session is another one of its kind.
+            // told that a hub session is another one of its kind.
             let kind = owner_record
                 .as_ref()
                 .map_or("session".to_string(), |owner| {

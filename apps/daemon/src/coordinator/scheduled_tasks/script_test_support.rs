@@ -23,7 +23,7 @@ pub(super) fn inline(text: &str, condition: ScriptCondition) -> ScheduledTaskScr
 pub(super) fn task_with(script: ScheduledTaskScript) -> ScheduledTask {
     ScheduledTask {
         id: "t".to_string(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         launch: Default::default(),
         prompt: PROMPT.to_string(),

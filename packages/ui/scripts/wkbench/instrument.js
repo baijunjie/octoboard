@@ -22,8 +22,8 @@
     }
   };
 
-  // The accessible names carry Unicode isolation marks around the console and session names.
-  P.avatar = (n) => [...document.querySelectorAll("button")].find((b) => new RegExp(`^⁨Console ${n}⁩`).test(b.getAttribute("aria-label") ?? b.textContent));
+  // The accessible names carry Unicode isolation marks around the workspace and session names.
+  P.avatar = (n) => [...document.querySelectorAll("button")].find((b) => new RegExp(`^⁨Workspace ${n}⁩`).test(b.getAttribute("aria-label") ?? b.textContent));
   P.card = (name) => [...document.querySelectorAll("[aria-label]")].find((e) => e.getAttribute("aria-label").startsWith(`⁨${name}⁩ session`));
   // The pointer events of a mouse click on `el`; `rect` is its box, which a caller timing the press reads first.
   P.press = (el, rect = el.getBoundingClientRect()) => {

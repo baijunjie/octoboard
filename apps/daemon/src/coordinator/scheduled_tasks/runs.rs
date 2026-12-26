@@ -107,7 +107,7 @@ pub(super) async fn run_task_with_environment(
     };
     let outcome = match start_session(state, &fresh, launch, script.as_ref()).await {
         Ok((session, started_independent)) => {
-            // A session reporting to a console session archives itself on its `done` report.
+            // A session reporting to a hub session archives itself on its `done` report.
             if task.auto_archive && session.bound_to.is_none() {
                 super::auto_archive::watch_first_turn(state, &session.id);
             }
@@ -232,7 +232,7 @@ fn record(
 
 /// Starts `task`'s session, handed its prompt and, for a task with a script, what `script` came
 /// to, and returns it once launched, with whether it was started independent
-/// although the task names a console session to report to. That console session unable to take
+/// although the task names a hub session to report to. That hub session unable to take
 /// sessions at that moment (archived, deleted or still starting) leaves the session independent.
 /// The agent and account are settled as for any session, except that a task naming neither may go on
 /// to another agent ([`super::leaves_agent_to_run`]) and that a used-up account is refused too, since
@@ -259,7 +259,7 @@ async fn start_session(
     }
     let mut independent = false;
     if let Some(owner) = &request.bound_to {
-        if !owner_can_take_sessions(state, &task.console_id, owner)? {
+        if !owner_can_take_sessions(state, &task.workspace_id, owner)? {
             request.bound_to = None;
             independent = true;
         }
@@ -283,11 +283,11 @@ async fn start_session(
     };
     match opened {
         Ok(session) => Ok((session, independent)),
-        // The console session was archived or deleted while the opening checked the launch.
+        // The hub session was archived or deleted while the opening checked the launch.
         Err(err)
             if request.bound_to.as_deref().is_some_and(|owner| {
                 CodedError::of(&err).code == error_code::UNKNOWN_SESSION
-                    && !owner_can_take_sessions(state, &task.console_id, owner).unwrap_or(true)
+                    && !owner_can_take_sessions(state, &task.workspace_id, owner).unwrap_or(true)
             }) =>
         {
             request.bound_to = None;
@@ -305,7 +305,7 @@ fn open_request(state: &Arc<AppState>, task: &ScheduledTask) -> Result<OpenReque
     let launch = &task.launch;
     Ok(OpenRequest {
         default_title: None,
-        console_id: task.console_id.clone(),
+        workspace_id: task.workspace_id.clone(),
         project_id: task.project_id.clone(),
         agent: super::launch_agent(state, launch)?,
         account: launch.account.clone(),
@@ -326,13 +326,13 @@ fn open_request(state: &Arc<AppState>, task: &ScheduledTask) -> Result<OpenReque
     })
 }
 
-/// Whether the console session `owner` can be reported to at this moment, by the filter of
-/// `resolve_owner` for a console session: recorded, of the task's console `console_id`, and neither
+/// Whether the hub session `owner` can be reported to at this moment, by the filter of
+/// `resolve_owner` for a hub session: recorded, of the task's workspace `workspace_id`, and neither
 /// archived nor still starting (its launch may fail, and a failed launch deletes the session).
-fn owner_can_take_sessions(state: &Arc<AppState>, console_id: &str, owner: &str) -> Result<bool> {
+fn owner_can_take_sessions(state: &Arc<AppState>, workspace_id: &str, owner: &str) -> Result<bool> {
     Ok(state.store.get_session(owner)?.is_some_and(|session| {
-        session.kind == SessionKind::Console
-            && session.console_id == console_id
+        session.kind == SessionKind::Hub
+            && session.workspace_id == workspace_id
             && !matches!(
                 session.status,
                 SessionStatus::Starting | SessionStatus::Archived

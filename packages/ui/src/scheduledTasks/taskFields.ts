@@ -13,18 +13,18 @@ import { argsOf, DEFAULT_TIMEOUT_SECONDS } from "./scriptText";
 /** `OptionSelect`'s value for Report to's "None"; a session id is never this. */
 export const NO_OWNER = "none";
 
-/** `OptionSelect`'s value for Project's "None", which starts a console session; a project id is never this. */
+/** `OptionSelect`'s value for Project's "None", which starts a hub session; a project id is never this. */
 export const NO_PROJECT = "none";
 
 /** What the task form edits besides the agent and its launch settings, which the session dialog's launch choice holds
  * (`useLaunchChoice`). Each field is held as its control holds it, so a time being typed is kept as typed. */
 export interface TaskFields {
-  /** The console the task starts a session in. */
-  consoleId: string;
-  /** The project it starts a session in, or `NO_PROJECT` for a console session. */
+  /** The workspace the task starts a session in. */
+  workspaceId: string;
+  /** The project it starts a session in, or `NO_PROJECT` for a hub session. */
   projectId: string;
   name: string;
-  /** The console session a project task's session reports to, or `NO_OWNER`. */
+  /** The hub session a project task's session reports to, or `NO_OWNER`. */
   boundTo: string;
   prompt: string;
   /** The schedule's kind; `undefined` for a saved task whose kind this client does not know (a newer daemon's), which
@@ -74,17 +74,17 @@ export const CATCH_UP_HOURS: readonly number[] = [0, 1, 6, 12, 24, 72, 168];
 const DEFAULT_TIME = { hour: 9, minute: 0 };
 
 /** The fields as `task` holds them, or as a new task's start: a daily schedule at 9:00, a one-off at the next full hour
- * after `now`, a monthly or yearly schedule on the day (and month) `now` falls on, and a console session of `consoleId`. A schedule's other kinds start at their defaults, so switching to
+ * after `now`, a monthly or yearly schedule on the day (and month) `now` falls on, and a hub session of `workspaceId`. A schedule's other kinds start at their defaults, so switching to
  * one shows sensible values. A one-off's date and time and a new monthly or yearly schedule's day are read in `zone`, the daemon's (the window's own where
  * `undefined`). A saved task whose schedule is of a kind this client does not know has no kind, and the defaults. */
-export function fieldsOf(task: ScheduledTask | undefined, consoleId: string | undefined, now: number, zone?: string, paths?: HostPaths): TaskFields {
+export function fieldsOf(task: ScheduledTask | undefined, workspaceId: string | undefined, now: number, zone?: string, paths?: HostPaths): TaskFields {
   const nextHour = Math.ceil((now + 1) / 3_600_000) * 3_600_000;
   const schedule = task && isKnownScheduleKind(task.schedule.kind) ? task.schedule : undefined;
   const time = schedule && "time" in schedule ? schedule.time : DEFAULT_TIME;
   const script = task?.script;
   const timeout = timeoutParts(script?.timeout_seconds ?? DEFAULT_TIMEOUT_SECONDS);
   return {
-    consoleId: task?.console_id ?? consoleId ?? "",
+    workspaceId: task?.workspace_id ?? workspaceId ?? "",
     projectId: task?.project_id ?? NO_PROJECT,
     name: task?.launch.title ?? "",
     boundTo: task?.project_id ? (task.launch.bound_to ?? NO_OWNER) : NO_OWNER,
@@ -215,7 +215,7 @@ export function scheduleOf(fields: TaskFields, zone?: string): Schedule | undefi
 
 /** The launch settings the form saves: the name, the agent and account (`choice`: the ones picked, or a saved task's own
  * while the user has picked none, which may leave either to the target at each run), the model, effort and
- * compatibility switches the user set (absent ones follow the target at each run), and for a project task the console
+ * compatibility switches the user set (absent ones follow the target at each run), and for a project task the hub
  * session it reports to. */
 export function launchOf(fields: Pick<TaskFields, "name" | "boundTo">, choice: Pick<ScheduledTaskLaunch, "agent" | "account">, overrides: LaunchOverrides | undefined, projectTask: boolean): ScheduledTaskLaunch {
   const title = fields.name.trim();
@@ -230,7 +230,7 @@ export function launchOf(fields: Pick<TaskFields, "name" | "boundTo">, choice: P
   };
 }
 
-/** `launch` without the parts the form's other fields hold (the name and the console session to report to), which follow
+/** `launch` without the parts the form's other fields hold (the name and the hub session to report to), which follow
  * the saved task on their own. */
 function launchSettings(launch: ScheduledTaskLaunch): ScheduledTaskLaunch {
   const { title: _title, bound_to: _owner, ...rest } = launch;
@@ -246,7 +246,7 @@ export function sameLaunch(left: ScheduledTaskLaunch, right: ScheduledTaskLaunch
 }
 
 /** Whether two launches, either of them none, hold the same agent, account and launch settings, whatever their names and
- * the console sessions they report to. */
+ * the hub sessions they report to. */
 export function sameLaunchSettings(left: ScheduledTaskLaunch | undefined, right: ScheduledTaskLaunch | undefined): boolean {
   if (left === undefined || right === undefined) return left === right;
   return sameLaunch(launchSettings(left), launchSettings(right));

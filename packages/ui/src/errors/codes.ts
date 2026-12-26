@@ -176,13 +176,13 @@ const CORE_CODES = {
   configuration_version_unsupported: { origin: "daemon", recovery: "configuration", codeParams: ["version", "oldest", "supported"] },
   conflicting_fields: { origin: "daemon", unexpected: "the window never sends two fields that exclude each other", codeParams: ["first", "second"] },
   connection_closed: { origin: "client", recovery: "connection" },
-  console_has_running_sessions: { origin: "daemon", recovery: "stopSessions", recoveryLine: true },
-  // `console_session_never_bound` and `session_not_bound_to_owner` cannot come from the UI: the window sends
+  workspace_has_running_sessions: { origin: "daemon", recovery: "stopSessions", recoveryLine: true },
+  // `hub_session_never_bound` and `session_not_bound_to_owner` cannot come from the UI: the window sends
   // release_session without an owner, and offers Unbind only on a bound project session and Bind to only on an
   // independent one.
-  console_session_never_bound: { origin: "daemon", recovery: "none" },
-  console_session_trust_not_asked: { origin: "daemon", unexpected: "the window never offers to answer a console session's trust confirmation" },
-  conversation_held_in_console: { origin: "ui", recordIds: ["session", "console"], nameParams: ["session", "console"] },
+  hub_session_never_bound: { origin: "daemon", recovery: "none" },
+  hub_session_trust_not_asked: { origin: "daemon", unexpected: "the window never offers to answer a hub session's trust confirmation" },
+  conversation_held_in_workspace: { origin: "ui", recordIds: ["session", "workspace"], nameParams: ["session", "workspace"] },
   conversation_held_in_project: { origin: "ui", recordIds: ["session", "project"], nameParams: ["session", "project"] },
   conversation_in_session: { origin: "daemon", recovery: "conversation", recoveryLine: true, recordIds: ["session"], nameParams: ["session"] },
   conversation_not_followed: { origin: "daemon", unexpected: "the window never reads a session's conversation feed" },
@@ -301,10 +301,10 @@ const CORE_CODES = {
   handoff_move_failed: { origin: "daemon", unexpected: "shown as the failure its `reason_code` names", nested: "failure", alertTitle: true, recordIds: ["receiving_session"], nameParams: ["receiving_session"] },
   handoff_to_same_agent: { origin: "daemon", unexpected: "the handoff dialog never offers the session's own agent" },
   holders_in_service: { origin: "daemon", recovery: "none", codeParams: ["command"], uiParams: { command: "systemctl" } },
-  // The console dialog draws a picked image into a data URL scaled down to the limit, so only an imported
+  // The workspace dialog draws a picked image into a data URL scaled down to the limit, so only an imported
   // configuration carries an avatar that is not an image or is too large.
-  icon_not_an_image: { origin: "daemon", recovery: "avatarImage", variants: { import: { nameParams: ["console_name"] } }, variantOf: (params) => params.console_name ? "import" : undefined },
-  icon_too_large: { origin: "daemon", recovery: "avatarSize", variants: { import: { nameParams: ["console_name"] } }, variantOf: (params) => params.console_name ? "import" : undefined },
+  icon_not_an_image: { origin: "daemon", recovery: "avatarImage", variants: { import: { nameParams: ["workspace_name"] } }, variantOf: (params) => params.workspace_name ? "import" : undefined },
+  icon_too_large: { origin: "daemon", recovery: "avatarSize", variants: { import: { nameParams: ["workspace_name"] } }, variantOf: (params) => params.workspace_name ? "import" : undefined },
   import_accounts_missing: { origin: "daemon", recovery: "configuration" },
   import_connectors_missing: { origin: "daemon", recovery: "configuration" },
   import_agent_missing: { origin: "daemon", recovery: "configuration" },
@@ -473,7 +473,7 @@ const CORE_CODES = {
   reset_credit_not_signed_in: { origin: "daemon", recovery: "resetCreditLogin", defaultAccountParams: ["account"], nameParams: ["account"] },
   reset_credit_timed_out: { origin: "daemon", recovery: "none" },
   restore_not_on_branch: { origin: "daemon", recovery: "branch", recoveryLine: true },
-  resume_for_console_session: { origin: "daemon", unexpected: "the window never asks to resume a conversation for a console session" },
+  resume_for_hub_session: { origin: "daemon", unexpected: "the window never asks to resume a conversation for a hub session" },
   resume_id_invalid: { origin: "daemon", recovery: "conversation", codeParams: ["example"], uiParams: { example: EXAMPLE_CONVERSATION_ID } },
   session_already_bound: { origin: "daemon", recovery: "none" },
   session_already_on_account: { origin: "daemon", recovery: "session" },
@@ -541,7 +541,7 @@ const CORE_CODES = {
   unknown_account: { origin: "daemon", recovery: "account", recordIds: ["account"], nameParams: ["account"] },
   unknown_branch: { origin: "daemon", recovery: "branch", codeParams: ["branch"] },
   unknown_commit: { origin: "daemon", recovery: "refresh", codeParams: ["commit"] },
-  unknown_console: { origin: "daemon", recovery: "refresh", recordIds: ["console"], nameParams: ["console"] },
+  unknown_workspace: { origin: "daemon", recovery: "refresh", recordIds: ["workspace"], nameParams: ["workspace"] },
   unknown_extension: { origin: "daemon", recovery: "none" },
   unknown_extension_marketplace: { origin: "daemon", recovery: "none" },
   unknown_marketplace_plugin: { origin: "daemon", recovery: "none", codeParams: ["plugin"] },

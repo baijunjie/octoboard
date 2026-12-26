@@ -13,7 +13,7 @@ export interface ActionMenuItem {
    * its text value for typeahead. It takes the pointer as `label` does, so a tooltip or marquee in it
    * needs nothing added (see `labelPointerClass`). */
   content?: React.ReactNode;
-  /** A lucide glyph, or any element of about the same size (an agent's mark, a console's avatar). */
+  /** A lucide glyph, or any element of about the same size (an agent's mark, a workspace's avatar). */
   icon: LucideIcon | React.ReactElement;
   /** Added to a lucide glyph's own classes (`rtl:-scale-x-100` for one whose meaning is a direction);
    * an element keeps the classes it was given. */
@@ -26,7 +26,7 @@ export interface ActionMenuItem {
   destructive?: boolean;
   closeOnSelect?: boolean;
   disabled?: boolean;
-  /** The accessible name when it should say more than `label` (a console and what is going on in it). */
+  /** The accessible name when it should say more than `label` (a workspace and what is going on in it). */
   ariaLabel?: string;
   /** Drawn after the label, at the item's end edge (a status marker). */
   end?: React.ReactNode;

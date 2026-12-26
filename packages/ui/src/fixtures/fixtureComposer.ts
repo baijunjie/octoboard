@@ -147,7 +147,7 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
       const from = sessionOf(body.session);
       const target = sessionOf(body.to);
       // As the daemon checks it before looking the message up: only another session of the message's own level, in its
-      // project (a project session) or console (a console session).
+      // project (a project session) or workspace (a hub session).
       const sameLevel = from.id !== target.id && transferableBetween(from, target);
       if (!sameLevel) return fail({ code: "unreadable_request", params: { field: "to" }, message: `a queued message of ${from.id} cannot be transferred to ${target.id}` });
       const message = messageOf(body.session, body.message);

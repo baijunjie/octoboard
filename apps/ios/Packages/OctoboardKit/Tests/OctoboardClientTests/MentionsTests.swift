@@ -10,10 +10,11 @@ private let claude = ControlOutput.SkillMention(prefix: "/", anywhere: false)
 private let codex = ControlOutput.SkillMention(prefix: "$", anywhere: true)
 
 private func session(
-  _ id: String, console: String = "c1", project: String? = "p1", title: String, status: String = "idle",
+  _ id: String, workspace: String = "c1", project: String? = "p1", title: String, status: String = "idle",
   startedAt: Int = 0
 ) throws -> ControlOutput.Session {
-  try decoded(F.session(id: id, console: console, project: project, title: title, status: status, startedAt: startedAt))
+  try decoded(
+    F.session(id: id, workspace: workspace, project: project, title: title, status: status, startedAt: startedAt))
 }
 
 @Suite struct MentionsTests {
@@ -75,19 +76,19 @@ private func session(
     #expect(Mentions.skills(skills, query: "").map(\.name) == ["Reviewer", "apply", "pr-review", "review", "zeta"])
   }
 
-  @Test func sessionsAreTheSameProjectsThenTheConsolesThenOthersTheNewestFirst() throws {
+  @Test func sessionsAreTheSameProjectsThenTheWorkspacesThenOthersTheNewestFirst() throws {
     let current = try session("s0", title: "Me")
     let all = [
       current,
-      try session("other", console: "c2", project: "p9", title: "Fix other", startedAt: 9),
-      try session("console", project: nil, title: "Fix console", startedAt: 5),
+      try session("other", workspace: "c2", project: "p9", title: "Fix other", startedAt: 9),
+      try session("workspace", project: nil, title: "Fix workspace", startedAt: 5),
       try session("old", title: "Fix old", startedAt: 1),
       try session("new", title: "Fix new", startedAt: 3),
       try session("gone", title: "Fix gone", status: "archived", startedAt: 4),
       try session("nope", title: "Unrelated", startedAt: 8),
     ]
     let offered = Mentions.sessions(all, current: current, query: "fix", title: \.title)
-    #expect(offered.map(\.id) == ["new", "old", "console", "other"])
+    #expect(offered.map(\.id) == ["new", "old", "workspace", "other"])
   }
 
   @Test func aPathMatchesWhereItsCharactersAllFallInOrderAcrossItsDirectories() {
@@ -186,11 +187,11 @@ private func session(
       ])
   }
 
-  @Test func aConsoleSessionHasNoProjectSoItsConsoleComesFirst() throws {
-    let current = try session("cs", project: nil, title: "Console")
+  @Test func aHubSessionHasNoProjectSoItsWorkspaceComesFirst() throws {
+    let current = try session("cs", project: nil, title: "Workspace")
     let all = [
       current,
-      try session("other", console: "c2", project: "p9", title: "Elsewhere", startedAt: 90),
+      try session("other", workspace: "c2", project: "p9", title: "Elsewhere", startedAt: 90),
       try session("older", project: nil, title: "Older", startedAt: 10),
       try session("same", project: "p1", title: "Same project", startedAt: 20),
       try session("newer", project: "p2", title: "Newer", startedAt: 30),

@@ -88,7 +88,7 @@ Run from the link, `octoboardd` is the application's own copy, whose `start` and
 A switch, **off to begin with**: whether Octoboard resumes the interrupted sessions each time it starts, those the
 previous run left and any interrupted before it last stopped. While the switch is off the row's description says what
 turning it on will do, and while it is on it says what is happening now, the same in every client. The daemon stores it as
-`resume_sessions_on_start` and keeps it, so every window shows the same. A console session may read and change it, and a
+`resume_sessions_on_start` and keeps it, so every window shows the same. A hub session may read and change it, and a
 configuration export that includes the General section carries it (see "Application settings: `get_settings` and
 `update_settings`" in `docs/product/agent-settings-tools.md` and "The application settings an export carries" in
 `docs/product/settings-in-a-configuration.md`). Turning it on or off resumes nothing at once: it is read when the daemon
@@ -144,7 +144,7 @@ not shown and its value is kept; when the switch is turned off by something else
 import, say — focus moves to the switch. The drop-down saves a choice as it is picked and shows the value the daemon has
 stored; a failed save is shown in an error alert saying the setting could not be saved.
 
-The daemon stores both, as `keep_awake` and `keep_awake_when`, so every client shows the same. A console session may
+The daemon stores both, as `keep_awake` and `keep_awake_when`, so every client shows the same. A hub session may
 read and change them, and a configuration export that includes the General section carries them (see
 "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md` and "The
 application settings an export carries" in `docs/product/settings-in-a-configuration.md`). What is held, and exactly
@@ -171,13 +171,13 @@ switch.
 
 ## Close idle terminals when closing the panel
 
-A switch, **off to begin with**: whether explicitly closing a Terminal panel, a project's or a console's, also closes
+A switch, **off to begin with**: whether explicitly closing a Terminal panel, a project's or a workspace's, also closes
 its idle terminals.
 The description says what turning it on will do while it is off, and what happens while it is on; either way it says
 terminals with running programs stay open. Which closes count and which terminals are kept are in "Closing the panel"
 in `docs/product/terminal-panel.md`. Turning it on closes nothing at once; it applies to later panel closes.
 
-The daemon stores it as `auto_close_idle_shell_terminals` and keeps it, so every window shows the same. A console
+The daemon stores it as `auto_close_idle_shell_terminals` and keeps it, so every window shows the same. A hub
 session may read and change it, and a configuration export that includes the General section carries it (see
 "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md` and "The
 application settings an export carries" in `docs/product/settings-in-a-configuration.md`).

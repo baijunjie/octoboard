@@ -98,15 +98,15 @@ export function BareTitleBar(): React.ReactElement {
   );
 }
 
-/** Console › Project › session title, with the session's status icon; a console session has no
- * project, so its trail is just the console and its own title. The trail fades at its end edge when
+/** Workspace › Project › session title, with the session's status icon; a hub session has no
+ * project, so its trail is just the workspace and its own title. The trail fades at its end edge when
  * too long, the icon always stays. */
 function Breadcrumb({ session, focusTerminal }: { session: Session; focusTerminal: () => void }): React.ReactElement {
   const t = useT();
   const status = useSessionShownStatus(session);
-  const consoleName = useDaemonStore((s) => s.consoles.get(session.console_id)?.name);
+  const workspaceName = useDaemonStore((s) => s.workspaces.get(session.workspace_id)?.name);
   const projectName = useDaemonStore((s) => (session.project_id ? s.projects.get(session.project_id)?.name : undefined));
-  const trail = session.kind === "console" ? [consoleName, sessionDisplayTitle(t, session)] : [consoleName, projectName, sessionDisplayTitle(t, session)];
+  const trail = session.kind === "hub" ? [workspaceName, sessionDisplayTitle(t, session)] : [workspaceName, projectName, sessionDisplayTitle(t, session)];
   return (
     <Trail names={trail.map((part) => part ?? "…")}>
       {/* After the title, before the status: a note about the terminal's display, not a status. */}
@@ -171,11 +171,11 @@ interface TitleBarProps {
   /** The sidebar lists the tasks of the Scheduled tasks page, which its toggle is named for. */
   tasksShown?: boolean;
   /** Whether the sidebar is currently shown, docked or as an open drawer; a hidden sidebar that is
-   * only floating in on hover (from its toggle or a console's avatar on the rail) does not count, since pressing
+   * only floating in on hover (from its toggle or a workspace's avatar on the rail) does not count, since pressing
    * the toggle docks it. */
   sidebarShown: boolean;
   sidebarRevealOnly?: boolean;
-  /** Whether there is a sidebar at all; with no console there is none, and its toggle would control nothing. */
+  /** Whether there is a sidebar at all; with no workspace there is none, and its toggle would control nothing. */
   hasSidebar: boolean;
   /** The docked sidebar column's target width in px (0 while hidden), which the start segment
    * follows while the sidebar can dock. */
@@ -184,7 +184,7 @@ interface TitleBarProps {
   sidebarEasing: boolean;
   onToggleSidebar: () => void;
   /** The pointer is on the sidebar's toggle: with the docked sidebar hidden, that floats it in
-   * showing the current console. */
+   * showing the current workspace. */
   onSidebarToggleEnter: () => void;
   onSidebarToggleLeave: () => void;
   /** The docked aside's width in px (0 while hidden), which the end segment follows, so the

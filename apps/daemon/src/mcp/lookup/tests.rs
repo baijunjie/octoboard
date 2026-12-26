@@ -1,45 +1,45 @@
 use super::*;
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{
-    arguments, bound_coordinator_state, peer_state, refused, shared_console_state,
+    arguments, bound_coordinator_state, peer_state, refused, shared_workspace_state,
 };
 use crate::protocol::{error_code, AgentId, CodedError, SessionStatus};
 use serde_json::json;
 
 /// The one ownership check, exercised through each write-side tool: a session that is unbound,
-/// bound to the other console session, a console session, or from another console is refused
+/// bound to the other hub session, a hub session, or from another workspace is refused
 /// with a reason. For the two tools whose success would change the session, the session is also
 /// checked to be untouched; `instruct_session` has no such visible effect to compare.
 #[tokio::test]
 async fn writes_are_refused_for_sessions_the_caller_does_not_own() {
-    let (state, _dir) = shared_console_state("tool-surface-writes");
+    let (state, _dir) = shared_workspace_state("tool-surface-writes");
     let cases = [
         (
             "instruct_session",
             "of-b",
-            "bound to another console session, `b`",
+            "bound to another hub session, `b`",
         ),
         ("instruct_session", "loose", "not bound to any session"),
-        ("instruct_session", "b", "is a console session;"),
+        ("instruct_session", "b", "is a hub session;"),
         ("instruct_session", "foreign", "not bound to any session"),
         (
             "interrupt_session",
             "of-b",
-            "bound to another console session, `b`",
+            "bound to another hub session, `b`",
         ),
         ("interrupt_session", "loose", "not bound to any session"),
-        ("interrupt_session", "b", "is a console session;"),
+        ("interrupt_session", "b", "is a hub session;"),
         (
             "archive_session",
             "of-b",
-            "bound to another console session, `b`",
+            "bound to another hub session, `b`",
         ),
         ("archive_session", "loose", "not bound to any session"),
         ("archive_session", "a", "your own session"),
         (
             "resume_session",
             "archived-of-b",
-            "bound to another console session, `b`",
+            "bound to another hub session, `b`",
         ),
     ];
     for (tool, target, reason) in cases {
@@ -87,14 +87,14 @@ async fn writes_are_refused_for_sessions_the_caller_does_not_own() {
     assert_eq!(archived.status, SessionStatus::Archived);
 }
 
-/// The console session reads a coordinator with a parent as bound to a console session and yours,
+/// The hub session reads a coordinator with a parent as bound to a hub session and yours,
 /// and its own sessions as bound to a project session and not yours; acting on one of those is
 /// refused, naming the coordinator as its owner.
 #[tokio::test]
-async fn the_console_session_reads_a_bound_coordinators_sessions_but_cannot_drive_them() {
+async fn the_hub_session_reads_a_bound_coordinators_sessions_but_cannot_drive_them() {
     let (state, _dir) = bound_coordinator_state("coordinator-reads");
     for (target, owner, kind, yours) in [
-        ("starter", "a", "console", true),
+        ("starter", "a", "hub", true),
         ("mine", "starter", "project", false),
     ] {
         let read = call(
@@ -117,7 +117,7 @@ async fn the_console_session_reads_a_bound_coordinators_sessions_but_cannot_driv
             &arguments(json!({ "session": "mine", "text": "hello" })),
         )
         .await
-        .expect_err("not the console session's");
+        .expect_err("not the hub session's");
         assert!(
             err.to_string()
                 .contains("bound to a project session, `starter`"),
@@ -136,11 +136,7 @@ async fn the_console_session_reads_a_bound_coordinators_sessions_but_cannot_driv
 async fn an_unbound_project_session_acts_only_on_the_sessions_bound_to_it() {
     let (state, _dir) = peer_state("peer-writes");
     let cases = [
-        (
-            "instruct_session",
-            "of-a",
-            "bound to a console session, `a`",
-        ),
+        ("instruct_session", "of-a", "bound to a hub session, `a`"),
         ("instruct_session", "loose", "not bound to any session"),
         ("instruct_session", "starter", "your own session"),
         (
@@ -148,19 +144,15 @@ async fn an_unbound_project_session_acts_only_on_the_sessions_bound_to_it() {
             "other-project",
             "not bound to any session",
         ),
-        ("instruct_session", "a", "is a console session"),
-        (
-            "interrupt_session",
-            "of-a",
-            "bound to a console session, `a`",
-        ),
+        ("instruct_session", "a", "is a hub session"),
+        ("interrupt_session", "of-a", "bound to a hub session, `a`"),
         ("interrupt_session", "starter", "your own session"),
-        ("archive_session", "of-b", "bound to a console session, `b`"),
+        ("archive_session", "of-b", "bound to a hub session, `b`"),
         ("archive_session", "loose", "not bound to any session"),
         (
             "resume_session",
             "archived-of-a",
-            "bound to a console session, `a`",
+            "bound to a hub session, `a`",
         ),
     ];
     for (tool, target, reason) in cases {
@@ -209,7 +201,7 @@ async fn an_unbound_project_session_acts_only_on_the_sessions_bound_to_it() {
 /// it can take one: not for an archived session, which it refuses.
 #[test]
 fn the_refusal_to_act_on_a_session_offers_inform_session_only_while_it_can_take_it() {
-    let (state, _dir) = shared_console_state("refusal-hint");
+    let (state, _dir) = shared_workspace_state("refusal-hint");
     let caller = state.session_record("a").unwrap();
     let refusal = |id: &str| {
         resolve_owned_session(&state, &caller, id)
@@ -242,7 +234,7 @@ fn the_refusal_to_act_on_a_session_offers_inform_session_only_while_it_can_take_
 /// is told to say it to the user instead, since `inform_session` is refused for it.
 #[tokio::test]
 async fn a_refusal_to_drive_a_session_that_is_not_the_callers_names_inform_session() {
-    let (state, _dir) = shared_console_state("tool-refusal-send-message");
+    let (state, _dir) = shared_workspace_state("tool-refusal-send-message");
     for target in ["of-b", "loose", "b"] {
         let message = refused(
             &state,

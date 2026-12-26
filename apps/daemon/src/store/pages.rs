@@ -199,16 +199,18 @@ mod tests {
 
     use crate::store::test_support::*;
 
-    /// Pages belong to the console session that pushed them: listing is per console session even
-    /// within one console, a tie on `created_at` resolves by id, and deleting a console session
+    /// Pages belong to the hub session that pushed them: listing is per hub session even
+    /// within one workspace, a tie on `created_at` resolves by id, and deleting a hub session
     /// takes its pages and no one else's.
     #[test]
-    fn pages_are_scoped_to_their_console_session_and_deleted_with_it() {
-        let path = temp_db("pages-per-console-session");
+    fn pages_are_scoped_to_their_hub_session_and_deleted_with_it() {
+        let path = temp_db("pages-per-hub-session");
         let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         for id in ["session-a", "session-b"] {
-            store.insert_session(&console_session(id)).unwrap();
+            store.insert_session(&hub_session(id)).unwrap();
         }
         for page in [
             crate::test_support::test_page("a-1", "session-a", 1),
@@ -234,7 +236,7 @@ mod tests {
         assert!(ids("session-a").is_empty());
         assert_eq!(ids("session-b"), ["b-1"]);
 
-        store.delete_console("console-1").unwrap();
+        store.delete_workspace("workspace-1").unwrap();
         assert!(ids("session-b").is_empty());
         assert!(store.get_page("b-1").unwrap().is_none());
     }
@@ -246,9 +248,11 @@ mod tests {
     fn delete_pages_reports_only_what_it_removed_and_rolls_back_on_a_foreign_id() {
         let path = temp_db("delete-pages");
         let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         for id in ["session-a", "session-b"] {
-            store.insert_session(&console_session(id)).unwrap();
+            store.insert_session(&hub_session(id)).unwrap();
         }
         for page in [
             crate::test_support::test_page("a-1", "session-a", 1),
@@ -292,8 +296,10 @@ mod tests {
     fn a_pages_content_and_submission_round_trip() {
         let path = temp_db("page-round-trip");
         let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
-        store.insert_session(&console_session("session-a")).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
+        store.insert_session(&hub_session("session-a")).unwrap();
         let content = crate::protocol::PageContent::parse(&serde_json::json!({
             "title": "T",
             "body": [

@@ -17,7 +17,7 @@ on it is the model's own call (see "This boundary is framing, not enforcement" i
 
 | What reaches the session | How it begins | Where it is specified |
 |---|---|---|
-| An instruction from its parent session, sent with `instruct_session` or as `resume_session`'s `text` | "Instruction from your parent session", see "A parent session's instruction" below | "The console session's tools" in `docs/product/hub-orchestration.md` |
+| An instruction from its parent session, sent with `instruct_session` or as `resume_session`'s `text` | "Instruction from your parent session", see "A parent session's instruction" below | "The hub session's tools" in `docs/product/hub-orchestration.md` |
 | A report from a session under it | "Report from your child session", naming the reporting session and its project | "The report as the owner reads it" in `docs/product/reporting-to-owners.md` |
 | The answers to the questions it asked in the Questions card | "Questions card answers", naming the question set | "The answers message" in `docs/product/questions-card.md` |
 | Information another session shared with it | "Information from your parent session", "Information from your child session" or "Information from another session", by what the sender is to the receiver, naming the sender | "Information as the receiver reads it" in `docs/product/information-between-sessions.md` |
@@ -28,7 +28,7 @@ on it is the model's own call (see "This boundary is framing, not enforcement" i
 | The first work prompt of a session taking over a handed-off session | "You are taking over the work of the", naming the original | "What the receiving session takes over" in `docs/product/handing-off-sessions.md` |
 
 A header that names a session — a parent session's instruction, a report, information and its copy — names it as the
-<kind> session `<id>` ("<title>"), `<kind>` being `console` or `project`, and says what that session is to the reader:
+<kind> session `<id>` ("<title>"), `<kind>` being `hub` or `project`, and says what that session is to the reader:
 its parent session, its child session, or another session. A title is put on one line.
 
 The text a session passed along — a report's summary, shared information, a note left with a handoff or a release — is
@@ -55,7 +55,7 @@ Instruction from your parent session, the <kind> session `<id>` ("<title>"). It 
 <text>
 ```
 
-`<kind>` is `console` or `project`, and `<id>` and `<title>` are the parent session's. The text follows as written,
+`<kind>` is `hub` or `project`, and `<id>` and `<title>` are the parent session's. The text follows as written,
 after a blank line, not quoted: it is work the session is to carry out, not information to weigh. When a relaunch also
 owes the session a notice of a change of owner, the notice comes first and the instruction, with its header, follows
 after a blank line (see "A change of owner told at the next launch" in `docs/product/changing-session-owners.md`).
@@ -69,7 +69,7 @@ after a blank line (see "A change of owner told at the next launch" in `docs/pro
   and is given "Information from your parent session"; one that can have sessions of its own (a coordinator) is given
   "Information from your child session", "Copy of information shared with your child session" and "Report from your
   child session"; every project session is given "Information from another session" and "Message from Octoboard:".
-- **A console session** is told in its instruction file that what sessions and Octoboard write to it begins with such
+- **A hub session** is told in its instruction file that what sessions and Octoboard write to it begins with such
   a header, naming "Report from your child session", "Information from your child session", "Information from another
   session", "Copy of information shared with your child session" and "Message from Octoboard:", and that what the user
   types in its terminal has none.
@@ -77,5 +77,5 @@ after a blank line (see "A change of owner told at the next launch" in `docs/pro
   to the user in, whoever writes it and in whatever language, short of the user asking for another (see "The guidance
   on the user's language" in `docs/product/launching-agents.md`).
 - **The tools that send an instruction** say so too: the descriptions of `instruct_session` and of `resume_session`'s
-  `text`, and the console session's instruction file, tell the caller the text arrives headed as its parent session's
+  `text`, and the hub session's instruction file, tell the caller the text arrives headed as its parent session's
   instruction, naming the caller, so the session tells it from the user's own typing.

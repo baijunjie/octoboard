@@ -1,6 +1,6 @@
 import type { Event, MemoryScope } from "../protocol";
 
-/** A change to a console's or a project place's memory, broadcast to every client whoever made it, or the set of
+/** A change to a workspace's or a project place's memory, broadcast to every client whoever made it, or the set of
  * places whose memory no project is at any more, broadcast (with no `id`) when it changes. */
 export type MemoryChangeEvent = Extract<Event, { type: "memory_saved" | "memories_deleted" | "orphaned_memory_list" }>;
 

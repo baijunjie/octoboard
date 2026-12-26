@@ -41,7 +41,7 @@ import { ShellTerminalView, type ShellTerminalViewHandle } from "./ShellTerminal
 import { useShellTabFocus } from "./useShellTabFocus";
 
 /**
- * The Terminal panel's content: the shell terminals of a project, or of a console (user-level ones,
+ * The Terminal panel's content: the shell terminals of a project, or of a workspace (user-level ones,
  * started in the home directory), as tabs, with a header action that
  * starts another. The tab strip is HeroUI's, but the terminals are not in its tab panels, which
  * exist only while their tab is selected: every terminal's view stays mounted, hidden while its tab
@@ -340,7 +340,7 @@ export function ShellTerminalPanel({
             <CenteredEmptyPanel
               icon={SquareTerminal}
               message={t("shellTerminal.none")}
-              description={t(scope.kind === "project" ? "shellTerminal.none.description" : "shellTerminal.none.description.console")}
+              description={t(scope.kind === "project" ? "shellTerminal.none.description" : "shellTerminal.none.description.workspace")}
               action={{ label: t("shellTerminal.new"), icon: Plus, onPress: () => void start() }}
             />
           )}

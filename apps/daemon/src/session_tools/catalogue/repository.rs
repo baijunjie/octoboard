@@ -34,8 +34,8 @@ pub(super) const LIST_SESSION_BRANCHES: ToolDef = ToolDef {
                   `archive` is null when that could not be judged. Read it before archiving to \
                   decide on `keep`. Use it also to see which branches `transfer_branches`, or the \
                   `branches` of `open_session` and `request_session`, can take (each must be one \
-                  the session is responsible for). `session` is any session, of any console or \
-                  project, and defaults to this one. A console session is responsible for no \
+                  the session is responsible for). `session` is any session, of any workspace or \
+                  project, and defaults to this one. A hub session is responsible for no \
                   branch, so its list is empty. `branches` in `get_session` and `list_sessions` \
                   names the same branches without the worktrees; `list_project_branches` lists \
                   a project's branches whoever is responsible for them.",
@@ -107,17 +107,17 @@ pub(super) const LIST_PROJECT_CHANGES: ToolDef = ToolDef {
                   another, give the `base` it was made against, usually the target branch in \
                   the session's report or the branch the project's directory has checked out \
                   (`git_status.branch` in `list_projects`). Only projects of this session's own \
-                  console can be read, even when the worktree or branch came from a session of \
-                  another console.",
+                  workspace can be read, even when the worktree or branch came from a session of \
+                  another workspace.",
     schema: || {
         object_schema(
             json!({
                 "project": {
                     "type": "string",
                     "description": "The project's id, or its name when that is unambiguous. \
-                                    Defaults to this session's own project; a console session \
+                                    Defaults to this session's own project; a hub session \
                                     has to give it. It must be a project of this session's own \
-                                    console.",
+                                    workspace.",
                 },
                 "worktree": {
                     "type": "string",
@@ -196,16 +196,16 @@ pub(super) const LIST_PROJECT_BRANCHES: ToolDef = ToolDef {
          short) and `default_branch` (`branch` and `commit` of the remote's default branch, given \
          only when the main working copy's branch has no `upstream` and the daemon found it, as \
          the Git mode compares that branch with it; null otherwise). Only projects of this \
-         session's own console can be read.",
+         session's own workspace can be read.",
     schema: || {
         object_schema(
             json!({
                 "project": {
                     "type": "string",
                     "description": "The project's id, or its name when that is unambiguous. \
-                                    Defaults to this session's own project; a console session \
+                                    Defaults to this session's own project; a hub session \
                                     has to give it. It must be a project of this session's own \
-                                    console.",
+                                    workspace.",
                 },
                 "limit": {
                     "type": "integer",
@@ -254,16 +254,16 @@ pub(super) const READ_PROJECT_DIFF: ToolDef = ToolDef {
                   A diff over 4 MiB, and a file over 4 MiB, are refused rather than cut. `note` \
                   is `null` unless something about `text` is worth knowing (a patch that is not \
                   plain text reads the bytes that are not UTF-8 as U+FFFD). Only projects of \
-                  this session's own console can be read.",
+                  this session's own workspace can be read.",
     schema: || {
         object_schema(
             json!({
                 "project": {
                     "type": "string",
                     "description": "The project's id, or its name when that is unambiguous. \
-                                    Defaults to this session's own project; a console session \
+                                    Defaults to this session's own project; a hub session \
                                     has to give it. It must be a project of this session's own \
-                                    console.",
+                                    workspace.",
                 },
                 "path": {
                     "type": "string",

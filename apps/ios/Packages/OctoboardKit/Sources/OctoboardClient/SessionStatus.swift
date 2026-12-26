@@ -163,9 +163,9 @@ public struct SessionStatuses: Sendable {
     return selected.map(shown)
   }
 
-  /// The badge of a console's avatar (`ConsoleAvatarBadge` in the desktop window): the raised hand while any of its
+  /// The badge of a workspace's avatar (`WorkspaceAvatarBadge` in the desktop window): the raised hand while any of its
   /// sessions shows as waiting for the user, otherwise how many of them are not archived; none when none is left.
-  public func badge<S: Sequence>(_ sessions: S) -> ConsoleBadge? where S.Element == ControlOutput.Session {
+  public func badge<S: Sequence>(_ sessions: S) -> WorkspaceBadge? where S.Element == ControlOutput.Session {
     var count = 0
     for session in sessions where session.status != .archived {
       if shown(session) == .waitingUser { return .waiting }
@@ -175,8 +175,8 @@ public struct SessionStatuses: Sendable {
   }
 }
 
-/// What a console's avatar carries: the raised hand, or how many of its sessions are not archived.
-public enum ConsoleBadge: Equatable, Sendable {
+/// What a workspace's avatar carries: the raised hand, or how many of its sessions are not archived.
+public enum WorkspaceBadge: Equatable, Sendable {
   case waiting
   case count(Int)
 }

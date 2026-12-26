@@ -8,7 +8,7 @@ import { focusFellToPage } from "./regionFocus";
 /** Renders nothing; when it unmounts while focus is inside `from` (a selector, or a function finding the
  * element when it is not one a selector can name), calls `to` to move it. It is for
  * a handoff whose trigger is a render rather than a call site, such as the daemon taking the last
- * console away. The user did not ask for the move, so the ring follows the last input
+ * workspace away. The user did not ask for the move, so the ring follows the last input
  * (`ringForAutomaticFocus`): a key shows the destination's focus ring, a press never does. With `ring` false
  * that is left to `to`, for one that moves focus only on some of its calls. `to` runs inside React's commit,
  * where React drops the focus event, so a destination whose ring comes from react-aria's `useFocusRing` gets

@@ -218,20 +218,20 @@ final class AcceptancePanelsUITests: AcceptanceTestCase {
     let project = try addProject("library", name: "Processes")
     let owner = try openSession("Runs processes", project: project)
     let bystander = try openSession("Runs one more", project: project)
-    let consoleSession = try openSession("Console processes")
-    for session in [owner, bystander, consoleSession] { waitUntilIdle(session) }
+    let hubSession = try openSession("Workspace processes")
+    for session in [owner, bystander, hubSession] { waitUntilIdle(session) }
     try start([4321, 4322], in: owner)
-    try start([4323], in: consoleSession)
+    try start([4323], in: hubSession)
     try start([4324], in: bystander)
 
     try open()
     tap("Processes")
     text(containing: "Total memory: ").waitOrFail()
     text("Projects (1)").waitOrFail()
-    text("Console sessions (1)").waitOrFail()
+    text("Hub sessions (1)").waitOrFail()
     let counts = try peer.ask("list_all_processes")["counts"] as? [DaemonPeer.Record] ?? []
     XCTAssertEqual(counts.first { $0["project_id"] as? String == project }?["trees"] as? Int, 3)
-    XCTAssertEqual(counts.first { $0["session_id"] as? String == consoleSession }?["trees"] as? Int, 1)
+    XCTAssertEqual(counts.first { $0["session_id"] as? String == hubSession }?["trees"] as? Int, 1)
     let row = button(startingWith: "\(isolated("Processes")) in ").waitOrFail()
     XCTAssertTrue(row.label.contains(" has 3 processes running."), row.label)
     XCTAssertTrue(row.label.contains(" of memory. Show the processes panel."), row.label)
@@ -278,9 +278,9 @@ final class AcceptancePanelsUITests: AcceptanceTestCase {
     try peer.ask("stop_processes", ["ids": left.compactMap { $0["id"] as? String }])
   }
 
-  /// A console session's row in the overview leads to a panel of its own, which lists that session's processes alone.
+  /// A hub session's row in the overview leads to a panel of its own, which lists that session's processes alone.
   @MainActor
-  func testAConsoleSessionsProcessesOpenFromTheOverview() throws {
+  func testAHubSessionsProcessesOpenFromTheOverview() throws {
     let session = try openSession("Runs two")
     let other = try openSession("Runs another")
     for session in [session, other] { waitUntilIdle(session) }
@@ -289,8 +289,8 @@ final class AcceptancePanelsUITests: AcceptanceTestCase {
 
     try open()
     tap("Processes")
-    text("Console sessions (2)").waitOrFail()
-    let row = { (title: String) in self.button(startingWith: "\(self.isolated("\(title)｜\(self.console)")) in ") }
+    text("Hub sessions (2)").waitOrFail()
+    let row = { (title: String) in self.button(startingWith: "\(self.isolated("\(title)｜\(self.workspace)")) in ") }
     let rows = [(row("Runs two").waitOrFail(), session, 2), (row("Runs another").waitOrFail(), other, 1)]
     // Both clients read the counts again every few seconds, so they agree once their readings meet.
     eventually("The rows do not show the counts and memory the second client reads", timeout: 30) {
@@ -303,19 +303,19 @@ final class AcceptancePanelsUITests: AcceptanceTestCase {
         return row.label.hasSuffix(" \(running) \(Self.size(bytes)) of memory. Show the processes panel.")
       }
     }
-    attach("Console sessions in the processes overview")
+    attach("Hub sessions in the processes overview")
 
     rows[0].0.tap()
     for seconds in [4331, 4332] { text("/bin/sleep \(seconds)").waitOrFail() }
     XCTAssertFalse(text("/bin/sleep 4333").exists, "Another session's process is listed")
-    XCTAssertFalse(button("Filter by session").exists, "A console session's panel offers a session filter")
+    XCTAssertFalse(button("Filter by session").exists, "A hub session's panel offers a session filter")
     let cards = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' of memory'"))
     eventually("The cards do not show the memory the second client reads", timeout: 30) {
       let read = ((try? self.trees(["session_id": session])) ?? []).compactMap { $0["memory_bytes"] as? Int }
       let shown = cards.allElementsBoundByIndex.map { $0.label.components(separatedBy: " of memory")[0] }
       return read.count == 2 && shown.sorted() == read.map(Self.size).sorted()
     }
-    attach("Process cards of a console session")
+    attach("Process cards of a hub session")
     let ids = try [session, other].flatMap { try trees(["session_id": $0]) }.compactMap { $0["id"] as? String }
     try peer.ask("stop_processes", ["ids": ids])
   }

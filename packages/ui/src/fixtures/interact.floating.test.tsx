@@ -16,7 +16,7 @@ import { testDaemon } from "../test/testDaemon";
 import { matchesWidthQuery } from "../test/viewport";
 import type { ClientRequestBody, Project } from "../protocol";
 import { settleInAct } from "./clockTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./builders";
 import { createUi } from "./interact";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,11 +75,11 @@ it("shows the group a toggle press floated in for as long as the pointer rests o
       // No storage: nothing was kept.
     }
   });
-  const console_ = consoleOf("c-float", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
-  const session = sessionOf("s-site", console_.id, project.id, "Fix header", "idle");
+  const workspace_ = workspaceOf("c-float", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
+  const session = sessionOf("s-site", workspace_.id, project.id, "Fix header", "idle");
   const daemon = testDaemon({
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [session] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [session] }),
     request: vi.fn(async (body: ClientRequestBody) => (body.type === "list_processes" ? { type: "processes_listed", id: null, trees: [] } : { type: "ack", id: null })) as Daemon["request"],
   });
   mountForTooltip(

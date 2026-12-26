@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::*;
-use crate::config_document::export::{self, ConsoleScope, Selection};
+use crate::config_document::export::{self, Selection, WorkspaceScope};
 use crate::coordinator::handle;
 use crate::protocol::{
     error_code, AgentId, ConnectorOAuth, ConnectorOAuthInput, ConnectorTransport,
-    ConnectorValueInput, Console, Event, ExtensionSessionKinds, RequestBody, SettingsSection,
+    ConnectorValueInput, Event, ExtensionSessionKinds, RequestBody, SettingsSection, Workspace,
 };
 use crate::state::AppState;
 use crate::test_support::{app_state, code_of};
@@ -23,18 +23,18 @@ pub(in crate::config_document) const SECRET_VALUES: [&str; 3] = [
 /// The reference the fixture's OAuth sign-in keeps its tokens under.
 pub(in crate::config_document) const SIGN_IN_REFERENCE: &str = "zeta-sign-in-reference";
 
-pub(in crate::config_document) fn console(id: &str, name: &str, created_at: i64) -> Console {
-    Console {
+pub(in crate::config_document) fn workspace(id: &str, name: &str, created_at: i64) -> Workspace {
+    Workspace {
         id: id.to_string(),
         name: name.to_string(),
-        workdir: format!("/consoles/{id}"),
+        workdir: format!("/workspaces/{id}"),
         default_agent: AgentId::CODEX,
         project_session_agent: None,
         accounts: Default::default(),
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at,
         versions: Default::default(),
     }
@@ -66,8 +66,8 @@ async fn create(state: &Arc<AppState>, name: &str, server: ConnectorServerInput)
     }
 }
 
-/// Two consoles (`console-1`, then `console-2`) and two connectors, created with secrets set:
-/// `Alpha`, a local server turned off whose rules name each console, and `zeta`, a remote server
+/// Two workspaces (`workspace-1`, then `workspace-2`) and two connectors, created with secrets set:
+/// `Alpha`, a local server turned off whose rules name each workspace, and `zeta`, a remote server
 /// that signs in with OAuth with a client id and secret, signed in, with the default rules.
 /// Answers the ids of `Alpha` and `zeta`.
 pub(in crate::config_document) async fn library_with_connectors(
@@ -75,11 +75,11 @@ pub(in crate::config_document) async fn library_with_connectors(
 ) -> (String, String) {
     state
         .store
-        .insert_console(&console("console-1", "Hub", 1))
+        .insert_workspace(&workspace("workspace-1", "Hub", 1))
         .unwrap();
     state
         .store
-        .insert_console(&console("console-2", "Lab", 2))
+        .insert_workspace(&workspace("workspace-2", "Lab", 2))
         .unwrap();
     let zeta = create(
         state,
@@ -135,18 +135,18 @@ pub(in crate::config_document) async fn library_with_connectors(
             &alpha,
             &[
                 ExtensionRule {
-                    console_ids: Some(vec!["console-2".to_string(), "console-1".to_string()]),
+                    workspace_ids: Some(vec!["workspace-2".to_string(), "workspace-1".to_string()]),
                     session_kinds: ExtensionSessionKinds::Project,
                     agents: Some(vec![AgentId::CLAUDE]),
                 },
                 ExtensionRule {
-                    console_ids: Some(vec!["console-1".to_string()]),
+                    workspace_ids: Some(vec!["workspace-1".to_string()]),
                     session_kinds: ExtensionSessionKinds::Both,
                     agents: None,
                 },
                 ExtensionRule {
-                    console_ids: None,
-                    session_kinds: ExtensionSessionKinds::Console,
+                    workspace_ids: None,
+                    session_kinds: ExtensionSessionKinds::Hub,
                     agents: Some(Vec::new()),
                 },
             ],
@@ -160,9 +160,9 @@ pub(in crate::config_document) async fn library_with_connectors(
     (alpha, zeta)
 }
 
-fn selection(consoles: ConsoleScope, connectors: bool) -> Selection {
+fn selection(workspaces: WorkspaceScope, connectors: bool) -> Selection {
     Selection {
-        consoles,
+        workspaces,
         settings: Vec::new(),
         accounts: false,
         connectors,
@@ -175,7 +175,7 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
     let (state, _dir) = app_state("config-export-connectors");
     let (alpha, zeta) = library_with_connectors(&state).await;
 
-    let document = export::build(&state.store, &selection(ConsoleScope::All, true)).unwrap();
+    let document = export::build(&state.store, &selection(WorkspaceScope::All, true)).unwrap();
     let connectors = document
         .connectors
         .as_ref()
@@ -207,24 +207,24 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
             cwd: None,
         }
     );
-    // The consoles by their place in the document, `console-1` first as created, in the order the
+    // The workspaces by their place in the document, `workspace-1` first as created, in the order the
     // rule names them.
     assert_eq!(
         alpha_doc.rules,
         vec![
             DocumentConnectorRule {
-                consoles: Some(vec![1, 0]),
+                workspaces: Some(vec![1, 0]),
                 session_kinds: ExtensionSessionKinds::Project,
                 agents: Some(vec![AgentId::CLAUDE]),
             },
             DocumentConnectorRule {
-                consoles: Some(vec![0]),
+                workspaces: Some(vec![0]),
                 session_kinds: ExtensionSessionKinds::Both,
                 agents: None,
             },
             DocumentConnectorRule {
-                consoles: None,
-                session_kinds: ExtensionSessionKinds::Console,
+                workspaces: None,
+                session_kinds: ExtensionSessionKinds::Hub,
                 agents: Some(Vec::new()),
             },
         ]
@@ -266,7 +266,7 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
     assert_eq!(
         zeta_doc.rules,
         vec![DocumentConnectorRule {
-            consoles: None,
+            workspaces: None,
             session_kinds: ExtensionSessionKinds::Both,
             agents: None,
         }]
@@ -287,39 +287,39 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
 }
 
 #[tokio::test]
-async fn a_console_the_document_does_not_carry_is_left_out_of_a_rule_and_a_rule_left_with_none_goes(
+async fn a_workspace_the_document_does_not_carry_is_left_out_of_a_rule_and_a_rule_left_with_none_goes(
 ) {
-    let (state, _dir) = app_state("config-export-connectors-one-console");
+    let (state, _dir) = app_state("config-export-connectors-one-workspace");
     library_with_connectors(&state).await;
 
     let one = export::build(
         &state.store,
-        &selection(ConsoleScope::One("console-2".to_string()), true),
+        &selection(WorkspaceScope::One("workspace-2".to_string()), true),
     )
     .unwrap();
     assert_eq!(
         one.connectors.unwrap()[0].rules,
         vec![
             DocumentConnectorRule {
-                consoles: Some(vec![0]),
+                workspaces: Some(vec![0]),
                 session_kinds: ExtensionSessionKinds::Project,
                 agents: Some(vec![AgentId::CLAUDE]),
             },
             DocumentConnectorRule {
-                consoles: None,
-                session_kinds: ExtensionSessionKinds::Console,
+                workspaces: None,
+                session_kinds: ExtensionSessionKinds::Hub,
                 agents: Some(Vec::new()),
             },
         ]
     );
 
-    let none = export::build(&state.store, &selection(ConsoleScope::None, true)).unwrap();
-    assert!(none.consoles.is_empty());
+    let none = export::build(&state.store, &selection(WorkspaceScope::None, true)).unwrap();
+    assert!(none.workspaces.is_empty());
     assert_eq!(
         none.connectors.unwrap()[0].rules,
         vec![DocumentConnectorRule {
-            consoles: None,
-            session_kinds: ExtensionSessionKinds::Console,
+            workspaces: None,
+            session_kinds: ExtensionSessionKinds::Hub,
             agents: Some(Vec::new()),
         }]
     );
@@ -331,7 +331,7 @@ async fn connectors_are_written_only_when_asked_for_and_are_something_to_export(
     library_with_connectors(&state).await;
 
     let without = serde_json::to_value(
-        export::build(&state.store, &selection(ConsoleScope::All, false)).unwrap(),
+        export::build(&state.store, &selection(WorkspaceScope::All, false)).unwrap(),
     )
     .unwrap();
     assert!(without.get("connectors").is_none(), "{without}");
@@ -339,7 +339,7 @@ async fn connectors_are_written_only_when_asked_for_and_are_something_to_export(
     // Connectors alone are an export, and absent they are not asked for.
     let alone = Selection::from_request(
         None,
-        Some(crate::protocol::ExportedConsoles::None),
+        Some(crate::protocol::ExportedWorkspaces::None),
         None,
         Some(Vec::<SettingsSection>::new()),
         None,
@@ -352,7 +352,7 @@ async fn connectors_are_written_only_when_asked_for_and_are_something_to_export(
     assert!(!unsaid.connectors);
     let nothing = Selection::from_request(
         None,
-        Some(crate::protocol::ExportedConsoles::None),
+        Some(crate::protocol::ExportedWorkspaces::None),
         None,
         Some(Vec::new()),
         None,
@@ -439,7 +439,7 @@ async fn nothing_a_plugins_servers_were_given_is_in_an_export() {
         )
         .unwrap();
 
-    let document = export::build(&state.store, &selection(ConsoleScope::All, true)).unwrap();
+    let document = export::build(&state.store, &selection(WorkspaceScope::All, true)).unwrap();
     let names: Vec<&str> = document
         .connectors
         .as_ref()
@@ -464,7 +464,7 @@ async fn nothing_a_plugins_servers_were_given_is_in_an_export() {
 #[tokio::test]
 async fn an_empty_library_exports_an_empty_list_when_asked_for() {
     let (state, _dir) = app_state("config-export-connectors-empty");
-    let document = export::build(&state.store, &selection(ConsoleScope::None, true)).unwrap();
+    let document = export::build(&state.store, &selection(WorkspaceScope::None, true)).unwrap();
     assert_eq!(document.connectors, Some(Vec::new()));
 }
 

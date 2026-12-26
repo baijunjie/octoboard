@@ -13,8 +13,7 @@ use super::rows::{
 };
 use super::Store;
 use crate::protocol::{
-    CodedError, ConsoleSessionColour, Origin, RecordTitles, Role, Session, SessionKind,
-    SessionStatus,
+    CodedError, HubSessionColour, Origin, RecordTitles, Role, Session, SessionKind, SessionStatus,
 };
 
 /// What the agent's records gave a session, to be stored if it differs from what is.
@@ -84,7 +83,7 @@ fn sql_statuses(statuses: &[SessionStatus]) -> String {
 }
 
 pub(super) const SESSION_COLUMNS: &str =
-    "id, agent, agent_session_id, console_id, project_id, host_id,
+    "id, agent, agent_session_id, workspace_id, project_id, host_id,
                                kind, origin, title, status, has_conversation, bound_to, colour,
                                ordinal, account_id, config_dir, pinned, started_at, ended_at,
                                role, terminal_title, model, effort, model_override,
@@ -97,14 +96,14 @@ impl Store {
         match &session.project_id {
             Some(id) => Ok(PathBuf::from(self.require_project(id)?.path)),
             None => Ok(PathBuf::from(
-                self.require_console(&session.console_id)?.workdir,
+                self.require_workspace(&session.workspace_id)?.workdir,
             )),
         }
     }
 
-    /// Inserts a session that is not a console session, or a console session whose colour and
-    /// ordinal are already decided (a test fixture; the daemon itself always creates a console
-    /// session through [`Self::insert_console_session`] instead, which decides them).
+    /// Inserts a session that is not a hub session, or a hub session whose colour and
+    /// ordinal are already decided (a test fixture; the daemon itself always creates a hub
+    /// session through [`Self::insert_hub_session`] instead, which decides them).
     pub fn insert_session(&self, session: &Session) -> Result<()> {
         insert_session_row(&self.lock(), session)
     }
@@ -135,13 +134,13 @@ impl Store {
         Ok(true)
     }
 
-    /// Inserts a freshly-opened console session, assigning its colour and ordinal under the same
-    /// lock as the row insert. The console's current name supplies any missing default.
+    /// Inserts a freshly-opened hub session, assigning its colour and ordinal under the same
+    /// lock as the row insert. The workspace's current name supplies any missing default.
     ///
     /// The lock prevents concurrent opens from choosing the same available colour or ordinal.
     /// Ordinals are consumed before launch and are not given back if the agent fails to start.
     /// `session.colour`, `session.ordinal` and `session.title` are overwritten.
-    pub fn insert_console_session(
+    pub fn insert_hub_session(
         &self,
         mut session: Session,
         title: Option<String>,
@@ -149,39 +148,39 @@ impl Store {
         let conn = self.lock();
         let mut stmt = conn.prepare(
             "SELECT colour FROM sessions
-             WHERE console_id = ?1 AND kind = ?2 AND status != ?3 AND colour IS NOT NULL",
+             WHERE workspace_id = ?1 AND kind = ?2 AND status != ?3 AND colour IS NOT NULL",
         )?;
         let used_colours: Vec<String> = stmt
             .query_map(
                 params![
-                    session.console_id,
-                    enum_to_text(&SessionKind::Console),
+                    session.workspace_id,
+                    enum_to_text(&SessionKind::Hub),
                     enum_to_text(&SessionStatus::Archived),
                 ],
                 |row| row.get(0),
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         drop(stmt);
-        let held: Vec<ConsoleSessionColour> = used_colours
+        let held: Vec<HubSessionColour> = used_colours
             .iter()
             .filter_map(|text| enum_from_text(text).ok())
             .collect();
         // Every entry already held: pick among all rather than refuse, since the badge is a
         // convenience, not a uniqueness guarantee the user was ever promised.
-        let colour = assign_console_session_colour(&held, uuid::Uuid::new_v4().as_u128() as usize);
-        let (ordinal, console_name): (i64, String) = conn
+        let colour = assign_hub_session_colour(&held, uuid::Uuid::new_v4().as_u128() as usize);
+        let (ordinal, workspace_name): (i64, String) = conn
             .query_row(
-                "UPDATE consoles SET next_console_session_ordinal = next_console_session_ordinal + 1
+                "UPDATE workspaces SET next_hub_session_ordinal = next_hub_session_ordinal + 1
                  WHERE id = ?1
-                 RETURNING next_console_session_ordinal - 1, name",
-                params![session.console_id],
+                 RETURNING next_hub_session_ordinal - 1, name",
+                params![session.workspace_id],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?
-            .ok_or_else(|| CodedError::unknown_console(&session.console_id))?;
+            .ok_or_else(|| CodedError::unknown_workspace(&session.workspace_id))?;
         session.colour = Some(colour);
         session.ordinal = Some(ordinal);
-        let default = session.default_title.get_or_insert(console_name);
+        let default = session.default_title.get_or_insert(workspace_name);
         session.title = title.unwrap_or_else(|| default.clone());
         insert_session_row(&conn, &session)?;
         Ok(session)
@@ -911,16 +910,12 @@ impl Store {
         Ok(())
     }
 
-    /// Sets the colour of a console session. Like `pinned`, it is the user's own statement, which
+    /// Sets the colour of a hub session. Like `pinned`, it is the user's own statement, which
     /// no other write touches.
-    pub fn set_session_colour(&self, id: &str, colour: ConsoleSessionColour) -> Result<()> {
+    pub fn set_session_colour(&self, id: &str, colour: HubSessionColour) -> Result<()> {
         self.lock().execute(
             "UPDATE sessions SET colour = ?2 WHERE id = ?1 AND kind = ?3",
-            params![
-                id,
-                enum_to_text(&colour),
-                enum_to_text(&SessionKind::Console)
-            ],
+            params![id, enum_to_text(&colour), enum_to_text(&SessionKind::Hub)],
         )?;
         Ok(())
     }
@@ -1084,30 +1079,27 @@ impl Store {
     }
 }
 
-/// The colour for a new console session: the entry `roll` selects among the palette entries not
-/// in `held` (the other non-archived console sessions of its console), or among the whole palette
+/// The colour for a new hub session: the entry `roll` selects among the palette entries not
+/// in `held` (the other non-archived hub sessions of its workspace), or among the whole palette
 /// once every entry is held. `roll` is reduced modulo the number of candidates, so any uniformly
-/// random number gives a uniform pick; see `Store::insert_console_session`.
-fn assign_console_session_colour(
-    held: &[ConsoleSessionColour],
-    roll: usize,
-) -> ConsoleSessionColour {
-    let palette = ConsoleSessionColour::PALETTE;
-    let free: Vec<ConsoleSessionColour> = palette
+/// random number gives a uniform pick; see `Store::insert_hub_session`.
+fn assign_hub_session_colour(held: &[HubSessionColour], roll: usize) -> HubSessionColour {
+    let palette = HubSessionColour::PALETTE;
+    let free: Vec<HubSessionColour> = palette
         .iter()
         .copied()
         .filter(|candidate| !held.contains(candidate))
         .collect();
-    let candidates: &[ConsoleSessionColour] = if free.is_empty() { &palette } else { &free };
+    let candidates: &[HubSessionColour] = if free.is_empty() { &palette } else { &free };
     candidates[roll % candidates.len()]
 }
 
-/// Shared by [`Store::insert_session`] and [`Store::insert_console_session`], which differ only in
+/// Shared by [`Store::insert_session`] and [`Store::insert_hub_session`], which differ only in
 /// how `colour`, `ordinal` and `title` are decided before this runs.
 fn insert_session_row(conn: &Connection, session: &Session) -> Result<()> {
     conn.execute(
         "INSERT INTO sessions
-            (id, agent, agent_session_id, console_id, project_id, host_id, kind, origin, title,
+            (id, agent, agent_session_id, workspace_id, project_id, host_id, kind, origin, title,
              status, has_conversation, bound_to, colour, ordinal, account_id, config_dir, pinned,
              started_at, ended_at, role, terminal_title, model, effort, model_override,
              effort_override, context, record_title, record_prompt, locked, observed_model, observed_effort,
@@ -1119,7 +1111,7 @@ fn insert_session_row(conn: &Connection, session: &Session) -> Result<()> {
             session.id,
             enum_to_text(&session.agent),
             session.agent_session_id,
-            session.console_id,
+            session.workspace_id,
             session.project_id,
             session.host_id,
             enum_to_text(&session.kind),
@@ -1168,7 +1160,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<Option<Session>> {
         id: row.get(0)?,
         agent,
         agent_session_id: row.get(2)?,
-        console_id: row.get(3)?,
+        workspace_id: row.get(3)?,
         project_id: row.get(4)?,
         host_id: row.get(5)?,
         kind: enum_from_row::<SessionKind>(row, 6)?,
@@ -1190,7 +1182,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<Option<Session>> {
         role: enum_from_row::<Role>(row, 19)?,
         has_conversation: row.get(10)?,
         bound_to: row.get(11)?,
-        colour: enum_from_row_opt::<ConsoleSessionColour>(row, 12)?,
+        colour: enum_from_row_opt::<HubSessionColour>(row, 12)?,
         ordinal: row.get(13)?,
         account_id: row.get(14)?,
         config_dir: row.get(15)?,
@@ -1248,8 +1240,8 @@ mod tests {
         let path = temp_db("require-session");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         store.insert_session(&session(None)).expect("session");
 
@@ -1274,7 +1266,9 @@ mod tests {
         let path = temp_db("session-launch-overrides");
         {
             let store = Store::open(&path).unwrap();
-            store.insert_console(&console(None, None, None)).unwrap();
+            store
+                .insert_workspace(&workspace(None, None, None))
+                .unwrap();
             store.insert_session(&session(None)).unwrap();
         }
         let store = Store::open(&path).unwrap();
@@ -1291,7 +1285,7 @@ mod tests {
             opened.id = format!("override-{index}");
             opened.model = model.clone();
             opened.effort = effort.clone();
-            let mut stored = store.insert_console_session(opened, None).unwrap();
+            let mut stored = store.insert_hub_session(opened, None).unwrap();
             stored.status = SessionStatus::Archived;
             stored.model = None;
             stored.effort = None;
@@ -1321,8 +1315,8 @@ mod tests {
         let path = temp_db("conditional-status");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut waiting = session(None);
         waiting.status = SessionStatus::WaitingUser;
         store.insert_session(&waiting).expect("insert");
@@ -1371,8 +1365,8 @@ mod tests {
         let path = temp_db("session-columns");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_session(&session(None)).expect("insert");
 
         store.set_session_pinned("session-1", true).unwrap();
@@ -1443,8 +1437,8 @@ mod tests {
         let path = temp_db("status-changed-at");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut idle = session(None);
         idle.status = SessionStatus::Idle;
         idle.status_changed_at = 1;
@@ -1531,8 +1525,8 @@ mod tests {
         let path = temp_db("status-changed-at-interrupt");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut working = session(None);
         working.status = SessionStatus::Working;
         working.status_changed_at = 1;
@@ -1578,8 +1572,8 @@ mod tests {
         let path = temp_db("status-changed-at-start");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut working = session(None);
         working.status = SessionStatus::Working;
         working.status_changed_at = 1;
@@ -1604,8 +1598,8 @@ mod tests {
         let path = temp_db("session-no-process");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_session(&session(None)).expect("insert");
         store
             .set_running_status("session-1", SessionStatus::Working)
@@ -1666,8 +1660,8 @@ mod tests {
         {
             let store = Store::open(&path).expect("store");
             store
-                .insert_console(&console(None, None, None))
-                .expect("console");
+                .insert_workspace(&workspace(None, None, None))
+                .expect("workspace");
             store.insert_session(&session(None)).expect("insert");
             let paused = store
                 .set_last_turn_abnormal("session-1", true)
@@ -1780,8 +1774,8 @@ mod tests {
                 let path = temp_db("session-cut-short");
                 let store = Store::open(&path).expect("store");
                 store
-                    .insert_console(&console(None, None, None))
-                    .expect("console");
+                    .insert_workspace(&workspace(None, None, None))
+                    .expect("workspace");
                 store
                     .insert_session(&Session {
                         status,
@@ -1804,8 +1798,8 @@ mod tests {
         let path = temp_db("session-cut-short-clear");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store
             .insert_session(&Session {
                 status: SessionStatus::Working,
@@ -1864,8 +1858,8 @@ mod tests {
                 let path = temp_db("session-cut-short-own");
                 let store = Store::open(&path).expect("store");
                 store
-                    .insert_console(&console(None, None, None))
-                    .expect("console");
+                    .insert_workspace(&workspace(None, None, None))
+                    .expect("workspace");
                 store
                     .insert_session(&Session {
                         status: SessionStatus::WaitingUser,
@@ -1887,8 +1881,8 @@ mod tests {
         {
             let store = Store::open(&path).expect("store");
             store
-                .insert_console(&console(None, None, None))
-                .expect("console");
+                .insert_workspace(&workspace(None, None, None))
+                .expect("workspace");
             store.insert_session(&session(None)).expect("session");
             store.add_kept_message("session-1", "one").unwrap();
             store.add_kept_message("session-1", "two").unwrap();
@@ -1911,28 +1905,28 @@ mod tests {
         assert!(store.kept_messages("session-1").unwrap().is_empty());
     }
 
-    fn open_console_session(store: &Store, id: &str) -> ConsoleSessionColour {
+    fn open_hub_session(store: &Store, id: &str) -> HubSessionColour {
         store
-            .insert_console_session(console_session(id), None)
+            .insert_hub_session(hub_session(id), None)
             .expect("inserted")
             .colour
-            .expect("a console session always gets a colour")
+            .expect("a hub session always gets a colour")
     }
 
-    /// While a free palette entry remains, a new console session never takes one a live console
-    /// session of its console holds: opening as many as the palette has entries hands out each
+    /// While a free palette entry remains, a new hub session never takes one a live hub
+    /// session of its workspace holds: opening as many as the palette has entries hands out each
     /// entry exactly once, whatever the random picks were.
     #[test]
-    fn a_console_sessions_colour_is_never_one_already_held_while_one_is_free() {
+    fn a_hub_sessions_colour_is_never_one_already_held_while_one_is_free() {
         let path = temp_db("colour-assignment");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
 
-        let palette = ConsoleSessionColour::PALETTE;
-        let mut assigned: Vec<ConsoleSessionColour> = (0..palette.len())
-            .map(|i| open_console_session(&store, &format!("session-{i}")))
+        let palette = HubSessionColour::PALETTE;
+        let mut assigned: Vec<HubSessionColour> = (0..palette.len())
+            .map(|i| open_hub_session(&store, &format!("session-{i}")))
             .collect();
         assigned.sort_by_key(|colour| palette.iter().position(|entry| entry == colour));
         assert_eq!(assigned, palette);
@@ -1942,10 +1936,10 @@ mod tests {
     /// together reach each of them.
     #[test]
     fn assign_picks_only_among_the_free_entries() {
-        let palette = ConsoleSessionColour::PALETTE;
+        let palette = HubSessionColour::PALETTE;
         let held = [palette[0], palette[palette.len() - 1]];
-        let picks: Vec<ConsoleSessionColour> = (0..palette.len() * 3)
-            .map(|roll| assign_console_session_colour(&held, roll))
+        let picks: Vec<HubSessionColour> = (0..palette.len() * 3)
+            .map(|roll| assign_hub_session_colour(&held, roll))
             .collect();
         assert!(picks.iter().all(|pick| !held.contains(pick)));
         for entry in palette {
@@ -1958,42 +1952,42 @@ mod tests {
     }
 
     /// Once every palette entry is held, assignment picks among all of them rather than refusing
-    /// — the badge is a convenience, not a promise of uniqueness once the console runs more
-    /// console sessions at once than the palette has room for.
+    /// — the badge is a convenience, not a promise of uniqueness once the workspace runs more
+    /// hub sessions at once than the palette has room for.
     #[test]
     fn assign_picks_among_the_whole_palette_once_every_entry_is_held() {
-        let held = ConsoleSessionColour::PALETTE;
-        let picks: Vec<ConsoleSessionColour> = (0..held.len())
-            .map(|roll| assign_console_session_colour(&held, roll))
+        let held = HubSessionColour::PALETTE;
+        let picks: Vec<HubSessionColour> = (0..held.len())
+            .map(|roll| assign_hub_session_colour(&held, roll))
             .collect();
         assert_eq!(picks, held);
 
         let path = temp_db("colour-wrap");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         for i in 0..held.len() {
-            open_console_session(&store, &format!("session-{i}"));
+            open_hub_session(&store, &format!("session-{i}"));
         }
         // With every entry held, the next open is still not refused and still gets a colour.
-        open_console_session(&store, "session-overflow");
+        open_hub_session(&store, "session-overflow");
     }
 
-    /// Archiving a console session frees its colour for reuse — only a *non-archived* console
-    /// session's colour counts as held, since the badge only ever needs to tell apart the console
+    /// Archiving a hub session frees its colour for reuse — only a *non-archived* hub
+    /// session's colour counts as held, since the badge only ever needs to tell apart the hub
     /// sessions currently showing side by side.
     #[test]
-    fn an_archived_console_sessions_colour_is_free_for_reuse() {
+    fn an_archived_hub_sessions_colour_is_free_for_reuse() {
         let path = temp_db("colour-archive-frees");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
-        let mut sessions: Vec<Session> = (0..ConsoleSessionColour::PALETTE.len())
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
+        let mut sessions: Vec<Session> = (0..HubSessionColour::PALETTE.len())
             .map(|i| {
                 store
-                    .insert_console_session(console_session(&format!("session-{i}")), None)
+                    .insert_hub_session(hub_session(&format!("session-{i}")), None)
                     .expect("inserted")
             })
             .collect();
@@ -2003,25 +1997,25 @@ mod tests {
         store.update_session(&archived).expect("archived");
 
         assert_eq!(
-            open_console_session(&store, "session-next"),
+            open_hub_session(&store, "session-next"),
             freed,
-            "the archived console session's colour is the only free entry, so it is the pick"
+            "the archived hub session's colour is the only free entry, so it is the pick"
         );
     }
 
     /// A colour the user chose replaces the assigned one, survives a stale write-back of the
-    /// record, counts as held for the next console session, and is ignored for a project session.
+    /// record, counts as held for the next hub session, and is ignored for a project session.
     #[test]
-    fn a_chosen_console_session_colour_is_kept_and_counts_as_held() {
+    fn a_chosen_hub_session_colour_is_kept_and_counts_as_held() {
         let path = temp_db("colour-chosen");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let first = store
-            .insert_console_session(console_session("session-0"), None)
+            .insert_hub_session(hub_session("session-0"), None)
             .expect("inserted");
-        let chosen = ConsoleSessionColour::PALETTE
+        let chosen = HubSessionColour::PALETTE
             .into_iter()
             .find(|entry| Some(*entry) != first.colour)
             .unwrap();
@@ -2032,9 +2026,9 @@ mod tests {
         assert_eq!(reread.colour, Some(chosen));
 
         // The other entries are all free but the chosen one: the next picks never take it.
-        for i in 1..ConsoleSessionColour::PALETTE.len() {
+        for i in 1..HubSessionColour::PALETTE.len() {
             assert_ne!(
-                open_console_session(&store, &format!("session-{i}")),
+                open_hub_session(&store, &format!("session-{i}")),
                 chosen,
                 "the chosen colour is held"
             );
@@ -2055,37 +2049,37 @@ mod tests {
         );
     }
 
-    /// A console session opened in a console that is gone is refused as `unknown_console`, not
+    /// A hub session opened in a workspace that is gone is refused as `unknown_workspace`, not
     /// reported as an internal failure.
     #[test]
-    fn a_console_session_in_a_missing_console_is_an_unknown_console() {
-        let path = temp_db("console-session-no-console");
+    fn a_hub_session_in_a_missing_workspace_is_an_unknown_workspace() {
+        let path = temp_db("hub-session-no-workspace");
         let store = Store::open(&path).expect("store");
 
         let refused: anyhow::Error = store
-            .insert_console_session(console_session("session-0"), None)
-            .expect_err("no such console")
+            .insert_hub_session(hub_session("session-0"), None)
+            .expect_err("no such workspace")
             .into();
-        assert_eq!(error_parts(&refused).0, error_code::UNKNOWN_CONSOLE);
-        assert_eq!(error_parts(&refused).2, "unknown console console-1");
+        assert_eq!(error_parts(&refused).0, error_code::UNKNOWN_WORKSPACE);
+        assert_eq!(error_parts(&refused).2, "unknown workspace workspace-1");
     }
 
-    /// The ordinal is one past the highest ever handed out in this console, kept on the console
-    /// record itself — not derived from which console sessions still exist — so deleting the one
-    /// that held the highest ordinal does not let a later console session reuse it.
+    /// The ordinal is one past the highest ever handed out in this workspace, kept on the workspace
+    /// record itself — not derived from which hub sessions still exist — so deleting the one
+    /// that held the highest ordinal does not let a later hub session reuse it.
     #[test]
-    fn a_console_sessions_ordinal_is_never_reused_even_after_its_session_is_deleted() {
+    fn a_hub_sessions_ordinal_is_never_reused_even_after_its_session_is_deleted() {
         let path = temp_db("ordinal-high-water-mark");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
 
         let first = store
-            .insert_console_session(console_session("session-0"), None)
+            .insert_hub_session(hub_session("session-0"), None)
             .expect("inserted");
         let second = store
-            .insert_console_session(console_session("session-1"), None)
+            .insert_hub_session(hub_session("session-1"), None)
             .expect("inserted");
         assert_eq!(first.ordinal, Some(1));
         assert_eq!(second.ordinal, Some(2));
@@ -2099,7 +2093,7 @@ mod tests {
             .is_some());
 
         let third = store
-            .insert_console_session(console_session("session-2"), None)
+            .insert_hub_session(hub_session("session-2"), None)
             .expect("inserted");
         assert_eq!(
             third.ordinal,
@@ -2108,57 +2102,59 @@ mod tests {
         );
     }
 
-    /// Defaults use the console name, including for later sessions; an explicit title is kept.
+    /// Defaults use the workspace name, including for later sessions; an explicit title is kept.
     #[test]
-    fn a_console_sessions_default_title_uses_its_console_name() {
-        let path = temp_db("console-session-title");
+    fn a_hub_sessions_default_title_uses_its_workspace_name() {
+        let path = temp_db("hub-session-title");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
 
         let defaulted = store
-            .insert_console_session(console_session("session-0"), None)
+            .insert_hub_session(hub_session("session-0"), None)
             .expect("inserted");
-        assert_eq!(defaulted.title, "Console");
+        assert_eq!(defaulted.title, "Workspace");
 
         let second = store
-            .insert_console_session(console_session("session-0b"), None)
+            .insert_hub_session(hub_session("session-0b"), None)
             .expect("inserted");
-        assert_eq!(second.title, "Console");
+        assert_eq!(second.title, "Workspace");
 
-        let mut renamed = console(None, None, None);
-        renamed.name = "Renamed console".to_string();
-        store.update_console(&renamed).expect("renamed");
+        let mut renamed = workspace(None, None, None);
+        renamed.name = "Renamed workspace".to_string();
+        store.update_workspace(&renamed).expect("renamed");
         let after_rename = store
-            .insert_console_session(console_session("session-0c"), None)
+            .insert_hub_session(hub_session("session-0c"), None)
             .expect("inserted");
-        assert_eq!(after_rename.title, "Renamed console");
+        assert_eq!(after_rename.title, "Renamed workspace");
         assert_eq!(
             store.get_session(&defaulted.id).unwrap().unwrap().title,
-            "Console"
+            "Workspace"
         );
 
         let named = store
-            .insert_console_session(
-                console_session("session-1"),
+            .insert_hub_session(
+                hub_session("session-1"),
                 Some("Investigate the outage".to_string()),
             )
             .expect("inserted");
         assert_eq!(named.title, "Investigate the outage");
-        assert_eq!(named.default_title.as_deref(), Some("Renamed console"));
+        assert_eq!(named.default_title.as_deref(), Some("Renamed workspace"));
         let changed = store
             .set_session_title(&defaulted.id, "Custom")
             .unwrap()
             .unwrap();
-        assert_eq!(changed.default_title.as_deref(), Some("Console"));
+        assert_eq!(changed.default_title.as_deref(), Some("Workspace"));
     }
 
     #[test]
     fn the_first_rename_of_a_legacy_session_preserves_its_only_name() {
         let path = temp_db("legacy-session-title");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         let legacy = session(None);
         assert!(legacy.default_title.is_none());
         store.insert_session(&legacy).unwrap();
@@ -2180,7 +2176,9 @@ mod tests {
     fn observation_boundaries_reject_stale_models_and_follow_the_retained_conversation() {
         let path = temp_db("model-boundary-source");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         let mut source = session(None);
         store.insert_session(&source).unwrap();
         let boundary = r#"{"files":{}}"#;
@@ -2233,7 +2231,9 @@ mod tests {
     fn context_survives_unrelated_writes_and_rejects_stale_sources() {
         let path = temp_db("context");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         let mut source = session(Some("/account-a"));
         source.agent_session_id = Some("native-1".to_owned());
         store.insert_session(&source).unwrap();
@@ -2327,7 +2327,9 @@ mod tests {
     fn record_titles_persist_and_follow_the_agent_session() {
         let path = temp_db("record-titles");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_session(&session(None)).unwrap();
         let mut source = store.get_session("session-1").unwrap().unwrap();
         assert_eq!(source.record_titles, RecordTitles::default());
@@ -2374,7 +2376,9 @@ mod tests {
     fn record_roots_are_kept_once_each_in_order_across_conversations() {
         let path = temp_db("record-roots");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         let first = std::env::temp_dir().join("first records");
         let second = std::env::temp_dir().join("second records");
         let mut inserted = session(None);
@@ -2405,7 +2409,9 @@ mod tests {
     fn a_conversation_id_is_forgotten_only_where_the_session_holds_it() {
         let path = temp_db("forget-agent-session-id");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_session(&session(None)).unwrap();
         store
             .set_agent_session_id("session-1", "never-started")
@@ -2447,7 +2453,9 @@ mod tests {
     fn observed_model_and_effort_persist_and_follow_the_agent_session() {
         let path = temp_db("observed");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_session(&session(None)).unwrap();
         let mut source = store.get_session("session-1").unwrap().unwrap();
         let updates = [RecordUpdate {
@@ -2493,7 +2501,9 @@ mod tests {
     fn terminal_titles_survive_unrelated_writes_and_reopening() {
         let path = temp_db("terminal-title");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_session(&session(None)).unwrap();
         let mut stale = store.get_session("session-1").unwrap().unwrap();
         assert!(stale.terminal_title.is_none());
@@ -2567,15 +2577,15 @@ mod tests {
         let path = temp_db("session-unregistered-agent");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_session(&session(None)).expect("session");
         store
             .lock()
             .execute(
-                "INSERT INTO sessions (id, agent, console_id, host_id, kind, origin, title, status,
+                "INSERT INTO sessions (id, agent, workspace_id, host_id, kind, origin, title, status,
                                        role, started_at)
-                 VALUES ('retired', 'retired', 'console-1', 'local', 'console', 'user', 't',
+                 VALUES ('retired', 'retired', 'workspace-1', 'local', 'hub', 'user', 't',
                          'idle', 'coordinator', 0)",
                 [],
             )
@@ -2602,9 +2612,10 @@ mod tests {
     fn compatibility_held_session_switches_survive_reopening() {
         let path = temp_db("compatibility-session-storage");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
-        let mut record =
-            crate::test_support::bare_session("s", crate::protocol::SessionKind::Console);
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
+        let mut record = crate::test_support::bare_session("s", crate::protocol::SessionKind::Hub);
         record.agent = AgentId::CODEX;
         record
             .compatibility
@@ -2622,9 +2633,10 @@ mod tests {
     fn compatibility_session_switches_can_return_to_following() {
         let path = temp_db("compatibility-session-storage");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
-        let mut record =
-            crate::test_support::bare_session("s", crate::protocol::SessionKind::Console);
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
+        let mut record = crate::test_support::bare_session("s", crate::protocol::SessionKind::Hub);
         record.agent = AgentId::CODEX;
         record
             .compatibility
@@ -2641,9 +2653,10 @@ mod tests {
     fn compatibility_session_storage_ignores_unknown_and_non_overridable_entries() {
         let path = temp_db("compatibility-session-storage");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
-        let mut record =
-            crate::test_support::bare_session("s", crate::protocol::SessionKind::Console);
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
+        let mut record = crate::test_support::bare_session("s", crate::protocol::SessionKind::Hub);
         record.agent = AgentId::CODEX;
         record.compatibility = [
             ("claude_compatibility".into(), false),
@@ -2661,7 +2674,9 @@ mod tests {
     fn archived_session_refuses_every_field_of_a_guarded_launch_write() {
         let path = temp_db("guarded-launch-archived");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_project(&project(false)).unwrap();
         let mut record = session(None);
         record.agent = AgentId::CODEX;
@@ -2708,7 +2723,9 @@ mod tests {
     fn guarded_launch_write_updates_switches_and_observation_boundary_together() {
         let path = temp_db("guarded-launch-boundary");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_project(&project(false)).unwrap();
         let mut record = session(None);
         record.agent = AgentId::CODEX;
@@ -2758,7 +2775,9 @@ mod tests {
     fn model_only_fixture_writes_preserve_held_compatibility_switches() {
         let path = temp_db("model-only-preserves-compatibility");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_project(&project(false)).unwrap();
         let mut record = session(None);
         record.agent = AgentId::CODEX;

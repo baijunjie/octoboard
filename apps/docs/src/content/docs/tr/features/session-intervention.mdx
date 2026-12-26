@@ -17,9 +17,9 @@ Birden çok oturum çalışırken hangilerinin yanıt veya onay beklediğini ken
 
 - <strong>Durum, ajanın bildirimlerine dayanır.</strong> {productName}, bir turun başladığını, girdi beklediğini veya bittiğini anlamak için ajanın kancalarını ve olaylarını izler. Ajan bazı durumları bildirmezse {productName} terminalini okur. Örneğin Codex’in size ihtiyaç duyduğunda gösterdiği başlığı kullanır.
 - <strong>Renk, oturumun sizden ne beklediğini gösterir.</strong> Turuncu, size ihtiyaç duyduğunu gösterir (<strong>Sizi bekliyor</strong>, <strong>Etkin değil</strong>). Yeşil, oturumun isteminde beklediğini ve mesaj alabileceğini gösterir (<strong>Duraklatıldı</strong>, <strong>Tamamlandı</strong>, <strong>Yönerge bekliyor</strong>, <strong>Alt oturumlar çalışıyor</strong>, <strong>Arka planda çalışıyor</strong>). Mavi, oturumun meşgul olduğunu gösterir (<strong>Çalışıyor</strong>). Gri, o anda oturuma yazamayacağınızı gösterir (<strong>Başlatılıyor</strong>, <strong>Hesap değiştiriliyor</strong>, <strong>Yeniden bağlanıyor</strong>, <strong>Kesintiye uğradı</strong>). Pencere durumu bilmiyorsa <strong>Durum bilinmiyor</strong> için kesikli çizgili, içi boş bir daire gösterir.
-- <strong>Bekleyen oturumu bulmak kolaydır.</strong> Satırında kalkık el simgesi görünür. Proje daraltılmışsa projenin satırında, ayrıca gezinme çubuğunda konsolun simgesinde de aynı işaret görünür. <strong>Bir oturum sizi beklediğinde bildir</strong> ayarını kapatmadıysanız {productName} ayrıca oturum sizi beklemeye başladığında bir kez sistem bildirimi gösterir.
-- <strong>Müdahale etmek için yazmanız yeterlidir.</strong> Oturumun terminali canlıdır. Her terminalde olduğu gibi tuşlarınız doğrudan ajana gider. İzin istemini veya soruyu gösterildiği yerde yanıtlayın. İster siz ister bir konsol oturumu başlatmış olsun, çalışan oturuma mesaj yazarak talimatlarını değiştirebilirsiniz.
-- <strong>Bir turu kesmek için ajanın kesme tuşunu kullanın.</strong> Pencerede durdurma düğmesi yoktur. Tuşa oturumun terminalinde basın. Oturum işlemini ve konuşmasını korur, <strong>Duraklatıldı</strong> durumuna geçer ve bir sonraki mesajınızı bekler. Bir konsol oturumu veya başka oturumlar başlatmış bir oturum, sahibi olduğu oturumların turunu aynı şekilde kesebilir. <strong>Kesintiye uğradı</strong> ise oturum işleminin sona erdiğini gösterir. Böyle bir oturumun satırını seçmek oturumu sürdürür.
+- <strong>Bekleyen oturumu bulmak kolaydır.</strong> Satırında kalkık el simgesi görünür. Proje daraltılmışsa projenin satırında, ayrıca gezinme çubuğunda çalışma alanının simgesinde de aynı işaret görünür. <strong>Bir oturum sizi beklediğinde bildir</strong> ayarını kapatmadıysanız {productName} ayrıca oturum sizi beklemeye başladığında bir kez sistem bildirimi gösterir.
+- <strong>Müdahale etmek için yazmanız yeterlidir.</strong> Oturumun terminali canlıdır. Her terminalde olduğu gibi tuşlarınız doğrudan ajana gider. İzin istemini veya soruyu gösterildiği yerde yanıtlayın. İster siz ister bir merkez oturumu başlatmış olsun, çalışan oturuma mesaj yazarak talimatlarını değiştirebilirsiniz.
+- <strong>Bir turu kesmek için ajanın kesme tuşunu kullanın.</strong> Pencerede durdurma düğmesi yoktur. Tuşa oturumun terminalinde basın. Oturum işlemini ve konuşmasını korur, <strong>Duraklatıldı</strong> durumuna geçer ve bir sonraki mesajınızı bekler. Bir merkez oturumu veya başka oturumlar başlatmış bir oturum, sahibi olduğu oturumların turunu aynı şekilde kesebilir. <strong>Kesintiye uğradı</strong> ise oturum işleminin sona erdiğini gösterir. Böyle bir oturumun satırını seçmek oturumu sürdürür.
 
 <Aside type="caution" title="Sınırlar">
 - Ajan bir turu düz metin olarak soru sorup bitirirse uygulama bunu tamamlanmış tur olarak görür. Oturumda <strong>Sizi bekliyor</strong> yerine <strong>Tamamlandı</strong> görünür.
@@ -34,10 +34,10 @@ Birden çok oturum çalışırken hangilerinin yanıt veya onay beklediğini ken
 <Steps>
 
 1. Kenar çubuğunda oturum satırının durum simgesine bakın. Daraltılmış bir proje en acil oturumunun simgesini gösterir. Bu yüzden projeleri kapalı tutabilirsiniz. Durumu yazıyla görmek için işaretçiyi simgenin üzerinde tutun.
-2. Sizi bekleyen oturumu bulun. Gezinme çubuğunun altındaki kalkık el, bekleyen oturumların sayısını gösterir. Sıradaki oturumu seçmek için bir kez, bir sonrakine geçmek için tekrar basın. Gezinme çubuğunda, en acil oturumunun rozetini taşıyan konsol simgesini de seçebilirsiniz.
+2. Sizi bekleyen oturumu bulun. Gezinme çubuğunun altındaki kalkık el, bekleyen oturumların sayısını gösterir. Sıradaki oturumu seçmek için bir kez, bir sonrakine geçmek için tekrar basın. Gezinme çubuğunda, en acil oturumunun rozetini taşıyan çalışma alanı simgesini de seçebilirsiniz.
 3. [Soru kartı](../questions/) görünürse yanıtınızı karta girin. Ajanın kendi istemlerini ve izin isteklerini terminalde yanıtlayın.
 4. Bir turu durdurmak için ajanın kesme tuşuna terminalinde basın. Oturum satırı <strong>Duraklatıldı</strong> durumuna geçer.
-5. Bir projenin veya konsol oturumunun oturumlarını kartlar halinde görmek için proje ya da oturum menüsünde <strong>Odak modu</strong> seçeneğini seçin. Geri dönmek için <strong>Odak modundan çık</strong> seçeneğini kullanın.
+5. Bir projenin veya merkez oturumunun oturumlarını kartlar halinde görmek için proje ya da oturum menüsünde <strong>Odak modu</strong> seçeneğini seçin. Geri dönmek için <strong>Odak modundan çık</strong> seçeneğini kullanın.
 
 </Steps>
 
@@ -54,6 +54,6 @@ Yanıt verdiğiniz oturum <strong>Sizi bekliyor</strong> durumundan <strong>Çal
 ## Sonraki adım
 
 - [Mesaj düzenleyici](../message-composer/) ile bir sonraki talimatı yazın, dosya ekleyin ve gönderim zamanını seçin.
-- [Projeler arası koordinasyon](../cross-project-work/) sayfasında konsol oturumunun başlattığı oturumların ona nasıl rapor verdiğini öğrenin.
+- [Projeler arası koordinasyon](../cross-project-work/) sayfasında merkez oturumunun başlattığı oturumların ona nasıl rapor verdiğini öğrenin.
 - [İşlem izleme](../process-monitoring/) ile bir oturum durduktan sonra nelerin hâlâ çalıştığını görün.
 - [Uykuyu engelle](../keep-awake/) ile siz uzaktayken ve ajanlar çalışırken bilgisayarı uyanık tutun.

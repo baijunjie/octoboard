@@ -52,11 +52,11 @@ public enum BlankPrompt {
 /// (`LaunchPicks`). Ported from the desktop window's `scheduledTasks/taskFields.ts`; the date and the times are held as
 /// the phone's pickers hold them.
 public struct TaskFields: Equatable, Sendable {
-  public var consoleID: String
-  /// The project the task starts a session in; nil for a console session.
+  public var workspaceID: String
+  /// The project the task starts a session in; nil for a hub session.
   public var projectID: String?
   public var name: String
-  /// The console session a project task's session reports to; nil for none.
+  /// The hub session a project task's session reports to; nil for none.
   public var boundTo: String?
   public var prompt: String
   /// The schedule's kind; nil for a saved task whose kind this build does not know, which saves no schedule until one
@@ -110,16 +110,16 @@ public struct TaskFields: Equatable, Sendable {
   public static let catchUpWindows = [0, 1, 6, 12, 24, 72, 168]
 
   /// The fields as `task` holds them, or a new task's start: a daily schedule at 9:00, a one-off at the next full hour
-  /// after `now`, a monthly or yearly schedule on the day (and month) `now` falls on in `zone`, a console session of
-  /// `console`. A schedule's other kinds start at their defaults, so switching to one shows sensible values. A new
+  /// after `now`, a monthly or yearly schedule on the day (and month) `now` falls on in `zone`, a hub session of
+  /// `workspace`. A schedule's other kinds start at their defaults, so switching to one shows sensible values. A new
   /// task has no script, does not archive its sessions and makes up no missed run; a script's file path is shown as
   /// the host's paths are (`paths`).
   public init(
-    task: ControlOutput.ScheduledTask?, console: String, now: Int, zone: TimeZone, paths: HostPaths = HostPaths()
+    task: ControlOutput.ScheduledTask?, workspace: String, now: Int, zone: TimeZone, paths: HostPaths = HostPaths()
   ) {
     let nextHour = ((now + 1 + ScheduleText.hour - 1) / ScheduleText.hour) * ScheduleText.hour
     let schedule = task?.schedule
-    consoleID = task?.consoleId ?? console
+    workspaceID = task?.workspaceId ?? workspace
     projectID = task?.projectId
     name = task?.launch.title ?? ""
     boundTo = task?.projectId == nil ? nil : task?.launch.boundTo
@@ -190,10 +190,10 @@ public struct TaskFields: Equatable, Sendable {
     day = min(day, ScheduleText.maxDayOfMonth(month))
   }
 
-  /// Picks the target console, which starts a console session again until a project is picked.
-  public mutating func setConsole(_ console: String) {
-    guard console != consoleID else { return }
-    consoleID = console
+  /// Picks the target workspace, which starts a hub session again until a project is picked.
+  public mutating func setWorkspace(_ workspace: String) {
+    guard workspace != workspaceID else { return }
+    workspaceID = workspace
     projectID = nil
     boundTo = nil
   }
@@ -227,7 +227,7 @@ public struct TaskFields: Equatable, Sendable {
         timeoutSeconds: scriptTimeout * scriptTimeoutUnit.seconds))
   }
 
-  /// A part of the fields that follows the saved task as one (`TaskDraft.take`): the target, the name, the console
+  /// A part of the fields that follows the saved task as one (`TaskDraft.take`): the target, the name, the hub
   /// session to report to, the prompt, the schedule, whether the task is on, whether it archives its sessions, its
   /// catch-up window, and its script step.
   public enum Part: CaseIterable, Sendable {
@@ -238,7 +238,7 @@ public struct TaskFields: Equatable, Sendable {
   /// does, so a field its kind does not use (the day under a daily schedule) is no difference.
   public func same(_ part: Part, as other: TaskFields) -> Bool {
     switch part {
-    case .target: consoleID == other.consoleID && projectID == other.projectID
+    case .target: workspaceID == other.workspaceID && projectID == other.projectID
     case .name: name == other.name
     case .boundTo: boundTo == other.boundTo
     case .prompt: prompt == other.prompt
@@ -257,7 +257,7 @@ public struct TaskFields: Equatable, Sendable {
   public mutating func take(_ part: Part, from other: TaskFields) {
     switch part {
     case .target:
-      consoleID = other.consoleID
+      workspaceID = other.workspaceID
       projectID = other.projectID
     case .name: name = other.name
     case .boundTo: boundTo = other.boundTo
@@ -339,7 +339,7 @@ public enum TaskFieldProblem: Hashable, Sendable {
 
 /// The launch settings a task holds, as the form builds them: the agent (absent: the target's at each run) and account
 /// (absent: a usable one of the agent's at each run; nil: the agent's default account), the model and effort (absent inherits, nil is the agent's
-/// own), the switches it holds a value for, the name and the console session it reports to.
+/// own), the switches it holds a value for, the name and the hub session it reports to.
 public struct TaskLaunch: Equatable, Sendable {
   public var title: String?
   public var agent: String?
@@ -388,7 +388,7 @@ public struct TaskLaunch: Equatable, Sendable {
     isAutomatic && (model != .absent || effort != .absent || !compatibility.isEmpty)
   }
 
-  /// The agent, account and launch settings alone, without the name and the console session to report to.
+  /// The agent, account and launch settings alone, without the name and the hub session to report to.
   public var settings: TaskLaunch {
     var copy = self
     copy.title = nil
@@ -406,7 +406,7 @@ public struct TaskLaunch: Equatable, Sendable {
 /// What a save of the task form sends: the whole task for a new one, only the parts that changed for a saved one, so a
 /// change made elsewhere to another part stands. `projectID` follows the daemon's tri-state.
 public struct TaskSave: Equatable, Sendable {
-  public var consoleID: String?
+  public var workspaceID: String?
   public var projectID: Tristate<String> = .absent
   public var launch: TaskLaunch?
   public var prompt: String?
@@ -420,12 +420,12 @@ public struct TaskSave: Equatable, Sendable {
   public init() {}
 
   public var isEmpty: Bool {
-    consoleID == nil && projectID == .absent && launch == nil && prompt == nil && schedule == nil && enabled == nil
+    workspaceID == nil && projectID == .absent && launch == nil && prompt == nil && schedule == nil && enabled == nil
       && autoArchive == nil && catchUpHours == nil && script == .absent
   }
 
   /// The parts of `fields` and `launch` that differ from what the form read (`baseFields`). The launch is sent only
-  /// when the name or the console session to report to was edited, or a picker was used (`pickersUsed`), and then with
+  /// when the name or the hub session to report to was edited, or a picker was used (`pickersUsed`), and then with
   /// the name and the owner of the task as it now is (`base`) wherever the user did not edit them, so a rename or a
   /// change of owner made elsewhere is not undone by an edit of another part.
   /// The script step is compared as a save would send it, its file's path read with `paths`; one this build cannot read
@@ -435,8 +435,8 @@ public struct TaskSave: Equatable, Sendable {
     pickersUsed: Bool = false, paths: HostPaths = HostPaths()
   ) -> TaskSave {
     var save = TaskSave()
-    let targetEdited = fields.projectID != baseFields.projectID || fields.consoleID != baseFields.consoleID
-    if fields.consoleID != baseFields.consoleID { save.consoleID = fields.consoleID }
+    let targetEdited = fields.projectID != baseFields.projectID || fields.workspaceID != baseFields.workspaceID
+    if fields.workspaceID != baseFields.workspaceID { save.workspaceID = fields.workspaceID }
     if targetEdited { save.projectID = fields.projectID.map { .value($0) } ?? .null }
     let nameEdited = fields.name != baseFields.name
     let ownerEdited = fields.boundTo != baseFields.boundTo || targetEdited
@@ -470,13 +470,13 @@ public struct TaskSave: Equatable, Sendable {
   /// `set_scheduled_task_enabled` where whether it is on changed.
   public func requests(task: String) -> [ControlInput.RequestBody] {
     var requests: [ControlInput.RequestBody] = []
-    if consoleID != nil || projectID != .absent || launch != nil || prompt != nil || schedule != nil
+    if workspaceID != nil || projectID != .absent || launch != nil || prompt != nil || schedule != nil
       || autoArchive != nil || catchUpHours != nil || script != .absent
     {
       requests.append(
         .updateScheduledTask(
           .init(
-            task: task, consoleId: consoleID, projectId: projectID, launch: launch?.wire, prompt: prompt,
+            task: task, workspaceId: workspaceID, projectId: projectID, launch: launch?.wire, prompt: prompt,
             schedule: schedule, autoArchive: autoArchive, catchUpHours: catchUpHours, script: script)))
     }
     if let enabled { requests.append(.setScheduledTaskEnabled(.init(task: task, enabled: enabled))) }
@@ -498,7 +498,7 @@ public struct TaskSave: Equatable, Sendable {
     }
     return .createScheduledTask(
       .init(
-        consoleId: fields.consoleID, projectId: fields.projectID, launch: launch.wire, prompt: fields.prompt,
+        workspaceId: fields.workspaceID, projectId: fields.projectID, launch: launch.wire, prompt: fields.prompt,
         schedule: schedule, enabled: fields.enabled ? nil : false, autoArchive: fields.autoArchive ? true : nil,
         catchUpHours: fields.catchUpHours == 0 ? nil : fields.catchUpHours, script: script))
   }
@@ -511,7 +511,7 @@ public struct TaskSave: Equatable, Sendable {
 public enum TaskLaunchRules {
   /// The launch the form saves: the pickers' agent and account where given (`choice`), else the saved launch's; the
   /// pickers' model, effort and switches where given (`overrides`), else the saved launch's; the name and, for a
-  /// project task, the console session to report to from the fields. With `automaticAccount` the picked agent's account
+  /// project task, the hub session to report to from the fields. With `automaticAccount` the picked agent's account
   /// is left out, for each run to choose. On `automatic` it names no agent, account or
   /// setting, but that a saved launch which was automatic keeps the model, effort and switches it holds.
   public static func launch(

@@ -38,12 +38,12 @@ export interface MentionOption {
 }
 
 /** What stands behind the picker's options, which sets its notes: the state of the skills for a skill mention; for an
- * `@` mention, the files' state, none for a console session, which lists no files. */
+ * `@` mention, the files' state, none for a hub session, which lists no files. */
 export type MentionSource = { kind: "skills"; state: SessionSkills["state"] } | { kind: "at"; files: MentionPaths["state"] | undefined };
 
 /** What the picker offers for `mention` in `session`'s composer while `active`. For a skill mention, the skills of the
  * session's agent that `mentionSkills` offers, written with the prefix the token carries. For an `@` mention, the
- * sessions `mentionSessions` offers, then the files and directories of its project (none for a console session),
+ * sessions `mentionSessions` offers, then the files and directories of its project (none for a hub session),
  * led, for a query ending in `/` that names a listed directory, by that directory itself, which picking makes a chip
  * of rather than going on into it. The sessions are read only while the picker is open, so a closed one renders
  * nothing as they change. */
@@ -57,7 +57,7 @@ export function useMentionOptions(session: Session, mention: MentionToken | unde
   const paths = useMentionPaths(project, query, atOpen);
   const listed = useSessionSkills(session.id, skillsOpen);
   const sessions = useDaemonStore((s) => (atOpen ? s.sessions : undefined));
-  const consoles = useDaemonStore((s) => (atOpen ? s.consoles : undefined));
+  const workspaces = useDaemonStore((s) => (atOpen ? s.workspaces : undefined));
   const projects = useDaemonStore((s) => (atOpen ? s.projects : undefined));
   if (!active) return { options: [], source: { kind: "at", files: undefined } };
   if (skillsOpen) {
@@ -78,7 +78,7 @@ export function useMentionOptions(session: Session, mention: MentionToken | unde
     // The chip shows the title; the agent is sent the id alone, which Octoboard's session tools take.
     inserted: tokenMarker({ kind: "mention", mention: "session", label: title(other), content: other.id }),
     label: title(other),
-    detail: consoles && projects ? sessionLocation(t, other, consoles, projects) : undefined,
+    detail: workspaces && projects ? sessionLocation(t, other, workspaces, projects) : undefined,
   }));
   // The directory being walked through, offered first to be picked as itself. The query reads as typed, so the path
   // goes in as it stands; it is offered only for the query it was listed for, not one held while the next is out.
@@ -189,7 +189,7 @@ export function MentionList({ id, options, source, active, onActive, onPick, flo
     <div id={headingId} role="presentation" className="px-2 pt-1.5 pb-1 text-xs font-medium text-app-muted">{text}</div>
   );
   // A note in the files' (or, for a skill mention, the skills') place says those are being looked for or why none are
-  // listed; for a console session, which lists no files, it says that no session matches. Within the listbox the
+  // listed; for a hub session, which lists no files, it says that no session matches. Within the listbox the
   // files' note stays out of the accessibility tree, which keeps the list to its options.
   // Focus stays in the editor, so the note reaches a screen reader on its own: a status mounted with the picker
   // (written after its first-write delay, and at once as it changes) for the files or skills being looked for or none

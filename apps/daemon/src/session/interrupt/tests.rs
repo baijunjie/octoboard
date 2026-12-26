@@ -12,7 +12,7 @@ use crate::session::input_box_clear::PRESS_OVERRIDE;
 use crate::state::AppState;
 #[cfg(unix)]
 use crate::test_support::watched_live_session;
-use crate::test_support::{app_state, console, console_session, ScratchDir, StandIn, PATIENCE};
+use crate::test_support::{app_state, hub_session, workspace, ScratchDir, StandIn, PATIENCE};
 
 /// A running title of each agent, as it sends one a turn.
 fn running_title(agent: AgentId) -> &'static [u8] {
@@ -91,12 +91,12 @@ fn fixture_with(
     transport: Option<Arc<dyn crate::session::term::MessageTransport>>,
 ) -> Fixture {
     let (state, dir) = app_state(&format!("interrupt-{name}"));
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     state
         .store
         .insert_session(&Session {
             agent,
-            ..console_session("s", status)
+            ..hub_session("s", status)
         })
         .unwrap();
     let ready = dir.join("ready");
@@ -1772,10 +1772,10 @@ async fn sessions_that_cannot_take_an_interrupt_are_refused() {
 #[tokio::test]
 async fn a_session_with_no_process_is_refused() {
     let (state, dir) = app_state("interrupt-no-process");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     state
         .store
-        .insert_session(&console_session("s", SessionStatus::Working))
+        .insert_session(&hub_session("s", SessionStatus::Working))
         .unwrap();
     let (code, message) = refused_with(&state).await;
     assert_eq!(code, error_code::SESSION_NOT_RUNNING);

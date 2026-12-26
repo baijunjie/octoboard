@@ -128,7 +128,7 @@ mod tests {
 
     use super::*;
     use crate::protocol::{error_code, AgentId};
-    use crate::test_support::console_with_project_and_accounts;
+    use crate::test_support::workspace_with_project_and_accounts;
 
     /// How many times [`COUNTED`] was cleared.
     static COUNTED_CLEARINGS: AtomicUsize = AtomicUsize::new(0);
@@ -195,7 +195,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_list_holds_every_exception_s_items_in_their_order() {
-        let (state, _dir) = console_with_project_and_accounts("system-changes-list");
+        let (state, _dir) = workspace_with_project_and_accounts("system-changes-list");
         assert_eq!(
             list_of(&[MIXED, PLAIN], &state.store).unwrap(),
             [change("stuck"), change("free"), change("other")]
@@ -206,7 +206,7 @@ mod tests {
 
     #[tokio::test]
     async fn clearing_runs_every_exception_and_answers_the_cleared_items_first() {
-        let (state, _dir) = console_with_project_and_accounts("system-changes-clear");
+        let (state, _dir) = workspace_with_project_and_accounts("system-changes-clear");
         let (results, failed) = clear_of(&[MIXED, PLAIN], &state).await;
         assert!(failed.is_empty());
         assert_eq!(
@@ -221,7 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_exception_that_fails_as_a_whole_is_answered_beside_the_items_of_the_others() {
-        let (state, _dir) = console_with_project_and_accounts("system-changes-broken");
+        let (state, _dir) = workspace_with_project_and_accounts("system-changes-broken");
         let (results, failed) = clear_of(&[MIXED, BROKEN, COUNTED], &state).await;
         assert_eq!(COUNTED_CLEARINGS.load(Ordering::SeqCst), 1);
         assert_eq!(
@@ -242,7 +242,7 @@ mod tests {
 
     #[tokio::test]
     async fn with_nothing_registered_in_effect_the_answers_are_empty() {
-        let (state, _dir) = console_with_project_and_accounts("system-changes-empty");
+        let (state, _dir) = workspace_with_project_and_accounts("system-changes-empty");
         assert_eq!(
             listed(&state).unwrap(),
             SystemChangesListed {

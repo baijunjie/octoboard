@@ -9,7 +9,7 @@ struct SessionRowActionsTests {
     let unused = try session()
     let used = try session(["has_conversation": true])
     let locked = try session(["locked": true])
-    let dispatched = try session(["bound_to": "parent", "origin": "console"])
+    let dispatched = try session(["bound_to": "parent", "origin": "session"])
     let starting = try session(status: "starting")
     let working = try session(status: "working", ["has_conversation": true])
     let archived = try session(status: "archived")
@@ -30,7 +30,7 @@ struct SessionRowActionsTests {
   private func session(
     id: String = "test", status: String = "idle", _ fields: ProtocolFixtures.Fields = [:]
   ) throws -> ControlOutput.Session {
-    let fixture = ProtocolFixtures.session(id: id, console: "c", project: "p", title: id, status: status, fields)
+    let fixture = ProtocolFixtures.session(id: id, workspace: "c", project: "p", title: id, status: status, fields)
     return try JSONDecoder().decode(ControlOutput.Session.self, from: Data(ProtocolFixtures.frame(fixture).utf8))
   }
 }

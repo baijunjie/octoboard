@@ -1,9 +1,9 @@
 # Focus mode
 
-This view is available in the desktop and web clients. The native iOS sidebar shows the current console’s session and project list.
+This view is available in the desktop and web clients. The native iOS sidebar shows the current workspace’s session and project list.
 
-Focus mode replaces the whole sidebar — the console header and the console sessions and project lists (see
-`docs/product/sidebar.md`) — with one project or one console session. Choosing **Focus mode** from a project's action
+Focus mode replaces the whole sidebar — the workspace header and the hub sessions and project lists (see
+`docs/product/sidebar.md`) — with one project or one hub session. Choosing **Focus mode** from a project's action
 menu enters that project's view. The selected session's menu enters its context as described in "The focus mode
 shortcuts" below. The two views are built alike, and differ in what they list.
 
@@ -14,22 +14,22 @@ Session titles throughout either view follow "Displayed names" in `docs/product/
 **The header**, in both: a back button, **Leave focus mode**, which returns to the full sidebar and shows Leave focus
 mode's current shortcut in its tooltip; the view's heading; and a **+** button for a new session, whose action New
 session and New session with defaults take from the keyboard while the sidebar holds the view (see "Creating sessions
-from the keyboard" in `docs/product/sidebar.md`). A project's header shows the console's name on a smaller first line
-above the project's name, which is the heading. A console session's
-header shows the console's name alone, on one line, as the heading, immediately followed by the console session's colour
-dot. The dot stays visible when a long console name is clipped; it is decorative, with no tooltip or tab stop. The
-console session's title is on its own card below. The heading is a heading only: pressing it selects nothing. The header
+from the keyboard" in `docs/product/sidebar.md`). A project's header shows the workspace's name on a smaller first line
+above the project's name, which is the heading. A hub session's
+header shows the workspace's name alone, on one line, as the heading, immediately followed by the hub session's colour
+dot. The dot stays visible when a long workspace name is clipped; it is decorative, with no tooltip or tab stop. The
+hub session's title is on its own card below. The heading is a heading only: pressing it selects nothing. The header
 shows no pin button. A project's header also carries its branch badge, whose failure mark after a failed check is a tab
 stop of its own (see "The branch badge" in `docs/product/project-git-status.md`), and, after the **+**, the project's
 action menu without its **Focus mode**, **Pin** / **Unpin** and **View archive** items — the view's own **Archived (n)**
-list stands in for the last. In a project's header the title — the console's name over the project's name — and the
+list stands in for the last. In a project's header the title — the workspace's name over the project's name — and the
 branch badge split the room between the back button and the header's buttons evenly; whichever needs less than its half
 hands the rest to the other, and the badge sits at the end of that room, next to the buttons. The badge's state glyph or
 failure mark and its upstream counts always stay visible, so when they alone need more than half — a narrow sidebar,
 large counts — none of the branch name shows and the title takes the rest; the project's name keeps its floor all the
 same. While the badge shows nothing — no git status yet, or a directory that is not a repository — the title takes the
-whole room. A console session's header has no lock button or action menu, and no menu on a right-click: those are on the
-console session's own card below it (see "A console session's focus mode" below).
+whole room. A hub session's header has no lock button or action menu, and no menu on a right-click: those are on the
+hub session's own card below it (see "A hub session's focus mode" below).
 
 **The list's section headings**, in both: **Sessions (n)** stays at the top of the scrolling list while its
 cards move underneath; as **Archived (n)** approaches the top, it pushes the Sessions heading upward out of view
@@ -38,7 +38,7 @@ heading. Keyboard focus scrolled into view stays below both the heading and the 
 "The edge that hides content fades" and "Scrolling a surface from the keyboard" in
 `docs/product/scrolling-surfaces.md`.
 
-The session lock button on live cards, a console session's own card included, follows
+The session lock button on live cards, a hub session's own card included, follows
 "Session lock controls" in `docs/product/sidebar-session-rows.md`.
 
 **Session cards**, in both: the status glyph with the status in words, the pin button when pinned (see "Pinning" in
@@ -63,14 +63,14 @@ creation date in place of the relative wording, after the context size while the
 known and above zero, its chip appears immediately before the creation time on that same agent line and updates while
 the session runs (see "The context-size chip" in `docs/product/session-context.md`), set apart from the creation time by
 spacing alone; without the chip, the trailing block contains creation time alone. The model line has no adjacent
-separator. The status and agent lines share aligned leading icons and text starts. A title with a console-session colour
+separator. The status and agent lines share aligned leading icons and text starts. A title with a hub-session colour
 dot shares that alignment; a title without one starts at the card’s leading content edge, with no empty icon space. Long
 titles follow "Names too long for their space" in `docs/product/labels-and-tooltips.md`. The agent's icon has the same
 tooltip as on a session row, listing the account, model and effort under the agent's name (see "Session rows" in
 `docs/product/sidebar-session-rows.md`). Clicking a card selects the session. They are in the order of "Order of
 projects and sessions" in `docs/product/order-of-projects-and-sessions.md`. Cards have an opaque background lighter
 than the sidebar's in both themes, the same card surface as the Processes panel's cards; it stays opaque while they
-move, so text from other cards, the console-session summary or the archive does not show through them. Cards have no
+move, so text from other cards, the hub-session summary or the archive does not show through them. Cards have no
 outline: each is set apart by the same soft shadow as the content panel's edges (see "The window chrome and the content
 panel" in `docs/product/window-layout.md`). A hovered card takes a faint tint, and the selected card is outlined in the
 accent colour and filled with a light tint of it.
@@ -80,7 +80,7 @@ follows it, as a session row is under its owner's row (see "Project rows" in `do
 connector runs from the owner's card across the gaps between cards, bending smoothly toward the middle of each child
 card and stopping at the last child. It follows the inset side under a right-to-left language. The owner's name in the
 card's accessible name carries the nesting to assistive technology. In a project's combined view, cards also identify
-the console session above them (see "A project's focus mode" below and "The binding badge" in
+the hub session above them (see "A project's focus mode" below and "The binding badge" in
 `docs/product/sidebar-session-rows.md`).
 
 **Archived (n)**, in both, only while the view has archived sessions — with none, the section is not shown at all: the
@@ -116,9 +116,9 @@ plain text. These lists do not carry a separate empty-state heading or button.
 
 The switch at the trailing end of the **Sessions (n)** heading chooses whether all of the project's sessions are listed
 together. It has no visible text label: its tooltip explains the choice on pointer hover and keyboard focus, and its
-accessible name carries the same explanation. It appears only while the project has live sessions under a console
+accessible name carries the same explanation. It appears only while the project has live sessions under a hub
 session that is not archived, including a coordinator and the sessions under it; archived sessions with a parent alone
-do not make it appear. It is **off by default**: sessions under console sessions are shown separately as summary chips.
+do not make it appear. It is **off by default**: sessions under hub sessions are shown separately as summary chips.
 Turning it on lists all of the project's live sessions as cards and hides the summary chips. The choice applies to every
 project's focus mode in this client and survives reloading, including while the switch is hidden; it is kept by the
 client for itself, and in the desktop application by each window (see `docs/product/settings-the-client-keeps.md`), and
@@ -127,27 +127,27 @@ only.
 
 From the top, below the header:
 
-- **Sessions (n)**: with the switch off, the project's sessions that are not archived and have **no console session
+- **Sessions (n)**: with the switch off, the project's sessions that are not archived and have **no hub session
   above them** (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`) — the independent
   project coordinators,
   each with the sessions
-  bound to it inset under it. A **coordinator reporting to a console session and the sessions under it** are left out of
+  bound to it inset under it. A **coordinator reporting to a hub session and the sessions under it** are left out of
   the list together, as is
-  any session bound to a console session. With the switch on, every live session of the project is listed, with the
-  same order and nesting. Each card under a console session, directly or through a coordinator, carries that console
+  any session bound to a hub session. With the switch on, every live session of the project is listed, with the
+  same order and nesting. Each card under a hub session, directly or through a coordinator, carries that hub
   session's colour dot before its title in reading order, staying visible when the title is too long for its space,
-  and a tooltip naming it; its accessible name names that console session as well as its immediate project-session
+  and a tooltip naming it; its accessible name names that hub session as well as its immediate project-session
   owner, where it has one. The count is every card listed, the inset ones included. With
   none, a compact row saying there are no sessions yet takes their place; clicking the row opens a **New session**.
 - **The sessions elsewhere**, between the live cards and the archive, present only with the switch off and while the
-  project has live sessions under a console session that is not archived: one sentence for the whole project saying how
-  many of its sessions are under console sessions, naming none of them, and below it a row of chips, wrapping onto as
-  many lines as it needs — one chip per console session they are under, in the order the console sessions section lists
+  project has live sessions under a hub session that is not archived: one sentence for the whole project saying how
+  many of its sessions are under hub sessions, naming none of them, and below it a row of chips, wrapping onto as
+  many lines as it needs — one chip per hub session they are under, in the order the hub sessions section lists
   them (see "Order of projects and sessions" in `docs/product/order-of-projects-and-sessions.md`). A chip shows the
-  console session's colour, its title (faded out when too long, the full title then its tooltip) and an inline count
+  hub session's colour, its title (faded out when too long, the full title then its tooltip) and an inline count
   badge in the neutral grey tint the neutral badges and chips share, the same on every chip. Both the total and each
   chip's count include a coordinator **and** the sessions under it, since the coordinator's team is listed with it in
-  that console session's focus mode. Pressing a chip enters that console session's focus mode; assistive technology
+  that hub session's focus mode. Pressing a chip enters that hub session's focus mode; assistive technology
   hears it as entering that focus mode, with the count.
 - **Archived (n)** counts all of the project's archived sessions, including those under a coordinator that is
   still live. The switch changes only the live list; the archive's count, preview and View all
@@ -157,29 +157,29 @@ From the top, below the header:
 session is always an independent project coordinator. With the primary modifier held, the header's **+** opens the
 session at once without the dialog, also as an independent project coordinator (see "Opening a session with defaults" in
 `docs/product/opening-sessions.md`). With no agent both added and installed, the header's **+** is disabled and the
-empty row instead explains why no agent is available, with the same icon and no action as the console sessions section
+empty row instead explains why no agent is available, with the same icon and no action as the hub sessions section
 (see "When no agent can open a session" in `docs/product/opening-sessions.md`).
 
-## A console session's focus mode
+## A hub session's focus mode
 
-- **The switch strip**, right under the header, while the console has more than one console session that is not
+- **The switch strip**, right under the header, while the workspace has more than one hub session that is not
   archived: see "The switch strip" below.
-- **The console session's own card**, below the switch strip, or right under the header without one. It stays where it
+- **The hub session's own card**, below the switch strip, or right under the header without one. It stays where it
   is while the list below scrolls. It is a session card as in "What both views show" above — status, title, agent,
   creation time and context size — with these differences: its title starts at the card's leading content edge without
-  a colour dot; it never shows a pin button, even while the console session is pinned; and
-  its action menu is the console session's row's (see "Session rows" in `docs/product/sidebar-session-rows.md`) without
+  a colour dot; it never shows a pin button, even while the hub session is pinned; and
+  its action menu is the hub session's row's (see "Session rows" in `docs/product/sidebar-session-rows.md`) without
   **Pin** / **Unpin** and **Focus mode**. Its lock button while locked, and its Delete or Archive shortcut, are as on
   any card.
-  Pressing it selects the console session, showing its conversation view and report panel, which the view has no other row
+  Pressing it selects the hub session, showing its conversation view and report panel, which the view has no other row
   for; right-clicking it opens its action menu. It is not counted in **Sessions (n)**.
-- **Sessions (n)**: the projects of the console that have a session bound to this console session which is not archived,
-  in the order of the project list, and under each project's name the sessions bound to this console session as cards,
+- **Sessions (n)**: the projects of the workspace that have a session bound to this hub session which is not archived,
+  in the order of the project list, and under each project's name the sessions bound to this hub session as cards,
   each **coordinator** among them carrying the sessions bound to it inset under it — they run in the coordinator's own
-  project, so they fall under the same project's name. The count includes them, so it covers sessions this console
+  project, so they fall under the same project's name. The count includes them, so it covers sessions this hub
   session sees but cannot drive (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`). A
-  session bound to another console session, to a project session that is not under this one, or to none, is not shown,
-  and neither is a project with nothing under this console session. With none, a compact row saying there are no bound
+  session bound to another hub session, to a project session that is not under this one, or to none, is not shown,
+  and neither is a project with nothing under this hub session. With none, a compact row saying there are no bound
   sessions takes their place, carrying no action of its own — the header's **+** below is the way to open one. Each
   project's heading shows its name, then the branch badge (see "The branch badge" in
   `docs/product/project-git-status.md`), followed by its controls. The project's name keeps its floor of room while the
@@ -188,24 +188,24 @@ empty row instead explains why no agent is available, with the same icon and no 
   project, and its action-menu button show only while the heading is hovered, holds keyboard focus or has a menu open;
   while hidden they take no width. The action menu is the project row's without its Focus mode item — a project has no
   focus mode to be entered from here — and keeps **Pin** / **Unpin**. That menu's **View archive** covers only the
-  project's share of this console session's archive: the project's archived sessions bound to this console session, or
+  project's share of this hub session's archive: the project's archived sessions bound to this hub session, or
   bound to an archived coordinator that is bound to it, previewed as any archive preview is (see "The archive view" in
-  `docs/product/archive-view.md`). The project's sessions bound to another console session or to none, and those of a
+  `docs/product/archive-view.md`). The project's sessions bound to another hub session or to none, and those of a
   coordinator that is still live, are not in it; with none in the share, the submenu shows only the disabled item saying
-  there are none. Its **View all**, offered whenever the share is nonempty, opens this console session's archive view —
+  there are none. Its **View all**, offered whenever the share is nonempty, opens this hub session's archive view —
   the one **View all** under **Archived (n)** below opens — not the project's. The project's row in the full sidebar
   keeps the project's whole archive in its menu. The project list's filter (see "Filtering the project list" in
   `docs/product/sidebar.md`) does not narrow this view, and is separate from the new-session menu's own filter below.
-- **New session**: the header's **+** opens a menu of the console's projects, so that a project with nothing bound yet
+- **New session**: the header's **+** opens a menu of the workspace's projects, so that a project with nothing bound yet
   can be reached; choosing one opens the new-session dialog for it (see "The new-session menu" below). The dialog has no
-  "Report to" field, and shows a line saying the session reports to this console session, which it will be bound to.
+  "Report to" field, and shows a line saying the session reports to this hub session, which it will be bound to.
   With the primary modifier held as it opens, this menu, and each project's own **+** as it is pressed, open the
-  session at once without the dialog, bound to this console session all the same (see "Opening a session with
+  session at once without the dialog, bound to this hub session all the same (see "Opening a session with
   defaults" in `docs/product/opening-sessions.md`). With no agent both added and installed, the header's **+** and each
   project's own **+** are disabled (see "When no agent can open a session" in `docs/product/opening-sessions.md`).
-- **With no project in the console at all** there is nothing to open a session in: the header's **+** is disabled, and
-  in place of the sessions a compact row says the console has no projects yet; clicking it opens **Add project**.
-- **Archived (n)** counts the archived sessions under this console session — bound to it, or bound to an archived
+- **With no project in the workspace at all** there is nothing to open a session in: the header's **+** is disabled, and
+  in place of the sessions a compact row says the workspace has no projects yet; clicking it opens **Add project**.
+- **Archived (n)** counts the archived sessions under this hub session — bound to it, or bound to an archived
   coordinator that is bound to it (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`) —
   and **View all** opens
   the archive view scoped to them, including the sessions of archived coordinators, which the preview leaves out
@@ -214,7 +214,7 @@ empty row instead explains why no agent is available, with the same icon and no 
 
 ## The new-session menu
 
-The menu the header's **+** opens in a console session's focus mode lists the console's projects under a filter field,
+The menu the header's **+** opens in a hub session's focus mode lists the workspace's projects under a filter field,
 its first row. The field is named for matching a project's name and shows a search placeholder.
 
 - **Typing narrows the projects** to those whose name contains the text, ignoring case and the text's surrounding
@@ -241,68 +241,68 @@ while the menu is open does not change it, so the modifier can be let go of to t
 
 ## The switch strip
 
-The switch strip moves between the console's console sessions without leaving focus mode. It is there only in a
-console session's focus mode, and only while the console has at least two console sessions that are not archived.
+The switch strip moves between the workspace's hub sessions without leaving focus mode. It is there only in a
+hub session's focus mode, and only while the workspace has at least two hub sessions that are not archived.
 
-- **One chip per console session of the console that is not archived**, the one in focus included. The order is fixed:
+- **One chip per hub session of the workspace that is not archived**, the one in focus included. The order is fixed:
   pinned ones first, then by when they were started, oldest first. It never follows their statuses, whatever sort is
   chosen (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`), so a chip stays where it is
   while what it shows changes; pinning or unpinning one moves its chip.
-- **A chip** shows the console session's colour (see "The binding badge" in `docs/product/sidebar-session-rows.md`), its
+- **A chip** shows the hub session's colour (see "The binding badge" in `docs/product/sidebar-session-rows.md`), its
   title, faded out when too long with the full title then its tooltip, and a **status marker**: the glyph, at the compact
-  14 px size, of the top status among that console session and the sessions bound to it that are not archived (see "The
+  14 px size, of the top status among that hub session and the sessions bound to it that are not archived (see "The
   top status" in `docs/product/session-statuses.md`), as a collapsed project's row marks its sessions (see "Project
   rows" in `docs/product/sidebar-project-rows.md`). Every chip has one, whatever that status is — done, awaiting
   instructions and interrupted included. The marker carries a **tooltip** saying the status in the same words as
   everywhere else it is said (see "Tooltips on indicators" in `docs/product/labels-and-tooltips.md`).
-- **The console session in focus** has its chip outlined in the accent colour, and is announced as the current one.
+- **The hub session in focus** has its chip outlined in the accent colour, and is announced as the current one.
 - The chips are on **one row**. When they do not fit it scrolls sideways, with no scrollbar and its edges fading where
   more chips lie beyond; the current chip is scrolled to the middle of the row as the view opens and whenever the
   current chip changes or moves.
-- For assistive technology the strip is a group named for switching console session, and each chip's name is the
-  console session's title followed by that top status, in words.
+- For assistive technology the strip is a group named for switching hub session, and each chip's name is the
+  hub session's title followed by that top status, in words.
 
-**Pressing a chip** enters that console session's focus mode and selects the console session, showing its conversation view and
+**Pressing a chip** enters that hub session's focus mode and selects the hub session, showing its conversation view and
 its report panel; this is a single visit in the window's history (see `docs/product/navigation-history.md`). As
-selecting its row does, it resumes the console session when it is interrupted (see "Selecting a session" in
+selecting its row does, it resumes the hub session when it is interrupted (see "Selecting a session" in
 `docs/product/sidebar.md`). Pressing it with the mouse does not move keyboard focus into the sidebar.
 
-**Next console session moves to the next chip and Previous console session to the previous one** — `Ctrl+Tab` and
+**Next hub session moves to the next chip and Previous hub session to the previous one** — `Ctrl+Tab` and
 `Ctrl+Shift+Tab` unless the user has changed them (see `docs/product/keyboard-shortcuts.md`) — going round from either
-end, starting from the console session in focus. They exist in the desktop application on any system, Windows
+end, starting from the hub session in focus. They exist in the desktop application on any system, Windows
 included; a browser keeps the keys for its own tabs.
 
 - It works only while the sidebar is shown — docked, or revealed while it cannot dock; not while it is hidden or
   only previewing while docking is available (see "Hiding the sidebar" in `docs/product/pane-docking.md`) — in a
-  console session's focus mode, with the strip there. Anywhere else the keys go on to the conversation view as usual.
+  hub session's focus mode, with the strip there. Anywhere else the keys go on to the conversation view as usual.
 - Where it works, the keys never reach the conversation view, so the agent never receives them. It does nothing while a dialog or
   a menu is open, and is left alone during an input-method composition. A key held down moves one chip only.
-- It enters the next console session's focus mode and selects it, like pressing its chip, except that **it does not
-  resume an interrupted console session**: it only shows it, with its "Not running" card (see "Resuming on selection,
+- It enters the next hub session's focus mode and selects it, like pressing its chip, except that **it does not
+  resume an interrupted hub session**: it only shows it, with its "Not running" card (see "Resuming on selection,
   and the card" in `docs/product/conversation-view-of-interrupted-and-archived-sessions.md`), so stepping through the chips
   never starts a process.
-- Wherever keyboard focus was, it goes to the conversation view of the console session moved to, an interrupted one's included.
+- Wherever keyboard focus was, it goes to the conversation view of the hub session moved to, an interrupted one's included.
 
 ## Leaving focus mode, and what is remembered
 
-**Focus mode is remembered per client** together with the console shown. It is left by the back button, by switching
-console, by selecting a session that does not belong to what is in focus, when the selected session stops belonging to
-it without being selected again, and when what is in focus no longer exists — a project removed, a console session
-deleted or, as it has no row any more, archived. An archived console session is forgotten rather than remembered:
+**Focus mode is remembered per client** together with the workspace shown. It is left by the back button, by switching
+workspace, by selecting a session that does not belong to what is in focus, when the selected session stops belonging to
+it without being selected again, and when what is in focus no longer exists — a project removed, a hub session
+deleted or, as it has no row any more, archived. An archived hub session is forgotten rather than remembered:
 reopening it does not put the sidebar back into its focus mode. A remembered focus mode on something that is not in the
-console shown is ignored.
+workspace shown is ignored.
 
 **What belongs to what.** Every session of a project belongs to **that project's focus mode**, regardless of its status,
 binding or whether its card is shown. The combined-view switch changes only what the list shows: turning it off keeps
 project focus mode and the selected session's conversation view, even when that session is represented only by the summary chips.
 Selecting another session of the same project, reopening a session with a parent, or its owner starting to report to a
-console session also keeps project focus mode. Back and Forward use this same project membership rule, independently of
-the switch. A session belongs to **a console session's focus mode** when it is that console session itself, when it is
+hub session also keeps project focus mode. Back and Forward use this same project membership rule, independently of
+the switch. A session belongs to **a hub session's focus mode** when it is that hub session itself, when it is
 live and under it — bound to it, or bound to a coordinator bound to it (see "Coordinators with a parent session" in
-`docs/product/hub-orchestration.md`) — or when it is archived and that console session's archive reaches it: bound to
+`docs/product/hub-orchestration.md`) — or when it is archived and that hub session's archive reaches it: bound to
 it, or bound to a coordinator that is archived too. For archived sessions the rule is the narrower one, so an archived
 session of a coordinator that is **still live** belongs to its project's focus mode only, and selecting it from the
-console session's focus mode leaves that focus mode.
+hub session's focus mode leaves that focus mode.
 
 ## The focus mode shortcuts
 
@@ -316,15 +316,15 @@ Chrome on macOS moves to the previous and next tab with `Option+Cmd+←` and `Op
 changed to get around them.
 
 Outside focus mode, Enter focus mode and the selected session's **Focus mode** menu item enter the same context,
-switching the sidebar to that session's console first when needed:
+switching the sidebar to that session's workspace first when needed:
 
-- A console session enters its own focus mode, provided it is not archived.
-- A project session bound to a console session, directly or through project coordinators, enters that console
-  session's focus mode. The console session must still be live and belong to the selected session's console; an
-  archived one or one belonging to another console is unavailable, rather than falling back to the project.
-- A project session with no console session above it enters its project's focus mode. An owner that is missing, or
-  an owner chain that loops without reaching a console session, leaves it in this case too. The project must exist
-  and belong to the selected session's console.
+- A hub session enters its own focus mode, provided it is not archived.
+- A project session bound to a hub session, directly or through project coordinators, enters that hub
+  session's focus mode. The hub session must still be live and belong to the selected session's workspace; an
+  archived one or one belonging to another workspace is unavailable, rather than falling back to the project.
+- A project session with no hub session above it enters its project's focus mode. An owner that is missing, or
+  an owner chain that loops without reaching a hub session, leaves it in this case too. The project must exist
+  and belong to the selected session's workspace.
 - With nothing selected or no available context, Enter focus mode does nothing.
 
 Enter focus mode also applies to an archived project session with an available context.
@@ -350,14 +350,14 @@ focus mode key never reaches the conversation view, so the agent never receives 
 ## Keyboard focus on entering and leaving
 
 **Entering or leaving focus mode by selecting a session hands keyboard focus to that session's conversation view**, as
-selecting any session does: pressing a switch strip chip, Next or Previous console session (see "The switch strip"
-above), or selecting a session that does not belong to what is in focus. A console session that a chip press resumes
+selecting any session does: pressing a switch strip chip, Next or Previous hub session (see "The switch strip"
+above), or selecting a session that does not belong to what is in focus. A hub session that a chip press resumes
 gets it once it is running again.
 
 Where nothing takes keyboard focus that way — focus mode entered or left without a selection (a Focus mode menu item,
 a chip in a project's focus mode, the back button, the focus mode shortcuts), or a selection whose conversation view does not
 take it, such as an archived session or one still being resumed — and keyboard focus was in the sidebar, it moves to
-somewhere useful in the new view: after going from one console session's focus mode to another's, to the switch
-strip's current chip; otherwise, on entering, to the back button, and on leaving, to the row of the project or console
+somewhere useful in the new view: after going from one hub session's focus mode to another's, to the switch
+strip's current chip; otherwise, on entering, to the back button, and on leaving, to the row of the project or hub
 session that was in focus. When it was not in the sidebar — the mouse used, or the shortcut pressed from the conversation view —
 it stays where it was, normally on the conversation view.

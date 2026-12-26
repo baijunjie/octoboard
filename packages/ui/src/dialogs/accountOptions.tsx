@@ -21,13 +21,13 @@ export function accountOption(t: Translate, providers: readonly ProviderInfo[], 
   };
 }
 
-/** `option` of a picker that keeps a turned-off account selectable (a console's or a project's account), marked
+/** `option` of a picker that keeps a turned-off account selectable (a workspace's or a project's account), marked
  * "Disabled" when `disabled` (see `accountDisabledPickable`). */
 export function markDisabledPickable<O extends { value: string; label: string }>(t: Translate, option: O, disabled: boolean): O | (O & ReturnType<typeof accountDisabledPickable>) {
   return disabled ? { ...option, ...accountDisabledPickable(t) } : option;
 }
 
-/** The options of a picker that keeps a turned-off account selectable (a console's or a project's account): a turned-off
+/** The options of a picker that keeps a turned-off account selectable (a workspace's or a project's account): a turned-off
  * account (`off`) is left out, but for those whose `value` is one of `kept` (the account picked now, and the one saved
  * when the dialog opened, so the user can pick it back), which stay marked (`markDisabledPickable`). */
 export function offeredAccountOptions(t: Translate, entries: { value: string; label: string; off: boolean }[], ...kept: string[]): Option<string>[] {

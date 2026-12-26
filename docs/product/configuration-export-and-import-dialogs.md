@@ -11,7 +11,7 @@ references and their fallbacks — are that doc's.
 
 Exporting is the **Export** button of Settings' **Configuration** section, and nowhere else.
 Importing is the **Import** button of that section, and the **Import configuration** button of the welcome screen,
-which is what an installation with no console yet shows. The import dialog opened from Settings opens over Settings,
+which is what an installation with no workspace yet shows. The import dialog opened from Settings opens over Settings,
 which stays open under it, and belongs to the window rather than to Settings, so nothing that closes Settings ends it;
 when it closes, keyboard focus goes back to the section's **Import** button. Both go through the window's own file dialogs, so no place is
 imposed on the file: the desktop app raises its save and open dialogs, attached to the window the export or import is
@@ -24,9 +24,9 @@ device it connects to is exported and imported from that daemon's desktop or web
 
 ## The file
 
-Both dialogs offer JSON files (`.json`). The name offered for saving is `octoboard-<console name>.json` for one console
+Both dialogs offer JSON files (`.json`). The name offered for saving is `octoboard-<workspace name>.json` for one workspace
 — any character a file name cannot hold (a control character, `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|`) becomes a
-space, and runs of spaces become one — and `octoboard-configuration.json` for any other export, or for a console whose
+space, and runs of spaces become one — and `octoboard-configuration.json` for any other export, or for a workspace whose
 name leaves nothing. The user can change it in the save dialog; a browser may file the download under a name of its
 own. The desktop app's open dialog reads the picked file whole and refuses, before anything is sent to the daemon, one
 larger than 64 MiB, as exceeding the file-read limit, and one that is not UTF-8 text, as not a text file; either
@@ -51,14 +51,14 @@ sentence.
 **Exporting** opens a dialog that chooses each region of the document on its own (see "Scope" in
 `docs/product/configuration-export-and-import.md`):
 
-- **Consoles and projects**, a choice of three, each a label with no note under it: **Console** *name* **and its
-  projects** — the console the sidebar shows, offered only while there is one —, **All consoles and their projects**,
-  and **Do not export consoles**. The first is chosen when it is offered, and All consoles otherwise. While the first
-  is chosen and its console has projects, the choice of its projects stands directly under it (see "Choosing the
-  console's projects" below).
+- **Workspaces and projects**, a choice of three, each a label with no note under it: **Workspace** *name* **and its
+  projects** — the workspace the sidebar shows, offered only while there is one —, **All workspaces and their projects**,
+  and **Do not export workspaces**. The first is chosen when it is offered, and All workspaces otherwise. While the first
+  is chosen and its workspace has projects, the choice of its projects stands directly under it (see "Choosing the
+  workspace's projects" below).
 - **Include full project paths**, a checkbox, unchecked by default (see "Project paths" in
   `docs/product/configuration-export-and-import.md`). It is about project paths alone — the accounts' directories are
-  written whatever it says — so it is not shown while Do not export consoles is chosen, and its note follows its own
+  written whatever it says — so it is not shown while Do not export workspaces is chosen, and its note follows its own
   state and nothing else: while unchecked, that checking it has the file record each project's full directory path, so
   an import can look for the project there first; while checked, that an import first looks for each project at its
   recorded full path. Only while it is checked, and so before anything is saved, a warning alert stands directly under
@@ -80,7 +80,7 @@ sentence.
   the account names, their configuration directories, their turned-off choices, their order, the added agents and the
   agent account settings, and that neither sharing the default configuration nor login credentials are included, so
   sharing is to be turned on and the accounts logged in again after an import. With it unchecked the file names no
-  account at all: every console and project in it uses its agents' default accounts (see "How an account reference
+  account at all: every workspace and project in it uses its agents' default accounts (see "How an account reference
   travels" in `docs/product/configuration-export-and-import.md`).
 - A group headed **Connectors**, with one checkbox, **Include connectors**, whose note says that it includes each
   connector's server definition, whether it is turned on and its assignment rules, and that secret values and OAuth
@@ -90,9 +90,9 @@ sentence.
 
 Every checkbox of the three groups starts unchecked, and no note changes with the other choices.
 
-**Export** is unavailable while nothing is chosen — Do not export consoles with no checkbox checked, Include
+**Export** is unavailable while nothing is chosen — Do not export workspaces with no checkbox checked, Include
 connectors included — and nothing says
-why, since the boxes that left it so are in view; a console with none of its projects checked still counts as chosen. The client asks the daemon
+why, since the boxes that left it so are in view; a workspace with none of its projects checked still counts as chosen. The client asks the daemon
 for the document with the checked sections, adds its own settings for those sections (see "The settings a client holds"
 in `docs/product/settings-in-a-configuration.md`) and opens the save dialog. In the desktop app a
 toast names the file it was saved as. A browser files a download itself, under its own name and wherever its settings
@@ -102,11 +102,11 @@ dialog is busy and cannot be left (see "A dialog cannot be left while its reques
 Dismissing the desktop app's save dialog saves nothing and leaves the export dialog open; a file that could not be
 written is told as above.
 
-### Choosing the console's projects
+### Choosing the workspace's projects
 
-While **Console** *name* **and its projects** is chosen and that console has projects, a flat card stands directly
+While **Workspace** *name* **and its projects** is chosen and that workspace has projects, a flat card stands directly
 under that option, inside the choice, set in so that its text lines up with the option's label. Choosing another option
-hides it; choosing the console again shows it as it was left.
+hides it; choosing the workspace again shows it as it was left.
 
 - Its filled header band is compact, no taller than its small controls. It begins with a **Select all** or **Deselect
   all** button, its label lined up over the checkboxes below, then the count, which is the card's heading: on screen a
@@ -116,23 +116,23 @@ hides it; choosing the console again shows it as it was left.
   (a keyword the name must contain, ignoring case; tags a project must all carry) and the strip showing the filter in
   force are the sidebar's, as "Filtering the project list" in `docs/product/sidebar.md` describes them, but the filter is
   the dialog's own: it starts empty each time the dialog opens, and neither reads nor changes the sidebar's.
-- Under the band is a checkbox for each of the console's projects, ordered by name as the project lists order names
+- Under the band is a checkbox for each of the workspace's projects, ordered by name as the project lists order names
   (natural order, ignoring case and accents). Past about 240px the list scrolls inside the card, so the options after
   it stay near. A project's name stays on one line; one too long fades out at the card's inner edge, as in "Names too
   long for their space" in `docs/product/labels-and-tooltips.md`, running as a marquee and showing its whole name as a
   tooltip while the pointer is on it. Pressing the name still checks or unchecks its box.
-- Every project is checked when the dialog opens, and so is one added to the console while it is open.
+- Every project is checked when the dialog opens, and so is one added to the workspace while it is open.
 - The filter only narrows what is shown: a project it hides keeps its checked or unchecked state, and is exported if
-  checked. The count covers every project of the console, shown or not.
+  checked. The count covers every project of the workspace, shown or not.
 - Select all and Deselect all act only on the projects shown: the button reads Deselect all while every shown project
   is checked, and Select all otherwise. With a filter that matches nothing it is not there, and in place of the list a
   compact empty panel says that no projects match, which is also announced to assistive technology.
-- Arrow keys pressed inside the card act on the card's own controls and do not move the Consoles and projects choice.
+- Arrow keys pressed inside the card act on the card's own controls and do not move the Workspaces and projects choice.
 
-The export then holds only the checked projects of the console; with none checked it still holds the console, with no
+The export then holds only the checked projects of the workspace; with none checked it still holds the workspace, with no
 projects (see "Scope" in `docs/product/configuration-export-and-import.md`). The choice is offered only by a daemon that
 says it reads it. Connected to a daemon of the same generation that predates it, such as a remote device not yet
-updated, the dialog shows no card and the export holds every project of the console.
+updated, the dialog shows no card and the export holds every project of the workspace.
 
 ## Choosing the file to import
 
@@ -148,21 +148,21 @@ then **reviewed before anything is created**.
 ## The import review
 
 The review starts with a sentence naming the file. Under it, where the file carries more than one region, a group
-headed **What to import** has a checkbox for each region the file carries, in this order: **Consoles and projects**,
+headed **What to import** has a checkbox for each region the file carries, in this order: **Workspaces and projects**,
 checked; **Settings**, unchecked, since settings change how the machine behaves rather than add to what it holds;
 **Agent accounts**, checked when the file brings something for an agent — an agent to add, an account, a default
 account's name or turned-off choice that the import would apply, or provider settings or tags that an agent's card
 would show (see "Agent accounts in the review" below) — and unchecked otherwise, as for a file whose accounts region
 holds only the three switches of the agent account settings; **Connectors**, checked. A region left unchecked is not
 imported. A file that
-carries one region alone has no such group, and importing it imports that region. A file whose list of consoles is
-empty carries no Consoles and projects region, unless it carries nothing else at all; a file carries the Settings
+carries one region alone has no such group, and importing it imports that region. A file whose list of workspaces is
+empty carries no Workspaces and projects region, unless it carries nothing else at all; a file carries the Settings
 region when it carries at least one section of them (see "Which settings travel" in
 `docs/product/settings-in-a-configuration.md`), and the Connectors region when it carries at least one connector.
 
 Each region to be imported then has a **tab** of the same name, in the same order, holding its review. A region left
 unchecked has no tab, and tabs come and go as the boxes are checked. The tab bar stands even for a single tab, that of
-a file of one region included; with nothing checked there is no tab. A tab whose review needs attention — on Consoles
+a file of one region included; with nothing checked there is no tab. A tab whose review needs attention — on Workspaces
 and projects, a project not found or an account reference that falls back to a default account; on Agent accounts, an
 account of a checked agent that cannot be created as the file has it; on Connectors, a connector that cannot be
 created — has an amber warning glyph after its label, its
@@ -170,7 +170,7 @@ accessible name says it needs attention, and while the pointer rests on it or it
 says that this part has something that needs the user's attention. The Settings tab never has one. The first tab is
 open when the review opens.
 
-**Import** is disabled while the review would import nothing: no Consoles and projects, no Agent accounts, no
+**Import** is disabled while the review would import nothing: no Workspaces and projects, no Agent accounts, no
 Connectors, and either no Settings or Settings with every section unchecked. With Agent accounts checked it stays available even with
 every agent unchecked: the three switches of the agent account settings the file carries are applied whichever agents
 are checked.
@@ -178,18 +178,18 @@ are checked.
 Every card of the dialog, in the review, the progress and the result alike, is outlined with its rows on the dialog's
 own background; its header row, and an agent card's Accounts band, stand on a fill of their own.
 
-### Consoles and projects in the review
+### Workspaces and projects in the review
 
 In this order:
 
-- When the file has a console, a note that every console is created as a new one and the existing consoles stay as
+- When the file has a workspace, a note that every workspace is created as a new one and the existing workspaces stay as
   they are.
 - Four buttons under the label **Set every project that offers it to**: **Exported path**, **Default clone
   directory**, **Clone from remote** and **Leave out**, each with the number of projects it reaches. Each sets that
   choice on every project that offers it — Leave out reaches every project — and a project it does not reach keeps its
   choice; a button that reaches none is unavailable.
-- A card for each console: its name, how many projects it has (or that it has none), and a row for each of its
-  projects. Where the console's own account references would fall back to a default account, an amber warning mark
+- A card for each workspace: its name, how many projects it has (or that it has none), and a row for each of its
+  projects. Where the workspace's own account references would fall back to a default account, an amber warning mark
   follows its name (see "Account fallbacks" below).
 - While any project is set to be cloned, a note that cloning can take several minutes and that an import cannot be
   cancelled once it has started.
@@ -382,7 +382,7 @@ default clone directory is kept; it has no checkbox. A directory that can be use
 this machine's already. Otherwise the line is badged **Set to the file's**, with the file's directory and, in brackets,
 this machine's, and holds a checkbox, **Use the file's default clone directory**, checked whenever a file is opened.
 Unchecked, the badge is **No change**, and the line says that this machine's directory is kept instead of the file's;
-the rows of Consoles and projects follow the choice (see "Consoles and projects in the review" above).
+the rows of Workspaces and projects follow the choice (see "Workspaces and projects in the review" above).
 
 The settings made of several items have one line each. When applying would change such a setting, its line lists under
 the badge each item that would change, one per row: the item, then the file's value, then in brackets the value it has
@@ -409,12 +409,12 @@ card's own checkbox; beyond those and the default clone directory's checkbox, th
 
 ### Account fallbacks
 
-In the review and in the result alike, a console or project holding account references that match no account (see
+In the review and in the result alike, a workspace or project holding account references that match no account (see
 "Accounts are rebound by name" in `docs/product/configuration-export-and-import.md`) has an amber warning triangle right
-after its name, named that accounts are not set up for that console or project — in the review, for a project not
+after its name, named that accounts are not set up for that workspace or project — in the review, for a project not
 found, the not-found mark instead, which says both. Its popover has one sentence per such reference, naming the agent
 and the account and saying that the account is not set up in Octoboard, so the default account is used. It opens as a
-row's mark does (see "Failures, warnings and notes marked at their point" in `docs/product/error-alerts.md`). A console
+row's mark does (see "Failures, warnings and notes marked at their point" in `docs/product/error-alerts.md`). A workspace
 or project with no such reference has no mark.
 
 In the review the marks follow what the import would create. While Agent accounts is imported, a reference to an
@@ -426,7 +426,7 @@ accounts the file would have created included.
 ### When settings change during the review
 
 While the review is shown with a Settings section or Agent accounts checked, a change to any application setting — from
-another window, a console session or a single action — has the file read again by itself, so that the review shows, and
+another window, a hub session or a single action — has the file read again by itself, so that the review shows, and
 the import acts on, the settings as they are now. The choices made in the review are kept where they still apply: a
 project's choice stays unless the new reading no longer offers it, when it goes to the preselected one, and an account's
 choice stays while its new status allows it, as do the agents and Settings sections checked. **Import** shows as pending
@@ -445,7 +445,7 @@ The review's **Import** button sends the document unchanged, in one request, wit
 Settings checked while Settings is, the choice of every project that is placed — a project left out is sent none —,
 when the accounts are imported, the agents checked and the choice of every account of those agents given another
 directory or left out, whether the connectors are imported, and, when the Git section is imported, whether the file's default clone directory is used. A directory the user typed, for a project or an account of a region
-being imported, that is not usable stops the import before any request: the tab holding it comes forward, Consoles and
+being imported, that is not usable stops the import before any request: the tab holding it comes forward, Workspaces and
 projects first, its row is marked and its field takes focus. Otherwise the **progress** replaces the review for as long
 as the request runs, which with clones can be long. When the daemon answers, the **result** replaces it, and the dialog
 is renamed to say that the import finished (see `docs/product/configuration-import-progress-and-result.md`). When the request fails instead — the daemon refuses it, or the connection

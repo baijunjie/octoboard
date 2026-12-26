@@ -24,7 +24,7 @@ private let words = RequestSentence.Words(
 private struct ScopeTable: Decodable {
   struct Side: Decodable {
     var kind: String
-    var console_id: String
+    var workspace_id: String
     var project_id: String?
   }
 
@@ -51,12 +51,12 @@ private struct ScopeTable: Decodable {
   private func level(_ side: ScopeTable.Side) throws -> (ControlOutput.SessionKind, String, String?) {
     let kind: ControlOutput.SessionKind =
       switch side.kind {
-      case "console": .console
+      case "hub": .hub
       case "project": .project
       case "unknown": .unrecognized("unknown")
       default: throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: side.kind))
       }
-    return (kind, side.console_id, side.project_id)
+    return (kind, side.workspace_id, side.project_id)
   }
 
   @Test func theAppAllowsEveryCaseOfTheScopeTableAsTheDaemonDoes() throws {
@@ -72,28 +72,29 @@ private struct ScopeTable: Decodable {
   }
 
   @Test func theTargetsAreTheUnarchivedSessionsOfTheSameProjectNewestFirst() throws {
-    let source = try session(F.session(id: "s1", console: "c1", project: "p1", title: "Source", startedAt: 5))
+    let source = try session(F.session(id: "s1", workspace: "c1", project: "p1", title: "Source", startedAt: 5))
     let sessions = [
       source,
-      try session(F.session(id: "old", console: "c1", project: "p1", title: "Old", startedAt: 1)),
-      try session(F.session(id: "new", console: "c1", project: "p1", title: "New", status: "starting", startedAt: 9)),
+      try session(F.session(id: "old", workspace: "c1", project: "p1", title: "Old", startedAt: 1)),
+      try session(F.session(id: "new", workspace: "c1", project: "p1", title: "New", status: "starting", startedAt: 9)),
       try session(
-        F.session(id: "stopped", console: "c1", project: "p1", title: "Stopped", status: "interrupted", startedAt: 3)),
-      try session(F.session(id: "gone", console: "c1", project: "p1", title: "Gone", status: "archived", startedAt: 8)),
-      try session(F.session(id: "odd", console: "c1", project: "p1", title: "Odd", status: "frozen", startedAt: 7)),
-      try session(F.session(id: "other", console: "c1", project: "p2", title: "Other project", startedAt: 6)),
-      try session(F.session(id: "console", console: "c1", title: "Console", startedAt: 4)),
+        F.session(id: "stopped", workspace: "c1", project: "p1", title: "Stopped", status: "interrupted", startedAt: 3)),
+      try session(
+        F.session(id: "gone", workspace: "c1", project: "p1", title: "Gone", status: "archived", startedAt: 8)),
+      try session(F.session(id: "odd", workspace: "c1", project: "p1", title: "Odd", status: "frozen", startedAt: 7)),
+      try session(F.session(id: "other", workspace: "c1", project: "p2", title: "Other project", startedAt: 6)),
+      try session(F.session(id: "workspace", workspace: "c1", title: "Workspace", startedAt: 4)),
     ]
     #expect(QueueTransfer.targets(sessions, from: source).map(\.id) == ["new", "stopped", "old"])
   }
 
-  @Test func aConsoleSessionsTargetsAreTheConsoleSessionsOfItsConsole() throws {
-    let source = try session(F.session(id: "s1", console: "c1", title: "Source", startedAt: 5))
+  @Test func aHubSessionsTargetsAreTheHubSessionsOfItsWorkspace() throws {
+    let source = try session(F.session(id: "s1", workspace: "c1", title: "Source", startedAt: 5))
     let sessions = [
       source,
-      try session(F.session(id: "same", console: "c1", title: "Same", startedAt: 2)),
-      try session(F.session(id: "elsewhere", console: "c2", title: "Elsewhere", startedAt: 3)),
-      try session(F.session(id: "project", console: "c1", project: "p1", title: "Project", startedAt: 4)),
+      try session(F.session(id: "same", workspace: "c1", title: "Same", startedAt: 2)),
+      try session(F.session(id: "elsewhere", workspace: "c2", title: "Elsewhere", startedAt: 3)),
+      try session(F.session(id: "project", workspace: "c1", project: "p1", title: "Project", startedAt: 4)),
     ]
     #expect(QueueTransfer.targets(sessions, from: source).map(\.id) == ["same"])
   }
@@ -139,7 +140,7 @@ private struct ScopeTable: Decodable {
     store.apply(
       try event(
         F.snapshot(
-          consoles: [F.console(id: "c1", name: "Work")],
+          workspaces: [F.workspace(id: "c1", name: "Work")],
           sessions: [],
           providers: [F.provider(id: "claude", label: "Claude Code")],
           settings: [
@@ -152,7 +153,7 @@ private struct ScopeTable: Decodable {
           ])))
     func label(_ fields: F.Fields) throws -> String {
       QueueTransfer.agentLabel(
-        of: try session(F.session(id: "s", console: "c1", title: "S", fields)), store: store, words)
+        of: try session(F.session(id: "s", workspace: "c1", title: "S", fields)), store: store, words)
     }
     #expect(try label([:]) == "session.agentAccount[Claude Code|settings.accounts.defaultName[]]")
     #expect(try label(["account_id": "acc1"]) == "session.agentAccount[Claude Code|Team]")

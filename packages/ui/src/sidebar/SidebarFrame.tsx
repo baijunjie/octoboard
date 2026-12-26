@@ -24,13 +24,13 @@ function columnClipClass(easing: boolean): string {
   );
 }
 
-/** The frame's console ID when the Remote devices page takes the sidebar's place. */
+/** The frame's workspace ID when the Remote devices page takes the sidebar's place. */
 export const DEVICES_VIEW_KEY = "remote-devices";
 
 interface SidebarFrameProps {
-  /** The id of the console the sidebar shows, which a switch of consoles fades the view in for. */
-  shownConsoleId: string;
-  /** The project or console session in focus mode, if any. */
+  /** The id of the workspace the sidebar shows, which a switch of workspaces fades the view in for. */
+  shownWorkspaceId: string;
+  /** The project or hub session in focus mode, if any. */
   focus?: FocusTarget;
   /** Whether the drawer is open below the sidebar's docking threshold; above it the docked sidebar is
    * shown or, with `peek`, hidden (`usePaneToggles` owns the state, resetting it once the window no
@@ -48,7 +48,7 @@ interface SidebarFrameProps {
    * such as the resize handle can follow it. */
   onColumnPhase?: (phase: DockPhase) => void;
   /** A press began inside the sidebar while it is hidden-docked (floating or sliding away), before
-   * whatever was pressed acts: where the console it is showing, if that is not the current one,
+   * whatever was pressed acts: where the workspace it is showing, if that is not the current one,
    * becomes the current one. */
   onPeekPress?: () => void;
   /** The docked-mode width and its setters; `App` owns it (`app/usePaneWidths.ts`) so it can also
@@ -56,7 +56,7 @@ interface SidebarFrameProps {
   sidebarWidth: PaneWidth;
   /** The accessible name of the sidebar, "Sessions" unless it lists something else (the Remote devices page's devices). */
   label?: string;
-  /** What the sidebar shows: the console view, or a focus mode. */
+  /** What the sidebar shows: the workspace view, or a focus mode. */
   children: React.ReactNode;
 }
 
@@ -64,7 +64,7 @@ interface SidebarFrameProps {
  * keyboard focus when the view changes, and the animation of the view arriving. It knows nothing of
  * what the view holds. */
 export function SidebarFrame({
-  shownConsoleId,
+  shownWorkspaceId,
   focus,
   open,
   drawerAway = false,
@@ -85,23 +85,23 @@ export function SidebarFrame({
   const holdsFocus = useRef(false);
   const focusId = focus && focusTargetId(focus);
   const shownFocusId = useRef(focusId);
-  const shownConsoleSessionFocus = useRef(focus !== undefined && "consoleSession" in focus);
+  const shownHubSessionFocus = useRef(focus !== undefined && "hubSession" in focus);
   useEffect(() => {
     const previousId = shownFocusId.current;
-    const fromConsoleSession = shownConsoleSessionFocus.current;
+    const fromHubSession = shownHubSessionFocus.current;
     shownFocusId.current = focusId;
-    shownConsoleSessionFocus.current = focus !== undefined && "consoleSession" in focus;
+    shownHubSessionFocus.current = focus !== undefined && "hubSession" in focus;
     if (previousId === focusId) return;
     // After a short delay: a menu item that switched the view has its menu hand focus back (to the
     // trigger that just unmounted) a task later, which would otherwise land after this.
     const timer = setTimeout(() => {
       if (!holdsFocus.current || document.activeElement !== document.body) return;
       // Only where nothing else took focus: a switch that selects a session normally hands it to that
-      // session's terminal. Between two console sessions' focus modes, the strip's chip that was
+      // session's terminal. Between two hub sessions' focus modes, the strip's chip that was
       // pressed has been replaced by the new current one, the nearest place to the keyboard user.
       // From a project's focus mode or from none, the first control is the way out.
       const target = focus
-        ? (fromConsoleSession ? navRef.current?.querySelector<HTMLElement>("[data-switch-current]") : null) ??
+        ? (fromHubSession ? navRef.current?.querySelector<HTMLElement>("[data-switch-current]") : null) ??
           navRef.current?.querySelector<HTMLElement>("[data-focus-exit]")
         : navRef.current?.querySelector<HTMLElement>(`[data-list-motion="${CSS.escape(previousId ?? "")}"] [role=button]`);
       if (!target) return;
@@ -111,7 +111,7 @@ export function SidebarFrame({
     return () => clearTimeout(timer);
   }, [focusId]);
 
-  // The console avatars on the rail also keep the floating card up, being outside the gap around it.
+  // The workspace avatars on the rail also keep the floating card up, being outside the gap around it.
   usePanePeekPointer("sidebar", peek, "[data-sidebar-peek-keep]");
   // `peek` being passed means the docked sidebar is targeted hidden. The column eases to and from
   // that; the inset card is a later state, only once the column is out of the row.
@@ -123,24 +123,24 @@ export function SidebarFrame({
 
   const inFocusMode = focus !== undefined;
   const viewRef = useRef<HTMLDivElement>(null);
-  const previousViewRef = useRef({ shownConsoleId, inFocusMode });
+  const previousViewRef = useRef({ shownWorkspaceId, inFocusMode });
   const viewAnimationRef = useRef<Animation>(undefined);
-  // Played in place rather than by remounting the view, so a console switch leaves what is mounted
+  // Played in place rather than by remounting the view, so a workspace switch leaves what is mounted
   // in it (the header and its menu trigger among it) as it is.
   useLayoutEffect(() => {
     const previous = previousViewRef.current;
-    previousViewRef.current = { shownConsoleId, inFocusMode };
-    const changesConsoleView = previous.shownConsoleId !== shownConsoleId;
+    previousViewRef.current = { shownWorkspaceId, inFocusMode };
+    const changesWorkspaceView = previous.shownWorkspaceId !== shownWorkspaceId;
     const changesFocusMode = previous.inFocusMode !== inFocusMode;
-    if ((!changesConsoleView && !changesFocusMode) || prefersReducedMotion()) return;
+    if ((!changesWorkspaceView && !changesFocusMode) || prefersReducedMotion()) return;
     // The card owns its entry animation; animate content changes only once it is visible.
     if (peek?.active && !dock.insetShown) return;
-    const switchesConsoles = changesConsoleView && previous.shownConsoleId !== DEVICES_VIEW_KEY && shownConsoleId !== DEVICES_VIEW_KEY;
-    const transform = changesFocusMode && !switchesConsoles
+    const switchesWorkspaces = changesWorkspaceView && previous.shownWorkspaceId !== DEVICES_VIEW_KEY && shownWorkspaceId !== DEVICES_VIEW_KEY;
+    const transform = changesFocusMode && !switchesWorkspaces
       ? `translateX(${inFocusMode ? "var(--view-shift)" : "calc(-1 * var(--view-shift))"})`
       : "translateY(6px)";
     viewAnimationRef.current = viewRef.current?.animate([{ transform, opacity: 0 }, {}], { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" });
-  }, [shownConsoleId, inFocusMode]);
+  }, [shownWorkspaceId, inFocusMode]);
   // Reduced motion requested while the view is arriving: it is where it ends up at once.
   useEffect(() => onReducedMotion(() => viewAnimationRef.current?.cancel()), []);
 
@@ -162,7 +162,7 @@ export function SidebarFrame({
           // place and back down with `open`, and out of reach (inert) once closed, its exit
           // included; at or above it the `sidebar-docked:` variants in `drawerClass` put it back exactly
           // where it always was, a plain row sibling, regardless of `open`. With the docked sidebar
-          // hidden, that column is clipped away; only a hover on a console's avatar (`dock.inset`)
+          // hidden, that column is clipped away; only a hover on a workspace's avatar (`dock.inset`)
           // makes it the fixed card. Drawers share that card's inset from the chrome. At tablet width and
           // below the card also holds the rail, which lies over its padded start.
           // Starting below `--top-chrome-height` leaves the top bar, and
@@ -203,7 +203,7 @@ export function SidebarFrame({
           style={{ width: sidebarWidth.width }}
           aria-label={label ?? t("sidebar.sessions")}
         >
-          <div key={focusId ?? "console"} ref={viewRef} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
+          <div key={focusId ?? "workspace"} ref={viewRef} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
             {children}
           </div>
           <div className={dock.inset ? "hidden tablet:contents" : "hidden tablet:contents sidebar-docked:hidden"}>

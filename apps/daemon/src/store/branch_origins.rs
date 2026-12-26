@@ -306,8 +306,8 @@ mod tests {
         };
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         assert!(store.branch_origins("/r/.git").unwrap().is_empty());
 
@@ -366,8 +366,8 @@ mod tests {
         let path = temp_db(name);
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         for id in sessions {
             store

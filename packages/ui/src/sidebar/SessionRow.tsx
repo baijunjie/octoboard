@@ -16,12 +16,12 @@ import { SessionActions } from "./SessionActions";
 import { useSessionRowModel } from "./sessionRowModel";
 import type { SidebarHandlers } from "./types";
 
-/** A session row: a project session's own, or one of the console's console sessions
- * (`ConsoleSessionsSection`), which share the row and its menu — pin, rename, archive, no resume —
- * since both are ordinary sessions once the row stops being a console session's sole, special one.
+/** A session row: a project session's own, or one of the workspace's hub sessions
+ * (`HubSessionsSection`), which share the row and its menu — pin, rename, archive, no resume —
+ * since both are ordinary sessions once the row stops being a hub session's sole, special one.
  * The session a bound one reports to is its `under` when that is the project session listed right
- * above it, otherwise the console session it is bound to, read from the store here, so that a change
- * of another session never renders this row: a console session is drawn as the binding badge in its
+ * above it, otherwise the hub session it is bound to, read from the store here, so that a change
+ * of another session never renders this row: a hub session is drawn as the binding badge in its
  * colour, while a project session — a bound coordinator, or any project session that started this
  * one — is not, since the row is already listed under it; either way the row's own accessible name
  * names it, which is what carries the nesting to assistive technology. Memoised, with `selected` a
@@ -42,9 +42,9 @@ export const SessionRow = memo(function SessionRow({
   const t = useT();
   const hasBound = useHasBoundSessions(session.id);
   const bound = useSession(session.bound_to);
-  const owner = under ?? (bound?.kind === "console" ? bound : undefined);
+  const owner = under ?? (bound?.kind === "hub" ? bound : undefined);
   const rowRef = useRef<HTMLDivElement>(null);
-  const badgeOwner = session.kind === "console" ? session : owner?.kind === "console" ? owner : undefined;
+  const badgeOwner = session.kind === "hub" ? session : owner?.kind === "hub" ? owner : undefined;
   const status = useSessionShownStatus(session);
   // The model and effort are in the agent mark's tooltip only, so the row's name carries them too.
   const { accounts, defaultNames, launch, name, providers } = useSessionRowModel(session, [owner], status);
@@ -68,8 +68,8 @@ export const SessionRow = memo(function SessionRow({
       <RowControls
         fixed={badgeOwner?.colour || hasSessionMarks(session) ? (
           <>
-            {/* A console session shows its own colour; a bound session shows its owner's. */}
-            {badgeOwner?.colour && <RowIconSlot><BindingBadge owner={badgeOwner} decorative={session.kind === "console"} /></RowIconSlot>}
+            {/* A hub session shows its own colour; a bound session shows its owner's. */}
+            {badgeOwner?.colour && <RowIconSlot><BindingBadge owner={badgeOwner} decorative={session.kind === "hub"} /></RowIconSlot>}
             <SessionMarkButtons handlers={handlers} session={session} returnFocusTo={rowRef} />
           </>
         ) : undefined}

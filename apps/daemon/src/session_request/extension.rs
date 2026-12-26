@@ -1,4 +1,4 @@
-//! The request a console session makes with an extension library tool that writes (adding or
+//! The request a hub session makes with an extension library tool that writes (adding or
 //! removing a marketplace, installing, importing, updating or deleting a package, turning its
 //! automatic updates or the package itself on or off, setting its rules, creating or changing a
 //! connector) while the user has not
@@ -98,7 +98,7 @@ impl ExtensionChange {
 /// The ask of the extension library tools that write: asks the user to approve `change` and waits
 /// up to `limit` for the answer, as `ask_to_change` does. What it could never be carried out for is
 /// refused by the caller before this. What the call returns is the result `change`'s
-/// [`TaskPerform`] gives. The request is placed in the caller's own console, with the caller's
+/// [`TaskPerform`] gives. The request is placed in the caller's own workspace, with the caller's
 /// agent: the library is the application's, so it has no place of its own.
 pub(crate) async fn ask_to_change_extension(
     state: &Arc<AppState>,
@@ -109,7 +109,7 @@ pub(crate) async fn ask_to_change_extension(
     let request = Request::new(
         caller,
         caller.agent,
-        caller.console_id.clone(),
+        caller.workspace_id.clone(),
         caller.project_id.clone(),
         Ask::Extension(Box::new(change)),
         false,

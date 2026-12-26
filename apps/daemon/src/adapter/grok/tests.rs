@@ -535,7 +535,7 @@ fn the_default_home_is_not_checked_for_initialization() {
     plan_isolated(&fixture.spec()).expect("not refused");
 }
 
-/// The role text travels in `--rules`, which is passed for every session, not just a console
+/// The role text travels in `--rules`, which is passed for every session, not just a hub
 /// session's.
 #[test]
 fn the_role_text_travels_in_rules() {

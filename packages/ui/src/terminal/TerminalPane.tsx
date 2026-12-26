@@ -63,9 +63,9 @@ interface TerminalPaneProps {
    * (`behindArchive`), or the pane is hidden with `display: none` behind another view: a status region's text is lost
    * then, even in a live announcer, so the pane's sentences are held until it is exposed again, and said once then. */
   exposed?: boolean;
-  /** Adds a project when the current console already has a console session but no projects. */
+  /** Adds a project when the current workspace already has a hub session but no projects. */
   onAddProject?: () => void;
-  /** Offers session creation for the current console and focus scope. */
+  /** Offers session creation for the current workspace and focus scope. */
   newSession?: { message: string; label: string; onPress: () => void };
   /** No agent is both added and installed, so creating a session cannot be offered; `reason` says
    * whether the user has to add one or install one. */
@@ -86,7 +86,7 @@ interface TerminalPaneProps {
    * creation action, the live terminal when the session does, the pane turning inert under the archive view), in
    * place of the pane's own terminal, which a panel or the archive view covering the agent area can leave out of reach. */
   restoreFocus?: () => void;
-  /** Whether no session is selected. A missing `session` is then the user's own choice (a console
+  /** Whether no session is selected. A missing `session` is then the user's own choice (a workspace
    * with none to show); otherwise it is a selected session whose record went away. */
   noSelection?: boolean;
   /** The archive view is open over the pane: the whole pane is inert, so Tab from the view cannot reach it. */
@@ -115,7 +115,7 @@ export interface TerminalPaneHandle {
   /** Writes `text` into the input of the session shown as a block quote, without sending it: at the end of its
    * composer's text while that takes the input, else into its terminal's input. */
   quote: (text: string) => void;
-  /** The project of the session shown, for paths added as context; none for a console session or with none shown. */
+  /** The project of the session shown, for paths added as context; none for a hub session or with none shown. */
   project: () => string | undefined;
   /** Whether the session shown cannot take a path added as context now: its terminal takes no input, while its
    * composer does not take the input instead. */
@@ -594,7 +594,7 @@ export function TerminalPane({
               icon={FolderPlus}
               message={t("sidebar.noProjects")}
               description={t("terminal.noProjects.withAgent.description")}
-              action={{ label: t("sidebar.console.addProject"), icon: FolderPlus, onPress: onAddProject }}
+              action={{ label: t("sidebar.workspace.addProject"), icon: FolderPlus, onPress: onAddProject }}
             />
           ) : (
             <EmptyPanel icon={SquareTerminal} message={t("terminal.empty")} description={t("terminal.empty.description")} />

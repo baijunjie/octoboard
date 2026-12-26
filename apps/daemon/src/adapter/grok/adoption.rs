@@ -20,7 +20,7 @@ use crate::adapter::RebuiltLaunch;
 #[derive(Serialize)]
 struct Record<'a> {
     carried_trust: &'a CarriedTrust,
-    /// Whether the launch carries its trust record, which a console session's never does
+    /// Whether the launch carries its trust record, which a hub session's never does
     /// ([`record_without_carrier`]).
     carries_trust: bool,
     writeback: Option<&'a SharedConfigWriteback>,
@@ -30,7 +30,7 @@ struct Record<'a> {
 #[derive(Deserialize)]
 struct Recorded {
     carried_trust: CarriedTrust,
-    /// Absent in the record of a build that recorded a carrier for every launch, a console
+    /// Absent in the record of a build that recorded a carrier for every launch, a hub
     /// session's included.
     #[serde(default)]
     carries_trust: Option<bool>,
@@ -102,7 +102,7 @@ fn recorded(
     .ok()
 }
 
-/// The record of a launch that carries no trust, a console session's, with its `writeback` and
+/// The record of a launch that carries no trust, a hub session's, with its `writeback` and
 /// `plugin_paths`; none where it has neither. The record says that nothing is carried. An earlier
 /// build in the compatible range does not read that and reads the record only with a carrier in
 /// it, so one is recorded that carries nowhere: its user's store is the session's own copy, which
@@ -127,15 +127,15 @@ pub(super) fn record_without_carrier(
 
 /// What a launch of this record had: nothing, when the record does not read. Whether the launch
 /// carries its trust record is what its record says. An earlier build's record does not say, and
-/// that build recorded a carrier into the user's store for a console session too, which Grok Build
+/// that build recorded a carrier into the user's store for a hub session too, which Grok Build
 /// no longer records anything for: no carrier is made of such a record whose folder lies under
-/// `consoles`, the directory the consoles' own are kept in.
-pub(super) fn rebuild(record: &serde_json::Value, consoles: &std::path::Path) -> RebuiltLaunch {
+/// `workspaces`, the directory the workspaces' own are kept in.
+pub(super) fn rebuild(record: &serde_json::Value, workspaces: &std::path::Path) -> RebuiltLaunch {
     match serde_json::from_value::<Recorded>(record.clone()) {
         Ok(recorded) => {
             let carries = recorded
                 .carries_trust
-                .unwrap_or_else(|| !lies_under(&recorded.carried_trust.folder, consoles));
+                .unwrap_or_else(|| !lies_under(&recorded.carried_trust.folder, workspaces));
             RebuiltLaunch {
                 carried_trust: carries.then(|| {
                     Arc::new(recorded.carried_trust) as Arc<dyn crate::session::trust::TrustCarrier>
@@ -151,15 +151,18 @@ pub(super) fn rebuild(record: &serde_json::Value, consoles: &std::path::Path) ->
     }
 }
 
-/// Whether `folder`, a launch's working directory, lies in `consoles`, judged where the two
+/// Whether `folder`, a launch's working directory, lies in `workspaces`, judged where the two
 /// really are ([`Place`](crate::hostfs::place::Place)) and never by their text. Where either
-/// cannot be resolved it counts as lying there: taking a project's folder for a console's costs a
+/// cannot be resolved it counts as lying there: taking a project's folder for a workspace's costs a
 /// question asked again, and the opposite a write into the user's trust store.
-fn lies_under(folder: &str, consoles: &std::path::Path) -> bool {
+fn lies_under(folder: &str, workspaces: &std::path::Path) -> bool {
     use crate::hostfs::place::Place;
 
-    match (Place::of(std::path::Path::new(folder)), Place::of(consoles)) {
-        (Some(folder), Some(consoles)) => folder.lies_in(&consoles),
+    match (
+        Place::of(std::path::Path::new(folder)),
+        Place::of(workspaces),
+    ) {
+        (Some(folder), Some(workspaces)) => folder.lies_in(&workspaces),
         _ => true,
     }
 }
@@ -211,46 +214,46 @@ mod tests {
         record
     }
 
-    /// A console session an earlier build launched recorded a carrier into the user's store. This
+    /// A hub session an earlier build launched recorded a carrier into the user's store. This
     /// build makes none of it, so answering that session's confirmation writes nothing there. The
-    /// folder is judged where it really is: one that only begins with the consoles directory's
-    /// name is a project's and keeps its carrier, and where the consoles directory cannot be
+    /// folder is judged where it really is: one that only begins with the workspaces directory's
+    /// name is a project's and keeps its carrier, and where the workspaces directory cannot be
     /// resolved no carrier is made.
     #[test]
-    fn an_earlier_builds_console_record_rebuilds_no_carrier() {
-        let scratch = crate::test_support::ScratchDir::new("grok-adoption-consoles");
-        let consoles = scratch.join("consoles");
-        let in_console = consoles.join("c1");
-        let beside = scratch.join("consoles-of-mine/project");
-        for dir in [&in_console, &beside] {
+    fn an_earlier_builds_workspace_record_rebuilds_no_carrier() {
+        let scratch = crate::test_support::ScratchDir::new("grok-adoption-workspaces");
+        let workspaces = scratch.join("workspaces");
+        let in_workspace = workspaces.join("c1");
+        let beside = scratch.join("workspaces-of-mine/project");
+        for dir in [&in_workspace, &beside] {
             std::fs::create_dir_all(dir).expect("the folder");
         }
         let at = |folder: &Path| CarriedTrust {
             folder: folder.to_string_lossy().into_owned(),
             ..carried()
         };
-        let rebuilt = |folder: &Path, consoles: &Path| {
-            rebuild(&of_an_earlier_build(&at(folder)), consoles).carried_trust
+        let rebuilt = |folder: &Path, workspaces: &Path| {
+            rebuild(&of_an_earlier_build(&at(folder)), workspaces).carried_trust
         };
-        assert!(rebuilt(&in_console, &consoles).is_none());
-        assert!(rebuilt(&beside, &consoles).is_some());
+        assert!(rebuilt(&in_workspace, &workspaces).is_none());
+        assert!(rebuilt(&beside, &workspaces).is_some());
         assert!(rebuilt(&beside, &scratch.join("gone")).is_none());
     }
 
     /// This build's record says whether the launch carries, and that decides: a project whose
-    /// folder lies under the consoles directory keeps its carrier.
+    /// folder lies under the workspaces directory keeps its carrier.
     #[test]
     fn a_record_that_says_the_launch_carries_keeps_its_carrier_wherever_the_folder_is() {
         let scratch = crate::test_support::ScratchDir::new("grok-adoption-project");
-        let consoles = scratch.join("consoles");
-        let project = consoles.join("c1/project");
+        let workspaces = scratch.join("workspaces");
+        let project = workspaces.join("c1/project");
         std::fs::create_dir_all(&project).expect("the folder");
-        let in_consoles = CarriedTrust {
+        let in_workspaces = CarriedTrust {
             folder: project.to_string_lossy().into_owned(),
             ..carried()
         };
-        let record = record(&in_consoles, None, None).expect("a record");
-        assert!(rebuild(&record, &consoles).carried_trust.is_some());
+        let record = record(&in_workspaces, None, None).expect("a record");
+        assert!(rebuild(&record, &workspaces).carried_trust.is_some());
     }
 
     /// A launch that carries nothing and leaves nothing for after its exit has no record.

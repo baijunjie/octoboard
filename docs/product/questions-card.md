@@ -11,8 +11,8 @@ A report page takes no input: the Report panel only shows reports, and a page st
 
 ## Asking: the `ask_questions` tool
 
-Every session is offered `ask_questions`: a console session, a project coordinator, independent or with a parent, and a
-worker (see "The console session's tools" and "Project coordinators' tools" in `docs/product/hub-orchestration.md`). It
+Every session is offered `ask_questions`: a hub session, a project coordinator, independent or with a parent, and a
+worker (see "The hub session's tools" and "Project coordinators' tools" in `docs/product/hub-orchestration.md`). It
 takes `questions`, in the order the user answers them, each a **question**: a title, a description and images over one
 or more fields the user fills in together on the question's page.
 
@@ -159,7 +159,7 @@ The set is stored in `~/.octoboard/octoboard.db` (see `docs/product/files-octobo
 
 While a session has an unanswered set, it is shown **waiting for the user** over *working*, *done* or any other status
 at its prompt, and over *dormant*: the raised hand, with all it brings — the system notification as the session starts
-to wait, the rail's count, the Dock badge, the menu bar icon's list, the hand on its project row and console avatar (see
+to wait, the rail's count, the Dock badge, the menu bar icon's list, the hand on its project row and workspace avatar (see
 "The raised hand" in `docs/product/session-statuses.md`) — and it holds a quit up as any waiting session does (see
 "Quitting" in `docs/product/application-lifecycle.md`). A session *starting*, *interrupted* or *archived* keeps that
 status, and one already waiting for the user on its agent's own prompt keeps waiting for that.

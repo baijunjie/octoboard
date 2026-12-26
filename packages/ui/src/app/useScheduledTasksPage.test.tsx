@@ -17,24 +17,24 @@ import { useScheduledTasksPage } from "./useScheduledTasksPage";
 afterEach(() => scheduledTaskPreference.set(undefined));
 
 function taskOf(id: string): ScheduledTask {
-  return { id, console_id: "c-1", project_id: null, launch: { compatibility: {} }, prompt: "Do it", schedule: { kind: "manual" }, enabled: true, auto_archive: false, catch_up_hours: 0, script: null, script_running: false, created_at: 1, updated_at: 1, next_run_at: null, last_run_at: null, run_sessions: [] };
+  return { id, workspace_id: "c-1", project_id: null, launch: { compatibility: {} }, prompt: "Do it", schedule: { kind: "manual" }, enabled: true, auto_archive: false, catch_up_hours: 0, script: null, script_running: false, created_at: 1, updated_at: 1, next_run_at: null, last_run_at: null, run_sessions: [] };
 }
 
 type Page = ReturnType<typeof useScheduledTasksPage>;
 
-/** Mounts the hook over `daemon` and returns what it last said, and a way to re-render it over another console and session. */
-function mount(options: { available?: boolean; consoleId?: string; sessionId?: string; held?: boolean; tasks?: ScheduledTask[] } = {}) {
+/** Mounts the hook over `daemon` and returns what it last said, and a way to re-render it over another workspace and session. */
+function mount(options: { available?: boolean; workspaceId?: string; sessionId?: string; held?: boolean; tasks?: ScheduledTask[] } = {}) {
   const { available = true, tasks = [taskOf("t-a"), taskOf("t-b")] } = options;
   const daemon: Daemon = testDaemon({
     state: { connectionState: "open", snapshotEpoch: 1, scheduledTasks: new Map(tasks.map((task) => [task.id, task])) },
     request: async () => ({ type: "scheduled_tasks_listed", id: null, tasks, time_zone: null }),
   });
   let page!: Page;
-  function Probe(props: { available: boolean; consoleId: string | undefined; sessionId: string | undefined; held: boolean }): null {
+  function Probe(props: { available: boolean; workspaceId: string | undefined; sessionId: string | undefined; held: boolean }): null {
     page = useScheduledTasksPage(props);
     return null;
   }
-  const initial = { available, consoleId: options.consoleId ?? "c-1", sessionId: options.sessionId, held: options.held ?? false };
+  const initial = { available, workspaceId: options.workspaceId ?? "c-1", sessionId: options.sessionId, held: options.held ?? false };
   const container = mountHost(<Probe {...initial} />, { daemon });
   return {
     daemon,
@@ -54,7 +54,7 @@ it("holds the tasks in the order the store does, none while the daemon cannot be
   expect(unusable.now().task).toBeUndefined();
 });
 
-it("shows the page once it is asked for, over the console and session then current, and not while the daemon cannot be used", async () => {
+it("shows the page once it is asked for, over the workspace and session then current, and not while the daemon cannot be used", async () => {
   const { now, act: run } = mount({ sessionId: "s-1" });
   expect(now().shown).toBe(false);
   await run((page) => page.show());
@@ -70,15 +70,15 @@ it("shows the page once it is asked for, over the console and session then curre
   expect(unusable.now().shown).toBe(false);
 });
 
-it("is gone as soon as the console or the session it was shown over changes, and stays gone", async () => {
-  for (const change of [{ consoleId: "c-2" }, { sessionId: "s-2" }, { sessionId: undefined }]) {
+it("is gone as soon as the workspace or the session it was shown over changes, and stays gone", async () => {
+  for (const change of [{ workspaceId: "c-2" }, { sessionId: "s-2" }, { sessionId: undefined }]) {
     const { now, over, act: run } = mount({ sessionId: "s-1" });
     await run((page) => page.show());
     expect(now().shown).toBe(true);
     await over(change);
     expect(now().shown).toBe(false);
     // Back to what it was shown over: it does not come back by itself.
-    await over({ consoleId: "c-1", sessionId: "s-1" });
+    await over({ workspaceId: "c-1", sessionId: "s-1" });
     expect(now().shown).toBe(false);
   }
 });
@@ -120,7 +120,7 @@ it("shows the task last chosen while it exists, else the first, and remembers a 
 
 it("follows a history entry: shows the page and its task, or leaves it", async () => {
   const { now, act: run } = mount({ sessionId: "s-1" });
-  const entry = (tasks: string | undefined): Location => ({ console: "c-1", session: "s-1", tasks });
+  const entry = (tasks: string | undefined): Location => ({ workspace: "c-1", session: "s-1", tasks });
   await run((page) => page.follow(entry("t-b")));
   expect(now().shown).toBe(true);
   expect(now().task).toBe("t-b");

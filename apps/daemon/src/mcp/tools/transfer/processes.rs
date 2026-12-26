@@ -253,7 +253,7 @@ fn messages(caller: &Session, from: &Session, to: &Session, moved: &[String]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp::test_support::{arguments, project_session, shared_console_state};
+    use crate::mcp::test_support::{arguments, project_session, shared_workspace_state};
     use crate::protocol::AgentId;
     use crate::test_support::{
         assert_stops_running, is_running, output_containing, running, stand_in_starting,
@@ -267,9 +267,9 @@ mod tests {
         for agent in [AgentId::CLAUDE, AgentId::TEST] {
             let of_agent = |session: Session| Session { agent, ..session };
             let (caller, from, to) = (
-                of_agent(project_session("hub", "console-1", None)),
-                of_agent(project_session("kid", "console-1", Some("hub"))),
-                of_agent(project_session("other-kid", "console-1", Some("hub"))),
+                of_agent(project_session("hub", "workspace-1", None)),
+                of_agent(project_session("kid", "workspace-1", Some("hub"))),
+                of_agent(project_session("other-kid", "workspace-1", Some("hub"))),
             );
             let [to_from, to_to] = messages(&caller, &from, &to, &["p1".to_string()]);
             assert_eq!(
@@ -294,10 +294,10 @@ mod tests {
         }
     }
 
-    /// `shared_console_state` plus sessions of the console session `a`: `kid` and `other-kid`,
+    /// `shared_workspace_state` plus sessions of the hub session `a`: `kid` and `other-kid`,
     /// idle, `busy-kid` in the middle of a turn and `asleep-kid`, interrupted.
     fn fixture(name: &str) -> (Arc<AppState>, ScratchDir) {
-        let (state, dir) = shared_console_state(name);
+        let (state, dir) = shared_workspace_state(name);
         for (id, status) in [
             ("kid", SessionStatus::Idle),
             ("other-kid", SessionStatus::Idle),
@@ -308,7 +308,7 @@ mod tests {
                 .store
                 .insert_session(&Session {
                     status,
-                    ..project_session(id, "console-1", Some("a"))
+                    ..project_session(id, "workspace-1", Some("a"))
                 })
                 .unwrap();
         }
@@ -485,7 +485,7 @@ mod tests {
             ),
             (
                 json!({ "processes": [their_tree], "from": "of-b", "to": "other-kid" }),
-                "bound to another console session",
+                "bound to another hub session",
             ),
             (
                 json!({ "processes": [tree], "from": "kid", "to": "kid" }),

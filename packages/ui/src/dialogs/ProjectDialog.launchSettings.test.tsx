@@ -11,7 +11,7 @@ import { TEST_PROVIDERS } from "../test/testProviders";
 import type { Agent, AgentModel, ModelsUnavailable, ProjectAccount } from "../protocol";
 import { type Pending, work, personal, render, input, type, settle, PAST_LOCAL_DETECTION_MS, click, answer, chooseSource, buttons, buttonText, accountPicker, pickerNamed, sentOf, fillDirectory, stored } from "./projectDialogTestSupport";
 
-const PLACEHOLDER = "Same as console, The agent's own setting";
+const PLACEHOLDER = "Same as workspace, The agent's own setting";
 
 const choose = (option: string) =>
   click(Array.from(document.body.querySelectorAll('[role="option"]')).find((o) => o.textContent === option) as HTMLElement);
@@ -69,8 +69,8 @@ it("adds with the account, model and effort that were set", async () => {
 it("shows an unset launch setting as its placeholder, and names what the account inherits", async () => {
   const pending = render(undefined, [work, personal]);
   await fillDirectory(pending);
-  // The console refers to the first account.
-  expect(accountPicker()?.textContent).toContain("Same as console, Work");
+  // The workspace refers to the first account.
+  expect(accountPicker()?.textContent).toContain("Same as workspace, Work");
   await click(buttonText("Advanced"));
   expect(pickerNamed("Model").textContent).toBe("Loading…");
   expect(pickerNamed("Reasoning effort").textContent).toBe("Loading…");
@@ -79,7 +79,7 @@ it("shows an unset launch setting as its placeholder, and names what the account
   expect(pickerNamed("Reasoning effort").textContent).toContain(PLACEHOLDER);
 });
 
-it("names the version of the default model an unset Model picker resolves to when the console sets none", async () => {
+it("names the version of the default model an unset Model picker resolves to when the workspace sets none", async () => {
   const pending = render(undefined, [work, personal]);
   await fillDirectory(pending);
   await click(buttonText("Advanced"));
@@ -87,7 +87,7 @@ it("names the version of the default model an unset Model picker resolves to whe
     models: [{ id: "fable", name: "Fable", efforts: ["low", "high"], version: "Fable 5.1", available: true }],
     default_model: "fable",
   });
-  expect(pickerNamed("Model").textContent).toContain("Same as console, Fable 5.1");
+  expect(pickerNamed("Model").textContent).toContain("Same as workspace, Fable 5.1");
   // The efforts are those of that model, as nothing else is chosen.
   await click(pickerNamed("Reasoning effort"));
   expect(optionTexts()).toEqual(["low", "high"]);
@@ -117,7 +117,7 @@ it("sends only what changed when editing", async () => {
 it("sends an explicit null when a picker is returned to inherit or unset", async () => {
   const pending = render(stored, [work, personal]);
   await click(accountPicker());
-  await choose("Same as console, Work");
+  await choose("Same as workspace, Work");
   await click(buttonText("Advanced"));
   await answerModels(pending);
   await click(clearButton("Model") ?? undefined);
@@ -127,14 +127,14 @@ it("sends an explicit null when a picker is returned to inherit or unset", async
   expect(sentOf(pending, "update_project")).not.toHaveProperty("launch.claude.effort");
 });
 
-// The console refers to the first account, "Work".
+// The workspace refers to the first account, "Work".
 const stateOf = (claude?: ProjectAccount) => projectOf("p-3", "c-1", "Site", { default_agent: "claude", accounts: claude && { claude } });
 
-it("lists inheriting the console's, the default account, then the named accounts", async () => {
+it("lists inheriting the workspace's, the default account, then the named accounts", async () => {
   render(undefined, [work, personal]);
   await click(accountPicker());
   expect(Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual([
-    "Same as console, Work",
+    "Same as workspace, Work",
     "Default",
     "Work",
     "Personal",
@@ -146,7 +146,7 @@ it("hides a turned-off account from the list", async () => {
   await fillDirectory(pending);
   await click(accountPicker());
   expect(Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual([
-    "Same as console, Work",
+    "Same as workspace, Work",
     "Default",
     "Work",
   ]);
@@ -162,8 +162,8 @@ it("keeps the turned-off account a project still pins in the list, marked Disabl
 });
 
 it.each([
-  ["inheriting", undefined, "Same as console, Work"],
-  ["inheriting, written out", { kind: "inherit" } as const, "Same as console, Work"],
+  ["inheriting", undefined, "Same as workspace, Work"],
+  ["inheriting, written out", { kind: "inherit" } as const, "Same as workspace, Work"],
   ["the default account", { kind: "default" } as const, "Default"],
   ["a named account", { kind: "account", id: "a-personal" } as const, "Personal"],
 ])("opens a project on %s showing it", async (_, stored, shown) => {
@@ -171,7 +171,7 @@ it.each([
   expect(accountPicker()?.textContent).toContain(shown);
 });
 
-it("sends the default account on create, over a console that pins a named one", async () => {
+it("sends the default account on create, over a workspace that pins a named one", async () => {
   const pending = render(undefined, [work, personal]);
   await fillDirectory(pending);
   await click(accountPicker());
@@ -195,7 +195,7 @@ it("omits the account on create when it is left inheriting, even after being pic
   await click(accountPicker());
   await choose("Default");
   await click(accountPicker());
-  await choose("Same as console, Work");
+  await choose("Same as workspace, Work");
   await click(buttonText("Add"));
   expect(sentOf(pending, "add_project")).not.toHaveProperty("accounts.claude");
 });
@@ -204,7 +204,7 @@ it.each([
   ["inheriting to the default account", undefined, "Default", { kind: "default" }],
   ["a named account to the default account", { kind: "account", id: "a-work" } as const, "Default", { kind: "default" }],
   ["the default account to a named account", { kind: "default" } as const, "Personal", { kind: "account", id: "a-personal" }],
-  ["the default account back to inheriting", { kind: "default" } as const, "Same as console, Work", null],
+  ["the default account back to inheriting", { kind: "default" } as const, "Same as workspace, Work", null],
 ])("sends %s on update", async (_, from, pick, sent) => {
   const pending = render(stateOf(from), [work, personal]);
   await click(accountPicker());
@@ -235,31 +235,31 @@ it("keeps an edit to an agent that is no longer the selected one", async () => {
   });
 });
 
-it("follows the console's agent for Same as console", async () => {
+it("follows the workspace's agent for Same as workspace", async () => {
   const pending = render(projectOf("p-2", "c-1", "Site"), [work, personal]);
   expect(accountPicker()).toBeDefined();
-  await click(buttons().find((b) => b.textContent?.includes("Same as console, Claude Code")));
+  await click(buttons().find((b) => b.textContent?.includes("Same as workspace, Claude Code")));
   await choose("Codex");
   expect(accountPicker()).toBeUndefined();
   expect(pending).toHaveLength(0);
 });
 
-it("names the console's project session agent on Same as console, not its console session agent", async () => {
+it("names the workspace's project session agent on Same as workspace, not its hub session agent", async () => {
   render(projectOf("p-2", "c-1", "Site"), [], { default_agent: "claude", project_session_agent: "grok" });
-  expect(buttons().find((b) => b.textContent?.includes("Same as console, Grok Build"))).toBeDefined();
-  expect(buttons().find((b) => b.textContent?.includes("Same as console, Claude Code"))).toBeUndefined();
+  expect(buttons().find((b) => b.textContent?.includes("Same as workspace, Grok Build"))).toBeDefined();
+  expect(buttons().find((b) => b.textContent?.includes("Same as workspace, Claude Code"))).toBeUndefined();
 });
 
-it("names the console session agent on Same as console while the console has no project session agent of its own", () => {
+it("names the hub session agent on Same as workspace while the workspace has no project session agent of its own", () => {
   render(projectOf("p-2", "c-1", "Site"), [], { default_agent: "codex" });
-  expect(buttons().find((b) => b.textContent?.includes("Same as console, Codex"))).toBeDefined();
+  expect(buttons().find((b) => b.textContent?.includes("Same as workspace, Codex"))).toBeDefined();
 });
 
 it("leaves the agents known to be missing out of the default agent picker", async () => {
   render(projectOf("p-2", "c-1", "Site"), [], {}, { codex: "unavailable" });
-  await click(buttons().find((b) => b.textContent?.includes("Same as console")));
+  await click(buttons().find((b) => b.textContent?.includes("Same as workspace")));
   expect(Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual([
-    "Same as console, Claude Code",
+    "Same as workspace, Claude Code",
     ...servedLabels("codex"),
   ]);
 });
@@ -269,7 +269,7 @@ it("keeps the project's own missing agent in the picker as not installed until a
   expect(buttons().some((b) => b.textContent?.includes("Codex, Not installed"))).toBe(true);
   await click(buttons().find((b) => b.textContent?.includes("Codex, Not installed")));
   expect(Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual([
-    "Same as console, Claude Code",
+    "Same as workspace, Claude Code",
     ...servedLabels("codex"),
     "Codex, Not installed",
   ]);
@@ -280,9 +280,9 @@ it("keeps the project's own missing agent in the picker as not installed until a
 
 it("lists only the added agents in the picker, in the order they were added", async () => {
   render(undefined, [], {}, {}, ["grok", "claude"]);
-  await click(buttons().find((b) => b.textContent?.includes("Same as console")));
+  await click(buttons().find((b) => b.textContent?.includes("Same as workspace")));
   expect(Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual([
-    "Same as console, Claude Code",
+    "Same as workspace, Claude Code",
     "Grok Build",
     "Claude Code",
   ]);
@@ -387,7 +387,7 @@ it("asks for the models only once Advanced is opened, under the account the proj
   await fillDirectory(pending);
   expect(modelRequests(pending)).toEqual([]);
   await click(buttonText("Advanced"));
-  // Inheriting: the console's account.
+  // Inheriting: the workspace's account.
   expect(modelRequests(pending).map((p) => p.body)).toEqual([{ type: "list_agent_models", agent: "claude", account: "a-work" }]);
   await answerModels(pending);
   await click(pickerNamed("Model"));
@@ -454,17 +454,17 @@ it.each([0, FIRST_WRITE_DELAY_MS])("offers the stored model alone and the reason
   expect(optionTexts()).toEqual(["retired"]);
 });
 
-it("names the console's project session value on the unset launch pickers, each value on its own", async () => {
+it("names the workspace's project session value on the unset launch pickers, each value on its own", async () => {
   const pending = render(projectOf("p-2", "c-1", "Site"), [], { project_session_launch: { claude: { model: "opus" } } });
   await click(buttonText("Advanced"));
   expect(pickerNamed("Model").textContent).toBe("Loading…");
   expect(pickerNamed("Reasoning effort").textContent).toBe("Loading…");
   await answerModels(pending);
-  expect(pickerNamed("Model").textContent).toContain("Same as console, Opus");
-  expect(pickerNamed("Reasoning effort").textContent).toContain("Same as console, The agent's own setting");
+  expect(pickerNamed("Model").textContent).toContain("Same as workspace, Opus");
+  expect(pickerNamed("Reasoning effort").textContent).toContain("Same as workspace, The agent's own setting");
 });
 
-it("lets the project's own value replace the inherited one and names the console's pair for the agent shown", async () => {
+it("lets the project's own value replace the inherited one and names the workspace's pair for the agent shown", async () => {
   const pending = render(
     projectOf("p-2", "c-1", "Site", { launch: { claude: { effort: "high" } } }),
     [],
@@ -472,11 +472,11 @@ it("lets the project's own value replace the inherited one and names the console
   );
   await click(buttonText("Advanced"));
   expect(pickerNamed("Reasoning effort").textContent).toContain("high");
-  expect(pickerNamed("Reasoning effort").textContent).not.toContain("Same as console");
+  expect(pickerNamed("Reasoning effort").textContent).not.toContain("Same as workspace");
   expect(pickerNamed("Model").textContent).toBe("Loading…");
   await answerModels(pending);
   expect(pickerNamed("Reasoning effort").textContent).toContain("high");
-  expect(pickerNamed("Model").textContent).toContain("Same as console, The agent's own setting");
+  expect(pickerNamed("Model").textContent).toContain("Same as workspace, The agent's own setting");
 });
 
 it("saves model and effort for two agents without changing the default agent", async () => {

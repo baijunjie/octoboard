@@ -65,7 +65,7 @@ test("the feature wall groups keep distinct capabilities in reading order", () =
     ["parallel", "reviewChanges", "processMonitoring"],
     ["sharedMemory", "freshSession", "agentHandoff", "openAgentApp"],
     ["managedAccounts", "accountContinuity", "quotaScheduling", "usageMonitor", "startUsageWindows", "sharedConfiguration"],
-    ["consoleExtensions", "scheduledTasks", "keepAwake"],
+    ["workspaceExtensions", "scheduledTasks", "keepAwake"],
   ]);
 });
 
@@ -588,12 +588,12 @@ test("agent entry links resolve and language bundles contain only their own page
         assert.ok(bundle.includes(files[markdownFile(`/${prefix}${path}`)].trim()), file);
       }
       const catalog = messages[locale.code];
-      assert.ok(bundle.includes(catalog.workspaceSeoSummary), file);
+      assert.ok(bundle.includes(catalog.appSeoSummary), file);
       for (const name of ["Claude Code", "Codex"]) {
         assert.ok(catalog.codingAgentsSeoTitle.includes(name), `${locale.code}: ${name}`);
       }
       for (const name of ["Claude Code", "Codex", "Grok Build", "Antigravity CLI", "GitHub Copilot CLI", "OpenCode", "Qwen Code", "Pi", "macOS", "Windows"]) {
-        assert.ok(catalog.workspaceSeoSummary.includes(name), `${locale.code}: ${name}`);
+        assert.ok(catalog.appSeoSummary.includes(name), `${locale.code}: ${name}`);
       }
     }
     for (const [file, body] of Object.entries(files)) {

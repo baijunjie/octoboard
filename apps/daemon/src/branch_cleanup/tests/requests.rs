@@ -18,9 +18,9 @@ async fn request_for(fixture: &Fixture, kind: &str, forced: Vec<SessionBranchTar
             keep: Vec::new(),
         },
         _ => RequestBody::DeleteArchivedSessions {
-            console: "console-1".to_string(),
+            workspace: "workspace-1".to_string(),
             project: Some("p1".to_string()),
-            console_session: None,
+            hub_session: None,
             trash_agent_records: false,
             force_remove: forced,
             keep: Vec::new(),
@@ -303,7 +303,7 @@ async fn a_removal_that_would_be_refused_lists_nothing() {
 /// The removal confirmed after an inspection refused over another project's folder that did not
 /// respond, given that inspection's token, is refused the same way once the folder responds; one
 /// confirmed after an inspection that resolved, which carries no token, goes ahead. Removing the
-/// project, or its console, drops what was kept for it.
+/// project, or its workspace, drops what was kept for it.
 #[tokio::test]
 async fn a_removal_after_an_unresolved_inspection_repeats_its_refusal() {
     let fixture = Fixture::new("cleanup-refused-kept");
@@ -380,8 +380,8 @@ async fn a_removal_after_an_unresolved_inspection_repeats_its_refusal() {
     crate::coordinator::handle(
         state,
         None,
-        RequestBody::DeleteConsole {
-            console: "console-1".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-1".to_string(),
         },
     )
     .await
@@ -389,6 +389,6 @@ async fn a_removal_after_an_unresolved_inspection_repeats_its_refusal() {
     assert_eq!(
         state.unresolved_removals.len(),
         0,
-        "dropped with the console"
+        "dropped with the workspace"
     );
 }

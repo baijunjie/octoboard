@@ -83,7 +83,7 @@ can see.
 
 ## Reading daemon state
 
-The reducer (`store/reducer.ts`) builds a new `Map` for `sessions`, `projects`, `consoles`, `pages` and `gitStatuses` on
+The reducer (`store/reducer.ts`) builds a new `Map` for `sessions`, `projects`, `workspaces`, `pages` and `gitStatuses` on
 every event that touches one record, so a map read through `useDaemonStore` has a new identity after every event of its
 kind.
 
@@ -93,7 +93,7 @@ kind.
 - **A derivation that must re-run on every event of a kind subscribes to the store itself** (`store.subscribe` with
   `getState()`, as `useStatusItemMenu` does) or selects an identity-stable array (`useShallow`); it does not read the
   map through render.
-- **Read a session through the narrowest selector** (`useSession`, `useProjectSessions`, `useConsoleSessions`,
+- **Read a session through the narrowest selector** (`useSession`, `useProjectSessions`, `useHubSessions`,
   `useHasBoundSessions`); a selector that builds an object is wrapped in `useShallow`, or `useDaemonStoreEqual` when the
   result holds objects of its own. `App` does not subscribe to the `sessions` map, so nothing may rely on `App` or a
   list's parent re-rendering when a session changes: select the value the code waits for, or watch the DOM

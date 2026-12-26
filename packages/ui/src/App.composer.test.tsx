@@ -9,7 +9,7 @@ import { sessionComposerEnabled } from "./composer/composerSetting";
 import { composerDraft } from "./composer/composerDrafts";
 import { composerQueueButton, queueCount } from "./composer/queueButtonTestSupport";
 import { framesAsTimers, settleFrames } from "./components/dialog/dialogTestSupport";
-import { consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, queuedMessage, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import type { ClientRequestBody, QueuedMessage } from "./protocol";
 import { fakeTimersKeepingFrames } from "./test/clock";
@@ -25,10 +25,10 @@ vi.mock("./project-browser/LazyProjectBrowser", () => ({ LazyProjectBrowser: () 
 // The agent terminal's input stands in for xterm's.
 vi.mock("./terminal/TerminalController", () => import("./terminalControllerTestSupport"));
 
-const console_ = consoleOf("c-main", "Main");
-const project = projectOf("p-site", console_.id, "Website");
-const live = sessionOf("s-live", console_.id, project.id, "Fix header", "idle");
-const archived = sessionOf("s-old", console_.id, project.id, "Old fix", "archived");
+const workspace_ = workspaceOf("c-main", "Main");
+const project = projectOf("p-site", workspace_.id, "Website");
+const live = sessionOf("s-live", workspace_.id, project.id, "Fix header", "idle");
+const archived = sessionOf("s-old", workspace_.id, project.id, "Old fix", "archived");
 const QUEUE: QueuedMessage[] = [
   queuedMessage({ id: "m1", text: "first", mode: "when_idle" }),
   queuedMessage({ id: "m2", text: "second", mode: "manual" }),
@@ -42,7 +42,7 @@ async function mount({ composerOn = false, queues = { [live.id]: QUEUE } as Reco
   stubWindow();
   sessionComposerEnabled.set(composerOn);
   const requests: ClientRequestBody[] = [];
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [archived, live], messageQueues: queues }), (body) => {
+  const daemon = fakeDaemon(snapshotState({ workspaces: [workspace_], projects: [project], sessions: [archived, live], messageQueues: queues }), (body) => {
     requests.push(body);
     return body.type.endsWith("_queued_message_mode") ? { type: "ack", id: null } : undefined;
   });

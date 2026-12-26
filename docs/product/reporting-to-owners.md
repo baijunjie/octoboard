@@ -15,15 +15,15 @@ A project session with a parent reports a round of work with `report`, whether i
 the status. A reporting session is told in its role description, and in what tells it of a new parent, to put items that
 are its owner's to carry out in `owner_items` rather than `open_items`.
 
-The report is written into its **parent session** — a console session or project coordinator — named by the reporting
-relationship rather than looked up, since a console may hold several console sessions. It arrives as a user message
+The report is written into its **parent session** — a hub session or project coordinator — named by the reporting
+relationship rather than looked up, since a workspace may hold several hub sessions. It arrives as a user message
 (see "The report as the owner reads it" below). The reporting session is told that it was delivered; that it is queued
 and will reach its owner as soon as the owner can take a message; that it was kept for its owner, which is interrupted,
 and is delivered once the owner is resumed (see "Reports and notices for an interrupted owner" below); or that it was
 written into the owner's input but the owner's agent did not send it to the conversation, so the owner has not read it
 and the user has been told to check the owner (see "A message written but not sent" and "A message a dialog discarded or
 a view took" in `docs/product/message-delivery.md`). Every outcome but the first tells it not to send the report again.
-The note names the owner by its id, calling it a console session or a project session according to which it is.
+The note names the owner by its id, calling it a hub session or a project session according to which it is.
 
 Reporting is refused, or fails without accepting the report, when:
 
@@ -261,7 +261,7 @@ session" in `docs/product/information-between-sessions.md`).
   session that took the owner's place (see `docs/product/handing-off-sessions.md`), a notice worded for that session.
   The notice to a new owner goes there only while the session is bound to that session, and is dropped otherwise.
 
-An owner is told this in its role description — a console session in its instruction file, a project coordinator in its
+An owner is told this in its role description — a hub session in its instruction file, a project coordinator in its
 own text: reports and Octoboard's notices about its sessions that come while it is interrupted are kept and arrive once
 it is resumed, each saying when it dates from, so it checks the session with `get_session` before acting on one, and the
 notice that the user released a session from it is not kept. The same text tells it that the items a report lists as

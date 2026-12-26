@@ -12,12 +12,12 @@ import { USED_UP_MIX, manyClaudeAccounts, quotaFailure, quotaOf, quotaWindow, PE
 
 const GROUP = "Window layout";
 
-const { console: console_, web, api, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
 
 /** A name too long for the panel's width, so it clips with its fade and the plan badge stays whole beside it. */
 const LONG_NAME = "Acme Corporation internal platform research and billing";
 
-/** The window under the rail's quota entry: the sample console, and the accounts the panel lists. By default Claude
+/** The window under the rail's quota entry: the sample workspace, and the accounts the panel lists. By default Claude
  * Code and Codex are installed and every agent is added, so each of those two has a tab and Grok Build, not
  * installed, has none; `installed` and `added` (in the order the user added them) say otherwise. */
 function railQuotaState(
@@ -27,7 +27,7 @@ function railQuotaState(
 ) {
   return {
     ...snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web, api],
       sessions,
       settings: { ...DEFAULT_SETTINGS, added_agents: [...added], default_clone_dir: "/Users/dev/Projects", accounts, default_account_names: defaultNames ?? {}, disabled_default_accounts: turnedOffDefaults ?? [] },
@@ -268,7 +268,7 @@ const resetCreditsState = {
  * scrolled to that account. */
 const resetCreditsOn = (account: string) => ({
   ...resetCreditsState,
-  sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, agent: "codex" as const, account_id: account } : session])),
+  sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, agent: "codex" as const, account_id: account } : session])),
 });
 
 /** The steps that float the usage panel in on Codex's tab (Hub is on a Codex account) and press the "Redeem reset" of the account named,
@@ -296,7 +296,7 @@ export const railQuotaScenarios: Scenario[] = [
     state: {
       ...readState,
       settings: { ...readState.settings!, account_order: { codex: ["a-codex-auto", "a-codex", null] } },
-      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, agent: "codex", account_id: "a-codex" } : session])),
+      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, agent: "codex", account_id: "a-codex" } : session])),
     },
     steps: [
       (ui) => ui.press(ui.session("Hub")),
@@ -312,7 +312,7 @@ export const railQuotaScenarios: Scenario[] = [
     description: "Hub uses Work, whose session window is spent, and the pointer is on the usage button, so the panel floated in beside it is on Claude Code's tab with the button's account marked by the veil: Default and Side project are dimmed, while Work is not: it keeps its \"Limit reached\" badge and grey bars, but its name and headlines are at full strength, unlike Side project's, which has reached its limit and is dimmed as well.",
     state: {
       ...usedUpState,
-      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, account_id: "a-work" } : session])),
+      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, account_id: "a-work" } : session])),
     },
     steps: [
       (ui) => ui.press(ui.session("Hub")),
@@ -357,7 +357,7 @@ export const railQuotaScenarios: Scenario[] = [
     description: "Hub runs on Mobile, far down Claude Code's nine accounts. The panel opens on Claude Code's tab with its list already scrolled so that Mobile is the first whole row in view, only the tail of the row above it showing under the top fade, and the rows after it below; the usage button's compact indicator and accessible name are Mobile's. Nothing else marks the row, and the list scrolls freely from there.",
     state: {
       ...longListState,
-      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, account_id: "a-mobile" } : session])),
+      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, account_id: "a-mobile" } : session])),
     },
     steps: [
       (ui) => ui.press(ui.session("Hub")),
@@ -390,7 +390,7 @@ export const railQuotaScenarios: Scenario[] = [
     description: "Hub runs on Work, which is turned off, and keeps running: the usage button carries Hub's compact indicator, and the panel on Claude Code's tab still lists Work, with a warning-coloured \"Disabled\" badge after its name, with the default account and Client, which are on. While the pointer is on the button the other two rows are dimmed and Work stands out. Side project, also turned off, has no row.",
     state: {
       ...turnedOffRunningOwnedState,
-      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, account_id: "a-work" } : session])),
+      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, account_id: "a-work" } : session])),
     },
     steps: [
       (ui) => ui.press(ui.session("Hub")),
@@ -405,7 +405,7 @@ export const railQuotaScenarios: Scenario[] = [
     description: "Hub runs on Codex's default account, and all of Codex's accounts are turned off. Codex keeps its tab, open beside Claude Code's, and lists the default account alone, with the warning-coloured \"Disabled\" badge after its name: Personal and Automation have no row.",
     state: {
       ...turnedOffAgentRunningState,
-      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, agent: "codex" } : session])),
+      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, agent: "codex" } : session])),
     },
     steps: [
       (ui) => ui.press(ui.session("Hub")),
@@ -528,7 +528,7 @@ export const railQuotaScenarios: Scenario[] = [
     description: "Hub uses Work, whose failed refresh leaves an older reading: the usage button has no mini bar. Three accounts have no current reading: the default account has no bars and a danger mark after its name (Usage unavailable); Work keeps its older windows, with \"Updated 12 minutes ago\" at the end of its name line followed by a warning mark (Out of date); Client says its usage is being read. The reasons are in the marks' popovers.",
     state: {
       ...unreadState,
-      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-console" ? { ...session, account_id: "a-work" } : session])),
+      sessions: new Map(sessions.map((session) => [session.id, session.id === "s-workspace" ? { ...session, account_id: "a-work" } : session])),
     },
     steps: [
       (ui) => ui.press(ui.session("Hub")),

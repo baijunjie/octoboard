@@ -17,7 +17,7 @@ private typealias F = ProtocolFixtures
 /// A `session_request` of an extension action, as a current daemon sends it, with `asked` as its `extension`.
 private func request(_ action: String, _ asked: F.Fields?) throws -> ControlOutput.Event.SessionRequest {
   var fields: F.Fields = [
-    "type": "session_request", "request_id": "r", "session": "s1", "action": action, "kind": "console", "console": "c1",
+    "type": "session_request", "request_id": "r", "session": "s1", "action": action, "kind": "hub", "workspace": "c1",
     "project": NSNull(), "agent": "claude", "target": NSNull(), "owner": NSNull(), "reopened_owners": [String](),
     "account": NSNull(), "conversation": NSNull(), "branches": [String](), "compatibility": F.Fields(),
     "requested_at": 0,
@@ -33,7 +33,7 @@ private let words = RequestSentence.Words(
   shared: { key, arguments in "\(key)[\(arguments.map { "\($0)" }.joined(separator: "|"))]" },
   app: { key, arguments in "app:\(key)[\(arguments.map { "\($0)" }.joined(separator: "|"))]" })
 
-private let requester = "dialog.sessionRequest.requester.console[Plan]"
+private let requester = "dialog.sessionRequest.requester.hub[Plan]"
 
 @MainActor
 @Suite struct ExtensionRequestsTests {
@@ -44,8 +44,8 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(
-            consoles: [F.console(id: "c1", name: "Work")],
-            sessions: [F.session(id: "s1", console: "c1", title: "Plan")],
+            workspaces: [F.workspace(id: "c1", name: "Work")],
+            sessions: [F.session(id: "s1", workspace: "c1", title: "Plan")],
             providers: [F.provider(id: "claude", label: "Claude Code")]
           ).utf8)))
     return store
@@ -79,8 +79,8 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
   }
 
   @Test func aRequestMissingOneOfItsFieldsOrHoldingOneThisBuildCannotShowIsNotOffered() throws {
-    let rules = [["session_kinds": "console"] as F.Fields]
-    let newer = [["session_kinds": "workspace"] as F.Fields]
+    let rules = [["session_kinds": "hub"] as F.Fields]
+    let newer = [["session_kinds": "future"] as F.Fields]
     let local = ["type": "local", "command": "npx", "args": [String](), "env": F.Fields()] as F.Fields
     func offered(_ action: String, _ asked: F.Fields) throws -> Bool {
       PromptStore.isOffered(try request(action, asked))
@@ -375,14 +375,14 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
     let store = try store()
     let rules = [
       ["session_kinds": "both"] as F.Fields,
-      ["session_kinds": "project", "console_ids": ["c1"], "agents": ["claude"]] as F.Fields,
+      ["session_kinds": "project", "workspace_ids": ["c1"], "agents": ["claude"]] as F.Fields,
     ]
     let install = try request("install_marketplace_plugin", ["marketplace": "m1", "plugin": "lint", "rules": rules])
     #expect(
       requestRows(install, store: store, words) == [
         .init(
           "dialog.sessionRequest.extension.rules[]",
-          "settings.extensions.rule.sessions.both[] · settings.extensions.rule.console.every[] · "
+          "settings.extensions.rule.sessions.both[] · settings.extensions.rule.workspace.every[] · "
             + "settings.extensions.rule.agents.every[]\n"
             + "settings.extensions.rule.sessions.project[] · Work · Claude Code")
       ])

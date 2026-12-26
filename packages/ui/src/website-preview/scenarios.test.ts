@@ -31,7 +31,7 @@ it.each(["en", "zh-CN"] as const)("offers two answerable decisions on the %s coo
 it("focuses the collaboration sidebar on the coordinator with work delegated across projects", () => {
   const { scenario } = createPreviewScenario("collaboration", "en");
   const coordinator = "preview-coordinator";
-  expect(scenario.preferences.sidebarFocus).toBe(`consoleSession:${coordinator}`);
+  expect(scenario.preferences.sidebarFocus).toBe(`hubSession:${coordinator}`);
   const children = [...scenario.state!.sessions!.values()].filter((session) => session.bound_to === coordinator);
   expect(new Set(children.map((session) => session.project_id))).toEqual(new Set(scenario.state!.projects!.keys()));
 });

@@ -19,18 +19,18 @@ Une session de projet vous permet de dialoguer avec l’agent dans le dossier du
 - <strong>Le projet conserve sa configuration.</strong> L’agent trouve le fichier d’instructions, les skills, les hooks et les règles d’autorisation du projet comme il le ferait hors de {productName}. Les serveurs MCP du projet continuent à fonctionner en parallèle de celui de {productName}. Si le projet et {productName} définissent chacun un hook, les deux s’exécutent.
 - <strong>{productName} n’écrit rien dans le projet ni dans les réglages de l’agent.</strong> Il n’ajoute aucun fichier d’instructions, fichier de réglages ou hook au projet et ne modifie pas la configuration de l’agent. Ce qu’il ajoute à une session, par exemple des hooks d’état et son propre serveur MCP, vaut uniquement pour ce lancement. Les rares exceptions résultent de fonctions que vous utilisez ou activez. [Votre système reste tel qu’il était](../../your-system/) les répertorie et explique comment les annuler ou pourquoi elles persistent. Les actions Git, comme récupérer les changements (automatiquement ou non), changer de branche, restaurer et pousser, modifient le projet uniquement si vous les choisissez ou les activez.
 - <strong>La confiance accordée au dossier dépend de vous et de l’agent.</strong> {productName} ne prend jamais cette décision de lui-même pour un projet. Lorsqu’un agent demande s’il peut faire confiance au dossier d’un projet, {productName} répond uniquement si vous l’y avez autorisé pour ce projet. L’agent enregistre lui-même cette décision. Tant que le dossier n’est pas approuvé, l’agent laisse de côté une partie de la configuration. Grok Build ne charge ni les instructions, ni les hooks, ni les serveurs MCP du projet, et Claude Code ignore les règles d’autorisation du projet. Pour Grok Build, {productName} reporte ensuite la seule entrée de confiance écrite par Grok dans votre propre registre de confiance.
-- <strong>Chaque projet peut avoir son agent, son compte et son modèle.</strong> Les réglages du projet définissent l’agent par défaut et, pour chaque agent, le compte, le modèle et l’effort de raisonnement que ses sessions utilisent. Les valeurs non définies sont héritées de la console. Les sessions de projets différents tournent indépendamment, chacune dans son dossier.
+- <strong>Chaque projet peut avoir son agent, son compte et son modèle.</strong> Les réglages du projet définissent l’agent par défaut et, pour chaque agent, le compte, le modèle et l’effort de raisonnement que ses sessions utilisent. Les valeurs non définies sont héritées de l’espace de travail. Les sessions de projets différents tournent indépendamment, chacune dans son dossier.
 - <strong>Une protection facultative limite les sessions à leur projet.</strong> Si <strong>Limiter les sessions à leur propre projet</strong> est activé, une session qui modifie des fichiers ou met à jour une branche dans un autre projet enregistré est stoppée et reçoit pour consigne de demander une session dans ce projet.
 
 <Aside type="caution" title="Limites de la protection">
-La protection est désactivée par défaut et s’applique uniquement aux sessions de projet. Les sessions de console et votre propre terminal n’y sont pas soumis. Elle surveille les outils de modification des fichiers de l’agent et les changements de branche. Un fichier modifié par une commande shell n’est donc détecté que lors du commit. Le contrôle des modifications de fichiers s’applique à partir du prochain lancement de la session. Celui des commits et des mises à jour de branches s’applique immédiatement aux sessions en cours. Les modifications laissées sans commit dans un autre projet ne sont jamais annulées. En cas de doute, l’action est autorisée.
+La protection est désactivée par défaut et s’applique uniquement aux sessions de projet. Les sessions centrales et votre propre terminal n’y sont pas soumis. Elle surveille les outils de modification des fichiers de l’agent et les changements de branche. Un fichier modifié par une commande shell n’est donc détecté que lors du commit. Le contrôle des modifications de fichiers s’applique à partir du prochain lancement de la session. Celui des commits et des mises à jour de branches s’applique immédiatement aux sessions en cours. Les modifications laissées sans commit dans un autre projet ne sont jamais annulées. En cas de doute, l’action est autorisée.
 </Aside>
 
 ## Utilisation
 
 <Steps>
 
-1. Choisissez <strong>Nouvelle console</strong>, nommez-la, par exemple « Projets personnels », choisissez un agent par défaut et créez-la. Une console contient des projets et des sessions. Si vous en avez déjà une, passez à l’étape suivante.
+1. Choisissez <strong>Nouvel espace de travail</strong>, nommez-le, par exemple « Projets personnels », choisissez un agent par défaut et créez-le. Un espace de travail contient des projets et des sessions. Si vous en avez déjà un, passez à l’étape suivante.
 2. Sélectionnez <strong>Ajouter un projet</strong> et choisissez un dossier de projet que vous connaissez.
 3. Sélectionnez <strong>Nouvelle session</strong> sous le projet. Vérifiez l’agent et le compte, puis sélectionnez <strong>Ouvrir</strong>. Si l’agent vous demande de faire confiance au dossier, vérifiez le chemin avant de décider.
 4. Saisissez « Indique-moi le répertoire de travail et les principaux dossiers de ce projet », puis vérifiez les chemins de la réponse.
@@ -39,11 +39,11 @@ La protection est désactivée par défaut et s’applique uniquement aux sessio
 
 ## Ajuster les réglages par défaut du projet
 
-Dans le menu du projet, sélectionnez <strong>Réglages du projet</strong>. Définissez l’agent par défaut, le compte, le modèle et l’effort de raisonnement. Pour ouvrir une session, le choix manuel de l’agent prime sur les réglages du projet, puis ceux de la console.
+Dans le menu du projet, sélectionnez <strong>Réglages du projet</strong>. Définissez l’agent par défaut, le compte, le modèle et l’effort de raisonnement. Pour ouvrir une session, le choix manuel de l’agent prime sur les réglages du projet, puis ceux de l’espace de travail.
 
 Ouvrez <strong>Avancé</strong> puis l’onglet de l’agent sous <strong>Paramètres de lancement de l’agent</strong> pour régler le modèle et l’effort de raisonnement. La section <strong>Flux de travail Git</strong> en dessous concerne tout le projet.
 
-<Screenshot id="project-launch-settings" alt="La boîte de dialogue « Réglages du projet » affiche l’agent par défaut et les réglages de lancement hérités de la console." />
+<Screenshot id="project-launch-settings" alt="La boîte de dialogue « Réglages du projet » affiche l’agent par défaut et les réglages de lancement hérités de l’espace de travail." />
 
 ## Limiter les modifications au projet de la session
 

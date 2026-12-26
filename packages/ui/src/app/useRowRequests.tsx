@@ -9,7 +9,7 @@ import { reportExternalLinkFailure } from "../components/text/ExternalLink";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useT } from "../i18n/react";
 import { usePlatform } from "../platform/react";
-import type { ConsoleSessionColour, Project, Session } from "../protocol";
+import type { HubSessionColour, Project, Session } from "../protocol";
 import { useDaemon } from "../store";
 import { displayWirePath } from "../format/wirePath";
 import type { DialogRequest } from "../dialogs/dialogRequest";
@@ -93,7 +93,7 @@ export function useRowRequests(openDialogWhenFree: (dialog: DialogRequest) => vo
     return { items, warning: reply.complete ? undefined : t("sidebar.project.branchesBeyondList") };
   };
 
-  const setSessionColour = (session: Session, colour: ConsoleSessionColour) => {
+  const setSessionColour = (session: Session, colour: HubSessionColour) => {
     request({ type: "set_session_colour", session: session.id, colour }).catch(alertFailure({ title: t("sidebar.session.colourFailedTitle"), session: session.id }));
   };
 

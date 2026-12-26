@@ -25,8 +25,8 @@ export function serializeSessionOrder(order: SessionOrder): string | null {
   return Object.keys(chosen).length === 0 ? null : JSON.stringify(chosen);
 }
 
-/** How sessions and projects are ordered, shared by every console and every view: the console view,
- * project focus, a console session's focus, and what orders them outside the views themselves (the menu bar
+/** How sessions and projects are ordered, shared by every workspace and every view: the workspace view,
+ * project focus, a hub session's focus, and what orders them outside the views themselves (the menu bar
  * menu, the jump to the next waiting session, the lists in the delete dialogs). Set in Settings, and kept by each
  * window under its daemon (`CLIENT_SETTING_SCOPE`). */
 export const sessionOrderPreference = createPersistedPreference(

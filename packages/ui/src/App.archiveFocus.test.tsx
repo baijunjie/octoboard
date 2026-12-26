@@ -8,12 +8,12 @@ import { expect, it, vi } from "vitest";
 
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 
-import { byLabel, deliver, fakeDaemon, mountApp, pressElement, pressMenuItem, railConsole, regionOfFocus, row, stubWindow, topBar } from "./appTestSupport";
+import { byLabel, deliver, fakeDaemon, mountApp, pressElement, pressMenuItem, railWorkspace, regionOfFocus, row, stubWindow, topBar } from "./appTestSupport";
 import { withModality } from "./components/dialog/dialogTestSupport";
 import { press, tap } from "./components/hint/tooltipTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
-import type { Console, Session } from "./protocol";
+import type { Workspace, Session } from "./protocol";
 import type { PlatformAdapter } from "./platform";
 import { fakeTimers } from "./test/clock";
 import { MAC_HOST } from "./test/hosts";
@@ -28,11 +28,11 @@ vi.mock("./project-browser/LazyProjectBrowser", () => ({ LazyProjectBrowser: () 
 // The agent terminal's input stands in for xterm's.
 vi.mock("./terminal/TerminalController", () => import("./terminalControllerTestSupport"));
 
-const console_ = consoleOf("c-main", "Main");
-const project = projectOf("p-site", console_.id, "Website");
-const live = sessionOf("s-live", console_.id, project.id, "Fix header", "idle");
-const archived = sessionOf("s-old", console_.id, project.id, "Old fix", "archived");
-const other = consoleOf("c-other", "Other");
+const workspace_ = workspaceOf("c-main", "Main");
+const project = projectOf("p-site", workspace_.id, "Website");
+const live = sessionOf("s-live", workspace_.id, project.id, "Fix header", "idle");
+const archived = sessionOf("s-old", workspace_.id, project.id, "Old fix", "archived");
+const other = workspaceOf("c-other", "Other");
 
 const agentInput = () => document.querySelector<HTMLElement>("[data-region=terminal] textarea[aria-label='Agent terminal']");
 /** The archived session's history, whose own section holds focus until its messages have loaded. */
@@ -42,10 +42,10 @@ const archiveSection = () => document.querySelector<HTMLElement>("[data-region=a
 const terminalInert = () => document.querySelector("[data-region=terminal][inert]");
 const anyRing = () => document.querySelector("[data-focus-visible]") !== null;
 
-function mount({ window, sessions = [archived, live], consoles = [console_], platform }: { window?: () => void; sessions?: Session[]; consoles?: Console[]; platform?: PlatformAdapter } = {}) {
+function mount({ window, sessions = [archived, live], workspaces = [workspace_], platform }: { window?: () => void; sessions?: Session[]; workspaces?: Workspace[]; platform?: PlatformAdapter } = {}) {
   stubWindow();
   window?.();
-  const daemon = fakeDaemon(snapshotState({ consoles, projects: [project], sessions }), (body) =>
+  const daemon = fakeDaemon(snapshotState({ workspaces, projects: [project], sessions }), (body) =>
     body.type === "read_session_history" ? { type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } : defaultDaemonReply(body));
   mountApp(daemon, platform ? { platform } : undefined);
   return daemon;
@@ -185,9 +185,9 @@ it("goes from a focused history straight to the archive view that Back returns t
 const macApp: PlatformAdapter = { kind: "tauri", host: MAC_HOST, windowChrome: { leftInset: () => 0, subscribe: () => () => {} } } as never;
 const shortcut = (key: "[" | "]") => act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key, code: key === "[" ? "BracketLeft" : "BracketRight", metaKey: true, bubbles: true, cancelable: true })));
 
-/** An archived session owned by an archived console session, so its history links to the owner. */
-const owner = sessionOf("s-owner", console_.id, undefined, "Release captain", "archived");
-const owned = sessionOf("s-owned", console_.id, project.id, "Owned fix", "archived", { bound_to: owner.id });
+/** An archived session owned by an archived hub session, so its history links to the owner. */
+const owner = sessionOf("s-owner", workspace_.id, undefined, "Release captain", "archived");
+const owned = sessionOf("s-owned", workspace_.id, project.id, "Owned fix", "archived", { bound_to: owner.id });
 
 it("makes an archived session's history, its owner link and its Reopen unreachable while the archive view covers it", async () => {
   mount({ sessions: [owner, owned, live] });
@@ -255,20 +255,20 @@ it("hands focus on, with no ring after a pointer press, when Back leaves the vie
 
 const liveOther = sessionOf("s-other", other.id, undefined, "Other work", "idle");
 
-it("hands focus to the terminal of the session a rail press shows, when it switches console from the view, with no ring after a pointer press", async () => {
-  mount({ consoles: [console_, other], sessions: [archived, live, liveOther] });
+it("hands focus to the terminal of the session a rail press shows, when it switches workspace from the view, with no ring after a pointer press", async () => {
+  mount({ workspaces: [workspace_, other], sessions: [archived, live, liveOther] });
   withModality("pointer");
-  await pressElement(railConsole(other.name));
+  await pressElement(railWorkspace(other.name));
   await pressElement(row(liveOther.title));
-  await pressElement(railConsole(console_.name));
+  await pressElement(railWorkspace(workspace_.name));
   await openArchive();
   act(() => archiveSection()!.focus());
   withModality("pointer");
 
-  // The rail's press leaves focus in the view, which the other console's location has no part of.
-  press(railConsole(other.name)!, "mouse");
+  // The rail's press leaves focus in the view, which the other workspace's location has no part of.
+  press(railWorkspace(other.name)!, "mouse");
   await act(async () => {});
-  expect(railConsole(other.name)?.getAttribute("aria-current")).toBe("true");
+  expect(railWorkspace(other.name)?.getAttribute("aria-current")).toBe("true");
   expect(archiveSection()).toBeNull();
   expect(agentInput()).not.toBeNull();
   expect(document.activeElement).toBe(agentInput());
@@ -279,17 +279,17 @@ it("hands focus to the terminal of the session a rail press shows, when it switc
 it.each([
   ["no session shown", false],
   ["a live session shown", true],
-] as const)("hands focus to the empty state's action, never <body> or the closing view, when a rail press switches from the view over %s to a console with no session", async (_case, selected) => {
-  mount({ consoles: [console_, other] });
+] as const)("hands focus to the empty state's action, never <body> or the closing view, when a rail press switches from the view over %s to a workspace with no session", async (_case, selected) => {
+  mount({ workspaces: [workspace_, other] });
   withModality("pointer");
   if (selected) await pressElement(row(live.title));
   await openArchive();
   act(() => archiveSection()!.focus());
   withModality("pointer");
 
-  press(railConsole(other.name)!, "mouse");
+  press(railWorkspace(other.name)!, "mouse");
   await act(async () => {});
-  expect(railConsole(other.name)?.getAttribute("aria-current")).toBe("true");
+  expect(railWorkspace(other.name)?.getAttribute("aria-current")).toBe("true");
   expect(archiveSection()).toBeNull();
   expect(document.activeElement).not.toBe(document.body);
   expect(regionOfFocus()).toBe("terminal");

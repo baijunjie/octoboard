@@ -19,18 +19,18 @@ Sesi proyek memungkinkan Anda berbicara langsung dengan agen dari folder proyek.
 - <strong>Konfigurasi proyek tetap berlaku.</strong> Agen menemukan file instruksi, skill, hook, dan aturan izin proyek dengan cara yang sama seperti di luar {productName}. Server MCP proyek bekerja bersama server MCP {productName}. Jika proyek dan {productName} masing-masing menetapkan hook, keduanya berjalan.
 - <strong>{productName} tidak menulis ke proyek atau pengaturan agen Anda.</strong> Aplikasi tidak menambahkan file instruksi, file pengaturan, atau hook ke proyek dan tidak mengedit konfigurasi agen. Tambahan untuk sesi, seperti hook status dan server MCP aplikasi, hanya diberikan untuk peluncuran itu. Beberapa pengecualian berasal dari fitur yang Anda gunakan atau aktifkan. [Sistem Anda tetap seperti semula](../../your-system/) merinci tiap pengecualian dan cara membatalkannya, atau alasan perubahan itu tetap ada. Tindakan Git (pull, termasuk pull otomatis, beralih cabang, pulihkan, dan push) hanya mengubah proyek ketika Anda memilih atau mengaktifkannya.
 - <strong>Kepercayaan pada folder proyek ditentukan oleh Anda dan agen.</strong> {productName} tidak mengambil keputusan tersebut sendiri. Saat agen bertanya apakah folder proyek dapat dipercaya, {productName} hanya menjawab setelah Anda memberi izin untuk proyek itu, dan agen mencatat kepercayaan tersebut. Sebelum folder dipercaya, agen menahan sebagian konfigurasi proyek. Grok Build tidak memuat instruksi, hook, atau server MCP proyek, dan Claude Code mengabaikan aturan izin proyek. Untuk Grok Build, {productName} kemudian meneruskan satu entri kepercayaan yang ditulis Grok ke penyimpanan kepercayaan Anda sendiri.
-- <strong>Setiap proyek dapat memiliki agen, akun, dan model sendiri.</strong> Di pengaturan proyek tersimpan agen default serta akun, model, dan upaya penalaran per agen yang digunakan oleh sesi-sesinya. Nilai yang tidak ditetapkan di proyek mengikuti konsol. Sesi dari proyek berbeda berjalan secara mandiri di folder masing-masing.
+- <strong>Setiap proyek dapat memiliki agen, akun, dan model sendiri.</strong> Di pengaturan proyek tersimpan agen default serta akun, model, dan upaya penalaran per agen yang digunakan oleh sesi-sesinya. Nilai yang tidak ditetapkan di proyek mengikuti ruang kerja. Sesi dari proyek berbeda berjalan secara mandiri di folder masing-masing.
 - <strong>Pembatas opsional menjaga sesi tetap di proyeknya.</strong> Jika <strong>Batasi sesi pada proyeknya sendiri</strong> aktif, sesi proyek yang mengedit file atau memperbarui cabang di proyek terdaftar lain dihentikan dan diminta untuk meminta sesi di proyek tersebut.
 
 <Aside type="caution" title="Batasan pembatas proyek">
-Pembatas mati secara default dan hanya berlaku untuk sesi proyek. Sesi konsol dan terminal Anda sendiri tidak dikenai pembatasan. Pembatas memeriksa alat pengeditan file agen dan perubahan cabang, sehingga file yang ditulis melalui perintah shell baru terdeteksi saat di-commit. Pemeriksaan edit file berlaku mulai peluncuran sesi berikutnya, sedangkan pemeriksaan commit dan pembaruan cabang berlaku langsung pada sesi yang berjalan. Perubahan yang belum di-commit di proyek lain tidak dikembalikan. Jika pembatas tidak dapat mengambil keputusan, tindakan diizinkan.
+Pembatas mati secara default dan hanya berlaku untuk sesi proyek. Sesi hub dan terminal Anda sendiri tidak dikenai pembatasan. Pembatas memeriksa alat pengeditan file agen dan perubahan cabang, sehingga file yang ditulis melalui perintah shell baru terdeteksi saat di-commit. Pemeriksaan edit file berlaku mulai peluncuran sesi berikutnya, sedangkan pemeriksaan commit dan pembaruan cabang berlaku langsung pada sesi yang berjalan. Perubahan yang belum di-commit di proyek lain tidak dikembalikan. Jika pembatas tidak dapat mengambil keputusan, tindakan diizinkan.
 </Aside>
 
 ## Cara menggunakan
 
 <Steps>
 
-1. Pilih <strong>Konsol baru</strong>, beri nama seperti “Proyek pribadi”, pilih agen bawaan, lalu buat konsol. Konsol menampung proyek dan sesi. Jika sudah punya konsol, lewati langkah ini.
+1. Pilih <strong>Ruang kerja baru</strong>, beri nama seperti “Proyek pribadi”, pilih agen bawaan, lalu buat ruang kerja. Ruang kerja menampung proyek dan sesi. Jika sudah punya ruang kerja, lewati langkah ini.
 2. Pilih <strong>Tambah proyek</strong> dan pilih folder proyek yang Anda kenal.
 3. Pilih <strong>Sesi baru</strong> di bawah proyek, periksa agen dan akunnya, lalu pilih <strong>Buka</strong>. Jika agen menanyakan apakah folder bisa dipercaya, periksa jalurnya sebelum memutuskan.
 4. Ketik “Sebutkan direktori kerja dan folder utama proyek ini”, lalu periksa jalur di jawabannya.
@@ -39,11 +39,11 @@ Pembatas mati secara default dan hanya berlaku untuk sesi proyek. Sesi konsol da
 
 ## Sesuaikan pengaturan bawaan proyek
 
-Dari menu proyek, pilih <strong>Pengaturan proyek</strong>. Atur agen bawaan, akun, model, dan upaya penalaran. Saat membuka sesi, pilihan agen manual didahulukan, diikuti pengaturan proyek, kemudian pengaturan bawaan konsol.
+Dari menu proyek, pilih <strong>Pengaturan proyek</strong>. Atur agen bawaan, akun, model, dan upaya penalaran. Saat membuka sesi, pilihan agen manual didahulukan, diikuti pengaturan proyek, kemudian pengaturan bawaan ruang kerja.
 
 Buka <strong>Lanjutan</strong> dan pilih tab agen di <strong>Pengaturan peluncuran agen</strong> untuk mengatur model dan upaya penalaran. Bagian <strong>Alur kerja Git</strong> di bawahnya berlaku untuk seluruh proyek.
 
-<Screenshot id="project-launch-settings" alt="Dialog “Pengaturan proyek” dengan agen default dan pengaturan peluncuran yang mengikuti konsol." />
+<Screenshot id="project-launch-settings" alt="Dialog “Pengaturan proyek” dengan agen default dan pengaturan peluncuran yang mengikuti ruang kerja." />
 
 ## Batasi perubahan pada proyek sesi
 

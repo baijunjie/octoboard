@@ -85,7 +85,7 @@ export function accountDisabledUnavailable(t: Translate): { detail: string; reas
 }
 
 /** What a turned-off account shows in a picker that holds it as the current value only, since the choice is a lasting
- * preference (a console's or a project's account) and the account is otherwise hidden: the same short reason as
+ * preference (a workspace's or a project's account) and the account is otherwise hidden: the same short reason as
  * `accountDisabledUnavailable`, with a description that says sessions cannot open on it. */
 export function accountDisabledPickable(t: Translate): { detail: string; reason: Reason } {
   return { detail: t("accountChoice.disabled.pickableDetail"), reason: accountDisabledUnavailable(t).reason };

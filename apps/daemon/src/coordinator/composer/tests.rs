@@ -1865,9 +1865,9 @@ fn put_session(
     kind: crate::protocol::SessionKind,
     project: bool,
 ) {
-    let console = crate::test_support::console(dir);
-    if state.store.get_console(&console.id).unwrap().is_none() {
-        state.store.insert_console(&console).unwrap();
+    let workspace = crate::test_support::workspace(dir);
+    if state.store.get_workspace(&workspace.id).unwrap().is_none() {
+        state.store.insert_workspace(&workspace).unwrap();
     }
     let _ = state.store.delete_session(id);
     let mut record = crate::state::test_support::session_record(id, SessionStatus::Interrupted);
@@ -1903,17 +1903,11 @@ fn queued_in(state: &Arc<AppState>, session: &str) -> Vec<QueuedMessage> {
 }
 
 /// A transferred message leaves its queue and ends the target's as a new message in the mode it
-/// had, waiting with no failure, each queue broadcast; a console session is no target.
+/// had, waiting with no failure, each queue broadcast; a hub session is no target.
 #[tokio::test]
 async fn a_message_is_transferred_to_the_end_of_another_sessions_queue() {
     let (state, dir) = two_in_a_project("composer-transfer");
-    put_session(
-        &state,
-        &dir,
-        "c",
-        crate::protocol::SessionKind::Console,
-        false,
-    );
+    put_session(&state, &dir, "c", crate::protocol::SessionKind::Hub, false);
     let mut events = state.subscribe();
     let kept = queue(&state, text("stays"), SendMode::Manual).await;
     let idle = queue(&state, text("goes"), SendMode::WhenIdle).await;
@@ -1941,7 +1935,7 @@ async fn a_message_is_transferred_to_the_end_of_another_sessions_queue() {
     }
     assert!(sessions.contains(&"s".to_string()) && sessions.contains(&"t".to_string()));
 
-    // Another level is no target: a project session's message goes to no console session.
+    // Another level is no target: a project session's message goes to no hub session.
     let refused = transfer(&state, "s", &manual, "c").await.unwrap_err();
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
     assert_eq!(param_of(&refused, "field"), "to");
@@ -2124,24 +2118,18 @@ async fn a_refused_transfer_changes_nothing() {
     assert_eq!(queued_in(&state, "t").len(), 100);
     assert!(std::path::Path::new(&image).is_file());
 
-    // A message of a console session goes to no project session.
-    put_session(
-        &state,
-        &dir,
-        "s",
-        crate::protocol::SessionKind::Console,
-        false,
-    );
+    // A message of a hub session goes to no project session.
+    put_session(&state, &dir, "s", crate::protocol::SessionKind::Hub, false);
     let refused = transfer(&state, "s", &id, "other").await.unwrap_err();
     assert_eq!(param_of(&refused, "field"), "to");
 }
 
-/// A console session `id` of the console `console-2`, which is stored first.
-fn put_session_of_another_console(state: &Arc<AppState>, id: &str) {
+/// A hub session `id` of the workspace `workspace-2`, which is stored first.
+fn put_session_of_another_workspace(state: &Arc<AppState>, id: &str) {
     let mut record = crate::state::test_support::session_record(id, SessionStatus::Interrupted);
     record.agent = AgentId::TEST;
-    record.kind = crate::protocol::SessionKind::Console;
-    record.console_id = "console-2".to_string();
+    record.kind = crate::protocol::SessionKind::Hub;
+    record.workspace_id = "workspace-2".to_string();
     state.store.insert_session(&record).unwrap();
 }
 
@@ -2156,29 +2144,23 @@ async fn a_message_of_an_archived_session_is_not_transferred() {
     assert!(queued_in(&state, "t").is_empty());
 }
 
-/// A console session's message goes to another console session of its console, to none of
-/// another console.
+/// A hub session's message goes to another hub session of its workspace, to none of
+/// another workspace.
 #[tokio::test]
-async fn a_console_sessions_message_goes_only_to_console_sessions_of_its_console() {
-    let (state, dir) = bare("composer-transfer-console", SessionStatus::Interrupted);
-    put_session(
-        &state,
-        &dir,
-        "s",
-        crate::protocol::SessionKind::Console,
-        false,
-    );
+async fn a_hub_sessions_message_goes_only_to_hub_sessions_of_its_workspace() {
+    let (state, dir) = bare("composer-transfer-workspace", SessionStatus::Interrupted);
+    put_session(&state, &dir, "s", crate::protocol::SessionKind::Hub, false);
     put_session(
         &state,
         &dir,
         "hub",
-        crate::protocol::SessionKind::Console,
+        crate::protocol::SessionKind::Hub,
         false,
     );
-    let mut elsewhere = crate::test_support::console(&dir);
-    elsewhere.id = "console-2".to_string();
-    state.store.insert_console(&elsewhere).unwrap();
-    put_session_of_another_console(&state, "far");
+    let mut elsewhere = crate::test_support::workspace(&dir);
+    elsewhere.id = "workspace-2".to_string();
+    state.store.insert_workspace(&elsewhere).unwrap();
+    put_session_of_another_workspace(&state, "far");
     let id = queue(&state, text("hello"), SendMode::Manual).await;
 
     let refused = transfer(&state, "s", &id, "far").await.unwrap_err();
@@ -2195,15 +2177,15 @@ async fn a_console_sessions_message_goes_only_to_console_sessions_of_its_console
     assert_eq!(queued_in(&state, "hub")[0].id, new);
 }
 
-/// A project session of the same project id in another console is out of scope: the console
+/// A project session of the same project id in another workspace is out of scope: the workspace
 /// is checked, not only the project.
 #[tokio::test]
-async fn a_project_sessions_message_goes_to_no_session_of_another_console() {
-    let (state, dir) = two_in_a_project("composer-transfer-project-console");
-    let mut elsewhere = crate::test_support::console(&dir);
-    elsewhere.id = "console-2".to_string();
-    state.store.insert_console(&elsewhere).unwrap();
-    put_session_of_another_console(&state, "far");
+async fn a_project_sessions_message_goes_to_no_session_of_another_workspace() {
+    let (state, dir) = two_in_a_project("composer-transfer-project-workspace");
+    let mut elsewhere = crate::test_support::workspace(&dir);
+    elsewhere.id = "workspace-2".to_string();
+    state.store.insert_workspace(&elsewhere).unwrap();
+    put_session_of_another_workspace(&state, "far");
     let mut far = state.session_record("far").unwrap();
     far.kind = crate::protocol::SessionKind::Project;
     far.project_id = Some("p1".to_string());
@@ -2225,7 +2207,7 @@ fn the_transfer_scope_follows_the_shared_cases() {
     #[derive(serde::Deserialize)]
     struct Where {
         kind: String,
-        console_id: String,
+        workspace_id: String,
         project_id: Option<String>,
     }
     #[derive(serde::Deserialize)]
@@ -2245,12 +2227,12 @@ fn the_transfer_scope_follows_the_shared_cases() {
     fn place(at: &Where) -> Place<'_> {
         Place {
             kind: match at.kind.as_str() {
-                "console" => Some(crate::protocol::SessionKind::Console),
+                "hub" => Some(crate::protocol::SessionKind::Hub),
                 "project" => Some(crate::protocol::SessionKind::Project),
                 "unknown" => None,
                 other => panic!("unknown kind word {other}"),
             },
-            console: &at.console_id,
+            workspace: &at.workspace_id,
             project: at.project_id.as_deref(),
         }
     }

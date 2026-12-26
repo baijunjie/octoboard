@@ -3,7 +3,7 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The task form's sections, ported from the desktop window's `ScheduledTaskForm.tsx`: the task name, where the session
-/// starts (console, project), agent and account, the console session a project task reports to, the prompt, whether
+/// starts (workspace, project), agent and account, the hub session a project task reports to, the prompt, whether
 /// its sessions are archived automatically and the launch settings, then its script step, the schedule and whether the
 /// task is on. Times are entered in the daemon's time zone. The agent picker offers Automatic ahead of the agents, which
 /// leaves the agent to each run and shows neither the account nor the launch settings; an agent's account picker offers
@@ -25,9 +25,9 @@ struct TaskFormSections: View {
   var body: some View {
     let zone = TaskZone(daemon: client.scheduledTasks.timeZone)
     let problems = draft.attempted ? draft.problems(now: nowMilliseconds()) : []
-    let consoles = store.orderedConsoles
-    let console = store.consoles[draft.fields.consoleID]
-    let projects = store.projects.values.filter { $0.consoleId == draft.fields.consoleID }
+    let workspaces = store.orderedWorkspaces
+    let workspace = store.workspaces[draft.fields.workspaceID]
+    let projects = store.projects.values.filter { $0.workspaceId == draft.fields.workspaceID }
       .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
     Section {
       TextField(
@@ -35,7 +35,7 @@ struct TaskFormSections: View {
         prompt: Text(
           verbatim: l.shared(
             "session.defaultName",
-            draft.fields.projectID.flatMap { store.projects[$0]?.name } ?? console?.name ?? ""))
+            draft.fields.projectID.flatMap { store.projects[$0]?.name } ?? workspace?.name ?? ""))
       ) {
         Text(verbatim: l.shared("common.name"))
       }
@@ -46,10 +46,10 @@ struct TaskFormSections: View {
       Text(verbatim: l.shared("scheduledTasks.form.name.description"))
     }
     Section {
-      LabeledPicker(selection: Binding(get: { draft.fields.consoleID }, set: { draft.fields.setConsole($0) })) {
-        ForEach(consoles, id: \.id) { Text(verbatim: $0.name).tag($0.id) }
+      LabeledPicker(selection: Binding(get: { draft.fields.workspaceID }, set: { draft.fields.setWorkspace($0) })) {
+        ForEach(workspaces, id: \.id) { Text(verbatim: $0.name).tag($0.id) }
       } label: {
-        Text(verbatim: l.shared("scheduledTasks.form.console"))
+        Text(verbatim: l.shared("scheduledTasks.form.workspace"))
       }
       LabeledPicker(selection: $draft.fields.projectID) {
         Text(verbatim: l.shared("scheduledTasks.form.project.none")).tag(String?.none)
@@ -60,7 +60,7 @@ struct TaskFormSections: View {
     } header: {
       Text(verbatim: l.shared("scheduledTasks.form.section.session"))
     }
-    if console != nil {
+    if workspace != nil {
       AgentAccountSection(
         store: store, context: context, choice: settled, agentLabel: l.shared("dialog.session.agent"),
         automatic: AutomaticAgent(isSelected: draft.automatic, onPick: { draft.pickAutomatic() }),
@@ -129,10 +129,10 @@ struct TaskFormSections: View {
         effort: settled.effective.effort,
         heldSwitches: settled.overrides.compatibility.compactMapValues { $0 },
         followKey: draft.fields.projectID != nil
-          ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+          ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace",
         note: l.shared(
           draft.fields.projectID != nil
-            ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote"),
+            ? "dialog.session.launchInheritanceNote" : "dialog.hubSession.launchInheritanceNote"),
         expanded: $advanced,
         onModel: {
           draft.adjustedSettings = true
@@ -162,10 +162,10 @@ struct TaskFormSections: View {
     return !settled.agentOptions.contains { $0.agent == agent && $0.badge == nil }
   }
 
-  /// Report to of a project task: none, then the console's console sessions that may take one, and a saved choice
+  /// Report to of a project task: none, then the workspace's hub sessions that may take one, and a saved choice
   /// that is no longer among them while it is the value.
   private var reportTo: some View {
-    let owners = OwnerChoices.offered(store.sessions, console: draft.fields.consoleID)
+    let owners = OwnerChoices.offered(store.sessions, workspace: draft.fields.workspaceID)
     let held = draft.fields.boundTo.flatMap { id in owners.contains { $0.id == id } ? nil : store.sessions[id] }
     let listed = owners + (held.map { [$0] } ?? [])
     return Section {

@@ -9,28 +9,28 @@ public enum PanelKind: String, Sendable {
   case processes
 }
 
-/// What owns the right pane: a project, whose panels every session of it shares, or a console session.
+/// What owns the right pane: a project, whose panels every session of it shares, or a hub session.
 public enum PaneOwner: Hashable, Sendable {
   case project(String)
-  case consoleSession(String)
+  case hubSession(String)
 
   public enum Kind: Hashable, Sendable {
     case project
-    case consoleSession
+    case hubSession
   }
 
   public var kind: Kind {
     switch self {
     case .project: .project
-    case .consoleSession: .consoleSession
+    case .hubSession: .hubSession
     }
   }
 
-  /// The pane a session has of its own: its project's, or for a console session (or a session of a kind this build
+  /// The pane a session has of its own: its project's, or for a hub session (or a session of a kind this build
   /// does not know that belongs to no project) its own.
   public static func own(of session: ControlOutput.Session) -> PaneOwner {
     if let project = session.projectId { return .project(project) }
-    return .consoleSession(session.id)
+    return .hubSession(session.id)
   }
 }
 
@@ -60,7 +60,7 @@ extension DeviceStore {
       return .none
     case .project:
       offered = (projectReport ? [.report] : []) + [.terminal, .files, .processes]
-    case .consoleSession:
+    case .hubSession:
       offered = [.report, .processes]
     }
     return PanelAvailability(
@@ -73,11 +73,11 @@ extension DeviceStore {
       })
   }
 
-  /// `owner` while its record still exists: a removed project or deleted console session leaves no right pane.
+  /// `owner` while its record still exists: a removed project or deleted hub session leaves no right pane.
   public func existing(_ owner: PaneOwner?) -> PaneOwner? {
     switch owner {
     case .project(let id) where projects[id] != nil: owner
-    case .consoleSession(let id) where sessions[id] != nil: owner
+    case .hubSession(let id) where sessions[id] != nil: owner
     default: nil
     }
   }
@@ -92,17 +92,17 @@ public enum SwipeDirection: Sendable {
 
 /// Selection and panel state belong to the device and survive window resizing.
 public struct NavigationState: Equatable, Sendable {
-  private var hasPreparedWorkspace = false
-  public var consoleID: String?
-  /// The session last selected in each console.
+  private var hasPreparedNavigation = false
+  public var workspaceID: String?
+  /// The session last selected in each workspace.
   public var selectedSessions: [String: String] = [:]
-  /// A session explicitly opened in the workspace, independent of the list's remembered selection.
+  /// A session explicitly opened in the device view, independent of the list's remembered selection.
   public var detailSession: String?
-  /// A panel opened from the list can have a workspace of its own.
-  public var panelWorkspace: Bool { detailSession == nil && panel != nil }
-  public var showsWorkspace: Bool { detailSession != nil || archive != nil || panelWorkspace }
+  /// A panel opened from the list can have a device view of its own.
+  public var panelDetail: Bool { detailSession == nil && panel != nil }
+  public var showsDetail: Bool { detailSession != nil || archive != nil || panelDetail }
 
-  public mutating func closeWorkspace() {
+  public mutating func closeDetail() {
     detailSession = nil
     archive = nil
     panel = nil
@@ -127,7 +127,7 @@ public struct NavigationState: Equatable, Sendable {
   /// Whose full archive the archive view shows over the session view (`docs/product/archive-view.md`).
   public enum ArchiveTarget: Hashable, Sendable {
     case project(String)
-    case console(String)
+    case workspace(String)
   }
 
   /// The archive view open over the session view; nil when none is.
@@ -135,78 +135,78 @@ public struct NavigationState: Equatable, Sendable {
 
   public init() {}
 
-  /// The session selected in the console shown.
+  /// The session selected in the workspace shown.
   public var selectedSession: String? {
-    consoleID.flatMap { selectedSessions[$0] }
+    workspaceID.flatMap { selectedSessions[$0] }
   }
 
-  /// Restores the workspace once its device has a snapshot. If the saved selection is gone, the first live row
-  /// across the sidebar's consoles supplies a session. A console deliberately left without a selection stays that way.
+  /// Restores the device view once its device has a snapshot. If the saved selection is gone, the first live row
+  /// across the sidebar's workspaces supplies a session. A workspace deliberately left without a selection stays that way.
   @MainActor
-  public mutating func prepareWorkspace(
+  public mutating func prepareNavigation(
     in store: DeviceStore, remembering remembered: String?, order: SessionOrder
   ) {
     guard store.hasSnapshot else { return }
     if let detailSession {
-      if let session = store.sessions[detailSession], session.consoleId == consoleID,
-        store.consoles[session.consoleId] != nil,
-        session.projectId.map({ store.projects[$0]?.consoleId == session.consoleId }) ?? true
+      if let session = store.sessions[detailSession], session.workspaceId == workspaceID,
+        store.workspaces[session.workspaceId] != nil,
+        session.projectId.map({ store.projects[$0]?.workspaceId == session.workspaceId }) ?? true
       {
         return
       }
-      closeWorkspace()
+      closeDetail()
     }
-    if panelWorkspace && store.existing(owner) == nil { closeWorkspace() }
-    if showsWorkspace { return }
-    let wasPrepared = hasPreparedWorkspace
-    hasPreparedWorkspace = true
-    if let session = store.workspaceSession(selectedSession), session.consoleId == consoleID {
+    if panelDetail && store.existing(owner) == nil { closeDetail() }
+    if showsDetail { return }
+    let wasPrepared = hasPreparedNavigation
+    hasPreparedNavigation = true
+    if let session = store.visibleSession(selectedSession), session.workspaceId == workspaceID {
       if store.existing(owner) == nil { owner = .own(of: session) }
       return
     }
-    if wasPrepared, let consoleID, store.consoles[consoleID] != nil {
-      showConsole(consoleID, sessions: [:])
+    if wasPrepared, let workspaceID, store.workspaces[workspaceID] != nil {
+      showWorkspace(workspaceID, sessions: [:])
       return
     }
-    if let session = store.workspaceSession(remembered) {
+    if let session = store.visibleSession(remembered) {
       select(session)
       return
     }
-    for console in store.orderedConsoles {
-      let content = store.content(console: console.id, order: order)
-      let first = content.consoleSessions.first ?? content.projects.lazy.compactMap { $0.rows.first }.first
+    for workspace in store.orderedWorkspaces {
+      let content = store.content(workspace: workspace.id, order: order)
+      let first = content.hubSessions.first ?? content.projects.lazy.compactMap { $0.rows.first }.first
       if let first {
         select(first.session)
         return
       }
     }
-    if let console = store.orderedConsoles.first {
-      showConsole(console.id, sessions: [:])
+    if let workspace = store.orderedWorkspaces.first {
+      showWorkspace(workspace.id, sessions: [:])
     } else {
-      consoleID = nil
+      workspaceID = nil
       owner = nil
     }
   }
 
-  /// Remembers `session` as its console's selected row, gives the right pane its owner and clears the panel and
+  /// Remembers `session` as its workspace's selected row, gives the right pane its owner and clears the panel and
   /// archive. Opening a detail is a separate action.
   public mutating func select(_ session: ControlOutput.Session) {
-    consoleID = session.consoleId
-    selectedSessions[session.consoleId] = session.id
+    workspaceID = session.workspaceId
+    selectedSessions[session.workspaceId] = session.id
     owner = .own(of: session)
     panel = nil
     archive = nil
   }
 
-  /// Makes `console` the one shown: the right pane goes to the own owner of the session last selected there, and to
+  /// Makes `workspace` the one shown: the right pane goes to the own owner of the session last selected there, and to
   /// nothing when none is.
-  public mutating func showConsole(_ console: String, sessions: [String: ControlOutput.Session]) {
-    if consoleID != console { closeWorkspace() }
-    consoleID = console
-    if let id = selectedSessions[console], let session = sessions[id] {
+  public mutating func showWorkspace(_ workspace: String, sessions: [String: ControlOutput.Session]) {
+    if workspaceID != workspace { closeDetail() }
+    workspaceID = workspace
+    if let id = selectedSessions[workspace], let session = sessions[id] {
       owner = .own(of: session)
     } else {
-      selectedSessions[console] = nil
+      selectedSessions[workspace] = nil
       owner = nil
     }
     panel = nil
@@ -317,17 +317,17 @@ public struct SwipeTracker: Sendable {
 }
 
 extension DeviceStore {
-  /// A live session that still has its place in this device's workspace.
-  public func workspaceSession(_ id: String?) -> ControlOutput.Session? {
-    guard let id, let session = sessions[id], session.status != .archived, consoles[session.consoleId] != nil,
-      session.projectId.map({ projects[$0]?.consoleId == session.consoleId }) ?? true
+  /// A live session that still has its place in this device's session list.
+  public func visibleSession(_ id: String?) -> ControlOutput.Session? {
+    guard let id, let session = sessions[id], session.status != .archived, workspaces[session.workspaceId] != nil,
+      session.projectId.map({ projects[$0]?.workspaceId == session.workspaceId }) ?? true
     else { return nil }
     return session
   }
 }
 
 extension NavigationState {
-  /// Opens a session's detail and makes it the current selection in its console.
+  /// Opens a session's detail and makes it the current selection in its workspace.
   public mutating func selectSession(_ session: ControlOutput.Session) {
     select(session)
     detailSession = session.id

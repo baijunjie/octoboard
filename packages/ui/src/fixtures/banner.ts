@@ -8,7 +8,7 @@ const shown = new Set<string>();
 
 /**
  * Puts `message` over the page in red, and logs it with `cause` where there is one, so a stack is
- * still in the console. A scenario whose own data or steps failed shows something other than what
+ * still in the workspace. A scenario whose own data or steps failed shows something other than what
  * it says, and whoever opened it is looking at the page rather than at a test run, so the failure
  * has to be on the page too. An identical message is shown once.
  */

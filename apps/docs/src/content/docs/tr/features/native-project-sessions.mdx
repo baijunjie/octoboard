@@ -19,18 +19,18 @@ Proje oturumu, aracıyla doğrudan proje klasöründe konuşmanızı sağlar. Ar
 - <strong>Projenin mevcut düzeni korunur.</strong> Ajan, projenin talimat dosyasını, becerilerini, kancalarını ve izin kurallarını {productName} dışında olduğu gibi bulur. Projenin MCP sunucuları, {productName} uygulamasının MCP sunucusuyla birlikte çalışmaya devam eder. Proje ile {productName} ayrı ayrı birer kanca tanımlıyorsa ikisi de çalışır.
 - <strong>{productName} projenize veya ajanın ayarlarına hiçbir şey yazmaz.</strong> Projeye talimat dosyası, ayar dosyası ya da kanca eklemez ve ajanın kendi yapılandırmasını düzenlemez. Durum kancaları ve kendi MCP sunucusu gibi oturuma eklediği öğeleri yalnızca o başlatma için sağlar. Birkaç istisna yalnızca kullandığınız veya açtığınız özelliklerden kaynaklanır. [Sisteminiz olduğu gibi kalır](../../your-system/) sayfası bunları tek tek listeler ve her birinin nasıl geri alındığını ya da neden kalıcı olduğunu açıklar. Git işlemleri (otomatik çekme dahil çekme, dal değiştirme, geri yükleme ve gönderme) yalnızca siz seçtiğinizde veya etkinleştirdiğinizde projeyi değiştirir.
 - <strong>Proje klasörüne güvenme kararı size ve ajana aittir.</strong> {productName} bu kararı bir proje adına kendiliğinden vermez. Ajan proje klasörüne güvenilip güvenilmeyeceğini sorduğunda {productName} yalnızca o proje için izin verdiyseniz yanıtlar. Güven kaydını ajan tutar. Klasöre güven verilene kadar ajan projenin kendi yapılandırmasının bir bölümünü kullanmaz. Grok Build projenin hiçbir talimatını, kancasını veya MCP sunucusunu yüklemez. Claude Code ise projenin izin verme kurallarını dikkate almaz. Grok Build için {productName}, Grok’un yazdığı tek güven girdisini daha sonra kendi güven kayıtlarınıza aktarır.
-- <strong>Her proje kendi ajanını, hesabını ve modelini kullanabilir.</strong> Proje ayarlarında saptanmış ajan ile her ajan için oturumların kullanacağı hesap, model ve akıl yürütme düzeyi bulunur. Projede belirtilmeyen ayarlar konsoldan alınır. Farklı projelerin oturumları birbirinden bağımsız olarak kendi klasörlerinde çalışır.
+- <strong>Her proje kendi ajanını, hesabını ve modelini kullanabilir.</strong> Proje ayarlarında saptanmış ajan ile her ajan için oturumların kullanacağı hesap, model ve akıl yürütme düzeyi bulunur. Projede belirtilmeyen ayarlar çalışma alanından alınır. Farklı projelerin oturumları birbirinden bağımsız olarak kendi klasörlerinde çalışır.
 - <strong>İsteğe bağlı koruma, oturumu kendi projesiyle sınırlar.</strong> <strong>Oturumları kendi projesiyle sınırla</strong> açıkken başka bir kayıtlı projede dosya düzenleyen veya dal güncelleyen bir proje oturumu durdurulur. Oturuma, o proje için bir oturum istemesi söylenir.
 
 <Aside type="caution" title="Korumanın sınırları">
-Koruma başlangıçta kapalıdır ve yalnızca proje oturumları için geçerlidir. Konsol oturumlarını ve kendi terminalinizi kapsamaz. Ajanın dosya düzenleme araçlarını ve dal değişikliklerini denetler. Bu yüzden kabuk komutuyla yazılan bir dosya ancak Git’e işlendiğinde yakalanır. Dosya düzenleme denetimi oturum bir sonraki kez başlatıldığında devreye girer. Git işlemeleri ve dal güncellemeleri ise çalışan oturumlarda da hemen denetlenir. Koruma, başka bir projede Git’e işlenmeden bırakılan değişiklikleri asla geri almaz. Karar veremediği durumlarda işleme izin verir.
+Koruma başlangıçta kapalıdır ve yalnızca proje oturumları için geçerlidir. Merkez oturumlarını ve kendi terminalinizi kapsamaz. Ajanın dosya düzenleme araçlarını ve dal değişikliklerini denetler. Bu yüzden kabuk komutuyla yazılan bir dosya ancak Git’e işlendiğinde yakalanır. Dosya düzenleme denetimi oturum bir sonraki kez başlatıldığında devreye girer. Git işlemeleri ve dal güncellemeleri ise çalışan oturumlarda da hemen denetlenir. Koruma, başka bir projede Git’e işlenmeden bırakılan değişiklikleri asla geri almaz. Karar veremediği durumlarda işleme izin verir.
 </Aside>
 
 ## Nasıl kullanılır
 
 <Steps>
 
-1. <strong>Yeni konsol</strong> düğmesini seçin, “Kişisel projeler” gibi bir ad ve varsayılan aracı seçip oluşturun. Konsol, proje ve oturumları içerir. Zaten bir konsolunuz varsa bu adımı atlayın.
+1. <strong>Yeni çalışma alanı</strong> düğmesini seçin, “Kişisel projeler” gibi bir ad ve varsayılan aracı seçip oluşturun. Çalışma alanı, proje ve oturumları içerir. Zaten bir çalışma alanınız varsa bu adımı atlayın.
 2. <strong>Proje ekle</strong> düğmesini ve tanıdığınız bir proje klasörünü seçin.
 3. Projenin altında <strong>Yeni oturum</strong> düğmesini seçin, aracı ve hesabı kontrol edip <strong>Aç</strong> düğmesine basın. Aracı klasöre güvenip güvenmediğinizi sorarsa karar vermeden önce yolu kontrol edin.
 4. “Bu projenin çalışma dizinini ve ana klasörlerini söyle.” yazın ve yanıttaki yolları kontrol edin.
@@ -39,11 +39,11 @@ Koruma başlangıçta kapalıdır ve yalnızca proje oturumları için geçerlid
 
 ## Projenin varsayılan ayarlarını düzenleme
 
-Proje menüsünde <strong>Proje ayarları</strong> öğesini seçin. Varsayılan aracıyı, hesabı, modeli ve akıl yürütme çabasını belirleyin. Yeni oturumda elle seçilen aracı önceliklidir. Ardından proje ayarları ve konsol varsayılanları gelir.
+Proje menüsünde <strong>Proje ayarları</strong> öğesini seçin. Varsayılan aracıyı, hesabı, modeli ve akıl yürütme çabasını belirleyin. Yeni oturumda elle seçilen aracı önceliklidir. Ardından proje ayarları ve çalışma alanı varsayılanları gelir.
 
 <strong>İleri düzey</strong> bölümünü açın. Modeli ve akıl yürütme düzeyini ayarlamak için <strong>Ajan başlatma ayarları</strong> altında ajanın sekmesini seçin. Alttaki <strong>Git iş akışı</strong> tüm proje için geçerlidir.
 
-<Screenshot id="project-launch-settings" alt="“Proje ayarları” penceresinde saptanmış ajan ve başlatma ayarları konsolu izleyecek şekilde bırakılmış." />
+<Screenshot id="project-launch-settings" alt="“Proje ayarları” penceresinde saptanmış ajan ve başlatma ayarları çalışma alanını izleyecek şekilde bırakılmış." />
 
 ## Değişiklikleri oturumun projesiyle sınırlama
 

@@ -49,7 +49,7 @@ interface UseStatusItemMenuOptions {
    * snapshot, whose sessions would otherwise be missing from the menu. */
   ready: boolean;
   selectedSessionId?: string;
-  currentConsoleId?: string;
+  currentWorkspaceId?: string;
   updatesLabel?: string;
   onSessionChosen: (session: Session) => void;
 }
@@ -66,13 +66,13 @@ interface UseStatusItemMenuOptions {
  * while open, so what that brings lands in the menu's next update.
  *
  * It follows the store through a subscription of its own rather than through props, so the menu is
- * rebuilt on each change of the consoles, projects, sessions, accounts, added agents, the sidebar's
+ * rebuilt on each change of the workspaces, projects, sessions, accounts, added agents, the sidebar's
  * ordering setting, availability or quotas without rendering anything.
  *
  * The pictures beside the lines are drawn in the appearance the native menu is drawn in (the system's on macOS,
  * elsewhere the local window's), so the menu is pushed again when it changes.
  */
-export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, updatesLabel, onSessionChosen }: UseStatusItemMenuOptions): void {
+export function useStatusItemMenu({ ready, selectedSessionId, currentWorkspaceId, updatesLabel, onSessionChosen }: UseStatusItemMenuOptions): void {
   const { statusItem, host } = usePlatform();
   const { store, request } = useDaemon();
   // The menu is worded in the local windows' language, whichever daemon this window shows.
@@ -87,16 +87,16 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
     if (!statusItem || !ready || !appearance) return;
     let tickTimer: ReturnType<typeof setTimeout> | undefined;
     const push = () => {
-      const { consoles, projects, sessions, settings, agentAvailability, accountQuotas, providers } = store.getState();
+      const { workspaces, projects, sessions, settings, agentAvailability, accountQuotas, providers } = store.getState();
       const now = Date.now();
       const draft = buildStatusItemMenu(t, {
         os: host.os,
         selectedSessionId,
-        currentConsoleId,
-        consoles: Array.from(consoles.values()),
+        currentWorkspaceId,
+        workspaces: Array.from(workspaces.values()),
         projects: Array.from(projects.values()),
         sessions: Array.from(sessions.values()),
-        consoleMap: consoles,
+        workspaceMap: workspaces,
         projectMap: projects,
         ranking: sessionRankingOf(store.getState()),
         order: sessionOrderPreference.get(),
@@ -119,7 +119,7 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
     push();
     const unsubscribe = store.subscribe((state, previous) => {
       if (
-        state.consoles !== previous.consoles ||
+        state.workspaces !== previous.workspaces ||
         state.projects !== previous.projects ||
         state.sessions !== previous.sessions ||
         state.queuedAccountSwitches !== previous.queuedAccountSwitches ||
@@ -140,7 +140,7 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
       unsubscribe();
       unsubscribeOrder();
     };
-  }, [statusItem, ready, selectedSessionId, currentConsoleId, t, language, appearance, store, pushSerially, updatesLabel, host.os]);
+  }, [statusItem, ready, selectedSessionId, currentWorkspaceId, t, language, appearance, store, pushSerially, updatesLabel, host.os]);
 
   // Read at call time: the subscription is made once.
   const chooseRef = useLatest(onSessionChosen);

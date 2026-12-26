@@ -15,7 +15,7 @@ machine, that machine, not the one the client runs on.
 - Any other host: never.
 
 Where the host can be held awake, every client offers the setting — the desktop application and a browser alike;
-where it cannot, no client shows the rows. The values are still stored there, and an import or a console session's
+where it cannot, no client shows the rows. The values are still stored there, and an import or a hub session's
 settings tools can still change them (see "Where the choice is stored" below), but they hold nothing. A client learns
 which it is from `snapshot.host.keep_awake`.
 
@@ -27,7 +27,7 @@ While Prevent sleep is on, the daemon keeps the computer awake according to When
   application, so this is for as long as Octoboard runs — with its window shown or closed into the background; a
   daemon started on its own holds until it is stopped (see "The daemon on its own" in
   `docs/product/server-form.md`).
-- **While sessions work**, the choice to begin with: while at least one session, in any console or project, is
+- **While sessions work**, the choice to begin with: while at least one session, in any workspace or project, is
   *starting*, *working*, *dormant* or *working in background*, a *paused* one that still has work running in the
   background included (see `docs/product/session-statuses.md`). A session *waiting for the user* does not count, nor
   does one otherwise at its prompt, and a background task that is standing, such as a server the session started, is
@@ -83,7 +83,7 @@ computer awake (see "The icon's look" in `docs/product/menu-bar-icon.md`).
 The daemon stores Prevent sleep and When to prevent sleep among its application settings, as `keep_awake` (`true` or
 `false`, default `false`) and `keep_awake_when` (`always` or `working`, default `working`), so every client shows the
 same choice and a change made anywhere takes effect at once. They are changed by the `update_settings` request, which
-refuses any other value of `keep_awake_when`; besides Settings' rows, a console session can read and change them (see
+refuses any other value of `keep_awake_when`; besides Settings' rows, a hub session can read and change them (see
 "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), and a
 configuration export that includes the General section carries them, an import asked to apply that section
 setting them on the importing daemon whether or not its host can be held awake (see "The application settings an

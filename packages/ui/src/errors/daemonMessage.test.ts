@@ -6,12 +6,12 @@ import { CATALOGS } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import { droppedFilesParams } from "./droppedFileEntries";
 import type { Language } from "../i18n/languages";
-import { type Console, type Project, type Session, type ShellTerminal } from "../protocol";
+import { type Workspace, type Project, type Session, type ShellTerminal } from "../protocol";
 import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 import { TEST_PROVIDERS } from "../test/testProviders";
 
 const records = {
-  consoles: new Map([["c1", { id: "c1", name: "Work" } as Console]]),
+  workspaces: new Map([["c1", { id: "c1", name: "Work" } as Workspace]]),
   projects: new Map<string, Project>(),
   sessions: new Map([["s1", { id: "s1", title: "Hub" } as Session]]),
   providers: TEST_PROVIDERS,
@@ -329,10 +329,10 @@ describe("a nested failure's reason in a summary", () => {
   });
 });
 
-it("names the console whose avatar an import refuses, and words the same refusal of a lone console without a name", () => {
-  expect(daemonMessage("en", "icon_too_large", { limit_kib: "256", console_name: "Hub" }, "x", records)).toBe(`The avatar of the console ${isolate("Hub")} is larger than ${isolate("256")} KiB.`);
-  expect(daemonMessage("en", "icon_not_an_image", { console_name: "Hub" }, "x", records)).toBe(`The avatar of the console ${isolate("Hub")} is not an image.`);
-  expect(daemonMessage("en", "icon_too_large", { limit_kib: "256" }, "x", records)).toBe(`The console avatar is larger than ${isolate("256")} KiB.`);
+it("names the workspace whose avatar an import refuses, and words the same refusal of a lone workspace without a name", () => {
+  expect(daemonMessage("en", "icon_too_large", { limit_kib: "256", workspace_name: "Hub" }, "x", records)).toBe(`The avatar of the workspace ${isolate("Hub")} is larger than ${isolate("256")} KiB.`);
+  expect(daemonMessage("en", "icon_not_an_image", { workspace_name: "Hub" }, "x", records)).toBe(`The avatar of the workspace ${isolate("Hub")} is not an image.`);
+  expect(daemonMessage("en", "icon_too_large", { limit_kib: "256" }, "x", records)).toBe(`The workspace avatar is larger than ${isolate("256")} KiB.`);
 });
 
 it("returns the daemon's text, never a literal placeholder, for a sentence whose placeholder the failure lacks", () => {
@@ -409,7 +409,7 @@ it.each([
   ["configuration_not_recognised", {}],
   ["configuration_version_unsupported", { version: "3", oldest: "1", supported: "2" }],
   ["configuration_unreadable", { detail: "bad" }],
-  ["import_resolution_invalid", { console: "0", project: "1" }],
+  ["import_resolution_invalid", { workspace: "0", project: "1" }],
   ["import_resolution_invalid", { agent: "Claude Code", account: "1" }],
   ["import_accounts_missing", {}],
   ["import_connectors_missing", {}],
@@ -756,7 +756,7 @@ it("resolves only producer-declared record IDs, preserving names that happen to 
   const state = { ...records, projects: new Map([["literal-name", { name: "Wrong project" } as Project]]), accounts: [{ id: "literal-name", name: "Wrong account" } as import("../protocol").Account] };
   expect(daemonMessage("en", "project_directory_shared", { project: "literal-name" }, "fallback", state)).toContain(isolate("literal-name"));
   expect(daemonMessage("en", "account_quota_exhausted", { account: "literal-name", agent: "Codex", window: "Weekly" }, "fallback", state)).toContain(isolate("literal-name"));
-  expect(daemonMessage("en", "launch_failed", { title: "Draft", reason_code: "unknown_console", console: "c1" }, "fallback", state)).toContain(isolate("Work"));
+  expect(daemonMessage("en", "launch_failed", { title: "Draft", reason_code: "unknown_workspace", workspace: "c1" }, "fallback", state)).toContain(isolate("Work"));
 });
 
 it.each([

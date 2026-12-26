@@ -12,7 +12,7 @@ import { callbackConnectorLibrary, openConnectors, signInToNotion, waitForPasteA
 import { callbackLoginState, CLAUDE_CALLBACK } from "./settings";
 import { callbackSignInKey } from "../../remoteDaemons/callbackSignInKey";
 
-const { console: console_, web, api, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
 
 /** What the shell reports to the window of a remote daemon (`for_remote_window` in `host_facts.rs`): the system's own
  * facts, `host`, less what is the application's rather than a daemon's (running in the background, launching at login,
@@ -40,7 +40,7 @@ const REMOTE_DAEMONS: NonNullable<Scenario["remoteDaemons"]> = { entries: [stagi
  * it to: a window follows its daemon's language, so one that held another would turn the window into it whatever
  * language the gallery was opened in. */
 const remoteState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions,
   ...LINUX_MACHINE,
@@ -48,7 +48,7 @@ const remoteState = snapshotState({
 });
 
 /** What the title bar shows in a remote window, which has no state of its own to set up. */
-const titleBarState = snapshotState({ consoles: [console_], projects: [web, api], sessions, ...LINUX_MACHINE });
+const titleBarState = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions, ...LINUX_MACHINE });
 
 /** What every scenario of a remote daemon's window says of the window: the shell's facts of such a window, the desktop
  * platform kind, and the daemon it is open on (Staging, unless a scenario gives another `remoteWindow` and `remoteDaemons`). */
@@ -100,7 +100,7 @@ const pressUpdateTo: Step = (ui) => ui.press(ui.t("settings.updates.remote.sync"
 /** Staging's daemon at `DAEMON_VERSION`, following the beta channel, over the update status `daemonUpdate`. */
 function remoteUpdatesState(daemonUpdate: ReturnType<typeof daemonUpdateOf>) {
   return snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [web, api],
     sessions,
     ...LINUX_MACHINE,
@@ -186,7 +186,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "Remote device's window, title bar",
     description:
-      "The window opened on Staging on Windows. The title bar names the daemon in a small green chip with the Server glyph (a success-tinted fill, green text and a hairline edge, as the bordered success status badge is, in both themes), in the start segment, at its end against the sidebar's edge, so windows of several daemons can be told apart; the breadcrumb (console, project, selected session) starts directly over the main area. It has no Remote menu button, as the Remote items are in the window's system menu (the title bar icon's, or Alt+Space), which the shell draws. The rail has no Remote devices button, and none of the application's own settings are offered. Hide the sidebar to see Back, Forward, the sidebar toggle, the chip and the breadcrumb follow one another, the chip at its whole width, with the breadcrumb moving over to make room.",
+      "The window opened on Staging on Windows. The title bar names the daemon in a small green chip with the Server glyph (a success-tinted fill, green text and a hairline edge, as the bordered success status badge is, in both themes), in the start segment, at its end against the sidebar's edge, so windows of several daemons can be told apart; the breadcrumb (workspace, project, selected session) starts directly over the main area. It has no Remote menu button, as the Remote items are in the window's system menu (the title bar icon's, or Alt+Space), which the shell draws. The rail has no Remote devices button, and none of the application's own settings are offered. Hide the sidebar to see Back, Forward, the sidebar toggle, the chip and the breadcrumb follow one another, the chip at its whole width, with the breadcrumb moving over to make room.",
     state: titleBarState,
     host: WINDOWS_REMOTE_HOST,
     desktopApp: true,

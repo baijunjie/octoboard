@@ -2,7 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
-import { consoleOf } from "../../fixtures/builders";
+import { workspaceOf } from "../../fixtures/builders";
 import type { ClientRequestBody, Event, ExtensionPackage, ExtensionRule } from "../../protocol";
 import { createExtensionListeners } from "../../store";
 import { fakeTimers, flushPromises } from "../../test/clock";
@@ -12,8 +12,8 @@ import { useExtensionLibrary } from "./useExtensionLibrary";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const work = consoleOf("c-work", "Work");
-const clients = consoleOf("c-clients", "Client work");
+const work = workspaceOf("c-work", "Work");
+const clients = workspaceOf("c-clients", "Client work");
 const skill: ExtensionPackage = { id: "ext-1", kind: "skill", origin: "import", name: "code-review", skills: [], auto_update: false, enabled: true, created_at: 1, current_version: "v1", versions: [{ id: "v1", path: "/lib/ext-1/v1", installed_at: 1 }] };
 
 const settle = async () => {
@@ -30,7 +30,7 @@ function mount(answerRules: (asked: number) => Promise<readonly ExtensionRule[]>
     throw new Error(`unexpected ${body.type}`);
   });
   const daemon = testDaemon({
-    state: { connectionState: "open", snapshotEpoch: 1, consoles: new Map([work, clients].map((console_) => [console_.id, console_])) },
+    state: { connectionState: "open", snapshotEpoch: 1, workspaces: new Map([work, clients].map((workspace_) => [workspace_.id, workspace_])) },
     request: request as never,
     onExtensionChange: listeners.subscribe,
   });
@@ -44,23 +44,23 @@ function mount(answerRules: (asked: number) => Promise<readonly ExtensionRule[]>
   return { daemon, listeners, seen, rulesAsked };
 }
 
-it("asks for each package's rules once, and again once a console is deleted, since its rules go with it unannounced", async () => {
-  const { daemon, seen, rulesAsked } = mount(async (asked) => (asked === 1 ? [{ console_ids: [clients.id], session_kinds: "both" }] : []));
+it("asks for each package's rules once, and again once a workspace is deleted, since its rules go with it unannounced", async () => {
+  const { daemon, seen, rulesAsked } = mount(async (asked) => (asked === 1 ? [{ workspace_ids: [clients.id], session_kinds: "both" }] : []));
   await settle();
   expect(rulesAsked()).toBe(1);
-  expect(seen.rules?.get(skill.id)).toEqual([{ console_ids: [clients.id], session_kinds: "both" }]);
+  expect(seen.rules?.get(skill.id)).toEqual([{ workspace_ids: [clients.id], session_kinds: "both" }]);
 
-  act(() => daemon.store.setState({ consoles: new Map([[work.id, work]]) }));
+  act(() => daemon.store.setState({ workspaces: new Map([[work.id, work]]) }));
   await settle();
   expect(rulesAsked()).toBe(2);
   expect(seen.rules?.get(skill.id)).toEqual([]);
 });
 
-it("does not ask again when a console is added", async () => {
+it("does not ask again when a workspace is added", async () => {
   const { daemon, rulesAsked } = mount(async () => []);
   await settle();
-  const added = consoleOf("c-new", "New");
-  act(() => daemon.store.setState((state) => ({ consoles: new Map([...state.consoles, [added.id, added]]) })));
+  const added = workspaceOf("c-new", "New");
+  act(() => daemon.store.setState((state) => ({ workspaces: new Map([...state.workspaces, [added.id, added]]) })));
   await settle();
   expect(rulesAsked()).toBe(1);
 });

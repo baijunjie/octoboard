@@ -3,8 +3,8 @@
 Removing an account the user owns, with **Remove** in its actions menu in Settings' **Agent accounts** section (see
 "The accounts the user owns" in `docs/product/agent-accounts.md`). The default account cannot be removed.
 
-Removing an account clears the reference of every console that refers to it, putting each back on the agent's default
-account, and puts every project that refers to it back to inheriting its console's reference (see "The project's
+Removing an account clears the reference of every workspace that refers to it, putting each back on the agent's default
+account, and puts every project that refers to it back to inheriting its workspace's reference (see "The project's
 account, model and reasoning effort" in `docs/product/projects.md`); a project on the agent's default account is left
 as it is. A scheduled task that names the account no longer names one and keeps to the account's agent, each run taking
 a usable account of it (see "When what a task names goes away" in `docs/product/scheduled-tasks.md`). Removing an
@@ -24,8 +24,8 @@ repointing a sharing account" in `docs/product/sharing-the-default-configuration
 ## The confirmation
 
 Removing an account asks first, in a destructive confirmation titled "Remove account" whose first sentence names the
-account. Its message says that consoles using the account go back to the agent's default account and projects using it
-go back to their console's, and that sessions already open are kept, each going on with the directory it started from.
+account. Its message says that workspaces using the account go back to the agent's default account and projects using it
+go back to their workspace's, and that sessions already open are kept, each going on with the directory it started from.
 
 The confirmation carries an option to **also move the account directory to the Trash**, unticked each time the
 confirmation opens, with a hint that the whole directory goes, including its login, settings and conversation history,

@@ -11,16 +11,16 @@ pub(crate) fn session_record(id: &str, status: SessionStatus) -> Session {
     }
 }
 
-/// Stores a session record, with the console it belongs to unless an earlier record stored it.
+/// Stores a session record, with the workspace it belongs to unless an earlier record stored it.
 pub(crate) fn insert_record(
     state: &AppState,
     dir: &std::path::Path,
     id: &str,
     status: SessionStatus,
 ) {
-    let console = crate::test_support::console(dir);
-    if state.store.get_console(&console.id).unwrap().is_none() {
-        state.store.insert_console(&console).unwrap();
+    let workspace = crate::test_support::workspace(dir);
+    if state.store.get_workspace(&workspace.id).unwrap().is_none() {
+        state.store.insert_workspace(&workspace).unwrap();
     }
     state
         .store

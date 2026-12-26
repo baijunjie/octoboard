@@ -44,7 +44,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const unused = sessionOf("unused", "console", "project", "Unused", "archived", { has_conversation: false });
+const unused = sessionOf("unused", "workspace", "project", "Unused", "archived", { has_conversation: false });
 const shortcut = (container: HTMLElement, label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label^="${label} "]`);
 
 it.each<[Session["status"], boolean, string | undefined]>([
@@ -117,7 +117,7 @@ it.each([true, false])("gives the Copy session ID row's ID its full text as a to
 });
 
 it("shows menu-only letters instead of selected-session window shortcuts", async () => {
-  const session = { ...unused, status: "idle" as const, has_conversation: true, kind: "console" as const };
+  const session = { ...unused, status: "idle" as const, has_conversation: true, kind: "hub" as const };
   const { container, handlers } = mount(session, async () => ({ type: "ack", id: null }));
   for (const letter of ["L", "P", "A", "C"]) {
     act(() => container.dispatchEvent(new KeyboardEvent("keydown", { key: letter.toLowerCase(), code: `Key${letter}`, bubbles: true })));
@@ -144,7 +144,7 @@ it("shows menu-only letters instead of selected-session window shortcuts", async
 // Open in the agent's app is in the menu where the agent has an app and the daemon found it installed; the menu asks the
 // daemon about the session whenever it opens.
 const CONVERSATION = "0b8f1c52-3d1e-4a7b-9c41-5e6d7f8091a2";
-const asleep = (extra: Partial<Session> = {}) => sessionOf("asleep", "console", "project", "Asleep", "interrupted", { agent_session_id: CONVERSATION, ...extra });
+const asleep = (extra: Partial<Session> = {}) => sessionOf("asleep", "workspace", "project", "Asleep", "interrupted", { agent_session_id: CONVERSATION, ...extra });
 
 /** Answers a probe with `agents` installed and every session asked about seen, and acknowledges anything else. */
 const probeAnswering = (agents: string[]): RequestHandler => async (body) =>
@@ -330,9 +330,9 @@ it.each([
 });
 
 describe("the Bind to entry of a session's menu", () => {
-  const hub = sessionOf("hub", "console", undefined, "Hub", "idle");
-  const coordinator = sessionOf("coordinator", "console", "project", "Coordinator", "idle");
-  const free = sessionOf("free", "console", "project", "Free", "idle");
+  const hub = sessionOf("hub", "workspace", undefined, "Hub", "idle");
+  const coordinator = sessionOf("coordinator", "workspace", "project", "Coordinator", "idle");
+  const free = sessionOf("free", "workspace", "project", "Free", "idle");
   const openMenu = async (session: Session, others: Session[]) => {
     const mounted = mount(session, async () => ({ type: "ack", id: null }), {}, others);
     press(mounted.container.querySelector<HTMLElement>('button[aria-label^="Actions for session"]')!, "mouse");
@@ -359,7 +359,7 @@ describe("the Bind to entry of a session's menu", () => {
   });
 
   it("lists no project session while a session, archived too, is bound to this one", async () => {
-    const archivedChild = sessionOf("child", "console", "project", "Child", "archived", { bound_to: "free" });
+    const archivedChild = sessionOf("child", "workspace", "project", "Child", "archived", { bound_to: "free" });
     await openMenu(free, [hub, coordinator, archivedChild]);
     await openBind();
     const groups = [...document.querySelectorAll("[role=group]")].map((group) => [...group.querySelectorAll("[role=menuitem]")].map((el) => el.textContent));
@@ -367,7 +367,7 @@ describe("the Bind to entry of a session's menu", () => {
   });
 
   it.each<[string, Session, string[]]>([
-    ["a console session", hub, []],
+    ["a hub session", hub, []],
     ["an archived session", { ...free, status: "archived" }, []],
     ["a bound session, which offers Unbind", { ...free, bound_to: "hub" }, ["Unbind"]],
   ])("is not offered to %s", async (_name, session, expected) => {

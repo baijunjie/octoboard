@@ -1,10 +1,10 @@
 import type { PageContent } from "../../protocol";
 import type { Scenario } from "../scenario";
-import { consoleOf, pageOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, pageOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Search API");
-const hub = sessionOf("s-chart-hub", console_.id, undefined, "Build health", "idle", { colour: "teal" });
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Search API");
+const hub = sessionOf("s-chart-hub", workspace_.id, undefined, "Build health", "idle", { colour: "teal" });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -128,7 +128,7 @@ const buildHealth: PageContent = {
 };
 
 const state = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: [hub],
   pages: { [hub.id]: [pageOf("pch-1", hub.id, buildHealth, 10)] },

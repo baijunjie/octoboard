@@ -10,10 +10,10 @@
 //!
 //! "Working" is the UI's own reading of a session (`sessionIsWorking`): starting, working or
 //! dormant, or idle with work left running in the background (not a task that stands, a service
-//! or a passive watcher), in any console or project. A session waiting for the user is not at
+//! or a passive watcher), in any workspace or project. A session waiting for the user is not at
 //! work. The set of working sessions is kept from the
 //! `session_upserted` and `session_deleted` events, which carry the status a client is shown, and
-//! read afresh from the store when the daemon falls behind them or a console or project is
+//! read afresh from the store when the daemon falls behind them or a workspace or project is
 //! deleted, which removes its sessions without an event for each.
 
 use std::collections::HashSet;
@@ -103,8 +103,8 @@ where
                             break;
                         }
                     }
-                    // Deleting a console or a project deletes its sessions without an event each.
-                    Ok(Event::ProjectDeleted { .. } | Event::ConsoleDeleted { .. }) => {
+                    // Deleting a workspace or a project deletes its sessions without an event each.
+                    Ok(Event::ProjectDeleted { .. } | Event::WorkspaceDeleted { .. }) => {
                         let now = working_sessions(&state);
                         let changed = now != working;
                         working = now;

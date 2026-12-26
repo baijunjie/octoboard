@@ -1,6 +1,6 @@
 //! The guide a session reads before it looks at or changes Octoboard's extension library
 //! (`extensions_guide`). The role descriptions name only this tool for the library, which keeps
-//! the console session's instruction file within its size budget; the guide names every other
+//! the hub session's instruction file within its size budget; the guide names every other
 //! extension tool, with when to use it, and is held to the catalogue by the tests below.
 
 use serde_json::{json, Value};
@@ -16,7 +16,7 @@ pub(crate) struct GuidedTool {
 }
 
 /// The extension tools the guide names in the role descriptions' place, in the order it lists
-/// them: the reads first, then the console session's own tools, then its writes.
+/// them: the reads first, then the hub session's own tools, then its writes.
 pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
     GuidedTool {
         name: "list_extensions",
@@ -92,8 +92,7 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
     },
     GuidedTool {
         name: "set_extension_rules",
-        when:
-            "set which sessions a package reaches (console or project sessions, of some consoles, \
+        when: "set which sessions a package reaches (hub or project sessions, of some workspaces, \
                of an agent); no rule reaches none",
     },
     GuidedTool {
@@ -150,7 +149,7 @@ const CHANGING: &str = "Change the library only when the user asked you to. Each
     the user is asked. Cancelling the call withdraws the request.";
 
 /// What the guide says to a session that only reads the library.
-const READING_ONLY: &str = "You read the library only: a console session changes it, with the \
+const READING_ONLY: &str = "You read the library only: a hub session changes it, with the \
     user's approval.";
 
 /// What `extensions_guide` answers a session of `kind`: the library, when a change applies, and
@@ -186,7 +185,7 @@ mod tests {
     #[test]
     fn the_guide_names_every_extension_tool_the_session_is_offered() {
         for (kind, worker) in [
-            (SessionKind::Console, false),
+            (SessionKind::Hub, false),
             (SessionKind::Project, false),
             (SessionKind::Project, true),
         ] {
@@ -207,7 +206,7 @@ mod tests {
             assert!(guide.contains("started or restarted"), "{guide}");
         }
         assert_eq!(
-            read(SessionKind::Console, false)["tools"]
+            read(SessionKind::Hub, false)["tools"]
                 .as_array()
                 .unwrap()
                 .len(),
@@ -222,15 +221,15 @@ mod tests {
         );
     }
 
-    /// A console session is told its changes wait for the user's approval; a project session that
+    /// A hub session is told its changes wait for the user's approval; a project session that
     /// it only reads.
     #[test]
     fn the_guide_says_who_changes_the_library_and_how() {
-        let console = read(SessionKind::Console, false);
-        let console = console["guide"].as_str().unwrap();
-        assert!(console.contains("approved automatically"), "{console}");
-        assert!(console.contains("`${VAR}`"), "{console}");
-        assert!(!console.contains("You read the library only"));
+        let workspace = read(SessionKind::Hub, false);
+        let workspace = workspace["guide"].as_str().unwrap();
+        assert!(workspace.contains("approved automatically"), "{workspace}");
+        assert!(workspace.contains("`${VAR}`"), "{workspace}");
+        assert!(!workspace.contains("You read the library only"));
         let project = read(SessionKind::Project, false);
         let project = project["guide"].as_str().unwrap();
         assert!(project.contains("You read the library only"), "{project}");
@@ -244,7 +243,7 @@ mod tests {
     fn every_guided_tool_is_in_the_catalogue() {
         for tool in GUIDED_TOOLS {
             assert!(
-                tool_by_name(SessionKind::Console, false, tool.name).is_some(),
+                tool_by_name(SessionKind::Hub, false, tool.name).is_some(),
                 "{}",
                 tool.name
             );

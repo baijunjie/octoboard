@@ -68,10 +68,10 @@ impl AppState {
                                 .map(|p| p.path),
                             None => self
                                 .store
-                                .get_console(&session.console_id)
+                                .get_workspace(&session.workspace_id)
                                 .ok()
                                 .flatten()
-                                .map(|console| console.workdir),
+                                .map(|workspace| workspace.workdir),
                         };
                         path.map(|path| crate::titles::project_names(std::path::Path::new(&path)))
                             .unwrap_or_default()
@@ -127,8 +127,7 @@ mod tests {
         assert!(!cases.is_empty());
         let (state, _dir) = app_state("session-title-cases");
         for case in cases {
-            let mut session =
-                crate::test_support::sessions::console_session("s", SessionStatus::Idle);
+            let mut session = crate::test_support::sessions::hub_session("s", SessionStatus::Idle);
             session.title = case.title;
             session.default_title = case.default_title;
             session.record_titles.named = case.task;

@@ -11,7 +11,7 @@
 //! The gate applies only to the repository the session's own project is in, as a report of a
 //! created branch does (see [`crate::branch_origin::ref_created`]): a session's git working in a
 //! clone elsewhere is not its project's to guard. Every refusal to answer is the same `None`, which
-//! the hook takes as "skip": a session that is gone, a console session, a switch that is off,
+//! the hook takes as "skip": a session that is gone, a hub session, a switch that is off,
 //! another repository, and any failure on the way.
 //!
 //! Beside the gate's inputs the answer can carry a verdict on the repository itself, which the
@@ -102,7 +102,7 @@ pub fn answer(state: &AppState, session_id: &str, request: &GateRequest) -> Opti
     }
 }
 
-/// The session and the project it belongs to; `None` for a session that is gone and for a console
+/// The session and the project it belongs to; `None` for a session that is gone and for a hub
 /// session.
 fn session_and_project(state: &AppState, session_id: &str) -> Result<Option<(Session, Project)>> {
     let Some(session) = state.store.get_session(session_id)? else {

@@ -744,8 +744,8 @@ it("marks itself the topmost Escape taker only while open", () => {
 function selectedSession(overrides: Partial<Session> = {}): Session {
   return {
     compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
+    id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, workspace_id: "workspace", host_id: "local",
+    kind: "hub", role: "coordinator", origin: "session", title: "Selected", status: "idle", has_conversation: true,
     pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
     ...overrides,
   };

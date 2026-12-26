@@ -3,10 +3,10 @@ import React, { useRef } from "react";
 
 import { handFocusOff } from "../components/focus/handFocusOff";
 import { useT } from "../i18n/react";
-import type { Console } from "../protocol";
+import type { Workspace } from "../protocol";
 import { Button } from "../primitives";
 
-/** The console dialog's avatar field: one round control, the whole field. With no image it is an
+/** The workspace dialog's avatar field: one round control, the whole field. With no image it is an
  * upload glyph to press, on the same fill as the dialog's text fields, so an optional field shows
  * nothing that looks already filled in; with one it shows the image, and a delete button sits over
  * its corner, revealed under the pointer or keyboard focus. The delete button stays in the DOM
@@ -16,7 +16,7 @@ import { Button } from "../primitives";
  * another image can be picked. `isPending` is for the time a picked file is being read: the upload
  * button stays focusable and announces it, where disabling it would blur the button just pressed.
  *
- * The field draws no label of its own: it sits beside the console's name, which names what it is
+ * The field draws no label of its own: it sits beside the workspace's name, which names what it is
  * the avatar of, and the group carries "Avatar" as its accessible name instead. */
 export function AvatarField({
   icon,
@@ -25,7 +25,7 @@ export function AvatarField({
   isPending,
 }: {
   /** The avatar's image, `null` with none picked. */
-  icon: Console["icon"];
+  icon: Workspace["icon"];
   onPick: (file: File) => void;
   onRemove: () => void;
   isPending?: boolean;
@@ -34,10 +34,10 @@ export function AvatarField({
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
-  const choose = icon ? t("dialog.console.avatarReplace") : t("dialog.console.avatarChoose");
-  const remove = t("dialog.console.avatarRemove");
+  const choose = icon ? t("dialog.workspace.avatarReplace") : t("dialog.workspace.avatarChoose");
+  const remove = t("dialog.workspace.avatarRemove");
   return (
-    <div role="group" aria-label={t("dialog.console.avatar")} className="group relative size-12">
+    <div role="group" aria-label={t("dialog.workspace.avatar")} className="group relative size-12">
       <Button
         tooltip={choose}
         ref={uploadButton}

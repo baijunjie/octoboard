@@ -2,15 +2,15 @@ import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { Preferences } from "../../fixtures/preferences";
 import type { Scenario } from "../scenario";
 import type { Ui } from "../../fixtures/interact";
-import { consoleShellTerminalOf, pageOf, processTreeOf, SAMPLE, shellTerminalOf, snapshotState } from "../../fixtures/builders";
+import { workspaceShellTerminalOf, pageOf, processTreeOf, SAMPLE, shellTerminalOf, snapshotState } from "../../fixtures/builders";
 import { terminalClosed, terminalHolderLink, terminalOpened } from "./liveChanges";
 
 const GROUP = "Terminal panel";
 
-const { console: console_, web, api, consoleSession, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, hubSession, sessions } = SAMPLE;
 
 const stateOf = (shellTerminals: ReturnType<typeof shellTerminalOf>[]) =>
-  snapshotState({ consoles: [console_], projects: [web, api], sessions, shellTerminals });
+  snapshotState({ workspaces: [workspace_], projects: [web, api], sessions, shellTerminals });
 
 /** The Terminal panel alone in the stack (Files closed), so the panel takes the pane's height. */
 const TERMINAL_ONLY: Preferences = { panelStacks: { project: { open: ["terminal"], shares: {} } } };
@@ -27,10 +27,10 @@ const openWebsiteWithFiles = [openWebsite, (ui: Ui) => ui.wait(400)];
 /** The tab row's actions button for the shown terminal, named after it. */
 const terminalMenu = (ui: Ui, title: string) => ui.press(ui.t("shellTerminal.actions", { title }));
 
-// The console's own terminals, in its home folder, beside a project's that the console's panel must not list.
-const consoleShells = [
-  consoleShellTerminalOf("csh-1", console_, "zsh", 0),
-  consoleShellTerminalOf("csh-2", console_, "brew upgrade", 1, { busy: true }),
+// The workspace's own terminals, in its home folder, beside a project's that the workspace's panel must not list.
+const workspaceShells = [
+  workspaceShellTerminalOf("csh-1", workspace_, "zsh", 0),
+  workspaceShellTerminalOf("csh-2", workspace_, "brew upgrade", 1, { busy: true }),
 ];
 const projectShell = shellTerminalOf("sh-1", web, "git log", 2);
 
@@ -273,32 +273,32 @@ export const terminalPanelScenarios: Scenario[] = [
     ],
   },
   {
-    id: "shell-panel-console",
+    id: "shell-panel-workspace",
     group: GROUP,
     category: "normal",
-    title: "Console's Terminal panel with no session selected",
+    title: "Workspace's Terminal panel with no session selected",
     description:
-      "No session or project is selected, yet the top bar shows the Terminal toggle, pressed, and the right pane holds the Terminal panel alone: the console's own terminals, user-level shells that start in the home folder, with zsh and brew upgrade (busy) here and not the git log shell of the Website project. Close both tabs to see the empty state, which says a terminal runs your own shell in your home folder; opening the panel from a closed toggle starts a shell on its own.",
-    state: snapshotState({ consoles: [console_], projects: [web, api], sessions, shellTerminals: [...consoleShells, projectShell] }),
-    preferences: { ...WIDE_TERMINAL, panelStacks: { console: { open: ["terminal"], shares: {} } } },
+      "No session or project is selected, yet the top bar shows the Terminal toggle, pressed, and the right pane holds the Terminal panel alone: the workspace's own terminals, user-level shells that start in the home folder, with zsh and brew upgrade (busy) here and not the git log shell of the Website project. Close both tabs to see the empty state, which says a terminal runs your own shell in your home folder; opening the panel from a closed toggle starts a shell on its own.",
+    state: snapshotState({ workspaces: [workspace_], projects: [web, api], sessions, shellTerminals: [...workspaceShells, projectShell] }),
+    preferences: { ...WIDE_TERMINAL, panelStacks: { workspace: { open: ["terminal"], shares: {} } } },
     steps: [showTerminal],
   },
   {
-    id: "shell-panel-console-session",
+    id: "shell-panel-hub-session",
     group: GROUP,
     category: "normal",
-    title: "Terminal beside a console session's Report and Processes",
+    title: "Terminal beside a hub session's Report and Processes",
     description:
-      "The console session Hub is selected and its three panels are open: Report, Terminal and Processes, their toggles in that order in the top bar. The Terminal panel holds the console's terminals (zsh and brew upgrade), the same ones as with no session selected, not the Website project's git log shell.",
+      "The hub session Hub is selected and its three panels are open: Report, Terminal and Processes, their toggles in that order in the top bar. The Terminal panel holds the workspace's terminals (zsh and brew upgrade), the same ones as with no session selected, not the Website project's git log shell.",
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web, api],
       sessions,
-      pages: { [consoleSession.id]: [pageOf("pc-hub", consoleSession.id, { title: "Hub status", body: [{ type: "markdown", text: "Two sessions finished since the last report. Nothing needs your attention." }] }, 20)] },
-      shellTerminals: [...consoleShells, projectShell],
+      pages: { [hubSession.id]: [pageOf("pc-hub", hubSession.id, { title: "Hub status", body: [{ type: "markdown", text: "Two sessions finished since the last report. Nothing needs your attention." }] }, 20)] },
+      shellTerminals: [...workspaceShells, projectShell],
     }),
     preferences: { asideWidth: 720, panelStacks: { report: { open: ["report", "terminal", "processes"], shares: {} } } },
-    processes: { trees: [processTreeOf("400:1", consoleSession, "pnpm dev", 60, { ports: [5173], http_ports: [5173] })] },
+    processes: { trees: [processTreeOf("400:1", hubSession, "pnpm dev", 60, { ports: [5173], http_ports: [5173] })] },
     steps: [(ui) => ui.press(ui.session("Hub")), (ui) => ui.closeDrawer(), showTerminal],
   },
   {

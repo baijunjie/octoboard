@@ -12,7 +12,7 @@ docking preference is kept separately: widening until it can dock restores the s
 stays reachable, and above 768 px the rail stays in the row beside the floating card.
 
 - **Above 768 px**, the top bar's sidebar button reveals the sidebar. Pressing it again keeps the sidebar open; it never
-  changes the docking preference at this width. A mouse can also reveal it from the button, blank rail space or console
+  changes the docking preference at this width. A mouse can also reveal it from the button, blank rail space or workspace
   avatars, and leaving hides it under the rules in "A hidden pane floats in on hover" in `docs/product/pane-docking.md`.
   Hover-revealed cards have no dimmed background. On a device whose primary input cannot hover, pressing the button
   opens the sidebar with a dimmed area behind it; another press still keeps it open.
@@ -41,11 +41,11 @@ stays reachable, and above 768 px the rail stays in the row beside the floating 
 - **Focus**: dismissing the sidebar while it holds keyboard focus hands focus to the conversation view. A dialog opened from an
   explicitly opened sidebar or its rail can return focus to its opening control when it closes. Widening until the
   sidebar can dock closes the overlay, handing focus to the conversation view if the restored docked sidebar is hidden. Deleting
-  the last console also closes it because no sidebar remains (see `docs/product/welcome-screen.md`).
+  the last workspace also closes it because no sidebar remains (see `docs/product/welcome-screen.md`).
 
 ## At 768 px and below: the rail comes in with the sidebar
 
-While there is a console, or a page of the window shows (see `docs/product/scheduled-tasks-page.md` and
+While there is a workspace, or a page of the window shows (see `docs/product/scheduled-tasks-page.md` and
 `docs/product/remote-devices-page.md`), the rail leaves
 the row at 768 px and below. The content panel spans the window and its top start corner is square. The floating
 sidebar is one card: the rail along its start side, then the sidebar, with a groove between them. Both use the
@@ -55,7 +55,7 @@ The rail appears and disappears with the card over the same 240 ms. While closed
 takes presses, keyboard focus or assistive-technology attention. `F6` skips it. Focus left on the rail when it goes
 away, including when narrowing to 768 px or less with the sidebar closed, is handed to the conversation view.
 
-With no console, and no page of the window shown, there is no sidebar, so the rail stays in the row at every width
-as the way to New console and Settings; the content panel keeps its rounded corner (see
+With no workspace, and no page of the window shown, there is no sidebar, so the rail stays in the row at every width
+as the way to New workspace and Settings; the content panel keeps its rounded corner (see
 `docs/product/welcome-screen.md`). Under a right-to-left language the card and rail are at the window's right side (see
 `docs/product/right-to-left-layout.md`).

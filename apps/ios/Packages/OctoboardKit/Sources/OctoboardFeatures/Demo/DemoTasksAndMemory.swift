@@ -35,7 +35,7 @@
       ]
       return [
         [
-          "id": "t-deps", "console_id": "c-octo", "project_id": "p-octoboard",
+          "id": "t-deps", "workspace_id": "c-octo", "project_id": "p-octoboard",
           "launch": ["title": "Dependency updates", "agent": "claude", "compatibility": Fields()] as Fields,
           "prompt": "Check for dependency updates and open a pull request for the safe ones",
           "schedule": dependencySchedule,
@@ -44,7 +44,7 @@
           "auto_archive": true, "catch_up_hours": 24, "script": NSNull(), "script_running": false,
         ],
         [
-          "id": "t-ci", "console_id": "c-octo", "project_id": "p-octoboard",
+          "id": "t-ci", "workspace_id": "c-octo", "project_id": "p-octoboard",
           "launch": ["title": "Fix a failing main", "compatibility": Fields()] as Fields,
           "prompt": "The main branch's checks failed: find out why and fix it",
           "schedule": ["kind": "hourly", "minute": 15] as Fields,
@@ -57,7 +57,7 @@
           ] as Fields,
         ],
         [
-          "id": "t-digest", "console_id": "c-octo", "project_id": NSNull(), "launch": states ? longLaunch : launch,
+          "id": "t-digest", "workspace_id": "c-octo", "project_id": NSNull(), "launch": states ? longLaunch : launch,
           "prompt": "Summarise yesterday's merged pull requests",
           "schedule": ["kind": "daily", "time": ["hour": 8, "minute": 0]] as Fields,
           "enabled": false, "created_at": now - 86_400_000 * 3, "updated_at": now - 86_400_000,
@@ -119,8 +119,8 @@
 
     static func reset() { state.withLock { $0 = State() } }
 
-    private static func scope(_ console: String?, _ project: String?) -> Fields {
-      if let console { return ["kind": "console", "console_id": console] }
+    private static func scope(_ workspace: String?, _ project: String?) -> Fields {
+      if let workspace { return ["kind": "workspace", "workspace_id": workspace] }
       _ = project
       return ["kind": "place", "host_id": "local", "path": "/home/dev/octoboard"]
     }
@@ -223,7 +223,7 @@
         let task: Fields = state.withLock { held in
           held.created += 1
           let task: Fields = [
-            "id": "t-new-\(held.created)", "console_id": create.consoleId,
+            "id": "t-new-\(held.created)", "workspace_id": create.workspaceId,
             "project_id": create.projectId.map { $0 as any Sendable } ?? NSNull(),
             "launch": create.launch.map { json($0) } ?? (launch as any Sendable),
             "prompt": create.prompt, "schedule": json(create.schedule), "enabled": create.enabled ?? true,
@@ -250,12 +250,12 @@
       case .listMemories(let list):
         let index = state.withLock { $0.memory }.map { entry in entry.filter { $0.key != "content" } }
         connection.deliver(
-          F.frame(["type": "memory_list", "id": id, "scope": scope(list.console, list.project), "memories": index]))
+          F.frame(["type": "memory_list", "id": id, "scope": scope(list.workspace, list.project), "memories": index]))
       case .readMemory(let read):
         guard var entry = state.withLock({ held in held.memory.first { $0["id"] as? String == read.memory } }) else {
           return unknownMemory(read.memory, request, on: connection)
         }
-        entry["scope"] = scope(read.console, read.project)
+        entry["scope"] = scope(read.workspace, read.project)
         connection.deliver(F.frame(["type": "memory_content", "id": id, "entry": entry]))
       case .saveMemory(let save):
         if let memory = save.memory, !holdsMemory(memory) { return unknownMemory(memory, request, on: connection) }
@@ -277,7 +277,7 @@
           held.memory.insert(entry, at: 0)
           return entry
         }
-        entry["scope"] = scope(save.console, save.project)
+        entry["scope"] = scope(save.workspace, save.project)
         connection.deliver(F.frame(["type": "memory_saved", "entry": entry]))
         connection.deliver(F.ack(id: request.id))
       case .deleteMemory(let delete):
@@ -285,7 +285,7 @@
         state.withLock { $0.memory.removeAll { $0["id"] as? String == delete.memory } }
         connection.deliver(
           F.frame([
-            "type": "memories_deleted", "scope": scope(delete.console, delete.project), "memories": [delete.memory],
+            "type": "memories_deleted", "scope": scope(delete.workspace, delete.project), "memories": [delete.memory],
           ]))
         connection.deliver(F.ack(id: request.id))
       case .deleteMemories(let delete):
@@ -296,7 +296,7 @@
         }
         if !ids.isEmpty {
           connection.deliver(
-            F.frame(["type": "memories_deleted", "scope": scope(delete.console, delete.project), "memories": ids]))
+            F.frame(["type": "memories_deleted", "scope": scope(delete.workspace, delete.project), "memories": ids]))
         }
         connection.deliver(F.ack(id: request.id))
       case .listOrphanedMemories:

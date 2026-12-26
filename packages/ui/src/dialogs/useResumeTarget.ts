@@ -35,7 +35,7 @@ const FOUND_SESSION_MESSAGE = {
 
 /**
  * Says which session holds a conversation that is outside the project, and where: `undefined` for
- * no session, a session the store does not have, or one whose project or console it does not have,
+ * no session, a session the store does not have, or one whose project or workspace it does not have,
  * which the caller words generally instead. The names are isolated.
  */
 function useHeldElsewhere(sessionId: string | undefined): CodedError | undefined {
@@ -45,14 +45,14 @@ function useHeldElsewhere(sessionId: string | undefined): CodedError | undefined
     return {
       session: held,
       project: held?.project_id ? s.projects.get(held.project_id) : undefined,
-      owner: held ? s.consoles.get(held.console_id) : undefined,
+      owner: held ? s.workspaces.get(held.workspace_id) : undefined,
     };
   }));
   if (!session) return undefined;
   if (session.project_id) {
     return project && new CodedError(t("dialog.session.resumeHeldInProject", { session: isolate(sessionDisplayTitle(t, session)), project: isolate(project.name) }), "conversation_held_in_project", { session: session.id, project: project.id });
   }
-  return owner && new CodedError(t("dialog.session.resumeHeldInConsole", { session: isolate(sessionDisplayTitle(t, session)), console: isolate(owner.name) }), "conversation_held_in_console", { session: session.id, console: owner.id });
+  return owner && new CodedError(t("dialog.session.resumeHeldInWorkspace", { session: isolate(sessionDisplayTitle(t, session)), workspace: isolate(owner.name) }), "conversation_held_in_workspace", { session: session.id, workspace: owner.id });
 }
 
 /**

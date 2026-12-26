@@ -13,7 +13,7 @@
 //!
 //! Anything but an answer to run the gate with lets the update or push through, silently: no
 //! route to a daemon, the daemon not running or not answering in time, a reply it cannot read, and
-//! the daemon saying to skip (a console session, another repository, the switch turned off); the
+//! the daemon saying to skip (a hub session, another repository, the switch turned off); the
 //! refusal of a foreign repository needs the daemon's word too. A daemon that answers with an
 //! error status is let through with a line on stderr saying so, since that is a mismatch or a
 //! fault to be looked into, not a daemon being down, unless the user asked to skip the gate. The

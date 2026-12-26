@@ -1,10 +1,10 @@
 import Foundation
 import OctoboardProtocol
 
-/// What a project's default agent field holds: the console's (the project sets none), "Detect from files" (only a
+/// What a project's default agent field holds: the workspace's (the project sets none), "Detect from files" (only a
 /// parent directory offers it: each repository found is detected on its own), or one agent.
 public enum ProjectAgentChoice: Equatable, Sendable {
-  case sameAsConsole
+  case sameAsWorkspace
   case detect
   case agent(String)
 
@@ -28,7 +28,7 @@ public struct ProjectDraft: Equatable, Sendable {
   public var description: String
   public var tags: [String]
   public var agent: ProjectAgentChoice
-  /// Each agent's account; an agent left out inherits the console's reference.
+  /// Each agent's account; an agent left out inherits the workspace's reference.
   public var accounts: ProjectAccounts.Map
   /// Each agent's model, reasoning effort and compatibility switches; an agent left out has nothing set.
   public var launch: AgentLaunches.Map
@@ -38,7 +38,7 @@ public struct ProjectDraft: Equatable, Sendable {
   public init(
     source: ControlInput.ProjectSource = .local, directory: String = "", cloneDirectory: String = "",
     remoteURL: String = "", name: String = "", description: String = "", tags: [String] = [],
-    agent: ProjectAgentChoice = .sameAsConsole, accounts: ProjectAccounts.Map = [:],
+    agent: ProjectAgentChoice = .sameAsWorkspace, accounts: ProjectAccounts.Map = [:],
     launch: AgentLaunches.Map = [:], gitWorkflow: ControlOutput.GitWorkflowOverride = .init()
   ) {
     self.source = source
@@ -67,7 +67,7 @@ public struct ProjectDraft: Equatable, Sendable {
     name = project.name
     description = project.description ?? ""
     tags = project.tags
-    agent = project.defaultAgent.map { .agent($0) } ?? .sameAsConsole
+    agent = project.defaultAgent.map { .agent($0) } ?? .sameAsWorkspace
     accounts = project.accounts
     launch = project.launch
     gitWorkflow = project.gitWorkflow
@@ -86,7 +86,7 @@ public struct ProjectDraft: Equatable, Sendable {
     if next == .parent {
       agent = .detect
     } else if agent == .detect {
-      agent = .sameAsConsole
+      agent = .sameAsWorkspace
     }
   }
 }
@@ -147,8 +147,8 @@ public enum ProjectForm {
     return errors
   }
 
-  /// The `add_project` request for `draft` in `console`.
-  public static func addRequest(_ draft: ProjectDraft, console: String) -> ControlInput.RequestBody {
+  /// The `add_project` request for `draft` in `workspace`.
+  public static func addRequest(_ draft: ProjectDraft, workspace: String) -> ControlInput.RequestBody {
     let addsParent = draft.source == .parent
     let description = addsParent ? "" : draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
     // Under "Detect from files" no agent is settled and the controls of one are out of sight, so what was set in them
@@ -158,7 +158,7 @@ public enum ProjectForm {
     let launch = perAgent ? AgentLaunches.creation(draft.launch) : [:]
     return .addProject(
       ControlInput.RequestBody.AddProject(
-        consoleId: console, source: draft.source, path: draft.path.isEmpty ? nil : draft.path,
+        workspaceId: workspace, source: draft.source, path: draft.path.isEmpty ? nil : draft.path,
         remoteUrl: draft.source == .git ? draft.remoteURL : nil,
         name: addsParent || draft.name.isEmpty ? nil : draft.name, defaultAgent: draft.agent.agentID,
         accounts: accounts.isEmpty ? nil : accounts, launch: launch.isEmpty ? nil : launch,

@@ -179,7 +179,7 @@ prints no key.
 **Drive it from a client of its own on the control WebSocket, and build no application for it.** The daemon on its own,
 plus a small client on the control WebSocket (the "`GET /ws/control` — management and status" section of
 `apps/daemon/PROTOCOL.md`), connecting with the key from the daemon's stdout startup line since the port file holds no
-key, to create the consoles, projects and sessions, read the events and send the answers, is the whole instrument
+key, to create the workspaces, projects and sessions, read the events and send the answers, is the whole instrument
 whenever what differs between agents is on the agent's side: the window's rendering of a dialog, and answering it, are
 agent-independent, so once they have been exercised for one agent, confirming the behaviour for the next needs no
 window, no packaged build and none of the screen-recording or accessibility permissions that driving a window needs.
@@ -216,14 +216,14 @@ without it the throwaway `HOME`'s login shell finds no agent executable at all �
 as `CODEX_HOME` or `GROK_HOME` pointing at the run's own throwaway configuration.
 
 A probe that needs a logged-in agent whose login cannot be brought into the throwaway `HOME` has to run on the real one.
-Expect it to create consoles and sessions in the user's real board. A probed build at a newer schema version migrates
+Expect it to create workspaces and sessions in the user's real board. A probed build at a newer schema version migrates
 the user's live database to that version on start, and the user's own build then refuses to open it as a version it does
 not read; a probed build writes rows the user's own build may not expect even at the same version. So copy that database
 aside first whenever the change being probed touches the schema, put it back during cleanup, and plan the cleanup as
 part of the probe rather than after the fact.
 
 Clean up in the order the daemon enforces, and leave time between the steps: archiving a session returns as soon as its
-record is written, while the agent process is still only being asked to exit, so deleting the console straight
+record is written, while the agent process is still only being asked to exit, so deleting the workspace straight
 afterwards is refused for "running sessions" even though every session was archived. Wait for those processes to be
 gone, then delete — the refusal is the daemon working, not a defect.
 
@@ -242,7 +242,7 @@ then sees a change no session made. Run Grok in the home once beforehand, or pre
 
 **Seed Grok's trust store in Grok's own format, or not at all** (the format is in the "Folder-trust confirmations"
 section of `docs/agent-cli-reference.md`). A store Grok cannot read leaves every folder untrusted, so a session whose
-directory holds an `AGENTS.md` — every console session's does — gets the trust prompt, the daemon presses `y`, and Grok
+directory holds an `AGENTS.md` — every hub session's does — gets the trust prompt, the daemon presses `y`, and Grok
 fails to save the trust and quits about 0.3 s after start, which reads exactly like a daemon defect. Left out, the
 store is created by that press. When a session in such a run ends right after it starts, read its final screen in the
 daemon's saved output, `<HOME>/.octoboard/output/<session id>`, before suspecting the daemon.

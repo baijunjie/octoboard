@@ -3,7 +3,7 @@
 An agent account other than the default one can **share the agent's default configuration**: the entries of its
 config directory that can be shared — configuration and conversation history alike — are replaced by symbolic links
 into the directory the agent's default account resolves to, the **default directory** (see "Agent config directories"
-in `docs/product/consoles.md`). Something installed once is then seen by every account that shares, and a
+in `docs/product/workspaces.md`). Something installed once is then seen by every account that shares, and a
 conversation is in one place whichever of those accounts runs it. The login stays the account's own, so accounts that
 share still run side by side, each signed in as itself. That is why accounts do not simply share one directory with
 only the credentials swapped: every running session would follow each swap, and one session rotating its refresh token
@@ -268,7 +268,7 @@ client, and in the agents' session tools, whose `list_sessions` lists it among t
 background (a dev server, say) are not stopped with it: they are carried over to its resumed process and listed under
 the session as before, as in an account switch (see "Automatic stopping and its boundaries" in
 `docs/product/background-processes.md`). When the session is not resumed after its process was ended (its relaunch
-fails, or none is attempted), they are kept as project processes of its project; those of a console session, and of a
+fails, or none is attempted), they are kept as project processes of its project; those of a hub session, and of a
 session archived or deleted meanwhile, are stopped, and a session that had ended by itself has nothing carried. A
 resumed session is told which of them the restart ended anyway (see "Processes a restart ended" in
 `docs/product/background-processes.md`). While the change runs, no process of such a session can be handed to another session or received from one.

@@ -112,7 +112,7 @@ import Testing
       var extra = fields.mapValues(\.raw) as ProtocolFixtures.Fields
       let id = extra.removeValue(forKey: "id") as? String ?? ""
       let status = extra.removeValue(forKey: "status") as? String ?? "idle"
-      return try decoded(ProtocolFixtures.session(id: id, console: "c", title: id, status: status, extra))
+      return try decoded(ProtocolFixtures.session(id: id, workspace: "c", title: id, status: status, extra))
     }
   }
 }

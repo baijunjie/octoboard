@@ -3,7 +3,7 @@ import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { accountOf, consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { AccountQuota, Event, ClientRequestBody } from "../protocol";
 import type { PlatformAdapter, StatusItemCapability } from "../platform";
 import type { HostFacts } from "../platform/host";
@@ -28,8 +28,8 @@ vi.mock("./statusItemIcons", () => ({ withIcons }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function Host({ selectedSessionId, currentConsoleId, updatesLabel }: { selectedSessionId?: string; currentConsoleId?: string; updatesLabel?: string }) {
-  useStatusItemMenu({ ready: true, selectedSessionId, currentConsoleId, updatesLabel, onSessionChosen: () => {} });
+function Host({ selectedSessionId, currentWorkspaceId, updatesLabel }: { selectedSessionId?: string; currentWorkspaceId?: string; updatesLabel?: string }) {
+  useStatusItemMenu({ ready: true, selectedSessionId, currentWorkspaceId, updatesLabel, onSessionChosen: () => {} });
   return null;
 }
 
@@ -41,10 +41,10 @@ function mount(statusItem: StatusItemCapability, request: (body: ClientRequestBo
     container.remove();
   });
   const daemon = testDaemon({ state: initial, request });
-  const select = (selectedSessionId?: string, currentConsoleId?: string) => act(() =>
+  const select = (selectedSessionId?: string, currentWorkspaceId?: string) => act(() =>
     root.render(
       <TestHost daemon={daemon} platform={{ statusItem, host } as PlatformAdapter}>
-        <Host selectedSessionId={selectedSessionId} currentConsoleId={currentConsoleId} />
+        <Host selectedSessionId={selectedSessionId} currentWorkspaceId={currentWorkspaceId} />
       </TestHost>,
     ),
   );
@@ -75,8 +75,8 @@ it("asks the daemon to refresh the quotas that are due each time the menu begins
 it("updates the native icon on session selection, quota changes and cleared selection", async () => {
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
-  const codex = sessionOf("codex", "console", undefined, "Codex", "idle", { agent: "codex" });
-  const claude = sessionOf("claude", "console", undefined, "Claude", "idle", { account_id: "work", config_dir: "/work" });
+  const codex = sessionOf("codex", "workspace", undefined, "Codex", "idle", { agent: "codex" });
+  const claude = sessionOf("claude", "workspace", undefined, "Claude", "idle", { account_id: "work", config_dir: "/work" });
   const reading = (agent: "claude" | "codex", account: string | null, used: number): AccountQuota => ({
     agent, account, fetched_at: 1, plan: null, unavailable: null,
     windows: [{ kind: agent === "codex" ? "session" : "weekly", label: null, used_percent: used, resets_at: null, window_minutes: null }], email: null,
@@ -131,11 +131,11 @@ it("updates the native icon on session selection, quota changes and cleared sele
   expect(last().quota_remaining).toBeUndefined();
 });
 
-it("shows each submenu's current-console default account and follows console switches and edits", async () => {
+it("shows each submenu's current-workspace default account and follows workspace switches and edits", async () => {
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
-  const work = consoleOf("work", "Work", { accounts: { claude: "work-account" } });
-  const personal = consoleOf("personal", "Personal");
+  const work = workspaceOf("work", "Work", { accounts: { claude: "work-account" } });
+  const personal = workspaceOf("personal", "Personal");
   const reading = (agent: "claude" | "codex", account: string | null, used: number): AccountQuota => ({
     agent, account, fetched_at: 1, plan: null, unavailable: null,
     windows: [{ kind: "session", label: null, used_percent: used, resets_at: null, window_minutes: 300 }], email: null,
@@ -144,7 +144,7 @@ it("shows each submenu's current-console default account and follows console swi
   quotas[0]!.windows.push({ kind: "weekly", label: null, used_percent: 70, resets_at: null, window_minutes: 10080 });
   quotas[2]!.windows.push({ kind: "weekly", label: null, used_percent: 100, resets_at: null, window_minutes: 10080 });
   const { store, select } = mount(statusItem, vi.fn(), {
-    consoles: new Map([[work.id, work], [personal.id, personal]]),
+    workspaces: new Map([[work.id, work], [personal.id, personal]]),
     settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: ["claude", "codex"], default_clone_dir: "", git_workflow: DEFAULT_GIT_WORKFLOW, accounts: [accountOf("work-account", "claude", "Team", "/team")] },
     agentAvailability: new Map([["codex", { agent: "codex", availability: "available", default_account_dir: null }], ["claude", { agent: "claude", availability: "available", default_account_dir: null }]]),
     accountQuotas: quotas,
@@ -165,7 +165,7 @@ it("shows each submenu's current-console default account and follows console swi
   expect(rows().map((row) => row.quota_remaining)).toEqual([100, 0]);
   expect(rows().map((row) => row.quota_weekly_remaining)).toEqual([undefined, 0]);
   expect(rows()[0]!.quota_label).toContain("Default");
-  act(() => store.setState({ consoles: new Map([[work.id, work], [personal.id, { ...personal, accounts: { ...personal.accounts, claude: "work-account" } }]]) }));
+  act(() => store.setState({ workspaces: new Map([[work.id, work], [personal.id, { ...personal, accounts: { ...personal.accounts, claude: "work-account" } }]]) }));
   await settle();
   expect(rows()[0]!.quota_remaining).toBe(65);
   act(() => store.setState({ accountQuotas: [{ ...quotas[0]!, unavailable: { code: "quota_timed_out", params: {}, message: "timeout" } }, ...quotas.slice(1)] }));
@@ -185,7 +185,7 @@ it("pushes the menu again when a held window's reset time passes, drawing it ful
   vi.setSystemTime(start);
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
-  const session = sessionOf("s", "console", undefined, "S", "idle", { agent: "codex" });
+  const session = sessionOf("s", "workspace", undefined, "S", "idle", { agent: "codex" });
   const reading: AccountQuota = {
     agent: "codex", account: null, fetched_at: start - 30_000, plan: null, unavailable: null,
     windows: [{ kind: "session", label: null, used_percent: 100, resets_at: start + 10_000, window_minutes: 300 }], email: null,
@@ -336,13 +336,13 @@ it("pushes the menu again when the session order changes, listing the projects' 
   onTestFinished(() => sessionOrderPreference.set(DEFAULT_SESSION_ORDER));
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
-  const main = consoleOf("main", "Main");
+  const main = workspaceOf("main", "Main");
   const alpha = projectOf("alpha", main.id, "Alpha");
   const beta = projectOf("beta", main.id, "Beta");
   const first = sessionOf("first", main.id, alpha.id, "First", "waiting_user", { started_at: 1 });
   const second = sessionOf("second", main.id, beta.id, "Second", "waiting_user", { started_at: 2 });
   mount(statusItem, vi.fn(), {
-    consoles: new Map([[main.id, main]]),
+    workspaces: new Map([[main.id, main]]),
     projects: new Map([[alpha.id, alpha], [beta.id, beta]]),
     sessions: new Map([[first.id, first], [second.id, second]]),
   });
@@ -377,15 +377,15 @@ it("pushes its daemon's menu from the window of another daemon too, whose icon h
 it("leaves the icon's bars and the submenus empty for a session of an agent whose provider declares no plan quota", async () => {
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
-  const own = sessionOf("own", "console", undefined, "Own", "idle", { agent: "test_agent" });
-  const claude = sessionOf("claude", "console", undefined, "Claude", "idle");
+  const own = sessionOf("own", "workspace", undefined, "Own", "idle", { agent: "test_agent" });
+  const claude = sessionOf("claude", "workspace", undefined, "Claude", "idle");
   const reading = (agent: "claude" | "test_agent"): AccountQuota => ({
     agent, account: null, fetched_at: 1, plan: null, unavailable: null,
     windows: [{ kind: "session", label: null, used_percent: 20, resets_at: null, window_minutes: null }], email: null,
   });
   const available = (agent: "claude" | "test_agent") => [agent, { agent, availability: "available" as const, default_account_dir: null }] as const;
   const { select } = mount(statusItem, vi.fn(), {
-    consoles: new Map([["console", consoleOf("console", "Main")]]),
+    workspaces: new Map([["workspace", workspaceOf("workspace", "Main")]]),
     sessions: new Map([[own.id, own], [claude.id, claude]]),
     settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: ["claude", "test_agent"], default_clone_dir: "", git_workflow: DEFAULT_GIT_WORKFLOW, accounts: [] },
     agentAvailability: new Map([available("claude"), available("test_agent")]),
@@ -393,13 +393,13 @@ it("leaves the icon's bars and the submenus empty for a session of an agent whos
   });
   const settle = () => act(async () => {});
   const last = () => setMenu.mock.lastCall![0];
-  select(own.id, "console");
+  select(own.id, "workspace");
   await settle();
   expect(last().quota_remaining).toBeUndefined();
   expect(last().quota_weekly_remaining).toBeUndefined();
   expect(last().quota_label).toBeUndefined();
   expect(last().submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 Usage"]);
-  select(claude.id, "console");
+  select(claude.id, "workspace");
   await settle();
   expect(last().quota_remaining).toBe(80);
 });

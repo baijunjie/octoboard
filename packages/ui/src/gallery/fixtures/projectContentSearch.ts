@@ -9,8 +9,8 @@ import { renderedCodeRange } from "../../viewer/code/rendererDom";
 
 const GROUP = "Project pane: files";
 
-const { console: console_, web, api, sessions } = SAMPLE;
-const state = snapshotState({ consoles: [console_], projects: [web, api], sessions });
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
+const state = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions });
 
 /** A block of unrelated code, which a long file is padded with so that what it matches lies mid-file. */
 const filler = (name: string) => `export function ${name}(documents: Document[]): Document[] {

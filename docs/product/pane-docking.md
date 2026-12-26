@@ -163,13 +163,13 @@ its box. An automatically floating sidebar shares this card appearance (see "Whe
 `docs/product/sidebar-drawer.md`). The docked sidebar opens and closes as a full-height column (see "Hiding the sidebar"
 above).
 
-- **What brings up the sidebar**: reaching its top bar toggle reveals the current console immediately. Resting on blank
-  space anywhere along the **48 px rail for 200 ms** also reveals the current console. Crossing that space briefly
-  cancels the pending reveal. Interactive controls — including New console, Account usage, Settings, links and menu
-  items — are excluded, so aiming at them does not open the sidebar. Console avatars have their own **130 ms** preview:
-  an avatar reveals that console, and moving between avatars while the sidebar is out previews them immediately. Moving
-  to the sidebar toggle or resting on blank rail space restores the current console. Hover never selects a console (see
-  "Previewing a console from the rail" in `docs/product/console-switcher.md`).
+- **What brings up the sidebar**: reaching its top bar toggle reveals the current workspace immediately. Resting on blank
+  space anywhere along the **48 px rail for 200 ms** also reveals the current workspace. Crossing that space briefly
+  cancels the pending reveal. Interactive controls — including New workspace, Account usage, Settings, links and menu
+  items — are excluded, so aiming at them does not open the sidebar. Workspace avatars have their own **130 ms** preview:
+  an avatar reveals that workspace, and moving between avatars while the sidebar is out previews them immediately. Moving
+  to the sidebar toggle or resting on blank rail space restores the current workspace. Hover never selects a workspace (see
+  "Previewing a workspace from the rail" in `docs/product/workspace-switcher.md`).
 - **What brings up the right pane**: while the group floats and has open cards, reaching its group toggle or any panel
   toggle reveals the whole group immediately. Resting for **200 ms** in the **48 px strip at the window's end edge**,
   below the top bar, reveals it too. Briefly crossing the strip cancels the reveal. The strip follows the logical end
@@ -179,7 +179,7 @@ above).
   — neither floats in at all, whatever pointer is used: the sidebar is shown with its toggle and a panel opened by
   pressing its toggle.
 - **How it shows**: both cards fade from transparent to opaque while rising into place by **4% of the card's own
-  height**, over **240 ms**, with the same `cubic-bezier(0.2, 0, 0, 1)` easing as switching consoles. The whole card
+  height**, over **240 ms**, with the same `cubic-bezier(0.2, 0, 0, 1)` easing as switching workspaces. The whole card
   fades and rises together — its edge, fill, shadow and content. Neither slides horizontally. Where the system asks for
   reduced motion, they appear at once. Each uses the pane's chosen width within its current limits (see "Resizing the
   sidebar and the right pane" above), with a shadow and no dimming behind it. It overlays the conversation view, so **the
@@ -192,7 +192,7 @@ above).
 - **How it goes away**: 200 ms after the pointer has left it, the card fades out while sinking back by 4% of its height
   over 240 ms, with the same easing as its entrance, or disappears at once where the system asks for reduced motion.
   Having left means the pointer is on none of the card, the gap around it, or what brought it up in the top bar — the
-  sidebar's toggle, the group toggle or any panel toggle for the right pane — and, for the sidebar, none of the console
+  sidebar's toggle, the group toggle or any panel toggle for the right pane — and, for the sidebar, none of the workspace
   avatars on the rail either, or the blank rail area that can reveal it. The right pane's end-edge strip also keeps it
   up. **The gap counts as part of the card**: the 8 px around the sidebar's card, and the gaps the right pane keeps
   around its card. The narrow strip directly below a pane toggle, from the button's bottom to the card's surrounding
@@ -206,7 +206,7 @@ above).
   terminal" in `docs/product/terminal-panel.md`). A floating pane that holds keyboard focus as it goes away hands focus
   to the conversation view, except a floating right pane that goes because the pane's column takes its place — a panel docked, a
   maximized panel restored (see "Maximizing a panel" in `docs/product/right-pane-panels.md`): focus is then not moved. A
-  floating sidebar previewing a console that is deleted goes away as if the pointer had left that console's avatar.
+  floating sidebar previewing a workspace that is deleted goes away as if the pointer had left that workspace's avatar.
 - **What keeps it up**, whatever the pointer does: keyboard focus inside it, an open menu, a dialog or a resize drag. A
   file viewer opened from the Files panel counts as a dialog (see `docs/product/file-viewer.md`). So closing a viewer
   opened from a floating Files panel, by the pointer or the keyboard, finds the pane still there to hand focus back to.

@@ -510,9 +510,11 @@ async fn answered(
 }
 
 fn snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
-    let mut consoles = state.store.list_consoles()?;
-    for console in &mut consoles {
-        state.field_versions.stamp_console(console, Stamp::Snapshot);
+    let mut workspaces = state.store.list_workspaces()?;
+    for workspace in &mut workspaces {
+        state
+            .field_versions
+            .stamp_workspace(workspace, Stamp::Snapshot);
     }
     let mut projects = state.store.list_projects()?;
     for project in &mut projects {
@@ -524,7 +526,7 @@ fn snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
         .stamp_settings(&mut settings, Stamp::Snapshot);
     Ok(Event::Snapshot {
         hosts: state.store.list_hosts()?,
-        consoles,
+        workspaces,
         projects,
         sessions: state
             .store
@@ -922,18 +924,18 @@ mod tests {
     #[test]
     fn the_snapshot_stamps_each_record_with_its_current_versions() {
         let (state, _dir) =
-            crate::test_support::console_with_project_and_accounts("snapshot-versions");
+            crate::test_support::workspace_with_project_and_accounts("snapshot-versions");
         let stamped = |state: &Arc<AppState>| match snapshot(state).unwrap() {
             Event::Snapshot {
-                consoles,
+                workspaces,
                 projects,
                 settings,
                 ..
-            } => (consoles, projects, settings),
+            } => (workspaces, projects, settings),
             other => panic!("not a snapshot: {other:?}"),
         };
-        let (consoles, projects, settings) = stamped(&state);
-        assert!(consoles[0].versions.contains_key("launch.claude.model"));
+        let (workspaces, projects, settings) = stamped(&state);
+        assert!(workspaces[0].versions.contains_key("launch.claude.model"));
         assert!(projects[0].versions.contains_key("git_workflow.delivery"));
         assert!(settings.versions.contains_key("auto_pull_repositories"));
         assert_eq!(settings.accounts.len(), 3);
@@ -943,7 +945,7 @@ mod tests {
             .all(|account| account.versions.contains_key("config_dir")));
         // Reading advances nothing: the same snapshot again carries the same versions.
         let (again, _, _) = stamped(&state);
-        assert_eq!(again[0].versions, consoles[0].versions);
+        assert_eq!(again[0].versions, workspaces[0].versions);
     }
 
     /// The snapshot says whether the daemon is a desktop application's own, which `remote_access`

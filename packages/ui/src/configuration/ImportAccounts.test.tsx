@@ -66,7 +66,7 @@ const project = {
   default: "exported_path" as const,
   in_document_clone_dir: null,
 };
-const CONSOLES: Inspection["consoles"] = [
+const WORKSPACES: Inspection["workspaces"] = [
   {
     name: "Laptop",
     account_fallbacks: [{ agent: "claude", name: "Work" }],
@@ -74,7 +74,7 @@ const CONSOLES: Inspection["consoles"] = [
   },
 ];
 
-const IMPORTED: Event = { type: "configuration_imported", id: null, consoles: [], settings_applied: null, settings_error: null, accounts: null };
+const IMPORTED: Event = { type: "configuration_imported", id: null, workspaces: [], settings_applied: null, settings_error: null, accounts: null };
 
 function mount(inspection: Omit<Inspection, "type">, sent?: (body: ClientRequestBody) => Event) {
   const mounted = mountDialog(
@@ -85,7 +85,7 @@ function mount(inspection: Omit<Inspection, "type">, sent?: (body: ClientRequest
   return mounted;
 }
 
-async function reviewing(inspection: Omit<Inspection, "type"> = { accounts: ACCOUNTS, consoles: CONSOLES, id: null, settings: null, settings_sections: [], settings_versions: {} }) {
+async function reviewing(inspection: Omit<Inspection, "type"> = { accounts: ACCOUNTS, workspaces: WORKSPACES, id: null, settings: null, settings_sections: [], settings_versions: {} }) {
   const mounted = mount(inspection);
   await press("Choose file");
   return mounted;
@@ -122,8 +122,8 @@ function type(input: HTMLInputElement, value: string): void {
 }
 
 it("has a tab for each region the document carries, and the accounts tab says it needs attention", async () => {
-  await reviewing({ accounts: ACCOUNTS, consoles: CONSOLES, settings: null, settings_sections: [], settings_versions: {}, id: null });
-  expect(tabs()).toEqual(["Consoles and projects, needs attention", "Agent accounts, needs attention"]);
+  await reviewing({ accounts: ACCOUNTS, workspaces: WORKSPACES, settings: null, settings_sections: [], settings_versions: {}, id: null });
+  expect(tabs()).toEqual(["Workspaces and projects, needs attention", "Agent accounts, needs attention"]);
 });
 
 it("says why a tab needs attention in a tooltip when it takes keyboard focus", async () => {
@@ -136,17 +136,17 @@ it("says why a tab needs attention in a tooltip when it takes keyboard focus", a
   expect(document.querySelector("[role=tooltip]")).toBeNull();
 });
 
-it("says each console is created as a new one at the top of the consoles panel, and the intro only names the file", async () => {
+it("says each workspace is created as a new one at the top of the workspaces panel, and the intro only names the file", async () => {
   await reviewing();
   expect(document.body.textContent).toContain("These are the contents of mine.json.");
-  expect(document.body.textContent).toContain("Each console is created as a new one; your existing consoles stay as they are.");
+  expect(document.body.textContent).toContain("Each workspace is created as a new one; your existing workspaces stay as they are.");
   await openTab("Agent accounts");
-  expect(document.body.textContent).not.toContain("Each console is created as a new one");
+  expect(document.body.textContent).not.toContain("Each workspace is created as a new one");
   expect(document.body.textContent).toContain("These are the contents of mine.json.");
 });
 
 it("keeps the tab bar when the document carries only one region", async () => {
-  await reviewing({ accounts: ACCOUNTS, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: ACCOUNTS, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   expect(tabs()).toEqual(["Agent accounts, needs attention"]);
   // Importing that file is importing that region: nothing to check but the agents.
   expect(accountsBox()).toBeUndefined();
@@ -240,7 +240,7 @@ it("gives an agent with no account of its own a card of its default account's ch
 it("draws no card for an agent the file gives nothing", async () => {
   const [claude] = ACCOUNTS.agents;
   const idle = { agent: "codex" as const, default_name: null, default_name_applies: false, default_disabled: null, default_disabled_applies: false, accounts: [] };
-  await reviewing({ accounts: { ...ACCOUNTS, agents_to_add: [], agent_settings: { ...ACCOUNTS.agent_settings!, agent_tags: {} }, agents: [claude, idle] }, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents_to_add: [], agent_settings: { ...ACCOUNTS.agent_settings!, agent_tags: {} }, agents: [claude, idle] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   const headings = Array.from(document.body.querySelectorAll("section h3"), (heading) => heading.textContent);
   expect(headings).toContain("Claude Code");
   expect(headings).not.toContain("Codex");
@@ -304,7 +304,7 @@ it("counts a reference to an account of an agent that is unchecked as a fallback
   expect(marks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
   await openTab("Agent accounts");
   await act(async () => agentBox("Claude Code").click());
-  await openTab("Consoles and projects");
+  await openTab("Workspaces and projects");
   expect(marks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
 });
 
@@ -334,7 +334,7 @@ it("tells an account whose directory is from another operating system so, and ne
     error: { code: "config_dir_not_absolute", params: { agent: "claude" }, message: "m" },
   });
   const named = account({ name: "Dup", foreign_directory: true, proposed_directory: null, status: "invalid", error: NAME_TAKEN });
-  await reviewing({ accounts: { ...ACCOUNTS, agents: [{ ...ACCOUNTS.agents[0], accounts: [foreign, named] }] }, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents: [{ ...ACCOUNTS.agents[0], accounts: [foreign, named] }] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   const notice = "The directory in the file was written on another operating system, so it cannot be used here.";
   // In the account's mark, never a loose line in the row.
   expect(row("Win").textContent).not.toContain(notice);
@@ -352,7 +352,7 @@ it("words the default account that holds a directory in the current language", a
   onTestFinished(() => setLanguage("en"));
   const [claude] = ACCOUNTS.agents;
   const inUse = account({ name: "Team", status: "directory_in_use", in_use_by: DEFAULT_ACCOUNT_NAME });
-  await reviewing({ accounts: { ...ACCOUNTS, agents: [{ ...claude, accounts: [inUse] }] }, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents: [{ ...claude, accounts: [inUse] }] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   await act(async () => setLanguage("zh-CN"));
   const { text } = await markPopover(row("Team"));
   expect(text).toContain("该目录已被 默认 使用。");
@@ -365,7 +365,7 @@ it("offers only Leave out for an account whose name is the problem, and words th
   const codex = ACCOUNTS.agents[1];
   const dup = account({ name: "Dup", status: "invalid", error: NAME_TAKEN });
   const odd = account({ name: "Bad", status: "invalid", error: { code: "path_not_absolute", params: { path: "rel", tilde: "~" }, message: "m" } });
-  await reviewing({ accounts: { ...ACCOUNTS, agents: [ACCOUNTS.agents[0], { ...codex, accounts: [dup, odd] }] }, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents: [ACCOUNTS.agents[0], { ...codex, accounts: [dup, odd] }] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   await act(async () => row("Dup").querySelector<HTMLButtonElement>("button[aria-haspopup=listbox]")!.click());
   expect(Array.from(document.body.querySelectorAll("[role=option]")).map((o) => o.textContent)).toEqual(["Leave out"]);
   await act(async () => document.body.querySelector<HTMLElement>("[role=option]")!.click());
@@ -381,7 +381,7 @@ it("offers only Leave out for an account whose name is the problem, and words th
 it("offers only Leave out for an account of an agent that has the default account only, and words the mark by the agent", async () => {
   const codex = ACCOUNTS.agents[1];
   const refused = account({ name: "Extra", status: "invalid", error: { code: "provider_unsupported", params: { agent: "codex", operation: "owned_accounts" }, message: "unsupported" } });
-  await reviewing({ accounts: { ...ACCOUNTS, agents: [ACCOUNTS.agents[0], { ...codex, accounts: [refused] }] }, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents: [ACCOUNTS.agents[0], { ...codex, accounts: [refused] }] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   await act(async () => row("Extra").querySelector<HTMLButtonElement>("button[aria-haspopup=listbox]")!.click());
   expect(Array.from(document.body.querySelectorAll("[role=option]")).map((o) => o.textContent)).toEqual(["Leave out"]);
   await act(async () => document.body.querySelector<HTMLElement>("[role=option]")!.click());
@@ -393,7 +393,7 @@ it("offers only Leave out for an account of an agent that has the default accoun
 it("shows an account of a status this build does not know by its name alone, offering only Leave out", async () => {
   const codex = ACCOUNTS.agents[1];
   const future = account({ name: "Future", status: "from_a_newer_daemon" });
-  await reviewing({ accounts: { ...ACCOUNTS, agents: [ACCOUNTS.agents[0], { ...codex, accounts: [future] }] }, consoles: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents: [ACCOUNTS.agents[0], { ...codex, accounts: [future] }] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
   await act(async () => row("Future").querySelector<HTMLButtonElement>("button[aria-haspopup=listbox]")!.click());
   expect(Array.from(document.body.querySelectorAll("[role=option]")).map((o) => o.textContent)).toEqual(["Leave out"]);
   await act(async () => document.body.querySelector<HTMLElement>("[role=option]")!.click());
@@ -405,7 +405,7 @@ it("shows an account of a status this build does not know by its name alone, off
 
 it("keeps the fallback mark of a reference to an account that cannot be created for its name", async () => {
   const claude = { ...ACCOUNTS.agents[0], accounts: [account({ name: "Work", status: "invalid", error: NAME_TAKEN })] };
-  await reviewing({ accounts: { ...ACCOUNTS, agents: [claude] }, consoles: CONSOLES, id: null, settings: null, settings_sections: [], settings_versions: {} });
+  await reviewing({ accounts: { ...ACCOUNTS, agents: [claude] }, workspaces: WORKSPACES, id: null, settings: null, settings_sections: [], settings_versions: {} });
   const marks = () => Array.from(document.body.querySelectorAll("button[data-status-mark]")).map((mark) => mark.getAttribute("aria-label"));
   expect(marks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
 });
@@ -440,12 +440,12 @@ it("leaves out an account that cannot be created as proposed until another direc
 
 it("sends no accounts when the box is unchecked and drops their tab, and then a reference to an account the import would create is a fallback", async () => {
   const mounted = await reviewing();
-  const consolesMarks = () => Array.from(document.body.querySelectorAll("button[data-status-mark]")).map((mark) => mark.getAttribute("aria-label"));
-  expect(consolesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
+  const workspacesMarks = () => Array.from(document.body.querySelectorAll("button[data-status-mark]")).map((mark) => mark.getAttribute("aria-label"));
+  expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
   await act(async () => accountsBox().click());
-  expect(tabs()).toEqual(["Consoles and projects, needs attention"]);
+  expect(tabs()).toEqual(["Workspaces and projects, needs attention"]);
   expect(document.body.textContent).not.toContain("The accounts are created without being logged in.");
-  expect(consolesMarks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
+  expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
   await press("Import");
   const request = mounted.sent().at(-1)!;
   expect(request).not.toHaveProperty("apply_accounts");
@@ -454,23 +454,23 @@ it("sends no accounts when the box is unchecked and drops their tab, and then a 
 
 it("counts a reference to an account the import would create as a fallback again once that account is left out", async () => {
   await reviewing();
-  const consolesMarks = () => Array.from(document.body.querySelectorAll("button[data-status-mark]")).map((mark) => mark.getAttribute("aria-label"));
-  expect(consolesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
+  const workspacesMarks = () => Array.from(document.body.querySelectorAll("button[data-status-mark]")).map((mark) => mark.getAttribute("aria-label"));
+  expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
   await openTab("Agent accounts");
   await choose("Work", "Leave out");
-  await openTab("Consoles and projects");
-  expect(consolesMarks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
+  await openTab("Workspaces and projects");
+  expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
   await openTab("Agent accounts");
   await choose("Work", "Create it");
-  await openTab("Consoles and projects");
-  expect(consolesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
+  await openTab("Workspaces and projects");
+  expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
 });
 
 it("stops at a typed account directory that is not a path, brings the accounts tab forward and marks the field", async () => {
   const mounted = await reviewing();
   await openTab("Agent accounts");
   await choose("Odd", "Another directory");
-  await openTab("Consoles and projects");
+  await openTab("Workspaces and projects");
   await press("Import");
   expect(mounted.sent().map((body) => body.type)).toEqual(["inspect_configuration"]);
   expect(row("Odd")).toBeDefined();
@@ -495,11 +495,11 @@ it("tells of each account's outcome in the result, with a note that the new ones
     (body) =>
       Promise.resolve(
         body.type === "inspect_configuration"
-          ? { type: "configuration_inspected", id: null, accounts: ACCOUNTS, consoles: [], settings: null, settings_sections: [], settings_versions: {} }
+          ? { type: "configuration_inspected", id: null, accounts: ACCOUNTS, workspaces: [], settings: null, settings_sections: [], settings_versions: {} }
           : ({
             type: "configuration_imported",
             id: null,
-            consoles: [],
+            workspaces: [],
             accounts: {
               agents_added: ["codex"],
               agents: [

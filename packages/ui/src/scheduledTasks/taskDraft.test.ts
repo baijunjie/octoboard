@@ -10,7 +10,7 @@ const NOW = Date.UTC(2026, 10, 19, 10, 20);
 /** The saved task the draft tests start from, as the daemon stores it at `updated_at` 1. */
 const SAVED: ScheduledTask = {
   id: "t-1",
-  console_id: "c-1",
+  workspace_id: "c-1",
   project_id: null,
   launch: { title: "Report", agent: "claude", account: null, compatibility: {} },
   prompt: "Do the thing",

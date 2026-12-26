@@ -1,5 +1,5 @@
-//! The memory tools, and the schemas only they take: one set worded for a console session, which
-//! reaches its console's memory, and one for a project session, coordinator or worker, which
+//! The memory tools, and the schemas only they take: one set worded for a hub session, which
+//! reaches its workspace's memory, and one for a project session, coordinator or worker, which
 //! reaches its project's place's. The names are the same; the daemon resolves the memory from the
 //! calling session.
 
@@ -39,10 +39,10 @@ fn content_schema() -> Value {
     })
 }
 
-pub(super) const CONSOLE_SAVE_MEMORY: ToolDef = ToolDef {
+pub(super) const WORKSPACE_SAVE_MEMORY: ToolDef = ToolDef {
     name: "save_memory",
-    description: "Save an entry of this console's memory, which every console session of this \
-                  console reads, whatever its agent or account. Without `id` and `version` it \
+    description: "Save an entry of this workspace's memory, which every hub session of this \
+                  workspace reads, whatever its agent or account. Without `id` and `version` it \
                   creates an entry, which Octoboard gives an id. With both, it replaces the \
                   summary and content of the entry `id`; a `version` other than the entry's \
                   current one is refused, and the error carries the current entry, so that one \
@@ -51,7 +51,7 @@ pub(super) const CONSOLE_SAVE_MEMORY: ToolDef = ToolDef {
                   creating an entry, look in the index for one on the same subject and update \
                   that instead. `local` marks an entry that holds only on this machine, which a \
                   configuration export leaves out; a new entry is not local unless it says so, and \
-                  an update that leaves `local` out keeps the entry's value. A console holds at \
+                  an update that leaves `local` out keeps the entry's value. A workspace holds at \
                   most 200 entries. Returns the entry as saved without its content: `id`, \
                   `summary`, `local`, `version` (the new one), `created_at` and `updated_at` \
                   (milliseconds since the epoch) and `updated_by`.",
@@ -78,20 +78,20 @@ pub(super) const CONSOLE_SAVE_MEMORY: ToolDef = ToolDef {
     },
 };
 
-pub(super) const CONSOLE_LIST_MEMORIES: ToolDef = ToolDef {
+pub(super) const WORKSPACE_LIST_MEMORIES: ToolDef = ToolDef {
     name: "list_memories",
-    description: "The current index of this console's memory, the most recently updated first: \
+    description: "The current index of this workspace's memory, the most recently updated first: \
                   `memories`, each with `id`, `summary`, `local`, `updated_at` (milliseconds \
                   since the epoch), `updated_by` (as `read_memory` gives it) and `version`. It \
-                  includes what other console sessions saved since this session's instruction \
+                  includes what other hub sessions saved since this session's instruction \
                   file was written. Read an entry's content with `read_memory`.",
     schema: || object_schema(json!({}), &[]),
 };
 
-pub(super) const CONSOLE_READ_MEMORY: ToolDef = ToolDef {
+pub(super) const WORKSPACE_READ_MEMORY: ToolDef = ToolDef {
     name: "read_memory",
     description: concat!(
-        "One entry of this console's memory in full, by its id: `id`, `summary`, `content`, \
+        "One entry of this workspace's memory in full, by its id: `id`, `summary`, `content`, \
          `local`, `version` (the one `save_memory` takes to update it), `created_at` and \
          `updated_at` (milliseconds since the epoch), and ",
         "`updated_by`, who wrote it last: `{\"kind\": \"agent\", \"agent\": <id>}` for a session's \
@@ -100,9 +100,9 @@ pub(super) const CONSOLE_READ_MEMORY: ToolDef = ToolDef {
     schema: || object_schema(json!({ "id": id_schema("The entry's id.") }), &["id"]),
 };
 
-pub(super) const CONSOLE_DELETE_MEMORY: ToolDef = ToolDef {
+pub(super) const WORKSPACE_DELETE_MEMORY: ToolDef = ToolDef {
     name: "delete_memory",
-    description: "Delete one entry of this console's memory by its id, for good. Returns \
+    description: "Delete one entry of this workspace's memory by its id, for good. Returns \
                   `deleted`, its id.",
     schema: || object_schema(json!({ "id": id_schema("The entry's id.") }), &["id"]),
 };
@@ -110,7 +110,7 @@ pub(super) const CONSOLE_DELETE_MEMORY: ToolDef = ToolDef {
 pub(super) const PROJECT_SAVE_MEMORY: ToolDef = ToolDef {
     name: "save_memory",
     description: "Save an entry in this project's memory, shared by all project sessions at \
-                  the same directory on the same host across consoles, agents and accounts. Without \
+                  the same directory on the same host across workspaces, agents and accounts. Without \
                   `id` and `version` it creates an entry, which Octoboard gives an id. With both, \
                   it replaces the summary and content of the entry `id`; a `version` other than \
                   the entry's current one is refused, and the error carries the current entry, so \

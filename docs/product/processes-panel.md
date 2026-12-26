@@ -2,19 +2,19 @@
 
 The **Processes panel** is a kind of panel in the right pane's stack (see `docs/product/right-pane-panels.md`) that
 lists the background process trees Octoboard follows (see `docs/product/background-processes.md`) and lets the user
-stop or keep them. A project and a console session have it; the current console, owning the right pane with nothing
+stop or keep them. A project and a hub session have it; the current workspace, owning the right pane with nothing
 else, does not:
 
 - **a project's stack**, where it lists the trees of the project's running sessions and the project's processes, the
   trees of the project no session owns (see "Processes left behind in a project" in
   `docs/product/background-processes.md`); it is stacked under the Files panel and above the Terminal panel;
-- **a console session's stack**, where it lists the console session's own trees; it is stacked under the report panel
+- **a hub session's stack**, where it lists the hub session's own trees; it is stacked under the report panel
   and the Terminal panel.
 
 It is **closed** until the user opens it, from its toggle in the top bar, whose icon is a square with a pulse line
 across it and whose label is "Show processes panel" or "Hide processes panel" (see "The panel toggles in the top bar" in
 `docs/product/right-pane-panels.md`), or from a row of the rail's Processes popover, which counts the trees of every
-project and console session (see `docs/product/processes-on-the-rail.md`). Its header's title is "Processes". A
+project and hub session (see `docs/product/processes-on-the-rail.md`). Its header's title is "Processes". A
 project's panel has a session-filter toggle in the header (see "The session filter" below); neither kind has Maximize
 panel. For assistive technology the panel is a region named "Processes".
 
@@ -41,7 +41,7 @@ levels when that category reaches the top.
 
 **With a session filtered on**, only that session's trees are listed, with no heading, and no project processes. A
 note leads the nonempty list, saying that its processes stop automatically when the session ends, and stays at the
-top while the list scrolls. **A console session's panel** lists its own trees the same way; a console session with no
+top while the list scrolls. **A hub session's panel** lists its own trees the same way; a hub session with no
 process lists none. The note is absent while loading and in the empty state.
 
 Category headings with their notes and the standalone note have the same space above and below, and align with the
@@ -56,7 +56,7 @@ long for their space" in `docs/product/labels-and-tooltips.md`).
 **With nothing to list**, the panel shows the empty state "No processes" (see "The full panel" in
 `docs/product/empty-states.md`), centred in the remaining body below any session filter and refresh warning. A line
 under the heading says, with all of a project's sessions shown, that no session or project processes are running;
-with a session filtered on or in a console session's panel, that nothing the session started is still running.
+with a session filtered on or in a hub session's panel, that nothing the session started is still running.
 
 ## The session filter
 
@@ -71,7 +71,7 @@ away from an empty field hides it; opening its choices does not count as leaving
 header's toggle is selected and shows a crossed funnel: pressing it clears the selection and closes the field together.
 
 The select offers the project's sessions that are not archived, by displayed name; an archived session only while it is
-the one filtered on. A console session's panel has no filter or filter toggle.
+the one filtered on. A hub session's panel has no filter or filter toggle.
 
 **The filter follows the sidebar's selection**: whenever the session selected in the sidebar changes, the filter is set
 to that session when it belongs to the project, showing the field automatically, and emptied otherwise. Opening the
@@ -119,7 +119,7 @@ cannot hover; hidden, they take no room from the facts and can still be reached 
 the command and directory their full width. Each is named for assistive technology with the command, "Stop *command*"
 or "Keep *command*", so the cards' buttons can be told apart. A mouse or touch press on one does not take keyboard focus.
 
-**Keep is offered only on a project session's trees**: a console session keeps nothing, and a project process already
+**Keep is offered only on a project session's trees**: a hub session keeps nothing, and a project process already
 belongs to no session, so their cards offer Stop alone (see "Automatic stopping and its boundaries" in
 `docs/product/background-processes.md`).
 

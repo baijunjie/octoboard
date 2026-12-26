@@ -14,7 +14,7 @@ import type { Project } from "../protocol";
 import { applyProjectFilter, type FilterUpdate, isFiltering, type ProjectFilter, ProjectFilterButton, ProjectFilterSummary } from "../sidebar/ProjectFilter";
 
 /**
- * Which of one console's projects an export holds: a `FlatCard` whose header counts them and holds the list's
+ * Which of one workspace's projects an export holds: a `FlatCard` whose header counts them and holds the list's
  * controls, over the list, which scrolls inside the frame past a height so the dialog's later options stay near. Every
  * project is chosen until the user leaves it out: the dialog holds the projects left out (`excluded`), so a project
  * added while the dialog is open is chosen like the rest. The list is narrowed by the same filter as the sidebar's
@@ -29,7 +29,7 @@ export function ExportProjectPicker({
   filter: stored,
   onFilterChange,
 }: {
-  /** The console's projects, in the order shown. */
+  /** The workspace's projects, in the order shown. */
   projects: Project[];
   excluded: ReadonlySet<string>;
   onExcludedChange: (excluded: Set<string>) => void;

@@ -52,7 +52,7 @@ public struct ProjectRemovalPlan: Equatable, Sendable {
         inspection: trashFolder ? inspection : nil, deleteMemory: deleteMemory ? true : nil))
   }
 
-  /// Whether another project, of any console, is at the same place as `project`, which then keeps the place's memory.
+  /// Whether another project, of any workspace, is at the same place as `project`, which then keeps the place's memory.
   public static func sharesPlace(_ project: ControlOutput.Project, among projects: [String: ControlOutput.Project])
     -> Bool
   {

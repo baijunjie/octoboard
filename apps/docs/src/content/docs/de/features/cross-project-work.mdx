@@ -1,57 +1,57 @@
 ---
 title: "Projektübergreifende Koordination"
-description: "Gib einer Konsolensitzung einen Auftrag. Sie verteilt ihn auf die Agenten deiner Projekte, verfolgt deren Fortschritt und führt ihre Berichte zusammen."
+description: "Gib einer Hub-Sitzung einen Auftrag. Sie verteilt ihn auf die Agenten deiner Projekte, verfolgt deren Fortschritt und führt ihre Berichte zusammen."
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Wenn du etwa Frontend, Backend und Dokumentation gemeinsam ändern willst, gib den Auftrag an eine Konsolensitzung. Sie verteilt die Arbeit auf die Sitzungen der einzelnen Projekte, verfolgt den Fortschritt und fasst die Ergebnisse zusammen.
+Wenn du etwa Frontend, Backend und Dokumentation gemeinsam ändern willst, gib den Auftrag an eine Hub-Sitzung. Sie verteilt die Arbeit auf die Sitzungen der einzelnen Projekte, verfolgt den Fortschritt und fasst die Ergebnisse zusammen.
 
 [Projektübergreifend arbeiten](#so-gehts)
 
-<Screenshot id="console-sessions-sidebar" alt="Die Seitenleiste zeigt oben die Konsolensitzungen und darunter in den jeweiligen Projekten die von ihnen gestarteten Projektsitzungen, jeweils mit einem Statussymbol." />
+<Screenshot id="hub-sessions-sidebar" alt="Die Seitenleiste zeigt oben die Hub-Sitzungen und darunter in den jeweiligen Projekten die von ihnen gestarteten Projektsitzungen, jeweils mit einem Statussymbol." />
 
 ## Funktionen
 
-- <strong>Die Konsolensitzung ermittelt, welche Projekte der Auftrag betrifft.</strong> Sie wählt unter den Projekten ihrer eigenen Konsole, die diese Projekte zusammenfasst. Eine Konsole kann mehrere Konsolensitzungen gleichzeitig ausführen.
-- <strong>Die gestarteten Sitzungen sind gewöhnliche Projektsitzungen.</strong> Sie erscheinen unter ihren Projekten in der Seitenleiste mit einem kleinen Punkt in der Farbe der Konsolensitzung. Du kannst jede davon öffnen und ihr schreiben (siehe [Sitzungsstatus und Eingreifen](../session-intervention/)).
-- Eine von der Konsolensitzung gestartete Projektsitzung kann Aufgaben im eigenen Projekt verteilen. Sie kann etwa eine untergeordnete Sitzung die API testen lassen und die Ergebnisse an die Konsolensitzung weitergeben.
-- <strong>Die Sitzungen berichten zurück.</strong> Eine von einer Konsolensitzung gestartete Sitzung berichtet ihr, ob die Arbeit erledigt oder fehlgeschlagen ist oder eine Entscheidung aussteht. Die Konsolensitzung zeigt das Ergebnis in ihrer Gesprächsansicht und im Berichtsbereich, der Tabellen und Diagramme aufnehmen kann. Braucht sie eine Entscheidung, fragt sie in der Fragenkarte.
+- <strong>Die Hub-Sitzung ermittelt, welche Projekte der Auftrag betrifft.</strong> Sie wählt unter den Projekten ihres eigenen Arbeitsbereichs, der diese Projekte zusammenfasst. Ein Arbeitsbereich kann mehrere Hub-Sitzungen gleichzeitig ausführen.
+- <strong>Die gestarteten Sitzungen sind gewöhnliche Projektsitzungen.</strong> Sie erscheinen unter ihren Projekten in der Seitenleiste mit einem kleinen Punkt in der Farbe der Hub-Sitzung. Du kannst jede davon öffnen und ihr schreiben (siehe [Sitzungsstatus und Eingreifen](../session-intervention/)).
+- Eine von der Hub-Sitzung gestartete Projektsitzung kann Aufgaben im eigenen Projekt verteilen. Sie kann etwa eine untergeordnete Sitzung die API testen lassen und die Ergebnisse an die Hub-Sitzung weitergeben.
+- <strong>Die Sitzungen berichten zurück.</strong> Eine von einer Hub-Sitzung gestartete Sitzung berichtet ihr, ob die Arbeit erledigt oder fehlgeschlagen ist oder eine Entscheidung aussteht. Die Hub-Sitzung zeigt das Ergebnis in ihrer Gesprächsansicht und im Berichtsbereich, der Tabellen und Diagramme aufnehmen kann. Braucht sie eine Entscheidung, fragt sie in der Fragenkarte.
 - <strong>Sitzungen können einander Informationen geben.</strong> Jede Sitzung kann andere laufende Sitzungen sehen und ihnen Informationen mitteilen. Die übergeordnete Sitzung des Empfängers erhält eine Kopie. Die Backend-Sitzung kann etwa die neuen API-Feldnamen direkt an die Frontend-Sitzung schicken.
 
 <Aside type="caution" title="Einschränkungen">
-- Eine Konsolensitzung arbeitet an den Projekten ihrer eigenen Konsole. Geht es um ein Projekt einer anderen Konsole, bittet sie dich, dort eine Sitzung zu starten.
+- Eine Hub-Sitzung arbeitet an den Projekten ihres eigenen Arbeitsbereichs. Geht es um ein Projekt eines anderen Arbeitsbereichs, bittet sie dich, dort eine Sitzung zu starten.
 - Alle diese Aufgaben erledigen KI-Agenten. {productName} kennzeichnet Mitteilungen eindeutig als Informationen. Ob ein Modell auf eine Mitteilung reagiert, entscheidet das Modell selbst. {productName} kann das nicht erzwingen.
 - Die Berechtigungsanfragen der Agenten gelten weiterhin. Eine Sitzung, die deine Genehmigung braucht, hält an und wartet auf dich.
 </Aside>
 
 ## Warum es so funktioniert
 
-- <strong>Änderungen laufen über Sitzungen im jeweiligen Projekt.</strong> Die Konsolensitzung startet für jede Projektänderung eine Sitzung im Projekt, die dessen eigene Anweisungen, Skills und Einstellungen lädt (siehe [Native Projektsitzungen](../native-project-sessions/)). Eine Konsolensitzung kann ein Projekt weiterhin lesen. Sie sieht Änderungen einer Sitzung über die Werkzeuge von {productName} und braucht dafür im Projekt kein <code dir="ltr">git status</code> auszuführen.
+- <strong>Änderungen laufen über Sitzungen im jeweiligen Projekt.</strong> Die Hub-Sitzung startet für jede Projektänderung eine Sitzung im Projekt, die dessen eigene Anweisungen, Skills und Einstellungen lädt (siehe [Native Projektsitzungen](../native-project-sessions/)). Eine Hub-Sitzung kann ein Projekt weiterhin lesen. Sie sieht Änderungen einer Sitzung über die Werkzeuge von {productName} und braucht dafür im Projekt kein <code dir="ltr">git status</code> auszuführen.
 - <strong>Mitteilungen anderer Sitzungen dienen als Information.</strong> Eine Sitzung erhält die Vorgabe, Aufträge nur von dir oder ihrer übergeordneten Sitzung anzunehmen. Nur die Werkzeuge der übergeordneten Sitzung können ihr Anweisungen erteilen, auch wenn jede Sitzung ihr Informationen senden kann.
 
 ## So geht’s
 
 <Steps>
 
-1. Wähle im Konsolensitzungsbereich der Seitenleiste <strong>Neue Konsolensitzung</strong>. Wähle im Dialog <strong>Konsolensitzung öffnen</strong> den Agenten und das Konto und öffne die Sitzung.
+1. Wähle im Bereich für Hub-Sitzungen der Seitenleiste <strong>Neue Hub-Sitzung</strong>. Wähle im Dialog <strong>Hub-Sitzung öffnen</strong> den Agenten und das Konto und öffne die Sitzung.
 
-   Unter <strong>Konsolensitzungen</strong> erscheint eine Zeile für die neue Sitzung mit Status- und Agentensymbol.
-2. Beschreibe den Auftrag in einfachen Worten in der Gesprächsansicht der Konsolensitzung. Nenne die Projekte, wenn du sie kennst. Sonst ermittelt die Sitzung selbst, welche Projekte der Auftrag betrifft.
-3. Verfolge, wie sich die Arbeit verteilt. Gestartete Sitzungen erscheinen unter ihren Projekten. Solange delegierte Arbeit läuft, zeigt die Konsolensitzung <strong>Untergeordnete Sitzungen arbeiten</strong>.
-4. Wähle oben <strong>Berichtsbereich einblenden</strong>. Dort veröffentlicht die Konsolensitzung ihre Zusammenfassungen.
+   Unter <strong>Hub-Sitzungen</strong> erscheint eine Zeile für die neue Sitzung mit Status- und Agentensymbol.
+2. Beschreibe den Auftrag in einfachen Worten in der Gesprächsansicht der Hub-Sitzung. Nenne die Projekte, wenn du sie kennst. Sonst ermittelt die Sitzung selbst, welche Projekte der Auftrag betrifft.
+3. Verfolge, wie sich die Arbeit verteilt. Gestartete Sitzungen erscheinen unter ihren Projekten. Solange delegierte Arbeit läuft, zeigt die Hub-Sitzung <strong>Untergeordnete Sitzungen arbeiten</strong>.
+4. Wähle oben <strong>Berichtsbereich einblenden</strong>. Dort veröffentlicht die Hub-Sitzung ihre Zusammenfassungen.
 5. Wenn eine [Fragekarte](../questions/) erscheint, antworte dort. Eingabe- und Berechtigungsaufforderungen des Agenten bearbeitest du im Terminal.
-6. Um direkt an einem Projekt zu arbeiten, wähle seine Sitzung in der Seitenleiste und schreibe ihr. Für eine eigene Sitzung neben den von der Konsolensitzung gestarteten wähle unter einem Projekt <strong>Neue Sitzung</strong> und im Dialog unter <strong>Berichten an</strong> die gewünschte Konsolensitzung.
+6. Um direkt an einem Projekt zu arbeiten, wähle seine Sitzung in der Seitenleiste und schreibe ihr. Für eine eigene Sitzung neben den von der Hub-Sitzung gestarteten wähle unter einem Projekt <strong>Neue Sitzung</strong> und im Dialog unter <strong>Berichten an</strong> die gewünschte Hub-Sitzung.
 
 </Steps>
 
-Wenn die untergeordneten Sitzungen fertig sind, erscheint die Zusammenfassung der Konsolensitzung in ihrer Gesprächsansicht oder im Berichtsbereich, und ihr Status wechselt wieder in einen Ruhezustand.
+Wenn die untergeordneten Sitzungen fertig sind, erscheint die Zusammenfassung der Hub-Sitzung in ihrer Gesprächsansicht oder im Berichtsbereich, und ihr Status wechselt wieder in einen Ruhezustand.
 
 ### Zugehörige Einstellungen
 
-- Unter <strong>Anweisungen für Konsolensitzungen</strong> in den Konsoleneinstellungen kannst du eigene Vorgaben für die Konsolensitzungen dieser Konsole ergänzen. Sie haben Vorrang vor den eingebauten Anweisungen. Konsolensitzungen dürfen weiterhin keine Projekte selbst ändern.
+- Unter <strong>Anweisungen für Hub-Sitzungen</strong> in den Arbeitsbereichseinstellungen kannst du eigene Vorgaben für die Hub-Sitzungen dieses Arbeitsbereichs ergänzen. Sie haben Vorrang vor den eingebauten Anweisungen. Hub-Sitzungen dürfen weiterhin keine Projekte selbst ändern.
 - Mit <strong>Sitzungsanfragen automatisch genehmigen</strong> und den übrigen Genehmigungsschaltern unter <strong>Einstellungen › Agentenverhalten</strong> legst du fest, welche Sitzungsanfragen {productName} ohne Rückfrage genehmigt. Standardmäßig sind sie ausgeschaltet.
 
 ## Als Nächstes
@@ -60,4 +60,4 @@ Wenn die untergeordneten Sitzungen fertig sind, erscheint die Zusammenfassung de
 - Unter [Native Projektsitzungen](../native-project-sessions/) erfährst du, welche Konfiguration eine im Projekt gestartete Sitzung lädt.
 - Unter [Sitzungsstatus und Eingreifen](../session-intervention/) erfährst du, wie du wartende Sitzungen findest und eingreifst.
 - Unter [Prozessüberwachung](../process-monitoring/) siehst du, welche Prozesse die Sitzungen starten.
-- Mit [Geplante Aufgaben](../scheduled-tasks/) startest du eine Sitzung nach Zeitplan in einer Konsole oder einem Projekt.
+- Mit [Geplante Aufgaben](../scheduled-tasks/) startest du eine Sitzung nach Zeitplan in einem Arbeitsbereich oder einem Projekt.

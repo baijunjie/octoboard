@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { format } from "../i18n/catalog";
 import type { Translate } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
@@ -60,18 +60,18 @@ describe("sessionModelEffort", () => {
 });
 
 describe("inheritedLaunch", () => {
-  it("reads a project session from its project, then the console, and a console session from the console", () => {
-    const owner = consoleOf("c", "Console", { project_session_launch: { claude: { compatibility: {}, model: "sonnet", effort: "low" } }, launch: { claude: { compatibility: {}, model: "opus", effort: "high" } } });
+  it("reads a project session from its project, then the workspace, and a hub session from the workspace", () => {
+    const owner = workspaceOf("c", "Workspace", { project_session_launch: { claude: { compatibility: {}, model: "sonnet", effort: "low" } }, launch: { claude: { compatibility: {}, model: "opus", effort: "high" } } });
     const project = projectOf("p", "c", "Project", { launch: { claude: { model: "haiku" } } });
-    const consoles = new Map([["c", owner]]);
+    const workspaces = new Map([["c", owner]]);
     const projects = new Map([["p", project]]);
-    expect(inheritedLaunch(sessionOf("s", "c", "p", "T", "idle"), consoles, projects, TEST_PROVIDERS)).toEqual({ compatibility: {}, model: "haiku", effort: "low" });
-    expect(inheritedLaunch(sessionOf("s", "c", undefined, "T", "idle"), consoles, projects, TEST_PROVIDERS)).toEqual({ compatibility: {}, model: "opus", effort: "high" });
-    expect(inheritedLaunch(sessionOf("s", "gone", "p", "T", "idle"), consoles, projects, TEST_PROVIDERS)).toEqual({ compatibility: {}, model: null, effort: null });
+    expect(inheritedLaunch(sessionOf("s", "c", "p", "T", "idle"), workspaces, projects, TEST_PROVIDERS)).toEqual({ compatibility: {}, model: "haiku", effort: "low" });
+    expect(inheritedLaunch(sessionOf("s", "c", undefined, "T", "idle"), workspaces, projects, TEST_PROVIDERS)).toEqual({ compatibility: {}, model: "opus", effort: "high" });
+    expect(inheritedLaunch(sessionOf("s", "gone", "p", "T", "idle"), workspaces, projects, TEST_PROVIDERS)).toEqual({ compatibility: {}, model: null, effort: null });
   });
 
-  it("gives a project session whose project is not in the store the console's project session pair", () => {
-    const owner = consoleOf("c", "Console", { project_session_launch: { claude: { compatibility: {}, model: "sonnet", effort: "low" } } });
+  it("gives a project session whose project is not in the store the workspace's project session pair", () => {
+    const owner = workspaceOf("c", "Workspace", { project_session_launch: { claude: { compatibility: {}, model: "sonnet", effort: "low" } } });
     expect(inheritedLaunch(sessionOf("s", "c", "p", "T", "idle"), new Map([["c", owner]]), new Map(), TEST_PROVIDERS)).toEqual({ compatibility: {}, model: "sonnet", effort: "low" });
   });
 });

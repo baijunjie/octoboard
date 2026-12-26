@@ -1,33 +1,33 @@
 # Opening a session
 
-New console session from the console header, the console sessions section's empty row, and the conversation view's offer of the
+New hub session from the workspace header, the hub sessions section's empty row, and the conversation view's offer of the
 same action open a dialog before anything is launched. New session under a project opens the same dialog for that
 project. The sidebar's **+** buttons can also open a session without the dialog, on the values the dialog would open on;
 see "Opening a session with defaults" below.
 
 ## The session dialog
 
-The dialog is titled "Open session" for a project session and "Open console session" for a console session; the first
-sentence of its body names the project, or the console, the session will be opened in.
+The dialog is titled "Open session" for a project session and "Open hub session" for a hub session; the first
+sentence of its body names the project, or the workspace, the session will be opened in.
 
 A project session's dialog opens with two tabs at its head, **New conversation**, selected by default, and **Resume
 conversation**: the **Resume conversation** tab starts with a required **Session ID** field alone, and shows the fields
 that follow only once the conversation is found; its agent and account are never picked there, and it has no **Report
 to** field (see `docs/product/resuming-a-conversation-by-its-session-id.md`). What is typed or picked is kept across a
-switch between the tabs, while the Advanced section folds back closed. The dialog for a console session has no tabs, and
-neither has the dialog opened from a console session's focus mode, whose session always starts a new conversation.
+switch between the tabs, while the Advanced section folds back closed. The dialog for a hub session has no tabs, and
+neither has the dialog opened from a hub session's focus mode, whose session always starts a new conversation.
 
 A dialog without tabs, and the **New conversation** tab, offer these fields in this order:
 
 - **Name prefix** (optional) — the field starts empty. Its placeholder asks for a prefix for the session name, with
   no hint below the field. The dialog trims surrounding whitespace and omits the prefix if nothing remains.
-  Every session keeps a default name formed from the project or console name and the session label in the UI's
+  Every session keeps a default name formed from the project or workspace name and the session label in the UI's
   current language. It appears at the end of the displayed name (see "Displayed names" in
   `docs/product/session-titles.md`). Multiple sessions can share a name, with no number added. Renaming the
   parent or changing the UI language affects only future defaults.
 - **Agent** — an agent picker joined to an account picker, as in the project dialog. The agent picker lists the agents
   that can be picked, in the order of the added agents, with their icons and names, and otherwise only the one it holds
-  (see "Which agents the agent pickers list" in `docs/product/consoles.md`). An agent whose default account and every
+  (see "Which agents the agent pickers list" in `docs/product/workspaces.md`). An agent whose default account and every
   named account are turned off is left out altogether, even while selected, whether automatic account selection is
   on or off. Quota exhaustion, being logged out or a sharing change alone does not hide an agent. The field opens on
   the default resolved in "Which agent a session uses" below when that agent can be picked, otherwise on the first
@@ -82,25 +82,25 @@ A dialog without tabs, and the **New conversation** tab, offer these fields in t
   selected and its account falls back to the account the field would open on for that agent (see "Which account a session uses" below); with its last named
   account removed, the picker stays, offering the default account. Switching agents returns focus to the Agent picker.
 - **Report to** (project sessions only) — by default, the session reports directly to the user. The other choices are
-  the console's console sessions that are neither archived nor still *starting*, the most recently started first, each
+  the workspace's hub sessions that are neither archived nor still *starting*, the most recently started first, each
   shown beside its colour, the same one the session's binding badge will carry (see "The binding badge" in
-  `docs/product/sidebar-session-rows.md`). The chosen console session receives this session's reports. With no eligible
-  console session, the dialog omits the field and starts an independent project coordinator. A session still starting is not
+  `docs/product/sidebar-session-rows.md`). The chosen hub session receives this session's reports. With no eligible
+  hub session, the dialog omits the field and starts an independent project coordinator. A session still starting is not
   offered because its launch may yet fail
   and remove it; `open_session` refuses one named as the owner (`unknown_session`), as it does an archived one, which
   the dialog does not offer either. A binding can change afterwards — the owner hands the session to another, an
   independent project coordinator sets one as its parent or the user binds it to one, or the owner or the user
-  releases the session, leaving it independent; see `docs/product/changing-session-owners.md`. A session the console
+  releases the session, leaving it independent; see `docs/product/changing-session-owners.md`. A session the hub
   session itself starts is always bound to it, and one a project session starts is bound to that project session; one
   started on another session's request is bound to nobody; see "Which sessions an owner drives" in
   `docs/product/hub-orchestration.md`. The choice is offered from the project list and the conversation view's **New session**
   offer outside focus mode. Opened from a project's focus mode the dialog has no such field and the session is always an
-  independent project coordinator; opened from a console session's focus mode it has none either, and shows a line
-  saying the session reports to that console session instead, which is the binding it gets (see
-  `docs/product/focus-mode.md`). Should that fixed console session become unavailable — archived or gone — no session is
+  independent project coordinator; opened from a hub session's focus mode it has none either, and shows a line
+  saying the session reports to that hub session instead, which is the binding it gets (see
+  `docs/product/focus-mode.md`). Should that fixed hub session become unavailable — archived or gone — no session is
   opened, and the dialog turns into a failure modal titled that a session cannot be opened, which identifies the
   unavailable owner, with its name set apart as a chip, and offers only its acknowledgement, which closes the dialog
-  (see "The failure modal" in `docs/product/error-alerts.md`). A console session chosen in the optional Report to picker
+  (see "The failure modal" in `docs/product/error-alerts.md`). A hub session chosen in the optional Report to picker
   becoming unavailable returns the field to its default of reporting directly to the user, keeping the form open. The **Resume
   conversation** tab has no such field, since a resumed session is never bound (see
   `docs/product/resuming-a-conversation-by-its-session-id.md`).
@@ -112,10 +112,10 @@ when resumed. The choices, clearing and account-specific lists are described in 
 `docs/product/model-and-reasoning-effort.md`, and the switches in "Where the switches are set in the window" in
 `docs/product/compatibility-switches-in-launch-settings.md`.
 
-A console session has no project or Report to field and is never bound to another session. Opening it with the daemon
+A hub session has no project or Report to field and is never bound to another session. Opening it with the daemon
 protocol's `open_session` accepts an explicit agent and account as the dialog does. The UI supplies the localized
 `default_title` whether or not the user enters a name. An absent or blank `default_title` uses the current project
-or console name alone. The daemon trims `title` and uses the default when `title` is absent, `null` or blank.
+or workspace name alone. The daemon trims `title` and uses the default when `title` is absent, `null` or blank.
 
 ## Starting the session
 
@@ -135,7 +135,7 @@ The dialog takes no task: once up, a session the user opens by hand is in *await
 agent's prompt, and is given its work by typing into its conversation view; one opened on a found conversation is *done* instead,
 since it has a conversation from the start (see "Done, awaiting instructions and child sessions working" in
 `docs/product/session-statuses.md`). Only a session started with `open_session` — by a
-console session or a project session — or on another session's request that the user approved is handed an opening
+hub session or a project session — or on another session's request that the user approved is handed an opening
 prompt, the brief it is started with (see "Handing out a task: the brief" in `docs/product/hub-orchestration.md` and "On
 approval" in `docs/product/session-requests.md`); once up, it is in *working*.
 
@@ -143,7 +143,7 @@ A session in a folder its agent has not been told to trust can first stop on tha
 it takes up its task or reaches its prompt. A resumed session can stop on it as well; since a session left interrupted
 is relaunched only when it is selected or resumed, that is when its confirmation appears. In a project session
 Octoboard presses that confirmation for the user once they have given permission — for that project, or for a folder
-its directory lies under, whichever agent asked — or asks them first; a console session's is pressed without asking.
+its directory lies under, whichever agent asked — or asks them first; a hub session's is pressed without asking.
 See `docs/product/folder-trust.md`.
 
 If the launch itself is refused — the directory cannot be reached, the agent binary is not on the user's `PATH` (on a
@@ -166,20 +166,20 @@ conversation to lose, so Claude Code creates the directory itself and Octoboard 
 
 **When no agent is both added and installed, the window offers no way to open a session, before any of that** (an agent
 counts as installed until it has been determined unavailable; see "Which agents the agent pickers list" in
-`docs/product/consoles.md`). Every way into the session dialog is disabled: the console header's **+**, each project
-row's **+**, the **+** of either focus mode's header and of each project in a console session's focus mode; the
+`docs/product/workspaces.md`). Every way into the session dialog is disabled: the workspace header's **+**, each project
+row's **+**, the **+** of either focus mode's header and of each project in a hub session's focus mode; the
 project's empty row has no action, in the project list and in a project's focus mode alike; and no **+** offers to
 open a session with defaults (see "Opening a session with defaults" below). The project's empty row gives the same
-reason and icon as the console sessions section, replacing the offer to create its first session. Where the window
+reason and icon as the hub sessions section, replacing the offer to create its first session. Where the window
 says why:
 
 - when some supported agent is installed, or not yet determined unavailable, but none of those is added, the conversation view's
   empty panel, where it would otherwise offer a new session, says that no agent is added and offers **Add agent** (see
-  "A console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); the console sessions
+  "A workspace with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); the hub sessions
   section and a project's empty row, with room for less, say only that no agent is added, beside a bot icon;
 - when every agent has been determined unavailable, the conversation view's empty panel, where it would otherwise offer a new
-  session, says that no agent was found and how to make one available; the console sessions section and a project's
-  empty row say only that no agent was found on the user's `PATH`, beside a crossed-out bot icon (see "The console
+  session, says that no agent was found and how to make one available; the hub sessions section and a project's
+  empty row say only that no agent was found on the user's `PATH`, beside a crossed-out bot icon (see "The hub
   sessions section and the project list" in `docs/product/sidebar.md`).
 
 If this state comes about while the session dialog is open — the last such agent removed or found unavailable meanwhile
@@ -194,7 +194,7 @@ change the agent selected for opening a session with defaults.
 ## When the agent or the account cannot open a session
 
 **The daemon refuses to open a session of an agent that is not added.** Whatever opens it — the dialog, a session opened
-with defaults, the `open_session` request (with `resume_agent_session_id` too), a console or project session's
+with defaults, the `open_session` request (with `resume_agent_session_id` too), a hub or project session's
 `open_session` tool, or an approved session request — a new session whose agent, once resolved (see "Which agent a
 session uses" below), is not on the list of added agents is refused with `agent_not_added`, and nothing is recorded. The
 refusal names the agent and says it is not added, pointing to Settings → Agent accounts; in the window it is shown in an
@@ -209,7 +209,7 @@ reopening or restarting it is never refused for this.
 
 **The daemon refuses to open a session on a turned-off account** (see "Turning an account off" in
 `docs/product/agent-accounts.md`). Whatever opens it — the dialog, a session opened with defaults, the `open_session`
-request (with `resume_agent_session_id` too), a console or project session's `open_session` tool, a handoff's receiving
+request (with `resume_agent_session_id` too), a hub or project session's `open_session` tool, a handoff's receiving
 session, or an approved session request — a new session whose account, once resolved (see "Which account a session
 uses" below), named or inherited, is turned off is refused with `account_disabled`, and nothing is recorded; the user's
 own request is refused too. It is checked first, so a turned-off account is refused as turned off whatever its quota
@@ -236,7 +236,7 @@ same directory under any spelling, as soon as a later reading of the account fin
 for another reason raises nothing.
 
 **The daemon refuses to open a session for anyone else on an account that is not logged in**, since nobody may be at
-that conversation view to log in. Whatever opens it — a console or project session's `open_session` tool, a handoff's receiving
+that conversation view to log in. Whatever opens it — a hub or project session's `open_session` tool, a handoff's receiving
 session, an approved session request — a new session whose account, once resolved, is found not logged in by the
 reading the daemon holds at that moment is refused with `account_not_signed_in`, and nothing is recorded; the user's own
 handoff is refused too. The refusal carries `agent`,
@@ -275,8 +275,8 @@ can be refused this way too, with the accounts of several agents (see "The agent
 **Nothing is opened while the daemon shuts down.** Once it has begun to, every opening above, and every resume, is
 refused with `daemon_shutting_down` (see "Quitting" in `docs/product/application-lifecycle.md`).
 
-With every agent determined unavailable, a console session's `open_session` tool is refused as well, with a reason it
-can report that says the same (see "The console session's tools" in `docs/product/hub-orchestration.md`). Nothing is
+With every agent determined unavailable, a hub session's `open_session` tool is refused as well, with a reason it
+can report that says the same (see "The hub session's tools" in `docs/product/hub-orchestration.md`). Nothing is
 refused for an agent being unavailable while availability is still being determined: a session then opens or fails
 exactly as described above.
 
@@ -287,18 +287,18 @@ that opens the session dialog turns into its quick form: it shows a bolt in plac
 accessible name say it opens the session **with defaults**. Pressing it then opens the session at once, without the
 dialog. These are:
 
-- the console header's **+**, New console session (see "The console header" in `docs/product/sidebar.md`);
+- the workspace header's **+**, New hub session (see "The workspace header" in `docs/product/sidebar.md`);
 - each project row's **+** (see "Project rows" in `docs/product/sidebar-project-rows.md`);
 - the header's **+** in a project's focus mode (see "A project's focus mode" in `docs/product/focus-mode.md`);
-- in a console session's focus mode, each project's own **+** and the header's **+** menu of projects, where the project
-  chosen from a menu opened in this form is opened with defaults (see "A console session's focus mode" in
+- in a hub session's focus mode, each project's own **+** and the header's **+** menu of projects, where the project
+  chosen from a menu opened in this form is opened with defaults (see "A hub session's focus mode" in
   `docs/product/focus-mode.md`).
 
-The empty rows' and the conversation view's **New session** and **New console session** offers have no quick form; they always
+The empty rows' and the conversation view's **New session** and **New hub session** offers have no quick form; they always
 open the dialog.
 
 A **+** button pressed with the modifier opens with defaults even when the hold had not been noticed before the press.
-The console session focus mode's menu of projects takes its form as it opens and keeps it until it closes, whatever the
+The hub session focus mode's menu of projects takes its form as it opens and keeps it until it closes, whatever the
 modifier does meanwhile (see "The new-session menu" in `docs/product/focus-mode.md`). Creating from the keyboard
 follows "Creating sessions from the keyboard" in `docs/product/sidebar.md`. The hold ends when the key is released,
 when the window loses focus and when the page is hidden; a modifier already down while the window was in the background
@@ -313,17 +313,17 @@ The session opened is the one the dialog would open if submitted untouched, exce
   the session's own choice;
 - no model, reasoning effort or compatibility switch of its own, so all follow the parent;
 - a new conversation, never a resumed one;
-- **an independent project coordinator** that reports directly to the user. In a console session's focus mode, the
-  session reports to that console session, as it does when opened from the dialog there.
+- **an independent project coordinator** that reports directly to the user. In a hub session's focus mode, the
+  session reports to that hub session, as it does when opened from the dialog there.
 
 It is listed as *starting* and selected, as a session opened from the dialog is, and a launch failure is reported the
-same way (see above). A refusal is shown in an error alert titled "Could not open a session". When the console session
+same way (see above). A refusal is shown in an error alert titled "Could not open a session". When the hub session
 it would be bound to is no longer available — archived or gone — nothing is sent, and an error alert titled "Cannot open
 a session" says so, with the same message the dialog shows in that case, then the remedy: if that session was archived,
 choose **View archive**, then **Reopen** on it; otherwise start a session with **New session**. It is a known failure
 (`quick_create_owner_gone`) and asks for no report. The other cases below in which nothing is sent are titled "Cannot
 open a session" too. Only one session opens with defaults at a time: further presses are ignored until the daemon has
-answered the previous one. If the sidebar has switched to another console by the time the answer arrives, the session is
+answered the previous one. If the sidebar has switched to another workspace by the time the answer arrives, the session is
 still opened but not selected.
 
 When no agent is both added and installed, no **+** shows its quick form, and every one of them is disabled (see "When
@@ -353,7 +353,7 @@ Then:
   acknowledgement button, with no recovery instructions, account-management button or request to report an issue. For
   the agent it says that the agent is not installed or not added, with what to do about it: to install its CLI, or to
   add it, with **Add agent** (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`);
-- in the **+** menu of projects in a console session's focus mode, opened in its quick form, each such project is
+- in the **+** menu of projects in a hub session's focus mode, opened in its quick form, each such project is
   disabled, with the same short reason as a note under its name; it stays reachable with the arrow keys,
   and its accessible name ends with that note.
 
@@ -365,13 +365,13 @@ In descending priority:
 
 1. the agent chosen for this session when it was opened;
 2. the project's default agent;
-3. the console's default agent for project sessions;
-4. the console's default agent for console sessions.
+3. the workspace's default agent for project sessions;
+4. the workspace's default agent for hub sessions.
 
-A console session has no project, so it uses the agent chosen for that session, or the console's default agent for
-console sessions when none is given; the default for project sessions never applies to it. Both console defaults are in
-`docs/product/consoles.md`. Console sessions of different agents can run alongside each other in the same console, and
-all read the same instruction file, described in "The console session's instruction file" in
+A hub session has no project, so it uses the agent chosen for that session, or the workspace's default agent for
+hub sessions when none is given; the default for project sessions never applies to it. Both workspace defaults are in
+`docs/product/workspaces.md`. Hub sessions of different agents can run alongside each other in the same workspace, and
+all read the same instruction file, described in "The hub session's instruction file" in
 `docs/product/launching-agents.md`.
 
 This order supplies the initial agent for the session dialog, a session opened with defaults, and a session of a
@@ -401,13 +401,13 @@ records belong to a specific agent and cannot be moved across agents.
 The account of the session's agent, in descending priority:
 
 1. the account chosen for this session when it was opened;
-2. the project's account for that agent, where the project does not leave it to its console — a project set to **the
-   agent's default account** ends the chain there, whatever the console names;
-3. the console's account for that agent;
+2. the project's account for that agent, where the project does not leave it to its workspace — a project set to **the
+   agent's default account** ends the chain there, whatever the workspace names;
+3. the workspace's account for that agent;
 4. that agent's default account.
 
-A console session carries no project, so after its own account choice its chain goes straight to the console's
-reference. A project leaves the account to the console for every agent it inherits for, which is how every project
+A hub session carries no project, so after its own account choice its chain goes straight to the workspace's
+reference. A project leaves the account to the workspace for every agent it inherits for, which is how every project
 starts (see "The project's account, model and reasoning effort" in `docs/product/projects.md`). What 2 to 4 settle is
 the session's **inherited account**. The session's account is named in its agent icon's tooltip and its accessible
 session name (see "Session rows" in `docs/product/sidebar-session-rows.md`), and on the line beside the agent icon of
@@ -450,7 +450,7 @@ Who makes the pick:
 - Opening a session with defaults uses the account the dialog would open on for the default agent, and sends it the same
   way (see "Opening a session with defaults" above).
 - `open_session` and `request_session`, when `account` is left out or blank, and an `open_session` request that names no
-  account, have the daemon make the same pick, in the caller's own console and in another console (see "The agent and
+  account, have the daemon make the same pick, in the caller's own workspace and in another workspace (see "The agent and
   account of a session a session starts" in `docs/product/hub-orchestration.md`).
 - The **Resume conversation** tab does not follow the pick. It sends the agent and account that hold the conversation,
   shown locked, when that account can still be selected (see
@@ -459,7 +459,7 @@ Who makes the pick:
   agent's accounts only (see "Handing off from an owner's tool" in `docs/product/handing-off-sessions.md`).
 
 For `open_session`, `request_session` and `handoff_session`, the caller's usable account can take the place of the
-inherited account when both sessions are in the same console and use the same agent; see "The agent and account of a
+inherited account when both sessions are in the same workspace and use the same agent; see "The agent and account of a
 session a session starts" in `docs/product/hub-orchestration.md`. Their agent and account are settled when the call is
 made, so a session request keeps that pair while waiting for approval. A handoff's account
 selection stays within its receiving agent and follows "Handing off from an owner's tool" or "Handing off from the
@@ -510,7 +510,7 @@ same agent is taken when that one cannot be used, and the setting never moves a 
 switch is off the row's description says what turning it on will
 do, and while it is on it says what is happening now: a new session uses the account whose weekly limit resets soonest,
 so usage left before a reset is not wasted. The daemon stores it as `auto_select_account` and keeps it, so every window
-shows the same; how it saves is in "How switches save" in `docs/product/settings.md`. A console session may read it but
+shows the same; how it saves is in "How switches save" in `docs/product/settings.md`. A hub session may read it but
 not change it, as with every setting of Agent accounts, and a configuration export that includes the accounts carries
 it (see "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md` and "The
 agent account settings an export carries" in `docs/product/settings-in-a-configuration.md`). Which account is chosen,
@@ -522,8 +522,8 @@ move a session that is already running (see "Automatically switch accounts at th
 ## Which model and reasoning effort a session uses
 
 A session uses its own model and reasoning effort choices, each independently, or inherits the current defaults for its
-agent: a project session from its project, else its console's project session pair; a console session from its console's
-console session pair. The inheritance, explicit clearing and persistence rules are in
+agent: a project session from its project, else its workspace's project session pair; a hub session from its workspace's
+hub session pair. The inheritance, explicit clearing and persistence rules are in
 `docs/product/model-and-reasoning-effort.md`. How the resolved values reach the agent is in "The model and reasoning
 effort" in `docs/product/launching-agents.md`. Its compatibility switches are resolved the same way, each on its own,
 with the agent-level value last (see "Which value a launch uses" in

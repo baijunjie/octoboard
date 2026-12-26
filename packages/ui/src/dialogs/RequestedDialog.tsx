@@ -9,7 +9,7 @@ import { sessionNamePrefix, sessionTitleForPrefix } from "../sessions/sessionLab
 import { useDaemon, useOwnerSessions, useSession } from "../store";
 import { ArchiveSessionDialog } from "./confirmations/ArchiveSessionDialog";
 import { DeleteArchivedDialog } from "./confirmations/DeleteArchivedDialog";
-import { DeleteConsoleDialog } from "./confirmations/DeleteConsoleDialog";
+import { DeleteWorkspaceDialog } from "./confirmations/DeleteWorkspaceDialog";
 import { DeleteProjectDialog } from "./confirmations/DeleteProjectDialog";
 import { DeleteSessionDialog } from "./confirmations/DeleteSessionDialog";
 import { OpenSessionInAppDialog } from "./confirmations/OpenSessionInAppDialog";
@@ -17,7 +17,7 @@ import { MemoryDialog } from "./memory/MemoryDialog";
 import { PullMergeProjectBranchDialog } from "./confirmations/PullMergeProjectBranchDialog";
 import { RestoreProjectChangesDialog } from "./confirmations/RestoreProjectChangesDialog";
 import { UnbindSessionDialog } from "./confirmations/UnbindSessionDialog";
-import { ConsoleDialog } from "./ConsoleDialog";
+import { WorkspaceDialog } from "./WorkspaceDialog";
 import type { DialogRequest } from "./dialogRequest";
 import { HandoffDialog } from "./HandoffDialog";
 import { ProjectDialog } from "./ProjectDialog";
@@ -26,10 +26,10 @@ import { SessionModelDialog } from "./SessionModelDialog";
 import type { SessionModelChange } from "../sessions/sessionModel";
 import { SwitchAccountDialog } from "./SwitchAccountDialog";
 
-/** The session dialog over the console's console sessions, read from the store: the owners it offers.
+/** The session dialog over the workspace's hub sessions, read from the store: the owners it offers.
  * The list is the same array until one of them changes. */
 function SessionDialogOverOwners(props: Omit<React.ComponentProps<typeof SessionDialog>, "sessions">): React.ReactElement {
-  const owners = useOwnerSessions(props.console.id);
+  const owners = useOwnerSessions(props.workspace.id);
   return <SessionDialog {...props} sessions={owners} />;
 }
 
@@ -66,34 +66,34 @@ export function RequestedDialog({
   const { request } = useDaemon();
 
   switch (dialog.kind) {
-    case "new-console":
-      return <ConsoleDialog onClose={onClose} />;
-    case "edit-console":
-      return <ConsoleDialog console={dialog.console} onClose={onClose} />;
+    case "new-workspace":
+      return <WorkspaceDialog onClose={onClose} />;
+    case "edit-workspace":
+      return <WorkspaceDialog workspace={dialog.workspace} onClose={onClose} />;
     case "import-configuration":
       return <ImportConfigurationDialog onClose={onClose} />;
-    case "console-memory":
-      return <MemoryDialog target={{ kind: "console", console: dialog.console }} onClose={onClose} />;
+    case "workspace-memory":
+      return <MemoryDialog target={{ kind: "workspace", workspace: dialog.workspace }} onClose={onClose} />;
     case "project-memory":
       return <MemoryDialog target={{ kind: "project", project: dialog.project }} onClose={onClose} />;
-    case "delete-console":
-      return <DeleteConsoleDialog console={dialog.console} onClose={onClose} />;
+    case "delete-workspace":
+      return <DeleteWorkspaceDialog workspace={dialog.workspace} onClose={onClose} />;
     case "new-project":
-      return <ProjectDialog consoleId={dialog.console.id} onClose={onClose} />;
+      return <ProjectDialog workspaceId={dialog.workspace.id} onClose={onClose} />;
     case "edit-project":
-      return <ProjectDialog consoleId={dialog.project.console_id} project={dialog.project} onClose={onClose} />;
+      return <ProjectDialog workspaceId={dialog.project.workspace_id} project={dialog.project} onClose={onClose} />;
     case "restore-project-changes":
       return <RestoreProjectChangesDialog project={dialog.project} onClose={onClose} />;
     case "pull-merge-project-branch":
       return <PullMergeProjectBranchDialog project={dialog.project} ahead={dialog.ahead} behind={dialog.behind} onClose={onClose} />;
     case "delete-project":
       return <DeleteProjectDialog project={dialog.project} onClose={onClose} />;
-    case "new-console-session":
-      return <SessionDialogOverOwners console={dialog.console} onClose={onClose} onOpened={onSessionOpened} onResume={onResumeSession} />;
+    case "new-hub-session":
+      return <SessionDialogOverOwners workspace={dialog.workspace} onClose={onClose} onOpened={onSessionOpened} onResume={onResumeSession} />;
     case "new-session":
       return (
         <SessionDialogOverOwners
-          console={dialog.console}
+          workspace={dialog.workspace}
           project={dialog.project}
           binding={dialog.binding}
           onClose={onClose}

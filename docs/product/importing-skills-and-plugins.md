@@ -4,7 +4,7 @@ How a skill or plugin gets into Octoboard's library from a source the user names
 daemon's host, or a git repository. What the library is, and how its packages reach sessions, is in
 `docs/product/skills-and-plugins.md`; installing from a plugin marketplace is in
 `docs/product/plugin-marketplaces-and-updates.md`. Settings imports through its Import dialog (see "The Import dialog"
-in `docs/product/skills-and-plugins-settings.md`), a console session through `import_extension` (see
+in `docs/product/skills-and-plugins-settings.md`), a hub session through `import_extension` (see
 `docs/product/skill-and-plugin-tools.md`).
 
 ## Sources

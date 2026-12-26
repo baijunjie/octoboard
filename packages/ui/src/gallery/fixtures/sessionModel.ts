@@ -3,27 +3,27 @@ import { FIXTURE_PROVIDERS, servedLabel } from "../../fixtures/fixtureProviders"
 import type { Session } from "../../protocol";
 import { describing, type Ui } from "../../fixtures/interact";
 import type { Scenario } from "../scenario";
-import { accountOf, consoleOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { accountOf, workspaceOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 import type { FixtureError } from "../../fixtures/sampleFiles";
 
 import { sessionUpdated } from "./liveChanges";
 
 const GROUP = "Sidebar sessions";
 
-const console_ = consoleOf("c-1", "Main");
-const web = projectOf("p-1", console_.id, "Website");
+const workspace_ = workspaceOf("c-1", "Main");
+const web = projectOf("p-1", workspace_.id, "Website");
 
 // A running session that chose its own model and effort, and one still launching.
-const running = sessionOf("s-model-running", console_.id, web.id, "Rework the result ranking", "idle", {
+const running = sessionOf("s-model-running", workspace_.id, web.id, "Rework the result ranking", "idle", {
   started_at: minutesAgo(50),
   model: "sonnet",
   effort: "medium",
   observed_model: "claude-sonnet-5-5",
   observed_effort: "medium",
 });
-const starting = sessionOf("s-model-starting", console_.id, web.id, "Set up the search index", "starting", { started_at: minutesAgo(1) });
+const starting = sessionOf("s-model-starting", workspace_.id, web.id, "Set up the search index", "starting", { started_at: minutesAgo(1) });
 
-const state = snapshotState({ consoles: [console_], projects: [web], sessions: [running, starting] });
+const state = snapshotState({ workspaces: [workspace_], projects: [web], sessions: [running, starting] });
 const menuState = {
   ...state,
   settings: { ...state.settings!, accounts: [accountOf("a-model-work", "claude", "Work", "/Users/dev/.claude-work")] },
@@ -31,7 +31,7 @@ const menuState = {
 
 // The session chose its model and effort and its records have not named any yet, as right after a change.
 const chosen = { ...running, model: "opus", effort: "high", observed_model: undefined, observed_effort: undefined };
-const chosenState = snapshotState({ consoles: [console_], projects: [web], sessions: [chosen] });
+const chosenState = snapshotState({ workspaces: [workspace_], projects: [web], sessions: [chosen] });
 
 const openMenu = (title: string) => (ui: Ui) => ui.press(ui.t("sidebar.session.actions", { title }));
 const openDialog = (title: string) => [openMenu(title), (ui: Ui) => ui.press(ui.t("sidebar.session.changeModel"))];
@@ -78,7 +78,7 @@ export const sessionModelScenarios: Scenario[] = [
     title: "Focus mode card menu with Change model",
     description: "The actions menu of the Rework the result ranking card offers Change model, enabled, with the chip icon, after Copy session ID and above Switch account, followed by Hand off, as in the sidebar row's menu. The Set up the search index card, still starting, reads Starting.",
     state: menuState,
-    preferences: { sidebarConsole: console_.id, sidebarFocus: `project:${web.id}` },
+    preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `project:${web.id}` },
     steps: [openMenu(running.title)],
   },
   {
@@ -136,7 +136,7 @@ export const sessionModelScenarios: Scenario[] = [
     title: "Session row agent mark tooltip right after a model change",
     description: "The pointer rests on the Claude Code mark of Rework the result ranking, which was restarted with Opus and high: its records have named no model yet, so the tooltip shows the session's own choice, Opus and high, where it showed the model it ran before, under the default account.",
     state: chosenState,
-    preferences: { sidebarConsole: console_.id },
+    preferences: { sidebarWorkspace: workspace_.id },
     steps: [(ui) => ui.hoverSessionAgent(ui.session(chosen.title), providerLabel(ui.t, FIXTURE_PROVIDERS, "claude"), { account: ui.t("settings.accounts.defaultName"), model: "Opus", effort: "high" })],
   },
   {

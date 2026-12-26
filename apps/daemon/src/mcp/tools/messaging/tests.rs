@@ -1,7 +1,7 @@
 use crate::coordinator;
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{
-    arguments, peer_state, project_session, shared_console_state, with_status,
+    arguments, peer_state, project_session, shared_workspace_state, with_status,
 };
 use crate::protocol::{error_code, AgentId, CodedError, SessionStatus};
 use crate::session_tools::catalogue::qualified_tool_name;
@@ -14,7 +14,7 @@ use serde_json::json;
 #[tokio::test]
 async fn information_for_an_interrupted_session_is_kept_for_its_resume() {
     let (state, _dir) = peer_state("peer-share-interrupted");
-    let console_a = running(&state, "a");
+    let workspace_a = running(&state, "a");
     with_status(&state, "of-a", SessionStatus::Interrupted);
     let share = |target: &'static str| {
         let state = state.clone();
@@ -50,7 +50,7 @@ async fn information_for_an_interrupted_session_is_kept_for_its_resume() {
         "{text}"
     );
     assert!(text.trim_end().ends_with(" UTC."), "{text}");
-    assert!(output_containing(&console_a, "the port moved").contains("Copy of information"));
+    assert!(output_containing(&workspace_a, "the port moved").contains("Copy of information"));
 
     // `get_session` counts it among the messages waiting for the session.
     let described = call(
@@ -116,7 +116,7 @@ async fn the_copy_for_an_interrupted_owner_is_kept() {
 /// refused as a blank message is, and nothing is written.
 #[tokio::test]
 async fn an_instruction_with_invisible_text_only_is_refused() {
-    let (state, _dir) = shared_console_state("send-invisible-instruction");
+    let (state, _dir) = shared_workspace_state("send-invisible-instruction");
     let _of_a = running(&state, "of-a");
     let err = call(
         &state,
@@ -141,7 +141,7 @@ async fn an_instruction_with_invisible_text_only_is_refused() {
 /// points at `resume_session`, whose `text` delivers it on relaunch.
 #[tokio::test]
 async fn a_message_for_an_interrupted_session_points_at_resume_session() {
-    let (state, _dir) = shared_console_state("send-to-interrupted");
+    let (state, _dir) = shared_workspace_state("send-to-interrupted");
     with_status(&state, "of-a", SessionStatus::Interrupted);
     let err = call(
         &state,
@@ -167,7 +167,7 @@ async fn a_message_for_an_interrupted_session_points_at_resume_session() {
 /// The same pointer, said for an archived session.
 #[tokio::test]
 async fn a_message_for_an_archived_session_points_at_resume_session() {
-    let (state, _dir) = shared_console_state("send-to-archived");
+    let (state, _dir) = shared_workspace_state("send-to-archived");
     with_status(&state, "of-a", SessionStatus::Archived);
     let err = call(
         &state,
@@ -194,7 +194,7 @@ async fn a_message_for_an_archived_session_points_at_resume_session() {
 /// differs from Claude Code's.
 #[tokio::test]
 async fn the_pointer_to_resume_session_is_named_as_the_callers_agent_shows_it() {
-    let (state, _dir) = shared_console_state("send-to-archived-grok-caller");
+    let (state, _dir) = shared_workspace_state("send-to-archived-grok-caller");
     with_status(&state, "of-a", SessionStatus::Archived);
     let mut caller = state.store.get_session("a").unwrap().unwrap();
     caller.agent = AgentId::GROK;
@@ -215,7 +215,7 @@ async fn the_pointer_to_resume_session_is_named_as_the_callers_agent_shows_it() 
 /// An `open_items` that is not a list of strings is refused rather than read as none.
 #[tokio::test]
 async fn a_report_refuses_open_items_that_are_not_strings() {
-    let (state, _dir) = shared_console_state("report-open-items");
+    let (state, _dir) = shared_workspace_state("report-open-items");
     let err = call(
         &state,
         "of-a",
@@ -230,7 +230,7 @@ async fn a_report_refuses_open_items_that_are_not_strings() {
 /// `owner_items` is read like `open_items`: one that is not a list of strings is refused.
 #[tokio::test]
 async fn a_report_refuses_owner_items_that_are_not_strings() {
-    let (state, _dir) = shared_console_state("report-owner-items");
+    let (state, _dir) = shared_workspace_state("report-owner-items");
     let err = call(
         &state,
         "of-a",
@@ -242,16 +242,16 @@ async fn a_report_refuses_owner_items_that_are_not_strings() {
     assert_eq!(err.to_string(), "`owner_items` must be an array of strings");
 }
 
-/// Information reaches any running session but the caller: one of another project or console,
-/// and a console session, which can share information itself too.
+/// Information reaches any running session but the caller: one of another project or workspace,
+/// and a hub session, which can share information itself too.
 #[tokio::test]
 async fn information_reaches_any_running_session_but_the_caller() {
     let (state, _dir) = peer_state("peer-share-scope");
-    let console_a = running(&state, "a");
+    let workspace_a = running(&state, "a");
     let foreign = running(&state, "foreign");
     let loose = running(&state, "loose");
     for (caller, target, live) in [
-        ("mine", "a", &console_a),
+        ("mine", "a", &workspace_a),
         ("mine", "foreign", &foreign),
         ("a", "loose", &loose),
     ] {
@@ -283,7 +283,7 @@ async fn information_reaches_any_running_session_but_the_caller() {
 }
 
 /// Information arrives framed as information from a session that is not the receiver's owner,
-/// and the receiver's owner, a console session or a project session, is sent a copy; when the
+/// and the receiver's owner, a hub session or a project session, is sent a copy; when the
 /// sender is the owner it is told so instead, and nobody is copied.
 #[tokio::test]
 async fn information_is_framed_and_copied_to_the_receivers_owner() {
@@ -302,7 +302,7 @@ async fn information_is_framed_and_copied_to_the_receivers_owner() {
     };
     let loose = running(&state, "loose");
     let of_a = running(&state, "of-a");
-    let console_a = running(&state, "a");
+    let workspace_a = running(&state, "a");
     let starter = running(&state, "starter");
     let mine = running(&state, "mine");
 
@@ -319,7 +319,7 @@ async fn information_is_framed_and_copied_to_the_receivers_owner() {
         "{seen}"
     );
 
-    // Receiver owned by a console session: that session is sent the copy.
+    // Receiver owned by a hub session: that session is sent the copy.
     let result = share("loose", "of-a").await.unwrap();
     assert!(result["note"]
         .as_str()
@@ -335,7 +335,7 @@ async fn information_is_framed_and_copied_to_the_receivers_owner() {
         ),
         "{seen}"
     );
-    let copy = output_containing(&console_a, "the port moved").replace("\r\n", "\n");
+    let copy = output_containing(&workspace_a, "the port moved").replace("\r\n", "\n");
     assert!(
         copy.contains(
             "Copy of information shared with your child session, the project session `of-a` \
@@ -389,10 +389,10 @@ async fn a_siblings_share_is_copied_to_the_parent_with_the_sender_as_its_child()
     let (state, _dir) = peer_state("peer-share-sibling");
     state
         .store
-        .insert_session(&project_session("of-a-2", "console-1", Some("a")))
+        .insert_session(&project_session("of-a-2", "workspace-1", Some("a")))
         .unwrap();
     let of_a = running(&state, "of-a");
-    let console_a = running(&state, "a");
+    let workspace_a = running(&state, "a");
     running(&state, "of-a-2");
 
     call(
@@ -414,7 +414,7 @@ async fn a_siblings_share_is_copied_to_the_parent_with_the_sender_as_its_child()
         ),
         "{seen}"
     );
-    let copy = output_containing(&console_a, "the port moved").replace("\r\n", "\n");
+    let copy = output_containing(&workspace_a, "the port moved").replace("\r\n", "\n");
     assert!(
         copy.contains(
             "Copy of information shared with your child session, the project session `of-a` \
@@ -428,13 +428,13 @@ async fn a_siblings_share_is_copied_to_the_parent_with_the_sender_as_its_child()
 }
 
 /// An instruction reaches the session headed as its parent session's, naming that session's kind,
-/// id and title, a console session's as a project session's, with the text after it as written.
+/// id and title, a hub session's as a project session's, with the text after it as written.
 #[tokio::test]
 async fn an_instruction_is_headed_as_the_parent_sessions() {
     let (state, _dir) = peer_state("peer-instruct-header");
     let mine = running(&state, "mine");
     let of_a = running(&state, "of-a");
-    for (caller, live, kind) in [("starter", &mine, "project"), ("a", &of_a, "console")] {
+    for (caller, live, kind) in [("starter", &mine, "project"), ("a", &of_a, "hub")] {
         let title = state.session_record(caller).unwrap().title;
         let result = call(
             &state,
@@ -585,7 +585,7 @@ async fn an_instruction_is_noted_as_sent_by_its_caller() {
 async fn information_is_noted_as_sent_by_its_sender_and_the_owners_copy_by_nobody() {
     let (state, _dir) = peer_state("peer-share-sender");
     let of_a = running(&state, "of-a");
-    let console_a = running(&state, "a");
+    let workspace_a = running(&state, "a");
     let result = call(
         &state,
         "loose",
@@ -597,7 +597,7 @@ async fn information_is_noted_as_sent_by_its_sender_and_the_owners_copy_by_nobod
     assert_eq!(result["delivered"], true);
     output_containing(&of_a, "the port moved");
     // The copy went through the owner's queue too.
-    assert!(output_containing(&console_a, "the port moved").contains("Copy of information"));
+    assert!(output_containing(&workspace_a, "the port moved").contains("Copy of information"));
     assert_eq!(noted_senders(&state), ["loose"]);
 }
 

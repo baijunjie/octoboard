@@ -6,7 +6,7 @@ export function RailSeparator({ drawn = true, ...rest }: { drawn?: boolean } & R
   return <div aria-hidden="true" {...rest} className={`groove-t w-8 shrink-0 ${drawn ? "" : "invisible"}`} />;
 }
 
-/** The free space of the rail's stack, between the consoles and the bottom group: it takes what is left and pushes the
+/** The free space of the rail's stack, between the workspaces and the bottom group: it takes what is left and pushes the
  * group down. Its own `-mb-2` takes back the gap that follows it, so that with no space left the items either side of it
  * are one gap apart, as any two neighbours are, and not two. */
 export const RailSpacer = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(function RailSpacer(props, ref) {

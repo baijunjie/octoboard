@@ -16,8 +16,8 @@ use crate::messaging::delivery;
 use crate::messaging::owner_notices;
 use crate::processes::ledger::PendingLaunch;
 use crate::protocol::{
-    error_code, AgentId, CodedError, Console, GitWorkflowSettings, Launch, ProcessTree, Project,
-    Session, SessionKind, SessionStatus, TerminalAppearance,
+    error_code, AgentId, CodedError, GitWorkflowSettings, Launch, ProcessTree, Project, Session,
+    SessionKind, SessionStatus, TerminalAppearance, Workspace,
 };
 use crate::providers::ProviderSettings;
 use crate::session::dialogs;
@@ -274,7 +274,7 @@ fn readable_model(agent: AgentId, model: &Option<String>) -> Option<String> {
 }
 
 /// The model, reasoning effort and compatibility switches a session of `project` launches `agent`
-/// with when it chose none: for each value independently, the project's own, else its console's
+/// with when it chose none: for each value independently, the project's own, else its workspace's
 /// project session value, else `None`, unset (a switch then follows the agent's own value): the
 /// effort is then the agent's own default, and the model
 /// [`launch_settings::launch_default_model`]'s (for Claude Code, the best one the account may use
@@ -282,30 +282,33 @@ fn readable_model(agent: AgentId, model: &Option<String>) -> Option<String> {
 /// own launch settings, since each has its own models, efforts and compatibility switches.
 pub(crate) fn project_launch_settings(
     project: &Project,
-    console: &Console,
+    workspace: &Workspace,
     agent: AgentId,
 ) -> Launch {
     let own = project.launch.get(agent);
-    let console_launch = console.project_session_launch.get(agent);
-    let mut compatibility = console_launch.compatibility.clone();
+    let workspace_launch = workspace.project_session_launch.get(agent);
+    let mut compatibility = workspace_launch.compatibility.clone();
     compatibility.extend(own.compatibility.clone());
     Launch {
         model: readable_model(agent, &own.model)
-            .or_else(|| readable_model(agent, &console_launch.model)),
-        effort: own.effort.clone().or_else(|| console_launch.effort.clone()),
+            .or_else(|| readable_model(agent, &workspace_launch.model)),
+        effort: own
+            .effort
+            .clone()
+            .or_else(|| workspace_launch.effort.clone()),
         compatibility,
     }
 }
 
 /// The model, reasoning effort and held compatibility switches a session of `agent` inherits:
-/// a console session (`project` none) reads its console's console session settings, a project
-/// session its project's with its console's project session settings behind them (see
+/// a hub session (`project` none) reads its workspace's hub session settings, a project
+/// session its project's with its workspace's project session settings behind them (see
 /// [`project_launch_settings`]).
-fn inherited_launch(project: Option<&Project>, console: &Console, agent: AgentId) -> Launch {
+fn inherited_launch(project: Option<&Project>, workspace: &Workspace, agent: AgentId) -> Launch {
     match project {
-        Some(project) => project_launch_settings(project, console, agent),
+        Some(project) => project_launch_settings(project, workspace, agent),
         None => {
-            let launch = console.launch.get(agent);
+            let launch = workspace.launch.get(agent);
             Launch {
                 model: readable_model(agent, &launch.model),
                 effort: launch.effort.clone(),
@@ -315,8 +318,8 @@ fn inherited_launch(project: Option<&Project>, console: &Console, agent: AgentId
     }
 }
 
-/// The model and reasoning effort `session` is launched with, for its own agent: a console session
-/// reads its console's console session pair, a project session its project's with its console's
+/// The model and reasoning effort `session` is launched with, for its own agent: a hub session
+/// reads its workspace's hub session pair, a project session its project's with its workspace's
 /// project session pair behind it (see [`project_launch_settings`]), unless that field has a
 /// session override. Inherited values are read at every launch, while an override (including
 /// explicitly leaving it unset, so that the default model applies) survives resumes and account
@@ -325,8 +328,8 @@ pub(crate) fn launch_settings(
     state: &Arc<AppState>,
     session: &Session,
 ) -> Result<(Option<String>, Option<String>)> {
-    let (project, console) = session_scope(state, session)?;
-    let inherited = inherited_launch(project.as_ref(), &console, session.agent);
+    let (project, workspace) = session_scope(state, session)?;
+    let inherited = inherited_launch(project.as_ref(), &workspace, session.agent);
     Ok((
         match &session.model {
             Some(own) => readable_model(session.agent, own),
@@ -337,15 +340,15 @@ pub(crate) fn launch_settings(
 }
 
 /// The compatibility switches `session` is launched with that some level holds a value for: its
-/// own, else its project's, else its console's set for its kind of session (see
+/// own, else its project's, else its workspace's set for its kind of session (see
 /// [`launch_settings`]); a switch no level holds is the agent's own value, which
 /// [`launch_provider_settings`] adds.
 pub(crate) fn launch_compatibility(
     state: &Arc<AppState>,
     session: &Session,
 ) -> Result<BTreeMap<String, bool>> {
-    let (project, console) = session_scope(state, session)?;
-    let mut held = inherited_launch(project.as_ref(), &console, session.agent).compatibility;
+    let (project, workspace) = session_scope(state, session)?;
+    let mut held = inherited_launch(project.as_ref(), &workspace, session.agent).compatibility;
     held.extend(session.compatibility.clone());
     Ok(held)
 }
@@ -415,7 +418,7 @@ pub(super) async fn check_launch_settings(
     agent: AgentId,
     account_id: Option<String>,
     project: Option<&Project>,
-    console: &Console,
+    workspace: &Workspace,
     model: Option<Option<String>>,
     effort: Option<Option<String>>,
     checked: SettingsChecked<'_>,
@@ -423,11 +426,11 @@ pub(super) async fn check_launch_settings(
     // A stored `best` is no model, so it is no change when the model is edited back to unset.
     let model = normalize_session_launch_setting(model).map(|model| readable_model(agent, &model));
     let effort = normalize_session_launch_setting(effort);
-    // A session that chose no model takes the project's, else the console's project session one,
-    // or for a console session the console's console session one.
+    // A session that chose no model takes the project's, else the workspace's project session one,
+    // or for a hub session the workspace's hub session one.
     let effective_model = match &model {
         Some(model) => model.clone(),
-        None => inherited_launch(project, console, agent).model,
+        None => inherited_launch(project, workspace, agent).model,
     };
     let given = |value: &Option<Option<String>>, had: Option<&Option<Option<String>>>| {
         value.clone().filter(|_| had != Some(value)).flatten()
@@ -448,18 +451,18 @@ pub(super) async fn check_launch_settings(
     Ok((model, effort))
 }
 
-/// The project a session belongs to, if any, and its console, which its launch settings fall
+/// The project a session belongs to, if any, and its workspace, which its launch settings fall
 /// back on.
 pub(super) fn session_scope(
     state: &AppState,
     session: &Session,
-) -> Result<(Option<Project>, Console)> {
+) -> Result<(Option<Project>, Workspace)> {
     let project = match &session.project_id {
         Some(project_id) => Some(state.store.require_project(project_id)?),
         None => None,
     };
-    let console = state.store.require_console(&session.console_id)?;
-    Ok((project, console))
+    let workspace = state.store.require_workspace(&session.workspace_id)?;
+    Ok((project, workspace))
 }
 
 /// The model, reasoning effort and compatibility switches a user changed for a switch or a resume,
@@ -503,13 +506,13 @@ pub(super) async fn checked_launch_overrides(
     check_compatibility(session.agent, &edit.compatibility)?;
     let mut compatibility = session.compatibility.clone();
     apply_compatibility(&mut compatibility, &edit.compatibility);
-    let (project, console) = session_scope(state, session)?;
+    let (project, workspace) = session_scope(state, session)?;
     let checked = check_launch_settings(
         state,
         session.agent,
         account_id,
         project.as_ref(),
-        &console,
+        &workspace,
         edit.model.or_else(|| session.model.clone()),
         edit.effort.or_else(|| session.effort.clone()),
         SettingsChecked::All,
@@ -523,7 +526,7 @@ pub(super) async fn checked_launch_overrides(
 }
 
 /// The index of a project session's place's memory as it stands now, which its role description
-/// carries as a launch snapshot; empty for a console session, whose index its instruction file
+/// carries as a launch snapshot; empty for a hub session, whose index its instruction file
 /// carries instead, and while Octoboard's memory is off.
 fn launch_memory(
     state: &AppState,
@@ -540,7 +543,7 @@ fn launch_memory(
 }
 
 /// What the extension library gives a launch of `session`: the packages its assignment rules
-/// resolve for its console, its kind and its agent, read out of their directories off the runtime.
+/// resolve for its workspace, its kind and its agent, read out of their directories off the runtime.
 /// Resolved at every launch, so a change of rules reaches new and restarted sessions; the versions
 /// resolved are recorded as the session's with them (`extensions::resolve_for_launch`) before the
 /// agent starts. The connectors' secrets are read from the credential store with them.
@@ -563,7 +566,7 @@ async fn launch_extensions(
 }
 
 /// The git workflow settings in force for a project session's project as this launch is assembled,
-/// which shape the rule its role text carries; none for a console session, which is given no rule.
+/// which shape the rule its role text carries; none for a hub session, which is given no rule.
 fn launch_git_workflow_settings(
     state: &Arc<AppState>,
     session: &Session,
@@ -617,12 +620,12 @@ pub(super) async fn start_process(
     // Read once, so that the instruction file, the tools offered, the memory text and the agent's
     // own memory all follow the same value of the setting.
     let memory_enabled = state.store.memory_enabled()?;
-    // Refresh the instruction file on every console launch, resume and account switch. A missing
+    // Refresh the instruction file on every workspace launch, resume and account switch. A missing
     // directory is left to the launch, whose refusal names it, rather than failing here on the write.
-    if session.kind == SessionKind::Console && cwd.is_dir() {
-        super::console_workdir::refresh_console_session_instructions_with(
+    if session.kind == SessionKind::Hub && cwd.is_dir() {
+        super::workspace_workdir::refresh_hub_session_instructions_with(
             &state.store,
-            &session.console_id,
+            &session.workspace_id,
             memory_enabled,
         )?;
     }

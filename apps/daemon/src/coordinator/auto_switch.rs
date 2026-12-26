@@ -735,7 +735,7 @@ async fn wait_for_claim(state: &Arc<AppState>, id: &str) {
 
 /// The account `session` would be moved to, if any qualifies: for a provider with a quota window
 /// the one automatic selection would rank first, for one without the first usable account in the
-/// saved order (a new session takes its console's or project's account first), in both cases
+/// saved order (a new session takes its workspace's or project's account first), in both cases
 /// without the account it is on and the ones it was moved off for a limit lately. The outer
 /// `Option` is whether one qualifies, the inner one the account (`None` the default account).
 fn pick_target(state: &Arc<AppState>, session: &Session) -> Result<Option<Option<String>>> {

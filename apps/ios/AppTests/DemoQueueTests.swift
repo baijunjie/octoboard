@@ -26,8 +26,8 @@ import Testing
     private func start(sendMode: String = "when_idle") -> DemoWire {
       DemoQueue.reset()
       DemoRecords.reset(
-        consoles: [], projects: [],
-        sessions: [F.session(id: "s-coord", console: "c-octo", title: "Coordinate", ["send_mode": sendMode])],
+        workspaces: [], projects: [],
+        sessions: [F.session(id: "s-coord", workspace: "c-octo", title: "Coordinate", ["send_mode": sendMode])],
         settings: F.settings())
       return DemoWire()
     }

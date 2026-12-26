@@ -38,7 +38,7 @@ function StopOption({ tree, isSelected, onChange, unavailable }: {
   );
 }
 
-/** One tree that is always stopped, such as a console session's in an archive or a project process in a project's removal: a row of its own, with no checkbox, since
+/** One tree that is always stopped, such as a hub session's in an archive or a project process in a project's removal: a row of its own, with no checkbox, since
  * there is no choice to make (a disabled checkbox would show an option the user cannot reach, and drop out
  * of the Tab order), with the same details disclosure under it. */
 export function StoppedRow({ tree }: { tree: ProcessTree }): React.ReactElement {
@@ -58,7 +58,7 @@ export function StoppedRow({ tree }: { tree: ProcessTree }): React.ReactElement 
 
 /** The processes an archive can stop. Each checkbox starts selected; unchecked trees are sent as
  * `keep_process_ids`. Choices are kept by tree id across inspections, and a new tree starts selected.
- * A console session offers no Keep, so its trees are listed apart as rows that are stopped whatever is
+ * A hub session offers no Keep, so its trees are listed apart as rows that are stopped whatever is
  * chosen, under a line saying so, and count as stopped. A tree the daemon says cannot be kept is a checkbox that stays
  * checked and is unavailable, with the reason as its tooltip and description, and is never sent in `keep_process_ids`: a
  * Keep sent for it would be refused and nothing archived. It closes the list of trees that can be kept, and with none it
@@ -70,7 +70,7 @@ export function useProcessStopping(processes: ProcessTree[]): {
 } {
   const t = useT();
   const alwaysIds = useDaemonStore(useShallow((s) => processes
-    .filter((tree) => tree.session_id !== undefined && s.sessions.get(tree.session_id)?.kind === "console")
+    .filter((tree) => tree.session_id !== undefined && s.sessions.get(tree.session_id)?.kind === "hub")
     .map((tree) => tree.id)));
   const [keptIds, setKeptIds] = useState<ReadonlySet<string>>(new Set());
   const always = processes.filter((tree) => alwaysIds.includes(tree.id));
@@ -117,7 +117,7 @@ export function useProcessStopping(processes: ProcessTree[]): {
         )}
         {always.length > 0 && (
           <div className="flex min-w-0 flex-col gap-2">
-            <p>{t("dialog.archiveSession.processesConsoleLead")}</p>
+            <p>{t("dialog.archiveSession.processesHubLead")}</p>
             <div className="flex min-w-0 flex-col gap-2">
               {always.map((tree) => <StoppedRow key={tree.id} tree={tree} />)}
             </div>

@@ -126,7 +126,7 @@ asks for it. Each of these is refused with `daemon_shutting_down`, with nothing 
 
 - archiving or deleting sessions, an owner's archive tool included, and a `done` report that would archive its session,
   which is refused whole, so nothing in it is delivered;
-- removing a project or a console;
+- removing a project or a workspace;
 - restarting a session for a change of its account, its model or its account's sharing of the default configuration,
   and handing a session off;
 - stopping processes on request, and interrupting a turn;

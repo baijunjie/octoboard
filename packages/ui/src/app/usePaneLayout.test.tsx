@@ -7,7 +7,7 @@ import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { visibility } from "../layout/panelVisibility";
 import { DEFAULT_SETTINGS } from "../store";
-import type { ClientRequestBody, Console, Event, ShellTerminal } from "../protocol";
+import type { ClientRequestBody, Workspace, Event, ShellTerminal } from "../protocol";
 import { usePaneLayout } from "./usePaneLayout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,7 +25,7 @@ const shell = (id: string, extra: Partial<ShellTerminal> = {}): ShellTerminal =>
   state: "running", busy: false, created_at: 0, ...extra,
 });
 
-function mount(enabled: boolean, { floats = false, narrow = false, pinned = true, noHover = false, consoleTerminals = true } = {}) {
+function mount(enabled: boolean, { floats = false, narrow = false, pinned = true, noHover = false, workspaceTerminals = true } = {}) {
   onTestFinished(resetAppPreferences);
   viewport.floats = floats;
   viewport.narrow = narrow;
@@ -33,11 +33,11 @@ function mount(enabled: boolean, { floats = false, narrow = false, pinned = true
   visibility.aside.set(pinned);
   const request = vi.fn(async (body: ClientRequestBody): Promise<Event> => {
     if (body.type !== "create_shell_terminal") return { type: "ack", id: null };
-    return { type: "shell_terminal_created", id: null, shell_terminal: shell("started", { project_id: null, console_id: body.console }) };
+    return { type: "shell_terminal_created", id: null, shell_terminal: shell("started", { project_id: null, workspace_id: body.workspace }) };
   });
   const terminals = [
     shell("idle"), shell("exited", { state: "exited" }), shell("busy", { busy: true }), shell("other", { project_id: "other" }),
-    ...(consoleTerminals ? [shell("console-idle", { project_id: null, console_id: "c" })] : []), shell("other-console", { project_id: null, console_id: "other" }),
+    ...(workspaceTerminals ? [shell("workspace-idle", { project_id: null, workspace_id: "c" })] : []), shell("other-workspace", { project_id: null, workspace_id: "other" }),
   ];
   const daemon = testDaemon({ state: {
     settings: { ...DEFAULT_SETTINGS, auto_close_idle_shell_terminals: enabled },
@@ -45,12 +45,12 @@ function mount(enabled: boolean, { floats = false, narrow = false, pinned = true
   }, request });
   let layout!: ReturnType<typeof usePaneLayout>;
   const owner = { kind: "project" as const, project: "p" };
-  const currentConsole = { id: "c" } as Console;
-  function Probe({ project = "p", report = false, console: consoleOwner = false }: { project?: string; report?: boolean; console?: boolean }) {
+  const currentWorkspace = { id: "c" } as Workspace;
+  function Probe({ project = "p", report = false, workspace: workspaceOwner = false }: { project?: string; report?: boolean; workspace?: boolean }) {
     layout = usePaneLayout({
-      terminalScope: consoleOwner || report ? { kind: "console", console: "c" } : { kind: "project", project },
-      asideOwner: consoleOwner ? { kind: "console", console: "c" } : report ? { kind: "report", consoleSession: "s" } : { ...owner, project }, hasAside: true, asideProjectId: report || consoleOwner ? undefined : project,
-      consoles: new Map([["c", currentConsole]]), currentConsole,
+      terminalScope: workspaceOwner || report ? { kind: "workspace", workspace: "c" } : { kind: "project", project },
+      asideOwner: workspaceOwner ? { kind: "workspace", workspace: "c" } : report ? { kind: "report", hubSession: "s" } : { ...owner, project }, hasAside: true, asideProjectId: report || workspaceOwner ? undefined : project,
+      workspaces: new Map([["c", currentWorkspace]]), currentWorkspace,
       selectedSession: undefined, selectedSessionId: undefined, focusTerminal: () => {},
     });
     return null;
@@ -63,7 +63,7 @@ function mount(enabled: boolean, { floats = false, narrow = false, pinned = true
     layout: () => layout, request, daemon,
     render: (project = "p") => { host.render(<Probe project={project} />); },
     renderReport: () => { host.render(<Probe report />); },
-    renderConsole: () => { host.render(<Probe console />); },
+    renderWorkspace: () => { host.render(<Probe workspace />); },
   };
 }
 
@@ -78,22 +78,22 @@ it.each([false, true])("only cleans up on explicit closes when enabled: %s", asy
   ]);
 });
 
-it("opens a console's Terminal panel without starting a terminal while the console holds one, and on an explicit close cleans up only that console's", async () => {
+it("opens a workspace's Terminal panel without starting a terminal while the workspace holds one, and on an explicit close cleans up only that workspace's", async () => {
   const test = mount(true);
-  test.renderConsole();
-  act(() => test.layout().setPanelStack("console", { open: [], shares: {} }));
+  test.renderWorkspace();
+  act(() => test.layout().setPanelStack("workspace", { open: [], shares: {} }));
   await act(async () => test.layout().togglePanel("terminal"));
   expect(test.request).not.toHaveBeenCalled();
   await act(async () => test.layout().togglePanel("terminal"));
-  expect(test.request.mock.calls.map(([body]) => body)).toEqual([{ type: "close_shell_terminal", shell_terminal: "console-idle", only_if_idle: true }]);
+  expect(test.request.mock.calls.map(([body]) => body)).toEqual([{ type: "close_shell_terminal", shell_terminal: "workspace-idle", only_if_idle: true }]);
 });
 
-it("starts a terminal for the console when its Terminal panel opens and the console has none", async () => {
-  const test = mount(true, { consoleTerminals: false });
-  test.renderConsole();
-  act(() => test.layout().setPanelStack("console", { open: [], shares: {} }));
+it("starts a terminal for the workspace when its Terminal panel opens and the workspace has none", async () => {
+  const test = mount(true, { workspaceTerminals: false });
+  test.renderWorkspace();
+  act(() => test.layout().setPanelStack("workspace", { open: [], shares: {} }));
   await act(async () => test.layout().togglePanel("terminal"));
-  await vi.waitFor(() => expect(test.request).toHaveBeenCalledWith(expect.objectContaining({ type: "create_shell_terminal", console: "c" })));
+  await vi.waitFor(() => expect(test.request).toHaveBeenCalledWith(expect.objectContaining({ type: "create_shell_terminal", workspace: "c" })));
   expect(test.request.mock.calls.map(([body]) => body).filter((body) => body.type === "create_shell_terminal")).toHaveLength(1);
 });
 

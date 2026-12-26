@@ -48,7 +48,7 @@ export interface Daemon {
    * batches of matches and its end, until the returned unsubscribe is called. Events go to the asking connection only,
    * and those of a search no listener holds are dropped. */
   onContentSearch: (search: string, listener: (event: ContentSearchEvent) => void) => () => void;
-  /** Calls `listener` for every change to any memory (a console's, or a project place's) and to the set of places left
+  /** Calls `listener` for every change to any memory (a workspace's, or a project place's) and to the set of places left
    * with memory no project is at, from now on, in the order the daemon wrote them, until the returned unsubscribe is called. Memory is not in the store: what shows it lists it with `list_memories`, again
    * after every `snapshot`, and keeps it by these. */
   onMemoryChange: (listener: (event: MemoryChangeEvent) => void) => () => void;

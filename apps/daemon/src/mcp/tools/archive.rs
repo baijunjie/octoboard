@@ -190,7 +190,7 @@ mod tests {
     }
 
     /// An owner archives its sessions once their tasks are done, so one that is not archived —
-    /// running or interrupted, under an unbound project session or two levels under a console
+    /// running or interrupted, under an unbound project session or two levels under a hub
     /// session, below its project coordinator — refuses the call, names that session alone, and
     /// changes nothing.
     #[tokio::test]
@@ -230,7 +230,7 @@ mod tests {
     }
 
     /// A coordinator with a parent is offered the tool with the unbound session's set, yet it
-    /// reports to its console session and wraps up with `report`, so the call is refused in prose
+    /// reports to its hub session and wraps up with `report`, so the call is refused in prose
     /// and changes nothing.
     #[tokio::test]
     async fn a_bound_coordinator_is_told_to_report_done_instead_of_archiving_itself() {
@@ -289,7 +289,7 @@ mod tests {
     }
 
     /// With every session under it archived, the call archives the caller and nobody else, and its
-    /// process is ended, for a console session and an unbound project session alike.
+    /// process is ended, for a hub session and an unbound project session alike.
     #[tokio::test]
     async fn archiving_oneself_archives_the_caller_alone() {
         let (state, _dir) = peer_state("archive-self-success");
@@ -378,7 +378,7 @@ mod tests {
                     } else {
                         Role::Worker
                     },
-                    ..project_session(id, "console-1", Some(owner))
+                    ..project_session(id, "workspace-1", Some(owner))
                 })
                 .unwrap();
         }

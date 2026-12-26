@@ -1,57 +1,57 @@
 ---
 title: "Cross-project coordination"
-description: "Hand one request to a console session, which divides it among the agents of your projects, follows their progress and brings their reports together."
+description: "Hand one request to a hub session, which divides it among the agents of your projects, follows their progress and brings their reports together."
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-If a change spans the frontend, backend and docs, send the request to a console session. It assigns the work to sessions in each project, follows their progress and reports the combined result.
+If a change spans the frontend, backend and docs, send the request to a hub session. It assigns the work to sessions in each project, follows their progress and reports the combined result.
 
 [Work across several projects](#how-to-use-it)
 
-<Screenshot id="console-sessions-sidebar" alt="The sidebar with console sessions at the top and the project sessions they started under their projects, each with a status glyph." />
+<Screenshot id="hub-sessions-sidebar" alt="The sidebar with hub sessions at the top and the project sessions they started under their projects, each with a status glyph." />
 
 ## What it does
 
-- <strong>The console session works out which projects the request belongs to.</strong> They are the projects of its own console, which groups projects; one console can run several console sessions at once.
-- <strong>The sessions it starts are ordinary project sessions.</strong> They appear under their projects in the sidebar, marked with a small dot in the console session's colour, and you can open any of them and type to it ([Session status and intervention](../session-intervention/)).
-- A project session started by the console can delegate work within its project. For example, a worker can test the API and report back to the project coordinator, which sends the results to the console.
-- <strong>Sessions report back.</strong> A session started by a console session sends it a report saying whether the work is done, failed or needs a decision. The console session shows you the result in its own terminal and in the report panel, which can hold tables and charts. When it needs a decision, it asks in the Questions card.
+- <strong>The hub session works out which projects the request belongs to.</strong> They are the projects of its own workspace, which groups projects; one workspace can run several hub sessions at once.
+- <strong>The sessions it starts are ordinary project sessions.</strong> They appear under their projects in the sidebar, marked with a small dot in the hub session's colour, and you can open any of them and type to it ([Session status and intervention](../session-intervention/)).
+- A project session started by a hub session can delegate work within its project. For example, a worker can test the API and report back to the project coordinator, which sends the results to the hub session.
+- <strong>Sessions report back.</strong> A session started by a hub session sends it a report saying whether the work is done, failed or needs a decision. The hub session shows you the result in its own terminal and in the report panel, which can hold tables and charts. When it needs a decision, it asks in the Questions card.
 - <strong>Sessions can pass each other information.</strong> Any session can see the other running sessions and tell them things, and the owner of the session that receives it is sent a copy. For example, the backend session can send the new API field names straight to the frontend session.
 
 <Aside type="caution" title="Limits">
-- A console session works on its own console's projects. For a project of another console it asks you to start a session there.
+- A hub session works on its own workspace's projects. For a project of another workspace it asks you to start a session there.
 - Everything here is done by AI agents. {productName} frames information so that it is clearly not an instruction, but whether a model acts on a message is the model's own call, which {productName} cannot enforce.
 - The agents' own permission prompts still apply: a session that needs your approval stops and waits for you.
 </Aside>
 
 ## Why it works this way
 
-- <strong>A console session changes no project itself.</strong> Every change to a project goes through a session it starts there, so that session loads that project's own instructions, skills and settings (see [Native project sessions](../native-project-sessions/)). A console session can still read a project, and it sees what a session changed through {productName}'s own tools rather than by running <code dir="ltr">git status</code> in the project.
+- <strong>A hub session changes no project itself.</strong> Every change to a project goes through a session it starts there, so that session loads that project's own instructions, skills and settings (see [Native project sessions](../native-project-sessions/)). A hub session can still read a project, and it sees what a session changed through {productName}'s own tools rather than by running <code dir="ltr">git status</code> in the project.
 - <strong>What reaches a session from another session is information, not an order.</strong> A session is told to take work only from its owner or from you, and only its owner's tools can command it, so being reachable by every session does not let them command it.
 
 ## How to use it
 
 <Steps>
 
-1. In the sidebar's console sessions section, select <strong>New console session</strong>. Choose the agent and account in the <strong>Open console session</strong> dialog, then open it.
+1. In the sidebar's hub sessions section, select <strong>New hub session</strong>. Choose the agent and account in the <strong>Open hub session</strong> dialog, then open it.
 
-   A row for the new session appears under <strong>Console sessions</strong>, with its status glyph and its agent's icon.
-2. Describe the request in the console session's terminal, in plain words. Name the projects if you know them; otherwise it works out which ones the request belongs to.
-3. Watch the work spread out. Sessions it starts appear under their projects, and while work it handed out is still running, the console session reads <strong>Child sessions working</strong>.
-4. Turn on the report panel with <strong>Show report panel</strong> in the top bar. The console session puts its summaries there.
+   A row for the new session appears under <strong>Hub sessions</strong>, with its status glyph and its agent's icon.
+2. Describe the request in the hub session's terminal, in plain words. Name the projects if you know them; otherwise it works out which ones the request belongs to.
+3. Watch the work spread out. Sessions it starts appear under their projects, and while work it handed out is still running, the hub session reads <strong>Child sessions working</strong>.
+4. Turn on the report panel with <strong>Show report panel</strong> in the top bar. The hub session puts its summaries there.
 5. Answer in the [Questions card](../questions/) if one appears. Handle the agent’s own prompts and permission requests in the terminal.
-6. To work with one project directly, select its session in the sidebar and type to it. To start a session of your own beside the console session's, choose <strong>New session</strong> under a project and, in the dialog, set <strong>Report to</strong> to the console session you want it to answer to.
+6. To work with one project directly, select its session in the sidebar and type to it. To start a session of your own beside the hub session's, choose <strong>New session</strong> under a project and, in the dialog, set <strong>Report to</strong> to the hub session you want it to answer to.
 
 </Steps>
 
-You'll know it worked when the console session's summary appears in its terminal or in the report panel, and its status goes back to a resting one after the sessions under it finish.
+You'll know it worked when the hub session's summary appears in its terminal or in the report panel, and its status goes back to a resting one after the sessions under it finish.
 
 ### Related settings
 
-- In the console's settings, <strong>Console session instructions</strong> adds your own instructions for the console's console sessions. They take precedence over the built-in ones, short of letting a console session change a project itself.
+- In the workspace's settings, <strong>Hub session instructions</strong> adds your own instructions for the workspace's hub sessions. They take precedence over the built-in ones, short of letting a hub session change a project itself.
 - In <strong>Settings › Agent behavior</strong>, <strong>Automatically approve session requests</strong> and the other approval switches decide which requests from sessions {productName} approves without asking you. They are off by default.
 
 ## Next
@@ -60,4 +60,4 @@ You'll know it worked when the console session's summary appears in its terminal
 - [Native project sessions](../native-project-sessions/): what a session started in a project loads.
 - [Session status and intervention](../session-intervention/): finding the session that waits for you and stepping in.
 - [Process monitoring](../process-monitoring/): the processes the sessions start.
-- [Scheduled tasks](../scheduled-tasks/): start a session on a timetable, in a console or a project.
+- [Scheduled tasks](../scheduled-tasks/): start a session on a timetable, in a workspace or a project.

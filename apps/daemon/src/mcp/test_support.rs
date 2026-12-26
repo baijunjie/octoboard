@@ -2,8 +2,8 @@
 
 use crate::mcp::dispatch::call;
 use crate::protocol::{
-    Account, AgentId, Console, Event, Project, ProjectSource, QuotaWindow, QuotaWindowKind, Role,
-    Session, SessionKind, SessionStatus,
+    Account, AgentId, Event, Project, ProjectSource, QuotaWindow, QuotaWindowKind, Role, Session,
+    SessionKind, SessionStatus, Workspace,
 };
 use crate::session_request;
 use crate::state::AppState;
@@ -52,28 +52,28 @@ pub(super) fn weekly(used_percent: f64, resets_at: i64) -> QuotaWindow {
     }
 }
 
-pub(super) fn console() -> Console {
-    Console {
-        id: "console-1".to_string(),
-        name: "Console".to_string(),
-        workdir: "/tmp/console-1".to_string(),
+pub(super) fn workspace() -> Workspace {
+    Workspace {
+        id: "workspace-1".to_string(),
+        name: "Workspace".to_string(),
+        workdir: "/tmp/workspace-1".to_string(),
         default_agent: AgentId::CLAUDE,
         project_session_agent: None,
         accounts: Default::default(),
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 0,
         versions: Default::default(),
     }
 }
 
-pub(super) fn console_session(id: &str) -> Session {
+pub(super) fn hub_session(id: &str) -> Session {
     Session {
         host_id: LOCAL_HOST_ID.to_string(),
         title: "Hub".to_string(),
-        ..bare_session(id, SessionKind::Console)
+        ..bare_session(id, SessionKind::Hub)
     }
 }
 
@@ -95,10 +95,10 @@ pub(super) async fn wait_for_request(state: &Arc<AppState>, caller: &str) -> Eve
     }
 }
 
-pub(super) fn project_session(id: &str, console_id: &str, bound_to: Option<&str>) -> Session {
+pub(super) fn project_session(id: &str, workspace_id: &str, bound_to: Option<&str>) -> Session {
     Session {
         kind: SessionKind::Project,
-        console_id: console_id.to_string(),
+        workspace_id: workspace_id.to_string(),
         project_id: Some("project-1".to_string()),
         title: format!("Work {id}"),
         bound_to: bound_to.map(str::to_string),
@@ -107,28 +107,28 @@ pub(super) fn project_session(id: &str, console_id: &str, bound_to: Option<&str>
         } else {
             Role::Coordinator
         },
-        ..console_session(id)
+        ..hub_session(id)
     }
 }
 
-/// Two console sessions of one console, one project, and a session each: bound to `a`, bound to
-/// `b`, unbound, one archived under each owner, and one in another console.
-pub(super) fn shared_console_state(name: &str) -> (Arc<AppState>, ScratchDir) {
+/// Two hub sessions of one workspace, one project, and a session each: bound to `a`, bound to
+/// `b`, unbound, one archived under each owner, and one in another workspace.
+pub(super) fn shared_workspace_state(name: &str) -> (Arc<AppState>, ScratchDir) {
     let (state, dir) = crate::test_support::app_state(&format!("mcp-exec-{name}"));
-    state.store.insert_console(&console()).unwrap();
+    state.store.insert_workspace(&workspace()).unwrap();
     state
         .store
-        .insert_console(&Console {
-            id: "console-2".to_string(),
-            ..console()
+        .insert_workspace(&Workspace {
+            id: "workspace-2".to_string(),
+            ..workspace()
         })
         .unwrap();
-    for (id, console_id) in [("project-1", "console-1"), ("project-2", "console-2")] {
+    for (id, workspace_id) in [("project-1", "workspace-1"), ("project-2", "workspace-2")] {
         state
             .store
             .insert_project(&Project {
                 id: id.to_string(),
-                console_id: console_id.to_string(),
+                workspace_id: workspace_id.to_string(),
                 host_id: LOCAL_HOST_ID.to_string(),
                 name: id.to_string(),
                 path: crate::test_support::host_path(&format!("/tmp/{id}")),
@@ -147,18 +147,18 @@ pub(super) fn shared_console_state(name: &str) -> (Arc<AppState>, ScratchDir) {
             .unwrap();
     }
     let mut sessions = vec![
-        console_session("a"),
-        console_session("b"),
-        project_session("of-a", "console-1", Some("a")),
-        project_session("of-b", "console-1", Some("b")),
-        project_session("loose", "console-1", None),
+        hub_session("a"),
+        hub_session("b"),
+        project_session("of-a", "workspace-1", Some("a")),
+        project_session("of-b", "workspace-1", Some("b")),
+        project_session("loose", "workspace-1", None),
         Session {
             project_id: Some("project-2".to_string()),
-            ..project_session("foreign", "console-2", None)
+            ..project_session("foreign", "workspace-2", None)
         },
     ];
     for (id, owner) in [("archived-of-a", "a"), ("archived-of-b", "b")] {
-        let mut archived = project_session(id, "console-1", Some(owner));
+        let mut archived = project_session(id, "workspace-1", Some(owner));
         archived.status = SessionStatus::Archived;
         sessions.push(archived);
     }
@@ -172,8 +172,8 @@ pub(super) fn arguments(value: Value) -> Map<String, Value> {
     value.as_object().unwrap().clone()
 }
 
-/// `shared_console_state` plus a project, `repo`, in a real repository, and sessions in it: `kid`
-/// of the console session `a`, `coordinator` unbound, and `coordinator-kid` bound to `coordinator`.
+/// `shared_workspace_state` plus a project, `repo`, in a real repository, and sessions in it: `kid`
+/// of the hub session `a`, `coordinator` unbound, and `coordinator-kid` bound to `coordinator`.
 pub(super) struct RepoState {
     pub state: Arc<AppState>,
     pub repo: ScratchDir,
@@ -182,7 +182,7 @@ pub(super) struct RepoState {
 
 impl RepoState {
     pub fn new(name: &str) -> Self {
-        let (state, dir) = shared_console_state(name);
+        let (state, dir) = shared_workspace_state(name);
         let repo =
             crate::test_support::repo_with(&format!("mcp-exec-{name}-repo"), &[(b"a", b"a")]);
         state
@@ -203,7 +203,7 @@ impl RepoState {
                 .store
                 .insert_session(&Session {
                     project_id: Some("repo".to_string()),
-                    ..project_session(id, "console-1", owner)
+                    ..project_session(id, "workspace-1", owner)
                 })
                 .unwrap();
         }
@@ -220,16 +220,16 @@ impl RepoState {
     }
 }
 
-/// `shared_console_state` plus an unbound project session, `starter`, in `project-1` with one
-/// session bound to it, `mine`, and a second project of the same console with a session of its
+/// `shared_workspace_state` plus an unbound project session, `starter`, in `project-1` with one
+/// session bound to it, `mine`, and a second project of the same workspace with a session of its
 /// own.
 pub(super) fn peer_state(name: &str) -> (Arc<AppState>, ScratchDir) {
-    let (state, dir) = shared_console_state(name);
+    let (state, dir) = shared_workspace_state(name);
     state
         .store
         .insert_project(&Project {
             id: "project-3".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: "project-3".to_string(),
             path: crate::test_support::host_path("/tmp/project-3"),
@@ -247,11 +247,11 @@ pub(super) fn peer_state(name: &str) -> (Arc<AppState>, ScratchDir) {
         })
         .unwrap();
     for session in [
-        project_session("starter", "console-1", None),
-        project_session("mine", "console-1", Some("starter")),
+        project_session("starter", "workspace-1", None),
+        project_session("mine", "workspace-1", Some("starter")),
         Session {
             project_id: Some("project-3".to_string()),
-            ..project_session("other-project", "console-1", None)
+            ..project_session("other-project", "workspace-1", None)
         },
     ] {
         state.store.insert_session(&session).unwrap();
@@ -259,7 +259,7 @@ pub(super) fn peer_state(name: &str) -> (Arc<AppState>, ScratchDir) {
     (state, dir)
 }
 
-/// `peer_state` with `starter` bound to the console session `a` as a coordinator with a parent,
+/// `peer_state` with `starter` bound to the hub session `a` as a coordinator with a parent,
 /// still owning `mine`.
 pub(super) fn bound_coordinator_state(name: &str) -> (Arc<AppState>, ScratchDir) {
     let (state, dir) = peer_state(name);
@@ -278,18 +278,18 @@ pub(super) fn with_status(state: &Arc<AppState>, id: &str, status: SessionStatus
     state.store.update_session(&session).unwrap();
 }
 
-/// `shared_console_state`, with the console's working directory somewhere a console's save
+/// `shared_workspace_state`, with the workspace's working directory somewhere a workspace's save
 /// may write its instruction files, a codex account, and a remote URL carrying a token on the
-/// console's project.
+/// workspace's project.
 pub(super) fn settings_state(name: &str) -> (Arc<AppState>, ScratchDir) {
-    let (state, dir) = shared_console_state(name);
+    let (state, dir) = shared_workspace_state(name);
     let workdir = dir.join("workdir");
     std::fs::create_dir(&workdir).unwrap();
     state
         .store
-        .update_console(&Console {
+        .update_workspace(&Workspace {
             workdir: workdir.to_string_lossy().into_owned(),
-            ..console()
+            ..workspace()
         })
         .unwrap();
     state
@@ -321,7 +321,7 @@ pub(super) async fn refused(
         .to_string()
 }
 
-/// Makes the fixture's console and `projects` start in `dir`, which exists, since a relaunch is
+/// Makes the fixture's workspace and `projects` start in `dir`, which exists, since a relaunch is
 /// refused at a working directory that does not, and puts a conversation of `session` in the
 /// default account, whose directory the returned shell snapshot names.
 pub(super) fn prepare_relaunch(
@@ -330,9 +330,9 @@ pub(super) fn prepare_relaunch(
     session: &str,
     projects: &[&str],
 ) -> impl FnOnce() -> Result<HashMap<String, String>> + Send + 'static {
-    let mut console = state.store.get_console("console-1").unwrap().unwrap();
-    console.workdir = dir.to_string_lossy().into_owned();
-    state.store.update_console(&console).unwrap();
+    let mut workspace = state.store.get_workspace("workspace-1").unwrap().unwrap();
+    workspace.workdir = dir.to_string_lossy().into_owned();
+    state.store.update_workspace(&workspace).unwrap();
     for project in projects {
         if let Some(mut project) = state.store.get_project(project).unwrap() {
             project.path = dir.to_string_lossy().into_owned();

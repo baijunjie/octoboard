@@ -13,7 +13,7 @@ export const CHROME_BUTTON_FILLS =
   "[--button-bg-hover:var(--chrome-hover)] [--button-bg-pressed:var(--chrome-active)] active:[--button-bg-hover:var(--chrome-active)] ui-pressed:[--button-bg-hover:var(--chrome-active)]";
 
 /** The fills of the rail's current page button (Scheduled tasks, Remote devices), and of a toggle whose panel is
- * open, as the current console's avatar is (`Rail.tsx`): its resting fill is also what it keeps under the pointer and while pressed, so pointing at it never
+ * open, as the current workspace's avatar is (`Rail.tsx`): its resting fill is also what it keeps under the pointer and while pressed, so pointing at it never
  * makes it paler. */
 export const CHROME_CURRENT_FILLS =
   "[--button-bg:var(--chrome-active)] [--button-bg-hover:var(--chrome-active)] [--button-bg-pressed:var(--chrome-active)]";

@@ -40,9 +40,9 @@ public struct ProjectEntry: Identifiable, Equatable, Sendable {
   public var isActive: Bool { !rows.isEmpty }
 }
 
-/// What the sidebar lists for one console.
-public struct ConsoleContent: Equatable, Sendable {
-  public var consoleSessions: [NestedSession]
+/// What the sidebar lists for one workspace.
+public struct WorkspaceContent: Equatable, Sendable {
+  public var hubSessions: [NestedSession]
   public var projects: [ProjectEntry]
 }
 
@@ -196,26 +196,26 @@ extension DeviceStore {
     SessionStatuses(sessions: sessions.values, queuedSwitches: queuedAccountSwitches, entries: rankEntries)
   }
 
-  /// Whether a console lists `session` among its console sessions: a console session, or one of a kind this build
+  /// Whether a workspace lists `session` among its hub sessions: a hub session, or one of a kind this build
   /// does not know that belongs to no project.
-  public static func listedAmongConsoleSessions(_ session: ControlOutput.Session) -> Bool {
+  public static func listedAmongHubSessions(_ session: ControlOutput.Session) -> Bool {
     switch session.kind {
-    case .console: true
+    case .hub: true
     case .project: false
     case .unrecognized: session.projectId == nil
     }
   }
 
-  /// What the sidebar lists for `console`, in `order`.
-  public func content(console: String, order: SessionOrder = .standard) -> ConsoleContent {
+  /// What the sidebar lists for `workspace`, in `order`.
+  public func content(workspace: String, order: SessionOrder = .standard) -> WorkspaceContent {
     let statuses = statuses
-    let ofConsole = sessions.values.filter { $0.consoleId == console }
-    let consoleSessions = statuses.liveRows(ofConsole.filter(Self.listedAmongConsoleSessions), sort: order.sessions)
-    let byProject = Dictionary(grouping: ofConsole.filter { $0.projectId != nil }, by: { $0.projectId! })
+    let ofWorkspace = sessions.values.filter { $0.workspaceId == workspace }
+    let hubSessions = statuses.liveRows(ofWorkspace.filter(Self.listedAmongHubSessions), sort: order.sessions)
+    let byProject = Dictionary(grouping: ofWorkspace.filter { $0.projectId != nil }, by: { $0.projectId! })
     let projects = statuses.sortProjects(
-      projects.values.filter { $0.consoleId == console }, sessionsOf: { byProject[$0.id] ?? [] }, order: order)
-    return ConsoleContent(
-      consoleSessions: consoleSessions,
+      projects.values.filter { $0.workspaceId == workspace }, sessionsOf: { byProject[$0.id] ?? [] }, order: order)
+    return WorkspaceContent(
+      hubSessions: hubSessions,
       projects: projects.map { project in
         let sessions = byProject[project.id] ?? []
         return ProjectEntry(
@@ -223,8 +223,8 @@ extension DeviceStore {
       })
   }
 
-  /// The badge of `console`'s avatar, over all its sessions, its console sessions included.
-  public func badge(console: String) -> ConsoleBadge? {
-    statuses.badge(sessions.values.filter { $0.consoleId == console })
+  /// The badge of `workspace`'s avatar, over all its sessions, its hub sessions included.
+  public func badge(workspace: String) -> WorkspaceBadge? {
+    statuses.badge(sessions.values.filter { $0.workspaceId == workspace })
   }
 }

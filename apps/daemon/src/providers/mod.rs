@@ -99,7 +99,7 @@ impl AgentId {
         REGISTRY[self.index()]
     }
 
-    /// How the provider is named on the wire, in the store and in the console session's tools:
+    /// How the provider is named on the wire, in the store and in the hub session's tools:
     /// its id.
     pub fn wire_name(self) -> &'static str {
         self.0
@@ -457,7 +457,7 @@ pub enum SettingValue {
 }
 
 impl SettingDescriptor {
-    /// Whether a console, a project or a session can hold its own value for the setting in its
+    /// Whether a workspace, a project or a session can hold its own value for the setting in its
     /// `Launch::compatibility`, which then wins over the application-wide one for the sessions it
     /// covers. The one rule everything that stores, validates, shows or exports such a value asks:
     /// the compatibility switches.
@@ -552,19 +552,19 @@ pub struct DetectionMarkers {
     pub generic: &'static [&'static str],
 }
 
-/// How a provider's launch in a console's own directory comes to be trusted
-/// (`Capabilities::console_trust`, `crate::session::trust`). A console's directory is Octoboard's
+/// How a provider's launch in a workspace's own directory comes to be trusted
+/// (`Capabilities::workspace_trust`, `crate::session::trust`). A workspace's directory is Octoboard's
 /// own, so trusting it is Octoboard's to do and nobody is asked; what differs is whether the agent
 /// records it in the user's trust list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConsoleTrust {
-    /// The provider's launch plan trusts the console's directory for that launch alone, in a way
+pub enum HubDirectoryTrust {
+    /// The provider's launch plan trusts the workspace's directory for that launch alone, in a way
     /// measured to record nothing in the user's own trust list, so its confirmation does not come
-    /// up for a console session. One that comes up all the same is answered like any other
-    /// console's.
+    /// up for a hub session. One that comes up all the same is answered like any other
+    /// workspace's.
     PerLaunch,
-    /// The provider has no such way: where its confirmation comes up for a console session,
-    /// Octoboard answers it without asking, and the agent records the console's directory in its
+    /// The provider has no such way: where its confirmation comes up for a hub session,
+    /// Octoboard answers it without asking, and the agent records the workspace's directory in its
     /// own trust list as it does for any answer.
     Answered,
 }
@@ -590,12 +590,12 @@ pub struct Capabilities {
     /// Keeps the trust its confirmation grants in a per-session home, from where Octoboard carries
     /// it to the user's own configuration.
     pub per_session_trust: bool,
-    /// How a console's own directory comes to be trusted by the provider: the generic trust layer
+    /// How a workspace's own directory comes to be trusted by the provider: the generic trust layer
     /// and the provider's own launch plan both follow it. Every descriptor sets it, from what was
     /// measured of the provider's CLI. Not sent to a client: nothing in a window follows it.
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]
-    pub console_trust: ConsoleTrust,
+    pub workspace_trust: HubDirectoryTrust,
     /// Its accounts can share the default account's configuration.
     pub config_sharing: bool,
     /// Its accounts beyond the default can each be given a directory of their own, the agent's

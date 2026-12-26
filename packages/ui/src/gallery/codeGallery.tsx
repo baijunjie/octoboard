@@ -41,7 +41,7 @@ export function CodeGallery(): React.ReactElement {
               <div key={size} data-prose-size={size} className="min-w-0 rounded-lg border border-transparent shadow-(--panel-shadow) bg-surface p-3" style={{ fontSize: size }}>
                 <p className="mb-3 font-medium">{size}px — {size === 12 ? "Field description / validation" : size === 14 ? "Body / label" : "Dialog heading"}</p>
                 <p data-prose-comparison="" className="leading-relaxed">
-                  Remove <InlineReference data-chip-kind="name">Main 控制台</InlineReference>, choose <InlineReference data-chip-kind="label">Skip 跳过</InlineReference>,
+                  Remove <InlineReference data-chip-kind="name">Main 工作区</InlineReference>, choose <InlineReference data-chip-kind="label">Skip 跳过</InlineReference>,
                   open <InlineReference monospace data-chip-kind="file">AGENTS.md</InlineReference> in <InlineReference monospace data-chip-kind="path">~/Projects</InlineReference>,
                   or type <InlineReference className="italic" data-chip-kind="confirmation">Delete 删除</InlineReference> to confirm.
                 </p>

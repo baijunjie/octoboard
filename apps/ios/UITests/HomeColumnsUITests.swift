@@ -306,7 +306,7 @@ final class HomeColumnsUITests: UITestCase {
     launchDetail(["-demoSavedLaptop", "YES", "-demoDevice", "0", "-demoPanel", "files"])
     try XCTSkipUnless(app.frame.width >= 960)
     let files = button("Sources").waitOrFail()
-    let sessions = button("Switch console").waitOrFail()
+    let sessions = button("Switch workspace").waitOrFail()
     let laptop = app.descendants(matching: .any)["device-sidebar-laptop"].firstMatch
     let task = button(startingWith: "Dependency updates")
     let general = button("General")
@@ -351,7 +351,7 @@ final class HomeColumnsUITests: UITestCase {
       device.orientation = orientation
       launchDetail(["-demoSavedLaptop", "YES", "-demoDevice", "0"])
       try XCTSkipUnless(usesHomeColumns)
-      button("Switch console").waitOrFail()
+      button("Switch workspace").waitOrFail()
       setSidebar(shown: false)
       for tab in ["Devices", "Scheduled tasks", "Settings", "Sessions"] {
         homeTab(tab).waitOrFail().tap()
@@ -371,7 +371,7 @@ final class HomeColumnsUITests: UITestCase {
     device.orientation = .landscapeLeft
     launchDetail(["-demoSavedLaptop", "YES", "-demoDevice", "0"])
     try XCTSkipUnless(usesHomeColumns)
-    button("Switch console").waitOrFail()
+    button("Switch workspace").waitOrFail()
     homeTab("Settings").waitOrFail().tap()
     expectSidebar(shown: true, "Settings, opened first")
     for tab in ["Sessions", "Devices", "Scheduled tasks", "Settings", "Sessions", "Devices"] {
@@ -405,7 +405,7 @@ final class HomeColumnsUITests: UITestCase {
     defer { device.orientation = original }
     device.orientation = .landscapeLeft
     launchDetail(["-demoDevice", "0", "-demoPanel", "files", "-demoQuestions", "YES"])
-    let sidebar = button("Switch console").waitOrFail()
+    let sidebar = button("Switch workspace").waitOrFail()
     let terminal = app.otherElements["Terminal input"].waitOrFail()
     let questions = app.navigationBars["Questions"].waitOrFail()
     tap("Hide Sidebar")
@@ -471,7 +471,7 @@ final class HomeColumnsUITests: UITestCase {
       launchDetail(["-demoDevice", "0", "-demoSession", session, "-demoPanel", title.lowercased()])
       try XCTSkipUnless(app.frame.width >= 960)
       let panel = app.navigationBars[title].waitOrFail()
-      let sidebar = button("Switch console").waitOrFail()
+      let sidebar = button("Switch workspace").waitOrFail()
       let initial = panel.frame
       let delta: CGFloat = initial.width > 300 ? 50 : -50
       let start = app.coordinate(withNormalizedOffset: .zero)

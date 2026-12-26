@@ -10,7 +10,7 @@ import type { Scenario } from "../scenario";
 
 const GROUP = "Terminal";
 
-const { console: console_, web, api } = SAMPLE;
+const { workspace: workspace_, web, api } = SAMPLE;
 /** An account whose last sharing change did not finish and none runs now, so resuming a session on it asks first. */
 const UNFINISHED_ACCOUNT = accountOf("a-client", "claude", "Client", "/Users/dev/.claude-client", { share_default_config_incomplete: true });
 const IDLE_TITLE = "Update the dependencies";
@@ -21,7 +21,7 @@ function sessionsWith(extra: Partial<Session> = {}): Session[] {
 }
 
 function stateWith(queue: QueuedMessage[], extra: Partial<Session> = {}) {
-  return snapshotState({ consoles: [console_], projects: [web, api], sessions: sessionsWith(extra), messageQueues: { "s-web-2": queue } });
+  return snapshotState({ workspaces: [workspace_], projects: [web, api], sessions: sessionsWith(extra), messageQueues: { "s-web-2": queue } });
 }
 
 const UPGRADE_NOTES = "/Users/dev/.octoboard/composer/s-web-2/attachments/upgrade-notes.md";
@@ -78,7 +78,7 @@ const WAITING_QUEUE: QueuedMessage[] = [
 const HELD_MESSAGE: HeldMessage = heldMessage({ id: "l:2", source: { kind: "session", session: "s-web-1" }, text: "The summary layout is fixed. The new build needs the updated chart package, so before you run the tests:\n\n1. Raise the chart package to its latest version, in the lockfile too, since the old one draws the legend over the last column on a narrow window.\n2. Rebuild the summary page and compare it with the pictures in docs/summary-layout.\n\nTell me when it is done, and whether the comparison showed a difference.", wait: { reason: "behind", place: 1 } });
 const waitingState = (queue: QueuedMessage[], held: HeldMessage[], standing_notices: StandingNotice[] = []) =>
   snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [web, api],
     sessions: sessionsWith().map((session) => (session.id === "s-web-2" ? { ...session, standing_notices } : session)),
     messageQueues: { "s-web-2": queue },
@@ -86,7 +86,7 @@ const waitingState = (queue: QueuedMessage[], held: HeldMessage[], standing_noti
   });
 
 const QUEUE_ATTACHMENTS = attachmentFiles(UPGRADE_NOTES, PASTED_IMAGE);
-const preferences = { sessionComposer: true, panelStacks: { project: { open: [], shares: {} } }, sidebarConsole: console_.id, sidebarFocus: `project:${web.id}` } satisfies Scenario["preferences"];
+const preferences = { sessionComposer: true, panelStacks: { project: { open: [], shares: {} } }, sidebarWorkspace: workspace_.id, sidebarFocus: `project:${web.id}` } satisfies Scenario["preferences"];
 const MANY_FILES = [
   "login-error.png", "upgrade-notes.md", "package-lock.json", "server-config.yaml", "a-very-long-file-name-for-the-release-checklist-2026.md",
   "screenshot-2.png", "routes.ts", "schema.sql", "README.md", "diagram.png", "changelog.txt", "build.log", "tsconfig.json", "notes.md", "error-trace.txt",
@@ -124,9 +124,9 @@ export const composerScenarios: Scenario[] = [
     // line, and 14px of padding and border.
     preferences: { ...preferences, composerHeight: 260 },
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web, api],
-      sessions: [...sessionsWith(), sessionOf("s-web-4", console_.id, web.id, LONG_TITLE, "interrupted", { started_at: minutesAgo(120) })],
+      sessions: [...sessionsWith(), sessionOf("s-web-4", workspace_.id, web.id, LONG_TITLE, "interrupted", { started_at: minutesAgo(120) })],
     }),
     steps: [
       openIdle,
@@ -181,17 +181,17 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-queue-transfer",
     title: "Queued message's Transfer to submenu",
-    description: "The first message's menu in the queue popover is open on its Transfer to submenu (between the mode items and Move earlier, set apart by a separator on each side). It is one list, newest first, with no headings: the other sessions of Website, each with its agent's mark. This session itself, an archived session of the project, and the sessions of the console and of Search API are not listed, since a message goes only to a session of its own project. A title longer than the item fades out where it is clipped.",
+    description: "The first message's menu in the queue popover is open on its Transfer to submenu (between the mode items and Move earlier, set apart by a separator on each side). It is one list, newest first, with no headings: the other sessions of Website, each with its agent's mark. This session itself, an archived session of the project, and the sessions of the workspace and of Search API are not listed, since a message goes only to a session of its own project. A title longer than the item fades out where it is clipped.",
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web, api],
       sessions: [
         ...SAMPLE.sessions,
-        sessionOf("s-hub-2", console_.id, undefined, "Review the release notes", "working", { agent: "codex", started_at: minutesAgo(5) }),
-        sessionOf("s-web-3", console_.id, web.id, "Add the dark mode tokens", "waiting_user", { agent: "codex", started_at: minutesAgo(20) }),
-        sessionOf("s-web-4", console_.id, web.id, "Rework the whole onboarding flow so that a new visitor reaches the first project in two steps", "interrupted", { started_at: minutesAgo(120) }),
-        sessionOf("s-web-6", console_.id, web.id, "Check the image sizes", "idle", { agent: "grok", started_at: minutesAgo(180) }),
-        sessionOf("s-web-5", console_.id, web.id, "Port the CSV reader", "archived"),
+        sessionOf("s-hub-2", workspace_.id, undefined, "Review the release notes", "working", { agent: "codex", started_at: minutesAgo(5) }),
+        sessionOf("s-web-3", workspace_.id, web.id, "Add the dark mode tokens", "waiting_user", { agent: "codex", started_at: minutesAgo(20) }),
+        sessionOf("s-web-4", workspace_.id, web.id, "Rework the whole onboarding flow so that a new visitor reaches the first project in two steps", "interrupted", { started_at: minutesAgo(120) }),
+        sessionOf("s-web-6", workspace_.id, web.id, "Check the image sizes", "idle", { agent: "grok", started_at: minutesAgo(180) }),
+        sessionOf("s-web-5", workspace_.id, web.id, "Port the CSV reader", "archived"),
       ],
       messageQueues: { "s-web-2": QUEUE },
     }),
@@ -222,7 +222,7 @@ export const composerScenarios: Scenario[] = [
     title: "Message composer for a session with no process",
     description: "An interrupted session keeps its composer, with no note above the editor: hover Send for its tooltip, which says the session is not running, that queued messages wait until it is resumed and that sending now resumes it. The toolbar's queue button counts the one waiting message. The terminal's own \"Not running\" bar offers Resume.",
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web, api],
       sessions: sessionsWith({ status: "interrupted", account_id: UNFINISHED_ACCOUNT.id, config_dir: UNFINISHED_ACCOUNT.config_dir }),
       messageQueues: { "s-web-2": [QUEUE[0]!] },
@@ -310,7 +310,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-mention",
     title: "Message composer's @ picker",
-    description: "Typing @ in the composer opens a list above the editor. Under Sessions, with nothing typed after the @: every other unarchived session, those of the same project first, then those of the same console, then those of other consoles, each with where it is. Under Files, after them: the entries of the session's project directory, folders first. The first option, the first session, is highlighted; the arrow keys move the highlight, Enter or Tab picks it and Escape closes the list, while focus stays in the editor. A picked file or session becomes a chip in the text; a picked folder writes its path and keeps the list open on its entries.",
+    description: "Typing @ in the composer opens a list above the editor. Under Sessions, with nothing typed after the @: every other unarchived session, those of the same project first, then those of the same workspace, then those of other workspaces, each with where it is. Under Files, after them: the entries of the session's project directory, folders first. The first option, the first session, is highlighted; the arrow keys move the highlight, Enter or Tab picks it and Escape closes the list, while focus stays in the editor. A picked file or session becomes a chip in the text; a picked folder writes its path and keeps the list open on its entries.",
     state: stateWith([]),
     steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Compare the server setup with @"), (ui) => ui.wait(300)],
   },

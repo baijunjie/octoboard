@@ -88,7 +88,7 @@ mod tests {
         let (state, dir) = app_state("ref-moves-burst");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         let repo = repo_with("ref-moves-burst-repo", &[(b"a", b"a")]);
         insert_project(&state, &repo);

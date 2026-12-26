@@ -45,7 +45,7 @@ struct SwitchRequestSections: View {
     var picked = LaunchRules.Overrides()
   }
 
-  /// The form with `draft` filled in; nil without the session or its console, when there is nothing to change and an
+  /// The form with `draft` filled in; nil without the session or its workspace, when there is nothing to change and an
   /// approval carries the request's own values.
   struct Resolved {
     let session: ControlOutput.Session
@@ -56,7 +56,8 @@ struct SwitchRequestSections: View {
 
     @MainActor
     init?(_ request: ControlOutput.Event.SessionRequest, draft: Draft, store: DeviceStore, now: Int, _ l: Localizer) {
-      guard let session = request.target.flatMap({ store.sessions[$0] }), let console = store.consoles[request.console]
+      guard let session = request.target.flatMap({ store.sessions[$0] }),
+        let workspace = store.workspaces[request.workspace]
       else { return nil }
       self.session = session
       entries = RequestForms.switchEntries(
@@ -64,7 +65,7 @@ struct SwitchRequestSections: View {
         defaultName: l.shared("settings.accounts.defaultName"))
       check = RequestForms.switchCheck(session: session, account: draft.account, entries: entries)
       start = RequestForms.switchStart(
-        session: session, console: console, project: request.project.flatMap { store.projects[$0] },
+        session: session, workspace: workspace, project: request.project.flatMap { store.projects[$0] },
         providers: store.providers)
       report = RequestFormReport(
         edits: RequestForms.switchEdits(account: draft.account, picked: draft.picked, start: start.launch),
@@ -149,7 +150,7 @@ struct SwitchRequestSections: View {
         client: client, store: store, agent: session.agent, account: session.accountId, display: start.display,
         inherited: start.inherited, model: shown.model, effort: shown.effort, heldSwitches: held,
         followKey: session.kind == .project
-          ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+          ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace",
         note: l.shared("dialog.sessionRequest.switch.launchNoteLaunch"), expanded: $advanced,
         onModel: { pick(\.model, $0, start: start.launch.model) },
         onEffort: { pick(\.effort, $0, start: start.launch.effort) },
@@ -233,7 +234,7 @@ struct HandoffRequestSections: View {
     init(_ request: ControlOutput.Event.SessionRequest) { picks = RequestForms.handoffPicks(request) }
   }
 
-  /// The form with `draft` filled in; nil without the console, when there is nothing to change and an approval carries
+  /// The form with `draft` filled in; nil without the workspace, when there is nothing to change and an approval carries
   /// the request's own values.
   struct Resolved {
     let original: ControlOutput.Session?
@@ -246,7 +247,7 @@ struct HandoffRequestSections: View {
 
     @MainActor
     init?(_ request: ControlOutput.Event.SessionRequest, draft: Draft, store: DeviceStore, now: Int, _ l: Localizer) {
-      guard let console = store.consoles[request.console] else { return nil }
+      guard let workspace = store.workspaces[request.workspace] else { return nil }
       original = request.target.flatMap { store.sessions[$0] }
       project = request.project.flatMap { store.projects[$0] }
       context = store.launchContext(now: now)
@@ -254,7 +255,7 @@ struct HandoffRequestSections: View {
       choice = LaunchChoices.resolve(
         draft.picks,
         LaunchChoiceInput(
-          console: console, project: project, projectSession: request.kind == .project, exclude: original?.agent,
+          workspace: workspace, project: project, projectSession: request.kind == .project, exclude: original?.agent,
           context: context, defaultName: defaultName))
       hold = original.flatMap { session in
         RequestForms.handoffHold(
@@ -332,9 +333,9 @@ struct HandoffRequestSections: View {
           client: client, store: store, agent: resolved.choice.agent, account: resolved.choice.account,
           display: resolved.display, inherited: resolved.inherited, model: resolved.effective.model,
           effort: resolved.effective.effort, heldSwitches: resolved.overrides.compatibility.compactMapValues { $0 },
-          followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+          followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace",
           note: l.shared(
-            project != nil ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.consoleLaunchInheritanceNote"),
+            project != nil ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.workspaceLaunchInheritanceNote"),
           expanded: $advanced,
           onModel: { draft.picks.setModel($0, agent: resolved.choice.agent) },
           onEffort: { draft.picks.setEffort($0, agent: resolved.choice.agent) },

@@ -19,18 +19,18 @@ In einer Projektsitzung sprichst du direkt im Projektordner mit dem Agenten. Wie
 - <strong>Die Projektkonfiguration bleibt in Gebrauch.</strong> Der Agent findet Anweisungsdatei, Skills, Hooks und Berechtigungsregeln des Projekts genauso wie außerhalb von {productName}. Die projektinternen MCP-Server laufen neben dem von {productName} weiter. Definieren das Projekt und {productName} jeweils einen Hook, werden beide ausgeführt.
 - <strong>{productName} schreibt nichts in dein Projekt oder die Einstellungen deines Agenten.</strong> Es fügt dem Projekt keine Anweisungsdatei, Einstellungsdatei und keinen Hook hinzu und ändert auch die eigene Konfiguration des Agenten nicht. Was die App der Sitzung mitgibt, etwa Status-Hooks und ihren eigenen MCP-Server, gilt nur für diesen Start. Die wenigen Ausnahmen kommen aus Funktionen, die du verwendest oder einschaltest. [Dein System bleibt, wie es war](../../your-system/) führt sie einzeln auf und erläutert, wie du sie rückgängig machst oder warum sie bestehen bleiben. Git-Aktionen wie Pull (auch automatisch), Branch-Wechsel, Wiederherstellen und Push ändern ein Projekt nur, wenn du sie auswählst oder einschaltest.
 - <strong>Ob der Agent dem Projektordner vertraut, entscheiden du und der Agent.</strong> {productName} trifft diese Entscheidung nie von sich aus für ein Projekt. Fragt ein Agent, ob er dem Projektordner vertrauen soll, antwortet {productName} erst, nachdem du es für dieses Projekt erlaubt hast. Der Agent speichert die Entscheidung selbst. Bis der Ordner als vertrauenswürdig gilt, lädt der Agent Teile der Projektkonfiguration nicht. Grok Build lädt keine Anweisungen, Hooks oder MCP-Server des Projekts, und Claude Code ignoriert dessen eigene Freigaberegeln. Bei Grok Build übernimmt {productName} anschließend den einzelnen von Grok geschriebenen Vertrauenseintrag in deinen eigenen Vertrauensspeicher.
-- <strong>Jedes Projekt kann eigene Vorgaben für Agent, Konto und Modell haben.</strong> In den Projekteinstellungen stehen der Standardagent sowie je Agent Konto, Modell und Denkintensität für die Sitzungen. Was du im Projekt offenlässt, folgt der Konsole. Sitzungen in verschiedenen Projekten laufen unabhängig voneinander und jeweils in ihrem eigenen Ordner.
+- <strong>Jedes Projekt kann eigene Vorgaben für Agent, Konto und Modell haben.</strong> In den Projekteinstellungen stehen der Standardagent sowie je Agent Konto, Modell und Denkintensität für die Sitzungen. Was du im Projekt offenlässt, folgt dem Arbeitsbereich. Sitzungen in verschiedenen Projekten laufen unabhängig voneinander und jeweils in ihrem eigenen Ordner.
 - <strong>Eine optionale Schutzfunktion beschränkt Sitzungen auf ihr eigenes Projekt.</strong> Ist <strong>Sitzungen auf ihr eigenes Projekt beschränken</strong> eingeschaltet, werden Dateibearbeitungen und Branch-Änderungen einer Projektsitzung in anderen registrierten Projekten gestoppt. Die Sitzung erhält die Anweisung, stattdessen eine Sitzung des betreffenden Projekts anzufragen.
 
 <Aside type="caution" title="Grenzen der Schutzfunktion">
-Standardmäßig ist sie ausgeschaltet und sie gilt ausschließlich für Projektsitzungen. Konsolensitzungen und dein eigenes Terminal sind ausgenommen. Sie prüft Dateibearbeitungswerkzeuge des Agenten und Änderungen an Branches. Eine über einen Shell-Befehl geschriebene Datei wird daher erst beim Commit erfasst. Die Prüfung der Dateibearbeitung gilt erst ab dem nächsten Start einer Sitzung. Die Prüfung von Commits und Branch-Aktualisierungen greift sofort auch bei laufenden Sitzungen. Die Schutzfunktion macht keine Änderungen rückgängig, die ohne Commit in einem anderen Projekt zurückbleiben. In unklaren Fällen lässt sie die Aktion zu.
+Standardmäßig ist sie ausgeschaltet und sie gilt ausschließlich für Projektsitzungen. Hub-Sitzungen und dein eigenes Terminal sind ausgenommen. Sie prüft Dateibearbeitungswerkzeuge des Agenten und Änderungen an Branches. Eine über einen Shell-Befehl geschriebene Datei wird daher erst beim Commit erfasst. Die Prüfung der Dateibearbeitung gilt erst ab dem nächsten Start einer Sitzung. Die Prüfung von Commits und Branch-Aktualisierungen greift sofort auch bei laufenden Sitzungen. Die Schutzfunktion macht keine Änderungen rückgängig, die ohne Commit in einem anderen Projekt zurückbleiben. In unklaren Fällen lässt sie die Aktion zu.
 </Aside>
 
 ## So geht’s
 
 <Steps>
 
-1. Wähle <strong>Neue Konsole</strong>, vergib einen Namen wie „Private Projekte“, wähle einen Standardagenten und erstelle die Konsole. In einer Konsole liegen Projekte und Sitzungen. Hast du schon eine, überspringe den Schritt.
+1. Wähle <strong>Neuer Arbeitsbereich</strong>, vergib einen Namen wie „Private Projekte“, wähle einen Standardagenten und erstelle den Arbeitsbereich. In einem Arbeitsbereich liegen Projekte und Sitzungen. Hast du schon einen, überspringe den Schritt.
 2. Wähle <strong>Projekt hinzufügen</strong> und suche einen Projektordner aus, den du kennst.
 3. Wähle unter dem Projekt <strong>Neue Sitzung</strong>, prüfe Agent und Konto und wähle <strong>Öffnen</strong>. Wenn der Agent nach Vertrauen für den Ordner fragt, prüfe zuerst den Pfad.
 4. Gib „Nenne mir das Arbeitsverzeichnis und die wichtigsten Ordner dieses Projekts“ ein und prüfe die Antwort.
@@ -39,11 +39,11 @@ Standardmäßig ist sie ausgeschaltet und sie gilt ausschließlich für Projekts
 
 ## Projekteinstellungen anpassen
 
-Öffne im Projektmenü <strong>Projekteinstellungen</strong>. Dort kannst du Standardagent, Konto, Modell und Denkaufwand festlegen. Beim Öffnen einer Sitzung hat der manuell gewählte Agent Vorrang, dann kommen die Projekt- und zuletzt die Konsoleneinstellungen.
+Öffne im Projektmenü <strong>Projekteinstellungen</strong>. Dort kannst du Standardagent, Konto, Modell und Denkaufwand festlegen. Beim Öffnen einer Sitzung hat der manuell gewählte Agent Vorrang, dann kommen die Projekt- und zuletzt die Arbeitsbereichseinstellungen.
 
 Öffne <strong>Erweitert</strong> und wähle unter <strong>Starteinstellungen für Agenten</strong> den Tab des Agenten für Modell und Denkaufwand. <strong>Git-Arbeitsablauf</strong> darunter gilt für das ganze Projekt.
 
-<Screenshot id="project-launch-settings" alt="Der Dialog „Projekteinstellungen“. Standardagent und Starteinstellungen folgen den Vorgaben der Konsole." />
+<Screenshot id="project-launch-settings" alt="Der Dialog „Projekteinstellungen“. Standardagent und Starteinstellungen folgen den Vorgaben des Arbeitsbereichs." />
 
 ## Änderungen an anderen Projekten einschränken
 

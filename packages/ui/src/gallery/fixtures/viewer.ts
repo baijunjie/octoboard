@@ -13,7 +13,7 @@ import type { FileContent, LineStats } from "../../protocol";
 import { RENDER_BUDGETS } from "../../viewer/code/budgets";
 import { bodyFromFileContent, type ChangeBodies, ChangeBodiesError, type ViewerBody, type ViewerChangeSide, type ViewerSubject } from "../../viewer/content";
 import { describing, type Step, type Ui } from "../../fixtures/interact";
-import { consoleOf, projectOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, projectOf, snapshotState } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { IMAGES } from "../../fixtures/viewerImages";
 import { screenshotImage } from "./screenshotImage";
@@ -597,7 +597,7 @@ function file(path: string, body: ViewerBody): ViewerSubject {
 const hostOf = (path: string) => ({ project: "gallery", path });
 
 /** The project every live file of a viewer scenario belongs to (`hostOf`), for a header action that names it. */
-const GALLERY_PROJECT = snapshotState({ consoles: [consoleOf("c-gallery", "Main")], projects: [projectOf("gallery", "c-gallery", "Gallery")] });
+const GALLERY_PROJECT = snapshotState({ workspaces: [workspaceOf("c-gallery", "Main")], projects: [projectOf("gallery", "c-gallery", "Gallery")] });
 
 function present(path: string, body?: ViewerBody, kind: "file" | "symlink" | "submodule" = "file"): ViewerChangeSide {
   return { state: "present", path, kind, body };
@@ -610,7 +610,7 @@ function generated(lines: number, line: (index: number) => string): string {
 }
 // Most entries are short; every hundredth carries the request that was served as one unbroken line,
 // so the plain text scrolls sideways as well as down.
-const LOG_REQUEST = "GET /api/v1/projects/octoboard/sessions?filter[status]=waiting&filter[agent]=claude&include=console,branch,changes&sort=-lastActivity&page[size]=200 {\"user\":\"anonymous\",\"agent\":\"octoboard-ui/1.4.2\",\"trace\":\"3fa85f64-5717-4562-b3fc-2c963f66afa6\"}";
+const LOG_REQUEST = "GET /api/v1/projects/octoboard/sessions?filter[status]=waiting&filter[agent]=claude&include=workspace,branch,changes&sort=-lastActivity&page[size]=200 {\"user\":\"anonymous\",\"agent\":\"octoboard-ui/1.4.2\",\"trace\":\"3fa85f64-5717-4562-b3fc-2c963f66afa6\"}";
 const largeLog = () =>
   generated(40_000, (i) => {
     const entry = `2026-10-08T12:${String(i % 60).padStart(2, "0")}:00Z INFO request ${i} served in ${i % 97} ms`;

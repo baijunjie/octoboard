@@ -9,15 +9,15 @@ import { sessionDisplayTitle } from "../../sessions/sessionLabel";
 import { Tooltip } from "../../primitives";
 
 /**
- * A bound project session's binding badge: a dot in its owner console session's colour, on the
+ * A bound project session's binding badge: a dot in its owner hub session's colour, on the
  * project session's sidebar row and on cards in the combined project focus view. The other focus
- * views identify the console session through their header or their separate summary chips.
- * `owner` is that console session — its `colour` is what is drawn, and its `title` is what the
+ * views identify the hub session through their header or their separate summary chips.
+ * `owner` is that hub session — its `colour` is what is drawn, and its `title` is what the
  * tooltip names (through `sidebar.session.boundTo`, the same message the row's own accessible name
  * folds the fact into), since the badge carries no information its tooltip does not: colour alone
- * never distinguishes two owners for a user who cannot tell the colours apart. A console session
+ * never distinguishes two owners for a user who cannot tell the colours apart. A hub session
  * normally has a `colour` (assigned on creation, changed only by the user), but a `Session` carries
- * `colour: ConsoleSessionColour | null` (`protocol.generated.ts`), so one without it is reachable from
+ * `colour: HubSessionColour | null` (`protocol.generated.ts`), so one without it is reachable from
  * a fixture or a future caller; drawn with none, nothing renders.
  *
  * It has no touch popover (`touchPopover={false}`): wherever it is not decorative it sits in a session's
@@ -29,7 +29,7 @@ import { Tooltip } from "../../primitives";
  * ("Bound to …"), and there is today no keyboard route to the owner's name for a sighted user who
  * cannot tell the colours apart.
  *
- * `decorative` drops the tooltip where visible text already identifies the owner: a console
+ * `decorative` drops the tooltip where visible text already identifies the owner: a hub
  * session's own row, its focus header (the session is identified on the card below), an owner
  * option in the new-session dialog's select, that dialog's fixed-owner line, and the owner chips
  * of a project's focus mode. The tooltip would only repeat that label.

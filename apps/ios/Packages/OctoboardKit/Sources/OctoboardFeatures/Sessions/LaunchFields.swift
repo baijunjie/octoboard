@@ -225,7 +225,7 @@ struct AdvancedLaunchSection: View {
   let agent: String
   let account: String?
   let display: ControlOutput.ModelDisplay?
-  /// What the pickers show when unset: what the session takes from its project or console.
+  /// What the pickers show when unset: what the session takes from its project or workspace.
   let inherited: ControlOutput.Launch
   /// What the pickers hold: the model and effort now chosen, nil while unset.
   let model: String?

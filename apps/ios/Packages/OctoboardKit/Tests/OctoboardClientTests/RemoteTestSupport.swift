@@ -137,8 +137,8 @@ final class RemotePhone {
     link = ScriptedLink(deviceID: "mac") {
       $0.deliver(
         F.snapshot(
-          consoles: [F.console(id: "c1", name: "Work")],
-          sessions: [F.session(id: "s1", console: "c1", title: "Initial", status: "waiting_user")]))
+          workspaces: [F.workspace(id: "c1", name: "Work")],
+          sessions: [F.session(id: "s1", workspace: "c1", title: "Initial", status: "waiting_user")]))
     }
     client = DeviceClient(id: "mac", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
   }

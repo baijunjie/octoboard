@@ -57,7 +57,7 @@ export function regionElements(region: Region): Element[] {
 
 /** Focuses where `region` takes focus and says whether it did: a control the region marks with
  * `data-region-landing` (a panel that failed to load, whose Try again follows its header), else the
- * sidebar's selected row or the rail's current console, else the first control, as the other regions
+ * sidebar's selected row or the rail's current workspace, else the first control, as the other regions
  * that are not the terminal do. The toast stack lists its newest toast first, so its first control
  * is that toast. */
 export function focusRegion(region: Region, focusTerminal: () => void): boolean {

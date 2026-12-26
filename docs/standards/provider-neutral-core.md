@@ -48,7 +48,7 @@ file goes is in the structure docs (`docs/structure/daemon.md` and `docs/structu
 - **A setting of one provider is declared in its descriptor's `settings`** (a `SettingDescriptor` in
   `apps/daemon/src/providers/mod.rs`) and read from `LaunchSpec::settings` by the provider at launch. Add no field,
   request, store column, document field, MCP field or UI component for it: the store, wire, configuration document,
-  MCP tool and UI follow the schema. Which settings a console, a project or a session may override is decided only by
+  MCP tool and UI follow the schema. Which settings a workspace, a project or a session may override is decided only by
   `SettingDescriptor::overridable` and the queries built on it, never by a list of settings elsewhere.
 - **A provider setting that decides what sessions may do without asking is `shown_to_agents: false`, and `confirm: true`
   where a choice lets sessions run every action without asking.** Its heading copy

@@ -56,20 +56,20 @@ public enum AgentList {
     }
   }
 
-  /// What still uses an agent: the consoles that have it as a default, the projects that have it as theirs, and the
+  /// What still uses an agent: the workspaces that have it as a default, the projects that have it as theirs, and the
   /// sessions of it that are not archived, each by name in the order the records are held.
   public struct Usage: Equatable, Sendable {
-    public var consoles: [String]
+    public var workspaces: [String]
     public var projects: [String]
     public var sessions: [String]
 
-    public var isEmpty: Bool { consoles.isEmpty && projects.isEmpty && sessions.isEmpty }
+    public var isEmpty: Bool { workspaces.isEmpty && projects.isEmpty && sessions.isEmpty }
   }
 
   @MainActor
   public static func usage(of agent: String, in store: DeviceStore) -> Usage {
     Usage(
-      consoles: store.orderedConsoles.filter { $0.defaultAgent == agent || $0.projectSessionAgent == agent }
+      workspaces: store.orderedWorkspaces.filter { $0.defaultAgent == agent || $0.projectSessionAgent == agent }
         .map(\.name),
       projects: store.projects.values.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
         .filter { $0.defaultAgent == agent }.map(\.name),

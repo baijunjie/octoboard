@@ -126,9 +126,9 @@ import Testing
     }
 
     @Test(arguments: [
-      ControlInput.RequestBody.readMemory(.init(console: "c-octo", memory: "m-gone")),
-      .saveMemory(.init(console: "c-octo", memory: "m-gone", summary: "Gone", content: "Gone")),
-      .deleteMemory(.init(console: "c-octo", memory: "m-gone")),
+      ControlInput.RequestBody.readMemory(.init(workspace: "c-octo", memory: "m-gone")),
+      .saveMemory(.init(workspace: "c-octo", memory: "m-gone", summary: "Gone", content: "Gone")),
+      .deleteMemory(.init(workspace: "c-octo", memory: "m-gone")),
     ])
     func aMemoryEntryNotHeldIsRefusedAsTheDaemonRefusesIt(_ body: ControlInput.RequestBody) async throws {
       let wire = DemoWire()

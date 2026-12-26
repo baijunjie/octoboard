@@ -8,7 +8,7 @@ use super::ToolDef;
 pub(super) const REPORT: ToolDef = ToolDef {
     name: "report",
     description: "Report the round of work to your parent session, whether you \
-                  are a worker or a coordinator. The parent is a console session or project \
+                  are a worker or a coordinator. The parent is a hub session or project \
                   coordinator. `summary` is natural language, delivered quoted line by line under \
                   a header naming this session and the status; `status` and `open_items` are what \
                   the parent acts on, and each item is put on one line. Items that are the \
@@ -57,7 +57,7 @@ pub(super) const INFORM_SESSION: ToolDef = ToolDef {
     name: "inform_session",
     description: "Tell a session something it may find useful: what you found, \
                   decided or changed that touches its work. Any session can be told, in any \
-                  project or console, console sessions included; no session needs to own the \
+                  project or workspace, hub sessions included; no session needs to own the \
                   other. It is delivered as information from you, headed with who you are to that \
                   session (its parent, its child or another session) and quoted line by line, not \
                   as an instruction, and the session it is for takes work only from its parent \

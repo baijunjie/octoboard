@@ -1,10 +1,10 @@
 use serde_json::{json, Value};
 
 use crate::mcp::dispatch::call;
-use crate::mcp::test_support::{arguments, console_session, shared_console_state};
+use crate::mcp::test_support::{arguments, hub_session, shared_workspace_state};
 use crate::protocol::{Session, MEMORY_ID_LENGTH, MEMORY_MAX_CONTENT_BYTES};
 
-/// `shared_console_state` with Octoboard's memory turned on, as every test here but the one of
+/// `shared_workspace_state` with Octoboard's memory turned on, as every test here but the one of
 /// the setting needs.
 fn memory_state(
     name: &str,
@@ -12,7 +12,7 @@ fn memory_state(
     std::sync::Arc<crate::state::AppState>,
     crate::test_support::ScratchDir,
 ) {
-    let (state, dir) = shared_console_state(name);
+    let (state, dir) = shared_workspace_state(name);
     state.store.set_memory_enabled(true).unwrap();
     (state, dir)
 }
@@ -66,11 +66,11 @@ async fn refused(
     )
 }
 
-/// One console session saves an entry and is told its id; another console session of the same
-/// console lists it, reads it in full by id with its writer, updates it by id with its version,
+/// One hub session saves an entry and is told its id; another hub session of the same
+/// workspace lists it, reads it in full by id with its writer, updates it by id with its version,
 /// and deletes it.
 #[tokio::test]
-async fn console_sessions_of_one_console_share_its_memory() {
+async fn hub_sessions_of_one_workspace_share_its_memory() {
     let (state, _dir) = memory_state("memory-shared");
     let saved = ok(
         &state,
@@ -246,16 +246,16 @@ async fn a_deleted_entrys_id_never_comes_back() {
     refused(&state, "b", "read_memory", json!({ "id": id })).await;
 }
 
-/// A console session reaches only its own console's memory: another console's session neither
+/// A hub session reaches only its own workspace's memory: another workspace's session neither
 /// lists, reads, updates nor deletes it.
 #[tokio::test]
-async fn a_console_session_reaches_only_its_own_consoles_memory() {
-    let (state, _dir) = memory_state("memory-own-console");
+async fn a_hub_session_reaches_only_its_own_workspaces_memory() {
+    let (state, _dir) = memory_state("memory-own-workspace");
     state
         .store
         .insert_session(&Session {
-            console_id: "console-2".to_string(),
-            ..console_session("other")
+            workspace_id: "workspace-2".to_string(),
+            ..hub_session("other")
         })
         .unwrap();
     let id = ok(&state, "a", "save_memory", entry("prefs", "mine")).await["id"].clone();
@@ -271,10 +271,10 @@ async fn a_console_session_reaches_only_its_own_consoles_memory() {
     assert_eq!(read["content"], "mine");
 }
 
-/// What a console session saves or deletes is told to every client, by id, with the session as
+/// What a hub session saves or deletes is told to every client, by id, with the session as
 /// the writer, so a window showing the memory follows it.
 #[tokio::test]
-async fn a_console_sessions_change_is_told_to_every_client() {
+async fn a_hub_sessions_change_is_told_to_every_client() {
     use crate::protocol::{Event, MemoryWriter};
     let (state, _dir) = memory_state("memory-announced");
     let mut events = state.subscribe();
@@ -331,10 +331,10 @@ async fn the_index_is_newest_first() {
     );
 }
 
-/// A console session marks an entry that holds only on this machine with `local`: a new entry is
+/// A hub session marks an entry that holds only on this machine with `local`: a new entry is
 /// not local unless it says so, and an update that leaves `local` out keeps it.
 #[tokio::test]
-async fn a_console_entry_is_local_only_when_marked_and_an_update_keeps_it() {
+async fn a_workspace_entry_is_local_only_when_marked_and_an_update_keeps_it() {
     let (state, _dir) = memory_state("memory-local");
     let plain = ok(&state, "a", "save_memory", entry("plain", "x")).await;
     assert_eq!(plain["local"], false);
@@ -352,26 +352,26 @@ async fn a_console_entry_is_local_only_when_marked_and_an_update_keeps_it() {
     );
 }
 
-/// The project `project-3` of `console-2` at the directory of `project-1` of `console-1`, and a
-/// coordinator `there` in it: two projects of two consoles at one place.
+/// The project `project-3` of `workspace-2` at the directory of `project-1` of `workspace-1`, and a
+/// coordinator `there` in it: two projects of two workspaces at one place.
 fn project_at_the_same_place(state: &std::sync::Arc<crate::state::AppState>) {
     use crate::mcp::test_support::project_session;
     let mut twin = state.store.require_project("project-1").unwrap();
     twin.id = "project-3".to_string();
-    twin.console_id = "console-2".to_string();
+    twin.workspace_id = "workspace-2".to_string();
     state.store.insert_project(&twin).unwrap();
     state
         .store
         .insert_session(&Session {
             project_id: Some("project-3".to_string()),
-            ..project_session("there", "console-2", None)
+            ..project_session("there", "workspace-2", None)
         })
         .unwrap();
 }
 
 /// A project session, coordinator or worker, reaches its project's place's memory: a session of
-/// another project at the same place, in another console, sees what it saved, while a console
-/// session reaches only its console's and a project elsewhere sees none of it. A place's entry
+/// another project at the same place, in another workspace, sees what it saved, while a hub
+/// session reaches only its workspace's and a project elsewhere sees none of it. A place's entry
 /// carries no `local`, and one sent is ignored.
 #[tokio::test]
 async fn project_sessions_share_their_places_memory() {
@@ -402,7 +402,7 @@ async fn project_sessions_share_their_places_memory() {
     );
     let error = refused(&state, "a", "read_memory", json!({ "id": id })).await;
     assert!(
-        error.contains("this console's memory has no entry"),
+        error.contains("this workspace's memory has no entry"),
         "{error}"
     );
     let error = refused(&state, "foreign", "read_memory", json!({ "id": id })).await;
@@ -418,7 +418,7 @@ async fn project_sessions_share_their_places_memory() {
 }
 
 /// A project session is offered the memory tools worded for a project, with no `local`, and a
-/// console session those worded for its console.
+/// hub session those worded for its workspace.
 #[test]
 fn each_kind_is_offered_the_memory_tools_worded_for_it() {
     use crate::protocol::SessionKind;
@@ -432,15 +432,15 @@ fn each_kind_is_offered_the_memory_tools_worded_for_it() {
             assert!(tool.description.contains("this project's memory"), "{name}");
         }
     }
-    let tool = tool_by_name(SessionKind::Console, false, "save_memory").unwrap();
-    assert!(tool.description.contains("this console's memory"));
+    let tool = tool_by_name(SessionKind::Hub, false, "save_memory").unwrap();
+    assert!(tool.description.contains("this workspace's memory"));
     assert!((tool.schema)()["properties"].get("local").is_some());
 }
 
-/// A console holding as many entries as it may refuses a new one in prose, while its entries can
+/// A workspace holding as many entries as it may refuses a new one in prose, while its entries can
 /// still be updated; a version that is not a positive whole number is refused too.
 #[tokio::test]
-async fn a_full_console_refuses_a_new_entry_and_a_bad_version_is_refused() {
+async fn a_full_workspace_refuses_a_new_entry_and_a_bad_version_is_refused() {
     use crate::protocol::MEMORY_MAX_ENTRIES;
     let (state, _dir) = memory_state("memory-full");
     let mut ids = Vec::new();
@@ -490,12 +490,12 @@ async fn limits_hold_at_the_edge() {
     .await;
 }
 
-/// While Octoboard's memory is off, every memory tool is refused at the call, for a console
+/// While Octoboard's memory is off, every memory tool is refused at the call, for a hub
 /// session and a project session alike, saying the memory is turned off, and nothing is saved;
 /// turned on, the same call goes through.
 #[tokio::test]
 async fn a_memory_tool_is_refused_while_memory_is_off() {
-    let (state, _dir) = shared_console_state("memory-off");
+    let (state, _dir) = shared_workspace_state("memory-off");
     for caller in ["a", "loose"] {
         for (tool, args) in [
             ("save_memory", entry("s", "x")),
@@ -523,7 +523,7 @@ fn the_memory_tools_are_offered_only_while_memory_is_on() {
     use crate::protocol::SessionKind;
     use crate::session_tools::catalogue::{tools_for, tools_offered, MEMORY_TOOLS};
     for (kind, worker) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, false),
         (SessionKind::Project, true),
     ] {
@@ -578,7 +578,7 @@ async fn a_save_records_the_agent_of_its_session() {
         .store
         .insert_session(&Session {
             agent: other_agent,
-            ..console_session("other-hub")
+            ..hub_session("other-hub")
         })
         .unwrap();
     let saved = ok(&state, "a", "save_memory", entry("routing", "x")).await;

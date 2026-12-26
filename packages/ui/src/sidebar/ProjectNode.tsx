@@ -10,7 +10,7 @@ import type { NewSessionRequest } from "../dialogs/dialogRequest";
 import { withGitBadge } from "../git/gitStatusLabel";
 import { isolate } from "../i18n/isolate";
 import { useCurrentLanguage, useT } from "../i18n/react";
-import type { Console, Project } from "../protocol";
+import type { Workspace, Project } from "../protocol";
 import { archivedSessions, liveSessionRows } from "../sessions/order";
 import { statusLabel } from "../sessions/sessionLabel";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
@@ -31,14 +31,14 @@ import type { SidebarHandlers } from "./types";
 export const ProjectNode = memo(function ProjectNode({
   handlers,
   project,
-  parentConsole,
+  parentWorkspace,
   selectedSessionId,
   isCollapsed,
   onToggle,
 }: {
   handlers: SidebarHandlers;
   project: Project;
-  parentConsole: Console;
+  parentWorkspace: Workspace;
   selectedSessionId?: string;
   isCollapsed: boolean;
   onToggle: (projectId: string) => void;
@@ -67,7 +67,7 @@ export const ProjectNode = memo(function ProjectNode({
   const archived = archivedSessions(sessions);
   const status = useProjectStatus(project.id);
   const noAgents = useNoAgentReason();
-  const newSession = (): NewSessionRequest => ({ kind: "new-session", console: parentConsole, project, binding: { kind: "choose" } });
+  const newSession = (): NewSessionRequest => ({ kind: "new-session", workspace: parentWorkspace, project, binding: { kind: "choose" } });
   const nameLabel = status
     ? t(project.pinned ? "session.status.namedPinned" : "session.status.named", { name: isolate(project.name), status: statusLabel(t, status) })
     : project.pinned

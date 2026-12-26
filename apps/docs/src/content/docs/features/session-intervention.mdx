@@ -17,9 +17,9 @@ When several sessions are running, check the sidebar for ones waiting for an ans
 
 - <strong>The status is the agent's own reports.</strong> {productName} follows the session’s agent hooks and events to tell when a turn starts, waits for input, or ends. For some situations the agents report nothing, and {productName} reads their terminal instead, for example the title Codex shows while it needs you.
 - <strong>The colour says what a session asks of you.</strong> Orange means it needs you (<strong>Waiting for you</strong>, <strong>Dormant</strong>). Green means it is at its prompt and can be talked to (<strong>Paused</strong>, <strong>Done</strong>, <strong>Awaiting instructions</strong>, <strong>Child sessions working</strong>, <strong>Working in background</strong>). Blue means it is busy (<strong>Working</strong>). Grey means you cannot talk to it now (<strong>Starting</strong>, <strong>Switching account</strong>, <strong>Reconnecting</strong>, <strong>Interrupted</strong>). <strong>Status unknown</strong> is a dashed empty circle for a status this window does not know.
-- <strong>A waiting session is easy to find.</strong> Its row shows a raised hand; so does its project while the project is folded away, and so does its console's avatar on the rail. {productName} also shows a system notification once when a session starts waiting, unless you turned off <strong>Notify when a session is waiting for you</strong>.
-- <strong>Stepping in is typing.</strong> A session's terminal is live: keystrokes go straight to the agent, as in any terminal. You answer a permission prompt or a question where it is asked, and you adjust the instructions of a running session by typing a message to it, whether you started it or a console session did.
-- <strong>Interrupting a turn takes the agent's interrupt key.</strong> The window has no stop button; press the key in the session's terminal. The session keeps its process and conversation and reads <strong>Paused</strong>, ready for your next message. A console session, or a session that started other sessions, can interrupt the sessions it owns in the same way. This is different from <strong>Interrupted</strong>, which means the session's process has ended; selecting such a session's row resumes it.
+- <strong>A waiting session is easy to find.</strong> Its row shows a raised hand; so does its project while the project is folded away, and so does its workspace's avatar on the rail. {productName} also shows a system notification once when a session starts waiting, unless you turned off <strong>Notify when a session is waiting for you</strong>.
+- <strong>Stepping in is typing.</strong> A session's terminal is live: keystrokes go straight to the agent, as in any terminal. You answer a permission prompt or a question where it is asked, and you adjust the instructions of a running session by typing a message to it, whether you started it or a hub session did.
+- <strong>Interrupting a turn takes the agent's interrupt key.</strong> The window has no stop button; press the key in the session's terminal. The session keeps its process and conversation and reads <strong>Paused</strong>, ready for your next message. A hub session, or a session that started other sessions, can interrupt the sessions it owns in the same way. This is different from <strong>Interrupted</strong>, which means the session's process has ended; selecting such a session's row resumes it.
 
 <Aside type="caution" title="Limits">
 - A turn that ends with the agent asking a question as plain prose looks like a finished turn to the app, so that session reads <strong>Done</strong>, not <strong>Waiting for you</strong>.
@@ -34,10 +34,10 @@ When several sessions are running, check the sidebar for ones waiting for an ans
 <Steps>
 
 1. Read the status glyph on a session's row in the sidebar. A folded project shows the glyph of its most urgent session, so you can leave projects closed. Hover over a glyph for the status in words.
-2. Find the session that waits for you. The raised hand at the bottom of the rail counts the waiting sessions; press it to select the next one, and press again to go on to the one after. You can also select a console's avatar on the rail, which carries a badge for its most urgent session.
+2. Find the session that waits for you. The raised hand at the bottom of the rail counts the waiting sessions; press it to select the next one, and press again to go on to the one after. You can also select a workspace's avatar on the rail, which carries a badge for its most urgent session.
 3. Answer in the [Questions card](../questions/) if one appears. Handle the agent’s own prompts and permission requests in the terminal.
 4. To stop a turn, press the agent's interrupt key in its terminal. The row changes to <strong>Paused</strong>.
-5. To see one project's or one console session's sessions as cards, choose <strong>Focus mode</strong> in the project's menu or the session's menu. Choose <strong>Leave focus mode</strong> to go back.
+5. To see one project's or one hub session's sessions as cards, choose <strong>Focus mode</strong> in the project's menu or the session's menu. Choose <strong>Leave focus mode</strong> to go back.
 
 </Steps>
 
@@ -55,6 +55,6 @@ You'll know it worked when the session you answered changes from <strong>Waiting
 ## Next
 
 - [Message composer](../message-composer/): draft the next instruction, attach files and choose when to send it.
-- [Cross-project coordination](../cross-project-work/): the sessions a console session starts report back to it.
+- [Cross-project coordination](../cross-project-work/): the sessions a hub session starts report back to it.
 - [Process monitoring](../process-monitoring/): what is still running after a session stops.
 - [Prevent sleep](../keep-awake/): keep the computer awake while agents work and you are away.

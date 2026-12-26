@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/ja/windows-uninstaller.mdx";
 ## ルール
 
 - <strong>{productName} がエージェントに渡すものは、起動のたびに、その起動にだけ渡されます。</strong> ステータス用のフック、{productName} 自身の MCP サーバー、セッションに伝える役割は、エージェントの起動時に渡されるか、{productName} 自身のフォルダに置かれます。そのためにあなたのファイルやエージェントのファイルが編集されることはないので、エージェントを単独で実行すれば、これらは一切ない状態で起動します。
-- <strong>{productName} は、あなたの設定に自分のフックを追加せず、プロジェクトのフォルダについてあなたに代わって何かを決めることもありません。</strong> プロジェクトのフォルダを信頼するかどうかは、あなたが決め、エージェントが記録します。{productName} が答えるのは、コンソール自身のフォルダだけです。これは {productName} のフォルダだからです（後述）。
+- <strong>{productName} は、あなたの設定に自分のフックを追加せず、プロジェクトのフォルダについてあなたに代わって何かを決めることもありません。</strong> プロジェクトのフォルダを信頼するかどうかは、あなたが決め、エージェントが記録します。{productName} が答えるのは、ワークスペース自身のフォルダだけです。これは {productName} のフォルダだからです（後述）。
 - <strong>エージェントが自分のために書き込むものは、エージェントのものです。</strong> 会話の記録、キャッシュやログ、ログインの認証情報、エージェント自身の確認に答えたときに記録される信頼は、{productName} を使わずにエージェントを使うときと同じように書き込まれます。エージェント自身のプログラムが、ある設定フォルダで初めて動くときに行う初期設定も同じです。{productName} がバックグラウンドで情報を読み取ると、あなた自身の最初の起動より前にこれが行われることがあります（後述）。
 - <strong>プロジェクトの中での作業は、このページの対象ではありません。</strong> プロジェクトのファイルの編集、Git の操作、ブランチやワークツリーは、プロジェクトを追加して行う開発作業そのものです。
 
@@ -51,14 +51,16 @@ import WindowsUninstaller from "../../../snippets/ja/windows-uninstaller.mdx";
 - <strong>Grok Build のセッションの中で変更した設定とプラグイン。</strong> あなたの <code dir="ltr">config.toml</code> がファイルへのリンクである場合、セッションの中で変更したテーマ、プラグインのオン・オフ、デフォルトのモデルは、セッションの終了時に、Grok 自身が保存するのと同じようにそのファイルに書き込まれます。セッションの中でインストールしたプラグインは、あなたの Grok フォルダ自身のプラグインレジストリがあれば、そこに記録されます。
 - <strong>プロジェクトのフォルダに対する Grok Build の信頼。</strong> プロジェクトのフォルダを信頼することにあなたが同意すると（<strong>信頼して続行</strong>を選ぶか、ターミナルで自分で答えると）、Grok が書き込んだ 1 つのエントリが、そのまま、あなたの Grok フォルダの信頼リストに移されます。
 
-#### コンソールフォルダの信頼の記録
+<span id="コンソールフォルダの信頼の記録"></span>
 
-コンソールセッションは {productName} の作業フォルダを使います。このフォルダの信頼確認にはアプリが自動で応答します。追加したプロジェクトのフォルダを信頼するかどうかは、自分で判断します。
+#### ワークスペースフォルダの信頼の記録
 
-| エージェント | コンソールセッションが終わると何が残るか |
+ハブセッションは {productName} の作業フォルダを使います。このフォルダの信頼確認にはアプリが自動で応答します。追加したプロジェクトのフォルダを信頼するかどうかは、自分で判断します。
+
+| エージェント | ハブセッションが終わると何が残るか |
 | --- | --- |
-| Claude Code | コンソールフォルダの項目が信頼リストに残ります。 |
-| Codex | 通常は記録が残りません。コンソールフォルダが Git リポジトリ内にある場合は、そのリポジトリ全体が信頼されます。ホームフォルダ全体を Git で管理していれば、そこまで含まれます。 |
+| Claude Code | ワークスペースフォルダの項目が信頼リストに残ります。 |
+| Codex | 通常は記録が残りません。ワークスペースフォルダが Git リポジトリ内にある場合は、そのリポジトリ全体が信頼されます。ホームフォルダ全体を Git で管理していれば、そこまで含まれます。 |
 | Grok Build, Antigravity CLI, Qwen Code | セッション専用の設定または一時ファイルを使います。個人の信頼リストには項目が追加されません。 |
 | GitHub Copilot CLI, Pi | そのセッション中だけフォルダが信頼されます。 |
 | OpenCode | フォルダを信頼するかどうかは尋ねません。 |
@@ -66,11 +68,11 @@ import WindowsUninstaller from "../../../snippets/ja/windows-uninstaller.mdx";
 <details>
 <summary>信頼の記録はどこで確認・削除できますか？</summary>
 
-コンソールを削除したり {productName} をアンインストールしたりしても、既存の信頼の記録は残ります。対象アカウントの設定ファイルで該当項目を探して削除できます。
+ワークスペースを削除したり {productName} をアンインストールしたりしても、既存の信頼の記録は残ります。対象アカウントの設定ファイルで該当項目を探して削除できます。
 
-- Claude Code の <code dir="ltr">.claude.json</code> の <code dir="ltr">projects</code> でコンソールフォルダに対応する項目を探します。
+- Claude Code の <code dir="ltr">.claude.json</code> の <code dir="ltr">projects</code> でワークスペースフォルダに対応する項目を探します。
 - Codex の <code dir="ltr">config.toml</code> から <code dir="ltr">[projects."&lt;repository root&gt;"]</code> を探します。パスにはリポジトリのルートを使います。
-- 以前のバージョンでは、Grok Build の <code dir="ltr">trusted_folders.toml</code> にコンソールフォルダの <code dir="ltr">[folders."&lt;path&gt;"]</code> が残っていることがあります。
+- 以前のバージョンでは、Grok Build の <code dir="ltr">trusted_folders.toml</code> にワークスペースフォルダの <code dir="ltr">[folders."&lt;path&gt;"]</code> が残っていることがあります。
 
 </details>
 
@@ -114,7 +116,7 @@ Windows では、アプリはタスクバーのボタンのジャンプリスト
 
 ### 残るもの
 
-{productName} 自身のフォルダは残るので、あとでインストールし直すと、コンソール、セッション、設定がそのまま使えます。これらも削除したい場合は、フォルダを削除してください。コンソール、セッションの記録、設定はすべて失われます。
+{productName} 自身のフォルダは残るので、あとでインストールし直すと、ワークスペース、セッション、設定がそのまま使えます。これらも削除したい場合は、フォルダを削除してください。ワークスペース、セッションの記録、設定はすべて失われます。
 
 - <strong>データフォルダ</strong>（セッションを動かしていたコンピューターまたはサーバーにあります）: <code dir="ltr">{system.dataDir}</code>（Windows では <code dir="ltr">{system.dataDirWindows}</code>）。macOS と Linux では、<code dir="ltr">{system.removeDataDir}</code> で削除できます。
 - <strong>デスクトップアプリ自身のフォルダ:</strong> macOS では <code dir="ltr">{system.appDataMac}</code>、Windows では <code dir="ltr">{system.appDataWindows}</code> と <code dir="ltr">{system.appLocalDataWindows}</code>。

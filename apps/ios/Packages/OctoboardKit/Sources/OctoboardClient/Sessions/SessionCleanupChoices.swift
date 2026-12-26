@@ -96,31 +96,31 @@ public struct BranchCleanup: Equatable, Sendable {
 }
 
 /// The processes an archive stops, with the choice of keeping any of them running (`useProcessStopping`): each tree
-/// starts stopped, and one the user chooses to keep is sent in `keep_process_ids`. A console session offers no keep, so
+/// starts stopped, and one the user chooses to keep is sent in `keep_process_ids`. A hub session offers no keep, so
 /// its trees stop whatever is chosen; one the daemon says cannot be kept stays stopped and is never sent, since a keep
 /// sent for it would be refused and nothing archived. Choices are held by tree id across inspections.
 public struct ProcessStopping: Equatable, Sendable {
   public private(set) var trees: [ControlOutput.ProcessTree]
-  private var consoleTrees: Set<String>
+  private var workspaceTrees: Set<String>
   private var kept: Set<String> = []
 
-  /// `isConsoleSession` says whether the session a tree belongs to is a console session.
-  public init(trees: [ControlOutput.ProcessTree], isConsoleSession: (String) -> Bool) {
+  /// `isHubSession` says whether the session a tree belongs to is a hub session.
+  public init(trees: [ControlOutput.ProcessTree], isHubSession: (String) -> Bool) {
     self.trees = trees
-    consoleTrees = Set(trees.filter { $0.sessionId.map(isConsoleSession) ?? false }.map(\.id))
+    workspaceTrees = Set(trees.filter { $0.sessionId.map(isHubSession) ?? false }.map(\.id))
   }
 
-  /// The trees that are stopped whatever is chosen: a console session's.
-  public var always: [ControlOutput.ProcessTree] { trees.filter { consoleTrees.contains($0.id) } }
+  /// The trees that are stopped whatever is chosen: a hub session's.
+  public var always: [ControlOutput.ProcessTree] { trees.filter { workspaceTrees.contains($0.id) } }
 
   /// The trees the daemon says cannot be kept.
   public var unkeepable: [ControlOutput.ProcessTree] {
-    trees.filter { !consoleTrees.contains($0.id) && !$0.keepable }
+    trees.filter { !workspaceTrees.contains($0.id) && !$0.keepable }
   }
 
   /// The trees the user may choose to keep.
   public var keepable: [ControlOutput.ProcessTree] {
-    trees.filter { !consoleTrees.contains($0.id) && $0.keepable }
+    trees.filter { !workspaceTrees.contains($0.id) && $0.keepable }
   }
 
   public func isKept(_ tree: ControlOutput.ProcessTree) -> Bool { kept.contains(tree.id) && keepable.contains(tree) }
@@ -136,9 +136,9 @@ public struct ProcessStopping: Equatable, Sendable {
   public var stoppedCount: Int { trees.count - keptIDs.count }
 
   /// Replaces the trees with a fresh inspection's answer, keeping the choices for the ones still listed.
-  public mutating func update(trees: [ControlOutput.ProcessTree], isConsoleSession: (String) -> Bool) {
+  public mutating func update(trees: [ControlOutput.ProcessTree], isHubSession: (String) -> Bool) {
     self.trees = trees
-    consoleTrees = Set(trees.filter { $0.sessionId.map(isConsoleSession) ?? false }.map(\.id))
+    workspaceTrees = Set(trees.filter { $0.sessionId.map(isHubSession) ?? false }.map(\.id))
     kept.formIntersection(trees.map(\.id))
   }
 

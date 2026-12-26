@@ -15,14 +15,14 @@ import type { Project } from "../protocol";
 import { tagVocabulary } from "../components/form/tagVocabulary";
 import { Button, Popover, PopoverContent, SearchField, Tag as TagItem, TagGroup, TagList } from "../primitives";
 
-/** A console's project filter: the keyword a project's name must contain and the tags it must all
+/** A workspace's project filter: the keyword a project's name must contain and the tags it must all
  * carry. */
 export interface ProjectFilter {
   keyword: string;
   tags: string[];
 }
 
-/** A change to a console's stored filter, applied to the filter as it is stored, not as it shows. */
+/** A change to a workspace's stored filter, applied to the filter as it is stored, not as it shows. */
 export type FilterUpdate = (stored: ProjectFilter) => ProjectFilter;
 
 export const NO_FILTER: ProjectFilter = { keyword: "", tags: [] };

@@ -1,4 +1,4 @@
-// What the fixture daemon answers for the memories: a console's and the memory of a place (a host and a path, which a
+// What the fixture daemon answers for the memories: a workspace's and the memory of a place (a host and a path, which a
 // project shows), the listing and reads, a user's saves and deletions, the places whose memory no project is at any more,
 // and the changes a session makes, which every client hears of from `memory_saved`, `memories_deleted` and
 // `orphaned_memory_list`.
@@ -18,7 +18,7 @@ function indexLineOf(entry: MemoryEntry): MemoryIndexEntry {
 /** What names a scope in a map. A scope of a kind this fixture does not hold has no key: the fixture never builds one. */
 function scopeKey(scope: MemoryScope): string {
   const kind: string = scope.kind;
-  if (kind === "console" && "console_id" in scope) return `console:${scope.console_id}`;
+  if (kind === "workspace" && "workspace_id" in scope) return `workspace:${scope.workspace_id}`;
   if (kind === "place" && "host_id" in scope) return `place:${scope.host_id}\u0000${scope.path}`;
   throw new Error(`fixtureMemory: a memory of kind ${kind} is not held`);
 }
@@ -50,7 +50,7 @@ export interface ProjectMemoryHooks {
  * broadcasts; a save or deletion the user makes is delivered the same way before it is acknowledged), and the hooks of
  * `delete_project`.
  *
- * A request names exactly one of a console and a project; a project names the memory of the place it is at, which the
+ * A request names exactly one of a workspace and a project; a project names the memory of the place it is at, which the
  * fixture reads from the project's record. The daemon holds a save to the rules of an entry (the form checks the same
  * before it asks), so only the refusals that depend on what is held or on the request's shape are repeated here:
  * `field_required` for one of `memory` and `version` without the other, an update of another version than the current
@@ -80,18 +80,18 @@ export function createMemoryReplies(
   const unknownEntry = (memory: string): never => fail({ code: "unknown_memory", params: { memory }, message: `the memory has no entry ${memory}` });
   /** Whether a save was refused for a changed entry: from then on reads find the entries the window did not hear of. */
   let changedRefused = false;
-  const requiredField = (field: "memory" | "version" | "console"): never => fail({ code: "field_required", params: { field }, message: `\`${field}\` is required` });
+  const requiredField = (field: "memory" | "version" | "workspace"): never => fail({ code: "field_required", params: { field }, message: `\`${field}\` is required` });
 
-  /** The memory a request names: a console's, or the place of a project. */
-  const scopeOf = (body: { console?: string; project?: string }): MemoryScope => {
-    if (body.console !== undefined && body.project !== undefined) {
-      return fail({ code: "unreadable_request", params: { detail: "exactly one of `console` and `project` names a memory" }, message: "exactly one of `console` and `project` names a memory" });
+  /** The memory a request names: a workspace's, or the place of a project. */
+  const scopeOf = (body: { workspace?: string; project?: string }): MemoryScope => {
+    if (body.workspace !== undefined && body.project !== undefined) {
+      return fail({ code: "unreadable_request", params: { detail: "exactly one of `workspace` and `project` names a memory" }, message: "exactly one of `workspace` and `project` names a memory" });
     }
-    if (body.console !== undefined) {
-      if (!store.getState().consoles.has(body.console)) fail({ code: "unknown_console", params: { console: body.console }, message: `unknown console ${body.console}` });
-      return { kind: "console", console_id: body.console };
+    if (body.workspace !== undefined) {
+      if (!store.getState().workspaces.has(body.workspace)) fail({ code: "unknown_workspace", params: { workspace: body.workspace }, message: `unknown workspace ${body.workspace}` });
+      return { kind: "workspace", workspace_id: body.workspace };
     }
-    if (body.project === undefined) return requiredField("console");
+    if (body.project === undefined) return requiredField("workspace");
     const project = store.getState().projects.get(body.project);
     if (!project) return fail({ code: "unknown_project", params: { project: body.project }, message: `unknown project ${body.project}` });
     return { kind: "place", host_id: project.host_id, path: project.path };
@@ -165,7 +165,7 @@ export function createMemoryReplies(
           id: existing?.id ?? newMemoryId(used(scope)),
           summary: body.summary.trim(),
           content: body.content,
-          local: scope.kind === "console" ? body.local ?? existing?.local ?? false : false,
+          local: scope.kind === "workspace" ? body.local ?? existing?.local ?? false : false,
           created_at: existing?.created_at ?? now,
           updated_at: now,
           updated_by: { kind: "user" },

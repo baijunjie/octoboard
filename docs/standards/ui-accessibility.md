@@ -48,7 +48,7 @@ The visual and interaction conventions are `docs/standards/ui.md`; what each vie
   with the top bar's toggles, and the swipe goes through the same open and close paths, so it moves focus as they do.
 - **A menu that opens on right-click also opens with the Menu key or Shift+F10, focus on its first item, and has a
   visible `ActionMenu` trigger offering the same items**; dragging to reorder has a menu counterpart named by reading
-  order ("Move earlier" / "Move later"). A text-editing menu (Copy, Paste, Select all) and the rail's console avatars
+  order ("Move earlier" / "Move later"). A text-editing menu (Copy, Paste, Select all) and the rail's workspace avatars
   need no visible trigger.
 
 ## Focus

@@ -7,90 +7,90 @@ import Testing
 private typealias F = ProtocolFixtures
 
 @Suite struct ConfigurationExportTests {
-  @Test func nothingButTheConsolesIsChosenToBeginWith() {
+  @Test func nothingButTheWorkspacesIsChosenToBeginWith() {
     let choices = ConfigurationExportChoices()
-    #expect(choices.consoles == .all)
+    #expect(choices.workspaces == .all)
     #expect(!choices.includePaths && choices.included.isEmpty && !choices.includeAccounts)
     #expect(!choices.nothing)
-    let request = choices.request(consoleProjects: nil)
-    #expect(request.consoles == .all)
-    #expect(request.console == nil)
+    let request = choices.request(workspaceProjects: nil)
+    #expect(request.workspaces == .all)
+    #expect(request.workspace == nil)
     #expect(request.settingsSections == [])
     #expect(request.includeAccounts == false)
     #expect(request.includePaths == false)
   }
 
-  @Test func theConsoleInHandIsChosenWhenThereIsOne() throws {
-    let console: ControlOutput.Console = try decoded(F.console(id: "c1", name: "Work"))
-    var choices = ConfigurationExportChoices(console: console)
-    #expect(choices.consoles == .one)
-    #expect(choices.request(consoleProjects: nil).console == "c1")
-    // Another scope does not send the console.
-    choices.consoles = .all
-    #expect(choices.request(consoleProjects: nil).console == nil)
+  @Test func theWorkspaceInHandIsChosenWhenThereIsOne() throws {
+    let workspace: ControlOutput.Workspace = try decoded(F.workspace(id: "c1", name: "Work"))
+    var choices = ConfigurationExportChoices(workspace: workspace)
+    #expect(choices.workspaces == .one)
+    #expect(choices.request(workspaceProjects: nil).workspace == "c1")
+    // Another scope does not send the workspace.
+    choices.workspaces = .all
+    #expect(choices.request(workspaceProjects: nil).workspace == nil)
   }
 
-  @Test func exportingNothingIsRefusedAndNoPathIsSentWhereNoConsoleIsExported() {
+  @Test func exportingNothingIsRefusedAndNoPathIsSentWhereNoWorkspaceIsExported() {
     var choices = ConfigurationExportChoices()
-    choices.consoles = .none
+    choices.workspaces = .none
     #expect(choices.nothing)
     #expect(!choices.pathsApply)
     choices.includePaths = true
-    #expect(choices.request(consoleProjects: nil).includePaths == nil)
+    #expect(choices.request(workspaceProjects: nil).includePaths == nil)
     choices.includeAccounts = true
     #expect(!choices.nothing)
     choices.includeAccounts = false
     choices.included = [.git]
     #expect(!choices.nothing)
-    choices.consoles = .all
-    #expect(choices.request(consoleProjects: nil).includePaths == true)
+    choices.workspaces = .all
+    #expect(choices.request(workspaceProjects: nil).includePaths == true)
   }
 
   private func projects(_ names: [String]) throws -> [ControlOutput.Project] {
-    try names.enumerated().map { try decoded(F.project(id: "p\($0.offset)", console: "c1", name: $0.element)) }
+    try names.enumerated().map { try decoded(F.project(id: "p\($0.offset)", workspace: "c1", name: $0.element)) }
   }
 
-  @Test func everyProjectOfTheConsoleIsChosenUntilLeftOut() throws {
-    let console: ControlOutput.Console = try decoded(F.console(id: "c1", name: "Work"))
-    var choices = ConfigurationExportChoices(console: console)
+  @Test func everyProjectOfTheWorkspaceIsChosenUntilLeftOut() throws {
+    let workspace: ControlOutput.Workspace = try decoded(F.workspace(id: "c1", name: "Work"))
+    var choices = ConfigurationExportChoices(workspace: workspace)
     let all = try projects(["api", "web", "docs"])
     #expect(choices.chosenCount(in: all) == 3 && choices.allChosen(in: all))
-    #expect(choices.request(consoleProjects: all).projects == ["p0", "p1", "p2"])
+    #expect(choices.request(workspaceProjects: all).projects == ["p0", "p1", "p2"])
     choices.setChosen([all[1]], false)
     #expect(choices.chosenCount(in: all) == 2 && !choices.allChosen(in: all))
-    #expect(choices.request(consoleProjects: all).projects == ["p0", "p2"])
-    // Select all acts on the projects shown: the ones a filter shows can all be chosen while the console's are not.
+    #expect(choices.request(workspaceProjects: all).projects == ["p0", "p2"])
+    // Select all acts on the projects shown: the ones a filter shows can all be chosen while the workspace's are not.
     #expect(choices.allChosen(in: [all[0], all[2]]) && !choices.allChosen(in: all))
     // A project added meanwhile is chosen like the rest.
-    let more = all + [try decoded(F.project(id: "new", console: "c1", name: "new"))]
-    #expect(choices.request(consoleProjects: more).projects == ["p0", "p2", "new"])
+    let more = all + [try decoded(F.project(id: "new", workspace: "c1", name: "new"))]
+    #expect(choices.request(workspaceProjects: more).projects == ["p0", "p2", "new"])
     choices.setChosen(all, false)
-    #expect(choices.request(consoleProjects: all).projects == [])
+    #expect(choices.request(workspaceProjects: all).projects == [])
     #expect(!choices.nothing)
     choices.setChosen(all, true)
     #expect(choices.excludedProjects.isEmpty)
   }
 
-  @Test func theProjectsAreListedOnlyWhereTheDaemonReadsThemAndOnlyForOneConsole() throws {
-    let console: ControlOutput.Console = try decoded(F.console(id: "c1", name: "Work"))
-    var choices = ConfigurationExportChoices(console: console)
+  @Test func theProjectsAreListedOnlyWhereTheDaemonReadsThemAndOnlyForOneWorkspace() throws {
+    let workspace: ControlOutput.Workspace = try decoded(F.workspace(id: "c1", name: "Work"))
+    var choices = ConfigurationExportChoices(workspace: workspace)
     let all = try projects(["api"])
     // A daemon that does not read the list is sent none.
-    #expect(choices.request(consoleProjects: nil).projects == nil)
-    choices.consoles = .all
-    #expect(choices.request(consoleProjects: all).projects == nil)
-    choices.consoles = .none
-    #expect(choices.request(consoleProjects: all).projects == nil)
+    #expect(choices.request(workspaceProjects: nil).projects == nil)
+    choices.workspaces = .all
+    #expect(choices.request(workspaceProjects: all).projects == nil)
+    choices.workspaces = .none
+    #expect(choices.request(workspaceProjects: all).projects == nil)
   }
 
-  @MainActor @Test func theConsolesProjectsAreListedByNameOnlyWhereTheDaemonReadsThem() throws {
-    let console: ControlOutput.Console = try decoded(F.console(id: "c1", name: "Work"))
+  @MainActor @Test func theWorkspacesProjectsAreListedByNameOnlyWhereTheDaemonReadsThem() throws {
+    let workspace: ControlOutput.Workspace = try decoded(F.workspace(id: "c1", name: "Work"))
     let projects = [
-      F.project(id: "p1", console: "c1", name: "item 10"), F.project(id: "p2", console: "c1", name: "Item 2"),
-      F.project(id: "p3", console: "c2", name: "Other"),
+      F.project(id: "p1", workspace: "c1", name: "item 10"), F.project(id: "p2", workspace: "c1", name: "Item 2"),
+      F.project(id: "p3", workspace: "c2", name: "Other"),
     ]
     func store(offered: Bool) throws -> DeviceStore {
-      let frame = F.snapshot(consoles: [F.console(id: "c1", name: "Work")], projects: projects)
+      let frame = F.snapshot(workspaces: [F.workspace(id: "c1", name: "Work")], projects: projects)
       var fields = try #require(JSONSerialization.jsonObject(with: Data(frame.utf8)) as? [String: Any])
       var host = try #require(fields["host"] as? [String: Any])
       host["export_projects"] = offered
@@ -100,11 +100,11 @@ private typealias F = ProtocolFixtures
         try JSONDecoder().decode(ControlOutput.Event.self, from: JSONSerialization.data(withJSONObject: fields)))
       return store
     }
-    var choices = ConfigurationExportChoices(console: console)
-    #expect(try choices.consoleProjects(in: store(offered: true))?.map(\.id) == ["p2", "p1"])
-    #expect(try choices.consoleProjects(in: store(offered: false)) == nil)
-    choices.consoles = .all
-    #expect(try choices.consoleProjects(in: store(offered: true)) == nil)
+    var choices = ConfigurationExportChoices(workspace: workspace)
+    #expect(try choices.workspaceProjects(in: store(offered: true))?.map(\.id) == ["p2", "p1"])
+    #expect(try choices.workspaceProjects(in: store(offered: false)) == nil)
+    choices.workspaces = .all
+    #expect(try choices.workspaceProjects(in: store(offered: true)) == nil)
   }
 
   @Test func theSectionsAreInSettingsOrderAndNeverIncludeShortcuts() {
@@ -114,17 +114,17 @@ private typealias F = ProtocolFixtures
     #expect(!ConfigurationExportChoices.sections.contains(.keyboardShortcuts))
   }
 
-  @Test func theFileNameIsTheApplicationsOrTheConsolesWithWhatAFileNameCannotHoldTakenOut() {
-    #expect(ConfigurationExportChoices.fileName(console: nil) == "octoboard-configuration.json")
-    #expect(ConfigurationExportChoices.fileName(console: "Work") == "octoboard-Work.json")
-    #expect(ConfigurationExportChoices.fileName(console: "a/b:c*d") == "octoboard-a b c d.json")
-    #expect(ConfigurationExportChoices.fileName(console: "  x   y\t") == "octoboard-x y.json")
-    #expect(ConfigurationExportChoices.fileName(console: "/:*?") == "octoboard-configuration.json")
-    #expect(ConfigurationExportChoices.fileName(console: "") == "octoboard-configuration.json")
+  @Test func theFileNameIsTheApplicationsOrTheWorkspacesWithWhatAFileNameCannotHoldTakenOut() {
+    #expect(ConfigurationExportChoices.fileName(workspace: nil) == "octoboard-configuration.json")
+    #expect(ConfigurationExportChoices.fileName(workspace: "Work") == "octoboard-Work.json")
+    #expect(ConfigurationExportChoices.fileName(workspace: "a/b:c*d") == "octoboard-a b c d.json")
+    #expect(ConfigurationExportChoices.fileName(workspace: "  x   y\t") == "octoboard-x y.json")
+    #expect(ConfigurationExportChoices.fileName(workspace: "/:*?") == "octoboard-configuration.json")
+    #expect(ConfigurationExportChoices.fileName(workspace: "") == "octoboard-configuration.json")
   }
 
   private func document(settings: Bool) throws -> ControlOutput.ConfigurationDocument {
-    var fields: F.Fields = ["format": "octoboard-configuration", "version": 4, "consoles": [F.Fields]()]
+    var fields: F.Fields = ["format": "octoboard-configuration", "version": 6, "workspaces": [F.Fields]()]
     if settings { fields["settings"] = ["interface_language": "en", "resume_sessions_on_start": true] as F.Fields }
     return try decoded(fields)
   }

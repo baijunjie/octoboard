@@ -9,7 +9,7 @@ import { isolate } from "../i18n/isolate";
 import { browseFailure, fileTooLarge, projectBrowseFailure } from "./failure";
 
 const t: Translate = ((key: string, ...args: unknown[]) => format("en", key as never, args[0] as never)) as Translate;
-const records = { consoles: new Map(), projects: new Map(), sessions: new Map() };
+const records = { workspaces: new Map(), projects: new Map(), sessions: new Map() };
 
 function sourceUnavailable(path: string) {
   return new CodedError("unreadable", "source_unavailable", { path, detail: "denied" });

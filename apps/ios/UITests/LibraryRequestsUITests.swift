@@ -19,7 +19,7 @@ final class LibraryRequestsUITests: UITestCase {
 
   @MainActor
   private var english: [Sheet] {
-    let who = "The console session \(isolated(Self.requester))"
+    let who = "The hub session \(isolated(Self.requester))"
     let server: [(String, String)] = [
       ("URL", "https://docs.example.com/mcp"), ("Transport", "Streamable HTTP"),
       ("Headers", "\(isolated("X-Docs-Region")): \(isolated("eu"))"), ("Sign in with OAuth", "On"),
@@ -31,7 +31,7 @@ final class LibraryRequestsUITests: UITestCase {
         sentence: "\(who) asks to create the connector \(isolated("team-docs")), an MCP server given to the sessions "
           + "its rules match.",
         rows: [("Description", "Searches the team's documentation")] + server + [
-          ("Client secret", "Secret, not set"), ("Rules", "Console and project sessions · Every console · Every agent"),
+          ("Client secret", "Secret, not set"), ("Rules", "Hub and project sessions · Every workspace · Every agent"),
         ],
         confirm: "Create connector"),
       Sheet(
@@ -78,12 +78,12 @@ final class LibraryRequestsUITests: UITestCase {
   func testAnOAuthConnectorIsWordedInChinese() {
     let sheet = Sheet(
       prompt: "oauthConnector", title: "创建连接器？",
-      sentence: "控制台会话 \(isolated(Self.requester)) 请求创建连接器 \(isolated("team-docs"))，这是一个提供给规则匹配的会话的 MCP 服务器。",
+      sentence: "调度会话 \(isolated(Self.requester)) 请求创建连接器 \(isolated("team-docs"))，这是一个提供给规则匹配的会话的 MCP 服务器。",
       rows: [
         ("描述", "Searches the team's documentation"), ("URL", "https://docs.example.com/mcp"),
         ("传输方式", "Streamable HTTP"), ("请求头", "\(isolated("X-Docs-Region"))：\(isolated("eu"))"),
         ("使用 OAuth 授权", "开启"), ("客户端 ID", "demo-client"), ("客户端密钥", "密钥，未设置"),
-        ("规则", "控制台会话和项目会话 · 所有控制台 · 所有智能体"),
+        ("规则", "调度会话和项目会话 · 所有工作区 · 所有智能体"),
       ],
       confirm: "创建连接器")
     open(sheet.prompt, title: sheet.title, ["-demoLanguage", "zh-CN"])

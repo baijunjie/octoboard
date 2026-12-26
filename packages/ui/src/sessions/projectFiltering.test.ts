@@ -6,7 +6,7 @@ import { FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 
 const project = (name: string, tags: string[]): Project => ({
   id: name,
-  console_id: "c",
+  workspace_id: "c",
   host_id: "h",
   name,
   path: `/${name}`,

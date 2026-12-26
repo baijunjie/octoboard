@@ -93,11 +93,11 @@ public enum IssueReport {
     return urlWith(baseURL, title, body(environment, reported, limit: low, appName: appName))
   }
 
-  /// The names of the records the user made in `store`, which an error text may quote: consoles, projects (their name,
+  /// The names of the records the user made in `store`, which an error text may quote: workspaces, projects (their name,
   /// folder and remote), sessions and shell terminals by title, Git branches, and accounts (their name and directory).
   @MainActor public static func recordNames(_ store: DeviceStore) -> [String] {
     var names: [String] = []
-    for record in store.consoles.values { names.append(record.name) }
+    for record in store.workspaces.values { names.append(record.name) }
     for record in store.projects.values {
       names.append(record.name)
       names.append(record.path)

@@ -819,7 +819,7 @@ pub(super) fn run_on(
             say(
                 out,
                 &format!(
-                    "{dir}, which holds the daemon's own data (your consoles, session records, \
+                    "{dir}, which holds the daemon's own data (your workspaces, session records, \
                      settings and logs), is left as it is. To remove it as well: rm -rf {dir}",
                     dir = install.data_dir.display()
                 ),

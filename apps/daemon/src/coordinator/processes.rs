@@ -38,7 +38,7 @@ pub fn ask_after() -> Duration {
 }
 
 /// How recently a list of the same session's or project's trees answers a `list_processes`
-/// again, and the count of every project's and console session's trees a
+/// again, and the count of every project's and hub session's trees a
 /// `list_all_processes`: clients poll them on a timer of their own, every few seconds each, and
 /// several may be connected. Short enough that a refresh the user asks for after acting still
 /// reads the table; a stop or a keep through the daemon makes the next list read it whatever the
@@ -151,9 +151,9 @@ pub async fn list(state: &Arc<AppState>, target: ProcessTarget) -> Result<Vec<Pr
     }
 }
 
-/// How many trees each project and each console session has, and the memory footprint of their
+/// How many trees each project and each hub session has, and the memory footprint of their
 /// processes: one entry per project the store lists that has any, in the store's order, then one
-/// per console session that has any. Only counted, never described, but counting still reads the
+/// per hub session that has any. Only counted, never described, but counting still reads the
 /// whole table, the memory of every counted process and the working directory of every process
 /// that may have been left in a project; clients poll it on a timer of their own, so counts
 /// computed less than [`LIST_FLOOR`] ago answer again, and requests that overlap wait for one
@@ -326,7 +326,7 @@ pub async fn keep(state: &Arc<AppState>, ids: Vec<String>) -> Result<Vec<String>
 }
 
 /// [`keep`] for the trees a user chose to keep when ending `session`'s process: logs the ones that
-/// were no longer found, or were a console session's, which keeps none, since whatever is left of
+/// were no longer found, or were a hub session's, which keeps none, since whatever is left of
 /// them is stopped with the process. Refused as [`keep`] is.
 pub(super) async fn keep_chosen(
     state: &Arc<AppState>,
@@ -341,7 +341,7 @@ pub(super) async fn keep_chosen(
     if !missed.is_empty() {
         tracing::warn!(
             session = %session, ids = ?missed,
-            "process trees the user chose to keep were no longer found, or were a console session's, which keeps none; whatever is left of them is stopped with the session"
+            "process trees the user chose to keep were no longer found, or were a hub session's, which keeps none; whatever is left of them is stopped with the session"
         );
     }
     Ok(())

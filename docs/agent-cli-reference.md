@@ -2006,8 +2006,8 @@ launch imports none of it: in a scratch home holding Gemini CLI's `settings.json
 executable holds a "Migrating %d extensions to plugin format" that this launch did not reach).
 
 **Linux daemon** (1.5.16, Debian 13 arm64, glibc 2.41). A local Gemini stand-in authenticated with a
-disposable API key through the launch's `modelProvider` setting. A console and a trusted project session ran
-turns and called the injected Octoboard MCP server. The project received a parent instruction and the console
+disposable API key through the launch's `modelProvider` setting. A workspace and a trusted project session ran
+turns and called the injected Octoboard MCP server. The project received a parent instruction and the workspace
 received its report. Both interrupted a turn and both relaunched after archive. A Linux process trace captured Antigravity CLI
 starting the injected hook through `sh -c`. The signed-out daemon quota
 probe ran `agy -p /usage --output-format json` in its own home and reported `quota_command_failed` with no
@@ -2508,7 +2508,7 @@ free plan, `gemini-3.8-flash-low`). Two things these runs show have changed sinc
 listing of its tools; and a turn's whole reply, not the report's cut `msg`, reaches the parent ("Limits settled on
 1.5.14" below).
 
-- A console session in a folder the CLI did not trust, with a first task: `starting`, `idle` (the task waiting as its
+- A hub session in a folder the CLI did not trust, with a first task: `starting`, `idle` (the task waiting as its
   first message), `waiting_user` while the trust screen was up, `idle` once Octoboard had pressed it, then `working`
   and `idle`, the task having run once and the conversation's id learnt from its first hook.
 - A project session in a trusted folder, with a first task: launched with `--prompt-interactive=<task>` (since
@@ -2555,7 +2555,7 @@ listing of its tools; and a turn's whole reply, not the report's cut `msg`, reac
   Starter Quota)` on the free plan), and the first launch after an update of the default mode shows a notice above
   the box (`Auto is now the default agent mode`, `esc to dismiss`).
 
-- A trust screen behind the launch's sign-in moment, with the real sign-in (three real turns): a parent in a console
+- A trust screen behind the launch's sign-in moment, with the real sign-in (three real turns): a parent in a workspace
   directory the CLI had not seen went `starting`, `idle`, `waiting_user` for 0.4 s while its trust screen was up, and
   `idle` once Octoboard had pressed it. A child with a first task in a folder that neither the CLI nor Octoboard
   trusts went `starting`, `idle`, and `waiting_user` 0.2 s later, and the parent was told once that it waits for the
@@ -2938,7 +2938,7 @@ What a launch does when Octoboard's additions cannot be given (`docs/product/lau
   top-level keys are checked: an unknown key inside `permissions` was taken and the launch went on. So the reduced
   plan (`AntigravityProvider::reduced_plan`) reads either line in the early exit and plans again without the key it
   names, where that key is one of the launch's own (`permissions`, `showFeedbackSurvey`, `title`, and
-  `trustedWorkspaces` for a console session); the user's own setting of that name then stands. The launch tells the
+  `trustedWorkspaces` for a hub session); the user's own setting of that name then stands. The launch tells the
   user which key with the standing `provider.antigravity.launch_setting_not_taken` (`setting`). A key the launch did
   not give, or any other output, gives no reduced plan, and the launch goes bare. The near-miss: a `--settings` file
   that is not there ends the launch as fast with status 1 too, naming no setting (`Error: reading --settings file:
@@ -3020,7 +3020,7 @@ report and instruction. The daemon interrupted an active local request and archi
 project. The resumed project sent again without a new folder trust prompt.
 
 **Linux daemon** (1.0.114, Debian 13 arm64, glibc 2.41). A disposable account used the login flow below and
-a local model stand-in. The console and trusted project session ran a turn, reached the injected Octoboard
+a local model stand-in. The workspace and trusted project session ran a turn, reached the injected Octoboard
 MCP server, exchanged an instruction and a report, interrupted a turn and relaunched after archive. The
 daemon's SDK quota probe returned `quota_not_signed_in` and no window with the simulated login. A hosted
 device login using the container's Secret Service then let a private CLI SDK probe verify the saved login
@@ -3827,7 +3827,7 @@ No provider code uses it.
 The baseline below was measured on 1.19.6 on macOS,
 in a scratch home and working directory, with a local stand-in answering the model's requests, and then with the
 default account signed in (an Anthropic API key) through a development daemon with a data directory of its own,
-`anthropic/claude-haiku-4-5` answering: a console session and a project session it opened, a permission prompt, a
+`anthropic/claude-haiku-4-5` answering: a hub session and a project session it opened, a permission prompt, a
 question, an Octoboard tool call, a report to the parent, an instruction, an interrupt, a stop of the daemon and a
 resume, and a resume after an archive. Octoboard launches any version (measured on 1.19.6, 2.3.2, 2.4.0 and 2.4.1; none is refused for being unmeasured). The differences measured on 2.x
 are in "OpenCode 2" below.
@@ -3844,7 +3844,7 @@ version and install detection the same executable as the terminal launch; otherw
 shim, whose terminal then shows Windows' refusal, as a plain terminal would. The first desktop
 bootstrap timed out while OpenCode was downloading ripgrep. The provider keeps the same
 workspace request open for up to four minutes on Windows, with the ordinary request timeout
-unchanged. A run with a fresh cache delivered the first console and project messages and the
+unchanged. A run with a fresh cache delivered the first workspace and project messages and the
 first after `/new`. A rendered terminal now recognises the composer even for providers that
 have no folder confirmation. The resumed Windows project delivered its prompt to the stand-in.
 
@@ -3855,10 +3855,10 @@ directories and no injected configuration it returned in 1.60 seconds, and with 
 and a warm cache it returned in 0.32 seconds. This exceeded the daemon's 10-second steady-state request
 budget and caused a fallback to a standalone terminal. The first session creation or lookup has a separate
 45-second budget. Warm starts reached the Octoboard MCP server and the pinned Anthropic model completed
-turns in a console and project session. The pair archived and relaunched. In a follow-up with fresh runtime
+turns in a hub and project session. The pair archived and relaunched. In a follow-up with fresh runtime
 state and staged npm dependencies, a loopback forwarder delayed each native server's first session creation by
-13 seconds. The patched daemon attached in 16.8 seconds for the console and 14.5 seconds for the project.
-On the attached pair, the local model received the project's report in the console and the console's
+13 seconds. The patched daemon attached in 16.8 seconds for the workspace and 14.5 seconds for the project.
+On the attached pair, the local model received the project's report in the workspace and the workspace's
 instruction in the project. The interrupt command cancelled the active project model stream and returned
 the session to idle. A process trace showed the OpenCode plugin directly executing the launch's hook
 script with a `/bin/sh` shebang. With an unstaged npm dependency directory the follow-up crossed the 45-second deadline
@@ -4210,7 +4210,7 @@ terminal, and the idle report was written with it.
 - No confirmation is shown at a first run in a folder, one holding an `AGENTS.md` included, and none is recorded:
   a first run and a turn there wrote the database, `<state>/opencode` (`model.json`, `prompt-history.jsonl`,
   `locks`) and an npm log under `~/.npm/_logs`, and nothing in a configuration directory or in the folder. So a
-  console session's directory needs no trust from Octoboard.
+  hub session's directory needs no trust from Octoboard.
 - **Esc interrupts a turn only when pressed twice**: the first press shows `esc again to interrupt`, the second ends
   the turn. Two presses a tenth of a second apart are taken as two keys. At the idle prompt one Esc, or two, does
   nothing and leaves a draft in the input box as it was.
@@ -4734,7 +4734,7 @@ resolve the same installed `cli-entry.js` and start it with Node. The x64 daemon
 both session kinds through that entry point. In an isolated run on the inbox pseudoconsole,
 the first messages sent through the daemon took about 36 seconds each to reach the local
 model, with no additional keypresses. The local model selected and invoked Octoboard's
-deferred tools. The console read its session, the child reported to the parent, and the
+deferred tools. The workspace read its session, the child reported to the parent, and the
 parent instructed the child. The daemon interrupted an active local request and the
 terminal returned to idle. Archiving stopped the project session. The registered hooks
 explicitly select PowerShell on Windows. See "Settings layers, and how Octoboard is injected"
@@ -4794,7 +4794,7 @@ below for the process-chain measurement.
 - It runs in the process it was started in; no child was started on this machine. The code can hand over to another
   runtime (Bun) when one is installed, which `QWEN_CODE_NO_RELAUNCH` turns off; every launch sets it. After a folder
   is trusted in the trust dialog it starts over inside the same process.
-- A console directory holding `QWEN.md` and `AGENTS.md` as links to one file gives the model that text once.
+- A workspace directory holding `QWEN.md` and `AGENTS.md` as links to one file gives the model that text once.
 - The commands its shell tool starts get (an MCP server and a hook get fewer, and no `QWEN_CODE`; see "Settings
   layers, and how Octoboard is injected") `QWEN_CODE`, `QWEN_CODE_AGENT_ID`, `QWEN_CODE_CLI`,
   `QWEN_CODE_MANAGED_NPM_PIN`, `QWEN_CODE_MANAGED_NPM_ROOT`, `QWEN_CODE_MESSAGING_SOCKET`,
@@ -4887,7 +4887,7 @@ opened `/etc/qwen-code/settings.json` and completed its turn, traced with `strac
   (`UserPromptSubmit`, `Stop`) read "dropped". Earlier the same day the shell text this replaces was measured for a
   `qwen -p` started by an MCP server too, with the same parent. Registered so on macOS and Linux.
   On Debian 13 arm64 with Qwen Code 0.28.0, `strace` saw Qwen launch the hook through `bash -c` and the
-  hook's firing Qwen carry the launch's MCP marker. Console and project sessions moved from working to idle
+  hook's firing Qwen carry the launch's MCP marker. Hub and project sessions moved from working to idle
   with a local model stand-in. Each nested headless run, from the shell tool and from an MCP server, executed
   the inherited hook program twice and made no connection to the hook's loopback port. The outer
   conversation id stayed the same. Windows registers the plain hook command.
@@ -5255,9 +5255,9 @@ on `QWEN_HOME`, two accounts can run two versions, and a probe in a scratch home
 Measured on 0.28.3 on 2026-11-22 with the default account (`~/.qwen`), a model of its own list, `--approval-mode
 default`, in a daemon built from the branch with a data directory of its own:
 
-- A console session opened with a first task called an Octoboard tool with no prompt (`tool_search`, then the tool)
+- A hub session opened with a first task called an Octoboard tool with no prompt (`tool_search`, then the tool)
   and went `starting`, `working`, `idle`. A project session bound to it went to `waiting_user` at a permission prompt
-  and again at an `ask_user_question`, back to `working` on each answer, and its `report` reached the console
+  and again at an `ask_user_question`, back to `working` on each answer, and its `report` reached the hub
   session, which took it as a turn; the session was archived and later resumed with its conversation.
 - Messages written in (a user's, Octoboard's notices, a child's report, a parent's instruction) were each taken as a
   prompt.
@@ -5526,7 +5526,7 @@ returned the verification word. In the development daemon, the channel helper st
 scratch path with spaces. With the batch launcher, the helper could poll the daemon and survived
 Ctrl-C, but nothing reached Node's standard-output pipe. A loopback fixture isolated this to
 the batch launch: starting the helper as an executable delivered the message and returned
-its outcome. The extension now starts it directly, detached. The console and project reached
+its outcome. The extension now starts it directly, detached. The workspace and project reached
 the local model, including a send after raw Ctrl-C with the same helper and a send after archive
 and resume. The session records show a successful Octoboard tool read, the child's report received
 by the parent, and the parent's instruction received by the child. A single terminal Esc closed
@@ -5536,9 +5536,9 @@ states through the extension's launch hook on that host. The rebuilt daemon show
 cancelled the active request using its interrupt command and returned to Idle. A follow-up
 acknowledged before Escape reached the local model once after the next prompt.
 
-**Linux daemon** (1.5.2, Debian 13 arm64, glibc 2.41). A console and project session completed turns on a
-file-based Anthropic account and called the injected Octoboard MCP server. The project received the console's
-instruction, and the console's native record includes the project's report. Both sessions interrupted a turn,
+**Linux daemon** (1.5.2, Debian 13 arm64, glibc 2.41). A hub and project session completed turns on a
+file-based Anthropic account and called the injected Octoboard MCP server. The project received the workspace's
+instruction, and the workspace's native record includes the project's report. Both sessions interrupted a turn,
 archived and relaunched. Pi emitted native OSC 7501 status reports and kept records under `~/.pi/agent/sessions`.
 On a follow-up turn with a local stand-in, `strace` recorded the Node extension directly executing the
 launch's hook script with its `/bin/sh` shebang.
@@ -5712,7 +5712,7 @@ fallback. Octoboard uses the native fallback and offers no compatibility switch 
 
 **The project-trust confirmation** appears for a folder holding project resources Pi would load, before anything
 else is drawn: measured with `.pi/settings.json` alone, and (2026-11-23) with no `.pi` at all in a folder holding
-`AGENTS.md`, `.agents/skills/<name>/SKILL.md` and `.claude/settings.json`, which is what a console session's
+`AGENTS.md`, `.agents/skills/<name>/SKILL.md` and `.claude/settings.json`, which is what a hub session's
 directory holds. Of those three it is `.agents/skills` that raises it (1.5.2, 2026-11-23, one scratch folder a case):
 a folder holding `.agents/skills/<name>/SKILL.md` alone was asked about, as was one holding an empty `.agents/skills`,
 while a folder holding `AGENTS.md` alone, `.claude/settings.json` alone or `.claude/skills/<name>/SKILL.md` alone
@@ -5991,7 +5991,7 @@ to the user's, since the daemon's data directory follows `HOME` and Pi's credent
 
 - **Sign-in and models**: the account read as signed in, and the catalogue listed all 18 rows of `pi --list-models`
   as `anthropic/<model>`, each with the seven levels (every row's `thinking` column said `yes`).
-- **Start**: a console session and a project session both got their Pi session id from the extension's
+- **Start**: a hub session and a project session both got their Pi session id from the extension's
   `session_start` about a second after launch, and their first task from the launch arguments. No trust confirmation
   appeared for a project folder with no `.pi` resources. Pi wrote `settings.json` (`lastChangelogVersion`) and `bin/`
   (`fd`, `rg`) into a configuration directory that had only held `auth.json` and `models-store.json`.
@@ -6001,7 +6001,7 @@ to the user's, since the daemon's data directory follows `HOME` and Pi's credent
   over when `working` follows; a Pi session has not been seen through a development daemon since.
 - **Octoboard's tools**: the model called `mcp__octoboard__list_projects`, `open_session`, `send_message`,
   `interrupt_session`, `get_session` and `report` by those names, and each came back with its result.
-- **A report to a parent**: a project session's `report` with status `done` reached the console session (queued while
+- **A report to a parent**: a project session's `report` with status `done` reached the hub session (queued while
   that session was mid-turn, delivered when it could take a message) and archived the reporter.
 - **An instruction written in**: the parent's instruction arrived in the idle project session as a user message and
   started a turn (*working*).
@@ -6014,7 +6014,7 @@ to the user's, since the daemon's data directory follows `HOME` and Pi's credent
 - **Resume after archive**: an archived session resumed with `--session <id>` into the same session file, and the
   model answered from the earlier turns.
 - A fresh session's first request carried about 32,000 tokens of system prompt and tool declarations for a project
-  session and 39,000 for a console session.
+  session and 39,000 for a hub session.
 
 In a later Pi 1.5.2 macOS run with a loopback model, an interrupt returned a busy message to the daemon's queue
 and left the terminal draft in place. Two turns read 110 and 210 context tokens in a 60,000-token window.
@@ -6187,8 +6187,8 @@ against a run with memory on in the same setup.
   Its guide's priority order puts only a `requirements.toml` pin above either. Off, no `memory-v2/` directory is
   created. Grok also keeps memory off by itself in a temporary directory.
 
-While Octoboard's own memory is on (the application setting `memory_enabled`, off by default), Octoboard turns off switchable native memory for every console and project launch. Copilot Memory follows its own account setting.
-each session keeps what it learns in Octoboard's memory instead (a console's, or a project's place's), which every
+While Octoboard's own memory is on (the application setting `memory_enabled`, off by default), Octoboard turns off switchable native memory for every workspace and project launch. Copilot Memory follows its own account setting.
+each session keeps what it learns in Octoboard's memory instead (a workspace's, or a project's place's), which every
 agent and account reads. While the setting is off, each agent's memory is left as the agent and the user set it.
 Memory files an agent wrote before are left where they are.
 
@@ -6295,7 +6295,7 @@ Grok Build 1.0.52, `proj` being the working directory's name):
   Action Required | proj` at an approval, `Explain pseudo terminal | proj` once the thread is named, and an empty title
   at exit. The project item is the working directory's name (whether it is the git repository root's name inside a
   worktree is unverified), and a name longer than 24 graphemes is cut to its first 21 and an ASCII `...`
-  (`truncate_terminal_title_part` in `codex-rs/tui/src/chatwidget/status_surfaces.rs`), so a console's directory, named
+  (`truncate_terminal_title_part` in `codex-rs/tui/src/chatwidget/status_surfaces.rs`), so a workspace's directory, named
   by its 36-character id, shows as `f1120ca1-f304-4489-aa...`. A thread is named in `<CODEX_HOME>/session_index.jsonl`,
   append-only lines `{"id","thread_name","updated_at"}` with the thread id as `id`, the last line of an id winning,
   written by `/rename` too. Codex's own naming fails while an MCP server is supplied through `-c` (openai/codex#53087),
@@ -6918,7 +6918,7 @@ installed version. It recognised the Antigravity native layout and read the avai
 from its update manifest. OpenCode 1.19.6 reached the daemon's idle state for both session
 kinds. The first `POST /session` timed out in the cold scratch home while the CLI was downloading
 ripgrep, leaving the launch trust gate pending. After ripgrep 15.1.0 was in the scratch cache and
-on the task PATH, the daemon delivered the first console and project prompts and the first
+on the task PATH, the daemon delivered the first workspace and project prompts and the first
 prompt after `/new` to the stand-in, with no message delivery notices.
 
 On the inbox pseudoconsole, a native child confirmed that stdin and stdout were terminals by
@@ -6936,7 +6936,7 @@ random absent target. The daemon uses the native generic credential lookup. WinC
 error when a target is absent and when there is no logon vault. A native task in the desktop logon found
 both live sign-in items and reported the scratch Copilot target absent. No credential dialog appeared.
 
-Pi, Qwen Code, Copilot and OpenCode ran console and project turns against local stand-ins, exchanged
+Pi, Qwen Code, Copilot and OpenCode ran workspace and project turns against local stand-ins, exchanged
 Octoboard tool calls, reports and instructions, and interrupted active requests. Pi, Copilot and OpenCode
 sent again after archive and resume. Antigravity's first-run Terms screen held the interactive session
 waiting for the user's answer. The user accepted stopping the Windows lifecycle verification there.
@@ -7272,7 +7272,7 @@ The same probes as in "Plan quota" below, against a directory that does not exis
   `ANTHROPIC_BASE_URL` alone left it at `none`. Every one of them answered `get_usage` with `rate_limits: null` like the
   empty home (the fake subscription's too, as nothing could reach the API), so the usage reply cannot tell them apart. So not signed in means: `apiProvider`
   is `"firstParty"` (or absent), `tokenSource` is `"none"`, `apiKeySource` is absent or empty, and `subscriptionType` is
-  absent. **Not measurable here:** the key a Console login keeps in the macOS Keychain (the `/login managed key` case was
+  absent. **Not measurable here:** the key a Workspace login keeps in the macOS Keychain (the `/login managed key` case was
   a key file in the scratch home). `claude auth status` (JSON by default) prints on stdout
   `{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty",…,"configDirectory":"<dir>"}` and exits **1**;
   `--text` prints `Not logged in. Run claude auth login to authenticate.`, exit 1. The probe and `claude auth status`
@@ -8326,10 +8326,10 @@ in `docs/product/per-agent-launch-specifics.md`.
   names once when the second is a symlink to the first, and a pair of separate identical files twice, a
   hard-linked pair included; a `CLAUDE.md` holding the line `@AGENTS.md` reaches the model as that line, not
   expanded (Grok Build 1.0.77, `grok inspect --json` and a local stub). Codex 0.166.0 reads only `AGENTS.md`
-  beside any `CLAUDE.md` (`codex debug prompt-input`). So a console's working directory holds the canonical
+  beside any `CLAUDE.md` (`codex debug prompt-input`). So a workspace's working directory holds the canonical
   content in `octoboard-instructions.md`, with each provider's declared instruction filename a relative
   symlink to it. Where the host makes no file links, `CLAUDE.md` imports `@octoboard-instructions.md` and
-  `AGENTS.md` holds a copy. Every agent's console session reads the same text once. Claude Code follows the
+  `AGENTS.md` holds a copy. Every agent's hub session reads the same text once. Claude Code follows the
   symlink, and replacing the target by a temporary file and an atomic rename leaves the link working, with the
   next launch seeing the new content (Claude Code 2.1.300). The file's text therefore names the tools without
   any agent's prefix, since each agent shows them under its own.
@@ -8367,19 +8367,19 @@ in `docs/product/per-agent-launch-specifics.md`.
     only through a compaction.
   - **Grok Build** freezes the files per session, on a resume and on a fork (above).
 
-  So an edited console instruction reaches every agent's new sessions and a resumed Claude Code or Codex session as
+  So an edited workspace instruction reaches every agent's new sessions and a resumed Claude Code or Codex session as
   well (Codex 0.142.5 excepted), and a Grok session never within its life.
 - **Codex truncates the project instruction files it reads at `project_doc_max_bytes`, 32 KiB by default**, so a long
-  user text in a console's `AGENTS.md` can be cut off for Codex alone: Claude Code and Grok have no such cap that
+  user text in a workspace's `AGENTS.md` can be cut off for Codex alone: Claude Code and Grok have no such cap that
   Octoboard knows of. The binary's own default-config snapshot reads `project_doc_max_bytes = 32768` (0.162.1 and
   0.167.1), and the key is a documented `config.toml` setting. Measured on Codex 0.167.1 with `codex exec` from a
   scratch `CODEX_HOME`, a fake key and a local stand-in endpoint that recorded the request, the file generated by
-  `console_session_instructions` as the working directory's `AGENTS.md`, outside any git repository:
+  `hub_session_instructions` as the working directory's `AGENTS.md`, outside any git repository:
   - With the asking guidance, the language guidance (`zh-Hans`) and a memory index filled to its limit (4,050 bytes
     of index, the line saying how many more entries there are included), the file holds 27,002 bytes before any user
     section: 20,723 bytes of built-in text and 6,279 bytes of memory section. A user section adds 397 bytes of heading
     and tags to the user's text.
-  - Recounted from the current `console_session_instructions` (not run through Codex again): with the same guidance
+  - Recounted from the current `hub_session_instructions` (not run through Codex again): with the same guidance
     (`zh-CN`) and the index filled to its limit (4,095 bytes of index lines), the file holds 27,760 bytes before any
     user section, 21,247 of built-in text and 6,513 of memory section; a user section adds 398 bytes to the user's
     text. A test keeps the built-in text with every addition at its fullest, plus an empty user section's heading and
@@ -8390,7 +8390,7 @@ in `docs/product/per-agent-launch-specifics.md`.
   - A global `$CODEX_HOME/AGENTS.md` does not share the budget. With a 3,000-byte one beside the 31,566-byte file,
     both reached the model whole.
 
-  So in that arrangement a console's own text fits up to about 4,600 bytes (32,768 less 27,760 less 398), or about
+  So in that arrangement a workspace's own text fits up to about 4,600 bytes (32,768 less 27,760 less 398), or about
   1,530 characters of Chinese at three bytes each. Past that the end of it is lost for Codex alone. Octoboard sets no limit on the user's text.
 - **Hook scripts must fail silently and fast on all three.** Every agent surfaces a failing hook, and a hook with no
   timeout blocks the turn for its full duration. Octoboard's scripts exit 0 unconditionally, write nothing to stderr,
@@ -8443,7 +8443,7 @@ What Octoboard sends to answer each is under "How a confirmation is pressed" in 
   (`ESC[?2026h ESC[39m ESC[49m ESC[0m ESC[?2026l`); accepting it clears the screen and redraws it whole, starting with
   the ">_ OpenAI Codex (v…)" banner, which is how an answer given in the terminal is told apart.
 - **Grok Build** shows its confirmation only when the folder holds content its trust gates, such as an `AGENTS.md`,
-  whether or not it is a git repository, so a console directory holding an instruction file is asked about too. The
+  whether or not it is a git repository, so a workspace directory holding an instruction file is asked about too. The
   screen reads "Do you trust the contents of this directory?", "Grok Build may run or modify contents in this directory,
   posing security risks.", "Yes, proceed y" and "No, quit n", with no cursor; `y` or Enter accepts, and a decline exits.
   Grok writes `[folders."<canonical cwd>"]` with `trusted = true` and `decided_at` (an integer of Unix seconds) into
@@ -8457,9 +8457,9 @@ What Octoboard sends to answer each is under "How a confirmation is pressed" in 
   fires right after the press. While it waits, Grok animates its logo at about 2 KB/s, so the first drawing soon leaves
   any window of recent output and the terminal is never quiet.
 
-**Trusting a console's directory for one launch** (measured on macOS on 2026-11-22, each in a scratch home with a fake
-key and no prompt sent, in a directory shaped like a console's, `<home>/.octoboard/consoles/<id>` holding an
-instruction file). A console's directory is Octoboard's own, and the user is never asked about it, so the question is
+**Trusting a workspace's directory for one launch** (measured on macOS on 2026-11-22, each in a scratch home with a fake
+key and no prompt sent, in a directory shaped like a workspace's, `<home>/.octoboard/consoles/<id>` holding an
+instruction file). A workspace's directory is Octoboard's own, and the user is never asked about it, so the question is
 whether one launch can be trusted there without the agent recording the directory in the user's trust list.
 
 - **Claude Code 2.1.330 has no documented way.** Its `--help` names none for an interactive launch: the trust screen
@@ -8470,11 +8470,11 @@ whether one launch can be trusted there without the agent recording the director
   the project's instructions, and left `projects["<dir>"].hasTrustDialogAccepted` at `false` in the global config
   file. The variable appears in no documentation and says the whole process runs sandboxed: the same check that
   trusts the working directory also lets the permission rules and additional directories of any project's settings
-  apply, in a session that has moved to another folder included, so it trusts more than the console's directory. A
+  apply, in a session that has moved to another folder included, so it trusts more than the workspace's directory. A
   directory outside a git repository is also trusted through any trusted directory above it, but that takes an entry
   in the user's own list. Without the variable the screen comes up as for any other folder.
 - **Codex 0.167.1 does not ask outside a git repository**, as on the earlier versions above: the launch in the
-  console-shaped directory went straight to its composer and recorded nothing about trust (it added `[tui]
+  workspace-shaped directory went straight to its composer and recorded nothing about trust (it added `[tui]
   screen_reader_detection_done = true` to a `config.toml` it had not run against before, which is unrelated to trust).
   Where a repository holds the directory (the directory made inside a fresh `git init`), it asks, in the folder-access
   form ("Note: You're in a subdirectory of a Git project. Trusting will apply to the repository root: …", "1. Trust and

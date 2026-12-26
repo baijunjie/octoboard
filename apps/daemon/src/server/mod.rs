@@ -787,7 +787,7 @@ mod tests {
         });
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         let project = crate::test_support::ScratchDir::new("server-shell-terminal-project");
         crate::test_support::insert_project(&state, &project);
@@ -974,7 +974,7 @@ mod tests {
         });
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         let project = crate::test_support::ScratchDir::new("server-term-revoke-project");
         crate::test_support::insert_project(&state, &project);

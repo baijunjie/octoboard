@@ -225,7 +225,7 @@ impl AgentProvider for PiProvider {
             .into_iter()
             .collect();
         let mut args = Vec::new();
-        if spec.kind == crate::protocol::SessionKind::Console {
+        if spec.kind == crate::protocol::SessionKind::Hub {
             args.push("--approve".to_owned());
         }
         match spec.resume_agent_session_id {
@@ -714,14 +714,14 @@ mod tests {
     }
 
     #[test]
-    fn trusts_the_console_directory_for_one_launch() {
+    fn trusts_the_workspace_directory_for_one_launch() {
         let mut fixture = spec_fixture();
         let project = PiProvider.plan(&fixture.spec()).expect("project plan");
         assert!(!project.args.iter().any(|arg| arg == "--approve"));
 
-        fixture.kind = crate::protocol::SessionKind::Console;
-        let console = PiProvider.plan(&fixture.spec()).expect("console plan");
-        assert!(console.args.iter().any(|arg| arg == "--approve"));
+        fixture.kind = crate::protocol::SessionKind::Hub;
+        let workspace = PiProvider.plan(&fixture.spec()).expect("workspace plan");
+        assert!(workspace.args.iter().any(|arg| arg == "--approve"));
     }
 
     #[test]

@@ -47,7 +47,7 @@ function ItemRow({ name, item }: { name: string; item: ItemProgress }): React.Re
     <ResultRow
       name={name}
       status={<ItemState item={item} />}
-      detail={item.state === "not_attempted" ? t("configuration.import.result.detail.consoleFailed") : undefined}
+      detail={item.state === "not_attempted" ? t("configuration.import.result.detail.workspaceFailed") : undefined}
       failure={item.state === "failed" ? item.error : undefined}
     />
   );
@@ -55,7 +55,7 @@ function ItemRow({ name, item }: { name: string; item: ItemProgress }): React.Re
 
 /**
  * A running import, as the daemon's progress events say it: a progress bar of how many items have settled, then the
- * items it announced, grouped and in the order of the review (each console with its projects, the default clone
+ * items it announced, grouped and in the order of the review (each workspace with its projects, the default clone
  * directory, the application settings, the Agent accounts settings, each agent with its accounts, the connectors), each
  * with its state. A project the
  * import leaves out is not announced and so not listed. The bar is named for the import and its value is read as the
@@ -91,15 +91,15 @@ export function ImportProgressView({ inspection, progress }: { inspection: Inspe
         </div>
         <ProgressBarTrack />
       </ProgressBar>
-      {inspection.consoles.map((console, c) => {
-        const item = progress.get(itemKey({ kind: "console", console: c }));
+      {inspection.workspaces.map((workspace, c) => {
+        const item = progress.get(itemKey({ kind: "workspace", workspace: c }));
         if (!item) return null;
-        const projects = console.projects.flatMap((project, p) => {
-          const state = progress.get(itemKey({ kind: "project", console: c, project: p }));
+        const projects = workspace.projects.flatMap((project, p) => {
+          const state = progress.get(itemKey({ kind: "project", workspace: c, project: p }));
           return state ? [<ItemRow key={p} name={project.name} item={state} />] : [];
         });
         return (
-          <ResultCard key={`console-${c}`} name={console.name} status={<ItemState item={item} />} failure={item.state === "failed" ? item.error : undefined}>
+          <ResultCard key={`workspace-${c}`} name={workspace.name} status={<ItemState item={item} />} failure={item.state === "failed" ? item.error : undefined}>
             {projects.length > 0 && <FlatCard.Rows>{projects}</FlatCard.Rows>}
           </ResultCard>
         );

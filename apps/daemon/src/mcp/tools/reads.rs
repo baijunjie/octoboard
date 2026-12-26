@@ -1,9 +1,9 @@
-//! The reads every role has, with one scope: any session reads any session, and any console's
+//! The reads every role has, with one scope: any session reads any session, and any workspace's
 //! projects and archives, whichever its role. `get_session`, `list_sessions`, `list_projects`,
-//! `list_consoles` and `list_archived_sessions` are here; the other reads every role has
+//! `list_workspaces` and `list_archived_sessions` are here; the other reads every role has
 //! (`read_session_history`, `list_session_branches`, `list_agent_models`, `list_agents`) have
 //! modules of their own. What a session may *do* to another is narrower, and is each write tool's
-//! own rule (`resolve_owned_session`); reads are not limited to the caller's console, writes are.
+//! own rule (`resolve_owned_session`); reads are not limited to the caller's workspace, writes are.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,13 +12,13 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Map, Value};
 
 use crate::mcp::lookup::{
-    console_projects, find_console, find_project_in, optional_bool, optional_count,
-    optional_string, own_console, resolve_session, session_or_caller,
+    find_project_in, find_workspace, optional_bool, optional_count, optional_string, own_workspace,
+    resolve_session, session_or_caller, workspace_projects,
 };
 use crate::mcp::views::{
     branch_names_of, describe_project, describe_session, describe_session_shown, owned_counts_of,
 };
-use crate::protocol::{Console, Project, Session, SessionKind, SessionStatus};
+use crate::protocol::{Project, Session, SessionKind, SessionStatus, Workspace};
 use crate::records::{self, Locator, Resumability};
 use crate::state::bindings::owned_count_of;
 use crate::state::AppState;
@@ -42,50 +42,50 @@ const DEFAULT_ARCHIVED_LIMIT: usize = 50;
 /// The most `list_archived_sessions` returns, however much is asked for.
 const MAX_ARCHIVED_LIMIT: usize = 200;
 
-/// Every console's id and name, and which is the caller's own.
-pub(in crate::mcp) fn list_consoles(state: &Arc<AppState>, caller: &Session) -> Result<Value> {
-    let consoles: Vec<Value> = state
+/// Every workspace's id and name, and which is the caller's own.
+pub(in crate::mcp) fn list_workspaces(state: &Arc<AppState>, caller: &Session) -> Result<Value> {
+    let workspaces: Vec<Value> = state
         .store
-        .list_consoles()?
+        .list_workspaces()?
         .iter()
-        .map(|console| {
+        .map(|workspace| {
             json!({
-                "console": console.id,
-                "name": console.name,
-                "yours": console.id == caller.console_id,
+                "workspace": workspace.id,
+                "name": workspace.name,
+                "yours": workspace.id == caller.workspace_id,
             })
         })
         .collect();
-    Ok(json!({ "consoles": consoles }))
+    Ok(json!({ "workspaces": workspaces }))
 }
 
-/// The caller's own console's projects with their running sessions, or, for another console named
-/// by `console`, only what is needed to target one of its projects: each project's id, name,
-/// description and tags. Reads reach any console; what a call changes stays in the caller's own.
+/// The caller's own workspace's projects with their running sessions, or, for another workspace named
+/// by `workspace`, only what is needed to target one of its projects: each project's id, name,
+/// description and tags. Reads reach any workspace; what a call changes stays in the caller's own.
 ///
 /// `project` narrows either to the one project it names (an id, or a name that is unambiguous in
-/// that console). `refresh` checks the git status of the projects listed first, and is refused for
-/// another console, whose entries carry none.
+/// that workspace). `refresh` checks the git status of the projects listed first, and is refused for
+/// another workspace, whose entries carry none.
 pub(in crate::mcp) async fn list_projects(
     state: &Arc<AppState>,
     caller: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
-    let console = match optional_string(arguments, "console") {
-        Some(wanted) => find_console(state, &wanted)?,
-        None => own_console(state, caller)?,
+    let workspace = match optional_string(arguments, "workspace") {
+        Some(wanted) => find_workspace(state, &wanted)?,
+        None => own_workspace(state, caller)?,
     };
-    let mut projects = console_projects(state, &console.id)?;
+    let mut projects = workspace_projects(state, &workspace.id)?;
     if let Some(wanted) = optional_string(arguments, "project") {
-        let project = find_project_in(state, caller, Some(&console), &wanted)?;
+        let project = find_project_in(state, caller, Some(&workspace), &wanted)?;
         projects.retain(|listed| listed.id == project.id);
     }
     let refresh = optional_bool(arguments, "refresh")?.unwrap_or(false);
-    if console.id != caller.console_id {
+    if workspace.id != caller.workspace_id {
         if refresh {
             bail!(
-                "`refresh` checks git status, which the projects of another console are listed \
-                 without; it applies to your own console's projects only"
+                "`refresh` checks git status, which the projects of another workspace are listed \
+                 without; it applies to your own workspace's projects only"
             );
         }
         let projects: Vec<Value> = projects
@@ -99,7 +99,7 @@ pub(in crate::mcp) async fn list_projects(
                 })
             })
             .collect();
-        return Ok(json!({ "console": console.id, "projects": projects }));
+        return Ok(json!({ "workspace": workspace.id, "projects": projects }));
     }
     let refreshed = if refresh {
         Some(refresh_git_status(state, projects.clone()).await)
@@ -132,7 +132,7 @@ pub(in crate::mcp) async fn list_projects(
             Ok(entry)
         })
         .collect::<Result<Vec<Value>>>()?;
-    let mut answer = json!({ "console": caller.console_id, "projects": entries });
+    let mut answer = json!({ "workspace": caller.workspace_id, "projects": entries });
     if let Some(refreshed) = refreshed {
         answer["git_refresh"] = refreshed;
     }
@@ -251,14 +251,14 @@ async fn resumable_of(
     .await?)
 }
 
-/// The `console`, `project`, `owner`, `yours`, `kind` and `branch` filters `list_sessions` and
+/// The `workspace`, `project`, `owner`, `yours`, `kind` and `branch` filters `list_sessions` and
 /// `list_archived_sessions` share, resolved once from the call's arguments. Each given one must
 /// hold, so they combine as AND; one that names nothing is refused rather than read as a filter
 /// that matches nothing. `branch` is matched against the branches a session is responsible for,
 /// which are read apart from the store's sessions, so [`SessionFilters::matches`] leaves it to the
 /// caller.
 struct SessionFilters {
-    console: Option<Console>,
+    workspace: Option<Workspace>,
     project: Option<Project>,
     owner: Option<Session>,
     kind: Option<SessionKind>,
@@ -269,34 +269,32 @@ struct SessionFilters {
 }
 
 impl SessionFilters {
-    /// A `project` named beside a `console` is looked for in that console.
+    /// A `project` named beside a `workspace` is looked for in that workspace.
     fn parse(
         state: &Arc<AppState>,
         caller: &Session,
         arguments: &Map<String, Value>,
     ) -> Result<Self> {
-        let console = optional_string(arguments, "console")
-            .map(|wanted| find_console(state, &wanted))
+        let workspace = optional_string(arguments, "workspace")
+            .map(|wanted| find_workspace(state, &wanted))
             .transpose()?;
         let project = optional_string(arguments, "project")
-            .map(|wanted| find_project_in(state, caller, console.as_ref(), &wanted))
+            .map(|wanted| find_project_in(state, caller, workspace.as_ref(), &wanted))
             .transpose()?;
         let owner = optional_string(arguments, "owner")
             .map(|wanted| resolve_session(state, &wanted))
             .transpose()?;
         let kind = match optional_string(arguments, "kind").as_deref() {
             None => None,
-            Some("console") => Some(SessionKind::Console),
+            Some("hub") => Some(SessionKind::Hub),
             Some("project") => Some(SessionKind::Project),
-            Some(other) => bail!("`kind` must be `console` or `project`, not `{other}`"),
+            Some(other) => bail!("`kind` must be `hub` or `project`, not `{other}`"),
         };
-        if project.is_some() && kind == Some(SessionKind::Console) {
-            bail!(
-                "`kind: console` and `project` cannot both hold: a console session is in no project"
-            );
+        if project.is_some() && kind == Some(SessionKind::Hub) {
+            bail!("`kind: hub` and `project` cannot both hold: a hub session is in no project");
         }
         Ok(Self {
-            console,
+            workspace,
             project,
             owner,
             kind,
@@ -307,9 +305,9 @@ impl SessionFilters {
 
     /// Whether `session` passes the filters, with `yours` judged against `caller`.
     fn matches(&self, session: &Session, caller: &Session) -> bool {
-        self.console
+        self.workspace
             .as_ref()
-            .is_none_or(|console| session.console_id == console.id)
+            .is_none_or(|workspace| session.workspace_id == workspace.id)
             && self
                 .project
                 .as_ref()
@@ -343,12 +341,12 @@ impl SessionFilters {
     }
 }
 
-/// The archived sessions of any console, for any role: reads are not limited to the caller's
-/// console, as the writes on them are.
+/// The archived sessions of any workspace, for any role: reads are not limited to the caller's
+/// workspace, as the writes on them are.
 ///
-/// `console`, `project`, `owner`, `yours`, `kind` and `branch` narrow the list; each given one must
-/// hold, so they combine as AND. A `console`, `project` or `owner` that names nothing is refused
-/// rather than read as a filter that matches nothing, as is a `kind` of console sessions beside a
+/// `workspace`, `project`, `owner`, `yours`, `kind` and `branch` narrow the list; each given one must
+/// hold, so they combine as AND. A `workspace`, `project` or `owner` that names nothing is refused
+/// rather than read as a filter that matches nothing, as is a `kind` of hub sessions beside a
 /// `project`, which holds only project sessions. With `check_resumable` each session carries
 /// `resumable` ([`resumable_of`]), left off by default because it looks through the agents' record
 /// directories once per session. The newest archived come first and at most
@@ -462,12 +460,12 @@ fn parse_archive_cursor(token: &str) -> Option<(Option<i64>, String)> {
 }
 
 /// Every running session but the caller (one a sharing change is restarting included), in every
-/// console and project, console sessions included: information may go to any of them, and an
+/// workspace and project, hub sessions included: information may go to any of them, and an
 /// owner to hand a session to or bind to is one of them. `status` widens or changes that to the
 /// interrupted sessions, which have no process but are resumable; archived ones are
 /// `list_archived_sessions`'s.
 ///
-/// `console`, `project`, `owner`, `yours`, `kind` and `branch` narrow the list; each given one must
+/// `workspace`, `project`, `owner`, `yours`, `kind` and `branch` narrow the list; each given one must
 /// hold, so they combine as AND.
 pub(in crate::mcp) async fn list_sessions(
     state: &Arc<AppState>,
@@ -510,7 +508,7 @@ pub(in crate::mcp) async fn list_sessions(
 
 /// Makes raw PTY output readable: escape sequences and the cursor-control bytes an agent's
 /// renderer emits by the thousand carry no information once the frames are gone, and left in they
-/// are most of what the console session would be reading.
+/// are most of what the hub session would be reading.
 fn readable_output(bytes: &[u8]) -> String {
     let text = strip_escapes(&String::from_utf8_lossy(bytes));
     let mut out = String::with_capacity(text.len());

@@ -16,9 +16,9 @@ export function useProcessPanel(owner: AsideOwner | undefined, selectedSessionId
   const candidate = filter.owner === key && filter.selected === selectedSessionId ? filter.session : followed;
   const session = useSession(candidate);
   const projectId = owner?.kind === "project" ? owner.project : undefined;
-  const sessionId = owner?.kind === "report" ? owner.consoleSession : session?.project_id === projectId ? candidate : undefined;
-  // A console owner has no Processes panel: its stack holds the Terminal panel alone.
-  const query = useProcessTrees(owner?.kind === "project" ? { project_id: owner.project } : owner?.kind === "report" ? { session_id: owner.consoleSession } : undefined, polling);
+  const sessionId = owner?.kind === "report" ? owner.hubSession : session?.project_id === projectId ? candidate : undefined;
+  // A workspace owner has no Processes panel: its stack holds the Terminal panel alone.
+  const query = useProcessTrees(owner?.kind === "project" ? { project_id: owner.project } : owner?.kind === "report" ? { session_id: owner.hubSession } : undefined, polling);
   return {
     ...query,
     ownerKey: key,

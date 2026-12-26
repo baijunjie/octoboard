@@ -153,7 +153,7 @@ function CodedDaemonMessage({ error, part, ownTextApart }: { error: CodedError; 
   const language = useCurrentLanguage();
   // The records are subscribed to only for a message that names one, so a failure that does not
   // re-renders with none of them.
-  const consoles = useDaemonStoreOrEmpty((s) => ("console" in error.params ? s.consoles : NO_RECORDS.consoles));
+  const workspaces = useDaemonStoreOrEmpty((s) => ("workspace" in error.params ? s.workspaces : NO_RECORDS.workspaces));
   const projects = useDaemonStoreOrEmpty((s) => ("project" in error.params ? s.projects : NO_RECORDS.projects));
   const sessions = useDaemonStoreOrEmpty((s) => ("session" in error.params || "receiving_session" in error.params || "session_ids" in error.params ? s.sessions : NO_RECORDS.sessions));
   const shellTerminals = useDaemonStoreOrEmpty((s) => ("shell_terminal" in error.params ? s.shellTerminals : NO_RECORDS.shellTerminals));
@@ -168,8 +168,8 @@ function CodedDaemonMessage({ error, part, ownTextApart }: { error: CodedError; 
   if (parts.droppedFiles) return <RefusedFiles entries={parts.droppedFiles} part={part} />;
   const left = parts.left;
   if (left) return <LeftBranches count={left.length} items={left} part={part} />;
-  const params = daemonParams<React.ReactNode>(language, error.code, error.params, { consoles, projects, sessions, shellTerminals, accounts, providers }, (value, monospace, plain) => plain ? <bdi dir="auto">{value}</bdi> : <InlineReference dir={monospace ? "ltr" : "auto"} monospace={monospace} wrap>{value}</InlineReference>);
-  if (error.code === "conversation_held_in_project" || error.code === "conversation_held_in_console") {
+  const params = daemonParams<React.ReactNode>(language, error.code, error.params, { workspaces, projects, sessions, shellTerminals, accounts, providers }, (value, monospace, plain) => plain ? <bdi dir="auto">{value}</bdi> : <InlineReference dir={monospace ? "ltr" : "auto"} monospace={monospace} wrap>{value}</InlineReference>);
+  if (error.code === "conversation_held_in_project" || error.code === "conversation_held_in_workspace") {
     const holder = sessions.get(error.params.session);
     const names = holder && sessionTitleParts(holder);
     if (names && names.length > 1) {

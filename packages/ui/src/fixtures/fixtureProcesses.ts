@@ -39,7 +39,7 @@ export function createProcessLedger({ scenario, store, fail }: FixtureContext) {
     [...followed.filter((tree) => hasProcess(tree.session_id)), ...[...projectProcesses.values()].flat()]
       .filter((tree) => ids.includes(tree.id))
       .map((tree) => ({ tree_id: tree.id, pid: Number(tree.id.split(":")[0]), name: tree.command.split(" ")[0].split("/").pop() ?? "", reason }));
-  // Keeping applies to a followed launch's tree of a session that runs in a project: a console session keeps nothing,
+  // Keeping applies to a followed launch's tree of a session that runs in a project: a hub session keeps nothing,
   // and a project process is already beyond every session.
   const keepTrees = (ids: string[]): string[] => {
     const kept = followed.flatMap((tree) => {
@@ -64,7 +64,7 @@ export function createProcessLedger({ scenario, store, fail }: FixtureContext) {
   };
   // The count of trees, and their memory, as the daemon's `list_all_processes` answers it: one entry for each project
   // the store has that has trees, in the store's order (its running sessions' trees and the ones no session owns), then
-  // one for each console session with trees. What is kept under a project the store no longer has is not reported.
+  // one for each hub session with trees. What is kept under a project the store no longer has is not reported.
   const allProcessCounts = (): ProcessCount[] => {
     const { projects, sessions } = store.getState();
     const owned = (project: string) => [...sessions.values()].filter((session) => session.project_id === project).flatMap((session) => treesOfSession(session.id));

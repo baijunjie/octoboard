@@ -1,7 +1,7 @@
 /**
  * The terminal sockets of the gallery. A session's terminal URL points at `FIXTURE_ORIGIN`, which
  * `installFakeTerminal` answers in the page itself, so there is no daemon and no failed network
- * request to read off the console: `output` connects and draws a sample (for a process-less session, as
+ * request to read off the workspace: `output` connects and draws a sample (for a process-less session, as
  * the output its last process left), `native` draws a quiet screen of the agent's own CLI, `mouse` draws that sample from a program with mouse reporting
  * on, `fullscreen` draws in the alternate screen, `cursor-selection` places a block cursor beside
  * reversed text, `paths` draws output that names files and

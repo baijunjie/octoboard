@@ -6,7 +6,7 @@ import { settledInitialChoice } from "./openingChoice";
 import { accountOf } from "../fixtures/builders";
 import { format } from "../i18n/catalog";
 import type { Translate } from "../i18n/catalog";
-import { type Account, type AccountQuota, type Agent, type AgentAvailability, type Console, type Project, type QuotaWindow } from "../protocol";
+import { type Account, type AccountQuota, type Agent, type AgentAvailability, type Workspace, type Project, type QuotaWindow } from "../protocol";
 import { BASELINE_AGENTS, BASELINE_PROVIDERS } from "../test/testProviders";
 
 export const availability = (entries: Partial<Record<Agent, AgentAvailability["availability"]>>): Map<Agent, AgentAvailability> =>
@@ -22,7 +22,7 @@ export const account = (id: string, agent: Agent, name: string): Account => acco
 export const accounts = [account("w", "claude", "Work"), account("c", "codex", "Codex work")];
 
 /** The state `settledInitialChoice` is given for `accounts`, `agents` and `added` (quotas judged by `readings`). */
-export const settle = (owner: Console, project: Project | undefined, accounts: Account[], agents: ReturnType<typeof availability>, added: Agent[] | null, readings?: QuotaReadings) =>
+export const settle = (owner: Workspace, project: Project | undefined, accounts: Account[], agents: ReturnType<typeof availability>, added: Agent[] | null, readings?: QuotaReadings) =>
   settledInitialChoice(owner, project, accounts, agents, added, BASELINE_PROVIDERS, choiceGroups(accounts, agents, added, BASELINE_PROVIDERS, () => "", readings));
 
 /** The agent and account the dialog opens on. */

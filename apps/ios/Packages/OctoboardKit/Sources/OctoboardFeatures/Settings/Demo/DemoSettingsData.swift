@@ -15,7 +15,7 @@
           connection.deliver(
             ProtocolFixtures.sessionUpserted(
               ProtocolFixtures.session(
-                id: "s-site", console: "c-octo", project: "p-website", title: "Update the features page",
+                id: "s-site", workspace: "c-octo", project: "p-website", title: "Update the features page",
                 status: "waiting_user")))
         }
       }

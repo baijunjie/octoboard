@@ -64,13 +64,13 @@ fn the_farms_trust_store_is_the_users_copied_without_the_project_added() {
     );
 }
 
-/// A console session's directory is trusted in the farm's copy of the store alone: the copy gains
+/// A hub session's directory is trusted in the farm's copy of the store alone: the copy gains
 /// the entry beside the user's own, the user's store stays byte for byte, and the plan carries
-/// nothing, so no entry for a console can reach the user's store later either.
+/// nothing, so no entry for a workspace can reach the user's store later either.
 #[test]
-fn a_console_sessions_directory_is_trusted_in_the_farm_and_nothing_is_carried() {
+fn a_hub_sessions_directory_is_trusted_in_the_farm_and_nothing_is_carried() {
     let mut fixture = spec_fixture();
-    fixture.kind = crate::protocol::SessionKind::Console;
+    fixture.kind = crate::protocol::SessionKind::Hub;
     let home = with_default_home(&mut fixture);
     let users = "[folders.\"/somewhere/else\"]\ntrusted = true\n";
     std::fs::write(home.join(GROK_TRUST_STORE), users).expect("trust store");
@@ -79,7 +79,7 @@ fn a_console_sessions_directory_is_trusted_in_the_farm_and_nothing_is_carried() 
     let farm = PathBuf::from(&plan.env[0].1);
     assert!(
         plan.carried_trust.is_none(),
-        "a console's trust is not carried"
+        "a workspace's trust is not carried"
     );
     let copy = std::fs::read_to_string(farm.join(GROK_TRUST_STORE)).expect("the copy");
     assert!(copy.starts_with(users), "{copy}");
@@ -87,29 +87,29 @@ fn a_console_sessions_directory_is_trusted_in_the_farm_and_nothing_is_carried() 
     let canonical = crate::hostfs::canonical(&fixture.cwd).expect("canonical path");
     let entry = store["folders"][canonical.to_string_lossy().as_ref()]
         .as_table()
-        .expect("the console's directory");
+        .expect("the workspace's directory");
     assert_eq!(entry["trusted"].as_bool(), Some(true));
     assert_eq!(
         std::fs::read_to_string(home.join(GROK_TRUST_STORE)).expect("the user's store"),
         users
     );
-    // The plan does what the provider declares for a console's directory.
+    // The plan does what the provider declares for a workspace's directory.
     assert_eq!(
-        AgentId::GROK.descriptor().capabilities.console_trust,
-        crate::providers::ConsoleTrust::PerLaunch
+        AgentId::GROK.descriptor().capabilities.workspace_trust,
+        crate::providers::HubDirectoryTrust::PerLaunch
     );
     // A plain configuration file leaves nothing for after the exit, so nothing is recorded for an
     // adopting daemon either.
     assert!(plan.adoption.is_none());
 }
 
-/// Where the session's copy of the trust store does not read as one, the console's directory
+/// Where the session's copy of the trust store does not read as one, the workspace's directory
 /// cannot be trusted for the launch, and the launch goes on all the same: the copy is left as it
 /// was, nothing is carried, and Grok asks.
 #[test]
-fn a_console_launch_goes_on_when_its_directory_cannot_be_trusted_for_it() {
+fn a_workspace_launch_goes_on_when_its_directory_cannot_be_trusted_for_it() {
     let mut fixture = spec_fixture();
-    fixture.kind = crate::protocol::SessionKind::Console;
+    fixture.kind = crate::protocol::SessionKind::Hub;
     let home = with_default_home(&mut fixture);
     let broken = "[folders\n";
     std::fs::write(home.join(GROK_TRUST_STORE), broken).expect("trust store");
@@ -127,14 +127,14 @@ fn a_console_launch_goes_on_when_its_directory_cannot_be_trusted_for_it() {
     );
 }
 
-/// A console session whose account's `config.toml` is a link leaves a write-back for after its
+/// A hub session whose account's `config.toml` is a link leaves a write-back for after its
 /// exit, which is what its adoption record is for. The record reads in an earlier build, which
-/// needs a carrier in it, and rebuilds the write-back and no carrier, wherever the consoles'
+/// needs a carrier in it, and rebuilds the write-back and no carrier, wherever the workspaces'
 /// directories are kept.
 #[test]
-fn an_adopted_console_launch_keeps_its_writeback_and_carries_nothing() {
+fn an_adopted_workspace_launch_keeps_its_writeback_and_carries_nothing() {
     let mut fixture = spec_fixture();
-    fixture.kind = crate::protocol::SessionKind::Console;
+    fixture.kind = crate::protocol::SessionKind::Hub;
     let home = with_default_home(&mut fixture);
     let shared = fixture.scratch.join("shared-config.toml");
     std::fs::rename(home.join("config.toml"), &shared).expect("the shared file");
@@ -148,8 +148,8 @@ fn an_adopted_console_launch_keeps_its_writeback_and_carries_nothing() {
         record["carried_trust"].is_object(),
         "an earlier build reads the record only with a carrier in it"
     );
-    for consoles in [fixture.scratch.join("consoles"), fixture.cwd.clone()] {
-        let rebuilt = adoption::rebuild(&record, &consoles);
+    for workspaces in [fixture.scratch.join("workspaces"), fixture.cwd.clone()] {
+        let rebuilt = adoption::rebuild(&record, &workspaces);
         assert!(rebuilt.carried_trust.is_none());
         assert!(rebuilt.after_exit.is_some());
     }
@@ -229,7 +229,7 @@ fn the_farm_names_the_key_file_and_holds_no_key() {
 }
 
 /// Grok cancels a tool call it gives up on, and a cancellation withdraws a waiting request for
-/// a console session, so its limit is set above Octoboard's forwarding limit, for this server
+/// a hub session, so its limit is set above Octoboard's forwarding limit, for this server
 /// only. The ordering itself is asserted where the value is defined.
 #[test]
 fn the_servers_tool_timeout_sits_above_octoboards_own_call_limit() {

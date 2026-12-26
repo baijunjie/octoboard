@@ -19,7 +19,7 @@ Every daemon the application shows has one window, and no daemon has two: the ma
 remote window for each connected remote daemon. Two saved remote devices that name the same SSH destination (the same
 user, host and SSH port, as each names them: a User or SSH port left blank counts as blank, whatever the SSH
 configuration fills it in with) are the same daemon, unless the one pins another host key than the server the other is
-connected to was verified by. Each window shows only its own daemon's consoles, projects, sessions and notifications,
+connected to was verified by. Each window shows only its own daemon's workspaces, projects, sessions and notifications,
 and is independent of the others.
 
 **A remote device whose address is changed while it is connected is still that daemon** where the connection held for it
@@ -39,7 +39,7 @@ This goes by the saved remote device: another one that names the same account an
 window of its own. And it goes by the address as saved: a device nobody edited is the same daemon even where its User is
 blank and the SSH configuration has come to give another one, until its connection ends.
 
-What a window remembers of its daemon — the selected console, the sidebar's view, the file browsers' state, the right
+What a window remembers of its daemon — the selected workspace, the sidebar's view, the file browsers' state, the right
 pane's panels, the shell terminals' tabs — is kept per daemon, under the SSH destination for a remote one, so one window
 neither changes nor removes another's. So is its layout — which panes show, their widths, the composer's height, the
 split of a content search: a remote daemon's window opens with the layout the main window has while it has none of its

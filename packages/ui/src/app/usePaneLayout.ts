@@ -11,7 +11,7 @@ import type { PanelKind } from "../layout/panelKind";
 import { useFloatingPanel } from "../panels/useFloatingPanel";
 import { usePanelStacks } from "../panels/usePanelStacks";
 import { useProcessPanel } from "../process/useProcessPanel";
-import type { Console, Session } from "../protocol";
+import type { Workspace, Session } from "../protocol";
 import { collapsedQuestionSetsPreference, collapseQuestionSet, expandQuestionSet } from "../questions/collapsedQuestionSets";
 import { offeredQuestionSet, questionsExpanded } from "../questions/offeredQuestionSet";
 import { useProjectReportSession } from "../report/useProjectReportSession";
@@ -32,12 +32,12 @@ export function usePaneLayout({
   terminalScope,
   hasAside,
   asideProjectId,
-  consoles,
-  currentConsole,
+  workspaces,
+  currentWorkspace,
   selectedSession,
   selectedSessionId,
   focusTerminal,
-  sidebarWithoutConsole = false,
+  sidebarWithoutWorkspace = false,
 }: {
   asideOwner: AsideOwner | undefined;
   /** Whose terminals the owner's Terminal panel holds (`useOwnerTerminalScope`). */
@@ -45,28 +45,28 @@ export function usePaneLayout({
   hasAside: boolean;
   /** The aside owner's project, while it is a project the store holds. */
   asideProjectId: string | undefined;
-  consoles: ReadonlyMap<string, Console>;
-  currentConsole: Console | undefined;
+  workspaces: ReadonlyMap<string, Workspace>;
+  currentWorkspace: Workspace | undefined;
   selectedSession: Session | undefined;
   selectedSessionId: string | undefined;
   focusTerminal: () => void;
-  /** The Remote devices page shows, whose sidebar (the list of devices) is there with no console too. */
-  sidebarWithoutConsole?: boolean;
+  /** The Remote devices page shows, whose sidebar (the list of devices) is there with no workspace too. */
+  sidebarWithoutWorkspace?: boolean;
 }) {
   const daemon = useDaemon();
-  // `currentConsole` falls back to the first console (`sidebarView.ts`), so it is missing exactly
-  // when there is no console at all, and `shownConsole` below with it. No console means no project
+  // `currentWorkspace` falls back to the first workspace (`sidebarView.ts`), so it is missing exactly
+  // when there is no workspace at all, and `shownWorkspace` below with it. No workspace means no project
   // and no session either, so the content area has nothing for its sidebar, terminal and aside and
   // shows the welcome screen instead. The panes' saved visibility and widths are left as they are:
   // this is an absence of content, not a choice, and they come back as the user left them.
-  const noConsoles = currentConsole === undefined;
-  // What has no sidebar and no drawer: no console, unless the page of devices has its own list there.
-  const noSidebar = noConsoles && !sidebarWithoutConsole;
+  const noWorkspaces = currentWorkspace === undefined;
+  // What has no sidebar and no drawer: no workspace, unless the page of devices has its own list there.
+  const noSidebar = noWorkspaces && !sidebarWithoutWorkspace;
   // The right pane is a stack of its owner's panels (`panels/stackState.ts`) and shows while one is
   // open: the top bar's toggles, the F6 cycle and the pane itself all read the owner's stack. With
   // none open the pane stays hidden until a panel is explicitly opened.
   // Its Report panel is a session's, not the project's (`panels/usePanelStacks.ts`): the pages are
-  // those of the console session that owns the pane, or of the selected project session.
+  // those of the hub session that owns the pane, or of the selected project session.
   const projectReport = useProjectReportSession(asideOwner, selectedSession);
   const projectReportSession = projectReport.session;
   const ownerKind = asideOwner?.kind;
@@ -78,9 +78,9 @@ export function usePaneLayout({
   const questionsOpen = questionsExpanded(questionSet, collapsedQuestionSets);
   const { stacks: panelStacks, setStack: setPanelStack } = usePanelStacks(projectReportSession);
   const ownerOrder = ownerKind ? OWNER_KINDS[ownerKind] : [];
-  const reportSessionId = asideOwner?.kind === "report" ? asideOwner.consoleSession : projectReportSession;
+  const reportSessionId = asideOwner?.kind === "report" ? asideOwner.hubSession : projectReportSession;
   // The session whose pages the pane follows, with or without pages yet (`useMaximizedPanelTakeover`).
-  const watchedReportSession = asideOwner?.kind === "report" ? asideOwner.consoleSession : projectReport.candidate;
+  const watchedReportSession = asideOwner?.kind === "report" ? asideOwner.hubSession : projectReport.candidate;
   // A session's kind has no toggle and no panel while its session has no pages to show.
   const unavailableKinds = unavailableKindsOf(ownerKind, reportSessionId);
   // Memoized: the top bar's toggles are rebuilt from it, and a new array each render would render the top bar again.
@@ -203,13 +203,13 @@ export function usePaneLayout({
     const next = toggleKind(ownerStack, kind, ownerOrder);
     if (shownKinds(ownerStack, ownerOrder).includes(kind) && !shownKinds(next, ownerOrder).includes(kind)) notePanelClosed(kind);
     setPanelStack(ownerKind, next);
-    // Opening the Terminal panel on a project or console with no terminal starts one; floating it in does not.
+    // Opening the Terminal panel on a project or workspace with no terminal starts one; floating it in does not.
     const opened = !shownKinds(ownerStack, ownerOrder).includes(kind) && shownKinds(next, ownerOrder).includes(kind);
     if (opened) floating.noteOpened(ownerKind, kind);
     if (kind === "terminal" && opened && terminalScope) void startShellTerminal(daemon, terminalScope, { ifNone: true });
   };
   // A maximized panel is its owner kind's: once the pane passes to an owner of another kind (a
-  // console session) or to none, it is restored, so coming back shows
+  // hub session) or to none, it is restored, so coming back shows
   // the stack as it was. Moving between projects keeps it.
   useEffect(() => {
     for (const kind of Object.keys(OWNER_KINDS) as OwnerKind[]) {
@@ -236,20 +236,20 @@ export function usePaneLayout({
     setPeekKind(openPanels[0]);
     panes.asidePeek.reveal();
   };
-  // The hidden sidebar floats in showing the console whose avatar the pointer is on, which is not
-  // the current one until something is pressed in it. That is a plain console view: a focus mode
-  // belongs to the current console.
-  const peekedId = panes.sidebarPeek.consoleId;
-  const peekedConsole = peekedId ? consoles.get(peekedId) : undefined;
-  const shownConsole = peekedConsole ?? currentConsole;
-  const previewing = shownConsole !== currentConsole;
-  // A previewed console that is deleted takes its avatar, and so the pointer's leaving it, with it.
-  const { active: peeking, leaveConsole } = panes.sidebarPeek;
+  // The hidden sidebar floats in showing the workspace whose avatar the pointer is on, which is not
+  // the current one until something is pressed in it. That is a plain workspace view: a focus mode
+  // belongs to the current workspace.
+  const peekedId = panes.sidebarPeek.workspaceId;
+  const peekedWorkspace = peekedId ? workspaces.get(peekedId) : undefined;
+  const shownWorkspace = peekedWorkspace ?? currentWorkspace;
+  const previewing = shownWorkspace !== currentWorkspace;
+  // A previewed workspace that is deleted takes its avatar, and so the pointer's leaving it, with it.
+  const { active: peeking, leaveWorkspace } = panes.sidebarPeek;
   useEffect(() => {
-    if (peekedId && peeking && !consoles.has(peekedId)) leaveConsole();
-  }, [peekedId, peeking, consoles]);
+    if (peekedId && peeking && !workspaces.has(peekedId)) leaveWorkspace();
+  }, [peekedId, peeking, workspaces]);
   // At the tablet boundary and below the rail leaves the row and comes in with the sidebar's drawer; the
-  // welcome screen has no drawer, and the rail stays as the way to New console and Settings.
+  // welcome screen has no drawer, and the rail stays as the way to New workspace and Settings.
   const railOnDemand = !noSidebar;
   const railAway = railOnDemand && asideFloats && !panes.sidebarOpen;
   // The drawer closing takes the rail with it: focus left in it would fall to `<body>`. A layout
@@ -293,7 +293,7 @@ export function usePaneLayout({
   const stableHoverPanelToggle = useStableHandler(hoverPanelToggle);
   const stableHoverAside = useStableHandler(hoverAside);
   return {
-    noConsoles,
+    noWorkspaces,
     noSidebar,
     ownerKind,
     ownerOrder,
@@ -345,7 +345,7 @@ export function usePaneLayout({
     processPanel,
     swipeKinds,
     togglePanel,
-    shownConsole,
+    shownWorkspace,
     previewing,
     railOnDemand,
     railAway,

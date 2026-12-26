@@ -3,9 +3,9 @@ import { pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Project, Received, Session, SessionStatus } from "../protocol";
-import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, transferTargets, transferableBetween, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, NO_RANK_ENTRIES, trackRankEntries, compareSessions, type SessionRanking, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
+import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveHubSessions, bindableOwners, type BindOwners, transferTargets, transferableBetween, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, NO_RANK_ENTRIES, trackRankEntries, compareSessions, type SessionRanking, focusGroups, liveSessionRows, liveSessions, notUnderHubSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
 import { FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { delegatingSessionIds, type ShownStatusKind } from "./sessionStatus";
 
@@ -17,7 +17,7 @@ const rankingWith = (parts: Partial<SessionRanking>): SessionRanking => ({ ...NO
 const session = (id: string, status: Received<SessionStatus>, started_at: number, pinned = false, bound_to: string | null = null): Session => ({ compatibility: {}, send_mode: "now",
   id,
   agent: "claude",
-  console_id: "c",
+  workspace_id: "c",
   project_id: "p",
   host_id: "h",
   kind: "project",
@@ -35,7 +35,7 @@ const session = (id: string, status: Received<SessionStatus>, started_at: number
 
 const project = (id: string, name: string, pinned = false): Project => ({
   id,
-  console_id: "c",
+  workspace_id: "c",
   host_id: "h",
   name,
   path: `/${name}`,
@@ -85,9 +85,9 @@ describe("liveSessions", () => {
     expect(topStatus(starting, NO_RANKING)).toBe("starting");
   });
 
-  it("does not offer a console session that is still starting as an owner", () => {
-    const owners = ["starting", "idle", "archived"].map((status) => ({ ...session(status, status as SessionStatus, 1), kind: "console" as const }));
-    expect(liveConsoleSessions(owners, "c").map((s) => s.id)).toEqual(["idle"]);
+  it("does not offer a hub session that is still starting as an owner", () => {
+    const owners = ["starting", "idle", "archived"].map((status) => ({ ...session(status, status as SessionStatus, 1), kind: "hub" as const }));
+    expect(liveHubSessions(owners, "c").map((s) => s.id)).toEqual(["idle"]);
   });
 });
 
@@ -95,12 +95,12 @@ describe("bindableOwners", () => {
   const free = sessionOf("free", "c", "p", "Free", "idle");
   const hub = (id: string, status: SessionStatus, startedAt: number, extra: Partial<Session> = {}) => sessionOf(id, "c", undefined, id, status, { started_at: startedAt, ...extra });
   const peer = (id: string, status: SessionStatus, startedAt: number, extra: Partial<Session> = {}) => sessionOf(id, "c", "p", id, status, { started_at: startedAt, ...extra });
-  const ids = (owners: BindOwners | undefined) => owners && { console: owners.console.map((s) => s.id), project: owners.project.map((s) => s.id) };
-  const NOTHING = { console: [], project: [] };
+  const ids = (owners: BindOwners | undefined) => owners && { workspace: owners.workspace.map((s) => s.id), project: owners.project.map((s) => s.id) };
+  const NOTHING = { workspace: [], project: [] };
 
-  it("offers the running console sessions of its console and the running coordinators of its project, newest first", () => {
+  it("offers the running hub sessions of its workspace and the running coordinators of its project, newest first", () => {
     const owners = bindableOwners([hub("old-hub", "idle", 1), peer("old-peer", "working", 2), hub("new-hub", "waiting_user", 5), peer("new-peer", "dormant", 6), free], free);
-    expect(ids(owners)).toEqual({ console: ["new-hub", "old-hub"], project: ["new-peer", "old-peer"] });
+    expect(ids(owners)).toEqual({ workspace: ["new-hub", "old-hub"], project: ["new-peer", "old-peer"] });
   });
 
   it("leaves out sessions that are still starting, interrupted or archived", () => {
@@ -113,14 +113,14 @@ describe("bindableOwners", () => {
     expect(ids(owners)?.project).toEqual(["coordinator"]);
   });
 
-  it("leaves out a console session of another console and a project session of another project", () => {
+  it("leaves out a hub session of another hub and a project session of another project", () => {
     const sessions = [sessionOf("other-hub", "other", undefined, "Other hub", "idle"), sessionOf("other-project", "c", "q", "Other project", "idle")];
     expect(ids(bindableOwners(sessions, free))).toEqual(NOTHING);
   });
 
-  it.each<SessionStatus>(["idle", "working", "interrupted", "archived"])("offers no project session to a session that has a session bound to it (%s), but still the console sessions", (status) => {
+  it.each<SessionStatus>(["idle", "working", "interrupted", "archived"])("offers no project session to a session that has a session bound to it (%s), but still the hub sessions", (status) => {
     const owners = bindableOwners([hub("hub", "idle", 1), peer("peer", "idle", 2), free, peer("child", status, 3, { bound_to: "free" })], free);
-    expect(ids(owners)).toEqual({ console: ["hub"], project: [] });
+    expect(ids(owners)).toEqual({ workspace: ["hub"], project: [] });
   });
 
   it("is not kept from project sessions by a session bound to another one", () => {
@@ -129,7 +129,7 @@ describe("bindableOwners", () => {
   });
 
   it.each<[string, Session]>([
-    ["a console session", hub("self", "idle", 1)],
+    ["a hub session", hub("self", "idle", 1)],
     ["a bound session", peer("bound", "idle", 1, { bound_to: "hub" })],
     ["an archived session", peer("gone", "archived", 1)],
   ])("offers nothing, not even an empty list, to %s", (_name, target) => {
@@ -137,7 +137,7 @@ describe("bindableOwners", () => {
   });
 
   it("reads any iterable of sessions", () => {
-    expect(ids(bindableOwners(new Map([["hub", hub("hub", "idle", 1)]]).values(), free))?.console).toEqual(["hub"]);
+    expect(ids(bindableOwners(new Map([["hub", hub("hub", "idle", 1)]]).values(), free))?.workspace).toEqual(["hub"]);
   });
 });
 
@@ -290,7 +290,7 @@ describe("the order within one status, through every list that orders sessions",
   });
 
   it("applies the entry time in the bound, nested, grouped and tree listings", () => {
-    const owner: Session = { ...idleAt("hub", 0), kind: "console", project_id: null, started_at: 0 };
+    const owner: Session = { ...idleAt("hub", 0), kind: "hub", project_id: null, started_at: 0 };
     const mine = (id: string, status_changed_at: number): Session => idleAt(id, status_changed_at, { bound_to: "hub" });
     const bound = [mine("late", 5), mine("early", 20)];
     // Without the observed change `late` entered idle first; with it, last.
@@ -300,10 +300,10 @@ describe("the order within one status, through every list that orders sessions",
     const owners = new Map([["hub", { ...owner, id: "hub" }], ["hub2", { ...owner, id: "hub2" }]]);
     const twoOwners = [idleAt("x", 1, { bound_to: "hub" }), idleAt("y", 1, { bound_to: "hub2" })];
     expect(boundElsewhere(twoOwners, owners, rankingWith({ entries: new Map([["hub", { rank: STATUS_RANK.idle, since: 70 }]]) }))?.owners.map((o) => o.owner.id)).toEqual(["hub2", "hub"]);
-    const inProject = (list: Session[]) => list.map((s) => ({ ...s, project_id: "a", console_id: "c" }));
+    const inProject = (list: Session[]) => list.map((s) => ({ ...s, project_id: "a", workspace_id: "c" }));
     const groups = focusGroups([project("a", "alpha")], inProject(bound), "hub", rankingWith({ entries }));
     expect(groups[0].sessions.map((row) => row.session.id)).toEqual(["early", "late"]);
-    const tree = sessionsInTreeOrder([consoleOf("c", "Main")], [project("a", "alpha")], inProject(bound), () => true, rankingWith({ entries }));
+    const tree = sessionsInTreeOrder([workspaceOf("c", "Main")], [project("a", "alpha")], inProject(bound), () => true, rankingWith({ entries }));
     expect(ids(tree)).toEqual(["early", "late"]);
   });
 
@@ -425,7 +425,7 @@ describe("a session running in the background", () => {
     expect(ordered.map((s) => s.id)).toEqual(["pinned-work", "waiting", "idle", "new-bg", "bg", "working", "interrupted"]);
   });
 
-  it("ranks a project between idle and foreground work while its console still shows background work", () => {
+  it("ranks a project between idle and foreground work while its workspace still shows background work", () => {
     expect(projectRank([background], NONE, NONE)).toBeLessThan(projectRank([session("w", "working", 1)], NONE, NONE));
     expect(projectRank([background], NONE, NONE)).toBeGreaterThan(projectRank([session("i", "idle", 2)], NONE, NONE));
     expect(projectRank([background, session("i", "idle", 2)], NONE, NONE)).toBe(projectRank([session("i", "idle", 2)], NONE, NONE));
@@ -480,33 +480,33 @@ describe("archivePreviewSessions", () => {
 describe("boundArchivedSessions", () => {
   it("keeps only the archived sessions bound to the given owner, or to an archived one bound to it", () => {
     const sessions = [
-      session("bound-archived", "archived", 1, false, "s-console"),
+      session("bound-archived", "archived", 1, false, "s-workspace"),
       session("nested-archived", "archived", 5, false, "bound-archived"),
-      session("nested-live-owner", "idle", 6, false, "s-console"),
+      session("nested-live-owner", "idle", 6, false, "s-workspace"),
       session("under-live-owner", "archived", 7, false, "nested-live-owner"),
-      session("bound-live", "idle", 2, false, "s-console"),
+      session("bound-live", "idle", 2, false, "s-workspace"),
       session("unbound-archived", "archived", 3),
       session("other-owner-archived", "archived", 4, false, "s-other"),
     ];
-    expect(boundArchivedSessions(sessions, "s-console").map((s) => s.id)).toEqual(["nested-archived", "bound-archived"]);
+    expect(boundArchivedSessions(sessions, "s-workspace").map((s) => s.id)).toEqual(["nested-archived", "bound-archived"]);
   });
 });
 
 describe("boundSessionsArchivedWith", () => {
   it("includes running and interrupted descendants regardless of origin or an archived coordinator", () => {
     const sessions = [
-      session("coordinator", "interrupted", 1, false, "s-console"),
+      session("coordinator", "interrupted", 1, false, "s-workspace"),
       session("under-coordinator", "interrupted", 2, false, "coordinator"),
       session("under-coordinator-live", "idle", 3, false, "coordinator"),
-      session("bound-live", "idle", 4, false, "s-console"),
+      session("bound-live", "idle", 4, false, "s-workspace"),
       session("under-live", "interrupted", 5, false, "bound-live"),
-      session("archived-coordinator", "archived", 6, false, "s-console"),
-      { ...session("under-archived", "starting", 7, false, "archived-coordinator"), origin: "console" as const },
+      session("archived-coordinator", "archived", 6, false, "s-workspace"),
+      { ...session("under-archived", "starting", 7, false, "archived-coordinator"), origin: "session" as const },
       session("unbound", "working", 8),
       session("other-owner", "working", 9, false, "elsewhere"),
       session("old-child", "archived", 10, false, "coordinator"),
     ];
-    expect(boundSessionsArchivedWith(sessions, "s-console", NO_RANKING).map((s) => s.id)).toEqual(["bound-live", "coordinator", "under-coordinator-live", "under-archived", "under-live", "under-coordinator"]);
+    expect(boundSessionsArchivedWith(sessions, "s-workspace", NO_RANKING).map((s) => s.id)).toEqual(["bound-live", "coordinator", "under-coordinator-live", "under-archived", "under-live", "under-coordinator"]);
   });
 });
 
@@ -519,7 +519,7 @@ describe("isUnusedSession", () => {
     ["a session still starting", { status: "starting" }, false, false],
     ["an owner with a session bound to it", {}, true, false],
     ["a bound session the user opened", { bound_to: "h", origin: "user" }, false, true],
-    ["a bound session an agent started", { bound_to: "h", origin: "console" }, false, false],
+    ["a bound session an agent started", { bound_to: "h", origin: "session" }, false, false],
   ] as const)("%s: %s", (_, extra, hasBound, expected) => {
     expect(isUnusedSession(unused(extra), hasBound)).toBe(expected);
   });
@@ -680,55 +680,55 @@ describe("sortProjects", () => {
 
 describe("sessionsInTreeOrder", () => {
   it("walks the projects and sessions in the order the sidebar shows, with or without ranking by status", () => {
-    const consoles = [consoleOf("c", "Main")];
+    const workspaces = [workspaceOf("c", "Main")];
     const projects = [project("a", "alpha"), project("b", "beta")];
     const sessions = [
       { ...session("a-old", "idle", 1), project_id: "a" },
       { ...session("a-new", "working", 2), project_id: "a" },
       { ...session("b-waiting", "waiting_user", 3), project_id: "b" },
     ];
-    const ids = (order: SessionOrder) => sessionsInTreeOrder(consoles, projects, sessions, () => true, NO_RANKING, order).map((s) => s.id);
+    const ids = (order: SessionOrder) => sessionsInTreeOrder(workspaces, projects, sessions, () => true, NO_RANKING, order).map((s) => s.id);
     expect(ids(DEFAULT_SESSION_ORDER)).toEqual(["b-waiting", "a-old", "a-new"]);
     expect(ids({ ...DEFAULT_SESSION_ORDER, sessions: "started", activeProjects: "name" })).toEqual(["a-new", "a-old", "b-waiting"]);
     // Recently used: the project whose newest session started last comes first.
     expect(ids({ ...DEFAULT_SESSION_ORDER, sessions: "started", activeProjects: "used" })).toEqual(["b-waiting", "a-new", "a-old"]);
   });
 
-  it("lists a session of a kind it does not know with no project among the console's own sessions, before the projects", () => {
-    const consoles = [consoleOf("c", "Main")];
+  it("lists a session of a kind it does not know with no project among the workspace's own sessions, before the projects", () => {
+    const workspaces = [workspaceOf("c", "Main")];
     const projects = [project("a", "alpha")];
     const sessions = [
       { ...session("a-1", "idle", 1), project_id: "a" },
-      { ...session("hub", "idle", 2), kind: "console" as const, project_id: null },
+      { ...session("hub", "idle", 2), kind: "hub" as const, project_id: null },
       { ...session("odd", "idle", 3), kind: "from_a_newer_daemon", project_id: null },
     ];
-    const ids = sessionsInTreeOrder(consoles, projects, sessions, () => true, NO_RANKING, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
+    const ids = sessionsInTreeOrder(workspaces, projects, sessions, () => true, NO_RANKING, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
     expect(ids).toEqual(["odd", "hub", "a-1"]);
   });
 
   it("leaves a session of a kind it does not know that belongs to a project under that project", () => {
-    const consoles = [consoleOf("c", "Main")];
+    const workspaces = [workspaceOf("c", "Main")];
     const projects = [project("a", "alpha")];
     const sessions = [
       { ...session("a-1", "idle", 1), project_id: "a" },
       { ...session("odd", "idle", 3), kind: "from_a_newer_daemon", project_id: "a" },
     ];
-    const ids = sessionsInTreeOrder(consoles, projects, sessions, () => true, NO_RANKING, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
+    const ids = sessionsInTreeOrder(workspaces, projects, sessions, () => true, NO_RANKING, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
     expect(ids).toEqual(["odd", "a-1"]);
   });
 });
 
-describe("notUnderConsoleSession", () => {
-  it("keeps the sessions no console session is above, whatever their status, and drops a bound coordinator with its team", () => {
-    const owners = new Map([["s-console", { ...session("s-console", "idle", 0), kind: "console" as const }]]);
+describe("notUnderHubSession", () => {
+  it("keeps the sessions no hub session is above, whatever their status, and drops a bound coordinator with its team", () => {
+    const owners = new Map([["s-workspace", { ...session("s-workspace", "idle", 0), kind: "hub" as const }]]);
     const sessions = [
       session("unbound", "idle", 1),
       session("archived", "archived", 2),
-      session("coordinator", "idle", 3, false, "s-console"),
+      session("coordinator", "idle", 3, false, "s-workspace"),
       session("under-coordinator", "idle", 4, false, "coordinator"),
       session("bound-to-project", "idle", 5, false, "unbound"),
     ];
-    expect(notUnderConsoleSession(sessions, owners).map((s) => s.id)).toEqual(["unbound", "archived", "bound-to-project"]);
+    expect(notUnderHubSession(sessions, owners).map((s) => s.id)).toEqual(["unbound", "archived", "bound-to-project"]);
   });
 });
 
@@ -740,7 +740,7 @@ describe("liveSessionRows", () => {
       session("under-unbound", "idle", 2, false, "unbound"),
       session("pinned-under-unbound", "idle", 3, true, "unbound"),
       session("archived-under-unbound", "archived", 4, false, "unbound"),
-      session("under-an-owner-elsewhere", "idle", 5, false, "s-console"),
+      session("under-an-owner-elsewhere", "idle", 5, false, "s-workspace"),
     ], NO_RANKING);
     expect(rows.map((row) => [row.session.id, row.under?.id])).toEqual([
       ["newer-unbound", undefined],
@@ -797,13 +797,13 @@ describe("archivedSessionRows", () => {
 });
 
 describe("boundElsewhere", () => {
-  const owner = (id: string, started_at: number): Session => ({ ...session(id, "idle", started_at), kind: "console", project_id: null });
+  const owner = (id: string, started_at: number): Session => ({ ...session(id, "idle", started_at), kind: "hub", project_id: null });
   const owners = new Map([owner("hub-1", 1), owner("hub-2", 2), { ...owner("hub-old", 3), status: "archived" as const }].map((o) => [o.id, o]));
 
   it.each([
     { name: "counts the live bound sessions, in total and per owner, naming each owner once in the sidebar's order", sessions: [session("a", "idle", 1, false, "hub-1"), session("b", "working", 2, false, "hub-2"), session("c", "idle", 3, false, "hub-1")], expected: { count: 3, owners: [["hub-2", 1], ["hub-1", 2]] } },
     { name: "leaves out unbound, archived, unknown-owner and archived-owner sessions", sessions: [session("a", "idle", 1), session("b", "archived", 2, false, "hub-1"), session("c", "idle", 3, false, "gone"), session("d", "idle", 4, false, "hub-old")], expected: undefined },
-    { name: "counts a bound coordinator's own sessions with the console session above them", sessions: [session("coordinator", "idle", 1, false, "hub-1"), session("under-coordinator", "idle", 2, false, "coordinator"), session("under-unbound", "idle", 3, false, "unbound"), session("unbound", "idle", 4)], expected: { count: 2, owners: [["hub-1", 2]] } },
+    { name: "counts a bound coordinator's own sessions with the hub session above them", sessions: [session("coordinator", "idle", 1, false, "hub-1"), session("under-coordinator", "idle", 2, false, "coordinator"), session("under-unbound", "idle", 3, false, "unbound"), session("unbound", "idle", 4)], expected: { count: 2, owners: [["hub-1", 2]] } },
   ])("$name", ({ sessions, expected }) => {
     const summary = boundElsewhere(sessions, owners, NO_RANKING);
     expect(summary && { count: summary.count, owners: summary.owners.map((o) => [o.owner.id, o.count]) }).toEqual(expected);
@@ -818,7 +818,7 @@ describe("boundElsewhere", () => {
 });
 
 describe("focusGroups", () => {
-  it("lists the projects with a live session bound to the console session, each with only those and a bound coordinator's own sessions under it, in project order", () => {
+  it("lists the projects with a live session bound to the hub session, each with only those and a bound coordinator's own sessions under it, in project order", () => {
     const in_ = (id: string, project: string, status: SessionStatus, bound_to?: string): Session => ({ ...session(id, status, 1, false, bound_to), project_id: project });
     const groups = focusGroups(
       [project("a", "alpha"), project("b", "beta"), project("c", "charlie"), project("d", "delta")],
@@ -853,12 +853,12 @@ describe("switchStrip", () => {
   const hub = (id: string, status: SessionStatus, started_at: number, extra: Partial<Session> = {}): Session => ({
     ...session(id, status, started_at),
     project_id: null,
-    kind: "console",
-    origin: "console",
+    kind: "hub",
+    origin: "session",
     ...extra,
   });
 
-  it("lists the console's console sessions that are not archived: pinned first, then by start, ties by id", () => {
+  it("lists the workspace's hub sessions that are not archived: pinned first, then by start, ties by id", () => {
     const strip = switchStrip(
       [
         hub("idle-old", "idle", 1),
@@ -868,23 +868,23 @@ describe("switchStrip", () => {
         hub("tie-a", "working", 4),
         hub("pinned", "interrupted", 9, { pinned: true }),
         hub("archived", "archived", 5),
-        hub("elsewhere", "idle", 9, { console_id: "other" }),
+        hub("elsewhere", "idle", 9, { workspace_id: "other" }),
         session("project-session", "working", 3),
       ],
       "c",
       NO_RANKING,
     );
-    expect(strip.map((e) => e.consoleSession.id)).toEqual(["pinned", "idle-old", "idle-new", "waiting", "tie-a", "tie-b"]);
+    expect(strip.map((e) => e.hubSession.id)).toEqual(["pinned", "idle-old", "idle-new", "waiting", "tie-a", "tie-b"]);
   });
 
   it("keeps its order when statuses change", () => {
     const before = [hub("a", "idle", 1), hub("b", "idle", 2), hub("c", "idle", 3)];
     const after = [hub("a", "interrupted", 1), hub("b", "waiting_user", 2), hub("c", "working", 3)];
-    const ids = (sessions: Session[]) => switchStrip(sessions, "c", NO_RANKING).map((e) => e.consoleSession.id);
+    const ids = (sessions: Session[]) => switchStrip(sessions, "c", NO_RANKING).map((e) => e.hubSession.id);
     expect(ids(after)).toEqual(ids(before));
   });
 
-  it("shows each console session the top status among itself and the sessions bound to it, every status included", () => {
+  it("shows each hub session the top status among itself and the sessions bound to it, every status included", () => {
     const sessions = [
       hub("a", "idle", 4),
       hub("b", "idle", 3),
@@ -903,7 +903,7 @@ describe("switchStrip", () => {
       { ...session("f-1", "idle", 1, false, "f"), paused: true },
     ];
     const strip = switchStrip(sessions, "c", rankingWith({ delegating: delegatingSessionIds(sessions) }));
-    expect(Object.fromEntries(strip.map((e) => [e.consoleSession.id, e.status]))).toEqual({
+    expect(Object.fromEntries(strip.map((e) => [e.hubSession.id, e.status]))).toEqual({
       a: "dormant",
       b: "delegated",
       c: "waiting_user",
@@ -915,7 +915,7 @@ describe("switchStrip", () => {
     });
   });
 
-  it("shows the chip of a console session whose sessions are all archived as its own status alone", () => {
+  it("shows the chip of a hub session whose sessions are all archived as its own status alone", () => {
     const strip = switchStrip([hub("a", "idle", 1), session("a-1", "archived", 1, false, "a")], "c", NO_RANKING);
     expect(strip.map((e) => e.status)).toEqual(["idle"]);
   });
@@ -970,7 +970,7 @@ describe("STATUS_RANK", () => {
     expect(topStatus([queued], NO_RANKING)).toBe("interrupted");
   });
 
-  it("takes the most urgent kind for a project and for the console's avatar", () => {
+  it("takes the most urgent kind for a project and for the workspace's avatar", () => {
     const sessions = [session("parent", "idle", 1), session("child", "working", 2, false, "parent")];
     const delegating = delegatingSessionIds(sessions);
     expect(projectRank([sessions[0]], delegating, NONE)).toBe(STATUS_RANK.delegated);
@@ -986,30 +986,30 @@ describe("STATUS_RANK", () => {
 });
 
 describe("archivedDeletionScope", () => {
-  const console_ = consoleOf("c-1", "Main");
-  const project = projectOf("p-1", console_.id, "Search API");
-  const hub = sessionOf("s-hub", console_.id, undefined, "Hub", "archived", { kind: "console" });
-  const coordinator = sessionOf("s-coordinator", console_.id, project.id, "Coordinator", "archived", { bound_to: hub.id });
-  const worker = sessionOf("s-worker", console_.id, project.id, "Worker", "archived", { bound_to: coordinator.id });
-  const live = sessionOf("s-live", console_.id, project.id, "Live", "idle", { bound_to: hub.id });
+  const workspace_ = workspaceOf("c-1", "Main");
+  const project = projectOf("p-1", workspace_.id, "Search API");
+  const hub = sessionOf("s-hub", workspace_.id, undefined, "Hub", "archived", { kind: "hub" });
+  const coordinator = sessionOf("s-coordinator", workspace_.id, project.id, "Coordinator", "archived", { bound_to: hub.id });
+  const worker = sessionOf("s-worker", workspace_.id, project.id, "Worker", "archived", { bound_to: coordinator.id });
+  const live = sessionOf("s-live", workspace_.id, project.id, "Live", "idle", { bound_to: hub.id });
   const all = [hub, coordinator, worker, live];
 
-  it("takes a console's archived console sessions with the archived sessions bound under them", () => {
-    const scope = archivedDeletionScope(all, { console: console_ });
+  it("takes a workspace's archived hub sessions with the archived sessions bound under them", () => {
+    const scope = archivedDeletionScope(all, { workspace: workspace_ });
     expect(scope.count).toBe(1);
     expect(scope.withThem).toBe(2);
     expect(scope.targetIds.sort()).toEqual(["s-coordinator", "s-hub", "s-worker"]);
   });
 
   it("takes a project's archived sessions, each with those bound under it, once", () => {
-    const scope = archivedDeletionScope(all, { console: console_, project });
+    const scope = archivedDeletionScope(all, { workspace: workspace_, project });
     expect(scope.count).toBe(2);
     expect(scope.withThem).toBe(0);
     expect(scope.targetIds.sort()).toEqual(["s-coordinator", "s-worker"]);
   });
 
-  it("takes the archived sessions bound to a console session, and those bound to them", () => {
-    const scope = archivedDeletionScope(all, { console: console_, consoleSession: hub });
+  it("takes the archived sessions bound to a hub session, and those bound to them", () => {
+    const scope = archivedDeletionScope(all, { workspace: workspace_, hubSession: hub });
     expect(scope.count).toBe(2);
     expect(scope.targetIds.sort()).toEqual(["s-coordinator", "s-worker"]);
   });
@@ -1034,7 +1034,7 @@ describe("transferTargets", () => {
 /** A case of `apps/daemon/testdata/transfer_scope_cases.json`, which the daemon's transfer scope check and the iOS app's `QueueTransferTests` run too. */
 interface ScopeSession {
   kind: string;
-  console_id: string;
+  workspace_id: string;
   project_id: string | null;
 }
 
@@ -1044,7 +1044,7 @@ describe("the transfer scope shared with the daemon's", () => {
   ) as { cases: { name: string; from: ScopeSession; to: ScopeSession; allowed: boolean }[] };
   // The table names the levels it knows, and "unknown" for one this reader does not: that is passed on as a kind it does not recognise.
   const sessionOfCase = ({ kind, ...rest }: ScopeSession) => {
-    if (kind !== "console" && kind !== "project" && kind !== "unknown") throw new Error(`the table has a kind this test does not read: ${kind}`);
+    if (kind !== "hub" && kind !== "project" && kind !== "unknown") throw new Error(`the table has a kind this test does not read: ${kind}`);
     return { ...rest, kind: (kind === "unknown" ? "from_a_newer_daemon" : kind) as Session["kind"] };
   };
 

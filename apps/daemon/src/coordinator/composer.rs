@@ -280,8 +280,8 @@ pub(super) fn withdraw(state: &Arc<AppState>, session: &str, id: &str) -> Result
 /// message's id. Refused, with nothing changed, as a withdrawal is for the message, as
 /// `create_queued_message` is for `to` and its agent, with `unreadable_request` (`field: to`) for
 /// `to` being the session itself or not of the session's own level: a project session's message
-/// goes only to another session of its project, a console session's only to another console
-/// session of its console. Also refused with `queued_message_not_found` for a message whose
+/// goes only to another session of its project, a hub session's only to another hub
+/// session of its workspace. Also refused with `queued_message_not_found` for a message whose
 /// content changed while it was copied.
 pub(super) async fn transfer(
     state: &Arc<AppState>,
@@ -350,11 +350,11 @@ pub(super) async fn transfer(
     Ok(new_id)
 }
 
-/// Where a session sits as far as a transfer's scope goes: its level, console and project.
+/// Where a session sits as far as a transfer's scope goes: its level, workspace and project.
 struct Place<'a> {
     /// `None` for a level this daemon does not know.
     kind: Option<SessionKind>,
-    console: &'a str,
+    workspace: &'a str,
     project: Option<&'a str>,
 }
 
@@ -362,22 +362,22 @@ impl<'a> Place<'a> {
     fn of(session: &'a Session) -> Self {
         Self {
             kind: Some(session.kind),
-            console: &session.console_id,
+            workspace: &session.workspace_id,
             project: session.project_id.as_deref(),
         }
     }
 }
 
-/// Whether a message may go from a session at `from` to one at `to`: the same level and console,
+/// Whether a message may go from a session at `from` to one at `to`: the same level and workspace,
 /// and for project sessions the same project. The UI's `transferableBetween`
 /// (`packages/ui/src/sessions/order.ts`) and the iOS app's `QueueTransfer.transferable` are the
 /// same rule, and the cases in `apps/daemon/testdata/transfer_scope_cases.json` hold all three to
 /// it, run by a test of each.
 fn in_transfer_scope(from: &Place, to: &Place) -> bool {
     from.kind == to.kind
-        && from.console == to.console
+        && from.workspace == to.workspace
         && match from.kind {
-            Some(SessionKind::Console) => true,
+            Some(SessionKind::Hub) => true,
             Some(SessionKind::Project) => from.project.is_some() && from.project == to.project,
             None => false,
         }
@@ -385,8 +385,8 @@ fn in_transfer_scope(from: &Place, to: &Place) -> bool {
 
 /// Refuses a target `to` a message may not be transferred to: the session itself, or one of
 /// another level or place ([`in_transfer_scope`]): a project session's message goes only to
-/// another session of its project, a console session's only to another console session of its
-/// console.
+/// another session of its project, a hub session's only to another hub session of its
+/// workspace.
 fn refuse_out_of_scope(from: &Session, to: &Session) -> Result<()> {
     let allowed = from.id != to.id && in_transfer_scope(&Place::of(from), &Place::of(to));
     if allowed {
@@ -395,7 +395,7 @@ fn refuse_out_of_scope(from: &Session, to: &Session) -> Result<()> {
     Err(CodedError::raised(
         error_code::UNREADABLE_REQUEST,
         format!(
-            "a queued message of `{}` cannot be transferred to `{}`: only to another session of its own level in its project or console",
+            "a queued message of `{}` cannot be transferred to `{}`: only to another session of its own level in its project or workspace",
             from.id, to.id
         ),
         &[("field", "to")],

@@ -167,7 +167,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use crate::mcp::test_support::{account, arguments, shared_console_state, weekly};
+    use crate::mcp::test_support::{account, arguments, shared_workspace_state, weekly};
     use crate::protocol::{
         AccountQuota, AgentAvailability, Availability, QuotaUnavailable, DEFAULT_ACCOUNT_NAME,
     };
@@ -247,7 +247,7 @@ mod tests {
     /// held for marked as not read yet. A reading that failed carries the reason.
     #[tokio::test]
     async fn every_account_is_listed_with_its_reading_or_a_note_that_there_is_none() {
-        let (state, _dir) = shared_console_state("quotas-listed");
+        let (state, _dir) = shared_workspace_state("quotas-listed");
         available(&state, &[AgentId::CLAUDE]);
         insert_account(&state, AgentId::CLAUDE, "claude-a");
         insert_account(&state, AgentId::CLAUDE, "claude-b");
@@ -315,7 +315,7 @@ mod tests {
     /// signed-out one cannot.
     #[tokio::test]
     async fn the_accounts_of_a_provider_with_no_quota_are_listed_with_no_quota() {
-        let (state, _dir) = shared_console_state("quotas-none-listed");
+        let (state, _dir) = shared_workspace_state("quotas-none-listed");
         available(&state, &[AgentId::TEST]);
         for id in ["in", "out"] {
             insert_account(&state, AgentId::TEST, id);
@@ -362,7 +362,7 @@ mod tests {
     /// An account is exhausted while it has a used-up window that has yet to reset.
     #[tokio::test]
     async fn an_account_with_a_used_up_window_that_has_not_reset_is_exhausted() {
-        let (state, _dir) = shared_console_state("quotas-exhausted");
+        let (state, _dir) = shared_workspace_state("quotas-exhausted");
         available(&state, &[AgentId::CODEX]);
         insert_account(&state, AgentId::CODEX, "codex-a");
         insert_account(&state, AgentId::CODEX, "codex-b");
@@ -396,7 +396,7 @@ mod tests {
     /// the user keeps them in, not the order they were added in.
     #[tokio::test]
     async fn accounts_are_listed_in_the_order_the_user_keeps_them_in() {
-        let (state, _dir) = shared_console_state("quotas-order");
+        let (state, _dir) = shared_workspace_state("quotas-order");
         available(&state, &[AgentId::CLAUDE]);
         insert_account(&state, AgentId::CLAUDE, "claude-a");
         insert_account(&state, AgentId::CLAUDE, "claude-b");
@@ -423,7 +423,7 @@ mod tests {
     /// the agent stay, and turning it back on lists it again.
     #[tokio::test]
     async fn a_turned_off_account_is_not_listed() {
-        let (state, _dir) = shared_console_state("quotas-disabled");
+        let (state, _dir) = shared_workspace_state("quotas-disabled");
         available(&state, &[AgentId::CLAUDE]);
         insert_account(&state, AgentId::CLAUDE, "claude-a");
         insert_account(&state, AgentId::CLAUDE, "claude-b");
@@ -452,7 +452,7 @@ mod tests {
     /// selection pass an account over.
     #[tokio::test]
     async fn can_open_says_whether_a_session_could_open_on_the_account_and_why_not() {
-        let (state, _dir) = shared_console_state("quotas-can-open");
+        let (state, _dir) = shared_workspace_state("quotas-can-open");
         available(&state, &[AgentId::CODEX]);
         insert_account(&state, AgentId::CODEX, "codex-a");
         insert_account(&state, AgentId::CODEX, "codex-b");
@@ -490,7 +490,7 @@ mod tests {
     /// whose reading failed for another reason still can.
     #[tokio::test]
     async fn can_open_is_false_for_an_account_that_is_not_logged_in() {
-        let (state, _dir) = shared_console_state("quotas-not-signed-in");
+        let (state, _dir) = shared_workspace_state("quotas-not-signed-in");
         available(&state, &[AgentId::CODEX]);
         insert_account(&state, AgentId::CODEX, "codex-a");
         insert_account(&state, AgentId::CODEX, "codex-b");
@@ -527,7 +527,7 @@ mod tests {
     /// `auto_select_account` is the setting as it stands.
     #[tokio::test]
     async fn the_result_carries_the_auto_select_account_setting() {
-        let (state, _dir) = shared_console_state("quotas-auto-select");
+        let (state, _dir) = shared_workspace_state("quotas-auto-select");
         available(&state, &[AgentId::CLAUDE]);
 
         let off = list_agents(&state, &arguments(json!({}))).await.unwrap();
@@ -543,7 +543,7 @@ mod tests {
     /// lists its accounts, not read yet.
     #[tokio::test]
     async fn the_agent_argument_filters_and_an_uninstalled_agent_is_not_listed() {
-        let (state, _dir) = shared_console_state("agents-filter");
+        let (state, _dir) = shared_workspace_state("agents-filter");
         state.set_agent_availability(
             AgentId::ALL
                 .into_iter()
@@ -595,7 +595,7 @@ mod tests {
     /// they come back when it is added again.
     #[tokio::test]
     async fn the_agents_carry_their_tags_in_the_added_order_and_a_removed_agent_is_not_listed() {
-        let (state, _dir) = shared_console_state("agents-tags");
+        let (state, _dir) = shared_workspace_state("agents-tags");
         available(&state, &[AgentId::CLAUDE, AgentId::CODEX, AgentId::GROK]);
         state
             .store
@@ -644,7 +644,7 @@ mod tests {
     /// never reads.
     #[tokio::test]
     async fn refresh_reads_an_account_once_a_minute_and_answers_from_the_cache_in_between() {
-        let (state, _dir) = shared_console_state("quotas-refresh");
+        let (state, _dir) = shared_workspace_state("quotas-refresh");
         available(&state, &[AgentId::CLAUDE]);
         let reads = Arc::new(AtomicUsize::new(0));
         let shell: ShellSource = {

@@ -4,7 +4,7 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { consoleOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, sessionOf } from "../fixtures/builders";
 import { setLanguage } from "../i18n/language";
 import type { PlatformAdapter } from "../platform";
 import type { ScheduledTask, ScheduledTaskRun, Session, Settings } from "../protocol";
@@ -17,10 +17,10 @@ import { useScheduledRunNotifications } from "./useScheduledRunNotifications";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const main = consoleOf("c-main", "Main");
+const main = workspaceOf("c-main", "Main");
 const REPORT: ScheduledTask = {
   id: "t-report",
-  console_id: main.id,
+  workspace_id: main.id,
   project_id: null,
   launch: { title: "Morning report", compatibility: {} },
   prompt: "Summarise yesterday's commits",
@@ -71,7 +71,7 @@ async function mount({ permitted = true, tasks = [REPORT], notifyFails = false, 
     },
   };
   const daemon = testDaemon({
-    state: { consoles: new Map([[main.id, main]]), scheduledTasks: new Map(tasks.map((task) => [task.id, task])), sessions: new Map(sessions.map((session) => [session.id, session])), settings: { ...DEFAULT_SETTINGS, ...settings } },
+    state: { workspaces: new Map([[main.id, main]]), scheduledTasks: new Map(tasks.map((task) => [task.id, task])), sessions: new Map(sessions.map((session) => [session.id, session])), settings: { ...DEFAULT_SETTINGS, ...settings } },
     onScheduledTaskRun: (listener) => {
       record = listener;
       return () => {};
@@ -126,7 +126,7 @@ it("words the failure alone for a task this window does not hold, still opening 
 it("raises nothing on a platform that has no notifications", async () => {
   let record!: (run: ScheduledTaskRun) => void;
   const daemon = testDaemon({
-    state: { consoles: new Map([[main.id, main]]), scheduledTasks: new Map([[REPORT.id, REPORT]]) },
+    state: { workspaces: new Map([[main.id, main]]), scheduledTasks: new Map([[REPORT.id, REPORT]]) },
     onScheduledTaskRun: (listener) => {
       record = listener;
       return () => {};
@@ -185,7 +185,7 @@ it("names the session a started run opened after the task, where this window hol
 it("follows a switch changed while the window is open, from the next run", async () => {
   let record!: (run: ScheduledTaskRun) => void;
   const daemon = testDaemon({
-    state: { consoles: new Map([[main.id, main]]), scheduledTasks: new Map([[REPORT.id, REPORT]]), settings: DEFAULT_SETTINGS },
+    state: { workspaces: new Map([[main.id, main]]), scheduledTasks: new Map([[REPORT.id, REPORT]]), settings: DEFAULT_SETTINGS },
     onScheduledTaskRun: (listener) => {
       record = listener;
       return () => {};

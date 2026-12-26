@@ -109,7 +109,7 @@ const confirmingPages = {
   "Devices/DeviceForm.swift": { forms: 1 },
   "Devices/PasteView.swift": { forms: 1 },
   "Memory/MemoryScreen.swift": { forms: 1 },
-  "Projects/ConsoleDialogs.swift": { forms: 1 },
+  "Projects/WorkspaceDialogs.swift": { forms: 1 },
   "Projects/ProjectConfirmations.swift": { forms: 1 },
   "Projects/ProjectDialog.swift": { forms: 2 },
   "Prompts/DevicePrompts.swift": { decisions: 2 },

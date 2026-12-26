@@ -12,14 +12,14 @@ private typealias F = ProtocolFixtures
 /// and the settings are absent until the first snapshot arrives.
 @MainActor
 @Suite struct ReleasedDaemonTests {
-  @Test func aSnapshotOfTheFirstReleaseOfTheGenerationIsTaken() throws {
+  @Test func aSnapshotOfTheCurrentGenerationIsTaken() throws {
     let store = DeviceStore()
     store.apply(
       try JSONDecoder().decode(
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(
-            sessions: [F.session(id: "s1", console: "c1", project: "p1", title: "A")],
+            sessions: [F.session(id: "s1", workspace: "c1", project: "p1", title: "A")],
             providers: [F.provider(id: "claude", label: "Claude Code")]
           ).utf8)))
     #expect(store.hasSnapshot)
@@ -42,8 +42,8 @@ private typealias F = ProtocolFixtures
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(sessions: [
-            F.session(id: "s1", console: "c1", title: "A", startedAt: 5),
-            F.session(id: "s2", console: "c1", title: "B", startedAt: 9, ["status_changed_at": 12]),
+            F.session(id: "s1", workspace: "c1", title: "A", startedAt: 5),
+            F.session(id: "s2", workspace: "c1", title: "B", startedAt: 9, ["status_changed_at": 12]),
           ]).utf8)))
     #expect(store.sessions["s1"]?.statusEnteredAt == 0)
     #expect(store.sessions["s2"]?.statusEnteredAt == 12)

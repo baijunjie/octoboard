@@ -7,12 +7,12 @@ are depends on the pane's owner:
 | Owner | Kinds |
 |---|---|
 | A project | **Report**, the **report panel**: the pages the selected project session pushed, only while it has some (see "A project session's Report panel" below and `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the project's shell terminals as tabs (see `docs/product/terminal-panel.md`); **Files**, the **Files panel**: the project's files and its repository's changes (see `docs/product/project-pane.md`); **Processes**, the **Processes panel**: the background processes of the project's sessions and the project's own (see `docs/product/processes-panel.md`) |
-| A console session | **Report**, the **report panel**: the pages the console session pushed (see `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the shell terminals of the session's console; **Processes**, the **Processes panel**: the console session's background processes (see `docs/product/processes-panel.md`) |
-| The current console, while nothing else owns the pane (see "What the right pane shows" in `docs/product/window-layout.md`) | **Terminal**, the **Terminal panel**: the console's shell terminals |
+| A hub session | **Report**, the **report panel**: the pages the hub session pushed (see `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the shell terminals of the session's workspace; **Processes**, the **Processes panel**: the hub session's background processes (see `docs/product/processes-panel.md`) |
+| The current workspace, while nothing else owns the pane (see "What the right pane shows" in `docs/product/window-layout.md`) | **Terminal**, the **Terminal panel**: the workspace's shell terminals |
 
 A project's Terminal, Files and Processes panels are the project's own, the same whichever of its sessions is selected;
-its Report panel is the selected project session's own. A console's terminals are the same in the Terminal
-panel of each of its console sessions and in the console's own.
+its Report panel is the selected project session's own. A workspace's terminals are the same in the Terminal
+panel of each of its hub sessions and in the workspace's own.
 
 **Above 768 px the right pane docks beside the conversation view by default when there is room.** Its separate top bar toggle
 switches all open cards between docked and floating as a group when docking is available. With insufficient room the
@@ -150,8 +150,8 @@ resized (see "The character grid and its size" in `docs/product/terminal-output-
 
 At the top bar's end there is **one toggle per kind of the current owner's panels**, in their stacking order: the Report toggle (only while the selected project session's Report
 panel is offered, see "A project session's Report panel" below), the Terminal, Files and Processes toggles while a project
-owns the right pane, the Report, Terminal and Processes toggles while a console session does, the Terminal toggle alone
-while the current console does, and none while nothing owns it (see "The top bar" in `docs/product/window-layout.md`).
+owns the right pane, the Report, Terminal and Processes toggles while a hub session does, the Terminal toggle alone
+while the current workspace does, and none while nothing owns it (see "The top bar" in `docs/product/window-layout.md`).
 
 | Toggle | Icon | Label while its panel is not on screen | Label while it is |
 |---|---|---|---|
@@ -181,7 +181,7 @@ below. Cards in a hidden floating group are not on screen.
 While docked, pressing a toggle:
 
 - **while its panel is not open** opens it, which shows the docked pane if no panel was open; opening the Terminal
-  panel this way also starts a shell when its project or console has none (see "Starting a terminal" in
+  panel this way also starts a shell when its project or workspace has none (see "Starting a terminal" in
   `docs/product/terminal-panel.md`);
 - **while its panel is on screen** closes it, a maximized panel included, and closing the last panel hides the pane.
 
@@ -202,7 +202,7 @@ chrome's controls" in `docs/product/window-layout.md`), except that at 768 px an
 ## Opening a panel from a project's action menu
 
 **Open panel** is a submenu of a project's action menu — on its row and by right-clicking it (see "Project rows" in
-`docs/product/sidebar-project-rows.md`), in its focus mode's header, and on its heading in a console session's focus
+`docs/product/sidebar-project-rows.md`), in its focus mode's header, and on its heading in a hub session's focus
 mode (see `docs/product/focus-mode.md`). It holds **Terminal**, then **Files**, then **Processes**, each drawn with its
 toggle's icon; the Report panel is not offered there. The submenu's own icon, a window with a panel at its side, is
 mirrored under a right-to-left language (see "What is mirrored" in `docs/product/right-to-left-layout.md`).
@@ -258,7 +258,7 @@ panels are open. Above it the panes dock or float as a group according to their 
   from a project's action menu" above), a folder row's Terminal (see "Starting a terminal" in
   `docs/product/terminal-panel.md`) — closes the one floating before it. The toggle of the floating panel is drawn
   pressed and reads "Hide …"; every other toggle reads "Show …". Pressing the floating panel's
-  toggle closes it. Opening the Terminal panel for a project or console with no shell starts one, as it does docked (see
+  toggle closes it. Opening the Terminal panel for a project or workspace with no shell starts one, as it does docked (see
   "Starting a terminal" in `docs/product/terminal-panel.md`).
 - **How it is drawn**: the panel's own card at the right pane's chosen width, capped to what the content panel leaves
   beside a **dimmed strip** of the conversation view, with a **4 px** gap all round the card, from the top bar, the window's end
@@ -382,15 +382,15 @@ The panel is also restored:
 
 - when it is closed, from its header or its toggle, after which keyboard focus that was in it goes to the conversation
   view;
-- when the right pane passes to a different kind of owner (among a project, a console session and the current
-  console), or to no owner;
+- when the right pane passes to a different kind of owner (among a project, a hub session and the current
+  workspace), or to no owner;
 - when what covers the conversation view's area is cleared, for an archive view or a quote (see "Clearing what covers the
   conversation view's area" below). Going Back or Forward to a place without an archive view does not by itself restore it;
 - once, when a new question set arrives for the selected session while its Questions card is on screen (see "Where the
   card shows" in `docs/product/questions-card.md`).
 
 Maximization stays in effect between owners of the same kind: a maximized Terminal panel shows the new project's or
-console's tabs, and a maximized Report panel shows the newly selected session's pages while its Report panel is
+workspace's tabs, and a maximized Report panel shows the newly selected session's pages while its Report panel is
 available and open. A Terminal panel also stays maximized when its last tab is closed, showing its empty state (see
 "Starting a terminal" in `docs/product/terminal-panel.md`).
 
@@ -447,13 +447,13 @@ pushes pages. With no project session of that project selected, the stack has no
 ## Switching owners under an open panel
 
 When the right pane passes from one project to another while a Files panel is on screen, docked or floating in, or to an
-owner whose Terminal panel shows other terminals — another project's or another console's, or a console's in place of a
+owner whose Terminal panel shows other terminals — another project's or another workspace's, or a workspace's in place of a
 project's or the reverse — while a Terminal panel is on screen, that panel's header and content fade in where they
 stand, with no sideways movement in either reading direction; the card keeps its width and position throughout. Only a
 card already on screen as the owner changes plays it: a panel that docks, floats in or is opened — a panel the new owner
 has open that the old one did not, or the window starting, say — plays none, and nor does a panel opened beside another
 after a switch. Moving between sessions of the same project, between owners whose Terminal panel shows the same
-console's terminals (two console sessions of one console, or a console session and the console's view with no session
+workspace's terminals (two hub sessions of one workspace, or a hub session and the workspace's view with no session
 selected), changing views or refreshing play none either; such a Terminal panel stays as it is (see "Tabs" in
 `docs/product/terminal-panel.md`). The report and Processes panels play none. The system's Reduce motion setting
 disables it.
@@ -488,16 +488,16 @@ the sidebar and the right pane" in `docs/product/pane-docking.md`): which panels
 within its column, and the chosen column-width proportion, so the stack comes back as it was after a reload or a
 restart. Without that storage they last until the page is reloaded.
 
-There are three stacks, one for projects, one for console sessions and one for consoles owning the pane with nothing
-else: every project shares the first, every console session the second and every console the third, so passing the
+There are three stacks, one for projects, one for hub sessions and one for workspaces owning the pane with nothing
+else: every project shares the first, every hub session the second and every workspace the third, so passing the
 right pane to another project keeps the open panels, their heights and which panel is maximized, and passing it to
-another console session, or to another console, keeps its panels, heights and maximization. Until the user changes it,
+another hub session, or to another workspace, keeps its panels, heights and maximization. Until the user changes it,
 the Files panel is open and the Processes and Terminal panels closed in the projects' stack, and the report panel is
-open and the Terminal and Processes panels closed in the console sessions' stack, so the right pane is shown; in the
-consoles' stack the Terminal panel is closed, so the pane is not shown but its toggle is. A stored stack that cannot be
+open and the Terminal and Processes panels closed in the hub sessions' stack, so the right pane is shown; in the
+workspaces' stack the Terminal panel is closed, so the pane is not shown but its toggle is. A stored stack that cannot be
 read counts as that default. Which panel floats over the conversation view at 768 px and below is not part of the
 stacks and is not remembered. A right pane the user had hidden with the earlier pane toggle of Octoboard starts with no
-panel open in the projects' and console sessions' stacks.
+panel open in the projects' and hub sessions' stacks.
 
 **Whether a project session's Report panel is open is kept per session**, not in the projects' stack: it is open by
 default, and closing it is remembered for that session alone, so another session of the project still has its own
@@ -507,7 +507,7 @@ Report panel open again. They are kept in the same browser storage as the stacks
 ## Panels and keyboard focus
 
 Each panel is a **named region** — the Files panel named for the project's files, the Processes panel "Processes", the
-Terminal panel for the project's or the console's terminals (see `docs/product/terminal-panel.md`), the report panel
+Terminal panel for the project's or the workspace's terminals (see `docs/product/terminal-panel.md`), the report panel
 "Report" — and each is a stop of its own in the `F6` cycle, in stacking order
 (Report, Terminal, Files, Processes), except that a maximized panel comes first (see "Moving focus
 between regions with F6" in `docs/product/moving-focus-between-regions.md`). Cards in a revealed floating group and a

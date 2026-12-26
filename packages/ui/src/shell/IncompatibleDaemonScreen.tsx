@@ -40,7 +40,7 @@ export function IncompatibleDaemonScreen({ onRestart }: { onRestart: () => Promi
           failure={{
             title: t("connection.incompatible.title"),
             description: t("connection.incompatible.body"),
-            remedy: t(desktop ? "connection.incompatible.remedy.desktop" : "connection.incompatible.remedy.browser"),
+            remedy: t(daemon ? (daemon.generation > PROTOCOL_GENERATION ? "connection.incompatible.updateApp" : "connection.incompatible.updateDaemon") : desktop ? "connection.incompatible.remedy.desktop" : "connection.incompatible.remedy.browser"),
             details: <p>{t("connection.incompatible.versions", { appVersion: appVersion === undefined ? unknown : isolate(appVersion), daemonVersion: daemon ? isolate(daemon.version) : unknown })}</p>,
           }}
           action={desktop

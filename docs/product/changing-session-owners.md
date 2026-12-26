@@ -14,13 +14,13 @@ focus modes.
 
 Every binding made this way keeps the same rules. The new owner must be:
 
-- a **console session of the session's own console**, or a **project coordinator of the session's own project**. A
+- a **hub session of the session's own workspace**, or a **project coordinator of the session's own project**. A
   worker cannot have child sessions, so orchestration stays at most two levels deep, and no binding can close a cycle;
 - **running** — it has a process, and is neither interrupted nor archived;
 - **not the session itself.**
 
 A session that has sessions of its own — archived ones included, since its owner can reopen them — can only be bound to
-a console session: bound to a project session it could own none. A call that breaks a rule is refused and changes
+a hub session: bound to a project session it could own none. A call that breaks a rule is refused and changes
 nothing — a transfer with the reason in prose, a bind with the codes below; so is one whose binding changed while it was
 being made — the session bound elsewhere meanwhile, it gained sessions of its own, or the owner can no longer own
 sessions — which says to look again before retrying. `transfer_session` and every bind are also refused, changing nothing, while the session being rebound, or an
@@ -33,10 +33,10 @@ A **bind** — the user's from the window (see "Binding a session from the windo
 
 | Refused | Code |
 |---|---|
-| A console session, which is never bound | `console_session_never_bound` |
+| A hub session, which is never bound | `hub_session_never_bound` |
 | An archived session | `session_archived` |
 | A session that already has a parent | `session_already_bound` (names the `session`) |
-| An owner that breaks a rule above — the session itself, not running, unable to own sessions, in another console or project, or a project session while the session has sessions of its own — or that stopped being able to own the session while the binding was being made, the session having gained sessions of its own or the owner no longer able to own sessions; the last case's reason says to look again before retrying | `owner_cannot_own` (names the `session` and the `owner`) |
+| An owner that breaks a rule above — the session itself, not running, unable to own sessions, in another workspace or project, or a project session while the session has sessions of its own — or that stopped being able to own the session while the binding was being made, the session having gained sessions of its own or the owner no longer able to own sessions; the last case's reason says to look again before retrying | `owner_cannot_own` (names the `session` and the `owner`) |
 | The session is being started, resumed, handed off, switched to another account, having its branches transferred or having its owner changed | `session_changing` |
 | The owner is being started, resumed, handed off, switched to another account or having its owner changed | `session_owner_changing` (names the `owner`) |
 
@@ -45,7 +45,7 @@ refusal reaches the model as its reason in prose.
 
 ## Handing a session to another owner
 
-`transfer_session` is offered to every session that can own sessions: a console session or a project coordinator.
+`transfer_session` is offered to every session that can own sessions: a hub session or a project coordinator.
 
 | Argument | Required | Contents |
 |---|---|---|
@@ -59,7 +59,7 @@ running. One with no process running is told of its new owner when it next start
 next launch" below).
 
 Once transferred, the session is bound to the new owner and reports to it, and the caller no longer drives it. Nothing
-else is moved: the sessions bound to it stay bound to it. A coordinator transferred to a console session keeps its role;
+else is moved: the sessions bound to it stay bound to it. A coordinator transferred to a hub session keeps its role;
 handed to a project session it is a worker, and every report panel page it pushed is withdrawn (see "When a session
 becomes a worker" in `docs/product/report-panel.md`). A worker keeps that role wherever it goes.
 
@@ -94,7 +94,7 @@ Neither message spares the turn it starts a synthesised report: a session that c
 reported on to its owner as usual (see "When a session does not report" in
 `docs/product/reporting-to-owners.md`).
 
-The call returns `session`, `owner` (the new parent's id), `owner_kind` (`console` or `project`), `role` (`coordinator`
+The call returns `session`, `owner` (the new parent's id), `owner_kind` (`hub` or `project`), `role` (`coordinator`
 or `worker`) and a `note` saying the session now reports to the new owner (or has left it since, below) and is no
 longer the caller's, and whether
 each of the two was told, will be told as soon as it can take a message, is not running and will be told when it next
@@ -118,7 +118,7 @@ told and the session's parent now. Once the binding has changed the transfer sta
 
 ## Releasing a session from its owner
 
-`release_session` is offered to every session that can own sessions: a console session or a project coordinator. It
+`release_session` is offered to every session that can own sessions: a hub session or a project coordinator. It
 needs no approval.
 
 | Argument | Required | Contents |
@@ -148,7 +148,7 @@ nothing:
 
 | Refused | Code |
 |---|---|
-| A console session, which is never bound | `console_session_never_bound` |
+| A hub session, which is never bound | `hub_session_never_bound` |
 | A session that is not bound | `session_not_bound` |
 | A session that is not the caller's, or a `note` longer than 4000 characters (the tool only) | — |
 | The session is being started, resumed, handed off, switched to another account, having its branches transferred or having its owner changed; the reason says to look again once that is done | `session_changing` |
@@ -230,7 +230,7 @@ confirmation open for another try (see "The error alert" in `docs/product/error-
 in `docs/product/sidebar-session-rows.md`) — is a submenu of the sessions that can own it, as they stand when the menu
 opens:
 
-- under the heading **Console sessions**, the running console sessions of the session's console;
+- under the heading **Hub sessions**, the running hub sessions of the session's workspace;
 - then, after a divider, under the heading **Project sessions**, the running project coordinators of its project other
   than itself — listed only while the session has no sessions of its own, archived ones included, since bound to a
   project session it could own none.
@@ -243,7 +243,7 @@ submenu holds a single disabled item saying there are no possible owners. While 
 switching its account, **Bind to** is a disabled item with no submenu.
 
 Choosing an owner binds the session at once, with no confirmation — **Unbind** undoes it — under the rules of "Who can
-own a session" above: bound to a console session it stays a coordinator and keeps the sessions it started; bound to a
+own a session" above: bound to a hub session it stays a coordinator and keeps the sessions it started; bound to a
 project coordinator it becomes a worker, can no longer start or drive sessions, and every report panel page it pushed is
 withdrawn (see "When a session becomes a worker" in `docs/product/report-panel.md`). Every connected window shows it
 in its new place at once. The window's request is `bind_session`, naming the `session` and the `owner`, and is
@@ -299,7 +299,7 @@ to another.
 | `owner` | yes | The owner's session id. |
 | `summary` | yes | What the caller is doing and what it needs from the owner, which reaches the owner as its first report. |
 
-Setting a **console session** as parent preserves the caller's **coordinator** role: it keeps the sessions it started
+Setting a **hub session** as parent preserves the caller's **coordinator** role: it keeps the sessions it started
 and goes on driving them (see "Coordinators with a parent session" in `docs/product/hub-orchestration.md`). Setting a
 **project coordinator** as parent — allowed only without children, archived ones included — changes its role to
 **worker**: it can no longer start or drive sessions, and every report panel page it pushed is withdrawn (see "When a

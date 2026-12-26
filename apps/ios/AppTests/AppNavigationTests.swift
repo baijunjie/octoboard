@@ -64,7 +64,7 @@ import Testing
     #expect(next.homeTab == .devices)
   }
 
-  @Test func restoringADeviceWaitsForUnlockAndRespectsAnExistingWorkspace() async throws {
+  @Test func restoringADeviceWaitsForUnlockAndRespectsAnExistingDeviceSelection() async throws {
     let storage = MemoryStorage()
     let model = AppModel(storage: storage)
     let device = try await rememberDevice(in: model)
@@ -137,7 +137,7 @@ import Testing
     await model.appLock.unlock(reason: "Test unlock")
     model.followAlert()
     try await waitFor { model.opening === client && link.current != nil }
-    link.current?.deliver(workspaceFrame())
+    link.current?.deliver(detailFrame())
     try await waitFor { model.devices.selected === client }
     // As the app does when a device connects.
     model.followAlert()
@@ -150,7 +150,7 @@ import Testing
     let model = launch.model
     let id = launch.tapped.id.rawValue
     launch.tap(.session, on: id)
-    let frame = workspaceFrame()
+    let frame = detailFrame()
     let link = ScriptedLink(deviceID: id) { $0.deliver(frame) }
     // Adding the client makes an attempt of its own, so the one the tap asks for is the second.
     let refusal = LinkFailure.authenticationFailed(detail: "Denied")
@@ -186,7 +186,7 @@ import Testing
 
     launch.tap(tap, on: id)
     try await waitFor { link.current != nil }
-    link.current?.deliver(workspaceFrame())
+    link.current?.deliver(detailFrame())
     try await waitFor { client.isConnected && client.store.hasSnapshot }
     // As the app does at a device's snapshot.
     model.prepareNavigation(for: client)
@@ -208,7 +208,7 @@ import Testing
     try await waitFor { model.opening === client && link.current != nil }
 
     model.chooseTab(tab)
-    link.current?.deliver(workspaceFrame())
+    link.current?.deliver(detailFrame())
     try await waitFor { client.isConnected && client.store.hasSnapshot }
     model.followAlert()
     if tab == .devices {
@@ -248,7 +248,7 @@ import Testing
   @Test(arguments: [TappedNotification.session, .task], ConnectionEnd.allCases)
   func aTapOnADeviceWhoseConnectionEnded(tap: TappedNotification, end: ConnectionEnd) async throws {
     let model = AppModel(storage: MemoryStorage())
-    let frame = workspaceFrame()
+    let frame = detailFrame()
     let link = ScriptedLink(deviceID: "ended") { $0.deliver(frame) }
     let client = model.devices.add(id: "ended", name: "Ended", link: link)
     defer { model.devices.remove(id: client.id) }
@@ -451,7 +451,7 @@ import Testing
     try #require(condition())
   }
 
-  @Test func onlyTheLatestOpenCanSelectAWorkspace() async throws {
+  @Test func onlyTheLatestOpenCanSelectADevice() async throws {
     let model = AppModel(storage: MemoryStorage())
     let first = ScriptedLink(deviceID: "first")
     let second = ScriptedLink(deviceID: "second")
@@ -581,7 +581,7 @@ import Testing
     let laptop = addDevice("laptop", to: model)
     let server = addDevice("server", to: model)
     var navigation = NavigationState()
-    navigation.consoleID = "c1"
+    navigation.workspaceID = "c1"
     navigation.detailSession = "s1"
     navigation.selectedSessions["c1"] = "s1"
     model.navigation[laptop.id] = navigation
@@ -610,8 +610,8 @@ import Testing
     let laptop = addDevice("laptop", to: model)
     let server = addDevice("server", to: model)
     let snapshot = ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "c1", name: "Console")],
-      sessions: [ProtocolFixtures.session(id: "s1", console: "c1", title: "Notes")])
+      workspaces: [ProtocolFixtures.workspace(id: "c1", name: "Workspace")],
+      sessions: [ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Notes")])
     let event = try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8))
     laptop.store.apply(event)
     server.store.apply(event)
@@ -628,9 +628,9 @@ import Testing
     #expect(model.devices.selected === laptop)
     #expect(model.notifications.isOnScreen(laptop.id, "s1"))
     #expect(!model.notifications.isOnScreen(server.id, "s1"))
-    model.setWorkspaceCovered(true, client: laptop)
+    model.setDeviceCovered(true, client: laptop)
     #expect(!model.notifications.isOnScreen(laptop.id, "s1"))
-    model.setWorkspaceCovered(false, client: laptop)
+    model.setDeviceCovered(false, client: laptop)
     for tab in [HomeTab.devices, .scheduledTasks, .settings] {
       model.homeTab = tab
       #expect(!model.notifications.isOnScreen(laptop.id, "s1"))
@@ -650,33 +650,33 @@ import Testing
     let laptop = addDevice("laptop", to: model)
     model.notifications.onOpen(laptop.id, "last")
     #expect(model.homeTab == .sessions)
-    #expect(model.workspaceDevice === laptop)
-    #expect(!model.showsWorkspaceDetail)
+    #expect(model.activeDevice === laptop)
+    #expect(!model.showsDeviceDetail)
     #expect(model.navigation[laptop.id]?.detailSession == nil)
 
-    laptop.store.apply(try workspaceSnapshot())
+    laptop.store.apply(try deviceSnapshot())
     model.prepareNavigation(for: laptop)
     #expect(model.navigation[laptop.id]?.detailSession == "last")
-    model.navigation[laptop.id]?.closeWorkspace()
+    model.navigation[laptop.id]?.closeDetail()
 
-    laptop.store.apply(try workspaceSnapshot())
+    laptop.store.apply(try deviceSnapshot())
     model.prepareNavigation(for: laptop)
     #expect(model.navigation[laptop.id]?.selectedSession == "last")
     #expect(model.navigation[laptop.id]?.detailSession == nil)
   }
 
-  @Test func snapshotRemovingAnOpenSessionReturnsToItsConsoleList() throws {
+  @Test func snapshotRemovingAnOpenSessionReturnsToItsWorkspaceList() throws {
     let model = AppModel(storage: MemoryStorage())
     let laptop = addDevice("laptop", to: model)
-    laptop.store.apply(try workspaceSnapshot())
+    laptop.store.apply(try deviceSnapshot())
     model.showSessionList(laptop)
     model.prepareNavigation(for: laptop)
     model.show(device: laptop.id, session: "last")
 
-    laptop.store.apply(try workspaceSnapshot(lastStatus: nil))
+    laptop.store.apply(try deviceSnapshot(lastStatus: nil))
     model.prepareNavigation(for: laptop)
-    #expect(model.navigation[laptop.id]?.showsWorkspace == false)
-    #expect(model.navigation[laptop.id]?.consoleID == "work")
+    #expect(model.navigation[laptop.id]?.showsDetail == false)
+    #expect(model.navigation[laptop.id]?.workspaceID == "work")
     #expect(!model.notifications.isOnScreen(laptop.id, "first"))
   }
 
@@ -700,7 +700,7 @@ import Testing
     let laptop = addDevice("laptop", to: initialApp)
     let server = addDevice("server", to: initialApp)
     for client in [laptop, server] {
-      client.store.apply(try workspaceSnapshot())
+      client.store.apply(try deviceSnapshot())
       initialApp.prepareNavigation(for: client)
       #expect(initialApp.navigation[client.id]?.selectedSession == "first")
     }
@@ -715,7 +715,7 @@ import Testing
       let client = addDevice(id, to: relaunched)
       relaunched.prepareNavigation(for: client)
       #expect(relaunched.navigation[id]?.selectedSession == nil)
-      client.store.apply(try workspaceSnapshot())
+      client.store.apply(try deviceSnapshot())
       relaunched.prepareNavigation(for: client)
       #expect(relaunched.navigation[id]?.selectedSession == expected)
       #expect(relaunched.navigation[id]?.detailSession == nil)
@@ -727,23 +727,23 @@ import Testing
     let storage = MemoryStorage()
     let initialApp = AppModel(storage: storage)
     let client = addDevice("laptop", to: initialApp)
-    client.store.apply(try workspaceSnapshot())
+    client.store.apply(try deviceSnapshot())
     initialApp.show(device: client.id, session: "last")
 
     let relaunched = AppModel(storage: storage)
     let reconnected = addDevice(client.id, to: relaunched)
-    reconnected.store.apply(try workspaceSnapshot(lastStatus: status))
+    reconnected.store.apply(try deviceSnapshot(lastStatus: status))
     relaunched.prepareNavigation(for: reconnected)
-    #expect(relaunched.navigation[client.id]?.consoleID == "work")
+    #expect(relaunched.navigation[client.id]?.workspaceID == "work")
     #expect(relaunched.navigation[client.id]?.selectedSession == "first")
 
-    // The earlier console has no live sessions. The user's choice to browse it survives a later snapshot.
+    // The earlier workspace has no live sessions. The user's choice to browse it survives a later snapshot.
     var navigation = relaunched.navigationBinding(reconnected).wrappedValue
-    navigation.showConsole("empty", sessions: reconnected.store.sessions)
+    navigation.showWorkspace("empty", sessions: reconnected.store.sessions)
     relaunched.navigationBinding(reconnected).wrappedValue = navigation
-    reconnected.store.apply(try workspaceSnapshot())
+    reconnected.store.apply(try deviceSnapshot())
     relaunched.prepareNavigation(for: reconnected)
-    #expect(relaunched.navigation[client.id]?.consoleID == "empty")
+    #expect(relaunched.navigation[client.id]?.workspaceID == "empty")
     #expect(relaunched.navigation[client.id]?.selectedSession == nil)
   }
 
@@ -754,30 +754,30 @@ import Testing
     model.saved.save(device)
     defer { model.saved.remove(device) }
     let client = addDevice(device.id.rawValue, to: model)
-    client.store.apply(try workspaceSnapshot())
+    client.store.apply(try deviceSnapshot())
     model.show(device: client.id, session: "last")
     model.saved.remove(device)
 
     let relaunched = AppModel(storage: storage)
     let readded = addDevice(client.id, to: relaunched)
-    readded.store.apply(try workspaceSnapshot())
+    readded.store.apply(try deviceSnapshot())
     relaunched.prepareNavigation(for: readded)
     #expect(relaunched.navigation[client.id]?.selectedSession == "first")
   }
 
-  private func workspaceSnapshot(lastStatus: String? = "working") throws -> ControlOutput.Event {
-    try JSONDecoder().decode(ControlOutput.Event.self, from: Data(workspaceFrame(lastStatus: lastStatus).utf8))
+  private func deviceSnapshot(lastStatus: String? = "working") throws -> ControlOutput.Event {
+    try JSONDecoder().decode(ControlOutput.Event.self, from: Data(detailFrame(lastStatus: lastStatus).utf8))
   }
 
-  private func workspaceFrame(lastStatus: String? = "working") -> String {
-    var sessions = [ProtocolFixtures.session(id: "first", console: "work", title: "First", status: "idle")]
+  private func detailFrame(lastStatus: String? = "working") -> String {
+    var sessions = [ProtocolFixtures.session(id: "first", workspace: "work", title: "First", status: "idle")]
     if let lastStatus {
-      sessions.append(ProtocolFixtures.session(id: "last", console: "work", title: "Last", status: lastStatus))
+      sessions.append(ProtocolFixtures.session(id: "last", workspace: "work", title: "Last", status: lastStatus))
     }
     return ProtocolFixtures.snapshot(
-      consoles: [
-        ProtocolFixtures.console(id: "empty", name: "Empty", createdAt: 0),
-        ProtocolFixtures.console(id: "work", name: "Work", createdAt: 1),
+      workspaces: [
+        ProtocolFixtures.workspace(id: "empty", name: "Empty", createdAt: 0),
+        ProtocolFixtures.workspace(id: "work", name: "Work", createdAt: 1),
       ],
       sessions: sessions)
   }

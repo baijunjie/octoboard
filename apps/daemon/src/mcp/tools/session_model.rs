@@ -138,7 +138,7 @@ mod tests {
     use super::*;
     use crate::mcp::test_support::{
         account, arguments, live_and_watched, peer_state, prepare_relaunch, sessions_as_stored,
-        shared_console_state, Launches, Started, CONVERSATION,
+        shared_workspace_state, Launches, Started, CONVERSATION,
     };
     use crate::protocol::{AgentId, Role};
     use crate::session::term::{Launch, LaunchRequest};
@@ -170,12 +170,12 @@ mod tests {
         prepare_relaunch(state, dir, session, &["project-1", "project-3"])
     }
 
-    /// A console session changes the model of a running session of its own: the session's process
+    /// A hub session changes the model of a running session of its own: the session's process
     /// is ended and relaunched on the same account resuming its conversation, the model becomes
     /// its own, and the result says it is back awaiting instructions.
     #[tokio::test]
-    async fn a_console_session_restarts_a_session_of_its_own_with_another_model() {
-        let (state, dir) = shared_console_state("model-console");
+    async fn a_hub_session_restarts_a_session_of_its_own_with_another_model() {
+        let (state, dir) = shared_workspace_state("model-workspace");
         let snapshot = prepare(&state, &dir, "of-a");
         let _caller = running(&state, "a");
         let original = live_and_watched(&state, "of-a");
@@ -319,7 +319,7 @@ mod tests {
     /// gives nothing to change.
     #[tokio::test]
     async fn a_model_change_is_refused_with_nothing_changed() {
-        let (state, dir) = shared_console_state("model-refused");
+        let (state, dir) = shared_workspace_state("model-refused");
         let _ = prepare(&state, &dir, "of-a");
         let mut waiting = state.session_record("of-a").unwrap();
         waiting.status = SessionStatus::WaitingUser;
@@ -383,7 +383,7 @@ mod tests {
     /// already has change nothing; neither is restarted.
     #[tokio::test]
     async fn an_interrupted_session_takes_the_model_at_its_next_resume() {
-        let (state, dir) = shared_console_state("model-interrupted");
+        let (state, dir) = shared_workspace_state("model-interrupted");
         let snapshot = prepare(&state, &dir, "of-a");
         let mut record = state.session_record("of-a").unwrap();
         record.status = SessionStatus::Interrupted;
@@ -421,7 +421,7 @@ mod tests {
     /// though its process may run others, and the session is not restarted.
     #[tokio::test]
     async fn the_values_a_running_session_holds_are_not_applied_again() {
-        let (state, dir) = shared_console_state("model-running-unchanged");
+        let (state, dir) = shared_workspace_state("model-running-unchanged");
         let _ = prepare(&state, &dir, "of-a");
         let record = state.session_record("of-a").unwrap();
         assert!(state

@@ -11,8 +11,8 @@ import { App } from "./App";
 import { forgetStoredBrowsersOtherThan, setProjectBrowserMode } from "./project-browser/browserPreferences";
 import { PREFERENCE_KEYS } from "./preferences/preferenceKeys";
 import { applyDaemonEvent, type State } from "./store";
-import { fakeDaemon, mountApp, pressElement, railConsole, regionOfFocus, row, stubWindow } from "./appTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { fakeDaemon, mountApp, pressElement, railWorkspace, regionOfFocus, row, stubWindow } from "./appTestSupport";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { remoteDevicePreference } from "./remoteDaemons/remoteDevicePreference";
 import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonHandedOutcome } from "./platform";
 import { acknowledgeAllAlerts } from "./test/alertQueue";
@@ -29,8 +29,8 @@ vi.mock("./project-browser/LazyProjectBrowser", () => ({ LazyProjectBrowser: () 
 // The agent terminal's input stands in for xterm's.
 vi.mock("./terminal/TerminalController", () => import("./terminalControllerTestSupport"));
 
-const main = consoleOf("c-main", "Main");
-const second = consoleOf("c-second", "Second");
+const main = workspaceOf("c-main", "Main");
+const second = workspaceOf("c-second", "Second");
 const site = projectOf("p-site", main.id, "Website");
 const fix = sessionOf("s-fix", main.id, site.id, "Fix header", "idle");
 const needsYou = sessionOf("s-wait", second.id, undefined, "Needs an answer", "waiting_user");
@@ -96,9 +96,9 @@ const DESKTOP: PlatformAdapter = {
   },
 };
 
-/** The window over two consoles, Main current with a session selected, in the desktop application's own window, `width`
+/** The window over two workspaces, Main current with a session selected, in the desktop application's own window, `width`
  * px wide; `platform` is the browser's where given. */
-async function mountDesktop(width = 1400, platform: PlatformAdapter = DESKTOP, state: Parameters<typeof snapshotState>[0] = { consoles: [main, second], projects: [site], sessions: [fix, needsYou] }) {
+async function mountDesktop(width = 1400, platform: PlatformAdapter = DESKTOP, state: Parameters<typeof snapshotState>[0] = { workspaces: [main, second], projects: [site], sessions: [fix, needsYou] }) {
   stubWindow(width);
   vi.stubGlobal("__TAURI_INTERNALS__", {});
   const daemon = fakeDaemon(snapshotState(state));
@@ -116,8 +116,8 @@ const isCurrent = (element: Element | null | undefined) => element?.getAttribute
 /** Whether `element` is out of the layout, as what the page takes the place of is: kept mounted, `display: none`. */
 const hidden = (element: Element | null | undefined) => element?.closest(".hidden") != null;
 const showPage = () => pressElement(remoteButton());
-/** Leaves the page for the current console's own page, by its avatar. */
-const leavePage = () => pressElement(railConsole(main.name));
+/** Leaves the page for the current workspace's own page, by its avatar. */
+const leavePage = () => pressElement(railWorkspace(main.name));
 const pressF6 = () => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true })));
 
 it("has no Remote devices button and no page in a browser", async () => {
@@ -162,33 +162,33 @@ it("casts the docked sidebar's edge shadow from every content area's main alike,
   expect(shadowed(page()!)).toBe(true);
 });
 
-it("marks the button as the current item while the page shows, and no console's avatar", async () => {
+it("marks the button as the current item while the page shows, and no workspace's avatar", async () => {
   await mountDesktop();
-  expect(isCurrent(railConsole(main.name))).toBe(true);
+  expect(isCurrent(railWorkspace(main.name))).toBe(true);
   await showPage();
   expect(isCurrent(remoteButton())).toBe(true);
-  expect(isCurrent(railConsole(main.name))).toBe(false);
-  expect(isCurrent(railConsole(second.name))).toBe(false);
+  expect(isCurrent(railWorkspace(main.name))).toBe(false);
+  expect(isCurrent(railWorkspace(second.name))).toBe(false);
   await leavePage();
   expect(isCurrent(remoteButton())).toBe(false);
-  expect(isCurrent(railConsole(main.name))).toBe(true);
+  expect(isCurrent(railWorkspace(main.name))).toBe(true);
 });
 
-it("leaves the page for the console whose avatar is chosen, selecting it", async () => {
+it("leaves the page for the workspace whose avatar is chosen, selecting it", async () => {
   await mountDesktop();
   await showPage();
-  await pressElement(railConsole(second.name));
+  await pressElement(railWorkspace(second.name));
   expect(page()).toBeNull();
-  expect(isCurrent(railConsole(second.name))).toBe(true);
+  expect(isCurrent(railWorkspace(second.name))).toBe(true);
   expect(isCurrent(remoteButton())).toBe(false);
 });
 
-it("leaves the page for the current console too when its own avatar is chosen", async () => {
+it("leaves the page for the current workspace too when its own avatar is chosen", async () => {
   await mountDesktop();
   await showPage();
-  await pressElement(railConsole(main.name));
+  await pressElement(railWorkspace(main.name));
   expect(page()).toBeNull();
-  expect(isCurrent(railConsole(main.name))).toBe(true);
+  expect(isCurrent(railWorkspace(main.name))).toBe(true);
   expect(topBar().textContent).toContain(fix.title);
 });
 
@@ -200,7 +200,7 @@ it("leaves the page when the selected session changes, as the next waiting sessi
   await pressElement(waiting);
   expect(page()).toBeNull();
   expect(topBar().textContent).toContain(needsYou.title);
-  expect(isCurrent(railConsole(second.name))).toBe(true);
+  expect(isCurrent(railWorkspace(second.name))).toBe(true);
 });
 
 it("moves focus into the page when it opens", async () => {
@@ -344,7 +344,7 @@ it("enters the page as a step of Back and Forward: Back returns to the session, 
   await pressBack();
   expect(page()).toBeNull();
   expect(topBar().textContent).toContain(fix.title);
-  expect(isCurrent(railConsole(main.name))).toBe(true);
+  expect(isCurrent(railWorkspace(main.name))).toBe(true);
   await pressForward();
   expect(page()).not.toBeNull();
   expect(heading()).toBe("Keyed");
@@ -450,7 +450,7 @@ it("leaves the page and drops the form, and a new device's form with it, once Di
   await leavePage();
   await answer("Discard");
   expect(page()).toBeNull();
-  expect(isCurrent(railConsole(main.name))).toBe(true);
+  expect(isCurrent(railWorkspace(main.name))).toBe(true);
   await showPage();
   expect(field("User").value).toBe("deploy");
 
@@ -523,29 +523,29 @@ it("keeps a page opened without the daemon, with a form holding changes, when th
   expect(asking()).toBeNull();
 });
 
-it("leaves the page for a console's avatar even while a new device's form is open", async () => {
+it("leaves the page for a workspace's avatar even while a new device's form is open", async () => {
   await mountDesktop();
   await showPage();
   await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
-  await pressElement(railConsole(second.name));
+  await pressElement(railWorkspace(second.name));
   expect(page()).toBeNull();
-  expect(isCurrent(railConsole(second.name))).toBe(true);
+  expect(isCurrent(railWorkspace(second.name))).toBe(true);
 });
 
-const noConsoles = { consoles: [], projects: [], sessions: [] };
+const noWorkspaces = { workspaces: [], projects: [], sessions: [] };
 const welcome = () => document.querySelector("[data-region=welcome]");
 const sidebar = () => document.querySelector("[data-region=sidebar]");
 
-it("shows the welcome screen of a window with no console as before, with no sidebar, until the page is opened", async () => {
-  await mountDesktop(1400, DESKTOP, noConsoles);
+it("shows the welcome screen of a window with no workspace as before, with no sidebar, until the page is opened", async () => {
+  await mountDesktop(1400, DESKTOP, noWorkspaces);
   expect(welcome()).not.toBeNull();
   expect(sidebar()).toBeNull();
   expect(page()).toBeNull();
 });
 
-it("gives the page of a window with no console its device sidebar in place of the welcome screen, and the welcome screen again once it is left", async () => {
+it("gives the page of a window with no workspace its device sidebar in place of the welcome screen, and the welcome screen again once it is left", async () => {
   saved = [KEYED, SECOND];
-  await mountDesktop(1400, DESKTOP, noConsoles);
+  await mountDesktop(1400, DESKTOP, noWorkspaces);
   await showPage();
   expect(page()).not.toBeNull();
   expect(welcome()).toBeNull();
@@ -557,7 +557,7 @@ it("gives the page of a window with no console its device sidebar in place of th
   await pressElement(deviceRow("Second box"));
   expect(heading()).toBe("Second box");
   expect(deviceRow("Second box")!.getAttribute("aria-current")).toBe("true");
-  // Back leaves the page, as there is no console's avatar to leave it by: first to the device before, then off the page.
+  // Back leaves the page, as there is no workspace's avatar to leave it by: first to the device before, then off the page.
   await pressBack();
   expect(heading()).toBe("Keyed");
   await pressBack();
@@ -566,9 +566,9 @@ it("gives the page of a window with no console its device sidebar in place of th
   expect(welcome()).not.toBeNull();
 });
 
-it("gives a window with no console and no device saved the compact empty row, which starts Add", async () => {
+it("gives a window with no workspace and no device saved the compact empty row, which starts Add", async () => {
   saved = [];
-  await mountDesktop(1400, DESKTOP, noConsoles);
+  await mountDesktop(1400, DESKTOP, noWorkspaces);
   await showPage();
   expect(heading()).toBe("No remote devices yet");
   const emptyRow = [...sidebar()!.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent?.includes("No remote devices yet"))!;
@@ -578,8 +578,8 @@ it("gives a window with no console and no device saved the compact empty row, wh
   expect([...sidebar()!.querySelectorAll("button")].some((one) => one.textContent?.includes("No remote devices yet"))).toBe(true);
 });
 
-it("docks, hides and shows the device sidebar of a window with no console as it does a console's", async () => {
-  await mountDesktop(1400, DESKTOP, noConsoles);
+it("docks, hides and shows the device sidebar of a window with no workspace as it does a workspace's", async () => {
+  await mountDesktop(1400, DESKTOP, noWorkspaces);
   await showPage();
   expect(topBarButton("Hide remote devices")).not.toBeNull();
   await pressElement(topBarButton("Hide remote devices"));
@@ -588,9 +588,9 @@ it("docks, hides and shows the device sidebar of a window with no console as it 
   expect(topBarButton("Hide remote devices")).not.toBeNull();
 });
 
-it("has the device sidebar of a narrow window with no console as a drawer", async () => {
+it("has the device sidebar of a narrow window with no workspace as a drawer", async () => {
   saved = [KEYED, SECOND];
-  await mountDesktop(390, DESKTOP, noConsoles);
+  await mountDesktop(390, DESKTOP, noWorkspaces);
   await showPage();
   expect(page()).not.toBeNull();
   await openDrawer();
@@ -611,7 +611,7 @@ it("leaves a narrow window's open drawer open when the rail's button inside it i
   saved = [KEYED, SECOND];
   await mountDesktop(390);
   await openDrawer();
-  // The drawer lists the console's projects until the page is opened.
+  // The drawer lists the workspace's projects until the page is opened.
   expect(sidebarRows().some((one) => one.textContent?.includes("Website"))).toBe(true);
   await pressElement(remoteButton());
   expect(page()).not.toBeNull();
@@ -833,14 +833,14 @@ it("shows no page while the daemon is first connecting, and the session UI, not 
   const daemon = mountOffline({ connectionState: "connecting" });
   expect(page()).toBeNull();
   expect(heading()).toBeUndefined();
-  await act(async () => daemon.store.setState(snapshotState({ consoles: [main], projects: [site], sessions: [fix], connectionState: "open" }) as Partial<State>));
+  await act(async () => daemon.store.setState(snapshotState({ workspaces: [main], projects: [site], sessions: [fix], connectionState: "open" }) as Partial<State>));
   expect(page()).toBeNull();
-  expect(railConsole(main.name)).toBeDefined();
+  expect(railWorkspace(main.name)).toBeDefined();
   expect(railButtons()).toContain("Settings");
 });
 
 const mainCount = () => document.querySelectorAll("main").length;
-const ONLINE = () => snapshotState({ consoles: [main, second], projects: [site], sessions: [fix], connectionState: "open" }) as Partial<State>;
+const ONLINE = () => snapshotState({ workspaces: [main, second], projects: [site], sessions: [fix], connectionState: "open" }) as Partial<State>;
 
 it("keeps every project's persisted browser state when the daemon turns unusable after a snapshot", async () => {
   onTestFinished(() => forgetStoredBrowsersOtherThan(new Set()));
@@ -862,7 +862,7 @@ it("still forgets the browser state of a project that is gone while the daemon i
   expect(Object.keys(JSON.parse(localStorage.getItem(PREFERENCE_KEYS.projectBrowsers) ?? "{}"))).not.toContain("p-gone");
 });
 
-it("leaves a page that was opened while the daemon was unusable once it can be used, though there is no console or session to tell it by", async () => {
+it("leaves a page that was opened while the daemon was unusable once it can be used, though there is no workspace or session to tell it by", async () => {
   const daemon = mountOffline({ connectionState: "connecting" });
   await showPage();
   expect(page()).not.toBeNull();
@@ -940,7 +940,7 @@ it("replaces the status with where the window is once the daemon can be used, ra
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(false);
   await pressBack();
   expect(windowText()).not.toContain("Connecting to the daemon");
-  expect(railConsole(main.name)).toBeDefined();
+  expect(railWorkspace(main.name)).toBeDefined();
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(true);
 });
 

@@ -41,7 +41,7 @@ function whenRemoved(id: string, then: () => void): void {
 const memoryOf = (entry: ProcessCount): number | undefined => (entry as Partial<ProcessCount>).memory_bytes;
 
 /** The rail's button for the processes running across every project, with the count of their trees, and the popover
- * it anchors: one row per project and per console session with running trees, each the way to the Processes panel
+ * it anchors: one row per project and per hub session with running trees, each the way to the Processes panel
  * that lists them. The popover lists no process itself. A project the UI does not know is left out, count included,
  * so the button and the rows agree. Not shown while nothing is running. The count is asked for now and then, and
  * faster while the popover is open. The store is read only while something is running, and then only the projects
@@ -64,16 +64,16 @@ function RunningProcesses({ counts, error, onOpenChange, onOpen }: {
   onOpen: (target: ProcessJump) => boolean;
 }): React.ReactElement | null {
   const t = useT();
-  // The rows as drawn, built from only the records the counts name and the names of their consoles, so an event
+  // The rows as drawn, built from only the records the counts name and the names of their workspaces, so an event
   // that changes nothing a row shows renders nothing here.
   const rows = useDaemonStoreEqual((s) => counts.flatMap((entry): ProcessRow[] => {
     if (entry.project_id !== undefined) {
       const project = s.projects.get(entry.project_id);
-      return project ? [{ key: `project:${project.id}`, title: project.name, context: s.consoles.get(project.console_id)?.name, count: entry.trees, memoryBytes: memoryOf(entry), target: { project: project.id } }] : [];
+      return project ? [{ key: `project:${project.id}`, title: project.name, context: s.workspaces.get(project.workspace_id)?.name, count: entry.trees, memoryBytes: memoryOf(entry), target: { project: project.id } }] : [];
     }
     if (entry.session_id !== undefined) {
       const session = s.sessions.get(entry.session_id);
-      return session ? [{ key: `session:${session.id}`, title: sessionDisplayTitle(t, session), context: s.consoles.get(session.console_id)?.name, count: entry.trees, memoryBytes: memoryOf(entry), target: { consoleSession: session.id } }] : [];
+      return session ? [{ key: `session:${session.id}`, title: sessionDisplayTitle(t, session), context: s.workspaces.get(session.workspace_id)?.name, count: entry.trees, memoryBytes: memoryOf(entry), target: { hubSession: session.id } }] : [];
     }
     return [];
   }));

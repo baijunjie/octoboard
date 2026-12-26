@@ -1,18 +1,18 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import { FOLLOWING_GIT_WORKFLOW } from "../../git/gitWorkflow";
-import { type Agent, type AgentAvailability, type Console, type Session, type SessionBranchState, type Settings } from "../../protocol";
+import { type Agent, type AgentAvailability, type Workspace, type Session, type SessionBranchState, type Settings } from "../../protocol";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import { type RelocationCause } from "../../errors/causes";
 import { describing, type Ui, type Step } from "../../fixtures/interact";
 import type { FixtureError } from "../../fixtures/sampleFiles";
 import type { Scenario } from "../scenario";
-import { accountOf, SAMPLE, branchItemOf, consoleOf, consoleWith, keptOf, leftoverOf, minutesAgo, processTreeOf, projectOf, projectWith, queuedMessage, sessionOf, snapshotState, switchingAccount, unknownFolderWorktreeOf, worktreeItemOf, sessionNoticeNotification, WINDOWS_MACHINE } from "../../fixtures/builders";
+import { accountOf, SAMPLE, branchItemOf, workspaceOf, workspaceWith, keptOf, leftoverOf, minutesAgo, processTreeOf, projectOf, projectWith, queuedMessage, sessionOf, snapshotState, switchingAccount, unknownFolderWorktreeOf, worktreeItemOf, sessionNoticeNotification, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { WINDOWS_HOST } from "../../test/hosts";
 import { agentAvailability, settingsUpdated } from "./liveChanges";
 import { SAMPLE_CLAUDE_MODELS_PRO, SAMPLE_CODEX_MODELS } from "../../fixtures/agentModels";
 import { IMAGES } from "../../fixtures/viewerImages";
 
-const { console: console_, web, api, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
 
 // A conversation ID as an agent writes it, typed into the Session ID field the dialog's Resume conversation tab shows.
 const RESUME_ID = "3f2b8c1e-7a4d-4e9b-9c55-0d6a1b2e4f70";
@@ -20,11 +20,11 @@ const RESUME_ID = "3f2b8c1e-7a4d-4e9b-9c55-0d6a1b2e4f70";
 // Two projects carrying tags, so the edited one has some of its own and the field suggests the rest.
 // Each also carries a description: a short one of a few lines, and one longer than the field is tall.
 const tagged = [
-  projectOf("p-docs", console_.id, "Docs Site", {
+  projectOf("p-docs", workspace_.id, "Docs Site", {
     tags: ["x", "frontend", "a-long-tag-for-checking-project-interface-layout-مرحبا-发布"],
     description: "The public documentation site, built with Astro.\nGuides live under src/content/guides.",
   }),
-  projectOf("p-billing", console_.id, "Billing Service", {
+  projectOf("p-billing", workspace_.id, "Billing Service", {
     tags: ["backend", "payments"],
     description: [
       "Handles subscriptions, invoices and payment provider webhooks for every Octoboard product.",
@@ -39,22 +39,22 @@ const tagged = [
     ].join("\n"),
   }),
 ];
-const taggedState = snapshotState({ consoles: [console_], projects: tagged, sessions: [] });
+const taggedState = snapshotState({ workspaces: [workspace_], projects: tagged, sessions: [] });
 
-// A second live console session beside the sample's, and an archived one the dialog must not offer.
+// A second live hub session beside the sample's, and an archived one the dialog must not offer.
 const twoHubsState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [
-    ...sessions.map((s) => (s.id === SAMPLE.consoleSession.id ? { ...s, title: "Hub", ordinal: 1 } : s)),
-    sessionOf("s-console-2", console_.id, undefined, "A release coordinator with a console session name too long for the owner picker", "working", { colour: "pink", ordinal: 2, started_at: minutesAgo(20) }),
-    sessionOf("s-console-old", console_.id, undefined, "Hub 3", "archived", { colour: "cyan", ordinal: 3 }),
+    ...sessions.map((s) => (s.id === SAMPLE.hubSession.id ? { ...s, title: "Hub", ordinal: 1 } : s)),
+    sessionOf("s-workspace-2", workspace_.id, undefined, "A release coordinator with a hub session name too long for the owner picker", "working", { colour: "pink", ordinal: 2, started_at: minutesAgo(20) }),
+    sessionOf("s-workspace-old", workspace_.id, undefined, "Hub 3", "archived", { colour: "cyan", ordinal: 3 }),
   ],
 });
 
-// Two accounts of one agent, so the console dialog has something for its account picker to offer.
+// Two accounts of one agent, so the workspace dialog has something for its account picker to offer.
 const accountsState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions,
   settings: {
@@ -69,15 +69,15 @@ const accountsState = snapshotState({
 });
 
 // Manually bound running sessions and a coordinator with its own child all join the archive confirmation.
-const cascadeHub = sessionOf("s-hub-4", console_.id, undefined, "Hub 4", "idle", { colour: "cyan", ordinal: 4 });
+const cascadeHub = sessionOf("s-hub-4", workspace_.id, undefined, "Hub 4", "idle", { colour: "cyan", ordinal: 4 });
 const cascadeState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [
     cascadeHub,
-    sessionOf("s-web-3", console_.id, web.id, "Tidy the changelog", "working", { bound_to: cascadeHub.id, origin: "user" }),
-    sessionOf("s-api-3", console_.id, api.id, "Rename the index", "waiting_user", { bound_to: cascadeHub.id, account_id: "a-work" }),
-    sessionOf("s-api-4", console_.id, api.id, "Review the migration", "interrupted", { bound_to: "s-api-3" }),
+    sessionOf("s-web-3", workspace_.id, web.id, "Tidy the changelog", "working", { bound_to: cascadeHub.id, origin: "user" }),
+    sessionOf("s-api-3", workspace_.id, api.id, "Rename the index", "waiting_user", { bound_to: cascadeHub.id, account_id: "a-work" }),
+    sessionOf("s-api-4", workspace_.id, api.id, "Review the migration", "interrupted", { bound_to: "s-api-3" }),
   ],
   settings: accountsState.settings,
 });
@@ -85,11 +85,11 @@ const cascadeState = snapshotState({
 // A project whose running sessions are on the default account, on a stored one, and on one that has
 // since been removed (its sessions keep the directory they recorded).
 const removeState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions: [
     ...sessions,
-    sessionOf("s-web-4", console_.id, web.id, "Check the release notes", "waiting_user", {
+    sessionOf("s-web-4", workspace_.id, web.id, "Check the release notes", "waiting_user", {
       account_id: "a-removed",
       config_dir: "/Users/dev/.claude-removed",
     }),
@@ -112,69 +112,69 @@ const CLAUDE_NOT_FOUND: Scenario["agentModels"] = {
 };
 const RETIRED_EFFORT = "retired-effort-for-production-release-coordination-مرحبا-发布";
 
-// A console that carries a stored model and effort for its default agent: the model is one the
+// A workspace that carries a stored model and effort for its default agent: the model is one the
 // dialog's list no longer names, so it is offered on the end, marked.
 const launchSettingsState = snapshotState({
-  consoles: [consoleWith(console_, { launch: { claude: { model: RETIRED_MODEL, effort: RETIRED_EFFORT } } })],
+  workspaces: [workspaceWith(workspace_, { launch: { claude: { model: RETIRED_MODEL, effort: RETIRED_EFFORT } } })],
   projects: [web, api],
   sessions,
 });
 
-// A console with a custom avatar, so the dialog shows the image and its delete button.
+// A workspace with a custom avatar, so the dialog shows the image and its delete button.
 const avatarState = snapshotState({
-  consoles: [{ ...console_, icon: `data:${IMAGES.photo_jpg.mediaType};base64,${IMAGES.photo_jpg.data}` }],
+  workspaces: [{ ...workspace_, icon: `data:${IMAGES.photo_jpg.mediaType};base64,${IMAGES.photo_jpg.data}` }],
   projects: [web, api],
   sessions,
 });
 
-// A project that carries a stored account and launch settings for its agent, beside a console that
-// refers to another account, so the project's account picker names what "Same as console" resolves to.
-const configured = projectOf("p-configured", console_.id, "Configured Site", {
+// A project that carries a stored account and launch settings for its agent, beside a workspace that
+// refers to another account, so the project's account picker names what "Same as workspace" resolves to.
+const configured = projectOf("p-configured", workspace_.id, "Configured Site", {
   default_agent: "claude",
   accounts: { claude: { kind: "account", id: "a-work" } },
   launch: { claude: { model: RETIRED_MODEL, effort: RETIRED_EFFORT } },
 });
 const configuredState = snapshotState({
-  consoles: [consoleWith(console_, { accounts: { claude: "a-personal" } })],
+  workspaces: [workspaceWith(workspace_, { accounts: { claude: "a-personal" } })],
   projects: [configured],
   sessions: [],
   settings: accountsState.settings,
 });
 
-// The console pins a named account while the project is on the agent's default account, the state
+// The workspace pins a named account while the project is on the agent's default account, the state
 // the account picker's second entry exists for.
-const onDefault = projectOf("p-default-account", console_.id, "Default Account Site", {
+const onDefault = projectOf("p-default-account", workspace_.id, "Default Account Site", {
   default_agent: "claude",
   accounts: { claude: { kind: "default" } },
 });
 const onDefaultState = snapshotState({
-  consoles: [consoleWith(console_, { accounts: { claude: "a-personal" } })],
+  workspaces: [workspaceWith(workspace_, { accounts: { claude: "a-personal" } })],
   projects: [onDefault],
   sessions: [],
   settings: accountsState.settings,
 });
 
-// A project that sets nothing of its own, under a console that names an account and carries a long
-// project session model and effort: everything it shows resolves through "Same as console".
-const inheriting = projectOf("p-inheriting", console_.id, "Inheriting Site");
+// A project that sets nothing of its own, under a workspace that names an account and carries a long
+// project session model and effort: everything it shows resolves through "Same as workspace".
+const inheriting = projectOf("p-inheriting", workspace_.id, "Inheriting Site");
 const inheritingState = snapshotState({
-  consoles: [consoleWith(console_, { accounts: { claude: "a-personal" }, project_session_launch: { claude: { model: RETIRED_MODEL, effort: RETIRED_EFFORT } } })],
+  workspaces: [workspaceWith(workspace_, { accounts: { claude: "a-personal" }, project_session_launch: { claude: { model: RETIRED_MODEL, effort: RETIRED_EFFORT } } })],
   projects: [inheriting],
   sessions: [],
   settings: accountsState.settings,
 });
 
-// A project that sets nothing under a console that sets nothing, so its launch pickers are all unset and name what an
+// A project that sets nothing under a workspace that sets nothing, so its launch pickers are all unset and name what an
 // unset one resolves to: the model the daemon launches with when nothing names one.
 const plainProject = projectOf("p-plain", "c-plain", "Plain Site");
-const plainState = snapshotState({ consoles: [consoleOf("c-plain", "Plain console")], projects: [plainProject], sessions: [] });
+const plainState = snapshotState({ workspaces: [workspaceOf("c-plain", "Plain workspace")], projects: [plainProject], sessions: [] });
 
 // A project that holds its own squashing, delivery and revert gate, while development and rebase follow global values.
-const gitWorkflowProject = projectOf("p-git-workflow", console_.id, "Workflow Site", {
+const gitWorkflowProject = projectOf("p-git-workflow", workspace_.id, "Workflow Site", {
   git_workflow: { ...FOLLOWING_GIT_WORKFLOW, squash_before_delivery: false, delivery: "merge", revert_gate: false },
 });
 const gitWorkflowState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [gitWorkflowProject],
   sessions: [],
   settings: { ...accountsState.settings!, git_workflow: { development: "branch", squash_before_delivery: true, rebase_before_delivery: false, delivery: "pull_request", revert_gate: true } },
@@ -182,24 +182,24 @@ const gitWorkflowState = snapshotState({
 
 // A project that develops on the current branch for itself while the application-wide setting has worktrees, and holds a
 // value of its own for squashing, rebase and delivery: all three stay as stored, out of sight.
-const inPlaceProject = projectOf("p-in-place", console_.id, "Scratch Site", {
+const inPlaceProject = projectOf("p-in-place", workspace_.id, "Scratch Site", {
   git_workflow: { ...FOLLOWING_GIT_WORKFLOW, development: "in_place", squash_before_delivery: true, rebase_before_delivery: true, delivery: "merge" },
 });
 const inPlaceState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [inPlaceProject],
   sessions: [],
   settings: accountsState.settings,
 });
 
 // A project whose default agent is Grok Build, holding its own Codex compatibility value (Off) while its Claude
-// compatibility follows the console, whose project sessions hold Claude compatibility On for Grok Build.
-const compatibilityProject = projectOf("p-compatibility", console_.id, "Compat Site", {
+// compatibility follows the workspace, whose project sessions hold Claude compatibility On for Grok Build.
+const compatibilityProject = projectOf("p-compatibility", workspace_.id, "Compat Site", {
   default_agent: "grok",
   launch: { grok: { compatibility: { codex_compatibility: false } } },
 });
 const compatibilityState = snapshotState({
-  consoles: [consoleWith(console_, { project_session_launch: { grok: { compatibility: { claude_compatibility: true } } } })],
+  workspaces: [workspaceWith(workspace_, { project_session_launch: { grok: { compatibility: { claude_compatibility: true } } } })],
   projects: [compatibilityProject],
   sessions: [],
   settings: accountsState.settings,
@@ -221,8 +221,8 @@ const withAddedAgents = <S extends { settings?: Settings }>(state: S, added: Age
   agentAvailability: detected([]),
 });
 
-// A console that was set up while Codex was installed: its project sessions run on Codex, where its
-// console sessions run on Claude Code, and it still pins a named account for each. Claude Code has
+// A workspace that was set up while Codex was installed: its project sessions run on Codex, where its
+// hub sessions run on Claude Code, and it still pins a named account for each. Claude Code has
 // a second account to choose between; Grok Build has only its default account.
 const mixedSettings = {
   ...accountsState.settings!,
@@ -230,7 +230,7 @@ const mixedSettings = {
 };
 const mixedState = (missing: Agent[]) => ({
   ...snapshotState({
-    consoles: [consoleWith(console_, { project_session_agent: "codex", accounts: { claude: "a-work", codex: "a-codex" }, project_session_launch: { codex: { model: SAMPLE_CODEX_MODELS[0].id } } })],
+    workspaces: [workspaceWith(workspace_, { project_session_agent: "codex", accounts: { claude: "a-work", codex: "a-codex" }, project_session_launch: { codex: { model: SAMPLE_CODEX_MODELS[0].id } } })],
     projects: [web, api],
     sessions,
     settings: mixedSettings,
@@ -238,8 +238,8 @@ const mixedState = (missing: Agent[]) => ({
   agentAvailability: detected(missing),
 });
 
-const consoleActions = (ui: Ui) =>
-  ui.press(ui.t("sidebar.console.actions", { name: console_.name }));
+const workspaceActions = (ui: Ui) =>
+  ui.press(ui.t("sidebar.workspace.actions", { name: workspace_.name }));
 const projectActions = (ui: Ui, name: string) =>
   ui.press(ui.t("sidebar.project.actions", { name }));
 const editTaggedProject = [
@@ -248,14 +248,14 @@ const editTaggedProject = [
 ];
 
 // Long fields share one view: the textarea scrolls while both counters approach their limits.
-const nearLimitProject = projectOf("p-near-limit", console_.id,
+const nearLimitProject = projectOf("p-near-limit", workspace_.id,
   "Release coordination for documentation billing subscriptions deployment and support tools".padEnd(90, "."), {
     description: tagged[1].description!.repeat(3).slice(0, 1_800).trimEnd().padEnd(1_800, "."),
   });
-const legacyProject = projectOf("p-legacy-text", console_.id, `${nearLimitProject.name} before limits`, {
+const legacyProject = projectOf("p-legacy-text", workspace_.id, `${nearLimitProject.name} before limits`, {
   description: `${nearLimitProject.description}\n${"Earlier project notes. ".repeat(10)}`,
 });
-const textProjectState = (project: typeof nearLimitProject) => snapshotState({ consoles: [console_], projects: [project], sessions: [] });
+const textProjectState = (project: typeof nearLimitProject) => snapshotState({ workspaces: [workspace_], projects: [project], sessions: [] });
 const editTextProject = (project: typeof nearLimitProject) => [
   (ui: Ui) => ui.press((name) => name === ui.t("sidebar.project.actions", { name: project.name })),
   (ui: Ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -297,16 +297,16 @@ const OUTSIDE_HOME_LISTING = [
 const ROOT_LISTING = ["Applications", "Library", "System", "Users", "Volumes", "bin", "cores", "dev", "etc", "home", "opt", "private", "sbin", "srv", "tmp", "usr", "var"]
   .map((name) => ({ name, path: `/${name}`, is_git_repo: false }));
 
-/** Compatible console and project cases coexist; menus select the entity to inspect. */
+/** Compatible workspace and project cases coexist; menus select the entity to inspect. */
 const dialogState = {
   ...accountsState,
-  consoles: new Map([
-    [console_.id, consoleWith(launchSettingsState.consoles!.get(console_.id)!, {
-      icon: avatarState.consoles!.get(console_.id)!.icon,
+  workspaces: new Map([
+    [workspace_.id, workspaceWith(launchSettingsState.workspaces!.get(workspace_.id)!, {
+      icon: avatarState.workspaces!.get(workspace_.id)!.icon,
       accounts: { claude: "a-personal" },
       project_session_launch: { claude: { model: "sonnet", effort: "low" } },
     })],
-    ["c-plain", consoleOf("c-plain", "Plain console")],
+    ["c-plain", workspaceOf("c-plain", "Plain workspace")],
   ]),
   projects: new Map([...accountsState.projects!, ...taggedState.projects!, ...configuredState.projects!, ...onDefaultState.projects!]),
   sessions: new Map([...twoHubsState.sessions!, ...removeState.sessions!, ...cascadeState.sessions!]),
@@ -318,12 +318,12 @@ const removeStatusesState = {
   ...dialogState,
   sessions: new Map([
     ...dialogState.sessions!,
-    ["s-web-dormant", sessionOf("s-web-dormant", console_.id, web.id, "Review the background agents", "dormant")] as const,
-    ["s-web-paused", sessionOf("s-web-paused", console_.id, web.id, "Retry the failed benchmark", "idle", { paused: true })] as const,
+    ["s-web-dormant", sessionOf("s-web-dormant", workspace_.id, web.id, "Review the background agents", "dormant")] as const,
+    ["s-web-paused", sessionOf("s-web-paused", workspace_.id, web.id, "Retry the failed benchmark", "idle", { paused: true })] as const,
   ]),
 };
 
-// A console whose agents were removed from the added list after it was set up: its console sessions run on Grok
+// A workspace whose agents were removed from the added list after it was set up: its hub sessions run on Grok
 // Build and its project sessions on Codex, both installed, with a named account pinned and model stored for each.
 const removedAgentsState = (() => {
   const base = withAddedAgents(dialogState, ["claude"]);
@@ -337,7 +337,7 @@ const removedAgentsState = (() => {
         accountOf("a-grok", "grok", "Grok team", "/Users/dev/.grok-team"),
       ],
     },
-    consoles: new Map([[console_.id, consoleWith(console_, {
+    workspaces: new Map([[workspace_.id, workspaceWith(workspace_, {
       default_agent: "grok",
       project_session_agent: "codex",
       accounts: { codex: "a-codex", grok: "a-grok" },
@@ -348,16 +348,16 @@ const removedAgentsState = (() => {
 })();
 
 // A project that still names an agent the user has since removed.
-const removedAgentProject = projectOf("p-removed-agent", console_.id, "Grok Site", { default_agent: "grok" });
+const removedAgentProject = projectOf("p-removed-agent", workspace_.id, "Grok Site", { default_agent: "grok" });
 
 // An archived session of the Docs Site project: the one whose branches and worktree its removal with
 // the folder takes along.
-const docsSession = sessionOf("s-docs-1", console_.id, tagged[0].id, "Redesign the landing page", "archived");
+const docsSession = sessionOf("s-docs-1", workspace_.id, tagged[0].id, "Redesign the landing page", "archived");
 const removalState = { ...dialogState, sessions: new Map([...dialogState.sessions, [docsSession.id, docsSession]]) };
 
 // The Docs Site removal on a Windows machine: its folder and worktrees at the paths that host spells.
 const windowsDocs = projectWith(tagged[0], { path: `${WINDOWS_MACHINE.homeDir}\\code\\docs-site` });
-const windowsRemovalState = snapshotState({ consoles: [console_], projects: [windowsDocs], sessions: [docsSession], ...WINDOWS_MACHINE });
+const windowsRemovalState = snapshotState({ workspaces: [workspace_], projects: [windowsDocs], sessions: [docsSession], ...WINDOWS_MACHINE });
 const windowsRepository = `${windowsDocs.path}\\.git`;
 const windowsWorktreeOf = (name: string, ...rest: [Session | null, string | null, SessionBranchState?, boolean?]) =>
   ({ ...worktreeItemOf(windowsDocs, rest[0], rest[1], `${WINDOWS_MACHINE.homeDir}\\worktrees\\${name}`, rest[2], rest[3]), repository: windowsRepository });
@@ -392,7 +392,7 @@ const dialogFixture = { state: dialogState, directories: { "/Users/dev": HOME_LI
     },
   } } } satisfies Partial<Scenario>;
 
-// The user's own console session instructions, several paragraphs and a list, longer than the
+// The user's own hub session instructions, several paragraphs and a list, longer than the
 // field's six rows so that the field scrolls.
 const SESSION_INSTRUCTIONS = [
   "Answer in Japanese unless asked otherwise.",
@@ -410,7 +410,7 @@ const SESSION_INSTRUCTIONS = [
 ].join("\n");
 
 // Session settings initially reflect the selected agent's project defaults, each value falling back
-// to the console's project session value where its project sets none. Both agents have usable
+// to the workspace's project session value where its project sets none. Both agents have usable
 // stored values so changing the agent lets the same view show either model list.
 const sessionLaunchState = {
   ...dialogState,
@@ -429,8 +429,8 @@ const resumeState = {
   ...sessionLaunchState,
   sessions: new Map([
     ...sessionLaunchState.sessions,
-    ["s-web-archived", sessionOf("s-web-archived", console_.id, web.id, "Migrate the build to Vite", "archived", { default_title: "Website session", account_id: "a-work", config_dir: "/Users/dev/.claude-work" })],
-    ["s-web-interrupted", sessionOf("s-web-interrupted", console_.id, web.id, "Port the importer to the new parser", "interrupted", { default_title: "Website session", account_id: "a-work", config_dir: "/Users/dev/.claude-work" })],
+    ["s-web-archived", sessionOf("s-web-archived", workspace_.id, web.id, "Migrate the build to Vite", "archived", { default_title: "Website session", account_id: "a-work", config_dir: "/Users/dev/.claude-work" })],
+    ["s-web-interrupted", sessionOf("s-web-interrupted", workspace_.id, web.id, "Port the importer to the new parser", "interrupted", { default_title: "Website session", account_id: "a-work", config_dir: "/Users/dev/.claude-work" })],
   ]),
   settings: {
     ...accountsState.settings!,
@@ -443,14 +443,14 @@ const resumeState = {
 
 // Resume's "held outside this project" wording names the holder and where it is, so the store must have it: a
 // session of another project (named to sort after "Website", the project whose first "Open session" button the
-// steps press) for the project wording, and the console's own "Hub" session for the console wording.
+// steps press) for the project wording, and the workspace's own "Hub" session for the workspace wording.
 const otherProject = { ...SAMPLE.api, name: "Website API" };
 const heldElsewhereState = {
   ...resumeState,
   projects: new Map([...resumeState.projects, [otherProject.id, otherProject]]),
   sessions: new Map([
     ...resumeState.sessions,
-    ["s-api-held", sessionOf("s-api-held", console_.id, otherProject.id, "Add idempotency keys", "waiting_user", { terminal_title: "Prevent duplicate API requests" })],
+    ["s-api-held", sessionOf("s-api-held", workspace_.id, otherProject.id, "Add idempotency keys", "waiting_user", { terminal_title: "Prevent duplicate API requests" })],
   ]),
 };
 
@@ -464,39 +464,39 @@ const resumeLookup: Step[] = [
   (ui) => ui.wait(600),
 ];
 
-const consoleSessionLaunchState = {
+const hubSessionLaunchState = {
   ...sessionLaunchState,
-  consoles: new Map([[console_.id, consoleWith(dialogState.consoles.get(console_.id)!, {
+  workspaces: new Map([[workspace_.id, workspaceWith(dialogState.workspaces.get(workspace_.id)!, {
     launch: { claude: { model: "opus", effort: "high" }, codex: { model: SAMPLE_CODEX_MODELS[0].id, effort: "xhigh" } },
   })]]),
 };
 
-// Three eligible Claude sessions share a console: its hub, an independent project session,
-// and the hub's bound child. Other-agent, archived, already-target and other-console sessions stay put.
+// Three eligible Claude sessions share a workspace: its hub, an independent project session,
+// and the hub's bound child. Other-agent, archived, already-target and other-hub sessions stay put.
 const switchAccountState = snapshotState({
-  consoles: [console_, consoleOf("c-other", "Personal")],
+  workspaces: [workspace_, workspaceOf("c-other", "Personal")],
   projects: [web, api],
   sessions: [
-    sessionOf("s-switch-hub", console_.id, undefined, "Release coordinator", "idle"),
-    sessionOf("s-switch-work", console_.id, web.id, "Review the release checklist", "working"),
-    sessionOf("s-switch-bound", console_.id, api.id, "Verify deployment and database migration compatibility", "waiting_user", { bound_to: "s-switch-hub" }),
-    sessionOf("s-switch-already", console_.id, web.id, "Already on the work account", "idle", { account_id: "a-work", config_dir: "/Users/dev/.claude-work" }),
-    sessionOf("s-switch-codex", console_.id, api.id, "Codex deployment review", "idle", { agent: "codex" }),
-    sessionOf("s-switch-archived", console_.id, web.id, "Earlier release", "archived"),
+    sessionOf("s-switch-hub", workspace_.id, undefined, "Release coordinator", "idle"),
+    sessionOf("s-switch-work", workspace_.id, web.id, "Review the release checklist", "working"),
+    sessionOf("s-switch-bound", workspace_.id, api.id, "Verify deployment and database migration compatibility", "waiting_user", { bound_to: "s-switch-hub" }),
+    sessionOf("s-switch-already", workspace_.id, web.id, "Already on the work account", "idle", { account_id: "a-work", config_dir: "/Users/dev/.claude-work" }),
+    sessionOf("s-switch-codex", workspace_.id, api.id, "Codex deployment review", "idle", { agent: "codex" }),
+    sessionOf("s-switch-archived", workspace_.id, web.id, "Earlier release", "archived"),
     sessionOf("s-switch-other", "c-other", undefined, "Personal coordinator", "idle"),
   ],
   settings: accountsState.settings,
 });
 // Never-conversed sessions from all three agents share the same Delete shortcut, regardless
 // of native record presence; the used session keeps Archive instead.
-const unusedSession = sessionOf("bb1cf4cb-37e3-4ea1-9907-084ff4104cf8", console_.id, web.id, "Draft the migration notes", "idle", { has_conversation: false, started_at: minutesAgo(4) });
-const unusedCodex = sessionOf("s-codex-unused", console_.id, web.id, "Untouched Codex draft", "idle", { agent: "codex", has_conversation: false });
-const unusedGrok = sessionOf("s-grok-unused", console_.id, web.id, "Untouched Grok draft", "idle", { agent: "grok", has_conversation: false });
+const unusedSession = sessionOf("bb1cf4cb-37e3-4ea1-9907-084ff4104cf8", workspace_.id, web.id, "Draft the migration notes", "idle", { has_conversation: false, started_at: minutesAgo(4) });
+const unusedCodex = sessionOf("s-codex-unused", workspace_.id, web.id, "Untouched Codex draft", "idle", { agent: "codex", has_conversation: false });
+const unusedGrok = sessionOf("s-grok-unused", workspace_.id, web.id, "Untouched Grok draft", "idle", { agent: "grok", has_conversation: false });
 const unusedState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web],
   sessions: [
-    sessionOf("s-web-used", console_.id, web.id, "Fix the summary layout", "working"),
+    sessionOf("s-web-used", workspace_.id, web.id, "Fix the summary layout", "working"),
     unusedSession,
     unusedCodex,
     unusedGrok,
@@ -508,9 +508,9 @@ const openSwitchAccount = (title: string, account = accountsState.settings!.acco
   (ui: Ui) => ui.press(ui.t("sidebar.session.switchAccount")),
   (ui: Ui) => ui.press(account),
 ];
-const submitConsoleSwitch = [
+const submitWorkspaceSwitch = [
   ...openSwitchAccount("Review the release checklist"),
-  (ui: Ui) => ui.press(ui.t("dialog.switchAccount.scopeConsole")),
+  (ui: Ui) => ui.press(ui.t("dialog.switchAccount.scopeWorkspace")),
   (ui: Ui) => ui.confirm(),
 ];
 
@@ -562,12 +562,12 @@ const removeProjectTrash: Scenario = {
   steps: removeDocsSite,
 };
 
-const archiveConsoleSession: Scenario = {
+const archiveHubSession: Scenario = {
   ...dialogFixture,
-  id: "dialog-archive-console-session",
+  id: "dialog-archive-hub-session",
   group: "Archive view",
   category: "normal",
-  title: "Archive console session and its bound sessions",
+  title: "Archive hub session and its bound sessions",
   description: "The first sentence names the session. Thin dividers separate three sections. Archived with it (3) lists the running session, the waiting coordinator and its interrupted child. Queued messages warns that five messages will be discarded and lists the hub's two excerpts before the bound session's three. Attachment counts stay fixed outside the scrolling excerpts, even when the last image is out of view. Hover over the long file chip in the second row to scroll the chip first and then the whole line. Worktrees and branches offers two unchecked options for removing five items Git would keep and one locked worktree. Each disclosure triangle starts in line with the checkbox text. The Details label and the expanded list align with each other just past the triangle. Selecting either option adds a consequence and changes Archive to the destructive Archive and delete.",
   sessionBranches: [
     worktreeItemOf(web, hubSessions.web, "feat/changelog-tidy", "/Users/dev/worktrees/website-changelog-tidy"),
@@ -593,8 +593,8 @@ const hubTrees = [
 
 // An idle session sitting at its prompt after its turn, with the dev server and the watchers it started still
 // running: nothing else keeps its archive from going through at once.
-const serving = sessionOf("s-web-serving", console_.id, web.id, "Preview the release build", "idle");
-const servingState = snapshotState({ consoles: [console_], projects: [web], sessions: [serving] });
+const serving = sessionOf("s-web-serving", workspace_.id, web.id, "Preview the release build", "idle");
+const servingState = snapshotState({ workspaces: [workspace_], projects: [web], sessions: [serving] });
 // The dev server's command is long enough to be cut at the end of its one-line label.
 const servingTrees = [
   processTreeOf("510:1", serving, "node /Users/dev/code/website/node_modules/.bin/vite --host 0.0.0.0 --port 5173 --config /Users/dev/code/website/vite.config.ts --mode development --clearScreen false --logLevel info", 95, { process_count: 4, memory_bytes: 310_000_000, ports: [5173] }),
@@ -609,34 +609,34 @@ const unkeepableTree = processTreeOf("513:1", serving, "node scripts/export-repo
 
 // An idle session whose turn ended with a dev server still running, beside one sitting at its prompt
 // with nothing left running, which archives without asking.
-const watcher = sessionOf("s-web-watch", console_.id, web.id, "Serve the preview", "idle", { background_tasks: [{ id: "task-dev", type: "shell", description: "pnpm dev" }] });
+const watcher = sessionOf("s-web-watch", workspace_.id, web.id, "Serve the preview", "idle", { background_tasks: [{ id: "task-dev", type: "shell", description: "pnpm dev" }] });
 const backgroundArchiveState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web],
-  sessions: [watcher, sessionOf("s-web-quiet", console_.id, web.id, "Fix the summary layout", "idle")],
+  sessions: [watcher, sessionOf("s-web-quiet", workspace_.id, web.id, "Fix the summary layout", "idle")],
 });
 
 export const dialogScenarios: Scenario[] = [
   {
     ...dialogFixture,
-    state: consoleSessionLaunchState,
+    state: hubSessionLaunchState,
     id: "toast-centered-dialog",
     group: "Trust prompts and toasts",
     category: "normal",
     title: "Notice below a centered dialog",
     description: "The notice stays at the window's bottom end when there is room below the dialog, even if its horizontal span reaches the footer. Resize the window to compare genuine overlap with the clear space below a centered dialog.",
-    steps: [(ui) => ui.press(ui.t("sidebar.consoleSessions.new"))],
+    steps: [(ui) => ui.press(ui.t("sidebar.hubSessions.new"))],
     notifications: [sessionNoticeNotification("s-web-1", "provider.claude.workspace_untrusted")],
   },
   {
     ...dialogFixture,
-    state: consoleSessionLaunchState,
+    state: hubSessionLaunchState,
     id: "toast-centered-dialog-stack",
     group: "Trust prompts and toasts",
     category: "normal",
     title: "Notice stack beside a centered dialog",
     description: "The stack clears the footer even while collapsed, since spreading its notices would otherwise cover the buttons. Hover to expand it, then move away: the stack's anchor stays steady in both states.",
-    steps: [(ui) => ui.press(ui.t("sidebar.consoleSessions.new"))],
+    steps: [(ui) => ui.press(ui.t("sidebar.hubSessions.new"))],
     notifications: [
       sessionNoticeNotification("s-web-1", "provider.claude.workspace_untrusted"),
       { kind: "notice", message: (t) => t("common.pathCopied") },
@@ -649,9 +649,9 @@ export const dialogScenarios: Scenario[] = [
     group: "Trust prompts and toasts",
     category: "normal",
     title: "Notice above a tall dialog's footer",
-    description: "Expanded console settings reach the window's bottom corner, so the notice rises to clear the footer. Cancel and Create remain available without being covered by the notice.",
+    description: "Expanded workspace settings reach the window's bottom corner, so the notice rises to clear the footer. Cancel and Create remain available without being covered by the notice.",
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
     notifications: [sessionNoticeNotification("s-web-1", "provider.claude.workspace_untrusted")],
@@ -671,7 +671,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "Switch account confirmation",
-    description: "Opened from the hub, which has a bound session. Under the message, a radio group \"Sessions to switch\" starts on \"This session and its child sessions\", its note counting 2 sessions that can switch (the hub and its bound session); the other option, \"Every session in this console\", counts 3 (the independent project session joins). Below the group, one line says only Claude Code sessions are switched and archived sessions and sessions already on this account are skipped; sessions of other consoles are not counted either. There is no progress bar: Confirm closes the dialog at once.",
+    description: "Opened from the hub, which has a bound session. Under the message, a radio group \"Sessions to switch\" starts on \"This session and its child sessions\", its note counting 2 sessions that can switch (the hub and its bound session); the other option, \"Every session in this workspace\", counts 3 (the independent project session joins). Below the group, one line says only Claude Code sessions are switched and archived sessions and sessions already on this account are skipped; sessions of other workspaces are not counted either. There is no progress bar: Confirm closes the dialog at once.",
     state: switchAccountState,
     steps: openSwitchAccount("Release coordinator"),
   },
@@ -708,7 +708,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "Switch account for a session and its children",
-    description: "All eligible sessions belong to this session's tree, so both scopes would switch the same two sessions. A plain scope and count summary replaces the radio options; other agents, archived sessions, sessions already on the target account and other consoles do not add a choice.",
+    description: "All eligible sessions belong to this session's tree, so both scopes would switch the same two sessions. A plain scope and count summary replaces the radio options; other agents, archived sessions, sessions already on the target account and other workspaces do not add a choice.",
     state: {
       ...switchAccountState,
       sessions: new Map([...switchAccountState.sessions!].filter(([id]) => id !== "s-switch-work")),
@@ -719,7 +719,7 @@ export const dialogScenarios: Scenario[] = [
     id: "dialog-switch-account-partial-failure",
     group: "Sidebar sessions",
     category: "exceptional",
-    title: "Console account switch partial failure",
+    title: "Workspace account switch partial failure",
     description: "The dialog has closed and the batch has finished: one alert titled \"Could not switch account\", whose first line, \"2 sessions could not move to\" and the Work account's chip, is followed by a line saying they stay on their current account. One row per failed session, its name in bold over a short reason: the copy failure's sentence for one, and for the other only the application's \"Failed unexpectedly.\", with no daemon text in the row. The remedy for the full disk follows the list once, then the paragraph about a possible bug, which is there because one failure is unexpected. Error details is open, with a heading per session and under it that session's raw text in a block of its own: the system's own words for the copy and the daemon's text for the unexpected failure. The footer holds Report issue and OK; the session that did switch stays on the new account.",
     state: switchAccountState,
     sessionAccountSwitches: {
@@ -730,13 +730,13 @@ export const dialogScenarios: Scenario[] = [
       },
       "s-switch-work": claudeRelocationFailure("copy", "no_space", NO_SPACE),
     },
-    steps: [...submitConsoleSwitch, (ui) => ui.press(ui.t("error.diagnostics"))],
+    steps: [...submitWorkspaceSwitch, (ui) => ui.press(ui.t("error.diagnostics"))],
   },
   {
     id: "dialog-switch-account-relocation-failed",
     group: "Sidebar sessions",
     category: "exceptional",
-    title: "Console account switch, the conversation could not be copied",
+    title: "Workspace account switch, the conversation could not be copied",
     description: "Three Claude Code failures, each for a cause the daemon names, so no paragraph about a bug and no Report issue. Each row words where the copy stopped (the conversation could not be copied, twice; and, for the third, that an older item could not be put back and is kept in a named folder). After the rows come the remedies, each once and always in this order: copy the older item out of the named folder before it is cleared and try the switch again (that failure was a full disk too); replace or remove the symbolic link named in the details; and free disk space, once for the two disk-full failures. Error details is closed but present, holding the system's own text per session; the footer holds OK alone. The failures of a Codex switch, after the copy, use the same layout.",
     state: switchAccountState,
     sessionAccountSwitches: {
@@ -744,69 +744,69 @@ export const dialogScenarios: Scenario[] = [
       "s-switch-hub": claudeRelocationFailure("copy", "symlink", "`/Users/dev/.claude/projects/-Users-dev-code-hub/7d2f6c1e-8a43-4b0e-9c15-2e6b0f5a9d34/notes` is a symbolic link"),
       "s-switch-work": claudeRelocationFailure("kept_staging", "not_restored", NO_SPACE),
     },
-    steps: submitConsoleSwitch,
+    steps: submitWorkspaceSwitch,
   },
   {
     id: "dialog-switch-account-did-not-come-up",
     group: "Sidebar sessions",
     category: "exceptional",
-    title: "Console account switch, process stop and relaunch failures",
+    title: "Workspace account switch, process stop and relaunch failures",
     description: "Two sessions could not switch to Work: the first line names that account once and says they stay on their current account. Each row names its session only in the heading, followed by a short reason: one process ended as soon as it was relaunched, while the other did not stop in time. Neither reason repeats the session name or the unchanged account. The remedies follow the list once each: resume the interrupted session to carry on, and exit the other session's agent using its quit command before retrying. There is no paragraph about a bug, no Report issue and no Error details; the footer holds OK alone. A refusal for a usage limit that is reached reads alike.",
     state: switchAccountState,
     sessionAccountSwitches: {
       "s-switch-bound": didNotComeUp("s-switch-bound"),
       "s-switch-work": { code: "session_did_not_stop", params: { session: "s-switch-work" }, message: "the session's process did not end in time" },
     },
-    steps: submitConsoleSwitch,
+    steps: submitWorkspaceSwitch,
   },
   {
     id: "dialog-switch-account-shared-recovery",
     group: "Sidebar sessions",
     category: "exceptional",
-    title: "Console account switch, every failure shares one remedy",
+    title: "Workspace account switch, every failure shares one remedy",
     description: "Both failed sessions say the target account no longer exists, so the alert gives that one remedy once, under the two rows, and its footer carries a Manage accounts button, before OK; the rows carry no button of their own. The alert has no Error details and no paragraph about a bug. Compare the partial failure above, whose different remedies each come once after the list and whose footer has no Manage accounts.",
     state: switchAccountState,
     sessionAccountSwitches: {
       "s-switch-bound": { code: "unknown_account", params: { account: "a-removed" }, message: "unknown account a-removed" },
       "s-switch-work": { code: "unknown_account", params: { account: "a-removed" }, message: "unknown account a-removed" },
     },
-    steps: submitConsoleSwitch,
+    steps: submitWorkspaceSwitch,
   },
   {
     ...dialogFixture,
-    state: consoleSessionLaunchState,
-    id: "dialog-new-console-session",
+    state: hubSessionLaunchState,
+    id: "dialog-new-hub-session",
     group: "Sidebar sessions",
     category: "normal",
-    title: "New console session",
+    title: "New hub session",
     description: "The optional Name prefix field starts empty and asks for a prefix for the session name. Joined agent and inherited account pickers follow; Advanced starts collapsed and there is no report-to field.",
     steps: [
-      (ui) => ui.press(ui.t("sidebar.consoleSessions.new")),
+      (ui) => ui.press(ui.t("sidebar.hubSessions.new")),
     ],
   },
   {
     ...dialogFixture,
-    state: consoleSessionLaunchState,
-    id: "dialog-new-console-session-advanced",
+    state: hubSessionLaunchState,
+    id: "dialog-new-hub-session-advanced",
     group: "Sidebar sessions",
     category: "normal",
-    title: "New console session advanced settings",
-    description: "Advanced shows the console's Opus model and high reasoning effort for Claude Code; changes apply to this new session.",
+    title: "New hub session advanced settings",
+    description: "Advanced shows the workspace's Opus model and high reasoning effort for Claude Code; changes apply to this new session.",
     steps: [
-      (ui) => ui.press(ui.t("sidebar.consoleSessions.new")),
+      (ui) => ui.press(ui.t("sidebar.hubSessions.new")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
   },
   {
     ...dialogFixture,
-    id: "dialog-new-console-accounts",
-    group: "Consoles",
+    id: "dialog-new-workspace-accounts",
+    group: "Workspaces",
     category: "normal",
-    title: "New console with accounts",
-    description: "Project sessions start on Same as console sessions, followed by a grey Claude Code badge naming the agent it stands for, beside the faded Claude Code icon. The \"Agent default accounts\" section has the same picker on every agent's row: Claude Code, which has named accounts, offers them with its default account under the name the user gave it (Studio laptop); Codex and Grok Build have only their default account, so their pickers hold that one option, Codex under its renamed name (Team seat) and Grok Build as \"Default\". One icon-only key button named \"Manage accounts\" (with a tooltip) sits beside the section title.",
+    title: "New workspace with accounts",
+    description: "Project sessions start on Same as hub sessions, followed by a grey Claude Code badge naming the agent it stands for, beside the faded Claude Code icon. The \"Agent default accounts\" section has the same picker on every agent's row: Claude Code, which has named accounts, offers them with its default account under the name the user gave it (Studio laptop); Codex and Grok Build have only their default account, so their pickers hold that one option, Codex under its renamed name (Team seat) and Grok Build as \"Default\". One icon-only key button named \"Manage accounts\" (with a tooltip) sits beside the section title.",
     state: { ...dialogState, settings: { ...dialogState.settings!, default_account_names: { claude: "Studio laptop", codex: "Team seat" } } },
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
     ],
   },
   {
@@ -819,26 +819,26 @@ export const dialogScenarios: Scenario[] = [
         accounts: dialogState.settings!.accounts.map((account) => (account.id === "a-work" ? { ...account, disabled: true } : account)),
       },
     },
-    id: "dialog-new-console-accounts-disabled",
-    group: "Consoles",
+    id: "dialog-new-workspace-accounts-disabled",
+    group: "Workspaces",
     category: "normal",
-    title: "New console, account picker with accounts turned off",
-    description: "The open Claude Code account picker in the \"Agent default accounts\" section lists Default and Personal. Default, turned off, is the account the console holds, so it stays listed and selected with the short reason \"Disabled\" under its name, since a console keeps its account as a lasting preference and only opening a session on a disabled account is refused; Work, also turned off but not held, is not listed.",
+    title: "New workspace, account picker with accounts turned off",
+    description: "The open Claude Code account picker in the \"Agent default accounts\" section lists Default and Personal. Default, turned off, is the account the workspace holds, so it stays listed and selected with the short reason \"Disabled\" under its name, since a workspace keeps its account as a lasting preference and only opening a session on a disabled account is refused; Work, also turned off but not held, is not listed.",
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
       (ui) => ui.press(ui.t("dialog.agentSettings.account", { agent: "Claude Code" })),
     ],
   },
   {
     ...dialogFixture,
     state: { ...dialogState, settings: { ...accountsState.settings!, accounts: [] } },
-    id: "dialog-new-console-advanced",
-    group: "Consoles",
+    id: "dialog-new-workspace-advanced",
+    group: "Workspaces",
     category: "normal",
-    title: "New console advanced settings",
-    description: "Without named accounts every agent in the \"Agent default accounts\" section has a picker holding only its default account, as \"Default\", with the icon-only key button named \"Manage accounts\" beside the section title. Advanced opens on the console sessions' agent among tabs for every agent, each with a Console sessions and a Project sessions group of model and reasoning effort settings; on Claude Code both unset Model fields read Best available followed by a grey badge naming Fable 5.1, the model sessions launch with when nothing names one. At its foot the empty Console session instructions field with its placeholder and note. No line about each agent having its own models sits above the tabs. \"Codex uninstalled\" among the \"Live changes\" buttons is the machine finding it missing while the dialog is open: its tab fades out and the one after it slides into its place, and \"Codex installed\" brings it back. With reduced motion the tab goes and returns at once.",
+    title: "New workspace advanced settings",
+    description: "Without named accounts every agent in the \"Agent default accounts\" section has a picker holding only its default account, as \"Default\", with the icon-only key button named \"Manage accounts\" beside the section title. Advanced opens on the hub sessions' agent among tabs for every agent, each with a Hub sessions and a Project sessions group of model and reasoning effort settings; on Claude Code both unset Model fields read Best available followed by a grey badge naming Fable 5.1, the model sessions launch with when nothing names one. At its foot the empty Hub session instructions field with its placeholder and note. No line about each agent having its own models sits above the tabs. \"Codex uninstalled\" among the \"Live changes\" buttons is the machine finding it missing while the dialog is open: its tab fades out and the one after it slides into its place, and \"Codex installed\" brings it back. With reduced motion the tab goes and returns at once.",
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
     liveChanges: [
@@ -849,14 +849,14 @@ export const dialogScenarios: Scenario[] = [
   {
     ...dialogFixture,
     state: mixedState(["codex"]),
-    id: "dialog-edit-console-agents",
-    group: "Consoles",
+    id: "dialog-edit-workspace-agents",
+    group: "Workspaces",
     category: "normal",
-    title: "Console settings with differing default agents",
-    description: "Console sessions run on Claude Code and project sessions on Codex, which is no longer installed: that picker keeps it, with a grey Not installed badge after the name. The \"Agent default accounts\" rows sit on the same two columns as the Default agent pickers above, each agent's name at the start and its account picker at the end: Claude Code (with its named accounts), Grok Build (only \"Default\") and Codex with the badge, which stays because the console still pins its account. In Advanced the agent tabs include Codex with the badge, which stays while the console stores a project session model for it. \"Codex installed\" among the \"Live changes\" buttons is the machine finding it: its tab loses the badge and moves up to its own place before Grok Build, the tabs sliding to make room, and \"Codex uninstalled\" puts the badge back and the tab at the end again.",
+    title: "Workspace settings with differing default agents",
+    description: "Hub sessions run on Claude Code and project sessions on Codex, which is no longer installed: that picker keeps it, with a grey Not installed badge after the name. The \"Agent default accounts\" rows sit on the same two columns as the Default agent pickers above, each agent's name at the start and its account picker at the end: Claude Code (with its named accounts), Grok Build (only \"Default\") and Codex with the badge, which stays because the workspace still pins its account. In Advanced the agent tabs include Codex with the badge, which stays while the workspace stores a project session model for it. \"Codex installed\" among the \"Live changes\" buttons is the machine finding it: its tab loses the badge and moves up to its own place before Grok Build, the tabs sliding to make room, and \"Codex uninstalled\" puts the badge back and the tab at the end again.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.edit")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
     liveChanges: [
@@ -867,90 +867,90 @@ export const dialogScenarios: Scenario[] = [
   {
     ...dialogFixture,
     state: mixedState(["codex", "grok"]),
-    id: "dialog-edit-console-project-agent-picker",
-    group: "Consoles",
+    id: "dialog-edit-workspace-project-agent-picker",
+    group: "Workspaces",
     category: "normal",
     title: "Project sessions agent choices",
-    description: "The list offers Same as console sessions (a grey Claude Code badge after it, beside the faded icon), Claude Code, and Codex as the held value, with its name in the secondary text colour, as an option that cannot be chosen, and a grey Not installed badge centred on the line after it (the badge shows in the field as well as in the option; the name is muted only in the option); Grok Build, also missing, is left out.",
+    description: "The list offers Same as hub sessions (a grey Claude Code badge after it, beside the faded icon), Claude Code, and Codex as the held value, with its name in the secondary text colour, as an option that cannot be chosen, and a grey Not installed badge centred on the line after it (the badge shows in the field as well as in the option; the name is muted only in the option); Grok Build, also missing, is left out.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.edit")),
-      (ui) => ui.press(ui.t("dialog.console.defaultAgentProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.edit")),
+      (ui) => ui.press(ui.t("dialog.workspace.defaultAgentProject")),
     ],
   },
   {
     ...dialogFixture,
     state: withAddedAgents(dialogState, ["codex", "claude"]),
-    id: "dialog-new-console-added-agents",
-    group: "Consoles",
+    id: "dialog-new-workspace-added-agents",
+    group: "Workspaces",
     category: "normal",
-    title: "New console with only some agents added",
-    description: "Codex was added before Claude Code and Grok Build is not added. The open Project sessions list offers Same as console sessions, then Codex and Claude Code; the \"Agent default accounts\" rows and the agent tabs under Advanced follow the same order, and Grok Build appears nowhere.",
+    title: "New workspace with only some agents added",
+    description: "Codex was added before Claude Code and Grok Build is not added. The open Project sessions list offers Same as hub sessions, then Codex and Claude Code; the \"Agent default accounts\" rows and the agent tabs under Advanced follow the same order, and Grok Build appears nowhere.",
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
-      (ui) => ui.press(ui.t("dialog.console.defaultAgentProject")),
+      (ui) => ui.press(ui.t("dialog.workspace.defaultAgentProject")),
     ],
   },
   {
     ...dialogFixture,
     state: removedAgentsState,
-    id: "dialog-edit-console-agents-not-added",
-    group: "Consoles",
+    id: "dialog-edit-workspace-agents-not-added",
+    group: "Workspaces",
     category: "normal",
-    title: "Console settings with agents that are no longer added",
-    description: "Only Claude Code is added. Console sessions still run on Grok Build and project sessions on Codex, so both pickers hold their agent with a grey Not added badge after the name. The \"Agent default accounts\" rows list Claude Code first, then Codex and Grok Build badged the same way and dimmed (the name in the secondary colour, the icon faded, against Claude Code's foreground-coloured name), because the console still pins an account for each; Advanced does the same for the agent tabs, which keep Codex and Grok Build while the console stores a model for each.",
+    title: "Workspace settings with agents that are no longer added",
+    description: "Only Claude Code is added. Hub sessions still run on Grok Build and project sessions on Codex, so both pickers hold their agent with a grey Not added badge after the name. The \"Agent default accounts\" rows list Claude Code first, then Codex and Grok Build badged the same way and dimmed (the name in the secondary colour, the icon faded, against Claude Code's foreground-coloured name), because the workspace still pins an account for each; Advanced does the same for the agent tabs, which keep Codex and Grok Build while the workspace stores a model for each.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.edit")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
   },
   {
     ...dialogFixture,
     state: { ...dialogState, agentAvailability: detected(["codex"]) },
-    id: "dialog-new-console-manage-accounts",
-    group: "Consoles",
+    id: "dialog-new-workspace-manage-accounts",
+    group: "Workspaces",
     category: "normal",
-    title: "Manage accounts from the console dialog",
-    description: "Settings opens on Agent accounts, reached from the icon-only key button named \"Manage accounts\" beside the title of the new console dialog's default-accounts section.",
+    title: "Manage accounts from the workspace dialog",
+    description: "Settings opens on Agent accounts, reached from the icon-only key button named \"Manage accounts\" beside the title of the new workspace dialog's default-accounts section.",
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
-      (ui) => ui.press(ui.t("dialog.console.manageAccounts")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
+      (ui) => ui.press(ui.t("dialog.workspace.manageAccounts")),
     ],
   },
   {
     ...dialogFixture,
-    state: { ...dialogState, consoles: new Map<string, Console>([...dialogState.consoles, [console_.id, consoleWith({ ...dialogState.consoles.get(console_.id)!, console_session_prompt: SESSION_INSTRUCTIONS }, { launch: { claude: { compatibility: { codex_compatibility: true } } } })]]) },
-    id: "dialog-edit-console-launch-settings",
-    group: "Consoles",
+    state: { ...dialogState, workspaces: new Map<string, Workspace>([...dialogState.workspaces, [workspace_.id, workspaceWith({ ...dialogState.workspaces.get(workspace_.id)!, hub_session_prompt: SESSION_INSTRUCTIONS }, { launch: { claude: { compatibility: { codex_compatibility: true } } } })]]) },
+    id: "dialog-edit-workspace-launch-settings",
+    group: "Workspaces",
     category: "normal",
-    title: "Console settings with avatar, stored launch settings and session instructions",
-    description: "The Claude Code tab holds different values for its two groups: the retired console session model and effort are retained with status badges, while project sessions have Sonnet at Low. Below them, Codex compatibility, Claude Code's one compatibility switch, has a row of its own headed by its name and a \"?\" tip, with a picker in each column: Console sessions reads On, the console's own value with no badge, and Project sessions reads Same as agent setting followed by a grey Off badge. The Codex and Grok Build tabs have their own switch rows (Grok Build's two). The avatar and its remove control are visible. At the foot of Advanced, the Console session instructions field holds the console's own multi-line text, longer than the field is tall, so it scrolls inside the field.",
+    title: "Workspace settings with avatar, stored launch settings and session instructions",
+    description: "The Claude Code tab holds different values for its two groups: the retired hub session model and effort are retained with status badges, while project sessions have Sonnet at Low. Below them, Codex compatibility, Claude Code's one compatibility switch, has a row of its own headed by its name and a \"?\" tip, with a picker in each column: Hub sessions reads On, the workspace's own value with no badge, and Project sessions reads Same as agent setting followed by a grey Off badge. The Codex and Grok Build tabs have their own switch rows (Grok Build's two). The avatar and its remove control are visible. At the foot of Advanced, the Hub session instructions field holds the workspace's own multi-line text, longer than the field is tall, so it scrolls inside the field.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.edit")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
   },
   {
     ...dialogFixture,
-    id: "dialog-delete-console",
-    group: "Consoles",
+    id: "dialog-delete-workspace",
+    group: "Workspaces",
     category: "normal",
-    title: "Delete console confirmation",
+    title: "Delete workspace confirmation",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.delete")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.delete")),
     ],
   },
   {
     ...dialogFixture,
-    id: "dialog-delete-console-processes",
-    group: "Consoles",
+    id: "dialog-delete-workspace-processes",
+    group: "Workspaces",
     category: "normal",
-    title: "Delete console with project processes",
-    description: "The confirmation gains a Project processes section under the message, with no hairline above it: one plain row for each process no session owns, across every project of the console (the kept one and the two left behind in a deleted directory under Docs Site, the one under Billing Service), each with the stop glyph and a Details disclosure, ending with the line \"4 processes are stopped.\". The section is absent when no project of the console has any (Delete console confirmation).",
+    title: "Delete workspace with project processes",
+    description: "The confirmation gains a Project processes section under the message, with no hairline above it: one plain row for each process no session owns, across every project of the workspace (the kept one and the two left behind in a deleted directory under Docs Site, the one under Billing Service), each with the stop glyph and a Details disclosure, ending with the line \"4 processes are stopped.\". The section is absent when no project of the workspace has any (Delete workspace confirmation).",
     processes: {
       projectProcesses: {
         [tagged[0].id]: [keptOf("610:1", "node scripts/serve-docs.mjs --port 4000", 300, { ports: [4000] }), leftoverOf("611:1", "vite --port 5180", 600), leftoverOf("612:1", "esbuild --service=0.21.5 --ping", 610)],
@@ -958,16 +958,16 @@ export const dialogScenarios: Scenario[] = [
       },
     },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.delete")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.delete")),
     ],
   },
   {
     ...dialogFixture,
-    id: "dialog-delete-console-processes-partial",
-    group: "Consoles",
+    id: "dialog-delete-workspace-processes-partial",
+    group: "Workspaces",
     category: "exceptional",
-    title: "Delete console, one project's processes could not be listed",
+    title: "Delete workspace, one project's processes could not be listed",
     description: "The Project processes section holds a warning Alert titled \"Could not list all the project processes\", saying any that are running will still be stopped, with a Details disclosure for the daemon's own text, and under it the rows of the project whose list was read (the kept one and the two left behind in a deleted directory under Docs Site), each with the stop glyph and a Details disclosure. No \"processes are stopped\" line ends the section, since a count of only those rows would read as the total.",
     processes: {
       projectProcesses: {
@@ -976,8 +976,8 @@ export const dialogScenarios: Scenario[] = [
       projectList: { [tagged[1].id]: PROJECT_LIST_FAILED },
     },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.delete")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.delete")),
     ],
   },
   {
@@ -989,8 +989,8 @@ export const dialogScenarios: Scenario[] = [
     description: "The new Directory path is accepted without a field error or detected agent, with Add enabled and a note below Directory saying an empty project will be created there. Description follows Name, empty, with the placeholder Describe the project and a note explaining that agent sessions read it. Advanced shows agent tabs in a frame above a separate Git workflow group: its five pickers, in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all read Same as global setting, each followed by a grey badge with the current global value (In a worktree of its own, Off, On, Ask each time, Off), and the note on how the items follow the global setting ends the group. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1400,
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("~/code/new-project"),
       (ui) => ui.wait(700),
@@ -1004,8 +1004,8 @@ export const dialogScenarios: Scenario[] = [
     category: "exceptional",
     title: "Required project fields",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("common.add")),
     ],
   },
@@ -1025,8 +1025,8 @@ export const dialogScenarios: Scenario[] = [
       },
     },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("~/code/new-project"),
       (ui) => ui.wait(700),
@@ -1040,7 +1040,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "New session advanced settings",
-    description: "New conversation is selected. The optional Name prefix field below the tabs asks for a prefix for the session name. Claude Code and its long inherited account name share the joined field; expanded Advanced shows the project's Opus model with the console's Low project session reasoning effort, with Report to still offered above. Codex compatibility, the switch Claude Code has, follows under them, reading Same as project followed by a grey Off badge. Switch to Codex to see the same joined field with only Default in the account picker, the project model and xhigh reasoning effort. Choose Remove all agents under Live changes to see the open form replaced by a failure dialog with only OK in the footer.",
+    description: "New conversation is selected. The optional Name prefix field below the tabs asks for a prefix for the session name. Claude Code and its long inherited account name share the joined field; expanded Advanced shows the project's Opus model with the workspace's Low project session reasoning effort, with Report to still offered above. Codex compatibility, the switch Claude Code has, follows under them, reading Same as project followed by a grey Off badge. Switch to Codex to see the same joined field with only Default in the account picker, the project model and xhigh reasoning effort. Choose Remove all agents under Live changes to see the open form replaced by a failure dialog with only OK in the footer.",
     steps: [
       (ui) => ui.press(ui.t("sidebar.project.openSession")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
@@ -1120,7 +1120,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "exceptional",
     title: "Session resume, conversation held by a session of another project",
-    description: "A danger Alert directly under the Session ID, titled \"Could not resume this conversation\", says the conversation is already held by a session in Website API, named by its task and its own name, \"Prevent duplicate API requests | Add idempotency keys\", as one chip, with the project as a chip of its own; nothing else appears below the field and the footer button is disabled. A conversation held by a console session, by an account no longer offered, or a lookup the daemon refused, puts its own sentence in the same alert.",
+    description: "A danger Alert directly under the Session ID, titled \"Could not resume this conversation\", says the conversation is already held by a session in Website API, named by its task and its own name, \"Prevent duplicate API requests | Add idempotency keys\", as one chip, with the project as a chip of its own; nothing else appears below the field and the footer button is disabled. A conversation held by a hub session, by an account no longer offered, or a lookup the daemon refused, puts its own sentence in the same alert.",
     conversationLocation: { kind: "outside_project", session: "s-api-held" },
     steps: resumeLookup,
   },
@@ -1340,7 +1340,7 @@ export const dialogScenarios: Scenario[] = [
     steps: [...removeDocsSite, (ui) => ui.confirm()],
   },
   {
-    ...archiveConsoleSession,
+    ...archiveHubSession,
     state: {
       ...dialogState,
       messageQueues: new Map([
@@ -1376,7 +1376,7 @@ export const dialogScenarios: Scenario[] = [
     title: "Delete an unused session with a queued message",
     description: "Queued messages warns that one message will be discarded without being sent and shows its excerpt as a single bullet. Delete is destructive and there are no cleanup options.",
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [web],
       sessions: [unusedSession],
       messageQueues: { [unusedSession.id]: [queuedMessage({ id: "q-draft", mode: "manual", text: "Draft the migration notes." })] },
@@ -1384,25 +1384,25 @@ export const dialogScenarios: Scenario[] = [
     steps: [openUnusedMenu, (ui) => ui.press(ui.t("sidebar.session.delete"))],
   },
   {
-    ...archiveConsoleSession,
-    id: "dialog-archive-console-session-expanded",
-    title: "Archive console session, lists opened",
+    ...archiveHubSession,
+    id: "dialog-archive-hub-session-expanded",
+    title: "Archive hub session, lists opened",
     description: "Both Details disclosures are open and both options ticked: under the force-remove option, the worktrees with uncommitted changes and with initialized submodules (including one on a detached HEAD) and the unmerged branch, each group under its lead line; under the locked option, the locked worktree with its row ending in a soft warning \"uncommitted changes\" badge. The \"Archived with it (3)\" section keeps the affected sessions, and the consequence lines, one as plain text for each ticked option saying it also permanently deletes them, stand inside the \"Worktrees and branches\" section directly under its options. The confirming button reads \"Archive and delete\" in the danger colour because deletion options are ticked. The opened lists sit under their Details labels, indented to start under the label's text and with no panel behind them, and each worktree has a folder icon before its path and a branch icon on the line below, with both icon and text columns aligned. The initialized-submodule worktree has a long path and branch name: both wrap within the text column, where detached HEAD notes also start.",
     steps: [
-      ...archiveConsoleSession.steps!,
+      ...archiveHubSession.steps!,
       (ui) => ui.pressEach(ui.t("branchCleanup.details")),
       (ui) => ui.press(ui.t("dialog.sessionBranches.force", { count: 5 })),
       (ui) => ui.press(ui.t("dialog.lockedWorktrees.remove", { count: 1 })),
     ],
   },
   {
-    ...archiveConsoleSession,
-    id: "dialog-archive-console-session-processes",
-    title: "Archive console session, a process kept running beside a branch cleanup",
-    description: "Three sections, set apart by hairlines: \"Archived with it (3)\" over the list of sessions; \"Worktrees and branches\" over the two branch options (Details closed) and, directly under them, the line that the ticked option also permanently deletes them; and \"Background processes\", which holds the three processes the hub and the two running sessions under it started. The line \"Selected processes will be stopped. Uncheck any to keep them running.\" leads the two the project sessions started, each a checkbox labelled by its single-line command alone, with overflow fading (hover a cut one for its tooltip); the one whose command the daemon could not read reads \"Unknown command\" instead. Under them, the line \"A console session's processes are always stopped.\" leads the hub's own, Caddy: no checkbox, a plain row with a danger-coloured PlayOff icon and the command, so there is nothing to uncheck. Each has a closed Details disclosure holding the working directory and facts, not the command again; the interrupted session under the hub started none. The project sessions' options start ticked for stopping, with a danger-coloured PlayOff icon when ticked and a success-green Play icon when unticked; here the cargo watch one is unticked to keep it running, the other stays ticked, and the option to force-remove the worktrees and branches Git keeps is ticked. The consequence lines sit in the section of the options they follow: under the branch options, the branch cleanup's own; under the processes, \"2 processes are stopped.\" (Caddy included) and \"The process you keep stays running.\" The confirming button reads \"Archive and delete\" in the danger colour because a deletion option is ticked.",
+    ...archiveHubSession,
+    id: "dialog-archive-hub-session-processes",
+    title: "Archive hub session, a process kept running beside a branch cleanup",
+    description: "Three sections, set apart by hairlines: \"Archived with it (3)\" over the list of sessions; \"Worktrees and branches\" over the two branch options (Details closed) and, directly under them, the line that the ticked option also permanently deletes them; and \"Background processes\", which holds the three processes the hub and the two running sessions under it started. The line \"Selected processes will be stopped. Uncheck any to keep them running.\" leads the two the project sessions started, each a checkbox labelled by its single-line command alone, with overflow fading (hover a cut one for its tooltip); the one whose command the daemon could not read reads \"Unknown command\" instead. Under them, the line \"A hub session's processes are always stopped.\" leads the hub's own, Caddy: no checkbox, a plain row with a danger-coloured PlayOff icon and the command, so there is nothing to uncheck. Each has a closed Details disclosure holding the working directory and facts, not the command again; the interrupted session under the hub started none. The project sessions' options start ticked for stopping, with a danger-coloured PlayOff icon when ticked and a success-green Play icon when unticked; here the cargo watch one is unticked to keep it running, the other stays ticked, and the option to force-remove the worktrees and branches Git keeps is ticked. The consequence lines sit in the section of the options they follow: under the branch options, the branch cleanup's own; under the processes, \"2 processes are stopped.\" (Caddy included) and \"The process you keep stays running.\" The confirming button reads \"Archive and delete\" in the danger colour because a deletion option is ticked.",
     processes: { trees: hubTrees },
     steps: [
-      ...archiveConsoleSession.steps!,
+      ...archiveHubSession.steps!,
       (ui) => ui.press(ui.t("dialog.sessionBranches.force", { count: 5 })),
       (ui) => ui.press(hubTrees[2].command),
     ],
@@ -1410,7 +1410,7 @@ export const dialogScenarios: Scenario[] = [
   {
     ...dialogFixture,
     sessionBranches: "pending",
-    id: "dialog-archive-console-session-inspecting",
+    id: "dialog-archive-hub-session-inspecting",
     group: "Archive view",
     category: "normal",
     title: "Archive confirmation while the bound branches are inspected",
@@ -1583,7 +1583,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Stored project account and launch settings",
-    description: "Long selected account and retained model labels fade at the field edge and scroll on hover; the retained model, which the agent no longer lists, keeps a grey Not in the list badge after its name that stays clear of the fade. Advanced shows the Claude Code tab above Model and Reasoning effort, with Codex compatibility, Claude Code's one compatibility switch, below them following the console. Open either picker to inspect the matching option labels.",
+    description: "Long selected account and retained model labels fade at the field edge and scroll on hover; the retained model, which the agent no longer lists, keeps a grey Not in the list badge after its name that stays clear of the fade. Advanced shows the Claude Code tab above Model and Reasoning effort, with Codex compatibility, Claude Code's one compatibility switch, below them following the workspace. Open either picker to inspect the matching option labels.",
     steps: [
       (ui) => projectActions(ui, configured.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1627,7 +1627,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project launch settings with compatibility switches, one its own",
-    description: "Grok Build is the default agent, so Advanced opens on the Grok Build tab with Model and Reasoning effort followed by one picker for each of the agent's two compatibility switches, Claude compatibility and Codex compatibility, each headed by its name and a \"?\" tip. Claude compatibility reads Same as console followed by a grey badge with the console's value, On; Codex compatibility reads Off, the project's own value, with no badge. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
+    description: "Grok Build is the default agent, so Advanced opens on the Grok Build tab with Model and Reasoning effort followed by one picker for each of the agent's two compatibility switches, Claude compatibility and Codex compatibility, each headed by its name and a \"?\" tip. Claude compatibility reads Same as workspace followed by a grey badge with the workspace's value, On; Codex compatibility reads Off, the project's own value, with no badge. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1100,
     steps: [
       (ui) => projectActions(ui, compatibilityProject.name),
@@ -1693,7 +1693,7 @@ export const dialogScenarios: Scenario[] = [
       (ui) => ui.press(ui.t("sidebar.project.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
       // The unset picker is named by its placeholder and the badge after it, which names the model it resolves to.
-      (ui) => ui.press(describing("the unset Model picker", (name) => name.startsWith(ui.t("dialog.agentSettings.sameAsConsole")) && name.includes("Sonnet"))),
+      (ui) => ui.press(describing("the unset Model picker", (name) => name.startsWith(ui.t("dialog.agentSettings.sameAsWorkspace")) && name.includes("Sonnet"))),
     ],
   },
   {
@@ -1703,7 +1703,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project launch settings with nothing set anywhere",
-    description: "Advanced is open on the default agent tab of a project whose console sets no model either. The Model field reads Same as console followed by a grey badge naming Fable 5.1, the model a session launches with when nothing names one.",
+    description: "Advanced is open on the default agent tab of a project whose workspace sets no model either. The Model field reads Same as workspace followed by a grey badge naming Fable 5.1, the model a session launches with when nothing names one.",
     steps: [
       (ui) => projectActions(ui, plainProject.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1716,8 +1716,8 @@ export const dialogScenarios: Scenario[] = [
     id: "dialog-edit-project-inherited-launch-settings",
     group: "Projects",
     category: "normal",
-    title: "Project settings that follow the console throughout",
-    description: "Default agent and its account, side by side, both read Same as console with a grey badge after it naming what it stands for (Claude Code; the console's long account name). The field is too narrow for either whole: the badge fades out with the label at the clipped edge rather than standing apart. Advanced does the same on its Claude Code tab: Model and Reasoning effort read Same as console followed by a grey badge holding the console's long retained value, mixing scripts and keeping its own reading order.",
+    title: "Project settings that follow the workspace throughout",
+    description: "Default agent and its account, side by side, both read Same as workspace with a grey badge after it naming what it stands for (Claude Code; the workspace's long account name). The field is too narrow for either whole: the badge fades out with the label at the clipped edge rather than standing apart. Advanced does the same on its Claude Code tab: Model and Reasoning effort read Same as workspace followed by a grey badge holding the workspace's long retained value, mixing scripts and keeping its own reading order.",
     steps: [
       (ui) => projectActions(ui, inheriting.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1731,7 +1731,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project account choices",
-    description: "Same as console stays first, followed by Personal, Work and Default in the saved account order. The first option's grey badge names the console's account and is too long for the list: it fades out with the label at the clipped edge. Hover a clipped account option to reveal its text as a marquee.",
+    description: "Same as workspace stays first, followed by Personal, Work and Default in the saved account order. The first option's grey badge names the workspace's account and is too long for the list: it fades out with the label at the clipped edge. Hover a clipped account option to reveal its text as a marquee.",
     steps: [
       (ui) => projectActions(ui, onDefault.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1751,7 +1751,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project account choices with an account turned off",
-    description: "Configured Site's project settings hold Work, which is turned off. The open Claude Code account picker lists Same as console, Default, Work and Personal; Work, the account the project holds, stays listed and selected with the short reason \"Disabled\" under its name, since a project keeps its account as a lasting preference and only opening a session on a disabled account is refused.",
+    description: "Configured Site's project settings hold Work, which is turned off. The open Claude Code account picker lists Same as workspace, Default, Work and Personal; Work, the account the project holds, stays listed and selected with the short reason \"Disabled\" under its name, since a project keeps its account as a lasting preference and only opening a session on a disabled account is refused.",
     steps: [
       (ui) => projectActions(ui, configured.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1762,7 +1762,7 @@ export const dialogScenarios: Scenario[] = [
     ...dialogFixture,
     state: {
       ...snapshotState({
-        consoles: [{ ...console_, project_session_agent: "codex" as const }],
+        workspaces: [{ ...workspace_, project_session_agent: "codex" as const }],
         projects: [web, api],
         sessions,
         settings: accountsState.settings,
@@ -1772,11 +1772,11 @@ export const dialogScenarios: Scenario[] = [
     id: "dialog-add-project-inherit-project-agent",
     group: "Projects",
     category: "normal",
-    title: "Add project in a console with its own project session agent",
-    description: "Same as console carries a grey Codex badge, the console's project session agent rather than its Claude Code console sessions, beside a faded Codex icon. Grok Build, missing, is not offered.",
+    title: "Add project in a workspace with its own project session agent",
+    description: "Same as workspace carries a grey Codex badge, the workspace's project session agent rather than its Claude Code hub sessions, beside a faded Codex icon. Grok Build, missing, is not offered.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("dialog.project.defaultAgent")),
     ],
   },
@@ -1790,7 +1790,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project default agent with only some agents added",
-    description: "The open Default agent list offers Codex then Claude Code, the order the agents were added in, after Same as console and Detect from files. The project still names Grok Build, which is not added, so it stays selected at the foot, with a grey Not added badge after its name in the option as well as in the field, and unselectable.",
+    description: "The open Default agent list offers Codex then Claude Code, the order the agents were added in, after Same as workspace and Detect from files. The project still names Grok Build, which is not added, so it stays selected at the foot, with a grey Not added badge after its name in the option as well as in the field, and unselectable.",
     steps: [
       (ui) => projectActions(ui, removedAgentProject.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1805,8 +1805,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Directory picker",
     description: "Each row shows the directory's name with its full path beneath in small muted text, the home directory written as ~, and a repository ends in a neutral \"git\" badge. On the long row the name fades and runs as a marquee on hover, and the path is cut from its start so the directory's own name at its end stays visible, with the folder icon level with the name. Browse pressed with a relative path typed opens the same listing.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("common.browse")),
     ],
   },
@@ -1819,8 +1819,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Directory picker, the first listing could not be read",
     description: "The picker opens with no listing to show, so the failure is its own state: one danger Alert under the path field says Could not list this directory, then that the path could not be read and the remedy of granting the application access to the volume, a Details button holding the macOS explanation and then the system's reason, and Try again inside it.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("common.browse")),
     ],
   },
@@ -1833,8 +1833,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Directory picker, Try again failed before any listing",
     description: "The first listing could not be read and Try again, pressed here, failed again. Pressing it is the user's own action, so its failure is an error alert dialog over the picker, with the path that could not be read, the macOS remedy and OK as its only button; the first-listing Alert with its Try again stays in the picker behind it.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("common.browse")),
       (ui) => ui.press(ui.t("error.tryAgain")),
     ],
@@ -1848,8 +1848,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Directory picker, a directory entered later could not be read",
     description: "Documents was entered from the home listing and refused. The failure is an error alert dialog over the picker, with the path that could not be read, the macOS remedy and OK as its only button; no Alert stands in the picker. The home listing and its path stay as they were behind the alert.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("common.browse")),
       (ui) => ui.press("Documents"),
     ],
@@ -1863,8 +1863,8 @@ export const dialogScenarios: Scenario[] = [
     description: "A listing that does not sit under the home directory: each row's path is written in full, with no ~, and carries no tooltip.",
     directories: { ...dialogFixture.directories, "/srv/projects": OUTSIDE_HOME_LISTING },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("/srv/projects"),
       (ui) => ui.press(ui.t("common.browse")),
@@ -1878,8 +1878,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Directory picker scrolled",
     description: "The list is scrolled partway: the Parent directory row stays pinned at the top of the list, fully opaque and not faded, while the rows pass under it and the list's top fade starts just below it.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press(ui.t("common.browse")),
       (ui) => ui.scrollCollection(ui.t("directoryPicker.subdirectories"), 126),
     ],
@@ -1893,8 +1893,8 @@ export const dialogScenarios: Scenario[] = [
     description: "The root has no parent, so the list has no Parent directory row and reserves nothing at its top: scrolled partway, rows run up to the list's edge under the top fade.",
     directories: { ...dialogFixture.directories, "/": ROOT_LISTING },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("/"),
       (ui) => ui.press(ui.t("common.browse")),
@@ -1910,8 +1910,8 @@ export const dialogScenarios: Scenario[] = [
     description: "The pinned Parent directory row is followed by one muted compact row, a crossed-out folder glyph beside \"No subdirectories\": no git badge, no path line, no button, and it does not highlight on hover or take the keyboard's focus.",
     directories: { ...dialogFixture.directories, "/home/me": [] },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("/home/me"),
       (ui) => ui.press(ui.t("common.browse")),
@@ -1926,8 +1926,8 @@ export const dialogScenarios: Scenario[] = [
     description: "The root has no Parent directory row, so the compact \"No subdirectories\" row is the list's only option, with the crossed-out folder glyph and no git badge or path line, inside the list's frame; the dialog around it is as with any listing.",
     directories: { ...dialogFixture.directories, "/": [] },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("/"),
       (ui) => ui.press(ui.t("common.browse")),
@@ -1941,8 +1941,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Directory detection pending",
     description: "While the directory is checked, Name and Description are disabled along with the fields below them.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("~/code/slow"),
       (ui) => ui.wait(700),
@@ -1955,8 +1955,8 @@ export const dialogScenarios: Scenario[] = [
     category: "normal",
     title: "Detected project agent",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("~/code/site"),
       (ui) => ui.wait(700),
@@ -1970,8 +1970,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Project path refused",
     description: "The Directory field itself is marked invalid, its label and border in the danger colour, and its own error under it says the path is not a directory, with the file path as code in it; no Alert stands under the field, since the lookup found the path wrong rather than failing to run.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.focus(ui.t("dialog.project.directory")),
       (ui) => ui.type("~/code/README.md"),
       (ui) => ui.wait(700),
@@ -1986,8 +1986,8 @@ export const dialogScenarios: Scenario[] = [
     description: "Default agent is a single field with a \"?\" at the end of its label and the visible line that an agent chosen here applies to every repository; the way Detect from files decides is in the tip. There are no Name and Description fields: both apply to a single project only. Advanced is open with no frame or tab row, since Detect from files offers no model or effort and the Git workflow is all it holds: five pickers in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all reading Same as global setting with a grey badge showing the global value, and the note on how the items follow the global setting. The Git workflow heading appears above the pickers.",
     height: 1000,
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.local"))),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.parent"))),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
@@ -1999,10 +1999,10 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Parent directory source, Detect help popover open",
-    description: "The \"?\" at the end of Default agent has been touched with a finger, so its popover stays open: Detect from files is a chip within the sentence, and the six agent file and folder names (CLAUDE.md, .claude, .codex, AGENTS.md, .agents, .grok; none repeated) are set as code in chips, joined as a list; the sentence ends with what is inherited from the console.",
+    description: "The \"?\" at the end of Default agent has been touched with a finger, so its popover stays open: Detect from files is a chip within the sentence, and the six agent file and folder names (CLAUDE.md, .claude, .codex, AGENTS.md, .agents, .grok; none repeated) are set as code in chips, joined as a list; the sentence ends with what is inherited from the workspace.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.local"))),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.parent"))),
       (ui) => ui.touchPress(ui.t("dialog.project.agentDetectHelp")),
@@ -2016,8 +2016,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Parent directory with a chosen agent and account",
     description: "The line that an agent chosen here applies to every repository remains below the joined agent and account fields when Detect from files is replaced by a chosen agent, with the \"?\" still at the end of the label.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.local"))),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.parent"))),
       (ui) => ui.press(ui.t("dialog.project.defaultAgent")),
@@ -2032,12 +2032,12 @@ export const dialogScenarios: Scenario[] = [
     title: "Git repository with a derived project name",
     description: "The source selector reads Git repository, with Git capitalized as elsewhere in the window. The repository URL is populated and Clone into retains the configured directory. Name stays empty, showing the actual repository-derived default; clearing the URL exposes its required example.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.local"))),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.git"))),
       (ui) => ui.focus(ui.t("dialog.project.repositoryUrl")),
-      (ui) => ui.type("https://example.com/team/release-console.git"),
+      (ui) => ui.type("https://example.com/team/release-workspace.git"),
       (ui) => ui.wait(1100),
     ],
   },
@@ -2049,8 +2049,8 @@ export const dialogScenarios: Scenario[] = [
     title: "Unreadable Git source",
     description: "The probe of the repository failed: a danger Alert directly under the Repository URL, titled \"Could not check the location\", says it could not be read, with Git's diagnostic behind its Details button, then a Try again button at its trailing edge, and the fields below stay locked.",
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.local"))),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.git"))),
       (ui) => ui.focus(ui.t("dialog.project.repositoryUrl")),
@@ -2065,54 +2065,54 @@ export const dialogScenarios: Scenario[] = [
     category: "exceptional",
     title: "Git source checked on a machine without Git",
     description: "The probe of the repository could not run because the machine has no Git: the danger Alert directly under the Repository URL, titled \"Could not check the location\", says Git is not installed or not on PATH, then the remedy to install it where sessions run, put it on PATH and try again, with no Details button, and two buttons at its trailing edge: Download Git (external-link icon), then Try again. The fields below stay locked.",
-    detections: { ...dialogFixture.detections, "https://example.com/team/release-console.git": {
+    detections: { ...dialogFixture.detections, "https://example.com/team/release-workspace.git": {
       code: "binary_not_found",
       params: { binary: "git" },
       message: "git was not found on the login shell's PATH",
     } },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.addProject")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.addProject")),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.local"))),
       (ui) => ui.press((name) => name.includes(ui.t("dialog.project.source.git"))),
       (ui) => ui.focus(ui.t("dialog.project.repositoryUrl")),
-      (ui) => ui.type("https://example.com/team/release-console.git"),
+      (ui) => ui.type("https://example.com/team/release-workspace.git"),
       (ui) => ui.wait(1100),
     ],
   },
   {
-    id: "dialog-new-console-models-loading",
-    group: "Consoles",
+    id: "dialog-new-workspace-models-loading",
+    group: "Workspaces",
     category: "normal",
-    title: "New console while the model list is out",
+    title: "New workspace while the model list is out",
     description: "All four Model and Reasoning effort pickers are locked. Each empty picker says Loading… inside its trigger, with a spinner in place of its trailing chevron and no loading note underneath.",
     state: dialogState,
     agentModels: { claude: "pending" },
     steps: [
-      (ui) => ui.press(ui.t("rail.newConsole")),
+      (ui) => ui.press(ui.t("rail.newWorkspace")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
   },
   {
-    id: "dialog-edit-console-models-unavailable",
-    group: "Consoles",
+    id: "dialog-edit-workspace-models-unavailable",
+    group: "Workspaces",
     category: "exceptional",
-    title: "Edit a console whose agent cannot list its models",
-    description: "The daemon found no binary for the agent, so each Model picker in the launch settings table (Console sessions and Project sessions) offers its stored model alone, and one warning mark named \"Could not load the models\" stands beside the Model row's name, outside both fields; the long stored console model stays readable at the field edge with its clear button uncovered and no Not in the list badge, since with no list nothing is known of whether it is listed. The effort pickers still work over what is stored, likewise without the badge.",
+    title: "Edit a workspace whose agent cannot list its models",
+    description: "The daemon found no binary for the agent, so each Model picker in the launch settings table (Hub sessions and Project sessions) offers its stored model alone, and one warning mark named \"Could not load the models\" stands beside the Model row's name, outside both fields; the long stored workspace model stays readable at the field edge with its clear button uncovered and no Not in the list badge, since with no list nothing is known of whether it is listed. The effort pickers still work over what is stored, likewise without the badge.",
     state: dialogState,
     agentModels: CLAUDE_NOT_FOUND,
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.edit")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
     ],
   },
   {
-    id: "dialog-edit-console-models-command-failed",
-    group: "Consoles",
+    id: "dialog-edit-workspace-models-command-failed",
+    group: "Workspaces",
     category: "exceptional",
     title: "Model command failed, raw diagnostics in the mark's popover",
-    description: "The warning mark beside the Model row's name is pressed, so its popover is open with focus inside it: the sentence that Claude Code could not list its models, then the command's multiline diagnostics as a raw block that preserves line breaks and indentation without automatic wrapping, with horizontal scrolling for long lines and the right-to-left path kept legible. The height is capped at 40vh, and the floating Copy button copies the complete original text. There is no Try again, and the one mark serves both the Console sessions and the Project sessions field.",
+    description: "The warning mark beside the Model row's name is pressed, so its popover is open with focus inside it: the sentence that Claude Code could not list its models, then the command's multiline diagnostics as a raw block that preserves line breaks and indentation without automatic wrapping, with horizontal scrolling for long lines and the right-to-left path kept legible. The height is capped at 40vh, and the floating Copy button copies the complete original text. There is no Try again, and the one mark serves both the Hub sessions and the Project sessions field.",
     state: dialogState,
     agentModels: { claude: { models: [], unavailable: {
       code: "models_command_failed",
@@ -2120,8 +2120,8 @@ export const dialogScenarios: Scenario[] = [
       message: "Claude Code could not list its models",
     } } },
     steps: [
-      consoleActions,
-      (ui) => ui.press(ui.t("sidebar.console.edit")),
+      workspaceActions,
+      (ui) => ui.press(ui.t("sidebar.workspace.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
       (ui) => ui.touchPressStatusMark(ui.t("dialog.agentSettings.modelsFailedMark")),
     ],

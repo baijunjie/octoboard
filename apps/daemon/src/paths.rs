@@ -84,8 +84,9 @@ pub fn secrets_path_in(data: &Path) -> PathBuf {
     data.join("secrets.json")
 }
 
-/// Parent of the consoles' working directories, one per console.
-pub fn consoles_dir() -> PathBuf {
+/// Parent of the workspaces' working directories, one per workspace.
+pub fn workspaces_dir() -> PathBuf {
+    // Active processes, history lookup and folder trust all depend on the absolute path.
     data_dir().join("consoles")
 }
 

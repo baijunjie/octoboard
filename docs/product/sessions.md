@@ -1,72 +1,72 @@
 # Sessions
 
-A **session** is one agent CLI process, running in a console's or a project's working directory and rendered in a
+A **session** is one agent CLI process, running in a workspace's or a project's working directory and rendered in a
 terminal the user types into directly, the session's **conversation view**. Octoboard is not an agent and not a terminal of its own: it starts the agent's
 own binary and shows it as it is. What it adds to each launch, and what it guarantees it does not change, is in
 `docs/product/launching-agents.md`.
 
-## Console sessions and project sessions
+## Hub sessions and project sessions
 
 | | Working directory | Where it appears |
 |---|---|---|
-| Console session | the console's working directory | the console sessions section |
+| Hub session | the workspace's working directory | the hub sessions section |
 | Project session | the project's directory | under that project |
 
-**A console may hold any number of console sessions running at once.** Opening, resuming or reopening one never checks
-what else is running in the console, and the sidebar lists every one of them that is not archived, each as its own row,
-in the console sessions section above the project list (see "The console sessions section and the project list" in
+**A workspace may hold any number of hub sessions running at once.** Opening, resuming or reopening one never checks
+what else is running in the workspace, and the sidebar lists every one of them that is not archived, each as its own row,
+in the hub sessions section above the project list (see "The hub sessions section and the project list" in
 `docs/product/sidebar.md`).
 
-A console session's row follows a session row exactly — the same status glyph, its agent's icon, its title, a pin button
+A hub session's row follows a session row exactly — the same status glyph, its agent's icon, its title, a pin button
 when pinned, and selecting it resumes it when it is interrupted, as selecting an interrupted session's row does. Its
 action menu is a session row's (see "Session rows" in `docs/product/sidebar-session-rows.md`), including **Colour**
 (see "The binding badge" in `docs/product/sidebar-session-rows.md`). **Delete** takes the place of **Archive** while
-the console session has never been used (see "Deleting an unused session" in `docs/product/deleting-sessions.md`);
-there is no Resume item, for the same reason. A console session's title is
+the hub session has never been used (see "Deleting an unused session" in `docs/product/deleting-sessions.md`);
+there is no Resume item, for the same reason. A hub session's title is
 renameable, like a project session's; its default is under **Name prefix** in "The session dialog" in
 `docs/product/opening-sessions.md`.
 
-The user archives a console session from its own row's menu, as any session is archived; the console session can also
+The user archives a hub session from its own row's menu, as any session is archived; the hub session can also
 archive itself once every session under it is archived (see "A session archiving itself" in
-`docs/product/hub-orchestration.md`). Archiving it moves it among the console's archived console sessions; these are not
-reached from any one row, but from the console's own menu, which offers **View archive** — a submenu of the console's
-newest archived console sessions, each of which can be selected, and the way to the archive view of all of them (see
-"The console header" in `docs/product/sidebar.md`). The console header's **New console session** button opens the
+`docs/product/hub-orchestration.md`). Archiving it moves it among the workspace's archived hub sessions; these are not
+reached from any one row, but from the workspace's own menu, which offers **View archive** — a submenu of the workspace's
+newest archived hub sessions, each of which can be selected, and the way to the archive view of all of them (see
+"The workspace header" in `docs/product/sidebar.md`). The workspace header's **New hub session** button opens the
 session dialog described in "The session dialog" in `docs/product/opening-sessions.md` — whereas resuming or reopening a
-console session keeps its recorded agent and account; only switching accounts changes its account (see "Agent config
-directories" in `docs/product/consoles.md` and `docs/product/switching-session-accounts.md`).
+hub session keeps its recorded agent and account; only switching accounts changes its account (see "Agent config
+directories" in `docs/product/workspaces.md` and `docs/product/switching-session-accounts.md`).
 
-A console session carries no project; it runs in the console's working directory. It is given Octoboard's orchestration
-tools and dispatches work to sessions in the console's projects — see `docs/product/hub-orchestration.md`. Because it
-belongs to no project, archived console sessions belong to the console rather than to any project.
+A hub session carries no project; it runs in the workspace's working directory. It is given Octoboard's orchestration
+tools and dispatches work to sessions in the workspace's projects — see `docs/product/hub-orchestration.md`. Because it
+belongs to no project, archived hub sessions belong to the workspace rather than to any project.
 
-A project session bound to a console session carries that console session's **binding badge** wherever it is listed, and
-the console session's own row shows the same colour (see "The binding badge" in `docs/product/sidebar-session-rows.md`).
+A project session bound to a hub session carries that hub session's **binding badge** wherever it is listed, and
+the hub session's own row shows the same colour (see "The binding badge" in `docs/product/sidebar-session-rows.md`).
 
 A project session has a **role** and a **reporting relationship**. A **Coordinator** can create and manage child
 sessions in its own project; a **Worker** cannot. An **independent** session answers directly to the user; one that
 **reports to a parent session** takes work from that parent or the user. A coordinator can be independent or report
-to a console session; a worker reports to a console or project session. The permitted combinations, tools and
+to a hub session; a worker reports to a hub or project session. The permitted combinations, tools and
 transitions are in `docs/product/hub-orchestration.md` and `docs/product/changing-session-owners.md`.
 
 The parent session is also called the `owner` in APIs and tools. A project session opened without a **Report to**
 choice, or on an approved `request_session`, is an independent coordinator. One created by a project coordinator with
-`open_session` is a worker; one created by a console session with `open_session`, or with the **Report to** choice
-naming a console session, is a coordinator. Every session can read other sessions and share information with them, but
+`open_session` is a worker; one created by a hub session with `open_session`, or with the **Report to** choice
+naming a hub session, is a coordinator. Every session can read other sessions and share information with them, but
 information from a session other than its parent does not redirect its work (see
 `docs/product/information-between-sessions.md`). Every session can also ask the user to start an independent session in
-any project or console (see `docs/product/session-requests.md`).
+any project or workspace (see `docs/product/session-requests.md`).
 
-Selecting a session also gives the window's right pane, beside the conversation view, to the session's own owner: a console
+Selecting a session also gives the window's right pane, beside the conversation view, to the session's own owner: a hub
 session, whose **report panel** it holds (see `docs/product/report-panel.md`), or a project session's project, whose
 **Files panel** it holds (see `docs/product/project-pane.md`). When the right pane shows something else is in "What the
 right pane shows" in `docs/product/window-layout.md`.
 
 ## Where sessions are listed
 
-Sessions are listed in the sidebar, one console at a time: its console sessions in the console sessions section, a
+Sessions are listed in the sidebar, one workspace at a time: its hub sessions in the hub sessions section, a
 project session under its project. Archived sessions are not listed among the others; they are reached from their
-project's action menu or, for a console session, the console header's action menu, and from the archive view. Everything
+project's action menu or, for a hub session, the workspace header's action menu, and from the archive view. Everything
 about the sidebar — its rows and menus, the order sessions are listed in, pinning, the archive view and how selecting a
 session works — is in `docs/product/sidebar.md`, `docs/product/sidebar-project-rows.md`,
 `docs/product/sidebar-session-rows.md`, `docs/product/order-of-projects-and-sessions.md` and
@@ -92,7 +92,7 @@ lock or unlock a session.
 
 An archive or deletion that includes a locked session is refused with `session_locked`, identifying that session, and
 changes nothing. This covers the session itself, an owner's sessions at both levels, deleting archived sessions in bulk,
-removing a project, and deleting a console. A locked descendant blocks archiving or deleting its owner, even when the
+removing a project, and deleting a workspace. A locked descendant blocks archiving or deleting its owner, even when the
 descendant is already archived. A bulk operation is refused as a whole rather than skipping locks. Unlock the protected
 session before retrying. A completion report still reaches its owner but does not archive a protected session or owner
 (see "Automatic archiving" in `docs/product/reporting-to-owners.md`).
@@ -127,5 +127,5 @@ case, so the daemon's `rename_session` request still requires a nonempty title. 
 
 The selected session's conversation view — what its area shows with no session selected, typing into it, its output and
 scrollback, reconnecting and loading, an interrupted session's saved preview, links in its output, and what it offers
-while a console has nothing in it — is described in `docs/product/conversation-view.md` and the docs it points to;
+while a workspace has nothing in it — is described in `docs/product/conversation-view.md` and the docs it points to;
 what an archived session shows in its place, in `docs/product/session-history.md`.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { REVIEW } from "../fixtures/configurationReview";
-import type { ImportedConsole, InspectedAccount, InspectedAccounts, InspectedConsole } from "../protocol";
+import type { ImportedWorkspace, InspectedAccount, InspectedAccounts, InspectedWorkspace } from "../protocol";
 import { defaultBinding } from "../shortcuts/commands";
 import { BROWSER_HOST } from "../test/hosts";
 import { TEST_PROVIDERS } from "../test/testProviders";
@@ -44,8 +44,8 @@ import {
 
 const shortcutsReview = (shortcuts: Record<string, unknown>, current: Parameters<typeof shortcutsReviewFor>[1]) => shortcutsReviewFor(shortcuts, current, BROWSER_HOST);
 
-const consoles = REVIEW.consoles;
-const [website, searchApi, designSystem, notes] = consoles[0].projects;
+const workspaces = REVIEW.workspaces;
+const [website, searchApi, designSystem, notes] = workspaces[0].projects;
 
 it("offers a project only the choices its state allows, and pointing at a directory or leaving it out always", () => {
   expect(choicesFor(website)).toEqual(["exported_path", "default_clone_dir", "directory", "skip"]);
@@ -55,7 +55,7 @@ it("offers a project only the choices its state allows, and pointing at a direct
 });
 
 it("starts every project on the daemon's default, and leaves out one that has none", () => {
-  expect(initialReview(consoles).map((rows) => rows.map((row) => row.choice))).toEqual([
+  expect(initialReview(workspaces).map((rows) => rows.map((row) => row.choice))).toEqual([
     ["exported_path", "default_clone_dir", "clone", "skip"],
     ["clone"],
     [],
@@ -63,39 +63,39 @@ it("starts every project on the daemon's default, and leaves out one that has no
 });
 
 it("starts a project whose default this build does not know left out, as one with none", () => {
-  const future = [{ ...consoles[0], projects: [{ ...website, default: "from_a_newer_daemon" }] }];
+  const future = [{ ...workspaces[0], projects: [{ ...website, default: "from_a_newer_daemon" }] }];
   expect(offeredDefault(future[0].projects[0])).toBeNull();
   expect(offeredDefault(website)).toBe("exported_path");
   expect(initialReview(future).map((rows) => rows.map((row) => row.choice))).toEqual([["skip"]]);
 });
 
 it("applies a choice to the projects that offer it and leaves every other row as it was", () => {
-  const start = withRow(initialReview(consoles), 0, 0, { choice: "directory", directory: "~/web" });
-  const cloned = applyToAll(consoles, start, "clone");
+  const start = withRow(initialReview(workspaces), 0, 0, { choice: "directory", directory: "~/web" });
+  const cloned = applyToAll(workspaces, start, "clone");
   expect(cloned.map((rows) => rows.map((row) => row.choice))).toEqual([
     ["directory", "default_clone_dir", "clone", "skip"],
     ["clone"],
     [],
   ]);
   // The typed directory is kept under a choice that is not the directory, so going back finds it.
-  expect(applyToAll(consoles, start, "default_clone_dir")[0][0]).toEqual({ choice: "default_clone_dir", directory: "~/web", chosen: true });
+  expect(applyToAll(workspaces, start, "default_clone_dir")[0][0]).toEqual({ choice: "default_clone_dir", directory: "~/web", chosen: true });
 });
 
 it("leaves out every project when asked to, whatever it offers", () => {
-  const left = applyToAll(consoles, initialReview(consoles), "skip");
+  const left = applyToAll(workspaces, initialReview(workspaces), "skip");
   expect(left.flat().map((row) => row.choice)).toEqual(["skip", "skip", "skip", "skip", "skip"]);
 });
 
 it("counts the projects a choice is available for", () => {
   expect(
-    (["exported_path", "default_clone_dir", "clone", "skip"] as const).map((choice) => availableFor(consoles, choice)),
+    (["exported_path", "default_clone_dir", "clone", "skip"] as const).map((choice) => availableFor(workspaces, choice)),
   ).toEqual([1, 2, 2, 5]);
 });
 
 describe("reviewForOffers", () => {
   const offers = (clone: string | null) => ({ exported_path: null, default_clone_dir: null, clone });
-  const projectOf = (now: InspectedConsole["projects"][number]["default"], offered: string | null) => ({ ...website, offers: offers(offered), default: now });
-  const after = [{ ...consoles[0], projects: [projectOf("clone", "/c/a"), projectOf(null, null), projectOf("clone", "/c/b")] }];
+  const projectOf = (now: InspectedWorkspace["projects"][number]["default"], offered: string | null) => ({ ...website, offers: offers(offered), default: now });
+  const after = [{ ...workspaces[0], projects: [projectOf("clone", "/c/a"), projectOf(null, null), projectOf("clone", "/c/b")] }];
   const review = [[{ choice: "skip" as const, directory: "" }, { choice: "clone" as const, directory: "" }, { choice: "skip" as const, directory: "" }]];
 
   it("moves a row the user never touched to the new preselected choice, or leaves it out where there is none", () => {
@@ -109,7 +109,7 @@ describe("reviewForOffers", () => {
 });
 
 it("replaces one row and keeps every other the same object", () => {
-  const start = initialReview(consoles);
+  const start = initialReview(workspaces);
   const next = withRow(start, 0, 1, { choice: "skip", directory: "" });
   expect(next[0][1]).toEqual({ choice: "skip", directory: "", chosen: true });
   expect(next[0][0]).toBe(start[0][0]);
@@ -158,19 +158,19 @@ it("shows the directory each choice would use", () => {
 });
 
 it("sends one resolution for each project that is placed, by its position in the document, and none for one left out", () => {
-  const review = withRow(initialReview(consoles), 0, 3, { choice: "directory", directory: "~/notes" });
+  const review = withRow(initialReview(workspaces), 0, 3, { choice: "directory", directory: "~/notes" });
   expect(resolutionsOf(review)).toEqual([
-    { console: 0, project: 0, choice: { kind: "exported_path" } },
-    { console: 0, project: 1, choice: { kind: "default_clone_dir" } },
-    { console: 0, project: 2, choice: { kind: "clone" } },
-    { console: 0, project: 3, choice: { kind: "directory", path: "~/notes" } },
-    { console: 1, project: 0, choice: { kind: "clone" } },
+    { workspace: 0, project: 0, choice: { kind: "exported_path" } },
+    { workspace: 0, project: 1, choice: { kind: "default_clone_dir" } },
+    { workspace: 0, project: 2, choice: { kind: "clone" } },
+    { workspace: 0, project: 3, choice: { kind: "directory", path: "~/notes" } },
+    { workspace: 1, project: 0, choice: { kind: "clone" } },
   ]);
-  expect(resolutionsOf(applyToAll(consoles, review, "skip"))).toEqual([]);
+  expect(resolutionsOf(applyToAll(workspaces, review, "skip"))).toEqual([]);
 });
 
 describe("outcomeOf", () => {
-  const project = (name: string, status: ImportedConsole["projects"][number]["status"], fallbacks = 0) => ({
+  const project = (name: string, status: ImportedWorkspace["projects"][number]["status"], fallbacks = 0) => ({
     name,
     status,
     via: null,
@@ -178,22 +178,22 @@ describe("outcomeOf", () => {
     error: null,
     account_fallbacks: Array.from({ length: fallbacks }, () => ({ agent: "codex" as const, name: "Personal" })),
   });
-  const imported: ImportedConsole[] = [
+  const imported: ImportedWorkspace[] = [
     {
       name: "A",
       status: "created",
-      console: "c1",
+      workspace: "c1",
       error: null,
       account_fallbacks: [{ agent: "claude", name: "Work" }],
       projects: [project("a1", "created", 1), project("a2", "left_out"), project("a3", "failed")],
     },
-    { name: "B", status: "failed", console: null, error: null, account_fallbacks: [], projects: [project("b1", "not_attempted")] },
+    { name: "B", status: "failed", workspace: null, error: null, account_fallbacks: [], projects: [project("b1", "not_attempted")] },
   ];
 
   it("counts what was created, left out, failed and not tried", () => {
     expect(outcomeOf(imported)).toMatchObject({
-      consolesCreated: 1,
-      consolesFailed: 1,
+      workspacesCreated: 1,
+      workspacesFailed: 1,
       projectsCreated: 1,
       projectsLeftOut: 1,
       projectsFailed: 1,
@@ -375,7 +375,7 @@ describe("accounts", () => {
   describe("a reference to an account of the document", () => {
     const reference = (name: string, agent: "claude" | "codex" = "claude") => ({ agent, name });
     const references = [reference("A"), reference("c"), reference("D"), reference("gone"), reference("E", "codex")];
-    const referencing: InspectedConsole[] = [
+    const referencing: InspectedWorkspace[] = [
       { name: "Hub", account_fallbacks: references, projects: [{ ...website, account_fallbacks: references }] },
     ];
     const fallenBack = (review: ReturnType<typeof initialAccountReview>, importing = true) => {
@@ -441,47 +441,47 @@ describe("accounts", () => {
 });
 
 describe("the parts of a document", () => {
-  it("lists the ones it carries in the dialog's order, and its consoles when it carries nothing at all", () => {
-    expect(carriedParts({ consoles, accounts: {}, settings_sections: ["cleanup", "general", "git"] })).toEqual(["consoles", "settings", "accounts"]);
-    expect(carriedParts({ consoles: [], accounts: {}, settings_sections: [] })).toEqual(["accounts"]);
-    expect(carriedParts({ consoles: [], settings_sections: ["keyboard_shortcuts"] })).toEqual(["settings"]);
-    expect(carriedParts({ consoles: [], settings_sections: [] })).toEqual(["consoles"]);
+  it("lists the ones it carries in the dialog's order, and its workspaces when it carries nothing at all", () => {
+    expect(carriedParts({ workspaces, accounts: {}, settings_sections: ["cleanup", "general", "git"] })).toEqual(["workspaces", "settings", "accounts"]);
+    expect(carriedParts({ workspaces: [], accounts: {}, settings_sections: [] })).toEqual(["accounts"]);
+    expect(carriedParts({ workspaces: [], settings_sections: ["keyboard_shortcuts"] })).toEqual(["settings"]);
+    expect(carriedParts({ workspaces: [], settings_sections: [] })).toEqual(["workspaces"]);
   });
 
   it("takes a section this build does not know as carrying no settings, and applies none of it", () => {
-    expect(carriedParts({ consoles: [], settings_sections: ["from_a_newer_daemon"] })).toEqual(["consoles"]);
-    expect(carriedParts({ consoles: [], settings_sections: ["from_a_newer_daemon", "git"] })).toEqual(["settings"]);
+    expect(carriedParts({ workspaces: [], settings_sections: ["from_a_newer_daemon"] })).toEqual(["workspaces"]);
+    expect(carriedParts({ workspaces: [], settings_sections: ["from_a_newer_daemon", "git"] })).toEqual(["settings"]);
     const checked = { general: true, appearance: true, git: true, agent_behavior: true, keyboard_shortcuts: true, cleanup: true };
     expect(importedSections(["settings"], ["from_a_newer_daemon", "git"], checked)).toEqual(["git"]);
   });
 
-  const unchecked = { consoles: false, accounts: false, settings: false, connectors: false };
+  const unchecked = { workspaces: false, accounts: false, settings: false, connectors: false };
   const allSections = { general: true, appearance: true, git: true, agent_behavior: true, keyboard_shortcuts: true, cleanup: true };
 
   it("imports the checked ones, or the only one a document carries whatever its box says", () => {
-    const checked = { ...unchecked, consoles: true, settings: true };
-    expect(importedParts(["consoles", "settings", "accounts"], checked)).toEqual(["consoles", "settings"]);
+    const checked = { ...unchecked, workspaces: true, settings: true };
+    expect(importedParts(["workspaces", "settings", "accounts"], checked)).toEqual(["workspaces", "settings"]);
     expect(importedParts(["accounts"], checked)).toEqual(["accounts"]);
-    expect(importedParts(["consoles", "accounts"], { ...checked, consoles: false })).toEqual([]);
+    expect(importedParts(["workspaces", "accounts"], { ...checked, workspaces: false })).toEqual([]);
   });
 
   it("comes to a settings tab while the settings are imported", () => {
-    expect(regionsOf(["consoles", "settings", "accounts"])).toEqual(["consoles", "settings", "accounts"]);
+    expect(regionsOf(["workspaces", "settings", "accounts"])).toEqual(["workspaces", "settings", "accounts"]);
     expect(regionsOf(["accounts"])).toEqual(["accounts"]);
     expect(regionsOf([])).toEqual([]);
   });
 
   it("applies the checked sections in Settings order only while the settings are imported", () => {
     const carries = ["cleanup", "general", "git"] as const;
-    expect(importedSections(["consoles", "settings"], carries, { ...allSections, git: false })).toEqual(["general", "cleanup"]);
-    expect(importedSections(["consoles"], carries, allSections)).toEqual([]);
+    expect(importedSections(["workspaces", "settings"], carries, { ...allSections, git: false })).toEqual(["general", "cleanup"]);
+    expect(importedSections(["workspaces"], carries, allSections)).toEqual([]);
     expect(importedSections(["settings"], ["general"], allSections)).toEqual(["general"]);
   });
 
   it("works out the parts and sections the choices import, and whether the document's own clone directory is taken", () => {
-    const document = { consoles, accounts: null, settings_sections: ["general" as const, "git" as const] };
-    const checked = { consoles: true, settings: true, accounts: false, connectors: false };
-    expect(chosen(document, checked, { ...allSections, general: false })).toEqual({ parts: ["consoles", "settings"], sections: ["git"] });
+    const document = { workspaces, accounts: null, settings_sections: ["general" as const, "git" as const] };
+    const checked = { workspaces: true, settings: true, accounts: false, connectors: false };
+    expect(chosen(document, checked, { ...allSections, general: false })).toEqual({ parts: ["workspaces", "settings"], sections: ["git"] });
     expect(takesDocumentCloneDir(document, checked, allSections, true)).toBe(true);
     expect(takesDocumentCloneDir(document, checked, { ...allSections, git: false }, true)).toBe(false);
     expect(takesDocumentCloneDir(document, { ...checked, settings: false }, allSections, true)).toBe(false);
@@ -493,6 +493,6 @@ describe("the parts of a document", () => {
     expect(nothingToImport(["settings"], [])).toBe(true);
     expect(nothingToImport(["settings"], ["git"])).toBe(false);
     expect(nothingToImport(["settings", "accounts"], [])).toBe(false);
-    expect(nothingToImport(["consoles"], [])).toBe(false);
+    expect(nothingToImport(["workspaces"], [])).toBe(false);
   });
 });

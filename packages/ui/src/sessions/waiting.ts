@@ -1,4 +1,4 @@
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { type SessionOrder, type SessionRanking, sessionsInTreeOrder } from "./order";
 import { holdsPendingLink } from "./sessionStatus";
 
@@ -10,18 +10,18 @@ export function waitsForUser(session: Session): boolean {
 }
 
 /** The sessions waiting for the user (`waitsForUser`), in the order of `sessionsInTreeOrder`. */
-export function waitingSessionsInTreeOrder(consoles: Console[], projects: Project[], sessions: Session[], ranking: SessionRanking, order: SessionOrder): Session[] {
-  return sessionsInTreeOrder(consoles, projects, sessions, waitsForUser, ranking, order);
+export function waitingSessionsInTreeOrder(workspaces: Workspace[], projects: Project[], sessions: Session[], ranking: SessionRanking, order: SessionOrder): Session[] {
+  return sessionsInTreeOrder(workspaces, projects, sessions, waitsForUser, ranking, order);
 }
 
 /** How many sessions `waitingSessionsInTreeOrder` lists, counted without ordering them: the waiting
- * ones that sit in a console, and for a project session in one of that console's projects. A
- * session of a console or project the store does not hold is in no list. */
-export function countWaitingInTree(consoles: Map<string, Console>, projects: Map<string, Project>, sessions: Map<string, Session>): number {
+ * ones that sit in a workspace, and for a project session in one of that workspace's projects. A
+ * session of a workspace or project the store does not hold is in no list. */
+export function countWaitingInTree(workspaces: Map<string, Workspace>, projects: Map<string, Project>, sessions: Map<string, Session>): number {
   let count = 0;
   for (const session of sessions.values()) {
-    if (!waitsForUser(session) || !consoles.has(session.console_id)) continue;
-    if (session.kind === "console" || (session.project_id && projects.get(session.project_id)?.console_id === session.console_id)) count += 1;
+    if (!waitsForUser(session) || !workspaces.has(session.workspace_id)) continue;
+    if (session.kind === "hub" || (session.project_id && projects.get(session.project_id)?.workspace_id === session.workspace_id)) count += 1;
   }
   return count;
 }

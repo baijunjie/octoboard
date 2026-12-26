@@ -19,12 +19,12 @@ private let english = Locale(identifier: "en_US")
 private let utc = TaskZone(daemon: "UTC", local: TimeZone(identifier: "UTC")!)
 
 private func taskFields(
-  id: String = "t-1", console: String = "c-1", project: String? = nil, schedule: F.Fields = ["kind": "manual"],
+  id: String = "t-1", workspace: String = "c-1", project: String? = nil, schedule: F.Fields = ["kind": "manual"],
   enabled: Bool = true, launch: F.Fields = ["compatibility": F.Fields()], updatedAt: Int = 1,
   prompt: String = "Check the build"
 ) -> F.Fields {
   [
-    "id": id, "console_id": console, "project_id": project.map { $0 as any Sendable } ?? NSNull(), "launch": launch,
+    "id": id, "workspace_id": workspace, "project_id": project.map { $0 as any Sendable } ?? NSNull(), "launch": launch,
     "prompt": prompt,
     "schedule": schedule, "enabled": enabled, "created_at": 1, "updated_at": updatedAt, "next_run_at": NSNull(),
     "last_run_at": NSNull(), "run_sessions": [String](),
@@ -97,13 +97,13 @@ struct ScheduledTaskStoreTests {
     let store = ScheduledTaskStore()
     store.apply(
       try listed([
-        taskFields(id: "a"), taskFields(id: "b", console: "c-2"), taskFields(id: "p", project: "p-1"),
+        taskFields(id: "a"), taskFields(id: "b", workspace: "c-2"), taskFields(id: "p", project: "p-1"),
       ]))
     store.apply(
       try event(["type": "scheduled_task_runs_listed", "id": "r", "task": "a", "runs": [run("1", task: "a")]]))
     store.apply(try event(["type": "scheduled_task_deleted", "task": "a"]))
     #expect(store.runs["a"] == nil)
-    store.apply(try event(["type": "console_deleted", "console": "c-2"]))
+    store.apply(try event(["type": "workspace_deleted", "workspace": "c-2"]))
     store.apply(try event(["type": "project_deleted", "project": "p-1"]))
     #expect(store.tasks?.isEmpty == true)
   }
@@ -323,10 +323,10 @@ struct TaskFormTests {
     }
   }
 
-  @Test func aNewTaskStartsDailyAtNineAsAConsoleSession() {
-    let fields = TaskFields(task: nil, console: "c-1", now: 3_600_000 * 10 + 5, zone: zone)
+  @Test func aNewTaskStartsDailyAtNineAsAHubSession() {
+    let fields = TaskFields(task: nil, workspace: "c-1", now: 3_600_000 * 10 + 5, zone: zone)
     #expect(fields.kind == .daily && fields.hour == 9 && fields.timeMinute == 0)
-    #expect(fields.consoleID == "c-1" && fields.projectID == nil && fields.enabled)
+    #expect(fields.workspaceID == "c-1" && fields.projectID == nil && fields.enabled)
     #expect(fields.runAt == 3_600_000 * 11)
     #expect(fields.days == [.monday])
   }
@@ -337,28 +337,28 @@ struct TaskFormTests {
         project: "p-1",
         schedule: ["kind": "weekly", "time": ["hour": 7, "minute": 45], "days": ["friday", "monday"]],
         launch: ["title": "Deps", "bound_to": "s-owner", "compatibility": F.Fields()]))
-    let fields = TaskFields(task: saved, console: "other", now: 0, zone: zone)
-    #expect(fields.consoleID == "c-1" && fields.projectID == "p-1" && fields.boundTo == "s-owner")
+    let fields = TaskFields(task: saved, workspace: "other", now: 0, zone: zone)
+    #expect(fields.workspaceID == "c-1" && fields.projectID == "p-1" && fields.boundTo == "s-owner")
     #expect(fields.kind == .weekly && fields.hour == 7 && fields.timeMinute == 45 && fields.days == [.monday, .friday])
     #expect(fields.name == "Deps")
     let unknown = try task(taskFields(schedule: ["kind": "biennial"]))
-    #expect(TaskFields(task: unknown, console: "c", now: 0, zone: zone).kind == nil)
+    #expect(TaskFields(task: unknown, workspace: "c", now: 0, zone: zone).kind == nil)
   }
 
   @Test func aSavedEveryYearTaskAndItsCatchUpWindowAreReadIntoTheFields() throws {
     let saved = try task(
       taskFields(schedule: ["kind": "yearly", "month": 3, "day": 15, "time": ["hour": 7, "minute": 45]])
         .merging(["catch_up_hours": 72]) { $1 })
-    let fields = TaskFields(task: saved, console: "c", now: 0, zone: zone)
+    let fields = TaskFields(task: saved, workspace: "c", now: 0, zone: zone)
     #expect(fields.kind == .yearly && fields.month == 3 && fields.day == 15 && fields.hour == 7)
     #expect(fields.catchUpHours == 72)
     // A task that makes up no missed run reads 0, and so does a new one.
     let older = try task(taskFields())
-    #expect(TaskFields(task: older, console: "c", now: 0, zone: zone).catchUpHours == 0)
-    #expect(TaskFields(task: nil, console: "c", now: 0, zone: zone).catchUpHours == 0)
+    #expect(TaskFields(task: older, workspace: "c", now: 0, zone: zone).catchUpHours == 0)
+    #expect(TaskFields(task: nil, workspace: "c", now: 0, zone: zone).catchUpHours == 0)
     // A window a newer daemon allows is read as it is.
     let newer = try task(taskFields().merging(["catch_up_hours": 48]) { $1 })
-    #expect(TaskFields(task: newer, console: "c", now: 0, zone: zone).catchUpHours == 48)
+    #expect(TaskFields(task: newer, workspace: "c", now: 0, zone: zone).catchUpHours == 48)
   }
 
   @Test func theCatchUpWindowsTheFormListsAreOffFirstThenOneSixTwelveAndTwentyFourHoursThreeAndSevenDays() {
@@ -368,12 +368,12 @@ struct TaskFormTests {
   @Test func aNewTaskStartsItsEveryYearScheduleOnTodaysMonthAndDay() {
     // 1970-03-15 12:00 UTC.
     let now = (31 + 28 + 14) * 86_400_000 + 12 * 3_600_000
-    let fields = TaskFields(task: nil, console: "c", now: now, zone: zone)
+    let fields = TaskFields(task: nil, workspace: "c", now: now, zone: zone)
     #expect(fields.month == 3 && fields.day == 15)
   }
 
   @Test func anEveryYearScheduleHoldsItsDayToTheMonthsLastDay() {
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.kind = .yearly
     fields.hour = 6
     fields.month = 2
@@ -388,7 +388,7 @@ struct TaskFormTests {
   }
 
   @Test func theProblemsAreThoseTheDaemonWouldRefuse() {
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.prompt = " "
     fields.kind = .once
     fields.runAt = 10
@@ -402,7 +402,7 @@ struct TaskFormTests {
   }
 
   @Test func theScheduleIsBuiltFromTheKindsFields() {
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.kind = .monthly
     fields.day = 31
     fields.hour = 6
@@ -415,19 +415,19 @@ struct TaskFormTests {
     #expect(fields.schedule == nil)
   }
 
-  @Test func choosingAnotherConsoleStartsAConsoleSessionAgain() {
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+  @Test func choosingAnotherWorkspaceStartsAHubSessionAgain() {
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.projectID = "p"
     fields.boundTo = "s"
-    fields.setConsole("c")
+    fields.setWorkspace("c")
     #expect(fields.projectID == "p")
-    fields.setConsole("d")
+    fields.setWorkspace("d")
     #expect(fields.projectID == nil && fields.boundTo == nil)
   }
 
   @Test func aSaveSendsOnlyThePartsThatChanged() throws {
     let saved = try task(taskFields(schedule: ["kind": "daily", "time": ["hour": 9, "minute": 0]]))
-    let base = TaskFields(task: saved, console: "c-1", now: 0, zone: zone)
+    let base = TaskFields(task: saved, workspace: "c-1", now: 0, zone: zone)
     var fields = base
     let launch = TaskLaunchRules.launch(saved: TaskLaunch(saved.launch), picked: nil, overrides: nil, fields: fields)
     #expect(TaskSave.changes(from: saved, fields: fields, launch: launch, baseFields: base).isEmpty)
@@ -444,7 +444,7 @@ struct TaskFormTests {
 
   @Test func theCatchUpWindowIsSentOnlyWhereItChanged() throws {
     let saved = try task(taskFields())
-    let base = TaskFields(task: saved, console: "c-1", now: 0, zone: zone)
+    let base = TaskFields(task: saved, workspace: "c-1", now: 0, zone: zone)
     var fields = base
     let launch = TaskLaunchRules.launch(saved: TaskLaunch(saved.launch), picked: nil, overrides: nil, fields: fields)
     #expect(TaskSave.changes(from: saved, fields: fields, launch: launch, baseFields: base).catchUpHours == nil)
@@ -461,7 +461,7 @@ struct TaskFormTests {
   }
 
   @Test func aNewTaskLeavesTheCatchUpWindowOutUnlessOneIsPicked() throws {
-    var fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     fields.prompt = "go"
     let launch = TaskLaunchRules.launch(
       saved: nil, picked: AccountChoice(agent: "claude", account: nil), overrides: nil, fields: fields)
@@ -478,25 +478,25 @@ struct TaskFormTests {
     #expect(on.catchUpHours == 24)
   }
 
-  @Test func movingToAConsoleSessionSendsANullProject() throws {
+  @Test func movingToAHubSessionSendsANullProject() throws {
     let saved = try task(taskFields(project: "p-1"))
-    let base = TaskFields(task: saved, console: "c-1", now: 0, zone: zone)
+    let base = TaskFields(task: saved, workspace: "c-1", now: 0, zone: zone)
     var fields = base
     fields.projectID = nil
     let launch = TaskLaunchRules.launch(saved: TaskLaunch(saved.launch), picked: nil, overrides: nil, fields: fields)
     let save = TaskSave.changes(from: saved, fields: fields, launch: launch, baseFields: base)
     #expect(save.projectID == .null)
-    #expect(save.consoleID == nil)
+    #expect(save.workspaceID == nil)
   }
 
   @Test func aNewTaskIsCreatedWholeAndOnUnlessTurnedOff() throws {
-    var fields = TaskFields(task: nil, console: "c-1", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c-1", now: 0, zone: zone)
     fields.prompt = "go"
     let launch = TaskLaunchRules.launch(
       saved: nil, picked: AccountChoice(agent: "claude", account: nil), overrides: nil, fields: fields)
     let on = try #require(TaskSave.create(fields: fields, launch: launch))
     guard case .createScheduledTask(let create) = on else { Issue.record("not a create"); return }
-    #expect(create.enabled == nil && create.consoleId == "c-1" && create.projectId == nil)
+    #expect(create.enabled == nil && create.workspaceId == "c-1" && create.projectId == nil)
     #expect(create.launch?.agent == "claude" && create.launch?.account == .null)
     fields.enabled = false
     guard case .createScheduledTask(let off)? = TaskSave.create(fields: fields, launch: launch) else {
@@ -508,7 +508,7 @@ struct TaskFormTests {
 
   @Test func aSavedLaunchIsKeptUntilAPickerIsUsed() {
     let saved = TaskLaunch(agent: "codex", account: .absent, model: .value("gpt"), compatibility: ["x": true])
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.name = " Named "
     let kept = TaskLaunchRules.launch(saved: saved, picked: nil, overrides: nil, fields: fields)
     #expect(kept.agent == "codex" && kept.account == .absent && kept.model == .value("gpt"))
@@ -547,7 +547,7 @@ struct TaskFormTests {
   }
 
   @Test func anAutomaticLaunchNamesNothingButWhatASavedAutomaticOneHeld() {
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.projectID = "p"
     fields.boundTo = "s"
     var overrides = LaunchRules.Overrides()
@@ -576,8 +576,8 @@ struct TaskRequestTests {
     at: Int = 1
   ) throws -> ControlOutput.Event.SessionRequest {
     var fields: F.Fields = [
-      "type": "session_request", "request_id": id, "session": "s-1", "action": action, "kind": "console",
-      "console": "c-1", "project": project.map { $0 as any Sendable } ?? NSNull(), "agent": "claude",
+      "type": "session_request", "request_id": id, "session": "s-1", "action": action, "kind": "hub",
+      "workspace": "c-1", "project": project.map { $0 as any Sendable } ?? NSNull(), "agent": "claude",
       "target": NSNull(), "owner": NSNull(),
       "reopened_owners": [String](), "account": NSNull(), "conversation": NSNull(), "branches": [String](),
       "compatibility": F.Fields(), "requested_at": at,
@@ -619,8 +619,8 @@ struct TaskRequestTests {
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(
-            consoles: [F.console(id: "c-1", name: "Ops")],
-            projects: [F.project(id: "p-1", console: "c-1", name: "Web")]
+            workspaces: [F.workspace(id: "c-1", name: "Ops")],
+            projects: [F.project(id: "p-1", workspace: "c-1", name: "Web")]
           ).utf8)))
     let tasks = ScheduledTaskStore()
     tasks.apply(try listed([taskFields(id: "t-1", launch: ["title": "Nightly", "compatibility": F.Fields()])]))
@@ -646,7 +646,7 @@ struct TaskRequestTests {
 
   @Test func anUpdateNamesThePartsItChanges() throws {
     let tasks = ScheduledTaskStore()
-    tasks.apply(try listed([taskFields(id: "t-1", console: "c-0")]))
+    tasks.apply(try listed([taskFields(id: "t-1", workspace: "c-0")]))
     let update = try request(
       "update_scheduled_task", task: ["task": "t-1", "schedule": ["kind": "manual"] as F.Fields], prompt: "new")
     #expect(
@@ -740,7 +740,7 @@ struct TaskRequestTests {
 
   @Test func anUpdateNamesTheLaunchAndAMovedTargetOnlyWhereTheTaskIsHeld() throws {
     let tasks = ScheduledTaskStore()
-    tasks.apply(try listed([taskFields(id: "t-1", console: "c-1")]))
+    tasks.apply(try listed([taskFields(id: "t-1", workspace: "c-1")]))
     let launch: F.Fields = ["task": "t-1", "launch": ["compatibility": F.Fields()] as F.Fields]
     #expect(
       TaskRequests.changedParts(try request("update_scheduled_task", task: launch), tasks: tasks)
@@ -760,12 +760,12 @@ struct TaskSaveBoundaryTests {
 
   @Test func aNewTaskStartsAtTheNextFullHourEvenRightOnTheHour() {
     let hour = ScheduleText.hour
-    #expect(TaskFields(task: nil, console: "c", now: 10 * hour, zone: zone).runAt == 11 * hour)
-    #expect(TaskFields(task: nil, console: "c", now: 10 * hour - 1, zone: zone).runAt == 10 * hour)
+    #expect(TaskFields(task: nil, workspace: "c", now: 10 * hour, zone: zone).runAt == 11 * hour)
+    #expect(TaskFields(task: nil, workspace: "c", now: 10 * hour - 1, zone: zone).runAt == 10 * hour)
   }
 
   @Test func aOneOffMustBeStrictlyInTheFutureWhileItsTimeIsChanged() {
-    var fields = TaskFields(task: nil, console: "c", now: 0, zone: zone)
+    var fields = TaskFields(task: nil, workspace: "c", now: 0, zone: zone)
     fields.prompt = "go"
     fields.kind = .once
     fields.runAt = 100
@@ -775,7 +775,7 @@ struct TaskSaveBoundaryTests {
 
   @Test func aScheduleThatReadsTheSameIsNotSentAgain() throws {
     let saved = try task(taskFields(schedule: ["kind": "daily", "time": ["hour": 9, "minute": 0]]))
-    let base = TaskFields(task: saved, console: "c-1", now: 0, zone: zone)
+    let base = TaskFields(task: saved, workspace: "c-1", now: 0, zone: zone)
     // A field the daily schedule does not use makes no change to what the daemon holds.
     var fields = base
     fields.day = 17

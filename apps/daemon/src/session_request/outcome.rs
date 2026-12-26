@@ -271,7 +271,7 @@ pub(super) fn resume_result(
         "kind": session.kind,
         "agent": session.agent,
         "title": session.title,
-        "console": session.console_id,
+        "workspace": session.workspace_id,
         "project": session.project_id,
         "owner": session.bound_to,
         "reopened_owners": reopened_owners,

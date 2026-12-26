@@ -6,7 +6,7 @@ import { type ProjectAccount, type Project, type ClientRequestBody, type ShellTe
 import { scopeCause, type SourceUnavailableCause } from "../errors/causes";
 import { createGitReplies } from "./fixtureGit";
 import { refuseUnfillable } from "./banner";
-import { CONSOLE_SHELL_CWD, projectOf } from "./builders";
+import { WORKSPACE_SHELL_CWD, projectOf } from "./builders";
 import { permissionDenied, sourceUnavailable, type FixtureError } from "./sampleFiles";
 import { genericListing } from "./fixtureFiles";
 import type { ProjectMemoryHooks } from "./fixtureMemory";
@@ -75,7 +75,7 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
   return {
     add_project: (body) => {
       const current = store.getState();
-      if (!current.consoles.has(body.console_id)) return fail({ code: "unknown_console", params: { console: body.console_id }, message: `unknown console ${body.console_id}` });
+      if (!current.workspaces.has(body.workspace_id)) return fail({ code: "unknown_workspace", params: { workspace: body.workspace_id }, message: `unknown workspace ${body.workspace_id}` });
       const given = body.path ?? (body.source === "git" ? current.settings.default_clone_dir : "");
       const parent = normalizedPath(given.trim());
       if (!parent.startsWith("/")) return fail({ code: "path_not_absolute", params: { path: given }, message: `${given} is not an absolute path` });
@@ -89,14 +89,14 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
         : [body.source === "git" ? normalizedPath(`${parent}/${repository}`) : parent];
       if (!directories.length) return fail({ code: "no_repositories_found", params: { path: parent }, message: `no repositories found in ${parent}` });
       const projects = new Map(current.projects);
-      const blank = projectOf("", body.console_id, "");
+      const blank = projectOf("", body.workspace_id, "");
       let added = 0;
       for (const path of directories) {
-        if ([...projects.values()].some((project) => project.console_id === body.console_id && project.path === path)) continue;
+        if ([...projects.values()].some((project) => project.workspace_id === body.workspace_id && project.path === path)) continue;
         const detection = scenario.detections?.[body.source === "git" ? body.remote_url! : path] ?? scenario.detections?.[given];
         const project: Project = {
           id: `project-gallery-${++createdProjectCount}`,
-          console_id: body.console_id,
+          workspace_id: body.workspace_id,
           host_id: "local",
           source: body.source,
           path,
@@ -114,7 +114,7 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
         projects.set(project.id, project);
         added++;
       }
-      if (!added) return fail({ code: "all_projects_already_added", params: {}, message: "every directory found is already associated with this console" });
+      if (!added) return fail({ code: "all_projects_already_added", params: {}, message: "every directory found is already associated with this workspace" });
       store.setState({ projects });
       return { type: "ack", id: null };
     },
@@ -199,18 +199,18 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
     detect_directory_agent: detectAgent,
     probe_git_remote: detectAgent,
     create_shell_terminal: (body) => {
-      // The one owner a terminal belongs to: a project's, or a console's (the user-level terminal, in the home directory).
-      if (body.project !== undefined && body.console !== undefined) return fail({ code: "conflicting_fields", params: { first: "project", second: "console" }, message: "project and console cannot both be given" });
-      if (body.project === undefined && body.console === undefined) return fail({ code: "field_required", params: { field: "project" }, message: "project is required" });
-      // A console's terminal starts in the home directory, so a worktree or a folder to start in conflicts with it.
-      if (body.console !== undefined && body.worktree !== undefined) return fail({ code: "conflicting_fields", params: { first: "console", second: "worktree" }, message: "console and worktree cannot both be given" });
-      if (body.console !== undefined && body.path) return fail({ code: "conflicting_fields", params: { first: "console", second: "path" }, message: "console and path cannot both be given" });
+      // The one owner a terminal belongs to: a project's, or a workspace's (the user-level terminal, in the home directory).
+      if (body.project !== undefined && body.workspace !== undefined) return fail({ code: "conflicting_fields", params: { first: "project", second: "workspace" }, message: "project and workspace cannot both be given" });
+      if (body.project === undefined && body.workspace === undefined) return fail({ code: "field_required", params: { field: "project" }, message: "project is required" });
+      // A workspace's terminal starts in the home directory, so a worktree or a folder to start in conflicts with it.
+      if (body.workspace !== undefined && body.worktree !== undefined) return fail({ code: "conflicting_fields", params: { first: "workspace", second: "worktree" }, message: "workspace and worktree cannot both be given" });
+      if (body.workspace !== undefined && body.path) return fail({ code: "conflicting_fields", params: { first: "workspace", second: "path" }, message: "workspace and path cannot both be given" });
       const project = body.project === undefined ? undefined : store.getState().projects.get(body.project);
       if (body.project !== undefined && !project) return fail({ code: "unknown_project", params: { project: body.project }, message: `unknown project ${body.project}` });
-      if (body.console !== undefined && !store.getState().consoles.has(body.console)) return fail({ code: "unknown_console", params: { console: body.console }, message: `unknown console ${body.console}` });
+      if (body.workspace !== undefined && !store.getState().workspaces.has(body.workspace)) return fail({ code: "unknown_workspace", params: { workspace: body.workspace }, message: `unknown workspace ${body.workspace}` });
       if (scenario.shellTerminalStart === "pending") return neverReplied();
       if (scenario.shellTerminalStartError) return fail(scenario.shellTerminalStartError);
-      let owner: Pick<ShellTerminal, "project_id" | "console_id" | "worktree" | "cwd">;
+      let owner: Pick<ShellTerminal, "project_id" | "workspace_id" | "worktree" | "cwd">;
       if (project) {
         // A project's place in another worktree is that worktree's root joined with the repository's `scope`, as
         // `get_project_source` builds the project's own: the refusal names that place, and a terminal started there starts in it.
@@ -231,7 +231,7 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
           cwd: [target ? placeIn(target) : project.path, ...(body.path ? [body.path] : [])].join("/"),
         };
       } else {
-        owner = { project_id: null, console_id: body.console, worktree: null, cwd: CONSOLE_SHELL_CWD };
+        owner = { project_id: null, workspace_id: body.workspace, worktree: null, cwd: WORKSPACE_SHELL_CWD };
       }
       const shellTerminal: ShellTerminal = {
         id: `shell-gallery-${++createdShellTerminalCount}`,

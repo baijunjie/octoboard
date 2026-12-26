@@ -1,7 +1,7 @@
 # Switching a session's account
 
 A session can be moved to another account of its own agent from its row's **Switch account** submenu (see "Session rows"
-in `docs/product/sidebar-session-rows.md`); a console session is switched from its own row, among that session's own
+in `docs/product/sidebar-session-rows.md`); a hub session is switched from its own row, among that session's own
 agent's accounts. The submenu is offered only when the agent has another account that is turned on, and the user is
 asked to confirm. An owner moves a session of its own with the `switch_session_account` tool, once the user approves it
 unless they have chosen to have switches approved without asking (see "Switching from an owner's tool" below). Both run
@@ -15,13 +15,13 @@ asks for one. A user or owner can choose an account at its usage limit (see "A u
 ## Confirming a switch
 
 The confirmation is titled "Switch account"; its body's first sentence names the session and the account it will be
-switched to. When the console contains eligible sessions outside this session and its descendants, it asks which
+switched to. When the workspace contains eligible sessions outside this session and its descendants, it asks which
 sessions to switch, as two options of a radio group; the first is selected by default:
 
 - **This session and its child sessions** — the session and every session under it: those bound to it, those bound to
   them, and so on to any depth, reached through archived sessions as well.
-- **Every session in this console** — every session of the same agent in that console: console sessions, project
-  sessions, whether independent or reporting to a parent, across all projects in the console.
+- **Every session in this workspace** — every session of the same agent in that workspace: hub sessions, project
+  sessions, whether independent or reporting to a parent, across all projects in the workspace.
 
 In both, only sessions of the session's own agent are switched, and archived sessions, sessions already on the target
 account, sessions that have been deleted, sessions already being switched (see "While a session is switching" below) and
@@ -30,7 +30,7 @@ shows how many sessions it would switch. When both scopes cover the same eligibl
 the switch covers this session and its descendants. With one eligible session there is no scope summary; with none or
 several, the scope and count are shown as plain information. The counts and whether the options are offered stay up to
 date while the confirmation is open. Confirm is disabled while the selected scope has no eligible sessions, including
-when the options are hidden. Neither scope changes the console's or projects' account defaults for future sessions.
+when the options are hidden. Neither scope changes the workspace's or projects' account defaults for future sessions.
 
 If the selected account is turned off or found not logged in after the menu opens, Confirm still appears enabled.
 Pressing it opens an error alert over the confirmation and leaves the session on its current account. For a turned-off
@@ -116,8 +116,8 @@ While a session is shown as switching:
 
 ## Switching from an owner's tool
 
-`switch_session_account` is offered to every session that can own sessions — a console session, a project coordinator —
-and not to a session with the worker role (see "The console session's tools" and "Project coordinators' tools" in
+`switch_session_account` is offered to every session that can own sessions — a hub session, a project coordinator —
+and not to a session with the worker role (see "The hub session's tools" and "Project coordinators' tools" in
 `docs/product/hub-orchestration.md`). The user is asked to approve the switch first (see "The user's approval of an
 owner's switch" below), unless **Automatically approve account switches** is on, in which case the switch is made at
 once (see "Approving requests automatically" in `docs/product/session-requests.md`). It switches the one session it
@@ -151,7 +151,7 @@ The call returns:
 
 Refused before the user is asked, with the reason in prose (as a tool error) and nothing changed:
 
-- a session that is not the caller's — an independent one, one bound to another session, a console session, or the
+- a session that is not the caller's — an independent one, one bound to another session, a hub session, or the
   caller itself — with a reason naming who owns it, as for the other tools that act on a session of the caller's;
 - an `account` that is not one of the session's agent's, an account of another agent included;
 - an `account` the user turned off (`account_disabled`);

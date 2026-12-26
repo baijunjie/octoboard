@@ -12,7 +12,7 @@ import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
 import { usePlatform } from "../platform/react";
 import { useOctoboardTheme } from "../preferences/theme";
-import type { Console, ExportedConsoles, SettingsSection } from "../protocol";
+import type { Workspace, ExportedWorkspaces, SettingsSection } from "../protocol";
 import type { PlainMessageKey } from "../i18n/catalog";
 import { shortcutOverrides } from "../shortcuts/store";
 import { offersExportProjects, useDaemon, useDaemonStore } from "../store";
@@ -24,12 +24,12 @@ import { ExportProjectPicker } from "./ExportProjectPicker";
 import { fileFailure } from "./failureText";
 import { Radio, RadioGroup, RadioNested } from "../primitives";
 
-/** The name the save dialog offers: the application's, and for one console that console's, with
+/** The name the save dialog offers: the application's, and for one workspace that workspace's, with
  * what a file name cannot hold taken out. */
-export function exportFileName(console?: Pick<Console, "name">): string {
+export function exportFileName(workspace?: Pick<Workspace, "name">): string {
   const base = appConfig.name.toLowerCase();
   // eslint-disable-next-line no-control-regex -- File names cannot contain control characters.
-  const safe = console?.name.replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
+  const safe = workspace?.name.replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
   return safe ? `${base}-${safe}.json` : `${base}-configuration.json`;
 }
 
@@ -43,16 +43,16 @@ const SECTION_NOTE: Record<SettingsSection, PlainMessageKey> = {
 };
 
 /**
- * Exports configuration to a file the user picks the place of. Its regions are chosen independently: the consoles and
- * projects (the console in hand, `console`, absent when there is none, with the projects of it chosen under it; every
- * console; or none), under a Settings group
+ * Exports configuration to a file the user picks the place of. Its regions are chosen independently: the workspaces and
+ * projects (the workspace in hand, `workspace`, absent when there is none, with the projects of it chosen under it; every
+ * workspace; or none), under a Settings group
  * the settings of each Settings section that carries something, and, under an Agent accounts group of their own, the
  * agent accounts with their agent account settings, a set of records the import reviews one by one rather than
  * settings, and, under a Connectors group of their own, the extension library's connectors, which travel without their
  * secrets and sign-ins; none of the sections, the accounts or the connectors by default. Full project paths of the daemon's host are left out
  * unless asked for, and while they are asked for a warning Alert under that choice says what sharing them exposes, so
  * it is read before the document exists. The choice is about project paths alone, whatever else is exported (the
- * accounts' directories are always in the file), so it is not shown while no console is exported, as there is no path
+ * accounts' directories are always in the file), so it is not shown while no workspace is exported, as there is no path
  * to record, and then it is not sent; and Export is unavailable while nothing at all is chosen. The daemon builds the
  * document; this saves it as the daemon sent it, through the platform's save dialog, and says what became of it: the
  * name it was saved under, or only that it was downloaded where the platform cannot say more. For the selected sections it
@@ -61,10 +61,10 @@ const SECTION_NOTE: Record<SettingsSection, PlainMessageKey> = {
  * Dismissing the save dialog leaves this one open.
  */
 export function ExportConfigurationDialog({
-  console: inHand,
+  workspace: inHand,
   onClose,
 }: {
-  console?: Console;
+  workspace?: Workspace;
   onClose: () => void;
 }): React.ReactElement {
   const t = useT();
@@ -73,7 +73,7 @@ export function ExportConfigurationDialog({
   const { configurationFile, backgroundRun, statusItem } = platform;
   const { choice: appearance } = useOctoboardTheme();
   const { busy, run } = useDialogAction(undefined, t("configuration.export.alertTitle"));
-  const [consoles, setConsoles] = useState<ExportedConsoles>(inHand ? "one" : "all");
+  const [workspaces, setWorkspaces] = useState<ExportedWorkspaces>(inHand ? "one" : "all");
   const [includeAccounts, setIncludeAccounts] = useState(false);
   const [includeConnectors, setIncludeConnectors] = useState(false);
   const [included, setIncluded] = useState<Record<SettingsSection, boolean>>({
@@ -95,19 +95,19 @@ export function ExportConfigurationDialog({
     useShallow((s) =>
       inHand
         ? [...s.projects.values()]
-          .filter((p) => p.console_id === inHand.id)
+          .filter((p) => p.workspace_id === inHand.id)
           .sort((a, b) => compareProjectNames(a, b) || a.id.localeCompare(b.id))
         : [],
     ),
   );
   const warningId = useId();
-  const exported = consoles === "one" ? inHand : undefined;
+  const exported = workspaces === "one" ? inHand : undefined;
   const sections = SETTINGS_SECTIONS.filter((section) => included[section]);
   // The General note lists the settings this client can hold only where the platform has all of them.
   const heldHere = backgroundRun !== undefined && statusItem?.setVisible !== undefined;
-  const nothing = consoles === "none" && sections.length === 0 && !includeAccounts && !includeConnectors;
-  // A project's path is the only one the choice is about: with no console exported the option is not shown.
-  const pathsApply = consoles !== "none";
+  const nothing = workspaces === "none" && sections.length === 0 && !includeAccounts && !includeConnectors;
+  // A project's path is the only one the choice is about: with no workspace exported the option is not shown.
+  const pathsApply = workspaces !== "none";
   const pathsIncluded = includePaths && pathsApply;
 
   const noteOf = (section: SettingsSection): PlainMessageKey =>
@@ -118,8 +118,8 @@ export function ExportConfigurationDialog({
     void run(async () => {
       const reply = await request({
         type: "export_configuration",
-        console: exported?.id,
-        consoles,
+        workspace: exported?.id,
+        workspaces,
         ...(exported && projectsOffered && { projects: inHandProjects.filter((p) => !excludedProjects.has(p.id)).map((p) => p.id) }),
         settings_sections: sections,
         include_accounts: includeAccounts,
@@ -163,10 +163,10 @@ export function ExportConfigurationDialog({
       autoFocusSubmit
       onSubmit={submit}
     >
-      <RadioGroup variant="secondary" label={t("configuration.export.scope")} value={consoles} onChange={(value) => setConsoles(value as ExportedConsoles)}>
+      <RadioGroup variant="secondary" label={t("configuration.export.scope")} value={workspaces} onChange={(value) => setWorkspaces(value as ExportedWorkspaces)}>
         {inHand && (
           <Radio value="one">
-            <Message id="configuration.export.scope.console" params={{ name: <InlineReference dir="auto" wrap>{inHand.name}</InlineReference> }} />
+            <Message id="configuration.export.scope.workspace" params={{ name: <InlineReference dir="auto" wrap>{inHand.name}</InlineReference> }} />
           </Radio>
         )}
         {/* Under the option it narrows, the frame set in so the text inside it lines up with the option's label. */}

@@ -171,7 +171,7 @@ it("leaves a switch it wraps working: a mouse press toggles it and takes its foc
   function Toggle() {
     const [on, setOn] = useState(false);
     return (
-      <Tooltip trigger="mark" content="Include console sessions" touchPopover={false}>
+      <Tooltip trigger="mark" content="Include hub sessions" touchPopover={false}>
         <Switch aria-label="Include" isSelected={on} onChange={setOn}>
           <Switch.Content>
             <Switch.Control>

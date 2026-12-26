@@ -55,7 +55,7 @@ function sentWith(launched: Launch, shown: Launch, edits: LaunchOverrides): Sess
 /**
  * Changes the model and reasoning effort a session runs with (`set_session_model`), on its own agent
  * and account. The pickers are shown at once, since they are what the dialog is for. They start on
- * what the session is launched with — its own choice, else what its project or console gives it — or,
+ * what the session is launched with — its own choice, else what its project or workspace gives it — or,
  * where the agent's records show it running with another model or effort, on that (`runningLaunch`), so
  * the value it is launched with can be chosen as a change. They follow the session while the dialog is
  * open, except for a field the user has edited; the values the user changes become the session's own,
@@ -86,7 +86,7 @@ export function SessionModelDialog({
   const [latest, setLatest] = useState(opened);
   if (stored && stored !== latest) setLatest(stored);
   const session = stored ?? latest;
-  const parentConsole = useDaemonStore((s) => s.consoles.get(session.console_id));
+  const parentWorkspace = useDaemonStore((s) => s.workspaces.get(session.workspace_id));
   const project = useDaemonStore((s) => (session.project_id ? s.projects.get(session.project_id) : undefined));
   const display = providerModelDisplay(useProviders(), session.agent);
   // Held from the moment it happens, with the title the session had.
@@ -97,12 +97,12 @@ export function SessionModelDialog({
     new ActionableError(t(gone ? "daemon.session_model_session_gone" : "daemon.session_model_session_archived", { title }), "none", { code: gone ? "session_model_session_gone" : "session_model_session_archived", params: { title: sessionDisplayTitle(t, session) } }),
     t("dialog.sessionModel.blockedTitle"),
   );
-  if (!parentConsole && !failure) return null;
-  const inherited = parentConsole ? inheritedSessionLaunch(parentConsole, project, session.agent, display, session.kind === "project") : { model: null, effort: null, compatibility: {} };
+  if (!parentWorkspace && !failure) return null;
+  const inherited = parentWorkspace ? inheritedSessionLaunch(parentWorkspace, project, session.agent, display, session.kind === "project") : { model: null, effort: null, compatibility: {} };
   const own = launchWithOverrides(inherited, { model: session.model, effort: session.effort });
   // A stored retired `best` is no model, so clearing the picker back to unset over it is no edit.
   const launched = { ...own, compatibility: session.compatibility, model: shownModel(display, own.model) };
-  return <SessionModelForm session={session} launched={launched} inheritCompatibility={inherited.compatibility} followLabel={session.kind === "project" ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole"} failure={failure} onClose={onClose} onChangeModel={onChangeModel} />;
+  return <SessionModelForm session={session} launched={launched} inheritCompatibility={inherited.compatibility} followLabel={session.kind === "project" ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace"} failure={failure} onClose={onClose} onChangeModel={onChangeModel} />;
 }
 
 function SessionModelForm({

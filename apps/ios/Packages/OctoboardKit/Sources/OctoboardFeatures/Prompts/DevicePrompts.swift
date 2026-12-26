@@ -5,7 +5,7 @@ import SwiftUI
 extension View {
   /// Presents the prompts the daemon addresses to the user: folder trust prompts, session requests and requests to
   /// resume a conversation. They go through the device's one sheet, one at a time, trust prompts first and each kind
-  /// in the order it arrived, and wait while another sheet or a question of the screen is open or the workspace is
+  /// in the order it arrived, and wait while another sheet or a question of the screen is open or the device view is
   /// inactive.
   func devicePrompts(client: DeviceClient, isActive: Bool) -> some View {
     modifier(DevicePromptsModifier(client: client, isActive: isActive))

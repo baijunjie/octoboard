@@ -8,10 +8,10 @@ restatement of the code.
 
 ## Positioning
 
-Octoboard is a control board for orchestrating agents across several projects. In a **console** the user gives a
-request to a console session; the console session decides which project it belongs to, starts a dedicated agent
-session in that project's directory and hands it the task; the session reports back to the console session, and the
-console session reports to the user. The user can step into any session at any time to watch it or take over.
+Octoboard is a control board for orchestrating agents across several projects. In a **workspace** the user gives a
+request to a hub session; the hub session decides which project it belongs to, starts a dedicated agent
+session in that project's directory and hands it the task; the session reports back to the hub session, and the
+hub session reports to the user. The user can step into any session at any time to watch it or take over.
 
 It is neither a new agent nor a new terminal. Every session is a native agent CLI process (Claude Code, Codex, Grok Build, Antigravity CLI, GitHub Copilot CLI, OpenCode, Qwen Code and Pi), and Octoboard only adds organization, orchestration and observation on top. It is not tied to any provider, and
 the retention and cleanup of session data follows each agent's own rules.
@@ -55,13 +55,13 @@ server form is the reverse: one host, and what is remote is the clients.
 
 | Concept | Description |
 |---|---|
-| Console | A management unit for a group of projects, independent of other consoles. It has its own working directory and its own default agent, which its console sessions run and the sessions under its projects fall back to. |
+| Workspace | A management unit for a group of projects, independent of other workspaces. It has its own working directory and its own default agent, which its hub sessions run and the sessions under its projects fall back to. |
 | Host | A machine that runs sessions: the user's own machine in the desktop form, the server in the server form. Only the daemon's own machine exists today; every project and session still carries a `host_id`. |
-| Client | A window or browser tab the user operates the daemon through: the desktop application's window, the application on another machine reaching the daemon through its SSH tunnel, or a browser reaching it at a loopback address (on the daemon's machine, or on another one through an SSH port forward). Any number of them may be connected at once — the desktop window and a browser tab on a laptop, say — and the daemon does not tell them apart: every client is the same user, sees the same consoles, projects and sessions, and may do everything. |
-| Project | A directory on some host, associated with a console. |
-| Session | An agent CLI process running in a console or project directory, created by the user or a coordinator session. |
-| Console session | The agent process running in the console's working directory, given the orchestration tools. |
-| Coordinator | A session that can create and manage child sessions. A project coordinator works independently or reports to a console session. |
+| Client | A window or browser tab the user operates the daemon through: the desktop application's window, the application on another machine reaching the daemon through its SSH tunnel, or a browser reaching it at a loopback address (on the daemon's machine, or on another one through an SSH port forward). Any number of them may be connected at once — the desktop window and a browser tab on a laptop, say — and the daemon does not tell them apart: every client is the same user, sees the same workspaces, projects and sessions, and may do everything. |
+| Project | A directory on some host, associated with a workspace. |
+| Session | An agent CLI process running in a workspace or project directory, created by the user or a coordinator session. |
+| Hub session | The agent process running in the workspace's working directory, given the orchestration tools. |
+| Coordinator | A session that can create and manage child sessions. A project coordinator works independently or reports to a hub session. |
 | Worker | A project session that reports to a parent session and cannot manage child sessions. |
 | Agent provider | The layer that plugs an agent CLI in: its descriptor and its behavior (how to launch it, inject capabilities, report status, read its records and screens, and drive its accounts). |
 
@@ -104,7 +104,7 @@ with no status and no automatic reporting.
   serves MCP for local sessions, lists directories, clones repositories, and probes remotes and directories for the
   agent a project is set up for.
 - **Coordinator role**, on the machine the clients connect to — the user's own in the desktop form, the server in the
-  server form: stores console, project, session and report-page data, executes the console session's orchestration
+  server form: stores workspace, project, session and report-page data, executes the hub session's orchestration
   requests and routes them to the right host, and handles report delivery and synthesis.
 
 A client — the desktop application's window, or a browser — is only that: it renders terminals, shows status and
@@ -251,7 +251,7 @@ The decisions behind remote access, which the code alone does not explain:
 - **First login with the owner's own credentials**, then a key pair of the application's own for that device,
   installed as `ssh-copy-id` does and kept in the system's credential store; no password is stored. The host key is
   pinned from the connection details' fingerprint, or confirmed by the owner at the first connection.
-- **One window per daemon**, each isolated with its own consoles, projects, sessions and notifications, rather than one
+- **One window per daemon**, each isolated with its own workspaces, projects, sessions and notifications, rather than one
   window switched between daemons, which would leave the daemons not shown without notifications. A remote daemon of
   another protocol generation is refused before its window loads, since the screen for a daemon of another version is
   a dead end there.
@@ -448,13 +448,13 @@ Claude Code alike, and the agent still took input and gave output through the ho
   every gated turn shows an error-styled `Stop hook error` line that `suppressOutput` does not suppress, and the model
   sometimes reads the injected demand as prompt injection and refuses — too costly for a product meant to feel calm. So
   the role description encourages `report`, nothing is blocked, and the daemon synthesizes a report for a session that
-  reports to the console session and stops without one. The price is that `status` and `open_items` degrade to prose
+  reports to the hub session and stops without one. The price is that `status` and `open_items` degrade to prose
   on those turns.
 - **Information between sessions is a channel of its own, because "not an instruction" cannot be enforced.** A message
   is text written into the receiving terminal, so any session that can write to another could steer it. Commanding is
   therefore the only hard-enforced boundary (`instruct_session`, `archive_session` and `resume_session` act on the
   caller's own sessions). Sharing information is a separate tool, offered to every session and reaching any running
-  session in any console or project, and keeping what it is given for an interrupted session until that session is
+  session in any workspace or project, and keeping what it is given for an interrupted session until that session is
   resumed (see "Information for an interrupted session" in `docs/product/information-between-sessions.md`); it is
   delivered under a header naming the sender and saying the text is information to weigh, role descriptions tell each
   session whose work it takes, and the receiver's owner is copied so it is never blind to what reaches its sessions.
@@ -463,23 +463,23 @@ Claude Code alike, and the agent still took input and gave output through the ho
   reach.** Two alternatives were set aside. Letting a project session drive sessions in other projects directly breaks
   the assumption that an owner and its bound sessions share a project — removing a project would leave dangling
   bindings, and a project's bulk archive delete would reach sessions elsewhere — and hands a session the user opened by
-  hand the console's whole reach without asking. Promoting the session itself into a console session cannot work
+  hand the workspace's whole reach without asking. Promoting the session itself into a hub session cannot work
   either, because a session's role description cannot change on resume: Claude Code replays its appended system prompt
-  verbatim and Grok Build stores its `--rules` in the session record, so the session would get a console session's
+  verbatim and Grok Build stores its `--rules` in the session record, so the session would get a hub session's
   tools while still being told it is a project session. What it does instead is bounded. `request_session`, offered to
-  every session, asks the user to start a session with no owner — in any project, or a console session — and only the
+  every session, asks the user to start a session with no owner — in any project, or a hub session — and only the
   user's approval starts it. `open_session` starts a session the caller owns, with no approval, where the caller
   already has reach. A binding changes after launch by a call of a session concerned, or by the user: an owner hands a
   child session to another parent with `transfer_session` or releases it with `release_session`, an independent
-  project coordinator sets a console session or a coordinator of its own project as its parent with `bind_to_session`
-  (how a session that asked for a console session comes to be directed by it), and the user binds an independent
+  project coordinator sets a hub session or a coordinator of its own project as its parent with `bind_to_session`
+  (how a session that asked for a hub session comes to be directed by it), and the user binds an independent
   project session to an owner, or lets a session work independently, from the sidebar. The session's role description is fixed at its first launch, so the change is told
   to it in prose instead — in the call's result or a message, or at its next launch if it is not running. The behaviour
   of a request is in `docs/product/session-requests.md`, the rules a binding keeps in "Who can own a session" in
   `docs/product/changing-session-owners.md`, and the deferred notice in "A change of owner told at the next launch"
   there.
-- **A project session goes to the user directly for permissions and questions, not through the console session.**
-  Relaying through the console session only creates confusion when several projects ask at once. "Needs a console
+- **A project session goes to the user directly for permissions and questions, not through the hub session.**
+  Relaying through the hub session only creates confusion when several projects ask at once. "Needs a hub
   session decision" (the agent calls `report(status: needs_decision)`) and "needs a user decision" (a permission
   prompt or a question to a person, shown as the raised hand) are kept apart.
 - **Detecting the raised hand is limited by what the hooks expose**, not by Octoboard: a question asked as plain prose
@@ -625,7 +625,7 @@ Each has an established solution unless noted; any outstanding manual verificati
   but a file symlink needs the `SeCreateSymbolicLinkPrivilege` that only Developer Mode or an elevated process grants.
   The daemon probes once per run whether it can make one (`platform::fs::file_links_available`) and announces it as the
   host's `file_links`; configuration sharing, which links files, is reported unavailable where it is false, and a
-  console's `CLAUDE.md` is written as the line `@AGENTS.md`, which Claude Code expands, instead of a link. A copy of the
+  workspace's `CLAUDE.md` is written as the line `@AGENTS.md`, which Claude Code expands, instead of a link. A copy of the
   text was rejected because Grok Build reads both names and loads two separate files twice; a hard link both for that
   and because a replace-by-rename write breaks it silently. SQLite's Windows layer names a database's `-wal` and
   `-shm` from the path as given, so a database opened through a file link and through its target keeps two logs and
@@ -730,7 +730,7 @@ Each has an established solution unless noted; any outstanding manual verificati
 
 ## Data model
 
-Stored entities: console, host, project, session, account, report-panel page, trusted folders, information held for an
+Stored entities: workspace, host, project, session, account, report-panel page, trusted folders, information held for an
 interrupted session, branch origin (the session responsible for a branch) and application-wide settings. The shapes
 are in `apps/daemon/src/store/`; what is worth knowing is the reasoning behind a few fields.
 
@@ -745,43 +745,43 @@ one below 1, one marked as another application's, or one that is not SQLite, is 
 changes and migration code are written only between released versions (`docs/standards/protocol-and-contracts.md`,
 "Versions and compatibility" and "Store schema").
 
-- What belongs to one provider of a console or a project (its account, account-default flag, launch model and effort)
+- What belongs to one provider of a workspace or a project (its account, account-default flag, launch model and effort)
   is kept per provider so that a provider is added without a schema change; the rule is in
   `docs/standards/protocol-and-contracts.md`, "Store schema".
 - `Session.id` is Octoboard's own and `agent_session_id` the agent's. They are separate because some agents cannot
   pre-allocate an id.
 - A session row's fields change on tasks of their own — hooks, renames, archives, the exit watcher, account switches —
   so it is written column by column, never whole (`docs/standards/daemon.md`, "General principles").
-- `Session.bound_to` is the id of a session's parent — a console session or a project coordinator of the same project —
+- `Session.bound_to` is the id of a session's parent — a hub session or a project coordinator of the same project —
   or unset for an independent session. `open_session` sets it to the creating session; `transfer_session` changes the
   parent; `bind_to_session` sets a parent for an independent project coordinator; and `release_session` clears it and
-  makes the session a coordinator again, leaving an independent coordinator. A coordinator that sets a console session
+  makes the session a coordinator again, leaving an independent coordinator. A coordinator that sets a hub session
   as its parent keeps its children and its ability to manage them. `Session.role` (`coordinator` or `worker`, stored and
   sent to clients and MCP records, separately from the parent id) preserves that capability even when it has no
-  children; a project session created under a console session starts as a coordinator, and one created under a project
+  children; a project session created under a hub session starts as a coordinator, and one created under a project
   coordinator as a worker. Capability checks read the stored role, so it is written together with `bound_to`
   (the module doc of `apps/daemon/src/store/session_links.rs`). A project session reporting to another project session is always a worker, so
   orchestration has at most two levels of reporting relationships. Reports route directly to the parent id because a
-  console may hold several console sessions at once.
-- `Session.colour` and `Session.ordinal` are set only for a console session: a badge colour from a fixed palette,
-  assigned on creation and never reused while still in use among the console's other console sessions, and a
-  per-console ordinal that is one past the highest ever handed out there — kept on the console record itself
-  (`consoles.next_console_session_ordinal`) so deleting the console session that held the highest ordinal does not
+  workspace may hold several hub sessions at once.
+- `Session.colour` and `Session.ordinal` are set only for a hub session: a badge colour from a fixed palette,
+  assigned on creation and never reused while still in use among the workspace's other hub sessions, and a
+  per-workspace ordinal that is one past the highest ever handed out there — kept on the workspace record itself
+  (`workspaces.next_hub_session_ordinal`) so deleting the hub session that held the highest ordinal does not
   let a later one reuse it.
 - `Project.path` is stored absolute and lexically normalized (a relative path is refused), as the user gave it.
   Whether two paths name the same directory, or a trusted folder covers a project, is decided from where they really
   are on disk (device and inode, links followed), not from the stored text.
-- `Account` is a named config directory of one agent, kept once for the whole application. A console refers to one
+- `Account` is a named config directory of one agent, kept once for the whole application. A workspace refers to one
   account per agent by id (`accounts`, an entry for each agent), rather than holding a path directly; `None`
   means that agent's default account, the state of pinning nothing. A project carries the same entries with one
-  state more — inherit its console's reference, the agent's default account, or a named account — since pinning
-  nothing is a choice of its own that a project may make against a console that names an account. It travels as a
+  state more — inherit its workspace's reference, the agent's default account, or a named account — since pinning
+  nothing is a choice of its own that a project may make against a workspace that names an account. It travels as a
   tagged value, and in storage the id column still only ever holds an account id, the default state living in a
   separate per-agent flag, so nothing stored can be mistaken for an id. `Session.account_id` is the account the
   session's own agent reads, and `Session.config_dir` is that account's directory at the moment the session was
   opened (`None` for the default account) — both copied onto the session when it is opened, because the agent keeps
   its transcripts there and a resume must find them.
-- A console's and a project's **per-agent model and reasoning effort** are the opposite: read from the console or the
+- A workspace's and a project's **per-agent model and reasoning effort** are the opposite: read from the workspace or the
   project at every launch rather than copied onto the session, so a changed value reaches the session at its next
   resume. Nothing but the agent interprets them, which is why they are stored as free text per agent rather than as an
   enumeration, and why the models a dialog offers are asked of the agent itself for the account in question, kept only
@@ -789,6 +789,6 @@ changes and migration code are written only between released versions (`docs/sta
   stale with every agent release.
 - Every project and session carries a `host_id` while the host table holds a single local record, so going remote needs
   no data migration. Trusted-folder entries ignore `host_id`, which is harmless while every host is local.
-- `Page.session_id` is the coordinator that pushed the page — a console session or a project coordinator —
-  not its console or project: each session has its own page history. Deleting a session deletes its pages in the
-  database, and deleting its project or console therefore deletes them too.
+- `Page.session_id` is the coordinator that pushed the page — a hub session or a project coordinator —
+  not its workspace or project: each session has its own page history. Deleting a session deletes its pages in the
+  database, and deleting its project or workspace therefore deletes them too.

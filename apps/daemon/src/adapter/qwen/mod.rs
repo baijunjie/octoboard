@@ -344,7 +344,7 @@ impl AgentProvider for QwenProvider {
         // Set only for a pinned directory; otherwise the shell snapshot's own value, if any,
         // stands.
         env.extend(pinned);
-        if spec.kind == crate::protocol::SessionKind::Console {
+        if spec.kind == crate::protocol::SessionKind::Hub {
             let trust_file = spec.scratch.join("trusted-folders.json");
             let trust = serde_json::json!({ (spec.cwd.to_string_lossy()): "TRUST_FOLDER" });
             replace_beside(
@@ -352,7 +352,7 @@ impl AgentProvider for QwenProvider {
                 trust.to_string().as_bytes(),
                 Permissions::Private,
             )
-            .context("writing the console's launch trust file")?;
+            .context("writing the workspace's launch trust file")?;
             env.push((
                 "QWEN_CODE_TRUSTED_FOLDERS_PATH".to_owned(),
                 trust_file.to_string_lossy().into_owned(),
@@ -507,15 +507,15 @@ mod tests {
 
     /// A new session passes its id, and a resume names the conversation instead, never both.
     #[test]
-    fn trusts_the_console_directory_for_one_launch() {
+    fn trusts_the_workspace_directory_for_one_launch() {
         let mut fixture = spec_fixture();
         let project = QwenProvider.plan(&fixture.spec()).expect("project plan");
         let trust_var = "QWEN_CODE_TRUSTED_FOLDERS_PATH";
         assert_eq!(env_of(&project, trust_var), None);
 
-        fixture.kind = crate::protocol::SessionKind::Console;
-        let console = QwenProvider.plan(&fixture.spec()).expect("console plan");
-        let path = std::path::Path::new(env_of(&console, trust_var).expect("launch trust file"));
+        fixture.kind = crate::protocol::SessionKind::Hub;
+        let workspace = QwenProvider.plan(&fixture.spec()).expect("workspace plan");
+        let path = std::path::Path::new(env_of(&workspace, trust_var).expect("launch trust file"));
         assert!(path.starts_with(&fixture.scratch));
         let trust: serde_json::Value =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

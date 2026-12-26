@@ -5,7 +5,7 @@
 //! Every read goes through `browse::serve` with the request the window sends, so the path checks,
 //! the environment `git` runs in, the budgets and the rule that nothing is written to the
 //! repository are the browse layer's. What is added here is the reach (any role, the caller's own
-//! console's projects only, as `list_projects` gives another console's projects without their git
+//! workspace's projects only, as `list_projects` gives another workspace's projects without their git
 //! status) and a read slot and a share of the retained bytes from the same daemon-wide gate the
 //! window's reads wait on (all the tools' reads together held to one connection's share).
 
@@ -24,9 +24,9 @@ use crate::wire_path;
 
 use crate::mcp::lookup::{find_project, optional_string};
 
-/// The project a call names, among the caller's own console's: its own when none is named and it
-/// has one. Another console's project is refused as its `git_status` is not listed by
-/// `list_projects`: what its repository holds is for that console to look at.
+/// The project a call names, among the caller's own workspace's: its own when none is named and it
+/// has one. Another workspace's project is refused as its `git_status` is not listed by
+/// `list_projects`: what its repository holds is for that workspace to look at.
 pub(super) fn readable_project(
     state: &Arc<AppState>,
     caller: &Session,
@@ -37,13 +37,13 @@ pub(super) fn readable_project(
         None => caller
             .project_id
             .clone()
-            .ok_or_else(|| anyhow!("`project` is required: a console session has no project"))?,
+            .ok_or_else(|| anyhow!("`project` is required: a hub session has no project"))?,
     };
     let project = find_project(state, caller, &wanted)?;
-    if project.console_id != caller.console_id {
+    if project.workspace_id != caller.workspace_id {
         bail!(
-            "`{wanted}` is a project of another console; a project's repository can be read \
-             only for this console's own projects, as `{}` lists another console's without its \
+            "`{wanted}` is a project of another workspace; a project's repository can be read \
+             only for this workspace's own projects, as `{}` lists another workspace's without its \
              git status",
             qualified_tool_name(caller.agent, "list_projects")
         );

@@ -36,12 +36,21 @@ final class DemoAcceptanceUITests: UITestCase {
   @MainActor
   func testANewerDaemonIsRefusedNamingBothGenerations() {
     launch(["-demoDevice", "0", "-demoConnection", "incompatible"])
-    let versions = text(containing: "App protocol version:").waitOrFail().label
-    let numbers = versions.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap(Int.init)
-    XCTAssertGreaterThanOrEqual(numbers.count, 2, versions)
-    XCTAssertEqual(numbers[1], numbers[0] + 1, versions)
+    let versions = text(containing: "Protocol generation:").waitOrFail().label
+    let generations = versions.components(separatedBy: "Protocol generation:").last ?? ""
+    let numbers = generations.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap(Int.init)
+    guard numbers.count == 2 else { return XCTFail(versions) }
+    XCTAssertEqual(numbers[0], numbers[1] + 1, versions)
     XCTAssertTrue(versions.contains("0.9.0"), versions)
-    XCTAssertFalse(button("Switch console").exists)
+    text(containing: "until this app is updated").waitOrFail()
+  }
+
+  @MainActor
+  func testAnOlderDaemonIsRefusedWithServerUpgradeInstructions() {
+    launch(["-demoDevice", "0", "-demoConnection", "olderDaemon"])
+    text(containing: "until the daemon is updated").waitOrFail()
+    text(containing: "Protocol generation:").waitOrFail()
+    XCTAssertFalse(button("Switch workspace").exists)
   }
 
   @MainActor
@@ -184,7 +193,7 @@ final class DemoAcceptanceUITests: UITestCase {
     expectRow("Description", "Searches the documentation")
     expectRow("Command", "npx -y docs-mcp")
     expectRow("Environment variables", "\(isolated("DOCS_TOKEN")): Secret, not set")
-    expectRow("Rules", "Console and project sessions · Every console · Every agent")
+    expectRow("Rules", "Hub and project sessions · Every workspace · Every agent")
     app.terminate()
 
     launch(["-demoDevice", "0", "-demoPrompt", "rules"])

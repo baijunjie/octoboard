@@ -5,7 +5,7 @@ import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { filterField, holdExitAnimations, openBy, pressInFilter, typeInFilter } from "../components/menus/menuTestSupport";
-import { accountOf, consoleOf, projectOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf } from "../fixtures/builders";
 import type { Agent, Project } from "../protocol";
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
@@ -21,11 +21,11 @@ import { NewSessionMenu } from "./NewSessionMenu";
 // Nor `matchMedia`, which the menu's motion asks about reduced motion.
 window.matchMedia ??= ((query: string) => ({ matches: false, media: query })) as unknown as typeof window.matchMedia;
 
-const main = consoleOf("c-1", "Main");
+const main = workspaceOf("c-1", "Main");
 const web = projectOf("p-web", main.id, "Website", { default_agent: "claude" });
 const api = projectOf("p-api", main.id, "Search API", { default_agent: "codex" });
 const docs = projectOf("p-docs", main.id, "Documentation", { default_agent: "claude" });
-const target = (project: Project): NewSessionRequest => ({ kind: "new-session", console: main, project, binding: { kind: "unbound" } });
+const target = (project: Project): NewSessionRequest => ({ kind: "new-session", workspace: main, project, binding: { kind: "unbound" } });
 
 interface Mounted {
   onOpen: ReturnType<typeof vi.fn>;

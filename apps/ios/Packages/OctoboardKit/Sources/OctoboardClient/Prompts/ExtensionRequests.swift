@@ -56,7 +56,7 @@ public enum ExtensionRequests {
     guard let rules else { return false }
     return rules.allSatisfy {
       switch $0.sessionKinds {
-      case .console, .project, .both: true
+      case .hub, .project, .both: true
       case .unrecognized: false
       }
     }
@@ -213,7 +213,7 @@ public enum ExtensionRequests {
     agentName: (String) -> String
   ) -> String {
     guard !rules.isEmpty else { return words.shared("settings.extensions.rules.reachesNone", []) }
-    return rules.map { ExtensionModel.ruleLine($0, consoles: store.consoles, words: words, agentName: agentName) }
+    return rules.map { ExtensionModel.ruleLine($0, workspaces: store.workspaces, words: words, agentName: agentName) }
       .joined(separator: "\n")
   }
 

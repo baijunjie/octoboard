@@ -11,7 +11,7 @@ private func actionSession(
 ) throws -> ControlOutput.Session {
   try JSONDecoder().decode(
     ControlOutput.Session.self,
-    from: Data(F.frame(F.session(id: id, console: "c1", project: project, title: id, status: status, fields)).utf8))
+    from: Data(F.frame(F.session(id: id, workspace: "c1", project: project, title: id, status: status, fields)).utf8))
 }
 
 private func item(
@@ -115,13 +115,13 @@ private func tree(
   }
 
   @Test func deletingAnArchiveNamesItsScope() {
-    let scope = ArchiveScope(console: "c1", project: "p1")
+    let scope = ArchiveScope(workspace: "c1", project: "p1")
     guard
       case .deleteArchivedSessions(let body) = SessionActionRequests.deleteArchived(scope: scope, trashRecords: false)
         .body
     else { Issue.record("not an archive deletion"); return }
-    #expect(body.console == "c1")
-    #expect(body.consoleSession == nil)
+    #expect(body.workspace == "c1")
+    #expect(body.hubSession == nil)
     #expect(body.project == "p1")
   }
 
@@ -142,7 +142,7 @@ private func tree(
     #expect(!SessionRules.isUnused(try actionSession("s"), hasBoundSessions: true))
     #expect(!SessionRules.isUnused(try actionSession("s", status: "starting"), hasBoundSessions: false))
     #expect(
-      !SessionRules.isUnused(try actionSession("s", ["bound_to": "o", "origin": "console"]), hasBoundSessions: false))
+      !SessionRules.isUnused(try actionSession("s", ["bound_to": "o", "origin": "session"]), hasBoundSessions: false))
     #expect(
       SessionRules.isUnused(try actionSession("s", ["bound_to": "o", "origin": "user"]), hasBoundSessions: false))
   }
@@ -178,21 +178,21 @@ private func tree(
     #expect(SessionRules.archiveNeedsConfirmation([standing], session: standing))
   }
 
-  @Test func bindableOwnersAreTheRunningConsoleSessionsAndCoordinators() throws {
+  @Test func bindableOwnersAreTheRunningHubSessionsAndCoordinators() throws {
     let target = try actionSession("s")
-    let consoleSession = try actionSession("cs", project: nil, ["started_at": 5])
+    let hubSession = try actionSession("cs", project: nil, ["started_at": 5])
     let interrupted = try actionSession("ci", project: nil, status: "interrupted")
     let coordinator = try actionSession("co", ["started_at": 9])
     let worker = try actionSession("w", ["role": "worker"])
     let owners = SessionRules.bindableOwners(
-      [target, consoleSession, interrupted, coordinator, worker], session: target)
-    #expect(owners?.console.map(\.id) == ["cs"])
+      [target, hubSession, interrupted, coordinator, worker], session: target)
+    #expect(owners?.hub.map(\.id) == ["cs"])
     #expect(owners?.project.map(\.id) == ["co"])
     // A project session that has sessions of its own cannot be bound under another coordinator.
     let child = try actionSession("ch", ["bound_to": "s"])
     #expect(SessionRules.bindableOwners([target, coordinator, child], session: target)?.project == [])
-    // A console session, a bound one and an archived one cannot be bound.
-    #expect(SessionRules.bindableOwners([consoleSession], session: consoleSession) == nil)
+    // A hub session, a bound one and an archived one cannot be bound.
+    #expect(SessionRules.bindableOwners([hubSession], session: hubSession) == nil)
     #expect(SessionRules.bindableOwners([child], session: child) == nil)
     let archived = try actionSession("a", status: "archived")
     #expect(SessionRules.bindableOwners([archived], session: archived) == nil)
@@ -255,11 +255,11 @@ private func tree(
     #expect(cleanup.choices.keep == nil)
   }
 
-  @Test func processesAreStoppedUnlessKeptAndAConsoleSessionsAlwaysStop() throws {
+  @Test func processesAreStoppedUnlessKeptAndAHubSessionsAlwaysStop() throws {
     let trees = [
-      try tree("1:1"), try tree("2:2"), try tree("3:3", keepable: false), try tree("4:4", session: "console"),
+      try tree("1:1"), try tree("2:2"), try tree("3:3", keepable: false), try tree("4:4", session: "workspace"),
     ]
-    var stopping = ProcessStopping(trees: trees, isConsoleSession: { $0 == "console" })
+    var stopping = ProcessStopping(trees: trees, isHubSession: { $0 == "workspace" })
     #expect(stopping.keepable.map(\.id) == ["1:1", "2:2"])
     #expect(stopping.unkeepable.map(\.id) == ["3:3"])
     #expect(stopping.always.map(\.id) == ["4:4"])
@@ -273,9 +273,9 @@ private func tree(
     guard case .archiveSession(let body) = request.body else { Issue.record("not an archive"); return }
     #expect(body.keepProcessIds == ["2:2"])
     // A fresh inspection keeps the choice for the trees still listed.
-    stopping.update(trees: [trees[0], trees[1]], isConsoleSession: { _ in false })
+    stopping.update(trees: [trees[0], trees[1]], isHubSession: { _ in false })
     #expect(stopping.keptIDs == ["2:2"])
-    stopping.update(trees: [trees[0]], isConsoleSession: { _ in false })
+    stopping.update(trees: [trees[0]], isHubSession: { _ in false })
     #expect(stopping.keptIDs.isEmpty)
   }
 
@@ -325,7 +325,7 @@ private func tree(
   private func store(_ sessions: [F.Fields], settings: F.Fields = [:]) -> DeviceStore {
     let store = DeviceStore()
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c1", name: "Work")], projects: [F.project(id: "p1", console: "c1", name: "App")],
+      workspaces: [F.workspace(id: "c1", name: "Work")], projects: [F.project(id: "p1", workspace: "c1", name: "App")],
       sessions: sessions,
       providers: [F.provider(id: "claude", label: "Claude"), F.provider(id: "codex", label: "Codex")],
       settings: settings)
@@ -335,8 +335,8 @@ private func tree(
   }
 
   @Test func aLiveSessionOffersTheFullMenuAndAnArchivedOneOnlyReopenCopyAndDelete() throws {
-    let live = F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "idle")
-    let gone = F.session(id: "s2", console: "c1", project: "p1", title: "B", status: "archived")
+    let live = F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "idle")
+    let gone = F.session(id: "s2", workspace: "c1", project: "p1", title: "B", status: "archived")
     let store = store([live, gone])
     let menu = SessionMenuModel(session: store.sessions["s1"]!, store: store)
     #expect(menu.offersPin)
@@ -352,7 +352,7 @@ private func tree(
   @Test func aLockedSessionCannotBeArchivedOrDeletedAndSaysSo() throws {
     let store = store([
       F.session(
-        id: "s1", console: "c1", project: "p1", title: "A", status: "working",
+        id: "s1", workspace: "c1", project: "p1", title: "A", status: "working",
         ["locked": true, "has_conversation": true])
     ])
     let menu = SessionMenuModel(session: store.sessions["s1"]!, store: store)
@@ -363,14 +363,14 @@ private func tree(
 
   @Test func sessionsAtWorkUnderItDoNotHoldHandOff() throws {
     let store = store([
-      F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "idle"),
-      F.session(id: "c", console: "c1", project: "p1", title: "Child", status: "working", ["bound_to": "s1"]),
+      F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "idle"),
+      F.session(id: "c", workspace: "c1", project: "p1", title: "Child", status: "working", ["bound_to": "s1"]),
     ])
     #expect(SessionMenuModel(session: store.sessions["s1"]!, store: store).handoff?.isEnabled == true)
   }
 
   @Test func handoffNeedsAnotherAgentToTakeOver() throws {
-    let live = F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "idle")
+    let live = F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "idle")
     let only = store([live], settings: ["added_agents": ["claude"]])
     let menu = SessionMenuModel(session: only.sessions["s1"]!, store: only)
     #expect(menu.handoff?.disabledReasonKey == "sidebar.session.handoffNoTarget")
@@ -384,7 +384,7 @@ private func tree(
   }
 
   @Test func switchAccountNeedsAnotherTurnedOnAccountOfTheAgent() throws {
-    let live = F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "idle")
+    let live = F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "idle")
     func offers(_ accounts: [F.Fields]) -> Bool {
       let store = store([live], settings: ["accounts": accounts])
       return SessionMenuModel(session: store.sessions["s1"]!, store: store).offersSwitchAccount
@@ -397,12 +397,13 @@ private func tree(
   }
 
   @Test func handoffWaitsWithoutAReasonWhileTheSessionsOwnAccountChangesItsSharing() throws {
-    let live = F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "idle", ["account_id": "work"])
+    let live = F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "idle", ["account_id": "work"])
     var fields = try #require(
       JSONSerialization.jsonObject(
         with: Data(
           F.snapshot(
-            consoles: [F.console(id: "c1", name: "Work")], projects: [F.project(id: "p1", console: "c1", name: "App")],
+            workspaces: [F.workspace(id: "c1", name: "Work")],
+            projects: [F.project(id: "p1", workspace: "c1", name: "App")],
             sessions: [live],
             providers: [F.provider(id: "claude", label: "Claude"), F.provider(id: "codex", label: "Codex")],
             settings: ["accounts": [account("work")]]
@@ -419,8 +420,8 @@ private func tree(
   }
 
   @Test func aLastingHoldWinsOverHavingNoOtherAgentAndThatOverOneEndingOnItsOwn() throws {
-    let locked = F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "idle", ["locked": true])
-    let starting = F.session(id: "s2", console: "c1", project: "p1", title: "B", status: "starting")
+    let locked = F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "idle", ["locked": true])
+    let starting = F.session(id: "s2", workspace: "c1", project: "p1", title: "B", status: "starting")
     let only = store([locked, starting], settings: ["added_agents": ["claude"]])
     #expect(
       SessionMenuModel(session: only.sessions["s1"]!, store: only).handoff?.disabledReasonKey
@@ -434,26 +435,26 @@ private func tree(
 
   @Test func aSessionStillStartingHoldsChangeModelBindAndUnbind() throws {
     let store = store([
-      F.session(id: "s1", console: "c1", project: "p1", title: "A", status: "starting"),
-      F.session(id: "o", console: "c1", title: "Owner", status: "idle"),
+      F.session(id: "s1", workspace: "c1", project: "p1", title: "A", status: "starting"),
+      F.session(id: "o", workspace: "c1", title: "Owner", status: "idle"),
     ])
     let menu = SessionMenuModel(session: store.sessions["s1"]!, store: store)
     #expect(menu.changeModel?.isEnabled == false)
     #expect(menu.bind?.item.isEnabled == false)
-    #expect(menu.bind?.owners.console.map(\.id) == ["o"])
+    #expect(menu.bind?.owners.hub.map(\.id) == ["o"])
   }
 
-  @Test func aConsoleSessionOffersNoBinding() {
-    let store = store([F.session(id: "cs", console: "c1", title: "Console")])
+  @Test func aHubSessionOffersNoBinding() {
+    let store = store([F.session(id: "cs", workspace: "c1", title: "Workspace")])
     let menu = SessionMenuModel(session: store.sessions["cs"]!, store: store)
     #expect(menu.bind == nil && menu.unbind == nil)
   }
 
   @Test func queuedAccountSwitchesHoldTheSameMenuActionsAsDaemonSwitches() {
     let store = store([
-      F.session(id: "free", console: "c1", project: "p1", title: "A", status: "idle"),
-      F.session(id: "bound", console: "c1", project: "p1", title: "B", status: "idle", ["bound_to": "o"]),
-      F.session(id: "o", console: "c1", title: "Owner", status: "idle"),
+      F.session(id: "free", workspace: "c1", project: "p1", title: "A", status: "idle"),
+      F.session(id: "bound", workspace: "c1", project: "p1", title: "B", status: "idle", ["bound_to": "o"]),
+      F.session(id: "o", workspace: "c1", title: "Owner", status: "idle"),
     ])
     store.queuedAccountSwitches = ["free", "bound"]
     let free = SessionMenuModel(session: store.sessions["free"]!, store: store)

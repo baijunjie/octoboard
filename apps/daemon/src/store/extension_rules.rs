@@ -41,7 +41,7 @@ pub struct ResolvedExtension {
 }
 
 /// A package's rules, in order, with the revision they are at: how many times they changed, by a
-/// replacement or by a console deletion taking a console out of a rule.
+/// replacement or by a workspace deletion taking a workspace out of a rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageRules {
     pub rules: Vec<ExtensionRule>,
@@ -78,14 +78,14 @@ impl Store {
     /// Replaces the rules of the package `package_id` with `rules`, in one transaction, and answers
     /// the revision they are now at, one past the one they were at. With `base_revision`, refused
     /// with `extension_rules_changed` unless the rules are at that revision. Refused with
-    /// `unknown_extension` when there is no such package, `unknown_console` for a rule naming a
-    /// console there is none of, `field_required` for a rule naming an empty list of consoles, and
-    /// `limit_exceeded` past [`EXTENSION_MAX_RULES`]. A rule naming a console twice keeps its first
-    /// mention ([`ExtensionRule::checked_consoles`]).
+    /// `unknown_extension` when there is no such package, `unknown_workspace` for a rule naming a
+    /// workspace there is none of, `field_required` for a rule naming an empty list of workspaces, and
+    /// `limit_exceeded` past [`EXTENSION_MAX_RULES`]. A rule naming a workspace twice keeps its first
+    /// mention ([`ExtensionRule::checked_workspaces`]).
     ///
     /// The revision is a column of the package, not a field version of `crate::state::field_versions`
     /// (`checked_write`): the rules are a whole list replaced in the store, read and replaced in one
-    /// transaction with the check, and changed by the store itself too (a deleted console is taken
+    /// transaction with the check, and changed by the store itself too (a deleted workspace is taken
     /// out of the rules naming it), which the in-memory versions of published form fields would not see.
     pub fn replace_extension_rules(
         &self,
@@ -104,7 +104,7 @@ impl Store {
         let rules = rules
             .iter()
             .cloned()
-            .map(ExtensionRule::checked_consoles)
+            .map(ExtensionRule::checked_workspaces)
             .collect::<anyhow::Result<Vec<_>>>()?;
         let mut conn = self.lock();
         let tx = conn.transaction()?;
@@ -123,21 +123,21 @@ impl Store {
             )
             .into());
         }
-        for console in rules
+        for workspace in rules
             .iter()
-            .filter_map(|rule| rule.console_ids.as_deref())
+            .filter_map(|rule| rule.workspace_ids.as_deref())
             .flatten()
         {
             let known = tx
                 .query_row(
-                    "SELECT 1 FROM consoles WHERE id = ?1",
-                    params![console],
+                    "SELECT 1 FROM workspaces WHERE id = ?1",
+                    params![workspace],
                     |_| Ok(()),
                 )
                 .optional()?
                 .is_some();
             if !known {
-                return Err(CodedError::unknown_console(console).into());
+                return Err(CodedError::unknown_workspace(workspace).into());
             }
         }
         tx.execute(
@@ -164,12 +164,12 @@ impl Store {
                     agents,
                 ],
             )?;
-            for (at, console) in rule.console_ids.iter().flatten().enumerate() {
+            for (at, workspace) in rule.workspace_ids.iter().flatten().enumerate() {
                 tx.execute(
-                    "INSERT INTO extension_rule_consoles
-                         (package_id, rule_position, position, console_id)
+                    "INSERT INTO extension_rule_workspaces
+                         (package_id, rule_position, position, workspace_id)
                      VALUES (?1, ?2, ?3, ?4)",
-                    params![package_id, position as i64, at as i64, console],
+                    params![package_id, position as i64, at as i64, workspace],
                 )?;
             }
         }
@@ -181,20 +181,20 @@ impl Store {
         Ok(revision + 1)
     }
 
-    /// The packages a session of `kind` and `agent` in the console `console_id` is given: the
+    /// The packages a session of `kind` and `agent` in the workspace `workspace_id` is given: the
     /// current version of every package one of whose rules matches it (rules combine as a union),
     /// by name. A package with no rule, or that is turned off, reaches no session.
     pub fn resolve_extensions(
         &self,
-        console_id: &str,
+        workspace_id: &str,
         kind: SessionKind,
         agent: AgentId,
     ) -> Result<Vec<ResolvedExtension>> {
-        resolve(&self.lock(), console_id, kind, agent)
+        resolve(&self.lock(), workspace_id, kind, agent)
     }
 
-    /// The packages the launch of the session `session`, of `kind` and `agent` in the console
-    /// `console_id`, is given ([`Self::resolve_extensions`]), recorded as the stored versions it
+    /// The packages the launch of the session `session`, of `kind` and `agent` in the workspace
+    /// `workspace_id`, is given ([`Self::resolve_extensions`]), recorded as the stored versions it
     /// was given in place of what an earlier launch of it was given, in one transaction: a version
     /// stops being current only in a transaction of its own, so the one recorded is the one
     /// resolved, and it is kept while the session holds it (see
@@ -202,13 +202,13 @@ impl Store {
     pub fn resolve_and_record_extensions(
         &self,
         session: &str,
-        console_id: &str,
+        workspace_id: &str,
         kind: SessionKind,
         agent: AgentId,
     ) -> Result<Vec<ResolvedExtension>> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
-        let resolved = resolve(&tx, console_id, kind, agent)?;
+        let resolved = resolve(&tx, workspace_id, kind, agent)?;
         // A connector has no stored version to keep: its server is what the launch was given.
         let versions: Vec<&str> = resolved
             .iter()
@@ -224,29 +224,29 @@ impl Store {
 /// [`Store::resolve_extensions`] on `conn`.
 fn resolve(
     conn: &Connection,
-    console_id: &str,
+    workspace_id: &str,
     kind: SessionKind,
     agent: AgentId,
 ) -> Result<Vec<ResolvedExtension>> {
     let mut statement = conn.prepare(
         "SELECT DISTINCT package_id FROM extension_rules AS rule
-         WHERE NOT EXISTS (SELECT 1 FROM extension_rule_consoles AS named
+         WHERE NOT EXISTS (SELECT 1 FROM extension_rule_workspaces AS named
                            WHERE named.package_id = rule.package_id
                              AND named.rule_position = rule.position)
-            OR EXISTS (SELECT 1 FROM extension_rule_consoles AS named
+            OR EXISTS (SELECT 1 FROM extension_rule_workspaces AS named
                        WHERE named.package_id = rule.package_id
                          AND named.rule_position = rule.position
-                         AND named.console_id = ?1)",
+                         AND named.workspace_id = ?1)",
     )?;
     let candidates = statement
-        .query_map(params![console_id], |row| row.get::<_, String>(0))?
+        .query_map(params![workspace_id], |row| row.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     drop(statement);
     let mut resolved = Vec::new();
     for package_id in candidates {
         let matched = rules_of(conn, &package_id)?
             .iter()
-            .any(|rule| rule.matches(console_id, kind, agent));
+            .any(|rule| rule.matches(workspace_id, kind, agent));
         if !matched {
             continue;
         }
@@ -350,15 +350,15 @@ fn rules_revision(conn: &Connection, package_id: &str) -> Result<Option<i64>> {
 
 fn rules_of(conn: &Connection, package_id: &str) -> Result<Vec<ExtensionRule>> {
     let mut statement = conn.prepare(
-        "SELECT rule_position, console_id FROM extension_rule_consoles
+        "SELECT rule_position, workspace_id FROM extension_rule_workspaces
          WHERE package_id = ?1 ORDER BY rule_position, position",
     )?;
-    let mut consoles: HashMap<i64, Vec<String>> = HashMap::new();
+    let mut workspaces: HashMap<i64, Vec<String>> = HashMap::new();
     for row in statement.query_map(params![package_id], |row| {
         Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
     })? {
-        let (position, console) = row?;
-        consoles.entry(position).or_default().push(console);
+        let (position, workspace) = row?;
+        workspaces.entry(position).or_default().push(workspace);
     }
     drop(statement);
     let mut statement = conn.prepare(
@@ -378,7 +378,7 @@ fn rules_of(conn: &Connection, package_id: &str) -> Result<Vec<ExtensionRule>> {
         .into_iter()
         .filter_map(|(position, kinds, agents)| {
             Some(ExtensionRule {
-                console_ids: consoles.remove(&position),
+                workspace_ids: workspaces.remove(&position),
                 session_kinds: kinds_of(&kinds)?,
                 // An id this build does not register is left out of the list: no session of it
                 // can be launched here.
@@ -396,7 +396,7 @@ fn rules_of(conn: &Connection, package_id: &str) -> Result<Vec<ExtensionRule>> {
 
 fn kinds_name(kinds: ExtensionSessionKinds) -> &'static str {
     match kinds {
-        ExtensionSessionKinds::Console => "console",
+        ExtensionSessionKinds::Hub => "hub",
         ExtensionSessionKinds::Project => "project",
         ExtensionSessionKinds::Both => "both",
     }
@@ -404,7 +404,7 @@ fn kinds_name(kinds: ExtensionSessionKinds) -> &'static str {
 
 fn kinds_of(name: &str) -> Option<ExtensionSessionKinds> {
     match name {
-        "console" => Some(ExtensionSessionKinds::Console),
+        "hub" => Some(ExtensionSessionKinds::Hub),
         "project" => Some(ExtensionSessionKinds::Project),
         "both" => Some(ExtensionSessionKinds::Both),
         _ => None,

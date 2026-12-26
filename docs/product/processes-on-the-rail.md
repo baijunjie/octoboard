@@ -1,7 +1,7 @@
 # Processes on the rail
 
 The rail's **Processes** button, directly below the waiting count (see "The rail" in `docs/product/window-layout.md`),
-shows how many background process trees are running across every project and console session, of every console, and
+shows how many background process trees are running across every project and hub session, of every workspace, and
 opens a popover saying where they run and how much memory they use. Each of its rows leads to the Processes panel that
 lists those trees (see `docs/product/processes-panel.md`). The popover lists no process itself and offers no Stop or
 Keep: those are the panel's.
@@ -14,7 +14,7 @@ The count is of process trees, the cards a Processes panel shows (see "A tree's 
 - **for a project**, the trees of its running sessions and its project processes, those the user kept and those left
   behind alike (see "Processes left behind in a project" in `docs/product/background-processes.md`) — everything its
   Processes panel lists with all sessions shown;
-- **for a console session**, its own trees.
+- **for a hub session**, its own trees.
 
 Kept processes that belong to no project, which no Processes panel lists either (see "Automatic stopping and its
 boundaries" in `docs/product/background-processes.md`), are not counted, and neither are the trees of a project the
@@ -59,15 +59,15 @@ it is a dialog named "Processes". What differs:
 ## The rows
 
 The popover starts with a **Processes** heading and a description explaining that the running background processes
-are grouped by console session and project, and that selecting an item opens its details. At the far end of the
+are grouped by hub session and project, and that selecting an item opens its details. At the far end of the
 heading's row, in small muted text, is the **total memory** used by the processes of all the rows.
 
-The rows are grouped under **Console sessions**, then **Projects**. Each heading includes the number of console
+The rows are grouped under **Hub sessions**, then **Projects**. Each heading includes the number of hub
 sessions or projects in its group, in parentheses as in the sidebar. A group with no counted trees is not shown.
-There is one row per console session or project that has trees counted, each showing:
+There is one row per hub session or project that has trees counted, each showing:
 
-- **its name** — the project's, or the console session's displayed name (see "Displayed names" in
-  `docs/product/session-titles.md`) — on one line, and beneath it, smaller and muted, **the name of its console**; each
+- **its name** — the project's, or the hub session's displayed name (see "Displayed names" in
+  `docs/product/session-titles.md`) — on one line, and beneath it, smaller and muted, **the name of its workspace**; each
   fades out where it is cut, with the whole name as its tooltip (see "Names too long for their space" in
   `docs/product/labels-and-tooltips.md`);
 - **its memory**, a bare size in small muted text, which is never cut: the name fades out instead;
@@ -75,7 +75,7 @@ There is one row per console session or project that has trees counted, each sho
 - a **chevron** pointing to the reading direction's end, mirrored under a right-to-left language.
 
 Sizes, the total's and the rows', are in decimal units (1 kB = 1,000 bytes), as the memory fact of a tree's card. A
-row's name for assistive technology says the name, its console, how many processes are running there, how much memory
+row's name for assistive technology says the name, its workspace, how many processes are running there, how much memory
 they use, and that pressing it shows the Processes panel.
 
 A background service of an earlier release of the same protocol generation sends no memory. A row then shows no size
@@ -88,8 +88,8 @@ motion (see "Items moving within a collection" in `docs/product/collection-motio
 
 **Pressing a row** closes the popover and then:
 
-- makes the row's console the current one;
-- gives the right pane to the row's project or console session and opens its Processes panel, as **Open panel** does
+- makes the row's workspace the current one;
+- gives the right pane to the row's project or hub session and opens its Processes panel, as **Open panel** does
   from a project's action menu (see "Opening a panel from a project's action menu" in
   `docs/product/right-pane-panels.md`): a project's panel lists the processes of all its sessions and its project
   processes, its session filter empty whatever session is selected. It selects, starts and resumes no session;
@@ -97,7 +97,7 @@ motion (see "Items moving within a collection" in `docs/product/collection-motio
   `docs/product/moving-focus-between-regions.md`), once the panel is on screen and has something to take focus, waiting
   for it at most 3 seconds; focus the user has moved elsewhere meanwhile stays there.
 
-A row whose project or console session no longer exists by then opens nothing, and focus goes to the Processes button.
+A row whose project or hub session no longer exists by then opens nothing, and focus goes to the Processes button.
 
 ## Keeping the count current
 

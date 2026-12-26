@@ -56,7 +56,7 @@ outside that promise; the first point below says what Octoboard itself does ther
   is given the injection" in `docs/product/per-agent-launch-specifics.md`). Octoboard does not edit `~/.claude.json`,
   `~/.codex/`, `~/.grok/`, an account's config directory, or anything else the agent reads as the user's global setup,
   adds no hook of its own to the user's settings, and makes no trust decision of its own in any of them other than a
-  console's own directory, whose trust the agent then records as it does for any answer (see below). Nothing a
+  workspace's own directory, whose trust the agent then records as it does for any answer (see below). Nothing a
   session changes in the files Octoboard wrote for its launch is carried back into the user's own, except Grok Build's
   trust entry and Grok Build's settings saved in a session, both listed below.
 - **Octoboard's own writes into the user's agent configuration are the operations listed below**, each with what sets
@@ -87,18 +87,18 @@ configuration file of Codex's.
 Where an agent stops to ask whether to trust a folder, Octoboard decides nothing about a project on its behalf. In a
 project session it presses the agent's own confirmation, with the keystrokes a person would type, only after the user
 has given Octoboard permission, and the agent records the trust in its own configuration, as it does when a person
-answers. A console session runs in a directory of Octoboard's own, whose trust is Octoboard's to give: Claude Code's
+answers. A hub session runs in a directory of Octoboard's own, whose trust is Octoboard's to give: Claude Code's
 and Codex's confirmations there are pressed without asking, and the agent records the trust as for any answer — an
-entry naming the console's directory in Claude Code's trust list, or, only where a git repository holds that
-directory, an entry for the repository's root in Codex's `config.toml` — which stays after the console is deleted and
+entry naming the workspace's directory in Claude Code's trust list, or, only where a git repository holds that
+directory, an entry for the repository's root in Codex's `config.toml` — which stays after the workspace is deleted and
 after Octoboard is uninstalled. Grok Build is trusted there for the launch alone, recording nothing in the user's trust
-list. See "Console sessions' trust confirmations" in `docs/product/folder-trust.md`.
+list. See "Hub sessions' trust confirmations" in `docs/product/folder-trust.md`.
 
-A macOS run on 2026-11-24 opened consoles on signed-in accounts in a local build with its own app identifier and
+A macOS run on 2026-11-24 opened workspaces on signed-in accounts in a local build with its own app identifier and
 daemon data directory. Without keyboard input, Claude Code 2.1.330 reached its composer and its `.claude.json`
-gained `hasTrustDialogAccepted = true` for the newly created console directory. The terminal observer first saw
+gained `hasTrustDialogAccepted = true` for the newly created workspace directory. The terminal observer first saw
 the composer after the confirmation had already cleared. Grok Build 1.0.92 reached its composer without a trust
-confirmation and its console entry was present in the session's copy of `trusted_folders.toml`. The source
+confirmation and its workspace entry was present in the session's copy of `trusted_folders.toml`. The source
 `trusted_folders.toml`, Grok Build's `config.toml` and login store, and Claude Code's settings files stayed
 byte for byte unchanged. The agents also wrote their ordinary runtime state, including Claude Code's startup
 and project session metadata, and Grok Build's session files and tip cursor.
@@ -140,8 +140,8 @@ and project session metadata, and Grok Build's session files and tip cursor.
   user gave, or answered by the user in the session's conversation view. The one entry Grok wrote into its session's copy of
   the trust store is carried, unchanged, into `trusted_folders.toml` in the session's source Grok home, every other
   entry there left as it is (see "Carrying Grok Build's trust record" in `docs/product/folder-trust.md`). Nothing is
-  carried for a console session, whose directory is trusted in the session's own copy of the store alone, for that
-  launch (see "Console sessions' trust confirmations" there).
+  carried for a hub session, whose directory is trusted in the session's own copy of the store alone, for that
+  launch (see "Hub sessions' trust confirmations" there).
 - **Grok Build's settings and plugin installs saved in a session** — a session whose source `config.toml` is a link to
   a file: a theme, plugin switch or default model changed in the session is written, when the process exits, to the
   file the link leads to, as Grok itself would have saved it, and the link is left in place; the plugin switches are
@@ -217,25 +217,25 @@ the launch environment described below:
   agent takes it (see "What each agent is given" in `docs/product/skills-and-plugins.md`): the connectors and the MCP
   servers those plugins declare beside Octoboard's own, each winning over the agent's own server of the same name where
   the agent allows it (see "MCP servers of one name" there), without the agent's configuration being written.
-- **A role description** — whether this is a console or project session, and, for a project session, its coordinator or
+- **A role description** — whether this is a hub or project session, and, for a project session, its coordinator or
   worker role and separate reporting relationship. Every project session's description opens with its responsibility for
   the current project's tasks under the project's own instructions, conventions and configuration. It then explains its
   reporting relationship; an independent session's coordination capabilities follow in a separate section. The
-  description includes the corresponding reporting conventions. A console session's is short: it is the console session,
-  it decomposes requests on its console's projects, dispatches them, follows up and summarizes, does itself any work
+  description includes the corresponding reporting conventions. A hub session's is short: it is the hub session,
+  it decomposes requests on its workspace's projects, dispatches them, follows up and summarizes, does itself any work
   that touches no project, and does not change a project itself, and the rest is in its instruction file, which may end
   with the user's own instructions, which take precedence over the rest of the file wherever they disagree but never let
-  it change a project itself (see "The console session's instruction file" below). A worker bound to a project session
-  is told which project session, by its id, dispatched it and that it reports there, and a worker bound to a console
-  session that the console session is waiting on its result; either is told that its owner can hand it to another
-  session, which Octoboard then tells it in a message. A coordinator with a console parent is told the same of that
-  console session and how to `report` to it, besides its coordination capabilities, from its first launch when the
-  console session opened it, and from the first launch after the binding when it was bound later (see "Coordinators with
-  a parent session" in `docs/product/hub-orchestration.md`). One nobody owns — opened by hand without a console session
+  it change a project itself (see "The hub session's instruction file" below). A worker bound to a project session
+  is told which project session, by its id, dispatched it and that it reports there, and a worker bound to a hub
+  session that the hub session is waiting on its result; either is told that its owner can hand it to another
+  session, which Octoboard then tells it in a message. A coordinator with a hub parent is told the same of that
+  hub session and how to `report` to it, besides its coordination capabilities, from its first launch when the
+  hub session opened it, and from the first launch after the binding when it was bound later (see "Coordinators with
+  a parent session" in `docs/product/hub-orchestration.md`). One nobody owns — opened by hand without a hub session
   to report to, or started on another session's request — is told that no session dispatched it, that nobody but the
   user owns it, and not to call `report`; that it may start sessions in its own project and drive them, which report
   back to it; and that if it binds itself to an owner, that call's result tells it what changes. The text of a worker,
-  or of a coordinator with a console parent, also tells it how to find its own account and to report when its quota runs
+  or of a coordinator with a hub parent, also tells it how to find its own account and to report when its quota runs
   low (see `docs/product/listing-agents-from-a-session.md`). Every project session's text also sets out how it relates
   to other sessions: `open_session` for a session of its own where it has it, together with when to start one and how to
   choose the session a task goes to (see "Choosing the session a task goes to" in `docs/product/hub-orchestration.md`),
@@ -246,12 +246,12 @@ the launch environment described below:
   asked for, `claim_branches` for being made, with the user's approval, the session responsible for branches no session
   is responsible for or whose recorded session no longer exists (see "Who is offered the tool" in
   `docs/product/claiming-branches.md`), `list_agents` for the agents a session could be opened on, with their tags, and what each account's quota
-  has left, the reads every session has whatever its kind — `get_session`, `read_session_history`, `list_consoles`,
+  has left, the reads every session has whatever its kind — `get_session`, `read_session_history`, `list_workspaces`,
   `list_projects` and `list_archived_sessions` — with the rule that a session not its own is to be left alone whatever
   it can read of it, `list_agent_models` to check before naming a model or effort, `list_sessions` and `inform_session`
   for information, `list_session_branches` for where the branches a session is responsible for are checked out and which
   branch each is to be merged into, `list_project_branches` for a project's branches with the session responsible for
-  each, and `list_project_changes` and `read_project_diff` for what has changed in a project of its console — to be
+  each, and `list_project_changes` and `read_project_diff` for what has changed in a project of its workspace — to be
   used, rather than `git status` or `git diff`, for another session's worktree or branch and for the project's folder,
   which another session may be working in, while in its own worktree it runs `git` as usual (see "Reading a project's
   changes" in `docs/product/what-every-session-reads.md`). It names `scheduled_tasks_guide`, where it has it, to read
@@ -265,13 +265,13 @@ the launch environment described below:
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
   starts with" in `docs/product/memory.md`). Where the session's rules give it skills of Octoboard's library that its
   agent is not given natively, it next carries the skill index (see "The skill index" in
-  `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's
+  `docs/product/skills-and-plugins.md`), as a hub session's short description does too. Where its project's
   effective git workflow settings have sessions develop on a branch or in a worktree of their own at the launch, it also
   carries the development rule (see "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in
   the Questions card** is on at the launch, the guidance on asking the user after it (see "The guidance on asking the
   user" below), and where the daemon holds a language, the guidance on the user's language after that (see "The guidance
   on the user's language" below). Every project session's text then says that everything else is the ordinary work of
-  the project, under its own instructions, conventions and configuration. Every role description, for console and
+  the project, under its own instructions, conventions and configuration. Every role description, for workspace and
   project sessions alike, ends with a separated section on the scope of host instructions: they govern the assistant's
   behavior without establishing the user's task context. Requests are interpreted through the current project, where
   applicable, and the conversation; a concept mentioned in the host instructions alone does not make a request about the
@@ -308,7 +308,7 @@ restriction delivered by other means than those is not seen. If the address cann
 in time, Claude Code shows its own non-blocking notice about the failed hook. The command form stays silent on failure.
 
 A project session launched while **Keep sessions to their own project** is on is also given the cross-project guard's
-hook, which a console session never is (see "The edit check" in
+hook, which a hub session never is (see "The edit check" in
 `docs/product/keeping-sessions-to-their-own-project.md`). This hook is synchronous, so the agent waits
 for it before each file-edit call, and has a timeout of its own, **10 seconds** on every host. It is always a command,
 never an address, whatever form the status hooks take, since it reads a list the launch writes into the session's
@@ -336,9 +336,9 @@ Grok Build — depending on the agent, instructions, MCP servers, skills, agents
 and "Codex compatibility" in `docs/product/per-agent-settings.md`, and `docs/product/compatibility-between-agents.md`).
 These are the user's choices carried to the agent, separate from the injected capabilities.
 
-### The console session's instruction file
+### The hub session's instruction file
 
-Octoboard writes the shared instruction text into `octoboard-instructions.md` in the console's working directory,
+Octoboard writes the shared instruction text into `octoboard-instructions.md` in the workspace's working directory,
 then exposes it under each agent's instruction filename. On a host that makes file links, `CLAUDE.md` and `AGENTS.md`
 are relative symbolic links to that file. A regular file or a link to another target at either name is replaced.
 Where the host makes no file links (Windows without Developer Mode, not elevated), `CLAUDE.md` is instead a regular
@@ -347,15 +347,15 @@ holds a copy of the full text. Each write refreshes that copy. A host that gains
 can use, replacing the files or links left there.
 
 Claude Code reads `CLAUDE.md`, Codex reads `AGENTS.md`, and Grok Build reads both: with links it loads the shared text
-once, and without them it reads the full copy and takes the import line as written. A console's working directory is
+once, and without them it reads the full copy and takes the import line as written. A workspace's working directory is
 not a git repository, and Grok reads the instruction files there once the folder is trusted, which the entry each
-Grok console launch writes into its session's own copy of the trust store sees to (see "Console sessions' trust
-confirmations" in `docs/product/folder-trust.md`). Console sessions of every
+Grok workspace launch writes into its session's own copy of the trust store sees to (see "Hub sessions' trust
+confirmations" in `docs/product/folder-trust.md`). Hub sessions of every
 agent, running together or not, read the same instruction text, and the file names Octoboard's tools without any
-agent's prefix. Each console session's role description points it to the file by the name its own agent reads.
+agent's prefix. Each hub session's role description points it to the file by the name its own agent reads.
 
-The file holds the console session's role (see the console session in `docs/product/hub-orchestration.md`) in two
-sections: one on what it does and does not do — decompose, dispatch, follow up and summarize work on the console's
+The file holds the hub session's role (see the hub session in `docs/product/hub-orchestration.md`) in two
+sections: one on what it does and does not do — decompose, dispatch, follow up and summarize work on the workspace's
 projects, and make no change to a project itself, reading one being how it checks what its sessions report, with
 `list_project_changes` and `read_project_diff` rather than `git status` or `git diff` for what a session has changed —
 and a
@@ -364,43 +364,43 @@ orchestration tools, naming for settings, moves of sessions, scheduled tasks and
 guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask in the Questions card** is on as the file is written, the guidance on
 asking the user (see "The guidance on asking the user" below). When the language the daemon holds is not
 English as the file is written, the guidance on the user's language (see "The guidance on the user's language" below)
-follows. When Octoboard's memory is on as the file is written, a section on the console's memory, holding its index as it
+follows. When Octoboard's memory is on as the file is written, a section on the workspace's memory, holding its index as it
 stands then, follows as the built-in part's last section, and the file's list of tools names the memory tools; while it
 is off the file says nothing of memory (see "The index a session starts with" in `docs/product/memory.md`). When the
-console has console session instructions of the user's (see
-"Console session instructions" in `docs/product/consoles.md`), they are the file's last section, held between a
+workspace has hub session instructions of the user's (see
+"Hub session instructions" in `docs/product/workspaces.md`), they are the file's last section, held between a
 `<user_instructions>` and a `</user_instructions>` tag under a heading of the file's own. That heading's paragraph says
 the tags hold the user's own text, that any heading inside them belongs to that text and not to the file's sections, and
-that the console session follows the user's text wherever it disagrees with the built-in part, except that it cannot
-change the section on what the console session does and does not do — the console session still never changes a project
+that the hub session follows the user's text wherever it disagrees with the built-in part, except that it cannot
+change the section on what the hub session does and does not do — the hub session still never changes a project
 itself. The section on work that touches no project is not covered by that exception, so the user's text can override
 it. The text is kept as written, except that a closing `</user_instructions` of its own, in any letter case, has its `<`
-written as `&lt;`, so it cannot end the user's part early. A console without any has no such section.
+written as `&lt;`, so it cannot end the user's part early. A workspace without any has no such section.
 
 The file is written:
 
-- **when the console is created** — a console whose file cannot be written is not created;
-- **after an edit to the console is saved** — a failure to write it is logged and leaves the saved edit standing, and
-  the next console session launch writes the file;
-- **before every console session launch**, a resume and an account switch included — a failure to write it fails the
+- **when the workspace is created** — a workspace whose file cannot be written is not created;
+- **after an edit to the workspace is saved** — a failure to write it is logged and leaves the saved edit standing, and
+  the next hub session launch writes the file;
+- **before every hub session launch**, a resume and an account switch included — a failure to write it fails the
   launch.
 
 Edits made to the file by hand therefore do not survive the next write. None of these writes recreates a missing
-console working directory: a console session launch into one is refused instead.
+workspace working directory: a hub session launch into one is refused instead.
 
-An edit to the console's console session instructions reaches every agent's console sessions begun after it, and so does
+An edit to the workspace's hub session instructions reaches every agent's hub sessions begun after it, and so does
 a change to **Ask in the Questions card** or to the language the daemon holds, neither of which writes a file of its own:
-each is read at the next write. A Claude Code or Codex console session resumed after it reads it too (on Codex 0.142.5,
-only after a compaction), while a Grok Build console session never does within its life, resumed or not: only a new one
+each is read at the next write. A Claude Code or Codex hub session resumed after it reads it too (on Codex 0.142.5,
+only after a compaction), while a Grok Build hub session never does within its life, resumed or not: only a new one
 does. Codex reads at most 32 KiB of a project's instruction files by default (its own `project_doc_max_bytes` setting),
-so a very long text can be cut off for Codex console sessions, its end lost without notice; Octoboard sets no limit on
+so a very long text can be cut off for Codex hub sessions, its end lost without notice; Octoboard sets no limit on
 the text itself. The built-in part, with every optional section at its fullest and the memory index at its limit, is
 kept within 28 KiB, so at least 4 KiB of the user's text always fits under that default.
 
 ### The guidance on asking the user
 
 While **Ask in the Questions card** is on (see that section in `docs/product/agent-behavior-settings.md`), a project
-session's role description and the console session's instruction file include an "Asking the user" section. It gives
+session's role description and the hub session's instruction file include an "Asking the user" section. It gives
 the same order of preference to every role, workers included.
 
 1. **Call `ask_questions` to collect anything from the user**: a decision with options, even a simple one, or values to
@@ -420,7 +420,7 @@ the same order of preference to every role, workers included.
    update it only if it changed. See "A message from the user while the set is unanswered" in
    `docs/product/questions-card.md` for when to ask again.
 2. **When that tool is unavailable**, use the agent's own question tool. The instructions name it
-   when the agent declares one. The shared console file lists each declared tool with the agents that use it.
+   when the agent declares one. The shared workspace file lists each declared tool with the agents that use it.
 3. **If neither is available**, number the questions at the end of the reply and letter their options. Explain the
    context, trade-offs and recommendation. Ask directly in that reply for free feedback or missing values.
 
@@ -429,11 +429,11 @@ Permission requests always use the native approval flow.
 A project session is given the section only when the switch is on at that launch. As with the development rule, a change
 to the switch is sure to reach only project sessions begun after it: Claude Code and Grok Build keep the role text a
 conversation was first given, so a session begun earlier may keep the section, or its absence, even when resumed. When
-a change reaches a console session is in "The console session's instruction file" above.
+a change reaches a hub session is in "The hub session's instruction file" above.
 
 ### The guidance on the user's language
 
-A section headed "The user's language", in a project session's role description and in the console session's instruction
+A section headed "The user's language", in a project session's role description and in the hub session's instruction
 file, while the daemon holds a language, English included (see "The language the daemon holds" in
 `docs/product/language.md`). Nothing is added while the daemon holds no language: sessions then follow the language
 the user writes in. The section names the language in English followed by its tag, such as "Simplified
@@ -454,7 +454,7 @@ before the sentence on the project's ordinary work. A project session is given t
 is held at that launch; as with the guidance on asking the user, a change to it is
 sure to reach only project sessions begun after it, since Claude Code and Grok Build keep the role text a conversation
 was first given, so a session begun earlier may keep the section, its absence or the language it named, even when
-resumed. When a change reaches a console session is in "The console session's instruction file" above.
+resumed. When a change reaches a hub session is in "The hub session's instruction file" above.
 
 ### Claude Code's status line
 
@@ -678,7 +678,7 @@ Besides the terminal type, the variables set over the snapshot are:
   hook dispatchers; those still run the user's own git hooks, report the branches that git creates (see "The session's
   git hooks" and "What attribution needs" in `docs/product/branch-responsible-session.md`), and run the revert gate (see
   `docs/product/revert-gate.md`). The key itself is never in the environment, which an agent may write into files of its
-  own, and no name among them holds `KEY`, `SECRET` or `TOKEN`, which an agent's filter of secrets strips. A console
+  own, and no name among them holds `KEY`, `SECRET` or `TOKEN`, which an agent's filter of secrets strips. A hub
   session gets none of them. A project session that cannot be given them still launches, and the banner over its
   conversation view carries the standing notice `session_git_hooks_unavailable`: the branches it creates are not attributed to it and
   the revert gate does not check its git, while git itself works as usual. Its `cause` says why: `git_too_old` (the
@@ -693,7 +693,7 @@ launched, and an agent too old for the hooks Octoboard injects — a Codex older
 say — cannot report the session's status.
 
 Which directory a session holds, and the refusal of a launch whose directory no longer exists, are described in "Agent
-config directories" in `docs/product/consoles.md`.
+config directories" in `docs/product/workspaces.md`.
 
 **The daemon's own environment is read the same way, once, as it starts**, when it was inherited from a session —
 something in it marks one: what the outer launch set is put back and the session's marks are removed, so everything
@@ -710,7 +710,7 @@ permissions this concerns are granted ahead of time in Settings; see `docs/produ
 **Whether an agent is installed at all is worked out once, not per launch.** Right after the daemon starts it takes one
 login-shell snapshot of its own — the same kind described above — resolves each agent's binary against that snapshot's
 `PATH`, and reads what each agent's default account resolves to from it (see "Agent config directories" in
-`docs/product/consoles.md`). A binary that resolves is all "available" means: whether an account's directory holds a
+`docs/product/workspaces.md`). A binary that resolves is all "available" means: whether an account's directory holds a
 login is never checked, since a user may sign in through an API key from their shell, a credential helper or an
 organization's gateway, none of which shows in the directory. This does not hold up the daemon's start: the application
 is served immediately, and the result follows once it lands, typically within a couple of seconds and budgeted the same

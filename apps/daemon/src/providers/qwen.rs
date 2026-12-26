@@ -94,7 +94,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         reset_credits: false,
         native_app_scheme: None,
         per_session_trust: false,
-        console_trust: super::ConsoleTrust::PerLaunch,
+        workspace_trust: super::HubDirectoryTrust::PerLaunch,
         config_sharing: true,
         owned_accounts: true,
         login_flow: true,

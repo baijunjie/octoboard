@@ -3,7 +3,7 @@ import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountKey, loginIsActive } from "../accounts/accountRecords";
 import { sameValue } from "../values/sameValue";
 import { withShownWaits, type WithShownWait } from "./boxWaits";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type BoxWait, type Console, type Event, type Page, type Project, type QuestionSet, type Session, type ScheduledTask, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type BoxWait, type Workspace, type Event, type Page, type Project, type QuestionSet, type Session, type ScheduledTask, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
@@ -65,7 +65,7 @@ function tasksWithout(state: State, gone: (task: ScheduledTask) => boolean): Pic
   return { scheduledTasks, ...runHistoryOfTasks(state, scheduledTasks) };
 }
 
-/** `tasks` without those `gone` matches (a deleted console's or project's, which the daemon's database takes with it
+/** `tasks` without those `gone` matches (a deleted workspace's or project's, which the daemon's database takes with it
  * unannounced); `tasks` itself when none does, or while none has been listed. */
 function withoutTasks(tasks: Map<string, ScheduledTask> | undefined, gone: (task: ScheduledTask) => boolean): Map<string, ScheduledTask> | undefined {
   if (!tasks || ![...tasks.values()].some(gone)) return tasks;
@@ -152,12 +152,12 @@ function withMember(held: ReadonlySet<string>, id: string, member: boolean): Rea
   return next;
 }
 
-/** The shell terminals of the projects still in `projects` and the consoles still in `consoles`. The
- * daemon ends a removed project's or console's terminals and says so with a `shell_terminal_deleted`
+/** The shell terminals of the projects still in `projects` and the workspaces still in `workspaces`. The
+ * daemon ends a removed project's or workspace's terminals and says so with a `shell_terminal_deleted`
  * for each, but a client that kept them until then would offer, for a moment, a terminal of one that
  * is gone. */
-function withoutRemovedOwnerTerminals(terminals: Map<string, ShellTerminal>, projects: Map<string, Project>, consoles: Map<string, Console>): Map<string, ShellTerminal> {
-  const held = (terminal: ShellTerminal) => (terminal.project_id === null ? terminal.console_id === undefined || consoles.has(terminal.console_id) : projects.has(terminal.project_id));
+function withoutRemovedOwnerTerminals(terminals: Map<string, ShellTerminal>, projects: Map<string, Project>, workspaces: Map<string, Workspace>): Map<string, ShellTerminal> {
+  const held = (terminal: ShellTerminal) => (terminal.project_id === null ? terminal.workspace_id === undefined || workspaces.has(terminal.workspace_id) : projects.has(terminal.project_id));
   if (Array.from(terminals.values()).every(held)) return terminals;
   return new Map(Array.from(terminals).filter(([, terminal]) => held(terminal)));
 }
@@ -209,7 +209,7 @@ function withEarlySubmissionsOf(state: State, session: string, early: ReadonlyMa
 /** `state` without the sessions in `ids` and what is held for them: their pages, their question sets, the pages they had
  * deleted, and any confirmation, request or account switch of theirs, none of which anyone can act
  * on once the session is gone. The daemon announces a session's deletion through one event for the
- * session itself, and through only the console's or the project's when that takes its sessions
+ * session itself, and through only the workspace's or the project's when that takes its sessions
  * with it, so each of those cascades goes through here. */
 function withoutSessions(state: State, ids: ReadonlySet<string>): State {
   const kept = ([id]: [string, unknown]) => !ids.has(id);
@@ -382,11 +382,11 @@ function reduce(state: State, action: Action): State {
           return {
             ...state,
             hosts: new Map(event.hosts.map((h) => [h.id, h])),
-            consoles: keepSame(state.consoles, event.consoles, (c) => c.id),
+            workspaces: keepSame(state.workspaces, event.workspaces, (c) => c.id),
             projects: keepSame(state.projects, event.projects, (p) => p.id),
             sessions,
             // A snapshot means either first connect or a lag recovery, and carries no pages either
-            // way (see `page_list` in apps/daemon/PROTOCOL.md). Cleared rather than kept, because a console session
+            // way (see `page_list` in apps/daemon/PROTOCOL.md). Cleared rather than kept, because a hub session
             // that was deleted while this client was behind would otherwise go on holding its
             // pages forever — nothing else ever removes an entry for a session the snapshot no
             // longer lists.
@@ -436,36 +436,36 @@ function reduce(state: State, action: Action): State {
           // trusted one is the daemon's call, and it tells this client through the session, whose
           // trust wait ends (`session_upserted`).
           return { ...state, trustedDirectories: event.trusted_directories };
-        case "console_upserted": {
-          if (sameValue(state.consoles.get(event.console.id), event.console)) return state;
-          const consoles = new Map(state.consoles);
-          consoles.set(event.console.id, event.console);
-          return { ...state, consoles };
+        case "workspace_upserted": {
+          if (sameValue(state.workspaces.get(event.workspace.id), event.workspace)) return state;
+          const workspaces = new Map(state.workspaces);
+          workspaces.set(event.workspace.id, event.workspace);
+          return { ...state, workspaces };
         }
-        case "console_deleted": {
-          const consoles = new Map(state.consoles);
-          consoles.delete(event.console);
-          // The daemon's database takes the console's projects and sessions with it, and says so
+        case "workspace_deleted": {
+          const workspaces = new Map(state.workspaces);
+          workspaces.delete(event.workspace);
+          // The daemon's database takes the workspace's projects and sessions with it, and says so
           // only through this one event — a client that kept them would go on offering a terminal
           // and a Resume for a session that no longer exists anywhere.
           const projects = new Map(
-            Array.from(state.projects).filter(([, p]) => p.console_id !== event.console),
+            Array.from(state.projects).filter(([, p]) => p.workspace_id !== event.workspace),
           );
           const removed = new Set(
-            Array.from(state.sessions.values()).filter((s) => s.console_id === event.console).map((s) => s.id),
+            Array.from(state.sessions.values()).filter((s) => s.workspace_id === event.workspace).map((s) => s.id),
           );
-          // Same cascade one level further down: a git status for a project the console took
+          // Same cascade one level further down: a git status for a project the workspace took
           // with it has nothing left to be about.
           const gitStatuses = new Map(
             Array.from(state.gitStatuses).filter(([projectId]) => projects.has(projectId)),
           );
           return {
             ...withoutSessions(afterTaskDeletion(state), removed),
-            consoles,
+            workspaces,
             projects,
             gitStatuses,
-            shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, consoles),
-            ...tasksWithout(state, (task) => task.console_id === event.console),
+            shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, workspaces),
+            ...tasksWithout(state, (task) => task.workspace_id === event.workspace),
           };
         }
         case "session_opened": {
@@ -490,7 +490,7 @@ function reduce(state: State, action: Action): State {
         case "project_deleted": {
           const projects = new Map(state.projects);
           projects.delete(event.project);
-          // Same cascade as a deleted console, one level down.
+          // Same cascade as a deleted workspace, one level down.
           const removed = new Set(
             Array.from(state.sessions.values()).filter((s) => s.project_id === event.project).map((s) => s.id),
           );
@@ -501,7 +501,7 @@ function reduce(state: State, action: Action): State {
             ...withoutSessions(afterTaskDeletion(state), removed),
             projects,
             gitStatuses,
-            shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, state.consoles),
+            shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, state.workspaces),
             ...tasksWithout(state, (task) => task.project_id === event.project),
           };
         }

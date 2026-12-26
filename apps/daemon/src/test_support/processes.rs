@@ -148,7 +148,7 @@ pub(crate) const SHELL_PID: &str = if cfg!(windows) {
 /// as `"$HOME/pid"`) and then waits 30 s, for a test that kills it as soon as the pid is there. The
 /// sleep is started before the write, so the kill finds the shell only waiting: under Git Bash a
 /// command is forked in steps, and a process still being forked when its parent is killed escapes
-/// the kill of the CLI's console and can hold the CLI's output open long after. The sleep's
+/// the kill of the CLI's workspace and can hold the CLI's output open long after. The sleep's
 /// streams are closed, so that whatever becomes of it holds none of them.
 pub(crate) fn records_pid_then_waits(pid_file: &str) -> String {
     format!("sleep 30 </dev/null >/dev/null 2>&1 & echo {SHELL_PID} > {pid_file}; wait")
@@ -161,7 +161,7 @@ pub(crate) fn kill(pid: i32) {
 }
 
 /// A process the test holds from now on, so that the code it ended with can still be read once it
-/// has: what tells the daemon's kill, which ends a process with 1, from the close of its console,
+/// has: what tells the daemon's kill, which ends a process with 1, from the close of its workspace,
 /// which ends it with `STATUS_CONTROL_C_EXIT`.
 #[cfg(windows)]
 pub(crate) struct Watched(host::Held);
@@ -204,7 +204,7 @@ pub(crate) fn is_running(pid: i32) -> bool {
 /// into a process group of its own: job control starts a helper in one, and its pid is written to
 /// `pid_file` (whole, through a rename). The helper keeps none of the script's stdio open, so how
 /// the run ends is up to the script. Followed by `; ` and the rest of the script. On Windows the
-/// stand-in is a fixture process (`fixture`), whose helper is on its console.
+/// stand-in is a fixture process (`fixture`), whose helper is on its workspace.
 #[cfg(unix)]
 pub(crate) fn helper_in_its_own_group(pid_file: &Path) -> String {
     format!(

@@ -3,14 +3,14 @@ import { useShallow } from "zustand/react/shallow";
 
 import { FadedScroller } from "../components/scroll/scrollFade";
 import { STICKY_HEADING_HEIGHT } from "../components/scroll/StickyHeading";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import type { PaneWidth } from "../layout/paneWidth";
 import type { DockPhase } from "../layout/paneDockMotion";
 import type { PanePeek } from "../layout/usePaneToggles";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
-import { useConsoleSessions, useDaemonStore, useOwnerSessions, useProjectSessions } from "../store";
-import { ConsoleBody, ConsoleHeader } from "./ConsoleView";
-import { ConsoleSessionFocusView, ProjectFocusView } from "./FocusView";
+import { useHubSessions, useDaemonStore, useOwnerSessions, useProjectSessions } from "../store";
+import { WorkspaceBody, WorkspaceHeader } from "./WorkspaceView";
+import { HubSessionFocusView, ProjectFocusView } from "./FocusView";
 import { NO_FILTER, type ProjectFilter } from "./ProjectFilter";
 import { pinAfterFoldAction, projectFoldControl, reconcileExpandPins } from "./projectFold";
 import { DEVICES_VIEW_KEY, SidebarFrame } from "./SidebarFrame";
@@ -19,11 +19,11 @@ import type { FocusTarget, SidebarHandlers } from "./types";
 interface SidebarProps extends SidebarHandlers {
   projects: Project[];
   selectedSessionId?: string;
-  /** The console the sidebar shows: the current one, or while the hidden sidebar floats in, the one
-   * whose avatar the pointer is on. The caller resolves it to an existing one; with none (no console at all) the
+  /** The workspace the sidebar shows: the current one, or while the hidden sidebar floats in, the one
+   * whose avatar the pointer is on. The caller resolves it to an existing one; with none (no workspace at all) the
    * sidebar is only for a page of the window (`page`). */
-  shownConsole: Console | undefined;
-  /** The project or console session in focus mode, if any; it belongs to `shownConsole`. */
+  shownWorkspace: Workspace | undefined;
+  /** The project or hub session in focus mode, if any; it belongs to `shownWorkspace`. */
   focus?: FocusTarget;
   /** Whether the drawer is open below the sidebar's docking threshold; above it the docked sidebar is
    * shown or, with `peek`, hidden (`usePaneToggles` owns the state, resetting it once the window no
@@ -41,26 +41,26 @@ interface SidebarProps extends SidebarHandlers {
    * such as the resize handle can follow it. */
   onColumnPhase?: (phase: DockPhase) => void;
   /** A press began inside the sidebar while it is hidden-docked (floating or sliding away), before
-   * whatever was pressed acts: where the console it is showing, if that is not the current one,
+   * whatever was pressed acts: where the workspace it is showing, if that is not the current one,
    * becomes the current one. */
   onPeekPress?: () => void;
   /** The docked-mode width and its setters; `App` owns it (`app/usePaneWidths.ts`) so it can also
    * be read from outside the sidebar. */
   sidebarWidth: PaneWidth;
-  /** What the sidebar lists in place of the console while a page of the window shows (the Remote devices page's devices,
+  /** What the sidebar lists in place of the workspace while a page of the window shows (the Remote devices page's devices,
    * the Scheduled tasks page's tasks), named by `label`.
-   * The sidebar stays mounted, so what it holds of the console (its folds and filters) is there when the page is left. */
+   * The sidebar stays mounted, so what it holds of the workspace (its folds and filters) is there when the page is left. */
   page?: { label: string; content: React.ReactNode };
 }
 
-/** The sidebar: one console at a time, the current one picked on the rail, or the one a hover on the rail previews (see
- * docs/product/sidebar.md, and "Previewing a console from the rail" in docs/product/console-switcher.md), with its
- * console sessions and projects — or, in focus mode, one project or one console session alone. Expand/collapse state
+/** The sidebar: one workspace at a time, the current one picked on the rail, or the one a hover on the rail previews (see
+ * docs/product/sidebar.md, and "Previewing a workspace from the rail" in docs/product/workspace-switcher.md), with its
+ * hub sessions and projects — or, in focus mode, one project or one hub session alone. Expand/collapse state
  * is purely local UI state; the daemon has no notion of it. */
 export function Sidebar({
   projects,
   selectedSessionId,
-  shownConsole,
+  shownWorkspace,
   focus,
   open,
   drawerAway = false,
@@ -71,8 +71,8 @@ export function Sidebar({
   page,
   visibleProjectPanels,
   onSelectSession,
-  onSwitchConsoleSession,
-  onOpenConsoleSession,
+  onSwitchHubSession,
+  onOpenHubSession,
   onOpenDialog,
   onQuickCreateSession,
   onFocus,
@@ -100,8 +100,8 @@ export function Sidebar({
   const handlers = {
     visibleProjectPanels,
     onSelectSession,
-    onSwitchConsoleSession,
-    onOpenConsoleSession,
+    onSwitchHubSession,
+    onOpenHubSession,
     onOpenDialog,
     onQuickCreateSession,
     onFocus,
@@ -146,17 +146,17 @@ export function Sidebar({
     setFolds(nextFolds);
   }
   const collapsed = new Set(projects.filter((project) => folds.get(project.id)).map((project) => project.id));
-  // Per console. Set when the Projects heading's fold button should keep offering Expand until
-  // every project of that console is expanded again. A mixed list does not change it; only
+  // Per workspace. Set when the Projects heading's fold button should keep offering Expand until
+  // every project of that workspace is expanded again. A mixed list does not change it; only
   // collapsing or expanding all of them, or pressing the button, does.
   const [expandPinned, setExpandPinned] = useState<Map<string, boolean>>(new Map());
-  // Each console's project filter (keyword and tags), held here rather than in the project list so
-  // that focus mode, which replaces the list, and switching consoles both leave it in place.
+  // Each workspace's project filter (keyword and tags), held here rather than in the project list so
+  // that focus mode, which replaces the list, and switching workspaces both leave it in place.
   const [filters, setFilters] = useState<Map<string, ProjectFilter>>(new Map());
 
-  // Opening or closing the last project, or a project arriving or leaving, can make a console
+  // Opening or closing the last project, or a project arriving or leaving, can make a workspace
   // uniformly open or shut without a press of the heading's button. The pin follows that; a
-  // mixed console is left as it was. It sets the pins only when they change: a set that changes nothing still leaves
+  // mixed workspace is left as it was. It sets the pins only when they change: a set that changes nothing still leaves
   // an update queued in this effect's lane, and the next render in another lane (a daemon event's) then costs the
   // sidebar a second render to process it.
   useEffect(() => {
@@ -168,7 +168,7 @@ export function Sidebar({
     setFolds((prev) => new Map(prev).set(id, !prev.get(id)));
 
   // Collapse or expand a whole list of projects at once. It is given the ids rather than reading
-  // the console's projects itself, so a filtered list only moves the projects it shows; the ones
+  // the workspace's projects itself, so a filtered list only moves the projects it shows; the ones
   // the filter hides keep the state they had. Pressing it again once they are all there is an
   // ordinary thing to do, so unchanged state is returned as it was and the tree is left alone.
   const setCollapsedFor = (ids: string[], value: boolean) =>
@@ -182,63 +182,63 @@ export function Sidebar({
   let content: React.ReactNode;
   if (page) {
     content = page.content;
-  } else if (!shownConsole) {
+  } else if (!shownWorkspace) {
     content = null;
   } else if (focus && "project" in focus) {
     content = (
       <ProjectFocus
         handlers={handlers}
-        console={shownConsole}
+        workspace={shownWorkspace}
         project={focus.project}
         selectedSessionId={selectedSessionId}
       />
     );
   } else if (focus) {
     content = (
-      <ConsoleSessionFocus
+      <HubSessionFocus
         handlers={handlers}
-        console={shownConsole}
-        consoleSession={focus.consoleSession}
-        projects={projects.filter((p) => p.console_id === shownConsole.id)}
+        workspace={shownWorkspace}
+        hubSession={focus.hubSession}
+        projects={projects.filter((p) => p.workspace_id === shownWorkspace.id)}
         selectedSessionId={selectedSessionId}
       />
     );
   } else {
-    const consoleProjects = projects.filter((p) => p.console_id === shownConsole.id);
-    // Every project of the console, including any a filter is hiding: the button press changes
-    // only the listed ones, but the action it offers follows the whole console.
+    const workspaceProjects = projects.filter((p) => p.workspace_id === shownWorkspace.id);
+    // Every project of the workspace, including any a filter is hiding: the button press changes
+    // only the listed ones, but the action it offers follows the whole workspace.
     const foldControl = projectFoldControl(
-      expandPinned.get(shownConsole.id) ?? false,
-      consoleProjects.map((project) => project.id),
+      expandPinned.get(shownWorkspace.id) ?? false,
+      workspaceProjects.map((project) => project.id),
       collapsed,
     );
     content = (
       <>
-        <ConsoleHeader handlers={handlers} current={shownConsole} />
+        <WorkspaceHeader handlers={handlers} current={shownWorkspace} />
         <FadedScroller stickyHeadingHeight={STICKY_HEADING_HEIGHT.list} className="min-h-0 flex-1 px-(--row-fill-inset) pb-2">
-          <ConsoleBody
-            key={shownConsole.id}
+          <WorkspaceBody
+            key={shownWorkspace.id}
             handlers={handlers}
-            console={shownConsole}
-            projects={consoleProjects}
+            workspace={shownWorkspace}
+            projects={workspaceProjects}
             selectedSessionId={selectedSessionId}
             collapsed={collapsed}
             toggle={toggle}
             setCollapsedFor={setCollapsedFor}
             foldControl={foldControl}
             onFold={() => {
-              const consoleId = shownConsole.id;
+              const workspaceId = shownWorkspace.id;
               const pin = pinAfterFoldAction(foldControl);
               setExpandPinned((prev) => {
-                if ((prev.get(consoleId) ?? false) === pin) return prev;
+                if ((prev.get(workspaceId) ?? false) === pin) return prev;
                 const next = new Map(prev);
-                next.set(consoleId, pin);
+                next.set(workspaceId, pin);
                 return next;
               });
             }}
-            filter={filters.get(shownConsole.id) ?? NO_FILTER}
+            filter={filters.get(shownWorkspace.id) ?? NO_FILTER}
             setFilter={(update) =>
-              setFilters((prev) => new Map(prev).set(shownConsole.id, update(prev.get(shownConsole.id) ?? NO_FILTER)))
+              setFilters((prev) => new Map(prev).set(shownWorkspace.id, update(prev.get(shownWorkspace.id) ?? NO_FILTER)))
             }
           />
         </FadedScroller>
@@ -248,7 +248,7 @@ export function Sidebar({
 
   return (
     <SidebarFrame
-      shownConsoleId={page || !shownConsole ? DEVICES_VIEW_KEY : shownConsole.id}
+      shownWorkspaceId={page || !shownWorkspace ? DEVICES_VIEW_KEY : shownWorkspace.id}
       focus={page ? undefined : focus}
       open={open}
       drawerAway={drawerAway}
@@ -263,26 +263,26 @@ export function Sidebar({
   );
 }
 
-/** A project's focus mode over the project's sessions and the console's console sessions. */
+/** A project's focus mode over the project's sessions and the workspace's hub sessions. */
 function ProjectFocus({
   handlers,
-  console: thisConsole,
+  workspace: thisWorkspace,
   project,
   selectedSessionId,
 }: {
   handlers: SidebarHandlers;
-  console: Console;
+  workspace: Workspace;
   project: Project;
   selectedSessionId?: string;
 }): React.ReactElement {
   const sessions = useProjectSessions(project.id);
-  const ownerSessions = useOwnerSessions(thisConsole.id);
-  // Every project row takes it, so it is kept while the console sessions stay the same.
+  const ownerSessions = useOwnerSessions(thisWorkspace.id);
+  // Every project row takes it, so it is kept while the hub sessions stay the same.
   const owners = new Map(ownerSessions.map((s) => [s.id, s]));
   return (
     <ProjectFocusView
       handlers={handlers}
-      console={thisConsole}
+      workspace={thisWorkspace}
       project={project}
       sessions={sessions}
       owners={owners}
@@ -291,26 +291,26 @@ function ProjectFocus({
   );
 }
 
-/** A console session's focus mode over every session of the console. */
-function ConsoleSessionFocus({
+/** A hub session's focus mode over every session of the workspace. */
+function HubSessionFocus({
   handlers,
-  console: thisConsole,
-  consoleSession,
+  workspace: thisWorkspace,
+  hubSession,
   projects,
   selectedSessionId,
 }: {
   handlers: SidebarHandlers;
-  console: Console;
-  consoleSession: Session;
+  workspace: Workspace;
+  hubSession: Session;
   projects: Project[];
   selectedSessionId?: string;
 }): React.ReactElement {
-  const sessions = useConsoleSessions(thisConsole.id);
+  const sessions = useHubSessions(thisWorkspace.id);
   return (
-    <ConsoleSessionFocusView
+    <HubSessionFocusView
       handlers={handlers}
-      console={thisConsole}
-      consoleSession={consoleSession}
+      workspace={thisWorkspace}
+      hubSession={hubSession}
       projects={projects}
       sessions={sessions}
       selectedSessionId={selectedSessionId}

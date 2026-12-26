@@ -17,7 +17,7 @@ final class AcceptanceSessionActionsUITests: AcceptanceTestCase {
     projectAction("New session", project)
     app.navigationBars["Open session"].waitOrFail()
     replaceText(in: field("Name prefix"), with: "Made in the app\n")
-    pick("Lead｜\(console)", in: "Report to")
+    pick("Lead｜\(workspace)", in: "Report to")
     reveal(button("Advanced"))
     tap("Advanced")
     pick(model.name, in: "Model")
@@ -134,7 +134,7 @@ final class AcceptanceSessionActionsUITests: AcceptanceTestCase {
     XCTAssertFalse(button("Unbind").exists, "A session without an owner can be unbound")
     tapMenuItem("Bind to")
     let owner = { (title: String) in
-      let name = "\(self.isolated(title))｜\(self.isolated(self.console))"
+      let name = "\(self.isolated(title))｜\(self.isolated(self.workspace))"
       return self.button("\(self.isolated(name)), \(self.isolated("Codex"))")
     }
     XCTAssertTrue(owner("Lead").waitOrFail().isEnabled)
@@ -353,7 +353,7 @@ final class AcceptanceSessionActionsUITests: AcceptanceTestCase {
   /// Opens a session of Codex in `project` through the second client, with `extra` in the request.
   private func openSession(_ title: String, project: String, adding extra: DaemonPeer.Record) throws -> String {
     let fields: DaemonPeer.Record = [
-      "console_id": consoleID, "project_id": project, "agent": "codex", "title": title,
+      "workspace_id": workspaceID, "project_id": project, "agent": "codex", "title": title,
     ]
     let session = try peer.ask("open_session", fields.merging(extra) { $1 })["session"] as? DaemonPeer.Record
     return try XCTUnwrap(session?["id"] as? String)

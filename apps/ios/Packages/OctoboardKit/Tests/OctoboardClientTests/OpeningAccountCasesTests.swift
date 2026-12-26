@@ -87,9 +87,9 @@ import Testing
         disabledDefaults: entry.accounts.contains { $0.id == nil && $0.disabled == true } ? ["claude"] : [],
         autoSelect: entry.autoSelect, now: now)
       let inherited = entry.inherited.map { $0 as any Sendable } ?? NSNull()
-      let owner = try console(["accounts": ["claude": inherited] as ProtocolFixtures.Fields])
+      let owner = try workspace(["accounts": ["claude": inherited] as ProtocolFixtures.Fields])
       let choice = AccountRules.agentOpening(
-        console: owner, project: nil, agent: "claude", context: context,
+        workspace: owner, project: nil, agent: "claude", context: context,
         groups: context.groups(defaultName: "Default"))
       #expect(choice == AccountChoice(agent: "claude", account: entry.expected), "\(entry.name)")
     }

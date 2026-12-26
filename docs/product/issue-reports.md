@@ -83,7 +83,7 @@ parameter's value.
 Every text from a failure — a raw text in the body and the text a title summary is taken from — is sanitized before
 it is put in. The removal is best effort and errs toward removing too much:
 
-- **Names of the user's records** the window knows: console and project names, session titles and terminal titles,
+- **Names of the user's records** the window knows: workspace and project names, session titles and terminal titles,
   shell terminal titles, branch names and account names become `<name>`. Project paths, project remote URLs and account
   configuration folders are replaced whole, a path as `<path>`, also in its `~` form. A name shorter than two
   characters is left alone.

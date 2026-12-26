@@ -8,7 +8,7 @@ import { PanelHeader } from "./components/panel/PanelHeader";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
 import { stubWindow } from "./appTestSupport";
 import { openSessionModelFromAnywhere } from "./dialogs/sessionModelLauncher";
-import { agentCliStatusesOf, agentCliStatusOf, consoleOf, MACOS_MACHINE, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { agentCliStatusesOf, agentCliStatusOf, workspaceOf, MACOS_MACHINE, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import type { AccountQuota, ClientRequestBody, Project } from "./protocol";
 import { DEFAULT_SETTINGS, type Daemon } from "./store";
 import { BROWSER_HOST } from "./test/hosts";
@@ -36,11 +36,11 @@ const UNKNOWN = "from_a_newer_daemon";
  * does not show (the host's path style, for one) is left to the unit tests of its reader. */
 function mountWithValues({ known = false }: { known?: boolean } = {}) {
   stubWindow(1400);
-  const console_ = consoleOf("c-newer", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
+  const workspace_ = workspaceOf("c-newer", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
   const sessions = [
-    sessionOf("s-odd", console_.id, project.id, "Odd work", known ? "idle" : UNKNOWN),
-    sessionOf("s-hub", console_.id, undefined, "Odd hub", "idle", { colour: known ? "teal" : UNKNOWN }),
+    sessionOf("s-odd", workspace_.id, project.id, "Odd work", known ? "idle" : UNKNOWN),
+    sessionOf("s-hub", workspace_.id, undefined, "Odd hub", "idle", { colour: known ? "teal" : UNKNOWN }),
   ];
   // The window of a kind this build does not know is used up; the session window beside it has room.
   const quota: AccountQuota = {
@@ -52,7 +52,7 @@ function mountWithValues({ known = false }: { known?: boolean } = {}) {
   };
   const state = {
     ...snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [project],
       sessions,
       accountQuotas: [quota],
@@ -121,7 +121,7 @@ describe.each([
     expect(sessionRow("Odd hub")?.getAttribute("aria-label")).not.toContain("Status unknown");
   });
 
-  it(`${known ? "draws" : "draws no"} colour dot on the console session`, () => {
+  it(`${known ? "draws" : "draws no"} colour dot on the hub session`, () => {
     mountWithValues({ known });
     expect(sessionRow("Odd hub")?.querySelector(".session-colour-dot") !== null).toBe(known);
   });

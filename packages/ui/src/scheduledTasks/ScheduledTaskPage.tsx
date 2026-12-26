@@ -21,7 +21,7 @@ import { useCurrentLanguage, useT } from "../i18n/react";
 import { ringForAutomaticFocus } from "../input/lastInput";
 import { Button, Spinner, TabPanel, Tabs, Tooltip } from "../primitives";
 import { SettingRow } from "../settings/SettingRow";
-import type { Console, Project, ScheduledTask, ScheduledTaskRun, Session } from "../protocol";
+import type { Workspace, Project, ScheduledTask, ScheduledTaskRun, Session } from "../protocol";
 import { useDaemonStore } from "../store";
 import { ScheduledTaskForm } from "./ScheduledTaskForm";
 import { ScheduledTaskRuns } from "./ScheduledTaskRuns";
@@ -47,7 +47,7 @@ const BODY_CLASS = "mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-4 pt
  * (`ScheduledTaskRuns`); the chosen view is kept as another task is chosen. Settings' Save and Revert are pinned in an
  * action bar at the bottom of the area, below the scroll, while that view shows; a new task's form, titled New scheduled
  * task, has the same bar with Save and Cancel and no views; with no tasks, the empty state alone, centred, which with no
- * console to start a session in offers New console (`onNewConsole`) instead. The form's draft is held above the tabs, so
+ * workspace to start a session in offers New workspace (`onNewWorkspace`) instead. The form's draft is held above the tabs, so
  * switching views keeps what was changed and not saved, while switching to another task asks first when the form holds
  * changes (`useUnsavedChanges`), and drops them once the user discards.
  * Nothing but the frame is drawn until the tasks have been read, and a failure to read them takes the area as the
@@ -55,17 +55,17 @@ const BODY_CLASS = "mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-4 pt
  * dialog or drawer is in front; a form or failure that goes away under focus (Cancel, a retry that succeeds) hands it to
  * the page's landing.
  */
-export function ScheduledTaskPage({ consoleId, drawerOpen = false, onNewConsole }: {
-  /** The current console, where a new task's target starts. */
-  consoleId: string | undefined;
+export function ScheduledTaskPage({ workspaceId, drawerOpen = false, onNewWorkspace }: {
+  /** The current workspace, where a new task's target starts. */
+  workspaceId: string | undefined;
   drawerOpen?: boolean;
-  /** Opens the dialog that makes a console, which a task needs to start a session in. */
-  onNewConsole: () => void;
+  /** Opens the dialog that makes a workspace, which a task needs to start a session in. */
+  onNewWorkspace: () => void;
 }): React.ReactElement {
   const t = useT();
   const titleId = useId();
   const { tasks, failure, retrying, retry, selectedId, adding, startAdd, askDelete, openSession } = useScheduledTasks();
-  const consoles = useDaemonStore(useShallow((s) => [...s.consoles.values()]));
+  const workspaces = useDaemonStore(useShallow((s) => [...s.workspaces.values()]));
   const projects = useDaemonStore(useShallow((s) => [...s.projects.values()]));
   const read = tasks !== undefined;
   const failed = !read && failure !== undefined;
@@ -75,7 +75,7 @@ export function ScheduledTaskPage({ consoleId, drawerOpen = false, onNewConsole 
   const [view, setView] = useState<TaskViewKey>("settings");
   const [actionBar, setActionBar] = useState<HTMLDivElement | null>(null);
   const task = tasks?.find((one) => one.id === selectedId);
-  const startConsole = consoles.find((one) => one.id === consoleId)?.id ?? consoles[0]?.id;
+  const startWorkspace = workspaces.find((one) => one.id === workspaceId)?.id ?? workspaces[0]?.id;
 
   // Opening the page moves focus into it, once the tasks have been read (or could not be) and so there is a control to
   // land on; not over a dialog or a control of the page that already has it. A mouse open shows no ring
@@ -124,13 +124,13 @@ export function ScheduledTaskPage({ consoleId, drawerOpen = false, onNewConsole 
 
   let body: React.ReactNode = null;
   if (read) {
-    if (startConsole === undefined) {
-      // A task starts its session in a console, so there is nothing to make until there is one.
+    if (startWorkspace === undefined) {
+      // A task starts its session in a workspace, so there is nothing to make until there is one.
       return emptyPage(
-        <CenteredEmptyPanel icon={Clock} headingLevel={1} headingId={titleId} message={t("welcome.heading")} description={t("scheduledTasks.noConsoles.description")} action={{ label: t("rail.newConsole"), icon: Plus, onPress: onNewConsole }} />,
+        <CenteredEmptyPanel icon={Clock} headingLevel={1} headingId={titleId} message={t("welcome.heading")} description={t("scheduledTasks.noWorkspaces.description")} action={{ label: t("rail.newWorkspace"), icon: Plus, onPress: onNewWorkspace }} />,
       );
     } else if (adding) {
-      body = <NewTaskView titleId={titleId} consoleId={startConsole} consoles={consoles} projects={projects} actionBar={actionBar} />;
+      body = <NewTaskView titleId={titleId} workspaceId={startWorkspace} workspaces={workspaces} projects={projects} actionBar={actionBar} />;
     } else if (tasks.length === 0) {
       // None: the empty state alone, centred in the area, with the line that says what a scheduled task does. Its
       // heading is the page's.
@@ -139,7 +139,7 @@ export function ScheduledTaskPage({ consoleId, drawerOpen = false, onNewConsole 
       );
     } else if (task) {
       body = (
-        <TaskView key={task.id} titleId={titleId} task={task} view={view} onViewChange={setView} consoleId={startConsole} consoles={consoles} projects={projects} actionBar={actionBar} onOpenSession={openSession} onDelete={askDelete} />
+        <TaskView key={task.id} titleId={titleId} task={task} view={view} onViewChange={setView} workspaceId={startWorkspace} workspaces={workspaces} projects={projects} actionBar={actionBar} onOpenSession={openSession} onDelete={askDelete} />
       );
     }
   }
@@ -156,20 +156,20 @@ export function ScheduledTaskPage({ consoleId, drawerOpen = false, onNewConsole 
 }
 
 /** A new task's form under its heading, with the draft it holds. */
-function NewTaskView({ titleId, consoleId, consoles, projects, actionBar }: {
+function NewTaskView({ titleId, workspaceId, workspaces, projects, actionBar }: {
   titleId: string;
-  consoleId: string;
-  consoles: Console[];
+  workspaceId: string;
+  workspaces: Workspace[];
   projects: Project[];
   actionBar: HTMLElement | null;
 }): React.ReactElement {
   const t = useT();
   const { save, cancelAdd } = useScheduledTasks();
-  const draft = useTaskDraft({ task: undefined, consoleId, consoles, projects, onSave: (change) => save(undefined, change) });
+  const draft = useTaskDraft({ task: undefined, workspaceId, workspaces, projects, onSave: (change) => save(undefined, change) });
   return (
     <>
       <h1 id={titleId} className="text-2xl font-semibold">{t("scheduledTasks.new")}</h1>
-      <ScheduledTaskForm draft={draft} consoles={consoles} projects={projects} actionBar={actionBar} autoFocus onCancel={cancelAdd} />
+      <ScheduledTaskForm draft={draft} workspaces={workspaces} projects={projects} actionBar={actionBar} autoFocus onCancel={cancelAdd} />
     </>
   );
 }
@@ -177,13 +177,13 @@ function NewTaskView({ titleId, consoleId, consoles, projects, actionBar }: {
 /** A saved task under its header: the views Settings and Run history, each mounted while it shows. The draft of the
  * form is held here, above the tabs, so that what was changed survives a look at Run history, and the runs are listed
  * here, for the header's last run and the history. */
-function TaskView({ titleId, task, view, onViewChange, consoleId, consoles, projects, actionBar, onOpenSession, onDelete }: {
+function TaskView({ titleId, task, view, onViewChange, workspaceId, workspaces, projects, actionBar, onOpenSession, onDelete }: {
   titleId: string;
   task: ScheduledTask;
   view: TaskViewKey;
   onViewChange: (view: TaskViewKey) => void;
-  consoleId: string;
-  consoles: Console[];
+  workspaceId: string;
+  workspaces: Workspace[];
   projects: Project[];
   actionBar: HTMLElement | null;
   onOpenSession: (session: Session) => void;
@@ -193,14 +193,14 @@ function TaskView({ titleId, task, view, onViewChange, consoleId, consoles, proj
   const hostPaths = useHostPaths();
   const { save } = useScheduledTasks();
   const runs = useScheduledTaskRuns(task.id);
-  const draft = useTaskDraft({ task, consoleId, consoles, projects, onSave: (change) => save(task.id, change) });
+  const draft = useTaskDraft({ task, workspaceId, workspaces, projects, onSave: (change) => save(task.id, change) });
   return (
     <>
       <TaskHeader titleId={titleId} task={task} runs={runs.runs} />
       <Tabs variant="underline" selectedKey={view} onSelectionChange={(key) => onViewChange(key as TaskViewKey)} className="gap-6">
         <TextTabStrip underline="groove" label={t("scheduledTasks.view.label")} tabs={[{ id: "settings", label: t("scheduledTasks.view.settings") }, { id: "runs", label: t("scheduledTasks.view.runs") }]} />
         <TabPanel id="settings" className="mt-0 flex flex-col gap-6 p-0">
-          <ScheduledTaskForm draft={draft} consoles={consoles} projects={projects} actionBar={actionBar} />
+          <ScheduledTaskForm draft={draft} workspaces={workspaces} projects={projects} actionBar={actionBar} />
           <FormCard>
             {/* The row's own padding is the card's. */}
             <div className="-my-4">
@@ -236,7 +236,7 @@ function TaskHeader({ titleId, task, runs }: { titleId: string; task: ScheduledT
   const { running, runNow } = useScheduledTasks();
   const hostPaths = useHostPaths();
   const name = taskName(task, hostPaths.style);
-  const target = useTarget(task.console_id, task.project_id);
+  const target = useTarget(task.workspace_id, task.project_id);
   const when = scheduleWords(t, language, task.schedule, zone);
   const TargetIcon = task.project_id ? Folder : SquareTerminal;
   const executing = useTaskAtWork(task);

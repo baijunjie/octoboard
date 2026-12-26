@@ -32,7 +32,7 @@ pub(crate) struct TaskChange {
 /// Where the task is after the change, and which agent the dialog names for it.
 pub(crate) struct TaskPlace {
     pub agent: AgentId,
-    pub console: String,
+    pub workspace: String,
     pub project: Option<String>,
 }
 
@@ -83,7 +83,7 @@ pub(crate) async fn ask_to_change_task(
     let request = Request::new(
         caller,
         place.agent,
-        place.console,
+        place.workspace,
         place.project,
         Ask::ScheduledTask(change),
         false,

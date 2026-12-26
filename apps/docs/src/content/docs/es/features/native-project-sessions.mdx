@@ -19,18 +19,18 @@ En una sesión de proyecto puedes hablar con el agente directamente en la carpet
 - <strong>El proyecto conserva su configuración.</strong> El agente encuentra el archivo de instrucciones, los skills, los hooks y las reglas de permisos del proyecto igual que fuera de {productName}. Los servidores MCP del proyecto funcionan junto al de {productName}. Si el proyecto define un hook y {productName} tiene el suyo, se ejecutan los dos.
 - <strong>{productName} no escribe en el proyecto ni en los ajustes del agente.</strong> No añade archivos de instrucciones, archivos de ajustes ni hooks al proyecto ni modifica la configuración del agente. Cuando añade algo a una sesión, como hooks de estado o su propio servidor MCP, solo lo proporciona al iniciarla. Las pocas excepciones corresponden a funciones que usas o activas. [Tu sistema queda como estaba](../../your-system/) enumera cada una y explica cómo deshacerla o por qué se conserva. Las acciones de Git (hacer pull, incluso de forma automática, cambiar de rama, restaurar y hacer push) modifican el proyecto solo cuando las eliges o las activas.
 - <strong>La decisión de confiar en la carpeta de un proyecto depende de ti y del agente.</strong> {productName} nunca decide por su cuenta. Si un agente pregunta si puede confiar en la carpeta, {productName} solo responde después de que le hayas dado permiso para ese proyecto. El propio agente guarda la decisión. Hasta que se confíe en la carpeta, el agente deja sin aplicar parte de la configuración del proyecto: Grok Build no carga sus instrucciones, hooks ni servidores MCP y Claude Code ignora las reglas de autorización del proyecto. En el caso de Grok Build, {productName} copia a tu registro de confianza la entrada que escribió Grok.
-- <strong>Cada proyecto puede tener su propio agente, cuenta y modelo.</strong> Los ajustes del proyecto guardan su agente predeterminado y, por cada agente, la cuenta, el modelo y el esfuerzo de razonamiento que usan sus sesiones. Lo que dejes sin configurar se hereda de la consola. Las sesiones de proyectos distintos funcionan de forma independiente, cada una en su propia carpeta.
+- <strong>Cada proyecto puede tener su propio agente, cuenta y modelo.</strong> Los ajustes del proyecto guardan su agente predeterminado y, por cada agente, la cuenta, el modelo y el esfuerzo de razonamiento que usan sus sesiones. Lo que dejes sin configurar se hereda del espacio de trabajo. Las sesiones de proyectos distintos funcionan de forma independiente, cada una en su propia carpeta.
 - <strong>Una protección opcional limita cada sesión a su proyecto.</strong> Con <strong>Limitar las sesiones a su propio proyecto</strong> activado, si una sesión de proyecto edita archivos o actualiza una rama de otro proyecto registrado, se detiene y recibe la indicación de pedir una sesión de ese proyecto.
 
 <Aside type="caution" title="Límites de la protección">
-La protección está desactivada de forma predeterminada y solo se aplica a las sesiones de proyecto. Las sesiones de consola y tu propia terminal quedan fuera de su alcance. Comprueba las herramientas de edición del agente y los cambios en las ramas, así que un archivo escrito mediante un comando de shell solo se detecta al incluirlo en un commit. La comprobación de ediciones se aplica a partir del siguiente inicio de cada sesión, mientras que la de commits y ramas se aplica de inmediato a las sesiones que ya se ejecutan. La protección nunca revierte cambios sin commit en otro proyecto. Si no puede decidir, permite la acción.
+La protección está desactivada de forma predeterminada y solo se aplica a las sesiones de proyecto. Las sesiones centrales y tu propia terminal quedan fuera de su alcance. Comprueba las herramientas de edición del agente y los cambios en las ramas, así que un archivo escrito mediante un comando de shell solo se detecta al incluirlo en un commit. La comprobación de ediciones se aplica a partir del siguiente inicio de cada sesión, mientras que la de commits y ramas se aplica de inmediato a las sesiones que ya se ejecutan. La protección nunca revierte cambios sin commit en otro proyecto. Si no puede decidir, permite la acción.
 </Aside>
 
 ## Cómo usarlo
 
 <Steps>
 
-1. Selecciona <strong>Nueva consola</strong>, ponle un nombre como «Proyectos personales», elige el agente predeterminado y créala. Si ya tienes una consola para guardar tus proyectos y sesiones, salta este paso.
+1. Selecciona <strong>Nuevo espacio de trabajo</strong>, ponle un nombre como «Proyectos personales», elige el agente predeterminado y créalo. Si ya tienes un espacio de trabajo para guardar tus proyectos y sesiones, salta este paso.
 2. Elige <strong>Añadir proyecto</strong> y selecciona la carpeta de un proyecto que conozcas.
 3. Elige <strong>Nueva sesión</strong> debajo del proyecto, comprueba el agente y la cuenta y selecciona <strong>Abrir</strong>. Si el agente pregunta si confías en la carpeta, revisa la ruta antes de decidir.
 4. Escribe «Indica el directorio de trabajo y las carpetas principales del proyecto» y comprueba las rutas de la respuesta.
@@ -39,11 +39,11 @@ La protección está desactivada de forma predeterminada y solo se aplica a las 
 
 ## Ajustar la configuración predeterminada del proyecto
 
-Abre el menú del proyecto y elige <strong>Ajustes del proyecto</strong>. Puedes definir el agente predeterminado, la cuenta, el modelo y el esfuerzo de razonamiento. Al abrir una sesión, el agente elegido manualmente tiene prioridad, seguido de los ajustes del proyecto y los de la consola.
+Abre el menú del proyecto y elige <strong>Ajustes del proyecto</strong>. Puedes definir el agente predeterminado, la cuenta, el modelo y el esfuerzo de razonamiento. Al abrir una sesión, el agente elegido manualmente tiene prioridad, seguido de los ajustes del proyecto y los del espacio de trabajo.
 
 Abre <strong>Avanzado</strong> y elige la pestaña del agente en <strong>Configuración de inicio del agente</strong> para ajustar el modelo y el esfuerzo de razonamiento. La sección <strong>Flujo de trabajo de Git</strong> de abajo se aplica a todo el proyecto.
 
-<Screenshot id="project-launch-settings" alt="El diálogo «Ajustes del proyecto» muestra que el agente predeterminado y los ajustes de inicio se heredan de la consola." />
+<Screenshot id="project-launch-settings" alt="El diálogo «Ajustes del proyecto» muestra que el agente predeterminado y los ajustes de inicio se heredan del espacio de trabajo." />
 
 ## Limitar los cambios al proyecto de la sesión
 

@@ -108,14 +108,14 @@ public enum RequestForms {
   }
 
   /// What a switch form's model, effort and switches start on: the session's own launch over what its project or
-  /// console gives it, with `inherited` and `display` for the pickers.
+  /// workspace gives it, with `inherited` and `display` for the pickers.
   public static func switchStart(
-    session: ControlOutput.Session, console: ControlOutput.Console, project: ControlOutput.Project?,
+    session: ControlOutput.Session, workspace: ControlOutput.Workspace, project: ControlOutput.Project?,
     providers: [ControlOutput.ProviderInfo]
   ) -> (launch: ControlOutput.Launch, inherited: ControlOutput.Launch, display: ControlOutput.ModelDisplay?) {
     let display = providers.first { $0.id == session.agent }?.modelDisplay
     let inherited = LaunchRules.inherited(
-      console: console, project: project, agent: session.agent, display: display,
+      workspace: workspace, project: project, agent: session.agent, display: display,
       projectSession: session.kind == .project)
     var own = LaunchRules.Overrides()
     own.model = session.model

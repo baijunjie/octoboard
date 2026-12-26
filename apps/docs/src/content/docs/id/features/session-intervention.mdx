@@ -17,9 +17,9 @@ Saat beberapa sesi berjalan, periksa bilah samping untuk melihat sesi mana yang 
 
 - <strong>Status berasal dari laporan agen sendiri.</strong> {productName} mengikuti hook dan peristiwa agen untuk mengetahui kapan giliran dimulai, menunggu masukan, atau berakhir. Dalam situasi yang tidak dilaporkan agen, {productName} membaca terminal, misalnya judul yang ditampilkan Codex saat membutuhkan Anda.
 - <strong>Warna menunjukkan apa yang dibutuhkan sesi.</strong> Oranye berarti sesi membutuhkan Anda (<strong>Menunggu Anda</strong>, <strong>Tidak aktif</strong>). Hijau berarti sesi siap menerima masukan (<strong>Dijeda</strong>, <strong>Selesai</strong>, <strong>Menunggu instruksi</strong>, <strong>Sesi anak sedang bekerja</strong>, <strong>Bekerja di latar belakang</strong>). Biru berarti sesi sibuk (<strong>Bekerja</strong>). Abu-abu berarti sesi belum dapat menerima masukan (<strong>Memulai</strong>, <strong>Beralih akun</strong>, <strong>Menghubungkan kembali</strong>, <strong>Terinterupsi</strong>). <strong>Status tidak diketahui</strong> ditampilkan sebagai lingkaran kosong bergaris putus-putus jika jendela ini tidak mengenali statusnya.
-- <strong>Sesi yang menunggu mudah ditemukan.</strong> Barisnya menampilkan ikon tangan terangkat. Ikon juga muncul pada proyek saat diciutkan dan pada avatar konsolnya di bilah navigasi. {productName} menampilkan satu pemberitahuan sistem ketika sesi mulai menunggu, kecuali Anda telah menonaktifkan <strong>Beri tahu saat sesi menunggu Anda</strong>.
-- <strong>Campur tangan dengan mengetik langsung.</strong> Terminal sesi aktif. Tombol yang Anda tekan langsung diteruskan ke agen, seperti di terminal biasa. Jawab permintaan izin atau pertanyaan di tempat pertanyaan itu muncul. Untuk mengubah instruksi sesi yang berjalan, ketik pesan, baik sesi dimulai oleh Anda maupun oleh sesi konsol.
-- <strong>Putus giliran dengan tombol interupsi agen.</strong> Tekan tombol interupsi agen di terminal sesi karena jendela tidak menyediakan tombol henti. Proses dan percakapan tetap ada, dan sesi menampilkan <strong>Dijeda</strong>, siap menerima pesan berikutnya. Sesi konsol atau sesi lain yang memulai sesi dapat memutus giliran sesi miliknya dengan cara sama. Pada status <strong>Terinterupsi</strong>, proses sesi sudah berakhir dan memilih barisnya akan melanjutkan sesi.
+- <strong>Sesi yang menunggu mudah ditemukan.</strong> Barisnya menampilkan ikon tangan terangkat. Ikon juga muncul pada proyek saat diciutkan dan pada avatar ruang kerjanya di bilah navigasi. {productName} menampilkan satu pemberitahuan sistem ketika sesi mulai menunggu, kecuali Anda telah menonaktifkan <strong>Beri tahu saat sesi menunggu Anda</strong>.
+- <strong>Campur tangan dengan mengetik langsung.</strong> Terminal sesi aktif. Tombol yang Anda tekan langsung diteruskan ke agen, seperti di terminal biasa. Jawab permintaan izin atau pertanyaan di tempat pertanyaan itu muncul. Untuk mengubah instruksi sesi yang berjalan, ketik pesan, baik sesi dimulai oleh Anda maupun oleh sesi hub.
+- <strong>Putus giliran dengan tombol interupsi agen.</strong> Tekan tombol interupsi agen di terminal sesi karena jendela tidak menyediakan tombol henti. Proses dan percakapan tetap ada, dan sesi menampilkan <strong>Dijeda</strong>, siap menerima pesan berikutnya. Sesi hub atau sesi lain yang memulai sesi dapat memutus giliran sesi miliknya dengan cara sama. Pada status <strong>Terinterupsi</strong>, proses sesi sudah berakhir dan memilih barisnya akan melanjutkan sesi.
 
 <Aside type="caution" title="Batasan">
 - Aplikasi menganggap giliran sudah selesai jika agen mengakhiri giliran dengan pertanyaan berbentuk teks biasa. Sesi menampilkan <strong>Selesai</strong> alih-alih <strong>Menunggu Anda</strong>.
@@ -34,10 +34,10 @@ Saat beberapa sesi berjalan, periksa bilah samping untuk melihat sesi mana yang 
 <Steps>
 
 1. Lihat ikon status di baris sesi pada bilah samping. Proyek yang diciutkan menampilkan ikon sesi yang paling membutuhkan perhatian, sehingga proyek boleh tetap tertutup. Arahkan penunjuk ke ikon untuk membaca nama status.
-2. Cari sesi yang sedang menunggu Anda. Ikon tangan terangkat di bawah bilah navigasi menghitung jumlah sesi yang menunggu. Tekan untuk memilih sesi berikutnya, lalu tekan lagi untuk berpindah ke sesi setelahnya. Anda juga dapat memilih avatar konsol di bilah navigasi, yang memiliki lencana sesi paling mendesak.
+2. Cari sesi yang sedang menunggu Anda. Ikon tangan terangkat di bawah bilah navigasi menghitung jumlah sesi yang menunggu. Tekan untuk memilih sesi berikutnya, lalu tekan lagi untuk berpindah ke sesi setelahnya. Anda juga dapat memilih avatar ruang kerja di bilah navigasi, yang memiliki lencana sesi paling mendesak.
 3. Jika [kartu pertanyaan](../questions/) muncul, jawab di kartu itu. Tanggapi perintah dan permintaan izin dari agen di terminal.
 4. Untuk menghentikan giliran, tekan tombol interupsi agen di terminalnya. Baris sesi berubah ke <strong>Dijeda</strong>.
-5. Untuk melihat kartu sesi dari satu proyek atau satu sesi konsol, pilih <strong>Mode fokus</strong> dari menu proyek atau sesi. Pilih <strong>Keluar dari mode fokus</strong> untuk kembali.
+5. Untuk melihat kartu sesi dari satu proyek atau satu sesi hub, pilih <strong>Mode fokus</strong> dari menu proyek atau sesi. Pilih <strong>Keluar dari mode fokus</strong> untuk kembali.
 
 </Steps>
 
@@ -55,6 +55,6 @@ Sesi yang Anda jawab beralih dari <strong>Menunggu Anda</strong> ke <strong>Beke
 ## Selanjutnya
 
 - [Penyusun pesan](../message-composer/): siapkan instruksi berikutnya, lampirkan file, dan pilih waktu pengiriman.
-- [Koordinasi lintas proyek](../cross-project-work/): sesi yang dimulai sesi konsol mengirim laporan kepadanya.
+- [Koordinasi lintas proyek](../cross-project-work/): sesi yang dimulai sesi hub mengirim laporan kepadanya.
 - [Pemantauan proses](../process-monitoring/): lihat apa yang masih berjalan setelah sesi berhenti.
 - [Cegah tidur](../keep-awake/): jaga komputer tetap menyala saat agen bekerja dan Anda pergi.

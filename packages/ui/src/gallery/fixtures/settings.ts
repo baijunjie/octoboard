@@ -19,7 +19,7 @@ import { USED_UP_MIX, manyClaudeAccounts, quotaFailure, quotaOf, quotaWindow, PE
 
 const GROUP = "Settings";
 
-const { console: console_, web, api, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
 
 /** Sign-in emails of the accounts that have one; LONG_EMAIL is longer than the name column of the accounts table. */
 const DEFAULT_EMAIL = "dev@octoboard.example";
@@ -27,7 +27,7 @@ const WORK_EMAIL = "dev@work.octoboard.example";
 const LONG_EMAIL = "platform-engineering.release-automation@internal-platform.acme-corporation.example";
 
 const state = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
   sessions,
   trustedDirectories: ["/Users/dev/code", "/Users/dev/work/clients/acme-corporation/internal-platform"],
@@ -237,7 +237,7 @@ const disabledState: Scenario["state"] = {
       accountOf("a-trial", "claude", "Trial", "/Users/dev/.claude-trial", { disabled: true }),
     ],
   },
-  sessions: new Map([...quotaState.sessions!.values(), sessionOf("s-web-trial", SAMPLE.console.id, SAMPLE.web.id, "Try the sign-in flow", "working", { account_id: "a-trial" })].map((session) => [session.id, session])),
+  sessions: new Map([...quotaState.sessions!.values(), sessionOf("s-web-trial", SAMPLE.workspace.id, SAMPLE.web.id, "Try the sign-in flow", "working", { account_id: "a-trial" })].map((session) => [session.id, session])),
   accountQuotas: [
     ...quotaState.accountQuotas!.filter((quota) => quota.agent !== "claude" || quota.account !== "a-work"),
     quotaOf("claude", "a-trial", null, [], {
@@ -394,7 +394,7 @@ const addAgentState: Scenario["state"] = {
   agentAvailability: new Map(browserState.agentAvailability).set("grok", { agent: "grok", availability: "available", default_account_dir: "/Users/dev/.grok" }),
 };
 
-/** Everything that still uses Claude Code: a console, both projects and four sessions of it. */
+/** Everything that still uses Claude Code: a workspace, both projects and four sessions of it. */
 const inUseState: Scenario["state"] = {
   ...quotaState,
   projects: new Map([web, api].map((project) => [project.id, { ...project, default_agent: "claude" as const }])),
@@ -651,7 +651,7 @@ const sharingInUseState: Scenario["state"] = {
  * The paths are the Windows ones the daemon reports. */
 function sharingUnlinkableState(share: boolean): Scenario["state"] {
   return snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [web, api],
     sessions,
     settings: {
@@ -789,16 +789,16 @@ const WORK_DIR = browserState.settings!.accounts[0].config_dir;
 /** Work with live sessions on its directory: three recorded under its id (working, waiting for the user, starting) and one
  * that only has its directory (idle). An archived session of Work and a session of Client are not among those that block. */
 const workRunningState: Scenario["state"] = (() => {
-  const [consoleSession, web1, web2, api1] = SAMPLE.sessions;
+  const [hubSession, web1, web2, api1] = SAMPLE.sessions;
   return {
     ...browserState,
     sessions: new Map([
-      { ...consoleSession, account_id: "a-long" },
+      { ...hubSession, account_id: "a-long" },
       { ...web1, account_id: "a-work", holder_link: "pending" as const },
       { ...web2, config_dir: WORK_DIR },
       { ...api1, account_id: "a-work" },
-      sessionOf("s-web-3", SAMPLE.console.id, SAMPLE.web.id, "Draft the release notes", "starting", { account_id: "a-work" }),
-      sessionOf("s-web-old", SAMPLE.console.id, SAMPLE.web.id, "Earlier layout work", "archived", { account_id: "a-work" }),
+      sessionOf("s-web-3", SAMPLE.workspace.id, SAMPLE.web.id, "Draft the release notes", "starting", { account_id: "a-work" }),
+      sessionOf("s-web-old", SAMPLE.workspace.id, SAMPLE.web.id, "Earlier layout work", "archived", { account_id: "a-work" }),
     ].map((session) => [session.id, session])),
   };
 })();
@@ -2245,7 +2245,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Remove agent confirmation, agent still in use",
-    description: "Removing Claude Code, which a console and both projects have as their default agent and four sessions run on: after the lead sentence, a bulleted list says what still uses it. Each line says how its kind uses the agent, then the names: the console and projects have it as their default agent, the sessions use it. Every name is a chip with no parentheses (more than five of a kind are only counted).",
+    description: "Removing Claude Code, which a workspace and both projects have as their default agent and four sessions run on: after the lead sentence, a bulleted list says what still uses it. Each line says how its kind uses the agent, then the names: the workspace and projects have it as their default agent, the sessions use it. Every name is a chip with no parentheses (more than five of a kind are only counted).",
     state: inUseState,
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),

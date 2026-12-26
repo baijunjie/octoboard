@@ -181,14 +181,11 @@ mod tests {
         let (state, dir) = app_state("relay-hook");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
-                "s",
-                SessionStatus::Idle,
-            ))
+            .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
             .unwrap();
         let relay = Arc::new(DaemonRelay::new(state.clone()));
         let holders = in_process_relaying(dir.join("holders"), relay).expect("holders");
@@ -240,14 +237,11 @@ mod tests {
         let (state, dir) = app_state("relay-hook-event");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
-                "s",
-                SessionStatus::Idle,
-            ))
+            .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
             .unwrap();
         let relay = Arc::new(DaemonRelay::new(state.clone()));
         let holders = in_process_relaying(dir.join("holders"), relay).expect("holders");
@@ -289,14 +283,11 @@ mod tests {
         let (state, dir) = app_state("relay-adoption");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state
             .store
-            .insert_session(&crate::test_support::console_session(
-                "s",
-                SessionStatus::Idle,
-            ))
+            .insert_session(&crate::test_support::hub_session("s", SessionStatus::Idle))
             .unwrap();
         state.begin_adoption();
         let relay = DaemonRelay::new(state.clone());

@@ -232,7 +232,7 @@ function groupsOf(trees: ProcessTree[]): Group[] {
  * goes away while it or its button holds focus hands focus to the panel. */
 function ProcessList({ grouped, offersKeep, trees, error, acting, onStop, onKeep }: {
   grouped: boolean;
-  /** Whether the trees of one session offer Keep: not a console session's. */
+  /** Whether the trees of one session offer Keep: not a hub session's. */
   offersKeep: boolean;
   trees: ProcessTree[] | undefined;
   error: ErrorPresentation | undefined;

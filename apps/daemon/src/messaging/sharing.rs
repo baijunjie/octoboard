@@ -1,4 +1,4 @@
-//! Information one session shares with another — any session with any other, console sessions
+//! Information one session shares with another — any session with any other, hub sessions
 //! included: the message the receiver reads, and the copy its owner is sent.
 //!
 //! Information is not instruction, and a message is only text written into the receiver's

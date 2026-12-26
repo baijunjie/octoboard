@@ -7,9 +7,9 @@ import { droppedFilesParams } from "./droppedFileEntries";
 import { diagnosticText, failureSummaryText } from "./errorText";
 import { translatorFor } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 
-const records = { consoles: new Map<string, Console>(), projects: new Map<string, Project>(), sessions: new Map<string, Session>() };
+const records = { workspaces: new Map<string, Workspace>(), projects: new Map<string, Project>(), sessions: new Map<string, Session>() };
 const t: Parameters<typeof failureSummaryText>[0] = translatorFor("en");
 
 it.each([

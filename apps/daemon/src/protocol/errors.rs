@@ -7,8 +7,8 @@ use super::codes::{error_code, Code};
 use super::events::Event;
 use super::AgentId;
 
-/// The named values a coded message is filled with. A parameter that names a console, a project or
-/// a session is that record's id under the param name `console`, `project` or `session`, so the
+/// The named values a coded message is filled with. A parameter that names a workspace, a project or
+/// a session is that record's id under the param name `workspace`, `project` or `session`, so the
 /// client can show the record's current name; anything else is passed as text, verbatim.
 pub type Params = BTreeMap<String, String>;
 
@@ -77,11 +77,11 @@ impl CodedError {
         })
     }
 
-    pub fn unknown_console(id: &str) -> anyhow::Error {
+    pub fn unknown_workspace(id: &str) -> anyhow::Error {
         Self::raised(
-            error_code::UNKNOWN_CONSOLE,
-            format!("unknown console {id}"),
-            &[("console", id)],
+            error_code::UNKNOWN_WORKSPACE,
+            format!("unknown workspace {id}"),
+            &[("workspace", id)],
         )
     }
 
@@ -384,12 +384,12 @@ mod tests {
     /// along for one that does not know the code.
     #[test]
     fn an_error_and_a_notice_carry_a_code_and_named_params() {
-        let error = CodedError::unknown_console("console-7");
+        let error = CodedError::unknown_workspace("workspace-7");
         let coded = error.downcast_ref::<CodedError>().expect("coded");
         let event = serde_json::to_value(coded.reply(Some("request-1".to_string()))).unwrap();
-        assert_eq!(event["code"], "unknown_console");
-        assert_eq!(event["params"]["console"], "console-7");
-        assert_eq!(event["message"], "unknown console console-7");
+        assert_eq!(event["code"], "unknown_workspace");
+        assert_eq!(event["params"]["workspace"], "workspace-7");
+        assert_eq!(event["message"], "unknown workspace workspace-7");
 
         let event =
             serde_json::to_value(Event::from_error(None, &anyhow::anyhow!("boom"))).unwrap();

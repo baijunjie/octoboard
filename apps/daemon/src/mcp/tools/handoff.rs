@@ -127,17 +127,17 @@ async fn handoff_session_to_the_end(
 /// The account of the session of `agent` that `target` is handed off to when neither the call nor
 /// the user names one: as for a session the caller starts in `target`'s project naming `agent`
 /// ([`choice_for_started_session`]), so `None` leaves it to the project's account for the agent,
-/// else the console's.
+/// else the workspace's.
 fn unnamed_account(
     state: &Arc<AppState>,
     caller: &Session,
     target: &Session,
     agent: AgentId,
 ) -> Result<Option<Option<String>>> {
-    let console = state
+    let workspace = state
         .store
-        .get_console(&target.console_id)?
-        .ok_or_else(|| anyhow!("the console of `{}` no longer exists", target.id))?;
+        .get_workspace(&target.workspace_id)?
+        .ok_or_else(|| anyhow!("the workspace of `{}` no longer exists", target.id))?;
     let project = match target.project_id.as_deref() {
         Some(id) => state.store.get_project(id)?,
         None => None,
@@ -145,7 +145,7 @@ fn unnamed_account(
     Ok(choice_for_started_session(
         state,
         caller,
-        &console,
+        &workspace,
         project.as_ref(),
         Some(agent),
         |_| Ok(None),
@@ -306,7 +306,7 @@ async fn perform(
 mod tests {
     use super::*;
     use crate::mcp::test_support::{
-        account, arguments, peer_state, project_session, shared_console_state, Launches, Started,
+        account, arguments, peer_state, project_session, shared_workspace_state, Launches, Started,
     };
     use crate::protocol::{AgentId, Event, SessionRequestAction, SessionStatus};
     use crate::test_support::{
@@ -332,13 +332,13 @@ mod tests {
         assert!(!heard.contains("handed off"), "{heard}");
     }
 
-    /// A console session hands off a session of its own: the new session, of the agent asked for,
-    /// is the console session's like the original was, with the note in its opening prompt; the
+    /// A hub session hands off a session of its own: the new session, of the agent asked for,
+    /// is the hub session's like the original was, with the note in its opening prompt; the
     /// original is archived; the caller is told what moved by the result, and is sent no message
     /// of its own for it.
     #[tokio::test]
-    async fn a_console_session_hands_off_a_session_of_its_own() {
-        let (state, _dir) = shared_console_state("handoff-console");
+    async fn a_hub_session_hands_off_a_session_of_its_own() {
+        let (state, _dir) = shared_workspace_state("handoff-workspace");
         state.store.set_auto_approve_handoffs(true).unwrap();
         let caller = running(&state, "a");
         let _original = running(&state, "of-a");
@@ -387,7 +387,7 @@ mod tests {
             "Read that file first",
             "> Start with the failing test.",
             "The original is archived; what it held is yours now",
-            "Your role is coordinator and your parent session is the console session `a`",
+            "Your role is coordinator and your parent session is the hub session `a`",
         ] {
             assert!(opening.contains(expected), "missing {expected}: {opening}");
         }
@@ -419,7 +419,7 @@ mod tests {
         state.store.set_auto_approve_handoffs(true).unwrap();
         let caller = running(&state, "starter");
         let _mine = running(&state, "mine");
-        let mut owned = project_session("owned-by-mine", "console-1", Some("mine"));
+        let mut owned = project_session("owned-by-mine", "workspace-1", Some("mine"));
         owned.status = SessionStatus::Archived;
         state.store.insert_session(&owned).unwrap();
         let (launches, started) = (Launches::default(), Started::default());
@@ -457,7 +457,7 @@ mod tests {
     /// session's from then on.
     #[tokio::test]
     async fn a_handoff_is_not_refused_for_background_work_or_a_working_child() {
-        let (state, _dir) = shared_console_state("handoff-background-child");
+        let (state, _dir) = shared_workspace_state("handoff-background-child");
         state.store.set_auto_approve_handoffs(true).unwrap();
         let _caller = running(&state, "a");
         let _original = running(&state, "of-a");
@@ -470,7 +470,7 @@ mod tests {
                 ..Default::default()
             }]),
         );
-        let mut child = project_session("working-child", "console-1", Some("of-a"));
+        let mut child = project_session("working-child", "workspace-1", Some("of-a"));
         child.status = SessionStatus::Working;
         state.store.insert_session(&child).unwrap();
         let (launches, started) = (Launches::default(), Started::default());
@@ -502,7 +502,7 @@ mod tests {
     /// agent and no account is named, the caller's own account.
     #[tokio::test]
     async fn a_handoff_to_the_callers_agent_takes_the_callers_account_and_the_title_given() {
-        let (state, _dir) = shared_console_state("handoff-callers-account");
+        let (state, _dir) = shared_workspace_state("handoff-callers-account");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state
             .store
@@ -551,7 +551,7 @@ mod tests {
     /// where a launch on it would be refused.
     #[tokio::test]
     async fn a_handoff_passes_over_the_callers_account_while_its_sharing_change_runs() {
-        let (state, _dir) = shared_console_state("handoff-sharing-caller");
+        let (state, _dir) = shared_workspace_state("handoff-sharing-caller");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state.store.set_auto_select_account(true).unwrap();
         let account = account("codex-work", AgentId::CODEX, "Work", "/tmp/codex-work");
@@ -593,7 +593,7 @@ mod tests {
     /// whose weekly window resets soonest over the caller's own.
     #[tokio::test]
     async fn a_handoff_takes_the_soonest_weekly_reset_when_automatic_selection_is_on() {
-        let (state, _dir) = shared_console_state("handoff-follows-auto-select");
+        let (state, _dir) = shared_workspace_state("handoff-follows-auto-select");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state.store.set_auto_select_account(true).unwrap();
         for (id, dir) in [
@@ -665,7 +665,7 @@ mod tests {
     /// An account the user turned off is refused before the user is asked.
     #[tokio::test]
     async fn a_handoff_to_a_turned_off_account_is_refused_without_asking() {
-        let (state, _dir) = shared_console_state("handoff-turned-off");
+        let (state, _dir) = shared_workspace_state("handoff-turned-off");
         state
             .store
             .insert_account(&crate::protocol::Account {
@@ -693,7 +693,7 @@ mod tests {
     /// A handoff with approval waived can name an account at its usage limit.
     #[tokio::test]
     async fn an_auto_approved_handoff_can_use_a_named_account_at_its_usage_limit() {
-        let (state, _dir) = shared_console_state("handoff-used-up");
+        let (state, _dir) = shared_workspace_state("handoff-used-up");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state
             .store
@@ -757,7 +757,7 @@ mod tests {
     /// only used-up accounts available.
     #[tokio::test]
     async fn a_handoff_can_be_approved_on_the_soonest_resetting_account() {
-        let (state, _dir) = shared_console_state("handoff-soonest-available");
+        let (state, _dir) = shared_workspace_state("handoff-soonest-available");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state.store.set_auto_select_account(true).unwrap();
         state
@@ -842,8 +842,8 @@ mod tests {
     /// another agent are all refused in prose: nothing is launched and no session changes.
     #[tokio::test]
     async fn a_handoff_that_is_refused_changes_nothing() {
-        let (state, _dir) = shared_console_state("handoff-refused");
-        let mut working = project_session("working-of-a", "console-1", Some("a"));
+        let (state, _dir) = shared_workspace_state("handoff-refused");
+        let mut working = project_session("working-of-a", "workspace-1", Some("a"));
         working.status = SessionStatus::Working;
         state.store.insert_session(&working).unwrap();
         let _a = running(&state, "a");
@@ -864,7 +864,7 @@ mod tests {
         for (input, reason) in [
             (
                 json!({ "session": "of-b", "agent": "codex" }),
-                "bound to another console session, `b`",
+                "bound to another hub session, `b`",
             ),
             (
                 json!({ "session": "a", "agent": "codex" }),
@@ -902,7 +902,7 @@ mod tests {
     /// handed off to, and the result names it.
     #[tokio::test]
     async fn a_handoff_waits_for_the_user_and_goes_where_the_user_chose() {
-        let (state, _dir) = shared_console_state("handoff-asks");
+        let (state, _dir) = shared_workspace_state("handoff-asks");
         let caller = running(&state, "a");
         let _original = running(&state, "of-a");
         let (launches, started) = (Launches::default(), Started::default());
@@ -997,7 +997,7 @@ mod tests {
     #[tokio::test]
     async fn a_handoff_without_a_note_asks_with_no_prompt() {
         for (name, note) in [("none", None), ("empty", Some(""))] {
-            let (state, _dir) = shared_console_state(&format!("handoff-no-note-{name}"));
+            let (state, _dir) = shared_workspace_state(&format!("handoff-no-note-{name}"));
             let _caller = running(&state, "a");
             let _original = running(&state, "of-a");
             let (launches, started) = (Launches::default(), Started::default());
@@ -1026,7 +1026,7 @@ mod tests {
     /// A refusal ends the call with an error saying the user refused and nothing changed.
     #[tokio::test]
     async fn a_refused_handoff_returns_an_error_and_changes_nothing() {
-        let (state, _dir) = shared_console_state("handoff-refused-by-user");
+        let (state, _dir) = shared_workspace_state("handoff-refused-by-user");
         let _caller = running(&state, "a");
         let _original = running(&state, "of-a");
         let before = statuses_and_owners(&state);
@@ -1065,7 +1065,7 @@ mod tests {
     /// that agent would, and the result says what was done and that the user changed the ask.
     #[tokio::test]
     async fn a_handoff_to_an_agent_the_user_chose_resolves_its_account() {
-        let (state, _dir) = shared_console_state("handoff-changed-agent");
+        let (state, _dir) = shared_workspace_state("handoff-changed-agent");
         let _caller = running(&state, "a");
         let _original = running(&state, "of-a");
         let (launches, started) = (Launches::default(), Started::default());
@@ -1108,7 +1108,7 @@ mod tests {
 
     #[tokio::test]
     async fn compatibility_handoff_approval_edits_reach_replacement_launch() {
-        let (state, _dir) = shared_console_state("compatibility-handoff-edits");
+        let (state, _dir) = shared_workspace_state("compatibility-handoff-edits");
         let _caller_live = running(&state, "a");
         let _original = running(&state, "of-a");
         let caller = state.session_record("a").unwrap();

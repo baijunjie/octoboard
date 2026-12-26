@@ -12,7 +12,7 @@ order:
 
 1. the top bar;
 2. the rail;
-3. the welcome screen, only while there is no console, when it is the only region of the content panel (see
+3. the welcome screen, only while there is no workspace, when it is the only region of the content panel (see
    `docs/product/welcome-screen.md`); in its place, in the main window of the desktop application while its daemon
    cannot be used, the daemon's state shown in the content panel (see "Without the local daemon" in
    `docs/product/remote-devices-page.md`);
@@ -55,11 +55,11 @@ or none of its panels is open, a panel with nothing to take focus (a Files panel
 the project pane" in `docs/product/project-pane.md`), the conversation view and the archive view while a maximized panel covers
 them (see "Maximizing a panel" in `docs/product/right-pane-panels.md`) or a panel floats over them at 768 px and below
 (see "At 768 px and below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`), and the conversation view
-when no session is selected — unless its area is then offering a creation action, which makes it a stop (see "A console
+when no session is selected — unless its area is then offering a creation action, which makes it a stop (see "A workspace
 with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`) — or while the archive view covers
-it. With no console the sidebar, the archive view, the conversation view and the right pane are all skipped together, none of
+it. With no workspace the sidebar, the archive view, the conversation view and the right pane are all skipped together, none of
 them being on screen, and the welcome screen is the only stop between the rail and the update notice or the connection
-banner; with a console the welcome screen is the one skipped. The sidebar counts as shown when it is docked and visible
+banner; with a workspace the welcome screen is the one skipped. The sidebar counts as shown when it is docked and visible
 in the row, or its automatic floating overlay is revealed. A hover preview of a hidden sidebar that could dock remains
 excluded. A docked sidebar column that is still easing closed already counts as hidden, and one that is still easing
 open already counts as shown (see "The sidebar toggle and the panel toggles" in `docs/product/window-layout.md`). A
@@ -71,8 +71,8 @@ Where focus lands in each region:
 | Region | Lands on |
 |---|---|
 | Top bar | its first enabled control |
-| Rail | the current console's avatar, or the rail's first control when there is no console |
-| Welcome screen | its New console button; the daemon's state shown in its place, its first control, such as Restart or Report issue |
+| Rail | the current workspace's avatar, or the rail's first control when there is no workspace |
+| Welcome screen | its New workspace button; the daemon's state shown in its place, its first control, such as Restart or Report issue |
 | Remote devices page, Scheduled tasks page | its first control |
 | Sidebar | the selected session's row, or the sidebar's first control when that row is not on screen |
 | Archive view | its first control |
@@ -80,12 +80,12 @@ Where focus lands in each region:
 | Standing notices' banner | its Details button, or its Dismiss button when it offers neither (see "The banner" in `docs/product/standing-session-notices.md`); when the banner goes while one of its controls holds focus, focus returns to the conversation view |
 | Upload notice | its Cancel button; when the notice goes while Cancel holds focus, focus returns to the conversation view |
 | Queued messages' line | its View button; when the line goes while one of its controls holds focus, focus returns to the conversation view |
-| Conversation view | the conversation view itself, so typing reaches the agent; instead its cover while the session's process cannot be reached (see "While the session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md`), or the button its area offers in the conversation view's place while there is one — its cover's Reconnect, or its empty state's Add project, New session or New console session (see "Reconnecting" in `docs/product/conversation-view-reconnecting-and-loading.md` and "A console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); for an archived session, its history in the conversation view's place (see "Keyboard focus" in `docs/product/session-history.md`) |
+| Conversation view | the conversation view itself, so typing reaches the agent; instead its cover while the session's process cannot be reached (see "While the session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md`), or the button its area offers in the conversation view's place while there is one — its cover's Reconnect, or its empty state's Add project, New session or New hub session (see "Reconnecting" in `docs/product/conversation-view-reconnecting-and-loading.md` and "A workspace with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); for an archived session, its history in the conversation view's place (see "Keyboard focus" in `docs/product/session-history.md`) |
 | Message composer | its editor |
 | Report panel | the pager's first enabled button in its header, else Maximize panel or Restore panel size while docked, else Close panel; Tab goes through the remaining header controls to the report page |
 | Files panel | its selected tab, Files or Changes, preserving the current mode, although Refresh and Close panel come before it in Tab order; the arrow keys move between Files and Changes, and Tab goes through the tab's controls (the filter toggle, in Files Find in files and Collapse all folders while it is enabled, and in Changes Expand all folders or Collapse all folders while the list is grouped by folder and the button is enabled, then Group by folder), then the content below; Try again while the panel failed to load (see "Loading the project pane" in `docs/product/project-pane.md`) |
-| Processes panel | Try again while the first reading of its list failed (see "Loading, refreshing and failures" in `docs/product/processes-panel.md`); otherwise, in a project's panel, its session filter while the field is shown, or its header's filter toggle while the field is hidden; in a console session's, the first tree's Stop, else its Close panel |
-| Terminal panel | the shown tab's shell terminal, so typing reaches the shell; instead its cover's Reconnect while that is offered, its cover while the shell's process cannot be reached, and New terminal on its tab row while its project or console has no terminal (see "Keyboard focus" in `docs/product/terminal-panel.md`) |
+| Processes panel | Try again while the first reading of its list failed (see "Loading, refreshing and failures" in `docs/product/processes-panel.md`); otherwise, in a project's panel, its session filter while the field is shown, or its header's filter toggle while the field is hidden; in a hub session's, the first tree's Stop, else its Close panel |
+| Terminal panel | the shown tab's shell terminal, so typing reaches the shell; instead its cover's Reconnect while that is offered, its cover while the shell's process cannot be reached, and New terminal on its tab row while its project or workspace has no terminal (see "Keyboard focus" in `docs/product/terminal-panel.md`) |
 | Update notice | its first button: What is new while a newer version is offered, including one the daemon cannot install itself; Restart now once the update is installed; Reload when the page is asked to reload into the version the daemon now runs (see "What the browser shows" in `docs/product/server-form-updates.md`); it has none while the update downloads, and F6 then skips it |
 | Connection banner | its Retry button; it has none while the banner only says it is reconnecting, and F6 then skips it (a remote daemon's window offers Retry all the while, see "A dropped connection" in `docs/product/remote-daemons.md`) |
 | Toasts | the newest toast |

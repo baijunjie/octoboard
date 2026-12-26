@@ -1,5 +1,5 @@
-//! A console's memory in a document: what an export carries of it, what an import gives the
-//! console it creates, and the entries an import refuses.
+//! A workspace's memory in a document: what an export carries of it, what an import gives the
+//! workspace it creates, and the entries an import refuses.
 
 use super::*;
 use crate::coordinator::memory::save_memory;
@@ -17,14 +17,17 @@ fn entry(subject: &str, content: &str) -> DocumentMemoryEntry {
     }
 }
 
-fn console_scope(console_id: &str) -> MemoryScope {
-    MemoryScope::Console {
-        console_id: console_id.to_string(),
+fn workspace_scope(workspace_id: &str) -> MemoryScope {
+    MemoryScope::Workspace {
+        workspace_id: workspace_id.to_string(),
     }
 }
 
-/// `apply` of the consoles alone, with no project placed.
-async fn import_consoles(state: &Arc<AppState>, document: &serde_json::Value) -> Result<Imported> {
+/// `apply` of the workspaces alone, with no project placed.
+async fn import_workspaces(
+    state: &Arc<AppState>,
+    document: &serde_json::Value,
+) -> Result<Imported> {
     apply(
         state,
         document,
@@ -32,7 +35,7 @@ async fn import_consoles(state: &Arc<AppState>, document: &serde_json::Value) ->
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -41,7 +44,7 @@ async fn import_consoles(state: &Arc<AppState>, document: &serde_json::Value) ->
     .await
 }
 
-/// The machine's console sessions read the console's memory through the tools.
+/// The machine's hub sessions read the workspace's memory through the tools.
 async fn tool(
     state: &Arc<AppState>,
     caller: &str,
@@ -53,15 +56,15 @@ async fn tool(
         .unwrap_or_else(|err| panic!("{name}: {err:#}"))
 }
 
-/// A console's entries travel without its local ones, the most recently updated first and without
+/// A workspace's entries travel without its local ones, the most recently updated first and without
 /// their ids, who wrote them or when; a project's place's memory does not travel at all; the
-/// console an import creates holds them in the same order, each with a new id, not local, as the
-/// user's, created then, and its console sessions list and read them.
+/// workspace an import creates holds them in the same order, each with a new id, not local, as the
+/// user's, created then, and its hub sessions list and read them.
 #[tokio::test]
-async fn memory_travels_with_its_console_but_for_the_local_entries() {
+async fn memory_travels_with_its_workspace_but_for_the_local_entries() {
     let (source, source_dir) = app_state("import-memory-source");
-    let exported_console = crate::test_support::console(&source_dir);
-    source.store.insert_console(&exported_console).unwrap();
+    let exported_workspace = crate::test_support::workspace(&source_dir);
+    source.store.insert_workspace(&exported_workspace).unwrap();
     let writer = MemoryWriter::agent(crate::protocol::AgentId::CODEX);
     for (subject, local, content) in [
         ("web-routing", false, "web goes to `site`"),
@@ -71,7 +74,7 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
         crate::test_support::clock::next_millisecond().await;
         save_memory(
             &source.store,
-            &console_scope(&exported_console.id),
+            &workspace_scope(&exported_workspace.id),
             &MemoryTarget::Create,
             MemoryDraft {
                 summary: format!("about {subject}"),
@@ -100,11 +103,11 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
 
     let document = export::build(
         &source.store,
-        &export::Selection::console(&exported_console.id, true),
+        &export::Selection::workspace(&exported_workspace.id, true),
     )
     .unwrap();
     assert_eq!(
-        document.consoles[0].memories.as_deref(),
+        document.workspaces[0].memories.as_deref(),
         Some(
             &[
                 entry("prefers-brevity", "Short replies.\n"),
@@ -116,7 +119,7 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
     // Carrying memory does not raise the document's version.
     assert_eq!(value["version"], crate::protocol::CONFIGURATION_VERSION);
     assert_eq!(
-        value["consoles"][0]["memories"][0],
+        value["workspaces"][0]["memories"][0],
         json!({
             "summary": "about prefers-brevity",
             "content": "Short replies.\n",
@@ -127,9 +130,12 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
     let (state, _dir) = app_state("import-memory");
     state.store.set_memory_enabled(true).unwrap();
     let before = crate::time::now_millis();
-    let imported = import_consoles(&state, &value).await.unwrap();
-    let console_id = imported.consoles[0].console.clone().expect("created");
-    let stored = state.store.memories(&console_scope(&console_id)).unwrap();
+    let imported = import_workspaces(&state, &value).await.unwrap();
+    let workspace_id = imported.workspaces[0].workspace.clone().expect("created");
+    let stored = state
+        .store
+        .memories(&workspace_scope(&workspace_id))
+        .unwrap();
     assert_eq!(
         stored
             .iter()
@@ -150,11 +156,11 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
     state
         .store
         .insert_session(&Session {
-            console_id: console_id.clone(),
-            ..bare_session("console-session", SessionKind::Console)
+            workspace_id: workspace_id.clone(),
+            ..bare_session("hub-session", SessionKind::Hub)
         })
         .unwrap();
-    let listed = tool(&state, "console-session", "list_memories", json!({})).await;
+    let listed = tool(&state, "hub-session", "list_memories", json!({})).await;
     let summaries: Vec<_> = listed["memories"]
         .as_array()
         .unwrap()
@@ -164,7 +170,7 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
     assert_eq!(summaries, ["about prefers-brevity", "about web-routing"]);
     let read = tool(
         &state,
-        "console-session",
+        "hub-session",
         "read_memory",
         json!({ "id": listed["memories"][1]["id"] }),
     )
@@ -174,31 +180,34 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
     assert_eq!(read["updated_by"], json!({ "kind": "user" }));
 }
 
-/// A console without entries is exported with an empty list, and a document written before memory
-/// travelled, with no `memories` at all, imports as before, giving the console none.
+/// A workspace without entries is exported with an empty list, and a document written before memory
+/// travelled, with no `memories` at all, imports as before, giving the workspace none.
 #[tokio::test]
-async fn a_document_without_memory_gives_the_console_none() {
+async fn a_document_without_memory_gives_the_workspace_none() {
     let (source, source_dir) = app_state("import-memory-none-source");
-    let exported_console = crate::test_support::console(&source_dir);
-    source.store.insert_console(&exported_console).unwrap();
+    let exported_workspace = crate::test_support::workspace(&source_dir);
+    source.store.insert_workspace(&exported_workspace).unwrap();
     let document = export::build(
         &source.store,
-        &export::Selection::console(&exported_console.id, true),
+        &export::Selection::workspace(&exported_workspace.id, true),
     )
     .unwrap();
-    assert_eq!(document.consoles[0].memories, Some(Vec::new()));
+    assert_eq!(document.workspaces[0].memories, Some(Vec::new()));
 
     let (state, _dir) = app_state("import-memory-none");
-    let mut older = super::document(vec![console("Hub", Vec::new())]);
-    older["consoles"][0]
+    let mut older = super::document(vec![workspace("Hub", Vec::new())]);
+    older["workspaces"][0]
         .as_object_mut()
         .unwrap()
         .remove("memories");
     inspect(&state, &older).await.expect("inspected");
-    let imported = import_consoles(&state, &older).await.unwrap();
-    let console_id = imported.consoles[0].console.clone().expect("created");
+    let imported = import_workspaces(&state, &older).await.unwrap();
+    let workspace_id = imported.workspaces[0].workspace.clone().expect("created");
     assert_eq!(
-        state.store.memories(&console_scope(&console_id)).unwrap(),
+        state
+            .store
+            .memories(&workspace_scope(&workspace_id))
+            .unwrap(),
         []
     );
 }
@@ -215,7 +224,7 @@ async fn an_entry_past_the_rules_makes_the_document_unreadable() {
     let too_long = entry("huge", &"x".repeat(MEMORY_MAX_CONTENT_BYTES + 1));
     let at_limit = entry("huge", &"x".repeat(MEMORY_MAX_CONTENT_BYTES));
     // The entry each case breaks the rules with, by what the detail names it with: its place in
-    // the console's list and its summary.
+    // the workspace's list and its summary.
     let cases: Vec<(Vec<DocumentMemoryEntry>, &str, Option<&str>)> = vec![
         (
             vec![DocumentMemoryEntry {
@@ -250,45 +259,45 @@ async fn an_entry_past_the_rules_makes_the_document_unreadable() {
         (too_many, "more than", None),
     ];
     for (memories, says, entry_name) in cases {
-        let mut hub = console("Hub", Vec::new());
+        let mut hub = workspace("Hub", Vec::new());
         hub.memories = Some(memories);
-        let document = super::document(vec![console("Other", Vec::new()), hub]);
+        let document = super::document(vec![workspace("Other", Vec::new()), hub]);
         for err in [
             inspect(&state, &document).await.expect_err("inspected"),
-            import_consoles(&state, &document)
+            import_workspaces(&state, &document)
                 .await
                 .expect_err("imported"),
         ] {
             assert_eq!(code_of(&err), error_code::CONFIGURATION_UNREADABLE);
             let detail = param_of(&err, "detail");
-            assert!(detail.contains("console 1"), "{detail}");
+            assert!(detail.contains("workspace 1"), "{detail}");
             assert!(detail.contains(says), "{says}: {detail}");
             if let Some(entry_name) = entry_name {
                 assert!(detail.contains(entry_name), "{entry_name}: {detail}");
             }
         }
-        assert!(state.store.list_consoles().unwrap().is_empty());
+        assert!(state.store.list_workspaces().unwrap().is_empty());
     }
 
     // Exactly at each limit the entries are held, and two of one summary are two entries.
-    let mut hub = console("Hub", Vec::new());
+    let mut hub = workspace("Hub", Vec::new());
     hub.memories = Some(vec![at_limit.clone(), at_limit.clone()]);
-    let mut other = console("Other", Vec::new());
+    let mut other = workspace("Other", Vec::new());
     other.memories = Some(vec![at_limit]);
     let at_the_edge: Vec<_> = (0..MEMORY_MAX_ENTRIES)
         .map(|n| entry(&format!("e{n}"), "c"))
         .collect();
-    let mut full = console("Full", Vec::new());
+    let mut full = workspace("Full", Vec::new());
     full.memories = Some(at_the_edge);
-    let imported = import_consoles(&state, &super::document(vec![hub, other, full]))
+    let imported = import_workspaces(&state, &super::document(vec![hub, other, full]))
         .await
         .unwrap();
     let held: Vec<usize> = imported
-        .consoles
+        .workspaces
         .iter()
         .map(|created| {
-            let id = created.console.clone().expect("created");
-            state.store.memories(&console_scope(&id)).unwrap().len()
+            let id = created.workspace.clone().expect("created");
+            state.store.memories(&workspace_scope(&id)).unwrap().len()
         })
         .collect();
     assert_eq!(held, [2, 1, MEMORY_MAX_ENTRIES]);
@@ -303,7 +312,7 @@ async fn the_memory_switch_does_not_travel_in_a_document() {
     source.store.set_memory_enabled(true).unwrap();
     source
         .store
-        .insert_console(&crate::test_support::console(&source_dir))
+        .insert_workspace(&crate::test_support::workspace(&source_dir))
         .unwrap();
     let document =
         serde_json::to_value(export::build(&source.store, &export::Selection::full(true)).unwrap())
@@ -318,7 +327,7 @@ async fn the_memory_switch_does_not_travel_in_a_document() {
         ApplyOptions {
             settings: carried_sections(&document),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,

@@ -17,7 +17,7 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 ## 规则
 
 - <strong>{productName} 交给智能体的东西只在每次启动时传入。</strong>它的状态钩子、它自己的 MCP 服务器，以及向会话说明的角色，都在智能体启动时传给它，或者放在 {productName} 自己的文件夹里。为此不会编辑你的任何文件，也不会编辑智能体的任何文件，所以你单独运行智能体时，这些东西一概不在。
-- <strong>{productName} 不往你的设置里添加自己的钩子，也不替你对项目的文件夹做任何决定。</strong>是否信任某个项目的文件夹，由你来决定、由智能体来记录。{productName} 只替一个文件夹作答：控制台自己的文件夹，它属于 {productName}（见下文）。
+- <strong>{productName} 不往你的设置里添加自己的钩子，也不替你对项目的文件夹做任何决定。</strong>是否信任某个项目的文件夹，由你来决定、由智能体来记录。{productName} 只替一个文件夹作答：工作区自己的文件夹，它属于 {productName}（见下文）。
 - <strong>智能体为自己写下的东西属于智能体。</strong>它的对话记录、缓存和日志、登录凭据，以及在它自己的询问得到回答后记下的信任，写法都和你不通过 {productName} 使用它时一样。智能体自己的程序第一次在某个配置文件夹里运行时所做的初始化也是如此；{productName} 在后台读取信息时，可能会让这一步早于你自己的第一次启动发生（见下文）。
 - <strong>项目内的工作不在本页讨论范围内。</strong>编辑项目文件、Git 操作、分支和工作树，正是你添加项目要做的开发工作。
 
@@ -50,14 +50,16 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 - <strong>Antigravity CLI</strong> 启动会话时可能在 <code dir="ltr">~/.gemini</code> 下创建 <code dir="ltr">antigravity-cli</code> 和 <code dir="ltr">config/projects</code> 目录。
 - <strong>Grok Build</strong> 的 <code dir="ltr">config.toml</code> 如果是链接，会话结束时会把你修改的主题、插件开关和默认模型写入链接指向的文件。安装的插件会记入已有的插件注册表。你确认信任的项目文件夹也会记入 Grok 的信任列表。
 
-#### 控制台文件夹的信任记录
+<span id="控制台文件夹的信任记录"></span>
 
-控制台会话使用 {productName} 自己的工作文件夹，{productName} 会自动处理这个文件夹的信任提示。你添加的项目文件夹仍由你决定是否信任。
+#### 工作区文件夹的信任记录
 
-| 智能体 | 控制台会话结束后会留下什么？ |
+调度会话使用 {productName} 自己的工作文件夹，{productName} 会自动处理这个文件夹的信任提示。你添加的项目文件夹仍由你决定是否信任。
+
+| 智能体 | 调度会话结束后会留下什么？ |
 | --- | --- |
-| Claude Code | 信任列表中会保留该控制台文件夹的记录。 |
-| Codex | 通常没有记录。如果控制台文件夹位于 Git 仓库内，信任范围会覆盖整个仓库。若你用 Git 管理整个主文件夹，信任范围就包括整个主文件夹。 |
+| Claude Code | 信任列表中会保留该工作区文件夹的记录。 |
+| Codex | 通常没有记录。如果工作区文件夹位于 Git 仓库内，信任范围会覆盖整个仓库。若你用 Git 管理整个主文件夹，信任范围就包括整个主文件夹。 |
 | Grok Build、Antigravity CLI、Qwen Code | 使用这次会话专用的配置或临时文件，个人信任列表中不会新增记录。 |
 | GitHub Copilot CLI、Pi | 只在本次会话中信任该文件夹。 |
 | OpenCode | 不询问是否信任文件夹。 |
@@ -65,11 +67,11 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 <details>
 <summary>在哪里查看或移除已有的信任记录？</summary>
 
-删除控制台或卸载 {productName} 后，已有的信任记录仍会保留。你可以在对应账户的配置文件中查找并移除相关条目。
+删除工作区或卸载 {productName} 后，已有的信任记录仍会保留。你可以在对应账户的配置文件中查找并移除相关条目。
 
-- Claude Code 的 <code dir="ltr">.claude.json</code> 中，查看 <code dir="ltr">projects</code> 下对应控制台文件夹的条目。
+- Claude Code 的 <code dir="ltr">.claude.json</code> 中，查看 <code dir="ltr">projects</code> 下对应工作区文件夹的条目。
 - Codex 的 <code dir="ltr">config.toml</code> 中，查看 <code dir="ltr">[projects."&lt;repository root&gt;"]</code>。这里的路径是仓库根目录。
-- 早期版本可能在 Grok Build 的 <code dir="ltr">trusted_folders.toml</code> 中留下控制台文件夹对应的 <code dir="ltr">[folders."&lt;path&gt;"]</code> 条目。
+- 早期版本可能在 Grok Build 的 <code dir="ltr">trusted_folders.toml</code> 中留下工作区文件夹对应的 <code dir="ltr">[folders."&lt;path&gt;"]</code> 条目。
 
 </details>
 
@@ -113,7 +115,7 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 
 ### 会留下什么
 
-{productName} 自己的文件夹会留下，所以以后重新安装时，你的控制台、会话和设置都还在。如果想把它们也移除，删除这些文件夹即可：所有控制台、会话记录和设置都会丢失。
+{productName} 自己的文件夹会留下，所以以后重新安装时，你的工作区、会话和设置都还在。如果想把它们也移除，删除这些文件夹即可：所有工作区、会话记录和设置都会丢失。
 
 - <strong>它的数据文件夹</strong>，位于运行会话的那台电脑或服务器上：<code dir="ltr">{system.dataDir}</code>（Windows 上是 <code dir="ltr">{system.dataDirWindows}</code>）。在 macOS 和 Linux 上，可以用 <code dir="ltr">{system.removeDataDir}</code> 删除它。
 - <strong>桌面应用自己的文件夹：</strong>macOS 上是 <code dir="ltr">{system.appDataMac}</code>；Windows 上是 <code dir="ltr">{system.appDataWindows}</code> 和 <code dir="ltr">{system.appLocalDataWindows}</code>。

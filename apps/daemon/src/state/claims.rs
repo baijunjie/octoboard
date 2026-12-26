@@ -26,12 +26,12 @@ impl Drop for InterruptClaim {
     }
 }
 
-/// A console's claim for associating projects, taken by [`AppState::claim_project_association`].
-/// Released on drop, which also removes the console's entry once no other claim for it is held
+/// A workspace's claim for associating projects, taken by [`AppState::claim_project_association`].
+/// Released on drop, which also removes the workspace's entry once no other claim for it is held
 /// or waiting.
 pub struct ProjectAssociationClaim {
     state: Arc<AppState>,
-    console_id: String,
+    workspace_id: String,
     guard: Option<tokio::sync::OwnedMutexGuard<()>>,
 }
 
@@ -42,14 +42,14 @@ impl Drop for ProjectAssociationClaim {
             .project_associations
             .lock()
             .expect("project association lock poisoned");
-        // Released under the map's lock, so a claim being taken for the console either finds the
+        // Released under the map's lock, so a claim being taken for the workspace either finds the
         // entry and waits on it, or finds none and makes a new one.
         drop(self.guard.take());
         let unshared = associations
-            .get(&self.console_id)
+            .get(&self.workspace_id)
             .is_some_and(|lock| Arc::strong_count(lock) == 1);
         if unshared {
-            associations.remove(&self.console_id);
+            associations.remove(&self.workspace_id);
         }
     }
 }
@@ -384,27 +384,27 @@ impl AppState {
         })
     }
 
-    /// Claims the right to associate projects with the console, waiting for another holder to
-    /// finish: an association reads the console's associated directories and then inserts, and two
+    /// Claims the right to associate projects with the workspace, waiting for another holder to
+    /// finish: an association reads the workspace's associated directories and then inserts, and two
     /// of them overlapping would both pass the check. Waiting rather than refusing, so the second
     /// finds the first's projects and refuses or skips them by their own check. Released when the
-    /// guard drops, a panic included, which removes the console's entry unless another claim for
+    /// guard drops, a panic included, which removes the workspace's entry unless another claim for
     /// it is waiting.
     pub async fn claim_project_association(
         self: &Arc<Self>,
-        console_id: &str,
+        workspace_id: &str,
     ) -> ProjectAssociationClaim {
         let lock = self
             .project_associations
             .lock()
             .expect("project association lock poisoned")
-            .entry(console_id.to_string())
+            .entry(workspace_id.to_string())
             .or_default()
             .clone();
         let guard = lock.lock_owned().await;
         ProjectAssociationClaim {
             state: self.clone(),
-            console_id: console_id.to_string(),
+            workspace_id: workspace_id.to_string(),
             guard: Some(guard),
         }
     }
@@ -529,20 +529,20 @@ mod tests {
         );
     }
 
-    /// A console's entry in the association map goes with its last claim, and stays while another
-    /// claim for the console waits.
+    /// A workspace's entry in the association map goes with its last claim, and stays while another
+    /// claim for the workspace waits.
     #[tokio::test(start_paused = true)]
-    async fn a_consoles_association_entry_is_removed_with_its_last_claim() {
+    async fn a_workspaces_association_entry_is_removed_with_its_last_claim() {
         let (state, _dir) = crate::test_support::app_state("claims-project-association-entry");
         let entries = || state.project_associations.lock().unwrap().len();
 
-        drop(state.claim_project_association("console-1").await);
+        drop(state.claim_project_association("workspace-1").await);
         assert_eq!(entries(), 0);
 
-        let first = state.claim_project_association("console-1").await;
+        let first = state.claim_project_association("workspace-1").await;
         let waiting = {
             let state = state.clone();
-            tokio::spawn(async move { drop(state.claim_project_association("console-1").await) })
+            tokio::spawn(async move { drop(state.claim_project_association("workspace-1").await) })
         };
         crate::test_support::tasks_idle().await;
         drop(first);

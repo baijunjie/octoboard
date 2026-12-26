@@ -35,7 +35,7 @@ put on screen.
 
 ## Get a diagnosis out of the window by rendering it into the DOM, or log events as image requests
 
-The window has no console to read: devtools can only be opened by the keystroke injection that needs Accessibility
+The window has no workspace to read: devtools can only be opened by the keystroke injection that needs Accessibility
 permission, and the native window title is set by the Rust shell and does not follow `document.title`. So for a blank
 window install a `window.onerror` / `unhandledrejection` handler that writes the error and its stack
 straight into the document body, and read it off a screenshot. The React error boundary does not remove the need for
@@ -127,7 +127,7 @@ prove that a notification was delivered, when nobody watched the screen, from th
 `~/Library/Group Containers/group.com.apple.usernoted/db2/db`: each record holds the app id, title, subtitle and body,
 with a timestamp.
 
-So where a check has to run in the real app, keep the GUI out of the setup: create the consoles, projects and sessions a
+So where a check has to run in the real app, keep the GUI out of the setup: create the workspaces, projects and sessions a
 verification needs by sending the daemon's own protocol requests, and drive only the behaviour under test through the
 window. A session's status can be set up the same way, without an agent prompt or a model turn: POST
 `{"hook_event_name":"PermissionRequest"}` to the daemon's `/hook/<session>?key=<daemon key>` to raise its hand, and a

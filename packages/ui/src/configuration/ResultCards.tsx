@@ -24,9 +24,9 @@ export function Outcome({ status }: { status: Received<Status> }): React.ReactEl
 }
 
 /**
- * One console's or one agent's result as a card, like the review's: its name (after it, a warning mark where its
+ * One workspace's or one agent's result as a card, like the review's: its name (after it, a warning mark where its
  * account references fell back to a default account) heads the card, with its own `status` beside the name when it has
- * one (a console's, always: an `Outcome`, or the state of a running import), and the reason when it failed in the
+ * one (a workspace's, always: an `Outcome`, or the state of a running import), and the reason when it failed in the
  * header under the name, as a row writes its own, so it never reads as one of the rows. The rows, if any, follow as
  * `children`.
  */

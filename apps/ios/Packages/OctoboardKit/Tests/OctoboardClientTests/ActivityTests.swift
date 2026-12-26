@@ -297,14 +297,16 @@ private func reading(
   private func store() throws -> DeviceStore {
     let store = DeviceStore()
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c1", name: "Work", createdAt: 1), F.console(id: "c2", name: "Home", createdAt: 2)],
+      workspaces: [
+        F.workspace(id: "c1", name: "Work", createdAt: 1), F.workspace(id: "c2", name: "Home", createdAt: 2),
+      ],
       projects: [
-        F.project(id: "p1", console: "c1", name: "api"), F.project(id: "p2", console: "c2", name: "notes"),
+        F.project(id: "p1", workspace: "c1", name: "api"), F.project(id: "p2", workspace: "c2", name: "notes"),
       ],
       sessions: [
-        F.session(id: "s1", console: "c1", project: "p1", title: "Fix login"),
-        F.session(id: "k1", console: "c1", title: "Plan the week"),
-        F.session(id: "k2", console: "c2", title: "", ["terminal_title": "zsh"]),
+        F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix login"),
+        F.session(id: "k1", workspace: "c1", title: "Plan the week"),
+        F.session(id: "k2", workspace: "c2", title: "", ["terminal_title": "zsh"]),
       ])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     return store
@@ -314,27 +316,27 @@ private func reading(
     try entries.map { try decoded($0) }
   }
 
-  @Test func rowsGroupConsoleSessionsAndProjectsKeepingTheDaemonsOrderWithinEach() throws {
+  @Test func rowsGroupHubSessionsAndProjectsKeepingTheDaemonsOrderWithinEach() throws {
     let overview = ProcessOverview(
       counts: try counts([
         ["project_id": "p2", "trees": 2, "memory_bytes": 0], ["session_id": "k2", "trees": 1, "memory_bytes": 0],
         ["project_id": "p1", "trees": 3, "memory_bytes": 0],
         ["session_id": "k1", "trees": 4, "memory_bytes": 0],
       ]), store: try store())
-    #expect(overview.consoleSessions.map(\.id) == ["session:k2", "session:k1"])
+    #expect(overview.hubSessions.map(\.id) == ["session:k2", "session:k1"])
     #expect(overview.projects.map(\.id) == ["project:p2", "project:p1"])
     #expect(overview.rows.map(\.id) == ["session:k2", "session:k1", "project:p2", "project:p1"])
   }
 
-  @Test func eachRowNamesItsOwnerAndItsConsole() throws {
+  @Test func eachRowNamesItsOwnerAndItsWorkspace() throws {
     let overview = ProcessOverview(
       counts: try counts([
         ["project_id": "p1", "trees": 3, "memory_bytes": 0], ["session_id": "k2", "trees": 1, "memory_bytes": 0],
       ]), store: try store())
     #expect(overview.projects.first?.title == "api")
-    #expect(overview.projects.first?.console == "Work")
-    #expect(overview.consoleSessions.first?.title == "zsh")
-    #expect(overview.consoleSessions.first?.console == "Home")
+    #expect(overview.projects.first?.workspace == "Work")
+    #expect(overview.hubSessions.first?.title == "zsh")
+    #expect(overview.hubSessions.first?.workspace == "Home")
   }
 
   @Test func theTotalIsTheSumOfTheRowsAndAnUnknownOwnerCountsForNothing() throws {
@@ -366,11 +368,15 @@ private func reading(
   private func navigating() throws -> (NavigationState, DeviceStore) {
     let store = DeviceStore()
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c1", name: "Work", createdAt: 1), F.console(id: "c2", name: "Home", createdAt: 2)],
-      projects: [F.project(id: "p1", console: "c1", name: "api"), F.project(id: "p2", console: "c2", name: "notes")],
+      workspaces: [
+        F.workspace(id: "c1", name: "Work", createdAt: 1), F.workspace(id: "c2", name: "Home", createdAt: 2),
+      ],
+      projects: [
+        F.project(id: "p1", workspace: "c1", name: "api"), F.project(id: "p2", workspace: "c2", name: "notes"),
+      ],
       sessions: [
-        F.session(id: "s1", console: "c1", project: "p1", title: "Fix login"),
-        F.session(id: "k2", console: "c2", title: "Plan"),
+        F.session(id: "s1", workspace: "c1", project: "p1", title: "Fix login"),
+        F.session(id: "k2", workspace: "c2", title: "Plan"),
       ])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     var state = NavigationState()
@@ -378,27 +384,27 @@ private func reading(
     return (state, store)
   }
 
-  @Test func aProjectRowMakesItsConsoleCurrentAndOpensItsProcessesPanel() throws {
+  @Test func aProjectRowMakesItsWorkspaceCurrentAndOpensItsProcessesPanel() throws {
     let (initial, store) = try navigating()
     var state = initial
     state.panel = .terminal
     let opened = state.openProcesses(of: .project("p2"), store: store)
     #expect(opened)
-    #expect(state.consoleID == "c2")
+    #expect(state.workspaceID == "c2")
     #expect(state.owner == .project("p2"))
     #expect(state.panel == .processes)
     #expect(state.selectedSession == nil)
   }
 
-  @Test func aConsoleSessionRowGivesTheRightPaneToTheSessionAndOpensItsPanel() throws {
+  @Test func aHubSessionRowGivesTheRightPaneToTheSessionAndOpensItsPanel() throws {
     let (initial, store) = try navigating()
     var state = initial
-    let opened = state.openProcesses(of: .consoleSession("k2"), store: store)
+    let opened = state.openProcesses(of: .hubSession("k2"), store: store)
     #expect(opened)
-    #expect(state.consoleID == "c2")
-    #expect(state.owner == .consoleSession("k2"))
+    #expect(state.workspaceID == "c2")
+    #expect(state.owner == .hubSession("k2"))
     #expect(state.panel == .processes)
-    #expect(state.lastShown[.consoleSession] == .processes)
+    #expect(state.lastShown[.hubSession] == .processes)
     #expect(state.selectedSession == nil)
   }
 
@@ -408,7 +414,7 @@ private func reading(
     let before = state
     let gone = state.openProcesses(of: .project("gone"), store: store)
     #expect(!gone)
-    let ghost = state.openProcesses(of: .consoleSession("ghost"), store: store)
+    let ghost = state.openProcesses(of: .hubSession("ghost"), store: store)
     #expect(!ghost)
     #expect(state == before)
   }
@@ -418,7 +424,7 @@ private func reading(
 @Suite(.timeLimit(.minutes(1))) struct ProcessCountsModelTests {
   private func link(_ counts: @escaping @Sendable () -> String) -> ScriptedLink {
     ScriptedLink(deviceID: "d") { connection in
-      connection.deliver(F.snapshot(consoles: [F.console(id: "c1", name: "Work")]))
+      connection.deliver(F.snapshot(workspaces: [F.workspace(id: "c1", name: "Work")]))
       connection.setOnSend { request, connection in
         switch request.body {
         case .ping: connection.deliver(F.ack(id: nil))

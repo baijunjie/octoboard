@@ -212,8 +212,8 @@ describe("the preview's agent terminals", () => {
     const { scenario, output } = createPreviewScenario("overview", "en");
     // A project the visitor added is one the scenario does not know.
     const added = { ...scenario.state!.projects!.get("preview-server")!, id: "visitor-app", path: "/demo/visitor-app" };
-    const opened = sessionOf("s-gallery-opened-1", "preview-console", added.id, "Opened", "idle", { agent: "codex" });
-    const held = { sessions: new Map([[opened.id, opened]]), projects: new Map([[added.id, added]]), consoles: scenario.state!.consoles! };
+    const opened = sessionOf("s-gallery-opened-1", "preview-workspace", added.id, "Opened", "idle", { agent: "codex" });
+    const held = { sessions: new Map([[opened.id, opened]]), projects: new Map([[added.id, added]]), workspaces: scenario.state!.workspaces! };
     const screen = plain((output(opened.id, held) as { screen: (cols: number, step: number) => string }).screen(80, 0));
     expect(screen).toContain("/demo/visitor-app");
     expect(screen).not.toMatch(/\/Users\/dev|localhost|gallery/);

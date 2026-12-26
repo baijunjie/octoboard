@@ -206,8 +206,8 @@ impl Store {
         read_accounts(&self.lock())
     }
 
-    /// Removes the account, after clearing it from every console, project and scheduled task that
-    /// refers to it — which puts each console back on its agent's default account and each project
+    /// Removes the account, after clearing it from every workspace, project and scheduled task that
+    /// refers to it — which puts each workspace back on its agent's default account and each project
     /// and task back to inheriting from its target, a task that named no agent then naming the
     /// account's, so that its runs do not begin to pick one — in the same locked transaction, so
     /// no reader ever sees one still pointing at an id the `accounts` table no longer has. A
@@ -218,7 +218,7 @@ impl Store {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         tx.execute(
-            "DELETE FROM console_providers WHERE account_id = ?1",
+            "DELETE FROM workspace_providers WHERE account_id = ?1",
             params![id],
         )?;
         tx.execute(
@@ -346,10 +346,10 @@ mod tests {
         assert_eq!(error_parts(&refused).2, "unknown account nope");
     }
 
-    /// Removing an account clears every console's and project's reference to it, in the same step,
+    /// Removing an account clears every workspace's and project's reference to it, in the same step,
     /// so no reader is ever left pointing at an id the `accounts` table no longer has.
     #[test]
-    fn deleting_an_account_clears_every_consoles_and_projects_reference_to_it() {
+    fn deleting_an_account_clears_every_workspaces_and_projects_reference_to_it() {
         let path = temp_db("delete-account");
         let store = Store::open(&path).expect("store");
         store
@@ -360,11 +360,11 @@ mod tests {
             ))
             .expect("account");
         store
-            .insert_console(&console(Some("claude-acct"), None, None))
+            .insert_workspace(&workspace(Some("claude-acct"), None, None))
             .expect("insert");
-        let mut other = console(Some("claude-acct"), None, None);
-        other.id = "console-2".to_string();
-        store.insert_console(&other).expect("insert");
+        let mut other = workspace(Some("claude-acct"), None, None);
+        other.id = "workspace-2".to_string();
+        store.insert_workspace(&other).expect("insert");
         store
             .insert_account(&account(
                 "claude-other",
@@ -372,9 +372,9 @@ mod tests {
                 "/home/u/.claude-other",
             ))
             .expect("account");
-        let mut untouched = console(Some("claude-other"), None, None);
-        untouched.id = "console-3".to_string();
-        store.insert_console(&untouched).expect("insert");
+        let mut untouched = workspace(Some("claude-other"), None, None);
+        untouched.id = "workspace-3".to_string();
+        store.insert_workspace(&untouched).expect("insert");
         let mut referring = project(false);
         referring.accounts[AgentId::CLAUDE] = named("claude-acct");
         // Another agent's setting of the same project is not touched by a Claude account going.
@@ -402,11 +402,11 @@ mod tests {
             ProjectAccount::Default
         );
         assert!(store.get_account("claude-acct").unwrap().is_none());
-        for id in ["console-1", "console-2"] {
-            let console = store.get_console(id).unwrap().unwrap();
-            assert_eq!(console.accounts[AgentId::CLAUDE], None);
+        for id in ["workspace-1", "workspace-2"] {
+            let workspace = store.get_workspace(id).unwrap().unwrap();
+            assert_eq!(workspace.accounts[AgentId::CLAUDE], None);
         }
-        let untouched = store.get_console("console-3").unwrap().unwrap();
+        let untouched = store.get_workspace("workspace-3").unwrap().unwrap();
         assert_eq!(
             untouched.accounts[AgentId::CLAUDE].as_deref(),
             Some("claude-other")
@@ -429,11 +429,11 @@ mod tests {
                 .expect("account");
         }
         store
-            .insert_console(&console(None, None, None))
+            .insert_workspace(&workspace(None, None, None))
             .expect("insert");
         let task = |id: &str, created_at: i64, account: Option<Option<&str>>| ScheduledTask {
             id: id.to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             project_id: None,
             launch: ScheduledTaskLaunch {
                 agent: Some(AgentId::CLAUDE),
@@ -520,7 +520,7 @@ mod tests {
             ))
             .expect("account");
         store
-            .insert_console(&console(Some("claude-acct"), None, None))
+            .insert_workspace(&workspace(Some("claude-acct"), None, None))
             .expect("insert");
         store
             .lock()
@@ -531,7 +531,7 @@ mod tests {
             .expect("trigger");
 
         store.delete_account("claude-acct").expect_err("refused");
-        let kept = store.get_console("console-1").unwrap().unwrap();
+        let kept = store.get_workspace("workspace-1").unwrap().unwrap();
         assert_eq!(
             kept.accounts[AgentId::CLAUDE].as_deref(),
             Some("claude-acct")

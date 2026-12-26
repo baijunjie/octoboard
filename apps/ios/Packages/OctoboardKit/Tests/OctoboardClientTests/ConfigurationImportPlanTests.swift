@@ -8,8 +8,8 @@ private typealias C = ConfigurationFixtures
 
 private func twoProjects() throws -> ImportReviewState.Inspection {
   try C.inspection(
-    consoles: [
-      C.console(
+    workspaces: [
+      C.workspace(
         "Work",
         projects: [
           C.project(
@@ -25,21 +25,21 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
   @Test func everyProjectStartsOnTheChoiceTheDaemonPreselectedAndIsLeftOutWhereItOfferedNone() throws {
     let review = ImportReviewState(try twoProjects())
     #expect(review.projects[0].map(\.placement) == [.exportedPath, .clone, .skip])
-    #expect(review.isNotFound(console: 0, project: 2))
-    #expect(!review.isNotFound(console: 0, project: 0))
+    #expect(review.isNotFound(workspace: 0, project: 2))
+    #expect(!review.isNotFound(workspace: 0, project: 0))
   }
 
   @Test func aProjectOffersOnlyWhatItsStateAllowsAndAlwaysAnotherDirectoryAndLeavingItOut() throws {
     let review = ImportReviewState(try twoProjects())
-    #expect(review.placements(console: 0, project: 0) == [.exportedPath, .defaultCloneDir, .directory, .skip])
-    #expect(review.placements(console: 0, project: 1) == [.clone, .directory, .skip])
-    #expect(review.placements(console: 0, project: 2) == [.directory, .skip])
+    #expect(review.placements(workspace: 0, project: 0) == [.exportedPath, .defaultCloneDir, .directory, .skip])
+    #expect(review.placements(workspace: 0, project: 1) == [.clone, .directory, .skip])
+    #expect(review.placements(workspace: 0, project: 2) == [.directory, .skip])
   }
 
   @Test func aChoiceOfAnOfferedPlacementSendsItAndTheOthersAreLeftOut() throws {
     var review = ImportReviewState(try twoProjects())
-    review.choose(.defaultCloneDir, console: 0, project: 0)
-    review.choose(.directory, console: 0, project: 2)
+    review.choose(.defaultCloneDir, workspace: 0, project: 0)
+    review.choose(.directory, workspace: 0, project: 2)
     review.projects[0][2].directory = "  ~/code/gone "
     let resolutions = review.resolutions
     #expect(resolutions.count == 3)
@@ -47,7 +47,7 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
     #expect(resolutions[1].choice == .clone)
     #expect(resolutions[2].project == 2)
     #expect(resolutions[2].choice == .directory(.init(path: "~/code/gone")))
-    review.choose(.skip, console: 0, project: 0)
+    review.choose(.skip, workspace: 0, project: 0)
     #expect(review.resolutions.map(\.project) == [1, 2])
   }
 
@@ -78,16 +78,16 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
   @Test func aDirectoryTheDaemonWouldRefuseStopsTheImport() throws {
     var review = ImportReviewState(try twoProjects())
     #expect(!review.hasProjectProblem(windows: false))
-    review.choose(.directory, console: 0, project: 2)
-    #expect(review.problem(console: 0, project: 2, windows: false) == .empty)
+    review.choose(.directory, workspace: 0, project: 2)
+    #expect(review.problem(workspace: 0, project: 2, windows: false) == .empty)
     #expect(review.hasProjectProblem(windows: false))
     review.projects[0][2].directory = "relative/dir"
-    #expect(review.problem(console: 0, project: 2, windows: false) == .notAbsolute)
+    #expect(review.problem(workspace: 0, project: 2, windows: false) == .notAbsolute)
     review.projects[0][2].directory = "/abs"
     #expect(!review.hasProjectProblem(windows: false))
     // A directory typed and then another choice made is not judged.
     review.projects[0][2].directory = "bad"
-    review.choose(.skip, console: 0, project: 2)
+    review.choose(.skip, workspace: 0, project: 2)
     #expect(!review.hasProjectProblem(windows: false))
   }
 }
@@ -98,8 +98,8 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
       "offers": C.offers(defaultClone: "/doc/api"), "default": "default_clone_dir",
     ]
     return try C.inspection(
-      consoles: [
-        C.console(
+      workspaces: [
+        C.workspace(
           "Work",
           projects: [
             C.project(
@@ -112,14 +112,14 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
 
   @Test func theOffersFollowTheDocumentsCloneDirectoryOnlyWhileItIsTakenWithTheGitSection() throws {
     var review = ImportReviewState(try inspection())
-    #expect(review.offered(.defaultCloneDir, console: 0, project: 0) == "/mine/api")
+    #expect(review.offered(.defaultCloneDir, workspace: 0, project: 0) == "/mine/api")
     review.checked[.settings] = true
     #expect(review.takesDocumentCloneDir)
-    #expect(review.offered(.defaultCloneDir, console: 0, project: 0) == "/doc/api")
+    #expect(review.offered(.defaultCloneDir, workspace: 0, project: 0) == "/doc/api")
     // A project the document gives no second set for is as it was.
-    #expect(review.offered(.defaultCloneDir, console: 0, project: 1) == "/mine/lib")
+    #expect(review.offered(.defaultCloneDir, workspace: 0, project: 1) == "/mine/lib")
     review.useCloneDir = false
-    #expect(review.offered(.defaultCloneDir, console: 0, project: 0) == "/mine/api")
+    #expect(review.offered(.defaultCloneDir, workspace: 0, project: 0) == "/mine/api")
     review.useCloneDir = true
     review.sectionsChecked.remove(.git)
     #expect(!review.takesDocumentCloneDir)
@@ -127,8 +127,8 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
 
   @Test func aRowTheUserNeverTouchedMovesWithTheOffersAndOneChosenKeepsItsChoiceWhileOffered() throws {
     var review = ImportReviewState(try inspection())
-    review.choose(.defaultCloneDir, console: 0, project: 1)
-    review.choose(.skip, console: 0, project: 0)
+    review.choose(.defaultCloneDir, workspace: 0, project: 1)
+    review.choose(.skip, workspace: 0, project: 0)
     review.checked[.settings] = true
     review.followOffers()
     #expect(review.projects[0][0].placement == .skip)
@@ -142,7 +142,7 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
 
   @Test func aChosenChoiceNoLongerOfferedGoesToTheNewPreselection() throws {
     var review = ImportReviewState(try inspection())
-    review.choose(.clone, console: 0, project: 0)
+    review.choose(.clone, workspace: 0, project: 0)
     review.followOffers()
     #expect(review.projects[0][0].placement == .defaultCloneDir)
   }
@@ -150,9 +150,9 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
 
 @Suite struct ImportReviewPartsTests {
   @Test func aFileOfOneRegionHasNoCheckboxAndImportsThatRegion() throws {
-    let review = ImportReviewState(try C.inspection(consoles: [C.console("W", projects: [])]))
-    #expect(review.carriedParts == [.consoles])
-    #expect(review.importedParts == [.consoles])
+    let review = ImportReviewState(try C.inspection(workspaces: [C.workspace("W", projects: [])]))
+    #expect(review.carriedParts == [.workspaces])
+    #expect(review.importedParts == [.workspaces])
     var settingsOnly = ImportReviewState(
       try C.inspection(sections: ["general"], settings: C.settings()))
     #expect(settingsOnly.carriedParts == [.settings])
@@ -162,20 +162,20 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
     #expect(settingsOnly.importedSections == [.general])
   }
 
-  @Test func theConsolesAreCheckedTheSettingsAreNotAndTheAccountsAreCheckedWhenTheyBringSomething() throws {
+  @Test func theWorkspacesAreCheckedTheSettingsAreNotAndTheAccountsAreCheckedWhenTheyBringSomething() throws {
     let accounts = C.accounts(agents: [C.agent(accounts: [C.account("work")])])
     let review = ImportReviewState(
       try C.inspection(
-        consoles: [C.console("W", projects: [])], sections: ["general", "git"], settings: C.settings(),
+        workspaces: [C.workspace("W", projects: [])], sections: ["general", "git"], settings: C.settings(),
         accounts: accounts))
-    #expect(review.carriedParts == [.consoles, .settings, .accounts])
-    #expect(review.importedParts == [.consoles, .accounts])
+    #expect(review.carriedParts == [.workspaces, .settings, .accounts])
+    #expect(review.importedParts == [.workspaces, .accounts])
     #expect(review.importedSections.isEmpty)
     let onlySwitches = ImportReviewState(
       try C.inspection(
-        consoles: [C.console("W", projects: [])], accounts: C.accounts(settings: C.agentSettings())))
+        workspaces: [C.workspace("W", projects: [])], accounts: C.accounts(settings: C.agentSettings())))
     #expect(onlySwitches.checked[.accounts] == false)
-    #expect(onlySwitches.importedParts == [.consoles])
+    #expect(onlySwitches.importedParts == [.workspaces])
     let tagged = ImportReviewState(
       try C.inspection(accounts: C.accounts(settings: C.agentSettings(tags: ["claude": ["a"]]))))
     #expect(tagged.carriedParts == [.accounts])
@@ -184,7 +184,7 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
   @Test func theSectionsAreTheOnesCarriedThatAreCheckedAndTheSettingsAreImportedOnce() throws {
     var review = ImportReviewState(
       try C.inspection(
-        consoles: [C.console("W", projects: [])], sections: ["cleanup", "general", "keyboard_shortcuts", "future"],
+        workspaces: [C.workspace("W", projects: [])], sections: ["cleanup", "general", "keyboard_shortcuts", "future"],
         settings: C.settings()))
     // The phone has no keyboard shortcuts and a section it does not know is drawn nowhere and applied never.
     #expect(review.carriedSections == [.general, .cleanup])
@@ -196,13 +196,13 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
     review.sectionsChecked.remove(.cleanup)
     #expect(review.importedSections.isEmpty)
     #expect(!review.nothingToImport)
-    review.checked[.consoles] = false
+    review.checked[.workspaces] = false
     #expect(review.nothingToImport)
   }
 
-  @Test func aFileWithNothingInItStillCarriesItsEmptyConsoles() throws {
+  @Test func aFileWithNothingInItStillCarriesItsEmptyWorkspaces() throws {
     let review = ImportReviewState(try C.inspection())
-    #expect(review.carriedParts == [.consoles])
+    #expect(review.carriedParts == [.workspaces])
   }
 }
 
@@ -219,8 +219,8 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
           error: ["code": "directory_not_absolute", "params": ProtocolFixtures.Fields(), "message": "m"]),
       ] + extra)
     return try C.inspection(
-      consoles: [
-        C.console(
+      workspaces: [
+        C.workspace(
           "W",
           projects: [
             C.project(
@@ -279,21 +279,21 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
 
   @Test func anAccountReferenceBindsToWhatTheImportCreatesOnlyWhileTheAccountsAreImported() throws {
     var review = ImportReviewState(try inspection())
-    let console = review.inspection.consoles[0]
+    let workspace = review.inspection.workspaces[0]
     // With the accounts imported (the default), the reference to `work` is no fallback; the one to `Other` is.
     #expect(review.importedParts.contains(.accounts))
-    #expect(review.effectiveFallbacks(console.accountFallbacks).isEmpty)
-    #expect(review.effectiveFallbacks(console.projects[0].accountFallbacks).map(\.name) == ["Other"])
+    #expect(review.effectiveFallbacks(workspace.accountFallbacks).isEmpty)
+    #expect(review.effectiveFallbacks(workspace.projects[0].accountFallbacks).map(\.name) == ["Other"])
     review.accounts[0][0].choice = .leaveOut
-    #expect(review.effectiveFallbacks(console.accountFallbacks).map(\.name) == ["WORK"])
+    #expect(review.effectiveFallbacks(workspace.accountFallbacks).map(\.name) == ["WORK"])
     review.accounts[0][0].choice = .create
     review.setImported(agent: "claude", false)
-    #expect(review.effectiveFallbacks(console.accountFallbacks).count == 1)
+    #expect(review.effectiveFallbacks(workspace.accountFallbacks).count == 1)
     review.setImported(agent: "claude", true)
     // With the accounts unchecked every reference that matches no account here has its mark.
     review.checked[.accounts] = false
-    #expect(review.effectiveFallbacks(console.projects[0].accountFallbacks).count == 2)
-    #expect(review.consolesNeedAttention)
+    #expect(review.effectiveFallbacks(workspace.projects[0].accountFallbacks).count == 2)
+    #expect(review.workspacesNeedAttention)
   }
 
   @Test func theAccountsNeedAttentionWhileAnImportedAgentHasOneThatCannotBeCreatedAsItIs() throws {
@@ -316,8 +316,8 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
   private func makeReview() throws -> ImportReviewState {
     var review = ImportReviewState(
       try C.inspection(
-        consoles: [
-          C.console("W", projects: [C.project("p", offers: C.offers(exported: "/p"), default: "exported_path")])
+        workspaces: [
+          C.workspace("W", projects: [C.project("p", offers: C.offers(exported: "/p"), default: "exported_path")])
         ],
         sections: ["general", "git"], settings: C.settings(),
         accounts: C.accounts(agents: [C.agent(accounts: [C.account("work")])])))
@@ -337,17 +337,17 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
     #expect(request.applyAgents.value == ["claude"])
     #expect(request.accountResolutions?.isEmpty == true)
     // Absent means true, so only a refusal is spelled out.
-    #expect(request.applyConsoles == nil)
+    #expect(request.applyWorkspaces == nil)
     #expect(request.applyCloneDir == nil)
   }
 
   @Test func aRegionLeftOutIsSpelledOutAndSendsNoChoices() throws {
     var review = try makeReview()
-    review.checked[.consoles] = false
+    review.checked[.workspaces] = false
     review.checked[.accounts] = false
     review.useCloneDir = false
     let request = review.request(document: .null, importId: "t")
-    #expect(request.applyConsoles == false)
+    #expect(request.applyWorkspaces == false)
     #expect(request.resolutions?.isEmpty == true)
     #expect(request.applyAccounts == nil)
     #expect(request.applyCloneDir == false)
@@ -365,11 +365,11 @@ private func twoProjects() throws -> ImportReviewState.Inspection {
     var review = try makeReview()
     review.accounts[0][0].choice = .directory
     review.accounts[0][0].directory = "~/.x"
-    review.choose(.skip, console: 0, project: 0)
+    review.choose(.skip, workspace: 0, project: 0)
     review.setImported(agent: "claude", false)
     let fresh = try C.inspection(
-      consoles: [
-        C.console("W", projects: [C.project("p", offers: C.offers(exported: "/p"), default: "exported_path")])
+      workspaces: [
+        C.workspace("W", projects: [C.project("p", offers: C.offers(exported: "/p"), default: "exported_path")])
       ],
       sections: ["general", "git"], settings: C.settings(),
       accounts: C.accounts(agents: [C.agent(accounts: [C.account("work")])]))

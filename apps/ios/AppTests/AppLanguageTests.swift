@@ -17,9 +17,9 @@ import Testing
       model.devices.remove(id: first.id)
       model.devices.remove(id: second.id)
     }
-    model.activateWorkspace(first)
+    model.activateDevice(first)
     var firstNavigation = NavigationState()
-    firstNavigation.consoleID = "dev"
+    firstNavigation.workspaceID = "dev"
     firstNavigation.detailSession = "session"
     model.navigation[first.id] = firstNavigation
     let navigation = model.navigation

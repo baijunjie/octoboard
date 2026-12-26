@@ -13,8 +13,8 @@ enum NoticeToast {
   }
 
   /// Where `session` is, as the desktop titles a toast about it (`sessionLocationPhrase`): its project's name standing
-  /// alone, or the console whose console session it is.
+  /// alone, or the workspace whose hub session it is.
   static func location(_ session: ControlOutput.Session, store: DeviceStore, l: Localizer) -> String {
-    l.sessionLocation(SessionLocation.of(session, consoles: store.consoles, projects: store.projects))
+    l.sessionLocation(SessionLocation.of(session, workspaces: store.workspaces, projects: store.projects))
   }
 }

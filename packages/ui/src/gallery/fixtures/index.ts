@@ -8,8 +8,8 @@ import { busyScenarios } from "./busy";
 import { composerScenarios } from "./composer";
 import { configurationScenarios } from "./configuration";
 import { connectionScenarios } from "./connection";
-import { consoleMemoryScenarios } from "./consoleMemory";
-import { consoleSessionsScenarios } from "./consoleSessions";
+import { workspaceMemoryScenarios } from "./workspaceMemory";
+import { hubSessionsScenarios } from "./hubSessions";
 import { dialogScenarios } from "./dialogs";
 import { emptyScenarios } from "./empty";
 import { filterScenarios } from "./filter";
@@ -59,7 +59,7 @@ export const SCENARIOS: Scenario[] = [
   ...busyScenarios,
   ...activityScenarios,
   ...focusScenarios,
-  ...consoleSessionsScenarios,
+  ...hubSessionsScenarios,
   ...gitScenarios,
   ...filterScenarios,
   ...startupScenarios,
@@ -85,7 +85,7 @@ export const SCENARIOS: Scenario[] = [
   ...aboutScenarios,
   ...shortcutsScenarios,
   ...dialogScenarios,
-  ...consoleMemoryScenarios,
+  ...workspaceMemoryScenarios,
   ...projectMemoryScenarios,
   ...handoffScenarios,
   ...sessionModelScenarios,
@@ -119,7 +119,7 @@ export const SCENARIOS: Scenario[] = [
     group: "Component colors",
     category: "normal",
     title: "Buttons while pending",
-    description: "Each button size (xs, sm, md, lg) in the primary, secondary and danger variants, idle and then pending. The pending button keeps its width and shows a centered spinner. The button-styled links (xs and sm, secondary and outline) and text links show an idle example beside one that is opening. The link that is opening replaces the trailing external-link icon with a spinner and keeps its label and width. The console dialog's avatar field shows idle and while reading a picked image, with a centered spinner in the same width. Pending buttons also appear in the scenarios for their dialogs and rows, such as import progress, Updates while it checks and the Trash check of Remove account.",
+    description: "Each button size (xs, sm, md, lg) in the primary, secondary and danger variants, idle and then pending. The pending button keeps its width and shows a centered spinner. The button-styled links (xs and sm, secondary and outline) and text links show an idle example beside one that is opening. The link that is opening replaces the trailing external-link icon with a spinner and keeps its label and width. The workspace dialog's avatar field shows idle and while reading a picked image, with a centered spinner in the same width. Pending buttons also appear in the scenarios for their dialogs and rows, such as import progress, Updates while it checks and the Trash check of Remove account.",
     pendingButtons: true,
   },
   {
@@ -135,4 +135,4 @@ export const SCENARIOS: Scenario[] = [
 ];
 
 /** A successful welcome view is the landing page, regardless of catalog ordering. */
-export const DEFAULT_SCENARIO = SCENARIOS.find(({ id }) => id === "empty-no-consoles")!;
+export const DEFAULT_SCENARIO = SCENARIOS.find(({ id }) => id === "empty-no-workspaces")!;

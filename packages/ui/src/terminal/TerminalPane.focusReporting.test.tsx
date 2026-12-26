@@ -112,8 +112,8 @@ class Socket extends EventTarget {
   }
 }
 
-const oldSession = sessionOf("old", "console", undefined, "Old", "idle");
-const newSession = sessionOf("new", "console", undefined, "New", "idle");
+const oldSession = sessionOf("old", "workspace", undefined, "Old", "idle");
+const newSession = sessionOf("new", "workspace", undefined, "New", "idle");
 
 /** Models the archive owner's layout-phase handoff, after the pane's layout effects in the same commit. */
 function ArchiveOwner({ session, covered }: { session: Session; covered: boolean }) {

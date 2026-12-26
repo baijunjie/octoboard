@@ -1,7 +1,7 @@
 [package]
 name = "octoboardd"
 version.workspace = true
-description = "Octoboard daemon: host role (PTYs, agent processes, repositories) and coordinator role (console / project / session data)."
+description = "Octoboard daemon: host role (PTYs, agent processes, repositories) and coordinator role (workspace / project / session data)."
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -43,7 +43,7 @@ hyper-util = { version = "0.1", features = ["tokio", "service"] }
 serde = { version = "1", features = ["derive"] }
 # `preserve_order`: a report panel form's field order is the author's reading order, and
 # `render_page_submission` renders a submitted object's fields in iteration order straight into
-# the console session's prose — without this, `serde_json::Map` is a `BTreeMap` and the fields would arrive
+# the hub session's prose — without this, `serde_json::Map` is a `BTreeMap` and the fields would arrive
 # alphabetised instead.
 serde_json = { version = "1", features = ["preserve_order"] }
 uuid = { version = "1", features = ["v4", "serde"] }

@@ -32,12 +32,12 @@ vi.mock("./panelRegistry", () => {
 
 beforeEach(() => {
   localStorage.clear();
-  stacksPreference.set({ project: { open: ["files", "terminal"], shares: {} }, report: { open: ["report", "terminal"], shares: {} }, console: { open: [], shares: {} } });
+  stacksPreference.set({ project: { open: ["files", "terminal"], shares: {} }, report: { open: ["report", "terminal"], shares: {} }, workspace: { open: [], shares: {} } });
 });
 
 const PROPS: React.ComponentProps<typeof PanelStack> = {
   onViewFile: () => {},
-  owner: { kind: "report", consoleSession: "s" },
+  owner: { kind: "report", hubSession: "s" },
   project: undefined as unknown as Project,
   active: true,
   selectedSessionId: "s",

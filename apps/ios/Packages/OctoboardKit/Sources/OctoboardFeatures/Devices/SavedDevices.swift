@@ -549,7 +549,7 @@ public final class SavedDevices {
   // MARK: - Prompts
 
   private func cancelSignIn(_ device: Device) {
-    // There is no workspace to preserve before the first snapshot. Leave the row ready for a fresh sign-in.
+    // There is no device view to preserve before the first snapshot. Leave the row ready for a fresh sign-in.
     if let client = client(of: device), !client.store.hasSnapshot {
       stopClient(device)
     } else {

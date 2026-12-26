@@ -288,7 +288,7 @@ html {
 
 @import "./styles/palette.css";
 
-@import "./shell/ConsoleAvatar.css";
+@import "./shell/WorkspaceAvatar.css";
 
 /* What the window itself is painted with, behind the top bar and the rail: `--chrome` in a browser;
    clear in the macOS app, whose window is translucent behind the page (a native sidebar material,
@@ -475,7 +475,7 @@ body {
   }
 }
 
-@import "./sidebar/ConsoleView.css";
+@import "./sidebar/WorkspaceView.css";
 
 @import "./primitives/Tabs.css";
 @import "./configuration/RegionTabs.css";

@@ -22,7 +22,7 @@ struct SidebarView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var deleting: ControlOutput.Session?
   @State private var unbinding: ControlOutput.Session?
-  @State private var deletingConsole: ControlOutput.Console?
+  @State private var deletingWorkspace: ControlOutput.Workspace?
   @State private var restoring: ControlOutput.Project?
   @State private var columnWidth: CGFloat = 0
   @State private var processes = ProcessCountsModel()
@@ -33,9 +33,9 @@ struct SidebarView: View {
 
   var body: some View {
     let store = client.store
-    let console = navigation.consoleID.flatMap { store.consoles[$0] }
+    let workspace = navigation.workspaceID.flatMap { store.workspaces[$0] }
     let count = processes.counts.map { ProcessOverview(counts: $0, store: store).total } ?? 0
-    let switcher = ConsoleSwitcher(
+    let switcher = WorkspaceSwitcher(
       client: client, navigation: $navigation, width: usesHomeColumns ? columnWidth : width,
       inSidebar: usesHomeColumns, showsProcesses: count > 0)
     VStack(spacing: 0) {
@@ -44,7 +44,7 @@ struct SidebarView: View {
           switcher.homeToolbarCapsule()
           Spacer(minLength: Self.headerGap)
           HStack(spacing: 0) {
-            headerActions(console, count: count)
+            headerActions(workspace, count: count)
           }
           .fixedSize()
           .homeToolbarCapsule()
@@ -53,14 +53,14 @@ struct SidebarView: View {
         .padding(.horizontal, Self.headerInset)
         .homeSidebarTitle(l.app("home.sessions"))
       }
-      if let console {
+      if let workspace {
         list(
-          store.content(console: console.id, order: clientSettings?.settings.sessionOrder ?? .standard),
-          console: console.id)
+          store.content(workspace: workspace.id, order: clientSettings?.settings.sessionOrder ?? .standard),
+          workspace: workspace.id)
       } else {
         ContentUnavailableView {
           Label {
-            Text(verbatim: l.app("console.none.title"))
+            Text(verbatim: l.app("workspace.none.title"))
           } icon: {
             LucideIcon.layoutDashboard.view(size: 60)
           }
@@ -90,7 +90,7 @@ struct SidebarView: View {
       if !usesHomeColumns {
         ToolbarItem(placement: .topBarLeadingCompat) { switcher }
         ToolbarItemGroup(placement: .topBarTrailingCompat) {
-          headerActions(console, count: count)
+          headerActions(workspace, count: count)
         }
       }
     }
@@ -100,14 +100,14 @@ struct SidebarView: View {
     ) { _, gone in
       if gone { unbinding = nil }
     }
-    .confirmingConsoleDeletion($deletingConsole, client: client, navigation: $navigation)
+    .confirmingWorkspaceDeletion($deletingWorkspace, client: client, navigation: $navigation)
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await processes.run(client, pace: ProcessCountsModel.background)
     }
   }
 
-  static func consoleNameWidth(
+  static func workspaceNameWidth(
     width: CGFloat, inSidebar: Bool, showsProcesses: Bool, othersWaiting: Bool
   ) -> CGFloat {
     guard inSidebar else {
@@ -119,19 +119,19 @@ struct SidebarView: View {
     return max(0, width - 2 * headerInset - headerGap - actions - 2 * switcherInset - switcherIcons)
   }
 
-  @ViewBuilder private func headerActions(_ console: ControlOutput.Console?, count: Int) -> some View {
+  @ViewBuilder private func headerActions(_ workspace: ControlOutput.Workspace?, count: Int) -> some View {
     let side: CGFloat? = usesHomeColumns ? touchTargetSide : nil
-    if let console {
+    if let workspace {
       Button {
         sheets?.present(
           SessionDialogs.newSession(
-            client: client, navigation: $navigation, console: console.id, project: nil, owner: nil))
+            client: client, navigation: $navigation, workspace: workspace.id, project: nil, owner: nil))
       } label: {
         LucideIcon.plus.actionIcon()
           .frame(width: side, height: side)
           .contentShape(Rectangle())
       }
-      .accessibilityLabel(l.shared("sidebar.consoleSessions.new"))
+      .accessibilityLabel(l.shared("sidebar.hubSessions.new"))
     }
     if count > 0 {
       Button {
@@ -160,16 +160,16 @@ struct SidebarView: View {
       .accessibilityLabel(l.shared("panel.processes.name"))
       .accessibilityValue(l.shared("rail.processes", count))
     }
-    if let console {
+    if let workspace {
       Menu {
-        ConsoleMenu(client: client, console: console, navigation: $navigation, deleting: $deletingConsole)
+        WorkspaceMenu(client: client, workspace: workspace, navigation: $navigation, deleting: $deletingWorkspace)
       } label: {
         LucideIcon.ellipsisVertical.actionIcon()
           .frame(width: side, height: side)
           .contentShape(Rectangle())
       }
       .frame(width: side)
-      .accessibilityLabel(l.shared("sidebar.console.actions", l.isolated(console.name)))
+      .accessibilityLabel(l.shared("sidebar.workspace.actions", l.isolated(workspace.name)))
     }
   }
 
@@ -193,27 +193,27 @@ struct SidebarView: View {
     }
   }
 
-  private func list(_ content: ConsoleContent, console: String) -> some View {
+  private func list(_ content: WorkspaceContent, workspace: String) -> some View {
     let noAgents = NoAgentState.reason(
       providers: client.store.providers, added: client.store.settings?.addedAgents,
       availability: client.store.agentAvailability)
     return ScrollViewReader { proxy in
       List {
         sidebarSection {
-          if content.consoleSessions.isEmpty {
+          if content.hubSessions.isEmpty {
             emptySessions(
-              "sidebar.consoleSessions.empty", action: "sidebar.consoleSessions.new", canOpen: noAgents == nil
+              "sidebar.hubSessions.empty", action: "sidebar.hubSessions.new", canOpen: noAgents == nil
             ) {
-              openSession(console: console, project: nil)
+              openSession(workspace: workspace, project: nil)
             }
             .sidebarRow()
           }
-          ForEach(content.consoleSessions) { row in
+          ForEach(content.hubSessions) { row in
             sessionRow(row)
               .listRowSeparator(.automatic)
           }
         } header: {
-          Text(verbatim: l.shared("sidebar.consoleSessions.headingWithCount", l.number(content.consoleSessions.count)))
+          Text(verbatim: l.shared("sidebar.hubSessions.headingWithCount", l.number(content.hubSessions.count)))
         }
         sidebarSection {
           if content.projects.isEmpty {
@@ -238,7 +238,7 @@ struct SidebarView: View {
                   "sidebar.noSessions", action: "sidebar.project.openSession", canOpen: noAgents == nil,
                   indent: SidebarProjectSeparator.sessionIndent
                 ) {
-                  openSession(console: entry.project.consoleId, project: entry.id)
+                  openSession(workspace: entry.project.workspaceId, project: entry.id)
                 }
                 .listRowInsets(SidebarProjectSeparator.sessionInsets)
                 .listRowSeparator(.hidden)
@@ -255,7 +255,7 @@ struct SidebarView: View {
           Text(verbatim: l.shared("sidebar.projects.headingWithCount", l.number(content.projects.count)))
         }
         .listSectionSeparator(.hidden)
-        if content.consoleSessions.isEmpty, content.projects.allSatisfy({ $0.rows.isEmpty }),
+        if content.hubSessions.isEmpty, content.projects.allSatisfy({ $0.rows.isEmpty }),
           let reason = noAgents
         {
           Section { NoAgentView(reason: reason, client: client) }
@@ -266,7 +266,7 @@ struct SidebarView: View {
       #if os(iOS)
         .scrollContentBackground(usesHomeColumns ? .hidden : .automatic)
       #endif
-      .onChange(of: navigation.consoleID, initial: true) { _, _ in
+      .onChange(of: navigation.workspaceID, initial: true) { _, _ in
         guard let id = navigation.selectedSession else { return }
         proxy.scrollTo(id)
       }
@@ -294,10 +294,10 @@ struct SidebarView: View {
     .accessibilityHint(l.shared(action))
   }
 
-  private func openSession(console: String, project: String?) {
+  private func openSession(workspace: String, project: String?) {
     sheets?.present(
       SessionDialogs.newSession(
-        client: client, navigation: $navigation, console: console, project: project, owner: nil))
+        client: client, navigation: $navigation, workspace: workspace, project: project, owner: nil))
   }
 
   private func sessionRow(_ row: NestedSession, projectSeparator: SidebarProjectSeparator? = nil) -> some View {
@@ -314,13 +314,13 @@ struct SidebarView: View {
       SessionSelection.select(session, client: client, navigation: $navigation, localizer: l)
     }
     .swipeActions(edge: .leading, allowsFullSwipe: false) {
-      if session.kind == .console, session.hasConversation, shortcut == .archive {
+      if session.kind == .hub, session.hasConversation, shortcut == .archive {
         removalButton(.archive, session: session, name: name)
       }
     }
     .deleteSwipe(
       l.shared("sidebar.session.delete"), edge: .leading,
-      available: session.kind == .console && shortcut == .delete
+      available: session.kind == .hub && shortcut == .delete
         && !ConfirmedActions.of(client).isRunning(.deleteSession(session.id)),
       accessibilityLabel: l.shared("sidebar.session.deleteItem", name)
     ) { deleting = session }
@@ -331,7 +331,7 @@ struct SidebarView: View {
       Button(l.shared("common.delete"), role: .destructive) {
         deleting = nil
         // Never promote an unused-session request to an archived group deletion after a state change.
-        guard let current = store.sessions[target.id], current.kind == .console,
+        guard let current = store.sessions[target.id], current.kind == .hub,
           SessionMenuModel.Removal.shortcut(session: current, sessions: store.sessions.values) == .delete
         else { return }
         SessionSelection.deleteUnused(current, client: client, localizer: l, confirmed: true)
@@ -510,8 +510,8 @@ private extension Color {
   }
 }
 
-/// The console switcher at the top of the sidebar ("In the iOS app" in `docs/product/console-switcher.md`).
-private struct ConsoleSwitcher: View {
+/// The workspace switcher at the top of the sidebar ("In the iOS app" in `docs/product/workspace-switcher.md`).
+private struct WorkspaceSwitcher: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
   let width: CGFloat
@@ -521,10 +521,10 @@ private struct ConsoleSwitcher: View {
   @Environment(\.sheets) private var sheets
   @Environment(\.self) private var environment
 
-  private struct ShownConsoles: Equatable {
+  private struct ShownWorkspaces: Equatable {
     struct Option: Equatable {
-      let console: ControlOutput.Console
-      let summary: ConsoleMenuSummary
+      let workspace: ControlOutput.Workspace
+      let summary: WorkspaceMenuSummary
     }
 
     let options: [Option]
@@ -538,46 +538,46 @@ private struct ConsoleSwitcher: View {
 
   var body: some View {
     let store = client.store
-    let consoles = store.orderedConsoles
-    let current = navigation.consoleID.flatMap { store.consoles[$0] }
-    let summaries = ConsoleMenuSummary.byConsole(store.sessions.values, statuses: store.statuses)
-    let othersWaiting = consoles.contains { $0.id != current?.id && summaries[$0.id]?.waiting == true }
-    let nameWidth = SidebarView.consoleNameWidth(
+    let workspaces = store.orderedWorkspaces
+    let current = navigation.workspaceID.flatMap { store.workspaces[$0] }
+    let summaries = WorkspaceMenuSummary.byWorkspace(store.sessions.values, statuses: store.statuses)
+    let othersWaiting = workspaces.contains { $0.id != current?.id && summaries[$0.id]?.waiting == true }
+    let nameWidth = SidebarView.workspaceNameWidth(
       width: width, inSidebar: inSidebar, showsProcesses: showsProcesses, othersWaiting: othersWaiting)
-    let shown = ShownConsoles(
-      options: consoles.map { .init(console: $0, summary: summaries[$0.id] ?? ConsoleMenuSummary()) },
-      current: navigation.consoleID, accent: Color.accentColor.resolve(in: environment),
+    let shown = ShownWorkspaces(
+      options: workspaces.map { .init(workspace: $0, summary: summaries[$0.id] ?? WorkspaceMenuSummary()) },
+      current: navigation.workspaceID, accent: Color.accentColor.resolve(in: environment),
       displayScale: environment.displayScale, weight: environment.legibilityWeight, language: l.language)
     Menu {
       SteadyMenuItems(shown: shown, actions: self) { latest in
-        ForEach(shown.options, id: \.console.id) { option in
+        ForEach(shown.options, id: \.workspace.id) { option in
           Toggle(
             isOn: Binding(
-              get: { shown.current == option.console.id },
-              set: { if $0 { latest.value.showConsole(option.console.id) } })
+              get: { shown.current == option.workspace.id },
+              set: { if $0 { latest.value.showWorkspace(option.workspace.id) } })
           ) {
             Label {
-              Text(verbatim: option.summary.title(option.console.name, l))
+              Text(verbatim: option.summary.title(option.workspace.name, l))
             } icon: {
-              avatarImage(option.console)
+              avatarImage(option.workspace)
             }
             if option.summary.waiting { Text(verbatim: l.shared(ShownStatus.waitingUser.labelKey)) }
           }
           .toggleStyle(.automatic)
           // UIKit's default accessibility label for a menu action omits its subtitle.
-          .accessibilityLabel(l.phrases([option.console.name, option.summary.accessibilitySummary(l)]))
+          .accessibilityLabel(l.phrases([option.workspace.name, option.summary.accessibilitySummary(l)]))
           .menuActionDismissBehavior(.enabled)
         }
         Divider()
         Button {
-          latest.value.newConsole()
+          latest.value.newWorkspace()
         } label: {
-          Label(l.shared("rail.newConsole"), lucide: .plus)
+          Label(l.shared("rail.newWorkspace"), lucide: .plus)
         }
       }
     } label: {
       HStack(spacing: 8) {
-        ConsoleAvatar(console: current, badge: current.flatMap { summaries[$0.id]?.badge })
+        WorkspaceAvatar(workspace: current, badge: current.flatMap { summaries[$0.id]?.badge })
         if nameWidth > 0 {
           CappedWidth(maxWidth: nameWidth) {
             Text(verbatim: current?.name ?? "").font(.headline).lineLimit(1)
@@ -595,23 +595,23 @@ private struct ConsoleSwitcher: View {
     }
     .menuOrder(.fixed)
     .foregroundStyle(.primary)
-    .accessibilityLabel(l.app("console.switch"))
-    // The dot is told with the shown console's name, so VoiceOver hears what a glance at it says.
+    .accessibilityLabel(l.app("workspace.switch"))
+    // The dot is told with the shown workspace's name, so VoiceOver hears what a glance at it says.
     .accessibilityValue(
-      l.phrases([current?.name, othersWaiting ? l.app("console.switch.othersWaiting") : nil].compactMap { $0 }))
+      l.phrases([current?.name, othersWaiting ? l.app("workspace.switch.othersWaiting") : nil].compactMap { $0 }))
   }
 
-  private func showConsole(_ id: String) { navigation.showConsole(id, sessions: client.store.sessions) }
+  private func showWorkspace(_ id: String) { navigation.showWorkspace(id, sessions: client.store.sessions) }
 
-  private func newConsole() {
-    sheets?.present(ConsoleDialogs.newConsole(client: client, navigation: $navigation))
+  private func newWorkspace() {
+    sheets?.present(WorkspaceDialogs.newWorkspace(client: client, navigation: $navigation))
   }
 
-  private func avatarImage(_ console: ControlOutput.Console) -> Image {
+  private func avatarImage(_ workspace: ControlOutput.Workspace) -> Image {
     // ImageRenderer creates a separate view tree. Inherit the toolbar's accent and appearance: with the environment
     // inside the menu, the tile has no colour.
     let renderer = ImageRenderer(
-      content: ConsoleAvatar(console: console, badge: nil)
+      content: WorkspaceAvatar(workspace: workspace, badge: nil)
         .dynamicTypeSize(.large)
         .environment(\.self, environment))
     let displayScale = environment.displayScale
@@ -628,25 +628,25 @@ private struct ConsoleSwitcher: View {
 }
 
 /// The menu shows the count and waiting status together. The closed avatar still shows just one badge.
-struct ConsoleMenuSummary: Equatable {
+struct WorkspaceMenuSummary: Equatable {
   var count = 0
   var waiting = false
 
-  static func byConsole<S: Sequence>(_ sessions: S, statuses: SessionStatuses) -> [String: Self]
+  static func byWorkspace<S: Sequence>(_ sessions: S, statuses: SessionStatuses) -> [String: Self]
   where S.Element == ControlOutput.Session {
     var summaries: [String: Self] = [:]
     for session in sessions where session.status != .archived {
-      var summary = summaries[session.consoleId, default: Self()]
+      var summary = summaries[session.workspaceId, default: Self()]
       summary.count += 1
       if !summary.waiting && session.status == .waitingUser {
         summary.waiting = statuses.shown(session) == .waitingUser
       }
-      summaries[session.consoleId] = summary
+      summaries[session.workspaceId] = summary
     }
     return summaries
   }
 
-  var badge: ConsoleBadge? {
+  var badge: WorkspaceBadge? {
     if waiting { return .waiting }
     return count > 0 ? .count(count) : nil
   }
@@ -662,14 +662,14 @@ struct ConsoleMenuSummary: Equatable {
 }
 
 /// The top-trailing mark uses solid colors so the avatar and toolbar material don't show through.
-struct ConsoleAvatar: View {
-  let console: ControlOutput.Console?
-  var badge: ConsoleBadge?
+struct WorkspaceAvatar: View {
+  let workspace: ControlOutput.Workspace?
+  var badge: WorkspaceBadge?
   @Environment(\.localizer) private var l
 
   var body: some View {
-    ConsoleTile(
-      icon: console?.icon, name: console?.name ?? "", side: 28, radius: 7, font: .subheadline.weight(.semibold)
+    WorkspaceTile(
+      icon: workspace?.icon, name: workspace?.name ?? "", side: 28, radius: 7, font: .subheadline.weight(.semibold)
     )
     .overlay(alignment: .topTrailing) {
       if let badge {
@@ -715,7 +715,7 @@ struct ConsoleAvatar: View {
     #endif
   }
 
-  @ViewBuilder private func mark(_ badge: ConsoleBadge) -> some View {
+  @ViewBuilder private func mark(_ badge: WorkspaceBadge) -> some View {
     switch badge {
     case .waiting:
       Circle().fill(Color.orange).frame(width: 18, height: 18)
@@ -764,7 +764,7 @@ struct SessionRow: View {
 
   var body: some View {
     let title = SessionFormat.title(session)
-    let colour = ConsoleSessionPalette.rowColour(session, owner: owner)
+    let colour = HubSessionPalette.rowColour(session, owner: owner)
     let binding = owner.map { l.shared("sidebar.session.boundTo", l.isolated(SessionFormat.title($0))) }
     let label = [title, provider?.label ?? session.agent, l.shared(status.labelKey), binding]
       .compactMap { $0 }.joined(separator: ", ")

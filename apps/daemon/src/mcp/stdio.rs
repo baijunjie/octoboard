@@ -43,7 +43,7 @@ use crate::session_tools::CALL_TIMEOUT;
 /// Runs the server until the agent closes the connection.
 pub fn run(
     session: String,
-    kind: SessionKind,
+    (kind, workspace_tools): (SessionKind, bool),
     worker: bool,
     memory: bool,
     port: u16,
@@ -60,6 +60,7 @@ pub fn run(
         let server = OctoboardMcp {
             session: Arc::new(session),
             kind,
+            workspace_tools,
             worker: Arc::new(AtomicBool::new(worker)),
             listing_told: Arc::new(AtomicBool::new(false)),
             memory,
@@ -80,6 +81,7 @@ struct OctoboardMcp {
     /// on a session other than its own.
     session: Arc<String>,
     kind: SessionKind,
+    workspace_tools: bool,
     /// Whether the session is a worker, which decides the catalogue along with the kind: the
     /// launch argument at first, then what the daemon's latest answer said.
     worker: Arc<AtomicBool>,
@@ -159,7 +161,8 @@ impl ServerHandler for OctoboardMcp {
         // may have changed since this child last heard of it (a release, or a bind, that the
         // session learns of from a notice), and the daemon, which refuses what the session cannot
         // call, answers with the binding as it stands.
-        if !self.is_known_tool(&request.name) {
+        let current = super::legacy::current_name(&request.name);
+        if !self.is_known_tool(current) {
             return Err(ErrorData::invalid_params(
                 format!("`{}` is not a tool this session can call", request.name),
                 None,
@@ -168,6 +171,7 @@ impl ServerHandler for OctoboardMcp {
 
         let body = serde_json::to_vec(&json!({
             "tool": request.name,
+            "workspace_tools": self.workspace_tools,
             "arguments": Value::Object(request.arguments.unwrap_or_default()),
         }))
         .map_err(|err| ErrorData::internal_error(err.to_string(), None))?;
@@ -176,7 +180,7 @@ impl ServerHandler for OctoboardMcp {
         // the user's answer. The daemon runs any other call to its end whatever becomes of its
         // connection, so that connection is left to carry the answer.
         let cancelled = async {
-            if WITHDRAWN_ON_CANCEL.contains(&&*request.name) {
+            if WITHDRAWN_ON_CANCEL.contains(&current) {
                 context.ct.cancelled().await;
             } else {
                 std::future::pending::<()>().await;
@@ -379,7 +383,7 @@ mod tests {
     }
 
     /// A refusal has to reach the model as a readable reason it can act on, not as a protocol
-    /// failure: "this session is waiting for the user" is the console session's cue to leave it
+    /// failure: "this session is waiting for the user" is the hub session's cue to leave it
     /// alone.
     #[test]
     fn a_refusal_becomes_an_error_result_carrying_the_reason() {
@@ -535,6 +539,7 @@ mod tests {
         OctoboardMcp {
             session: Arc::new("s-1".to_string()),
             kind,
+            workspace_tools: true,
             worker: Arc::new(AtomicBool::new(worker)),
             listing_told: Arc::new(AtomicBool::new(false)),
             memory: false,
@@ -545,7 +550,7 @@ mod tests {
     }
 
     /// The catalogue follows the capability each answer reports, and only a change of it is one
-    /// the agent is told of; a console session's never changes.
+    /// the agent is told of; a hub session's never changes.
     #[test]
     fn the_catalogue_follows_the_capability_the_daemon_reports() {
         let project = server(SessionKind::Project, false);
@@ -554,7 +559,7 @@ mod tests {
         assert!(!project.follow_capability(worker));
         assert!(project.worker.load(Ordering::Relaxed));
         assert!(!project.follow_capability(br#"{"ok":false,"error":"x"}"#));
-        assert!(!server(SessionKind::Console, false).follow_capability(worker));
+        assert!(!server(SessionKind::Hub, false).follow_capability(worker));
     }
 
     /// A session released from its owner is told of tools its child's catalogue does not have yet,
@@ -568,14 +573,14 @@ mod tests {
             assert!(project.is_known_tool("open_session"));
             assert!(!project.is_known_tool("no_such_tool"));
         }
-        assert!(!server(SessionKind::Console, false).is_known_tool("report"));
+        assert!(!server(SessionKind::Hub, false).is_known_tool("report"));
     }
 
     /// The memory tools are announced exactly when the server was launched with `--memory`, for
     /// either kind of session.
     #[test]
     fn the_memory_tools_are_announced_only_with_memory_on() {
-        for kind in [SessionKind::Console, SessionKind::Project] {
+        for kind in [SessionKind::Hub, SessionKind::Project] {
             for memory in [false, true] {
                 let announced: Vec<String> = OctoboardMcp {
                     memory,

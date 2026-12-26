@@ -1,31 +1,31 @@
 import type { Step } from "../../fixtures/interact";
 import type { Scenario } from "../scenario";
-import { consoleOf, failureTitle, projectOf, sessionOf, snapshotState, standingNoticeNotification, standingNoticeOf, switchingAccount } from "../../fixtures/builders";
+import { workspaceOf, failureTitle, projectOf, sessionOf, snapshotState, standingNoticeNotification, standingNoticeOf, switchingAccount } from "../../fixtures/builders";
 import { droppedFilesParams, type DroppedFileEntry } from "../../errors/droppedFileEntries";
 import { PROTOCOL_GENERATION } from "../../protocol";
 import { staging, homeLab } from "./remoteDaemons";
 import { sessionHolderLink } from "./liveChanges";
 import { PATH_LINK_FIXTURE, TEMP_IMAGE_PATH } from "./pathLinkFiles";
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Website");
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Website");
 const sessions = [
-  sessionOf("s-console", console_.id, undefined, "Hub", "idle"),
-  sessionOf("s-working", console_.id, project.id, "Fix the summary layout", "working"),
-  sessionOf("s-interrupted", console_.id, project.id, "Interrupted by a restart", "interrupted"),
-  sessionOf("s-archived", console_.id, project.id, "Archived and done", "archived"),
+  sessionOf("s-workspace", workspace_.id, undefined, "Hub", "idle"),
+  sessionOf("s-working", workspace_.id, project.id, "Fix the summary layout", "working"),
+  sessionOf("s-interrupted", workspace_.id, project.id, "Interrupted by a restart", "interrupted"),
+  sessionOf("s-archived", workspace_.id, project.id, "Archived and done", "archived"),
 ];
 const connected = (connectionState: "open" | "reconnecting" | "closed") =>
-  snapshotState({ consoles: [console_], projects: [project], sessions, connectionState });
+  snapshotState({ workspaces: [workspace_], projects: [project], sessions, connectionState });
 
 // A session whose process a restarted daemon took over: its screen is rebuilt, so the daemon flags it (`screen_inexact`)
 // until the process ends.
-const recovered = sessionOf("s-recovered", console_.id, project.id, "Kept through a restart", "working", { screen_inexact: true });
+const recovered = sessionOf("s-recovered", workspace_.id, project.id, "Kept through a restart", "working", { screen_inexact: true });
 
 // Sessions whose process still runs but the daemon cannot reach (`holder_link: "pending"`), whatever status it last stored.
-const pending = sessionOf("s-pending", console_.id, project.id, "Kept running, out of reach", "working", { holder_link: "pending" });
-const pendingWaiting = sessionOf("s-pending-waiting", console_.id, project.id, "Review the release notes", "waiting_user", { holder_link: "pending" });
-const pendingRecovered = sessionOf("s-pending-recovered", console_.id, project.id, "Kept through a restart, out of reach", "working", {
+const pending = sessionOf("s-pending", workspace_.id, project.id, "Kept running, out of reach", "working", { holder_link: "pending" });
+const pendingWaiting = sessionOf("s-pending-waiting", workspace_.id, project.id, "Review the release notes", "waiting_user", { holder_link: "pending" });
+const pendingRecovered = sessionOf("s-pending-recovered", workspace_.id, project.id, "Kept through a restart, out of reach", "working", {
   screen_inexact: true,
   holder_link: "pending",
 });
@@ -36,7 +36,7 @@ const holderLinkChanges = (session: string) => [
   sessionHolderLink("lose-process", "The daemon loses the process again", session, "pending"),
 ];
 
-const starting = sessionOf("s-starting", console_.id, project.id, "Just created, still launching", "starting");
+const starting = sessionOf("s-starting", workspace_.id, project.id, "Just created, still launching", "starting");
 
 // The standing notices of a launch that runs without some of the app's additions (`Session.standing_notices`), one of each
 // layout an entry of the banner's list takes; the newest is the one the terminal's banner shows. The enhanced launch could
@@ -59,13 +59,13 @@ const degradedNotices = [
   }, "Work (Antigravity CLI) was last read as logged out, so this session may not be logged in. If Antigravity CLI asks for a login, log in in the conversation view.", 1_767_225_602_000),
   standingNoticeOf("provider.antigravity.extensions_skipped", { agent: "Antigravity CLI" }, "Antigravity CLI skipped the extensions the app adds, so this session runs without them.", 1_767_225_603_000),
 ];
-const degraded = sessionOf("s-degraded", console_.id, project.id, "Resume the parser rewrite", "idle", {
+const degraded = sessionOf("s-degraded", workspace_.id, project.id, "Resume the parser rewrite", "idle", {
   agent: "antigravity",
   standing_notices: degradedNotices,
 });
 
 // A session whose launch left out one skill, for another of its name from another of the library's plugins.
-const skippedSkill = sessionOf("s-skipped-skill", console_.id, project.id, "Add a changelog entry", "idle", {
+const skippedSkill = sessionOf("s-skipped-skill", workspace_.id, project.id, "Add a changelog entry", "idle", {
   agent: "codex",
   standing_notices: [
     standingNoticeOf("items_skipped", { agent: "Codex", kind: "skill", count: "1" }, "This session runs without some of what it was to be given: commit (another given to the session has the name).", 1_767_225_600_000, [
@@ -77,7 +77,7 @@ const skippedSkill = sessionOf("s-skipped-skill", console_.id, project.id, "Add 
 // A session whose launch left out skills, an agent and a command, for several reasons and from several places, one with
 // the agent's own words, and whose agents that could not be matched to a model run on their starter's: the two notices a
 // launch raises for these, in the order the daemon raises them, so the second is the first in the list.
-const skippedItems = sessionOf("s-skipped-items", console_.id, project.id, "Tidy the release scripts", "idle", {
+const skippedItems = sessionOf("s-skipped-items", workspace_.id, project.id, "Tidy the release scripts", "idle", {
   agent: "codex",
   standing_notices: [
     standingNoticeOf("agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus), kit:security (claude-fable-5)" }, "Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (claude-fable-5). They run on the model of the agent that starts them.", 1_767_225_600_000),
@@ -142,7 +142,7 @@ export const connectionScenarios: Scenario[] = [
     updater: { currentVersion: "0.1.0" },
     desktopApp: true,
     remoteDaemons: { entries: [staging, homeLab] },
-    state: snapshotState({ consoles: [console_], projects: [project], sessions, connectionState: "incompatible", daemon: { version: "0.2.0", generation: PROTOCOL_GENERATION + 1 } }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions, connectionState: "incompatible", daemon: { version: "0.2.0", generation: PROTOCOL_GENERATION + 1 } }),
   },
   {
     id: "daemon-other-generation-browser",
@@ -150,7 +150,7 @@ export const connectionScenarios: Scenario[] = [
     category: "exceptional",
     title: "Daemon of another protocol generation, in a browser, no hello",
     description: "The same screen as in a browser, which cannot restart or update: the primary action is Reload, with Report issue beside it, and the remedy line is the browser's (reload the page, then update Octoboard so that the page and the daemon are the same version). The window's version is unknown, and so is the daemon's, as for a daemon too old to send a hello.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions, connectionState: "incompatible", daemon: null }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions, connectionState: "incompatible", daemon: null }),
   },
   {
     id: "daemon-key-refused",
@@ -158,7 +158,7 @@ export const connectionScenarios: Scenario[] = [
     category: "exceptional",
     title: "Address whose key the daemon no longer accepts",
     description: "The whole window is the danger-toned screen, whatever the connection had loaded before, with no sidebar or connection banner: the title, the line saying its key has changed, and the remedy naming octoboardd address as inline code, then the report guidance sentence with Report issue. There is no other button, since reloading meets the same refusal. The address opened with no key at all has its own heading and line; that page is drawn outside the app and is not shown here.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions, connectionState: "keyRefused" }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions, connectionState: "keyRefused" }),
   },
   {
     id: "daemon-closed-before-snapshot",
@@ -316,9 +316,9 @@ export const connectionScenarios: Scenario[] = [
     terminal: "native",
     preferences: { panelStacks: { project: { open: [], shares: {} }, report: { open: [], shares: {} } } },
     state: snapshotState({
-      consoles: [console_],
+      workspaces: [workspace_],
       projects: [project],
-      sessions: [sessionOf("s-native", console_.id, project.id, "Project setup", "idle")],
+      sessions: [sessionOf("s-native", workspace_.id, project.id, "Project setup", "idle")],
     }),
     steps: [(ui) => ui.press(ui.session("Project setup"))],
   },
@@ -330,7 +330,7 @@ export const connectionScenarios: Scenario[] = [
     description: "Only the first two Chinese characters are reversed. The focused terminal's gray block cursor covers the third character, whose glyph stays black, so the cursor is distinct from the reversed text. Switch themes to compare both backgrounds; click a control outside the terminal to see the inactive cursor outline, then click the terminal to restore its block. The program requests a steady block so the comparison stays visible.",
     terminal: "cursor-selection",
     preferences: { panelStacks: { project: { open: [], shares: {} }, report: { open: [], shares: {} } } },
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: sessions.map((session) => session.id === "s-working" ? { ...session, agent: "codex" as const } : session) }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: sessions.map((session) => session.id === "s-working" ? { ...session, agent: "codex" as const } : session) }),
     steps: [pickSession, (ui) => ui.focusTerminal()],
   },
   {
@@ -385,7 +385,7 @@ export const connectionScenarios: Scenario[] = [
     category: "normal",
     title: "One skill left out for a repeated name, with Details open",
     description: "Codex's launch left out one skill because another in the session has its name. The bar says \"1 skill was left out of this session.\" and Details has been pressed. The popover holds that sentence, then the name commit with its Skill badge, why only one of the two can be used, \"In use\" naming the git-setup plugin of Octoboard extensions, \"Left out\" naming the team-skills plugin, and how to switch to the one left out. Judge whether someone who has not met the notice can tell from it what happened and what to do.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, skippedSkill] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, skippedSkill] }),
     steps: [pickSessionTitled("Add a changelog entry"), (ui) => ui.press(ui.t("error.details"))],
   },
   {
@@ -394,7 +394,7 @@ export const connectionScenarios: Scenario[] = [
     category: "normal",
     title: "Several standing notices, listed",
     description: "Three standing notices stand on the session, so the bar names none of them: it says \"3 items to note\", with an All button and an × that dismisses all three in this window (its name is Dismiss all). All has been pressed: the list opens under it, newest first, a hairline between one entry and the next, each laid out as its notice needs. The newest is of a code this window has no words for, shown by the daemon's English text alone; then an account read as logged out, its sentence followed by the account's own advice on what to do; last the launch whose additions could not be prepared, with the agent's own failure as its reason (the file's path set as code) and that failure's remedy under it.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, degraded] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, degraded] }),
     steps: [pickSessionTitled("Resume the parser rewrite"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },
   {
@@ -403,7 +403,7 @@ export const connectionScenarios: Scenario[] = [
     category: "normal",
     title: "Standing notices of items left out and of agent models not matched",
     description: "Codex's launch left out some of the skills, agents and commands the session was to have, and could not match the model two agents ask for. The bar says \"2 items to note\"; All has been pressed. In the list, newest first: \"9 skills, agents or commands were left out of this session.\" and each item's name as plain text with its kind in a bordered badge (Skill, Agent or Command) and the reason under it in grey, one of them with a long name that wraps and Codex's own words in a diagnostic block. Where an item comes from stands under its reason as a From line (Octoboard extensions, the Claude Code project or user configuration, a plugin) on the items that tell it, the others having none; lint, left out for its name, has In use and Left out lines and how to switch instead. Then \"Some agents run on the model of the agent that starts them.\" with the two agents named and the reason under it. The list is long, so it scrolls inside the popover with a fade; choose a short Height to check that its end can still be reached. The × dismisses both, in this window only.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, skippedItems] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, skippedItems] }),
     steps: [pickSessionTitled("Tidy the release scripts"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },
   {
@@ -456,7 +456,7 @@ export const connectionScenarios: Scenario[] = [
     title: "Session whose terminal display was recovered",
     description:
       "The selected session's process was taken over by a restarted daemon, so its screen was rebuilt and the daemon flags it: a note mark sits in the top bar right after the session's title, before its status glyph, and is no part of the status. Hover it, focus it with the keyboard or tap it to read what it says. Choose Phone (390px) or a narrow window to see a long breadcrumb fade out before the mark while the mark and the glyph stay whole, and RTL to see the order mirrored.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, recovered] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, recovered] }),
     steps: [pickSessionTitled(recovered.title)],
   },
   {
@@ -541,7 +541,7 @@ export const connectionScenarios: Scenario[] = [
     category: "normal",
     title: "Terminal of a session still starting",
     description: "The selected session's agent is still being launched: the terminal is covered by a grey spinner and \"Starting session…\", with no Reconnect button. Its sidebar row shows the grey spinner.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, starting] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, starting] }),
     steps: [pickSessionTitled(starting.title)],
   },
   {
@@ -552,11 +552,11 @@ export const connectionScenarios: Scenario[] = [
     description: "The selected session's account switch is running, as the daemon reports it: its process is down meanwhile, so the session reads interrupted, yet the terminal is covered by a grey spinner and \"Switching account\" and takes no input, with no \"Not running\" bar or Resume offered. In the sidebar row and the title bar's breadcrumb the interrupted pause sign gives way to the grey spinner, whose tooltip reads \"Switching account\"; Hub, in the same batch, shows it too.",
     state: switchingAccount(
       snapshotState({
-        consoles: [console_],
+        workspaces: [workspace_],
         projects: [project],
-        sessions: sessions.map((session) => (session.id === "s-console" ? { ...session, status: "interrupted" as const } : session)),
+        sessions: sessions.map((session) => (session.id === "s-workspace" ? { ...session, status: "interrupted" as const } : session)),
       }),
-      ["s-interrupted", "s-console"],
+      ["s-interrupted", "s-workspace"],
     ),
     steps: [pickSessionTitled("Interrupted by a restart")],
   },
@@ -639,7 +639,7 @@ export const connectionScenarios: Scenario[] = [
     title: "Session whose process cannot be reached",
     description:
       "The selected session's process is still running but the daemon cannot reach it, so its terminal is covered by a grey spinner, \"Reconnecting to the session…\", and a line saying input is unavailable until the connection returns and that reconnection is automatic; there is no button and no way to type. In the top bar's breadcrumb and in the sidebar rows, the status glyph is the grey spinner, named Reconnecting in its tooltip, in place of the stored status (Working here, Waiting for you on the other pending row, which is not selected); with reduced motion the spinner holds still. \"The daemon reaches the process again\" among the \"Live changes\" buttons clears the cover: the terminal connects and draws, and the glyph returns to the stored status, with focus not pulled from where it was. \"The daemon loses the process again\" covers it once more, now over the output already drawn, which is no longer shown as live.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, pending, pendingWaiting] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, pending, pendingWaiting] }),
     steps: [pickSessionTitled(pending.title)],
     liveChanges: holderLinkChanges(pending.id),
   },
@@ -650,7 +650,7 @@ export const connectionScenarios: Scenario[] = [
     title: "Session out of reach whose display was also recovered",
     description:
       "Both flags are on the selected session: the note mark of a rebuilt display sits in the top bar right after the session's title, as in the recovered-display scenario, and the status glyph after it is the grey spinner of Reconnecting. The two say different things and stay side by side; the terminal has the one cover. \"The daemon reaches the process again\" clears the cover and the spinner while the note stays, and \"The daemon loses the process again\" brings them back.",
-    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, pendingRecovered] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions: [...sessions, pendingRecovered] }),
     steps: [pickSessionTitled(pendingRecovered.title)],
     liveChanges: holderLinkChanges(pendingRecovered.id),
   },

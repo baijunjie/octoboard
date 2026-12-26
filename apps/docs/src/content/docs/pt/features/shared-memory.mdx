@@ -7,25 +7,25 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Com a memória compartilhada ativada, as novas sessões de um projeto podem ler as notas já salvas, mesmo depois de trocar de agente ou de conta. As sessões de console têm memória própria.
+Com a memória compartilhada ativada, as novas sessões de um projeto podem ler as notas já salvas, mesmo depois de trocar de agente ou de conta. As sessões centrais têm memória própria.
 
 [Ativar e gerenciar a memória compartilhada](#como-usar)
 
-<Screenshot id="memory-dialog" alt="A caixa de diálogo “Memória do console”, com uma lista de entradas, um resumo por linha, a data e a autoria da última atualização e os botões “Adicionar entrada” e “Apagar tudo”." />
+<Screenshot id="memory-dialog" alt="A caixa de diálogo “Memória do espaço de trabalho”, com uma lista de entradas, um resumo por linha, a data e a autoria da última atualização e os botões “Adicionar entrada” e “Apagar tudo”." />
 
 ## O que faz
 
-- <strong>Há dois tipos de memória.</strong> Todas as sessões de console do mesmo console leem e gravam sua memória. Ela guarda suas preferências e correções, os projetos a que pertencem os diferentes tipos de solicitação e fatos sobre o computador úteis a trabalhos que não envolvem um projeto. Todas as sessões que trabalham em um projeto leem e gravam a memória desse projeto. Ela guarda o que os agentes precisam saber sobre o computador em que o projeto está, como caminhos locais, portas e o comportamento de ferramentas locais. Outras informações sobre o projeto ficam nos documentos do próprio projeto.
+- <strong>Há dois tipos de memória.</strong> Todas as sessões centrais do mesmo espaço de trabalho leem e gravam sua memória. Ela guarda suas preferências e correções, os projetos a que pertencem os diferentes tipos de solicitação e fatos sobre o computador úteis a trabalhos que não envolvem um projeto. Todas as sessões que trabalham em um projeto leem e gravam a memória desse projeto. Ela guarda o que os agentes precisam saber sobre o computador em que o projeto está, como caminhos locais, portas e o comportamento de ferramentas locais. Outras informações sobre o projeto ficam nos documentos do próprio projeto.
 - <strong>A memória do {productName} vem desativada.</strong> <strong>Permitir que as sessões compartilhem a memória do app</strong>, em <strong>Ajustes › Memória</strong>, só passa a valer quando você a ativa. Enquanto ela estiver desativada, as sessões se comportam como se não houvesse memória. Desativá-la depois preserva as entradas existentes.
-- <strong>As sessões recebem um índice e abrem as entradas conforme a necessidade.</strong> Cada entrada tem um resumo de uma frase. Uma nova sessão recebe os resumos, dos atualizados mais recentemente aos mais antigos, e só lê uma entrada inteira quando seu resumo for relevante para o trabalho. A sessão salva sem pedir confirmação. Uma sessão de console informa na resposta o que salvou, para que você possa corrigir.
+- <strong>As sessões recebem um índice e abrem as entradas conforme a necessidade.</strong> Cada entrada tem um resumo de uma frase. Uma nova sessão recebe os resumos, dos atualizados mais recentemente aos mais antigos, e só lê uma entrada inteira quando seu resumo for relevante para o trabalho. A sessão salva sem pedir confirmação. Uma sessão central informa na resposta o que salvou, para que você possa corrigir.
 - <strong>As entradas são notas curtas que você pode ler.</strong> Cada entrada tem um resumo de até 200 caracteres e conteúdo em Markdown de até 16.384 bytes, além da data da última atualização e de quem a fez, você ou um agente como o Codex. Uma memória guarda no máximo 200 entradas.
 
 <Aside type="caution" title="Limites">
 - O ajuste só chega às sessões iniciadas após a alteração. Uma sessão em execução mantém o ajuste com que foi iniciada.
 - O índice da sessão reflete o momento em que ela começou. Ela pode pedir o índice atualizado, que inclui o que outras sessões salvaram depois.
 - A memória serve de contexto. As suas instruções, as convenções do próprio projeto e o que você diz na conversa têm prioridade. A sessão verifica as informações da memória antes de usá-las.
-- Uma entrada na memória de um console pode ser marcada como <strong>Somente este computador</strong> quando só vale para o computador onde roda o daemon, o programa em segundo plano do {productName}. Uma exportação de configuração inclui a memória de um console sem essas entradas e nunca inclui a memória de um projeto nem o ajuste em si.
-- Apagar um console apaga sua memória.
+- Uma entrada na memória de um espaço de trabalho pode ser marcada como <strong>Somente este computador</strong> quando só vale para o computador onde roda o daemon, o programa em segundo plano do {productName}. Uma exportação de configuração inclui a memória de um espaço de trabalho sem essas entradas e nunca inclui a memória de um projeto nem o ajuste em si.
+- Apagar um espaço de trabalho apaga sua memória.
 </Aside>
 
 ## Por que funciona assim
@@ -39,9 +39,9 @@ Com a memória compartilhada ativada, as novas sessões de um projeto podem ler 
 <Steps>
 
 1. Abra <strong>Ajustes › Memória</strong> e ative <strong>Permitir que as sessões compartilhem a memória do app</strong>. As sessões que você iniciar a partir daí poderão ler e gravar na memória do {productName}.
-2. Abra o menu de ações de um console ou de um projeto e escolha <strong>Memória</strong>. A caixa de diálogo tem o título <strong>Memória do console</strong> ou <strong>Memória do projeto</strong> e lista as entradas salvas pelas sessões e as que você adicionou. O item só aparece enquanto o ajuste estiver ativo.
+2. Abra o menu de ações de um espaço de trabalho ou de um projeto e escolha <strong>Memória</strong>. A caixa de diálogo tem o título <strong>Memória do espaço de trabalho</strong> ou <strong>Memória do projeto</strong> e lista as entradas salvas pelas sessões e as que você adicionou. O item só aparece enquanto o ajuste estiver ativo.
 3. Escolha uma linha para ler uma entrada inteira. No menu da linha estão <strong>Ver</strong>, <strong>Editar</strong> e <strong>Apagar</strong>.
-4. Para adicionar uma entrada, selecione <strong>Adicionar entrada</strong> e preencha <strong>Resumo</strong> e <strong>Conteúdo</strong>. O formulário de um console também tem a caixa <strong>Somente este computador</strong>.
+4. Para adicionar uma entrada, selecione <strong>Adicionar entrada</strong> e preencha <strong>Resumo</strong> e <strong>Conteúdo</strong>. O formulário de um espaço de trabalho também tem a caixa <strong>Somente este computador</strong>.
 5. Para limpar uma memória, escolha <strong>Apagar tudo</strong> e confirme digitando a palavra solicitada na caixa de diálogo.
 
 </Steps>
@@ -56,6 +56,6 @@ Quando um projeto é removido, sua memória é preservada, a menos que você ten
 
 ## Próximos passos
 
-- [Coordenação entre projetos](../cross-project-work/). Veja como trabalham as sessões de console e de projeto que usam essas memórias.
+- [Coordenação entre projetos](../cross-project-work/). Veja como trabalham as sessões centrais e de projeto que usam essas memórias.
 - [Passagem de trabalho entre agentes](../agent-handoff/). Passe uma tarefa para outro agente que lê a mesma memória.
 - [Uso do contexto e novas sessões](../fresh-session/). Abra uma nova sessão que parte da memória compartilhada.

@@ -42,12 +42,12 @@ import UIKit
     }
   }
 
-  @Test func theOverviewWritesTheConsoleNameAtTheSizeOfTheDetails() {
+  @Test func theOverviewWritesTheWorkspaceNameAtTheSizeOfTheDetails() {
     for size in sizes {
-      let alone = height(ProcessRowLabel(row: row(console: nil)), size)
-      let withConsole = height(ProcessRowLabel(row: row(console: "Main")), size)
-      let console = height(Text(verbatim: "Main").font(.footnote), size)
-      #expect(abs(withConsole - alone - 2 - console) <= 1, "\(size)")
+      let alone = height(ProcessRowLabel(row: row(workspace: nil)), size)
+      let withWorkspace = height(ProcessRowLabel(row: row(workspace: "Main")), size)
+      let workspace = height(Text(verbatim: "Main").font(.footnote), size)
+      #expect(abs(withWorkspace - alone - 2 - workspace) <= 1, "\(size)")
     }
   }
 
@@ -61,8 +61,8 @@ import UIKit
       memoryBytes: 1_000_000, ports: [3000], keepable: true)
   }
 
-  private func row(console: String?) -> ProcessRow {
-    ProcessRow(owner: .project("p"), title: "Project", console: console, trees: 1, memoryBytes: 1_000_000)
+  private func row(workspace: String?) -> ProcessRow {
+    ProcessRow(owner: .project("p"), title: "Project", workspace: workspace, trees: 1, memoryBytes: 1_000_000)
   }
 
   /// What the lines past the first `from`, up to `to`, add to a text's height.

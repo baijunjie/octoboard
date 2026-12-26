@@ -5,7 +5,7 @@ import { format, translatorFor, type MessageKey } from "../i18n/catalog";
 import { LANGUAGES } from "../i18n/languages";
 import { queueFailureLine } from "./queueRefusals";
 
-const records = { consoles: new Map(), projects: new Map(), sessions: new Map() };
+const records = { workspaces: new Map(), projects: new Map(), sessions: new Map() };
 
 describe("the line a queued message's mark gives for why it came back", () => {
   // Without the isolation marks a name is wrapped in, to compare with plain text.

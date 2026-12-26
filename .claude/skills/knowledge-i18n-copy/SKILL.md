@@ -533,8 +533,8 @@ changed.
   not written in either: `apps/ios/Localization/shared-keys.json` names the UI catalog keys that are generated into
   the app's `Shared.xcstrings`, so such a string is changed in the UI's catalogs and never in the app.
   (`docs/structure/ios.md`, "Strings")
-- **Glossary**: zh-CN follows Apple's zh-Hans macOS terminology with the fixed terms 控制台 console, 会话 session,
-  控制台会话 console session, 项目会话 project session, 智能体 agent, 移交 handoff, 转移 transfer (of branches, process
+- **Glossary**: zh-CN follows Apple's zh-Hans macOS terminology with the fixed terms 工作区 workspace, 会话 session,
+  调度会话 hub session, 项目会话 project session, 智能体 agent, 移交 handoff, 转移 transfer (of branches, process
   trees or a parent), one half-width space between Chinese and Latin text,
   numbers or placeholders, and full-width punctuation in Chinese sentences, parentheses included (`（{detail}）`).
   (`packages/ui/src/i18n/messages/zh-CN.ts`, the catalog's doc comment)
@@ -584,8 +584,8 @@ changed.
   act. When location matters, tell the environment where sessions run (installation and project-directory
   instructions) from the interface the user is viewing (clipboard, downloads, notifications, keyboard-shortcut
   preferences); never an unqualified "this machine" or "your device" for server-side files or tools. A section that
-  exists only in the desktop window (Access) may say "this computer"; a console memory entry's "This machine only" means
-  the machine running the daemon, where the console lives (the user's decision), and project memory, whose project may
+  exists only in the desktop window (Access) may say "this computer"; a workspace memory entry's "This machine only" means
+  the machine running the daemon, where the workspace lives (the user's decision), and project memory, whose project may
   be on a remote host, says "the machine the project is on". Every translation keeps the same scope.
 - **Capitalization**: the UI, the web UI and the native iOS app alike, uses sentence case (Close sessions, Try again),
   so the iOS app does not follow the Title Case rules under "iOS" above. The macOS menus, the application menu and the
@@ -604,7 +604,7 @@ changed.
   visible Settings… that opens every settings page (the window has none today; the rail's Settings button is
   icon-only). Every other command takes none: one with a single purpose, whatever it opens — a dialog or a flow of
   several, a chooser, a form, a confirmation, a submenu (Rename, Export, Import, Add agent, Choose file, Grant) — and one
-  that opens settings scoped to one thing or lands on one section, whose purpose is already settled (Console settings,
+  that opens settings scoped to one thing or lands on one section, whose purpose is already settled (Workspace settings,
   Project settings, Manage accounts). A label read only as an accessible name or tooltip takes none. The macOS
   application menu follows Apple's convention throughout, and in-progress text and the menu bar's "N more…" line keep
   their own. (the user's decision; `packages/ui/src/i18n/messages/en.ts`)

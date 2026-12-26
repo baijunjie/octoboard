@@ -108,7 +108,7 @@ pub mod error_code {
     /// something was typed into the session's terminal since it was published, which leaves it to
     /// the person typing. Nothing was pressed after that was seen. `params` names the `session`.
     pub const INTERACTION_NOT_WAITING: Code = Code("interaction_not_waiting");
-    /// A write of a record edited through a form (`update_settings`, `update_console`,
+    /// A write of a record edited through a form (`update_settings`, `update_workspace`,
     /// `update_project`, `update_account`, or an import's settings) was based on a version of a
     /// field that another write has moved on from, so none of it was applied. `params` names the
     /// `fields` whose versions differ (their paths, comma-separated) and their current `versions`
@@ -147,9 +147,9 @@ pub mod error_code {
     /// [`trust_reason`](crate::protocol::codes::trust_reason)'s carry codes) and, for some, a
     /// `detail`.
     pub const TRUST_NOT_CARRIED_OVER: Code = Code("trust_not_carried_over");
-    /// A go-ahead for a console session's trust confirmation, which Octoboard presses without
+    /// A go-ahead for a hub session's trust confirmation, which Octoboard presses without
     /// asking.
-    pub const CONSOLE_SESSION_TRUST_NOT_ASKED: Code = Code("console_session_trust_not_asked");
+    pub const HUB_SESSION_TRUST_NOT_ASKED: Code = Code("hub_session_trust_not_asked");
 
     /// A request that is not valid JSON of a known shape.
     pub const UNREADABLE_REQUEST: Code = Code("unreadable_request");
@@ -178,7 +178,7 @@ pub mod error_code {
     /// write, which a full disk also causes, as SQLite cannot create its journal then); and
     /// SQLite's own text as `detail`.
     pub const STORE_WRITE_FAILED: Code = Code("store_write_failed");
-    pub const UNKNOWN_CONSOLE: Code = Code("unknown_console");
+    pub const UNKNOWN_WORKSPACE: Code = Code("unknown_workspace");
     pub const UNKNOWN_PROJECT: Code = Code("unknown_project");
     pub const UNKNOWN_SESSION: Code = Code("unknown_session");
     /// No shell terminal has that id. `params` names it as `shell_terminal`.
@@ -217,7 +217,7 @@ pub mod error_code {
     /// clones over, or carrying credentials, which would be stored with the project. `params`
     /// names the `url` with any credentials removed.
     pub const INVALID_REMOTE_URL: Code = Code("invalid_remote_url");
-    pub const CONSOLE_HAS_RUNNING_SESSIONS: Code = Code("console_has_running_sessions");
+    pub const WORKSPACE_HAS_RUNNING_SESSIONS: Code = Code("workspace_has_running_sessions");
     pub const PROJECT_HAS_RUNNING_SESSIONS: Code = Code("project_has_running_sessions");
     /// Another project's directory is the one being moved to the Trash, lies inside it, or holds
     /// it, so trashing would take that project's files too. `params` names the other project as
@@ -281,7 +281,7 @@ pub mod error_code {
     /// A configuration document could not be read. `params` names the `detail`.
     pub const CONFIGURATION_UNREADABLE: Code = Code("configuration_unreadable");
     /// A resolution of `import_configuration` is not one the document can take. `params` names the
-    /// `console` and `project` it gave, as indexes, or for an account's resolution the `agent` and
+    /// `workspace` and `project` it gave, as indexes, or for an account's resolution the `agent` and
     /// the `account` index within that agent's accounts of the document.
     pub const IMPORT_RESOLUTION_INVALID: Code = Code("import_resolution_invalid");
     /// `import_configuration` was asked to apply a section of the application settings
@@ -296,7 +296,7 @@ pub mod error_code {
     /// `import_configuration` was asked to create a document's connectors and the document
     /// carries none.
     pub const IMPORT_CONNECTORS_MISSING: Code = Code("import_connectors_missing");
-    /// `export_configuration` was asked for nothing: no console, no application settings, no
+    /// `export_configuration` was asked for nothing: no workspace, no application settings, no
     /// accounts and no connectors.
     pub const EXPORT_EMPTY: Code = Code("export_empty");
     /// A project of an import was left uncreated because the directory choice made for it cannot be
@@ -306,9 +306,9 @@ pub mod error_code {
     pub const ICON_NOT_AN_IMAGE: Code = Code("icon_not_an_image");
     pub const ICON_TOO_LARGE: Code = Code("icon_too_large");
     pub const SESSION_NOT_RUNNING: Code = Code("session_not_running");
-    /// A `release_session` or a bind for a console session, which is never bound. `params` names
+    /// A `release_session` or a bind for a hub session, which is never bound. `params` names
     /// the `session`.
-    pub const CONSOLE_SESSION_NEVER_BOUND: Code = Code("console_session_never_bound");
+    pub const HUB_SESSION_NEVER_BOUND: Code = Code("hub_session_never_bound");
     /// A `release_session` for a session that is not bound to any owner. `params` names the
     /// `session`.
     pub const SESSION_NOT_BOUND: Code = Code("session_not_bound");
@@ -318,7 +318,7 @@ pub mod error_code {
     /// A bind of a session that is already bound to an owner. `params` names the `session`.
     pub const SESSION_ALREADY_BOUND: Code = Code("session_already_bound");
     /// A bind to an owner that cannot own the session: it is the session itself, is not running,
-    /// cannot have sessions of its own, is in another console or project, or is a project session
+    /// cannot have sessions of its own, is in another workspace or project, or is a project session
     /// while the session has sessions of its own; or it stopped being able to own the session while
     /// the binding was being made. `params` names the `session` and the `owner`.
     pub const OWNER_CANNOT_OWN: Code = Code("owner_cannot_own");
@@ -746,10 +746,10 @@ pub mod error_code {
     /// An `open_session` asked to resume a conversation named an id that is not a UUID, which
     /// every agent's conversation ids are. `params` names the `id`.
     pub const RESUME_ID_INVALID: Code = Code("resume_id_invalid");
-    /// An `open_session` asked to resume a conversation for a console session.
-    pub const RESUME_FOR_CONSOLE_SESSION: Code = Code("resume_for_console_session");
+    /// An `open_session` asked to resume a conversation for a hub session.
+    pub const RESUME_FOR_HUB_SESSION: Code = Code("resume_for_hub_session");
     /// The conversation an `open_session` asked to resume is already recorded by a session
-    /// outside the project (of another project, or a console session). `params` names the `id`.
+    /// outside the project (of another project, or a hub session). `params` names the `id`.
     pub const CONVERSATION_OUTSIDE_PROJECT: Code = Code("conversation_outside_project");
     /// The conversation an `open_session` asked to resume is already recorded by a session of the
     /// same project, which resuming or reopening continues instead. `params` names the `id` and
@@ -777,7 +777,7 @@ pub mod error_code {
     /// The daemon has begun to shut down, so no session is launched, resumed, switched or handed
     /// off, and no claim on one is granted; in a planned stop, also nothing that would change or
     /// end a terminal or remove what one works in (an archive, a deletion, a removal of a project
-    /// or a console, a restart, an explicit stop of processes, a shell terminal created or closed,
+    /// or a workspace, a restart, an explicit stop of processes, a shell terminal created or closed,
     /// an interrupt, a trust answer), once the queued messages are saved for the next daemon no
     /// message, and once a terminal is handed over nothing typed into it, which is dropped (told
     /// once per terminal connection, with no params). The request may be made again once the

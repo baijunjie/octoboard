@@ -1,16 +1,16 @@
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { belongsToFocus, resolveFocus } from "../sidebar/focus";
 import type { ArchiveScope } from "../sidebar/types";
 
-/** What the content area shows, in the terms the UI already keeps it in: the current console, the
+/** What the content area shows, in the terms the UI already keeps it in: the current workspace, the
  * selected session, the focus mode as `resolveFocus`'s key (`project:<id>` or
- * `consoleSession:<id>`), the archive view's scope while it is open, and, while the Remote devices page
+ * `hubSession:<id>`), the archive view's scope while it is open, and, while the Remote devices page
  * takes the content area's place, `devices`: the id of the device it shows, empty while none is saved, and likewise,
  * while the Scheduled tasks page does, `tasks`: the id of the task it shows, empty while there is none. `offline` marks
  * a location of the window while the local daemon cannot be used (the status it shows, the page over it), which is
  * gone once the daemon can. */
 export interface Location {
-  console?: string;
+  workspace?: string;
   session?: string;
   focus?: string;
   archive?: ArchiveScope;
@@ -32,12 +32,12 @@ export const EMPTY_HISTORY: NavigationHistory = { entries: [], index: -1 };
 
 /** Names an archive view's scope, for keeping per-scope state. */
 export function archiveKey(scope: ArchiveScope): string {
-  return JSON.stringify([scope.console, scope.project, scope.consoleSession]);
+  return JSON.stringify([scope.workspace, scope.project, scope.hubSession]);
 }
 
 export function locationKey(location: Location): string {
   const { archive } = location;
-  return JSON.stringify([location.console, location.session, location.focus, archive && archiveKey(archive), location.devices, location.offline, location.tasks]);
+  return JSON.stringify([location.workspace, location.session, location.focus, archive && archiveKey(archive), location.devices, location.offline, location.tasks]);
 }
 
 /** Records a location the user navigated to. The same location as the current one is not recorded
@@ -90,30 +90,30 @@ export function go(
 }
 
 /** Whether everything `location` names still exists, and can be shown together: a focus mode
- * counts by what `resolveFocus` finds, and so is gone with an archived console session, and one
+ * counts by what `resolveFocus` finds, and so is gone with an archived hub session, and one
  * whose context no longer contains the selected session cannot be shown with it (selecting a
  * session leaves such a focus mode). Card visibility does not change project membership. */
 export function isLive(
   location: Location,
-  data: { consoles: Map<string, Console>; projects: Map<string, Project>; sessions: Map<string, Session>; devices?: ReadonlySet<string>; tasks?: ReadonlySet<string>; offline?: boolean },
+  data: { workspaces: Map<string, Workspace>; projects: Map<string, Project>; sessions: Map<string, Session>; devices?: ReadonlySet<string>; tasks?: ReadonlySet<string>; offline?: boolean },
 ): boolean {
-  const { consoles, projects, sessions, devices } = data;
+  const { workspaces, projects, sessions, devices } = data;
   if (location.offline && !data.offline) return false;
   if (location.devices && devices && !devices.has(location.devices)) return false;
   if (location.tasks && data.tasks && !data.tasks.has(location.tasks)) return false;
   const { archive } = location;
-  if (location.console !== undefined && !consoles.has(location.console)) return false;
+  if (location.workspace !== undefined && !workspaces.has(location.workspace)) return false;
   if (location.session !== undefined && !sessions.has(location.session)) return false;
   if (location.focus !== undefined) {
-    const focus = resolveFocus(location.focus, location.console, projects, sessions);
+    const focus = resolveFocus(location.focus, location.workspace, projects, sessions);
     if (!focus) return false;
     const session = location.session !== undefined ? sessions.get(location.session) : undefined;
     if (session && !belongsToFocus(focus, session, sessions)) return false;
   }
   if (archive) {
-    if (!consoles.has(archive.console)) return false;
+    if (!workspaces.has(archive.workspace)) return false;
     if (archive.project !== undefined && !projects.has(archive.project)) return false;
-    if (archive.consoleSession !== undefined && !sessions.has(archive.consoleSession)) return false;
+    if (archive.hubSession !== undefined && !sessions.has(archive.hubSession)) return false;
   }
   return true;
 }

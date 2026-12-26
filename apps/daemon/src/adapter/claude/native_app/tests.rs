@@ -11,7 +11,7 @@ fn session(config_dir: Option<&std::path::Path>) -> Session {
         has_conversation: true,
         agent_session_id: Some(CONVERSATION.to_string()),
         config_dir: config_dir.map(|dir| dir.to_string_lossy().into_owned()),
-        ..bare_session("s", SessionKind::Console)
+        ..bare_session("s", SessionKind::Hub)
     }
 }
 

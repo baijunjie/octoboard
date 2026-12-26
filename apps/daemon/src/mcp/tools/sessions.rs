@@ -11,13 +11,13 @@ use crate::accounts::choice;
 use crate::branch_origin::transfer::{branch_name, move_branches, BranchTransfer, TransferOutcome};
 use crate::coordinator::{self, launch::LaunchEdit, open::OpenRequest};
 use crate::mcp::lookup::{
-    compatibility_argument, find_console, find_project, optional_agent, optional_bool,
-    optional_string, optional_string_list, optional_text, own_console, own_project, present_text,
+    compatibility_argument, find_project, find_workspace, optional_agent, optional_bool,
+    optional_string, optional_string_list, optional_text, own_project, own_workspace, present_text,
     raw_text, required_str, resolve_account, resolve_owned_session, resolve_project, START_ONLY_IN,
 };
 use crate::mcp::views::{account_fields, branch_names_of, describe_session};
 use crate::messaging::texts::{self, branches_opening_prompt, request_opening_prompt};
-use crate::protocol::{Console, Origin, Project, Session, SessionKind};
+use crate::protocol::{Origin, Project, Session, SessionKind, Workspace};
 use crate::session::term::{self, Launch, LaunchRequest};
 use crate::session_request;
 use crate::state::bindings::owned_count_of;
@@ -36,11 +36,11 @@ pub(in crate::mcp) async fn open_session(
         + 'static,
 ) -> Result<Value> {
     let (project, open) = session_to_start(state, caller, arguments)?;
-    if caller.kind == SessionKind::Console
+    if caller.kind == SessionKind::Hub
         && optional_string_list(arguments, "branches")?.is_some_and(|names| !names.is_empty())
     {
         bail!(
-            "`branches` is for a project session; a console session is responsible for no branch, \
+            "`branches` is for a project session; a hub session is responsible for no branch, \
              so it has none to hand the new session"
         );
     }
@@ -63,7 +63,7 @@ pub(in crate::mcp) async fn open_session(
     )
     .await?;
     // The account is settled by the opening, not by the call alone: the weekly pick, the caller's
-    // own, or what the project or console sets, so the caller is told which one it got.
+    // own, or what the project or workspace sets, so the caller is told which one it got.
     let (model, effort) = coordinator::launch::launch_settings(state, &session)?;
     let (account, account_name) =
         account_fields(state, session.agent, session.account_id.as_deref())?;
@@ -87,7 +87,7 @@ pub(in crate::mcp) async fn open_session(
     Ok(answer)
 }
 
-/// Reads what `open_session` asks for into the project it starts in — the one the console session
+/// Reads what `open_session` asks for into the project it starts in — the one the hub session
 /// names, or a project session's own — and the session to open there, unbound.
 fn session_to_start(
     state: &Arc<AppState>,
@@ -95,9 +95,9 @@ fn session_to_start(
     arguments: &Map<String, Value>,
 ) -> Result<(Project, OpenRequest)> {
     let project = match caller.kind {
-        SessionKind::Console => resolve_project(
+        SessionKind::Hub => resolve_project(
             state,
-            &caller.console_id,
+            &caller.workspace_id,
             required_str(arguments, "project")?,
         )?,
         SessionKind::Project => own_project(
@@ -110,7 +110,7 @@ fn session_to_start(
     let open = session_in(
         state,
         caller,
-        &own_console(state, caller)?,
+        &own_workspace(state, caller)?,
         Some(project.clone()),
         arguments,
     )?;
@@ -118,12 +118,12 @@ fn session_to_start(
 }
 
 /// Reads a brief, the title and the overrides — `open_session`'s arguments, and `request_session`'s
-/// alike — into the session `caller` asks to open, unbound, in `project` of `console`, or a console
-/// session of `console` for none.
+/// alike — into the session `caller` asks to open, unbound, in `project` of `workspace`, or a hub
+/// session of `workspace` for none.
 fn session_in(
     state: &Arc<AppState>,
     caller: &Session,
-    console: &Console,
+    workspace: &Workspace,
     project: Option<Project>,
     arguments: &Map<String, Value>,
 ) -> Result<OpenRequest> {
@@ -148,7 +148,7 @@ fn session_in(
     let (agent, account) = choice::choice_for_started_session(
         state,
         caller,
-        console,
+        workspace,
         project.as_ref(),
         optional_agent(arguments, "agent")?,
         |session_agent| {
@@ -159,7 +159,7 @@ fn session_in(
     )?;
     Ok(OpenRequest {
         default_title: None,
-        console_id: console.id.clone(),
+        workspace_id: workspace.id.clone(),
         project_id: project.map(|project| project.id),
         agent,
         // A blank model or effort is unset (the default model, the agent's own effort).
@@ -174,7 +174,7 @@ fn session_in(
         title: Some(
             optional_string(arguments, "title").unwrap_or_else(|| texts::title_from_goal(goal)),
         ),
-        origin: Origin::Console,
+        origin: Origin::Session,
         bound_to: None,
         resume_agent_session_id: None,
         session_id: None,
@@ -273,7 +273,7 @@ pub(in crate::mcp) async fn resume_session(
     )
     .await?;
     // What the relaunch used, as the launch reads it: the session's own choice, else its project's
-    // (or console's) setting. `null` is unset (the default model, the agent's own effort).
+    // (or workspace's) setting. `null` is unset (the default model, the agent's own effort).
     let resumed = state.session_record(&target.id)?;
     let (model, effort) = coordinator::launch::launch_settings(state, &resumed)?;
     let (account, account_name) =
@@ -290,18 +290,18 @@ pub(in crate::mcp) async fn resume_session(
 
 /// Asks the user for a session with no owner, and waits for the answer; see
 /// `crate::session_request`. Read and checked as `open_session` is, in whichever project or
-/// console the call names.
+/// workspace the call names.
 pub(in crate::mcp) async fn request_session(
     state: &Arc<AppState>,
     caller: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
-    let (console, project) = match required_str(arguments, "kind")? {
+    let (workspace, project) = match required_str(arguments, "kind")? {
         "project" => {
-            if optional_string(arguments, "console").is_some() {
+            if optional_string(arguments, "workspace").is_some() {
                 bail!(
-                    "`console` is for `kind: console`; a project session is in its project's \
-                     console"
+                    "`workspace` is for `kind: hub`; a project session is in its project's \
+                     workspace"
                 );
             }
             let project = match optional_string(arguments, "project") {
@@ -311,35 +311,35 @@ pub(in crate::mcp) async fn request_session(
                 }
                 None => bail!("`project` is required for a session in a project"),
             };
-            let console = state
+            let workspace = state
                 .store
-                .get_console(&project.console_id)?
-                .ok_or_else(|| anyhow!("the project's console is no longer on record"))?;
-            (console, Some(project))
+                .get_workspace(&project.workspace_id)?
+                .ok_or_else(|| anyhow!("the project's workspace is no longer on record"))?;
+            (workspace, Some(project))
         }
-        "console" => {
+        "hub" => {
             if optional_string(arguments, "project").is_some() {
-                bail!("`project` is for `kind: project`; a console session is in no project");
+                bail!("`project` is for `kind: project`; a hub session is in no project");
             }
             if optional_string_list(arguments, "branches")?.is_some_and(|names| !names.is_empty()) {
                 bail!(
-                    "`branches` is for `kind: project`; a console session is in no project, so \
+                    "`branches` is for `kind: project`; a hub session is in no project, so \
                      there is no branch to hand it"
                 );
             }
-            let console = match optional_string(arguments, "console") {
-                Some(wanted) => find_console(state, &wanted)?,
-                None => own_console(state, caller)?,
+            let workspace = match optional_string(arguments, "workspace") {
+                Some(wanted) => find_workspace(state, &wanted)?,
+                None => own_workspace(state, caller)?,
             };
-            (console, None)
+            (workspace, None)
         }
-        other => bail!("`kind` is `{other}`, which is not one of `project` or `console`"),
+        other => bail!("`kind` is `{other}`, which is not one of `project` or `hub`"),
     };
     let transfer = match &project {
         Some(project) => branches_to_transfer(state, caller, project, arguments).await?,
         None => None,
     };
-    let open = session_in(state, caller, &console, project, arguments)?;
+    let open = session_in(state, caller, &workspace, project, arguments)?;
     // Read once: the opening prompt says how the request was approved, and the call acts on it.
     let automatic = state.store.auto_approve_session_requests()?;
     let brief = open.task.clone().unwrap_or_default();

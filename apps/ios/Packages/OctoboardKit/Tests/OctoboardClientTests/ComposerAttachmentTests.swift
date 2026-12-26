@@ -190,7 +190,7 @@ private struct BrokenSource: AttachmentSource {
     declared["message_images"] = true
     declared["slash_commands"] = true
     provider["capabilities"] = declared
-    let session = F.session(id: "s1", console: "c1", title: "Work")
+    let session = F.session(id: "s1", workspace: "c1", title: "Work")
     let store = DeviceStore()
     let snapshot = F.snapshot(
       sessions: [session], providers: [provider], attachments: ["max_bytes": 1000, "max_part_bytes": 100])
@@ -201,7 +201,7 @@ private struct BrokenSource: AttachmentSource {
         == .init(takesImages: true, takesCommands: true, attachmentLimits: .init(maxBytes: 1000, maxPartBytes: 100)))
 
     // A daemon that predates attachments sends none, and a provider it does not serve offers nothing.
-    let bare = F.snapshot(sessions: [F.session(id: "s2", console: "c1", title: "Other", ["agent": "pi"])])
+    let bare = F.snapshot(sessions: [F.session(id: "s2", workspace: "c1", title: "Other", ["agent": "pi"])])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(bare.utf8)))
     #expect(ComposerCapabilities.of(try #require(store.sessions["s2"]), in: store) == .none)
   }
@@ -217,9 +217,9 @@ private struct BrokenSource: AttachmentSource {
     none["message_images"] = false
     refuses["capabilities"] = none
     let sessions = [
-      F.session(id: "s1", console: "c1", title: "Images"),
-      F.session(id: "s2", console: "c1", title: "No images", ["agent": "codex"]),
-      F.session(id: "s3", console: "c1", title: "Not served", ["agent": "pi"]),
+      F.session(id: "s1", workspace: "c1", title: "Images"),
+      F.session(id: "s2", workspace: "c1", title: "No images", ["agent": "codex"]),
+      F.session(id: "s3", workspace: "c1", title: "Not served", ["agent": "pi"]),
     ]
     let store = DeviceStore()
     store.apply(

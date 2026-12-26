@@ -48,9 +48,9 @@ export function Toasts({ focusTerminal }: { focusTerminal: () => void }): React.
           errorAlerts.report(errorAlertOf(request));
           return;
         }
-        const { sessions, consoles, projects } = store.getState();
+        const { sessions, workspaces, projects } = store.getState();
         const session = request.session ? sessions.get(request.session) : undefined;
-        showToast(request, session && sessionLocationContent(t, session, consoles, projects));
+        showToast(request, session && sessionLocationContent(t, session, workspaces, projects));
       }),
     [store, onNotification],
   );

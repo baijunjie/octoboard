@@ -35,9 +35,9 @@ type Open =
   | { kind: "delete"; id: string; summary: string }
   | { kind: "deleteAll" };
 
-/** The words the dialog says that differ between a console's memory and a project's. */
+/** The words the dialog says that differ between a workspace's memory and a project's. */
 const COPY = {
-  console: {
+  workspace: {
     title: "memory.title",
     intro: "memory.intro",
     emptyDescription: "memory.empty.description",
@@ -55,7 +55,7 @@ const COPY = {
   },
 } as const;
 
-/** The user can read, correct, delete and add entries shared by a console's sessions or by project sessions
+/** The user can read, correct, delete and add entries shared by a workspace's sessions or by project sessions
  * at the same location. The list follows
  * the changes made while the dialog is open, and an entry's view or form opens over it. The dialog reads only the
  * daemon, so a window on a remote daemon has it too. */
@@ -63,9 +63,9 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
   const t = useT();
   const { request } = useDaemon();
   const copy = COPY[target.kind];
-  // The name the console or project has now, which the user may have changed since opening the menu.
-  const requested = target.kind === "console" ? target.console : target.project;
-  const name = useDaemonStore((s) => (target.kind === "console" ? s.consoles : s.projects).get(requested.id)?.name) ?? requested.name;
+  // The name the workspace or project has now, which the user may have changed since opening the menu.
+  const requested = target.kind === "workspace" ? target.workspace : target.project;
+  const name = useDaemonStore((s) => (target.kind === "workspace" ? s.workspaces : s.projects).get(requested.id)?.name) ?? requested.name;
   const { memory, status, failure, retry, retrying, attempt, read } = useMemory(target);
   const [open, setOpen] = useState<Open>();
   const addRef = useRef<HTMLButtonElement>(null);
@@ -202,7 +202,7 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
                     else triggers.current.delete(line.id);
                   }}
                   onFocus={() => (focusedEntry.current = line.id)}
-                  flagged={target.kind === "console"}
+                  flagged={target.kind === "workspace"}
                   onView={() => openEntry(line.id, { kind: "view", id: line.id, editing: false })}
                   onEdit={() => openEntry(line.id, { kind: "edit", id: line.id })}
                   onDelete={() => {
@@ -221,7 +221,7 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
         <MemoryViewDialog
           id={open.id}
           memory={memory}
-          flagged={target.kind === "console"}
+          flagged={target.kind === "workspace"}
           onEdit={() => setOpen({ ...open, editing: true })}
           onClose={() => setOpen(undefined)}
         />

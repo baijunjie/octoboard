@@ -12,7 +12,7 @@ public struct Toast: Identifiable, Equatable, Sendable {
   }
   /// What kind of notice it is, so that an identical one replaces it rather than stacking a copy.
   public var kind: String
-  /// Where the session it is about is (its project, or the console of a console session); nil for a toast about no
+  /// Where the session it is about is (its project, or the workspace of a hub session); nil for a toast about no
   /// session.
   public var title: String?
   public var message: String

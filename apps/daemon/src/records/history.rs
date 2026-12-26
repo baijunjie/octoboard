@@ -304,7 +304,7 @@ mod tests {
         for text in [
             "Report from your child session, the project session `a` (\"A\")\nStatus: done",
             "Report from session a — A\nStatus: done",
-            "Information from your parent session, the console session `a` (\"A\")",
+            "Information from your parent session, the hub session `a` (\"A\")",
             "Information from your child session, the project session `a` (\"A\")",
             "Information from another session, the project session `a` (\"A\")",
             "Information from session a — A",

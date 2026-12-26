@@ -60,11 +60,11 @@ export interface IssueFacts {
 
 /** The names of the records the user made, which an error text may quote: collected only for a failure being
  * reported, since it walks every record. */
-export function recordNames(state: Pick<RecordNames, "consoles" | "projects" | "sessions"> & Required<Pick<RecordNames, "shellTerminals" | "settings">> & {
+export function recordNames(state: Pick<RecordNames, "workspaces" | "projects" | "sessions"> & Required<Pick<RecordNames, "shellTerminals" | "settings">> & {
   gitStatuses: Map<string, GitStatus>;
 }): string[] {
   const names = new Set<string>();
-  for (const record of state.consoles.values()) names.add(record.name);
+  for (const record of state.workspaces.values()) names.add(record.name);
   for (const record of state.projects.values()) {
     names.add(record.name);
     names.add(record.path);

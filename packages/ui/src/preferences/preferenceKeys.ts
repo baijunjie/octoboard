@@ -22,8 +22,8 @@ export const PREFERENCE_KEYS = {
   // Read only by `collapsedQuestionSets`, which takes over what the earlier Questions panel's closed sets were while it has none of its own.
   closedQuestionSets: "octoboard.closedQuestionSets",
   activeShellTerminals: "octoboard.activeShellTerminals",
-  sidebarConsole: "octoboard.sidebarConsole",
-  projectFocusIncludeConsoleSessions: "octoboard.projectFocusIncludeConsoleSessions",
+  sidebarWorkspace: "octoboard.sidebarWorkspace",
+  projectFocusIncludeHubSessions: "octoboard.projectFocusIncludeHubSessions",
   sidebarFocus: "octoboard.sidebarFocus",
   remoteDevice: "octoboard.remoteDevice",
   scheduledTask: "octoboard.scheduledTask",

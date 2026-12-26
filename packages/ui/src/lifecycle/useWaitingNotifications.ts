@@ -38,7 +38,7 @@ const TARGET_PREFIX = "session:";
  * surfaced, since the tree's own raised-hand marker already carries the same information.
  *
  * Each notification carries its session as its target, so choosing it (where the platform hears the
- * click) brings the window forward and opens that session through `onOpen`, whichever console it is
+ * click) brings the window forward and opens that session through `onOpen`, whichever workspace it is
  * in; a session gone from the store by then opens nothing.
  *
  * A notification is taken back once nobody needs to answer it, where the platform can (`withdraw`): when its session
@@ -50,7 +50,7 @@ const TARGET_PREFIX = "session:";
  * first snapshot every other session notification an earlier window left is taken back, those of sessions gone since
  * included.
  *
- * It reads the sessions, consoles and projects from the store itself, the sessions as the ids of the
+ * It reads the sessions, workspaces and projects from the store itself, the sessions as the ids of the
  * waiting ones, which are the same array until a session starts or stops waiting: a status event that
  * changes nothing about who waits does not render the caller.
  */
@@ -114,16 +114,16 @@ export function useWaitingNotifications(
 
     void (async () => {
       if (!(await notifications.ensurePermission())) return;
-      // Read when the text is made: the consoles and projects only feed it, not the waiting/newly-waiting
-      // diff, so a console or project rename alone does not re-run the badge and notify pass.
-      const { consoles, projects } = store.getState();
+      // Read when the text is made: the workspaces and projects only feed it, not the waiting/newly-waiting
+      // diff, so a workspace or project rename alone does not re-run the badge and notify pass.
+      const { workspaces, projects } = store.getState();
       for (const session of newlyWaiting) {
         if (lookingAtRef.current === session.id) continue;
         pending.add(session.id);
         try {
           await notifications.notify({
             title: t("notification.waiting.title"),
-            body: sessionWithLocation(t, session, consoles, projects),
+            body: sessionWithLocation(t, session, workspaces, projects),
             target: targetOf(session.id),
           });
         } catch {

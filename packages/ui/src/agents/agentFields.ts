@@ -1,4 +1,4 @@
-// The per-agent settings of a console or a project as its dialog holds them: one `PerAgent` value
+// The per-agent settings of a workspace or a project as its dialog holds them: one `PerAgent` value
 // per kind of setting, strings `null` while unset and compatibility maps holding only explicit values. The rules for
 // putting an edit on the wire are the same for both and live here. A project's accounts are the exception, three-state
 // rather than a string, and are held and diffed apart.
@@ -7,7 +7,7 @@ import type { Agent, ClientRequestBody, Launch, LaunchChange, PerAgent, ProjectA
 import { changedCompatibility, withCompatibility } from "./launchCompatibility";
 
 /** One agent's model and reasoning effort in a new record: a field left out, or blank, is the agent's own default. */
-type LaunchSetting = NonNullable<NonNullable<Extract<ClientRequestBody, { type: "create_console" }>["launch"]>[Agent]>;
+type LaunchSetting = NonNullable<NonNullable<Extract<ClientRequestBody, { type: "create_workspace" }>["launch"]>[Agent]>;
 
 /** `value` for each of the `served` agents. */
 function everyAgent<T>(served: readonly Agent[], value: (agent: Agent) => T): PerAgent<T> {

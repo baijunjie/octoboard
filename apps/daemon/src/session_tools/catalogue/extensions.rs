@@ -1,6 +1,6 @@
 //! The tools that read and change Octoboard's extension library: the skill, plugin and connector
 //! packages Octoboard keeps for the user and hands to the sessions it launches, and the plugin marketplaces
-//! it installs them from. Every session reads the library; only a console session changes it, and
+//! it installs them from. Every session reads the library; only a hub session changes it, and
 //! each change waits for the user's approval unless the user chose to have extension changes
 //! approved without asking.
 
@@ -76,10 +76,10 @@ macro_rules! package_fields {
 /// What a rule is, as the reads show it and `set_extension_rules` takes it.
 macro_rules! about_rules {
     () => {
-        "A rule is `{console_ids?, session_kinds, agents?}`: `console_ids` the consoles whose \
-         sessions it matches (ids from `list_consoles`, at least one; a console named twice counts once), left \
-         out for every console; \
-         `session_kinds` `console`, `project` or `both`; `agents` the agents whose sessions it \
+        "A rule is `{workspace_ids?, session_kinds, agents?}`: `workspace_ids` the workspaces whose \
+         sessions it matches (ids from `list_workspaces`, at least one; a workspace named twice counts once), left \
+         out for every workspace; \
+         `session_kinds` `hub`, `project` or `both`; `agents` the agents whose sessions it \
          matches, left out for every agent. A package reaches a session that any of its rules \
          matches. "
     };
@@ -109,17 +109,17 @@ fn rules_schema() -> Value {
         "items": {
             "type": "object",
             "properties": {
-                "console_ids": {
+                "workspace_ids": {
                     "type": "array",
                     "minItems": 1,
                     "items": { "type": "string" },
-                    "description": "The consoles whose sessions the rule matches, by id \
-                                    (`list_consoles`); left out for every console.",
+                    "description": "The workspaces whose sessions the rule matches, by id \
+                                    (`list_workspaces`); left out for every workspace.",
                 },
                 "session_kinds": {
                     "type": "string",
-                    "enum": ["console", "project", "both"],
-                    "description": "Which sessions it matches: console sessions, project \
+                    "enum": ["hub", "project", "both"],
+                    "description": "Which sessions it matches: hub sessions, project \
                                     sessions, or both.",
                 },
                 "agents": {
@@ -138,7 +138,7 @@ fn optional_rules_schema() -> Value {
     let mut schema = rules_schema();
     schema["description"] = json!(
         "Rules to give the package in the same approval, as `set_extension_rules` takes them. \
-         Left out, the package keeps its default rule: every console's console and \
+         Left out, the package keeps its default rule: every workspace's workspace and \
          project sessions, of every agent."
     );
     schema
@@ -224,7 +224,7 @@ pub(super) const LIST_MARKETPLACE_PLUGINS: ToolDef = ToolDef {
     name: "list_marketplace_plugins",
     description:
         "List the plugins a marketplace's catalogue offers, as the catalogue was last read \
-                  (a console session reads it again with `refresh_extension_marketplace`). \
+                  (a hub session reads it again with `refresh_extension_marketplace`). \
                   Returns `{marketplace, plugins}`, each plugin `{name, description, version, \
                   installable, extension}`: `name` its name in the catalogue, which the installed \
                   package takes; `description` and `version` null where neither the catalogue nor \
@@ -362,7 +362,7 @@ pub(super) const INSTALL_MARKETPLACE_PLUGIN: ToolDef = ToolDef {
         "Install a plugin a marketplace offers into Octoboard's extension library, fetched by \
          Octoboard itself (no agent's plugin command is run). A plugin already installed from \
          that marketplace is refused: update it with `install_extension_update`. A new package is \
-         given a default rule, every console's console and project sessions of every agent: pass \
+         given a default rule, every workspace's hub and project sessions of every agent: pass \
          `rules` to give it others in the same approval, or call `set_extension_rules` \
          afterwards. ",
         new_sessions_only!(),
@@ -396,7 +396,7 @@ pub(super) const IMPORT_EXTENSION: ToolDef = ToolDef {
          It is copied into the library, so the source can go \
          afterwards; an imported package is never updated, and a package of the same name \
          imported before is refused. A new package is given a default \
-         rule, every console's console and project sessions of every agent: pass `rules` to give \
+         rule, every workspace's hub and project sessions of every agent: pass `rules` to give \
          it others in the same approval, or call `set_extension_rules` afterwards. ",
         new_sessions_only!(),
         asks_first!(),
@@ -650,7 +650,7 @@ pub(super) const CREATE_CONNECTOR: ToolDef = ToolDef {
          other is plain text. Never pass a token's value: give it as `${VAR}`, or create the \
          entry as a secret for the user to fill in Settings. A connector of the same name is \
          refused: change it with `update_connector`. A new connector is given a default rule, \
-         every console's console and project sessions of every agent: pass `rules` to give it \
+         every workspace's hub and project sessions of every agent: pass `rules` to give it \
          others in the same approval. ",
         new_sessions_only!(),
         asks_first!(),

@@ -16,8 +16,8 @@ use crate::platform::term::Size;
 use crate::protocol::{AgentId, SessionStatus, ShellTerminalState};
 use crate::terminal::shell::ShellMeta;
 use crate::test_support::{
-    app_state, console_with_project_and_accounts, is_running, project_session, within, KillOnDrop,
-    ScratchDir, PATIENCE,
+    app_state, is_running, project_session, within, workspace_with_project_and_accounts,
+    KillOnDrop, ScratchDir, PATIENCE,
 };
 
 /// A daemon that adopted a session `s1` (terminal `t1`) and a shell terminal `t2` from holders
@@ -32,7 +32,7 @@ struct Adopting {
 }
 
 async fn adopting(name: &str, session_script: &str, shell_script: &str) -> Adopting {
-    let (state, dir) = console_with_project_and_accounts(name);
+    let (state, dir) = workspace_with_project_and_accounts(name);
     state
         .store
         .insert_session(&project_session(
@@ -54,7 +54,7 @@ async fn adopting(name: &str, session_script: &str, shell_script: &str) -> Adopt
     let shell_meta = ShellMeta {
         id: "t2".to_string(),
         project_id: "project-1".to_string(),
-        console_id: None,
+        workspace_id: None,
         worktree: None,
         cwd: dir.to_string_lossy().into_owned(),
         created_at: 5,

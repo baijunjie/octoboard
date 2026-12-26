@@ -25,8 +25,8 @@ use crate::state::AppState;
 use crate::store::LOCAL_HOST_ID;
 use crate::test_support::bare_session;
 use crate::test_support::{
-    app_state, branch_made_by, console, fixture_git, git, git_not_found, host_tools,
-    insert_project, repo_with, running, system_git, ScratchDir, PATIENCE,
+    app_state, branch_made_by, fixture_git, git, git_not_found, host_tools, insert_project,
+    repo_with, running, system_git, workspace, ScratchDir, PATIENCE,
 };
 use crate::time::now_millis;
 use crate::wire_path;
@@ -62,7 +62,7 @@ impl Fixture {
     /// The store and the repository, with the project `p1` left for the test to place.
     fn without_project(label: &str) -> Self {
         let (state, dir) = app_state(label);
-        state.store.insert_console(&console(&dir)).unwrap();
+        state.store.insert_workspace(&workspace(&dir)).unwrap();
         let repo = repo_with(&format!("{label}-repo"), &[(b"a.txt", b"one\n")]);
         Self {
             state,

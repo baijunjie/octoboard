@@ -14,7 +14,7 @@ pub(super) const REQUEST_SESSION: ToolDef = ToolDef {
     description: concat!(
         "Ask the user to start a session that is nobody's — neither yours nor your owner's: it \
          reports to the user, and you and it can only exchange information (`inform_session`). It \
-         can be a project session in any project of any console, or a console session. A session \
+         can be a project session in any project of any workspace, or a hub session. A session \
          you want to drive yourself is one `open_session` starts, where you have it. The user is \
          asked first, and the call waits for their answer, for several minutes at most — unless \
          the user has chosen to have such requests approved automatically, in which case the \
@@ -27,9 +27,9 @@ pub(super) const REQUEST_SESSION: ToolDef = ToolDef {
          transferring work on a branch you are responsible for, pass it in `branches`: the user is \
          shown them, and on approval the new session becomes responsible for them in your place. \
          Leave `branches` out when you are only working on whatever branch is checked out. `title` \
-         names the session in the user's language. In your own console it runs on your own agent, \
-         or on the project's default agent when a project is named from a console session. For a \
-         session in another console, the default agent is the one that console (and its project) \
+         names the session in the user's language. In your own workspace it runs on your own agent, \
+         or on the project's default agent when a project is named from a hub session. For a \
+         session in another workspace, the default agent is the one that workspace (and its project) \
          sets. ",
         started_session_account_rule!(),
         " Pass an account or an agent only when the user asked for one. Read the result for the \
@@ -54,7 +54,7 @@ pub(super) const REQUEST_RESUME_SESSION: ToolDef = ToolDef {
                   to resume, and the call is refused. If no session holds the conversation but an \
                   agent's own record of it is on this machine, a new session that is nobody's is \
                   opened on it, on the agent and account that hold the record, and it reports to \
-                  the user. A conversation held by a session of another project, or by a console \
+                  the user. A conversation held by a session of another project, or by a hub \
                   session, is refused. Where you have `resume_session`, it resumes only sessions \
                   that are yours and needs no approval; this can resume any session. No text can \
                   be passed along, so afterwards `inform_session` tells the session what you need. \
@@ -126,24 +126,24 @@ pub(super) fn request_session_schema() -> Value {
     let mut schema = open_session_schema(false);
     schema["properties"]["kind"] = json!({
         "type": "string",
-        "enum": ["project", "console"],
-        "description": "`project` for a session in a project, `console` for a console session.",
+        "enum": ["project", "hub"],
+        "description": "`project` for a session in a project, `hub` for a hub session.",
     });
     schema["properties"]["project"] = json!({
         "type": "string",
         "description": "For `project`: the project's id, or its name when that is unambiguous. \
-                        Defaults to this session's own project; a console session has to give \
+                        Defaults to this session's own project; a hub session has to give \
                         it.",
     });
-    schema["properties"]["console"] = json!({
+    schema["properties"]["workspace"] = json!({
         "type": "string",
-        "description": "For `console`: the console's id, or its name when that is unambiguous \
-                        (`list_consoles`). Defaults to this session's own console.",
+        "description": "For `hub`: the workspace's id, or its name when that is unambiguous \
+                        (`list_workspaces`). Defaults to this session's own workspace.",
     });
     schema["properties"]["agent"]["description"] = json!(
         "The agent the session runs. Left out, it is your own agent for a session in your own \
-         console, or the project's default agent when you are a console session and name a \
-         project, and the agent the other console (and its project) sets for one elsewhere. Pass \
+         workspace, or the project's default agent when you are a hub session and name a \
+         project, and the agent the other workspace (and its project) sets for one elsewhere. Pass \
          one only when the user asked for it."
     );
     schema["properties"]["account"]["description"] = json!(
@@ -158,18 +158,18 @@ pub(super) fn request_session_schema() -> Value {
         "Overrides the model for this one session; blank is the default model \
          (`list_agent_models` names it). \
          `list_agent_models` lists the ones the agent offers. Left out, a project session takes \
-         its project's, else the console's project session model (a project session reads its \
+         its project's, else the workspace's project session model (a project session reads its \
          own project's in `get_project`'s `effective.launch`)."
     );
     schema["properties"]["effort"]["description"] = json!(
         "Overrides the reasoning effort for this one session; blank is the agent's own default. \
          `list_agent_models` lists the levels each model offers. Left out, a project session \
-         takes its project's, else the console's project session effort (a project session \
+         takes its project's, else the workspace's project session effort (a project session \
          reads its own project's in `get_project`'s `effective.launch`)."
     );
     schema["properties"]["compatibility"] = super::schemas::compatibility_schema(
         "this session",
-        "the project's, else the console's, else the application-wide value (a project session \
+        "the project's, else the workspace's, else the application-wide value (a project session \
          reads its own project's in `get_project`'s `effective.launch`)",
     );
     schema["properties"]["branches"] = json!({
@@ -199,7 +199,7 @@ fn request_resume_session_schema() -> Value {
                 "type": "string",
                 "description": "The project the conversation is resumed in: its id, or its name \
                                 when that is unambiguous. Defaults to this session's own \
-                                project; a console session has to give it. A conversation held \
+                                project; a hub session has to give it. A conversation held \
                                 by a session of another project is refused.",
             },
             "title": {
@@ -230,7 +230,7 @@ fn request_resume_session_schema() -> Value {
             },
             "compatibility": super::schemas::compatibility_schema(
                 "this session",
-                "the project's, else the console's, else the application-wide value (only when no \
+                "the project's, else the workspace's, else the application-wide value (only when no \
                  session holds the conversation, which opens a new session; one that holds it \
                  keeps its own, and the call is refused if a switch is held here)",
             ),

@@ -14,8 +14,8 @@ use super::*;
 use crate::git::isolated::tests::test_env;
 use crate::git::isolated::IsolatedGit;
 use crate::protocol::{
-    AgentId, BrowseEntry, BrowseRequest, Console, ContentKind, EntryKind, FileContent, LinkTarget,
-    Project, ProjectSource, ProjectSourceInfo,
+    AgentId, BrowseEntry, BrowseRequest, ContentKind, EntryKind, FileContent, LinkTarget, Project,
+    ProjectSource, ProjectSourceInfo, Workspace,
 };
 use crate::state::AppState;
 use crate::test_support::{
@@ -119,9 +119,9 @@ impl Fixture {
         std::fs::create_dir(&workdir).unwrap();
         state
             .store
-            .insert_console(&Console {
-                id: "console".to_string(),
-                name: "Console".to_string(),
+            .insert_workspace(&Workspace {
+                id: "workspace".to_string(),
+                name: "Workspace".to_string(),
                 workdir: workdir.to_string_lossy().into_owned(),
                 default_agent: AgentId::CLAUDE,
                 project_session_agent: None,
@@ -129,7 +129,7 @@ impl Fixture {
                 launch: Default::default(),
                 project_session_launch: Default::default(),
                 icon: None,
-                console_session_prompt: None,
+                hub_session_prompt: None,
                 created_at: 0,
                 versions: Default::default(),
             })
@@ -143,7 +143,7 @@ impl Fixture {
             .store
             .insert_project(&Project {
                 id: id.to_string(),
-                console_id: "console".to_string(),
+                workspace_id: "workspace".to_string(),
                 host_id: crate::store::LOCAL_HOST_ID.to_string(),
                 name: id.to_string(),
                 path: path.to_string_lossy().into_owned(),

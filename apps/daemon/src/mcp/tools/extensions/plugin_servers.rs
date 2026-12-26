@@ -1,4 +1,4 @@
-//! The console session's tool that configures an MCP server a plugin of the extension library
+//! The hub session's tool that configures an MCP server a plugin of the extension library
 //! declares, `update_plugin_server`, and how `list_extensions` shows such a server.
 //!
 //! As for a connector (`super::connectors`), a secret's value never passes through a tool: a value

@@ -22,8 +22,8 @@ and the settings that apply to all of an agent's accounts or to every agent (see
 carries" below). The one setting of those sections left out is an account's sharing of the default configuration (see
 "What is not configuration and never travels" in `docs/product/configuration-export-and-import.md`). Nothing of the
 Memory section travels — whether Octoboard's memory is on stays a choice of the machine it runs on, and the memory
-removed projects left behind is that machine's — though a console's memory travels with the console (see "What each
-console carries" in `docs/product/configuration-export-and-import.md`). Nothing of the
+removed projects left behind is that machine's — though a workspace's memory travels with the workspace (see "What each
+workspace carries" in `docs/product/configuration-export-and-import.md`). Nothing of the
 Trusted folders, Permissions, Notifications and Updates sections travels — neither the switches for whether a waiting session
 and which outcomes of a scheduled task's run raise a notification, though the daemon holds them (see "How the group
 switches are held" in `docs/product/notification-settings.md`), nor either form's update channel or automatic update check (see
@@ -110,7 +110,7 @@ language only when the daemon holds one; every other one is in every document wh
   for turning it on says that a session's request to claim branches no session is working on is then approved without
   asking first, and that archiving that session cleans them up like its own.
 - **Automatically approve skill, plugin and connector changes** (see the same section), under
-  `auto_approve_extension_changes`. The review's line for turning it on says that a console session's request to add or
+  `auto_approve_extension_changes`. The review's line for turning it on says that a hub session's request to add or
   remove a marketplace, to install, import, update or delete a skill or plugin, to create, change or delete a
   connector, or to change which sessions get one, is then approved without asking first.
 - **Automatically approve account switches** (see the same section), under `auto_approve_account_switches`. The review's
@@ -160,14 +160,14 @@ language only when the daemon holds one; every other one is in every document wh
 - **Automatically delete archived sessions whose conversation is gone** (see "Deleting archived sessions whose
   conversation is gone" in `docs/product/deleting-sessions.md`), under `auto_delete_unresumable_archives`.
 
-A document whose export did not choose a section carries none of its settings, whichever consoles it holds. The
+A document whose export did not choose a section carries none of its settings, whichever workspaces it holds. The
 daemon builds a section of the keys it holds alone, so a document asked of it with only Appearance, Keyboard shortcuts
 or both has an empty application settings region, to which a client adds the settings it holds of them (see "The
 settings a client holds" below).
 
 ## The agent account settings an export carries
 
-Under `agent_settings` in the accounts region, in every document that has the accounts region, whichever consoles it
+Under `agent_settings` in the accounts region, in every document that has the accounts region, whichever workspaces it
 holds:
 
 - **Automatically select an account** (see that section in `docs/product/opening-sessions.md`), under `auto_select_account`.
@@ -234,7 +234,7 @@ sections are neither applied nor passed back. Asking to apply a section the docu
 the section, rather than quietly ignored, so a request never does less than it was told to.
 
 The default clone directory, when the Git section is applied, is applied first, before anything is created (see "The
-default clone directory on import" below); the rest of the settings of the sections asked for are applied last, after the consoles and projects, through the same path as a change
+default clone directory on import" below); the rest of the settings of the sections asked for are applied last, after the workspaces and projects, through the same path as a change
 made in Settings, and the result of the import reports what was applied. So:
 
 - an import that turns automatic pulling on runs the same immediate fast-forward pass turning it on by hand does (see
@@ -260,7 +260,7 @@ nothing on the daemon's host; the inspection says when that is why, and the host
 directory is applied only with the Git section, and an import that applies that section can be told to **keep the
 host's own** instead; then the document's is not applied, and everything else of the sections asked for is.
 
-Applied, the document's directory is written **before any account, console or project is created**, so a project the
+Applied, the document's directory is written **before any account, workspace or project is created**, so a project the
 same import places under the default clone directory or clones (see "Where an imported project goes" in
 `docs/product/configuration-export-and-import.md`) goes under the directory in effect after that choice. The inspection
 therefore answers each project's offers under both directories, so the review can follow the choice. A directory that
@@ -279,7 +279,7 @@ counted (see "The shortcuts as data" in `docs/product/keyboard-shortcuts.md`).
 
 The agent account settings are applied **whenever the accounts are imported**, whatever the import says about the
 application settings, and right after the accounts — after the agents are added and the accounts created, before any
-console is (see "Importing accounts" in `docs/product/configuration-export-and-import.md`) — through the same path as a
+workspace is (see "Importing accounts" in `docs/product/configuration-export-and-import.md`) — through the same path as a
 change made in Settings. The inspection says what the document sets and what is set now, for the provider settings the
 value in effect here of every setting a document can carry (`null` for a choice setting without a default left unset),
 so what applying would change can be shown first. Applying records each provider choice the document carries as the

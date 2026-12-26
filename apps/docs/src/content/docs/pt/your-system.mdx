@@ -17,7 +17,7 @@ O {productName} passa suas configurações temporariamente ao iniciar uma sessã
 ## A regra
 
 - <strong>O que o {productName} entrega a um agente chega a ele a cada inicialização, e só ali.</strong> Os hooks de status, o servidor MCP próprio e o papel que ele descreve para uma sessão são passados quando o agente inicia, ou ficam na pasta própria do {productName}. Nenhum arquivo seu nem de um agente é editado para isso; assim, um agente que você executa por conta própria inicia sem nada disso.
-- <strong>O {productName} não adiciona nenhum hook próprio aos seus ajustes e não decide nada por você sobre a pasta de um projeto.</strong> Se a pasta de um projeto é confiável, quem diz é você, e quem registra é o agente. A única pasta pela qual o {productName} responde é a pasta própria de um console, que é do {productName} (veja abaixo).
+- <strong>O {productName} não adiciona nenhum hook próprio aos seus ajustes e não decide nada por você sobre a pasta de um projeto.</strong> Se a pasta de um projeto é confiável, quem diz é você, e quem registra é o agente. A única pasta pela qual o {productName} responde é a pasta própria de um espaço de trabalho, que é do {productName} (veja abaixo).
 - <strong>O que um agente escreve para si mesmo é do agente.</strong> Os registros de conversa, os caches e logs, as credenciais de um login e a confiança que ele registra quando a pergunta dele é respondida são escritos como quando você usa o agente sem o {productName}. O mesmo vale para a configuração inicial que o programa do agente faz na primeira vez em que é executado em uma pasta de configuração; uma leitura feita pelo {productName} em segundo plano pode fazê-la acontecer antes da sua primeira inicialização (veja abaixo).
 - <strong>O trabalho dentro dos seus projetos não é o assunto desta página.</strong> Editar os arquivos de um projeto, as operações do Git, os branches e os worktrees são o trabalho de desenvolvimento para o qual você adiciona um projeto.
 
@@ -51,14 +51,16 @@ As conversas, configurações e registros de confiança salvos nas contas dos ag
 - <strong>Ajustes e plugins que você altera dentro de uma sessão do Grok Build.</strong> Quando o seu <code dir="ltr">config.toml</code> é um link para um arquivo, um tema, a ativação de um plugin ou um modelo padrão que você altera em uma sessão é gravado nesse arquivo quando a sessão termina, como o Grok teria salvado. Um plugin que você instala em uma sessão é registrado no registro de plugins da sua pasta do Grok, se ela tiver um.
 - <strong>A confiança do Grok Build na pasta de um projeto.</strong> Depois que você concorda em confiar na pasta de um projeto (<strong>Confiar e continuar</strong>, ou a sua própria resposta no terminal), a única entrada que o Grok escreveu é levada, sem alterações, para a lista de confiança da sua pasta do Grok.
 
-#### Registros de confiança de pastas de console
+<span id="registros-de-confiança-de-pastas-de-console"></span>
 
-As sessões de console usam uma pasta de trabalho do {productName}. O app responde automaticamente à pergunta sobre confiar nessa pasta. Você decide se confia nas pastas de projeto que adiciona.
+#### Registros de confiança de pastas de espaço de trabalho
 
-| Agente | O que fica depois da sessão de console? |
+As sessões centrais usam uma pasta de trabalho do {productName}. O app responde automaticamente à pergunta sobre confiar nessa pasta. Você decide se confia nas pastas de projeto que adiciona.
+
+| Agente | O que fica depois da sessão central? |
 | --- | --- |
-| Claude Code | A entrada da pasta do console permanece na lista de confiança. |
-| Codex | Em geral não fica registro. Se a pasta do console estiver em um repositório Git, a confiança abrange todo o repositório. Se toda a pasta pessoal estiver no Git, a confiança abrange toda ela. |
+| Claude Code | A entrada da pasta do espaço de trabalho permanece na lista de confiança. |
+| Codex | Em geral não fica registro. Se a pasta do espaço de trabalho estiver em um repositório Git, a confiança abrange todo o repositório. Se toda a pasta pessoal estiver no Git, a confiança abrange toda ela. |
 | Grok Build, Antigravity CLI, Qwen Code | A sessão usa uma configuração própria ou arquivos temporários. A lista de confiança pessoal não recebe registros. |
 | GitHub Copilot CLI, Pi | A pasta é considerada confiável só nessa sessão. |
 | OpenCode | Não pergunta se a pasta é confiável. |
@@ -66,9 +68,9 @@ As sessões de console usam uma pasta de trabalho do {productName}. O app respon
 <details>
 <summary>Onde ver ou excluir registros de confiança existentes?</summary>
 
-Os registros ficam mesmo após excluir o console ou desinstalar o {productName}. Você pode localizar e remover as entradas no arquivo de configuração da conta.
+Os registros ficam mesmo após excluir o espaço de trabalho ou desinstalar o {productName}. Você pode localizar e remover as entradas no arquivo de configuração da conta.
 
-- No Claude Code, procure a pasta do console em <code dir="ltr">projects</code> no arquivo <code dir="ltr">.claude.json</code>.
+- No Claude Code, procure a pasta do espaço de trabalho em <code dir="ltr">projects</code> no arquivo <code dir="ltr">.claude.json</code>.
 - No Codex, procure <code dir="ltr">[projects."&lt;repository root&gt;"]</code> em <code dir="ltr">config.toml</code>. O caminho é a raiz do repositório.
 - Versões anteriores podem ter deixado uma entrada <code dir="ltr">[folders."&lt;path&gt;"]</code> para a pasta em <code dir="ltr">trusted_folders.toml</code> do Grok Build.
 
@@ -114,7 +116,7 @@ A pasta em que o programa foi instalado fica, assim como qualquer linha que voc�
 
 ### O que fica
 
-As pastas próprias do {productName} são mantidas, de modo que uma instalação posterior encontra de novo os seus consoles, sessões e ajustes. Para removê-las também, apague-as: você perde todos os consoles, registros de sessão e ajustes.
+As pastas próprias do {productName} são mantidas, de modo que uma instalação posterior encontra de novo os seus espaços de trabalho, sessões e ajustes. Para removê-las também, apague-as: você perde todos os espaços de trabalho, registros de sessão e ajustes.
 
 - <strong>A pasta de dados dele</strong>, no computador ou servidor em que as sessões eram executadas: <code dir="ltr">{system.dataDir}</code> (<code dir="ltr">{system.dataDirWindows}</code> no Windows). No macOS e no Linux, <code dir="ltr">{system.removeDataDir}</code> a remove.
 - <strong>A pasta própria do app para computador:</strong> <code dir="ltr">{system.appDataMac}</code> no macOS; <code dir="ltr">{system.appDataWindows}</code> e <code dir="ltr">{system.appLocalDataWindows}</code> no Windows.

@@ -14,12 +14,12 @@ import { CodedError } from "../../errors/codedError";
 import { partSelector } from "../../primitives";
 import { isolate } from "../../i18n/isolate";
 import { currentLanguage, setLanguage, t } from "../../i18n/language";
-import type { Console, Project, Session } from "../../protocol";
+import type { Workspace, Project, Session } from "../../protocol";
 import { TestHost } from "../../test/TestHost";
 import { TEST_PROVIDERS } from "../../test/testProviders";
 import { AccountsNavigationContext } from "./AccountsNavigationContext";
 import { AgentAccountsSection } from "./AgentAccountsSection";
-import { account, availability, consoles, projects, request, sectionEntry, sessions, settings, startDaemon } from "./agentAccountsSectionTestState";
+import { account, availability, workspaces, projects, request, sectionEntry, sessions, settings, startDaemon } from "./agentAccountsSectionTestState";
 import { animate, buttonNamed, chooseItem, menuItem, mount, mountAgentSettings, openDetailsOf, openMcpOf, openSettingsOf, openTabMenu, rowOf, selectTab } from "./agentAccountsSectionTestSupport";
 import { fakeTimers, runPendingTimers } from "../../test/clock";
 
@@ -792,8 +792,8 @@ it("asks before removing an agent, says its accounts are kept, and removes it on
 });
 
 it("names what still uses the agent when removing it, and says it keeps its setting", async () => {
-  consoles.set("c", { id: "c", name: "Main", default_agent: "codex" } as Console);
-  consoles.set("d", { id: "d", name: "Other", default_agent: "claude" } as Console);
+  workspaces.set("c", { id: "c", name: "Main", default_agent: "codex" } as Workspace);
+  workspaces.set("d", { id: "d", name: "Other", default_agent: "claude" } as Workspace);
   projects.set("p", { id: "p", name: "Site", default_agent: "codex" } as Project);
   sessions.set("s", { id: "s", title: "Fix build", agent: "codex", status: "idle" } as Session);
   sessions.set("a", { id: "a", title: "Old", agent: "codex", status: "archived" } as Session);
@@ -802,7 +802,7 @@ it("names what still uses the agent when removing it, and says it keeps its sett
   await chooseItem("Remove agent");
   const dialog = document.querySelector('[role="alertdialog"], [role="dialog"]')!;
   const text = dialog.textContent!.replace(/[\u2066-\u2069]/g, "");
-  expect(text).toContain("1 console has it as its default agent: Main");
+  expect(text).toContain("1 workspace has it as its default agent: Main");
   expect(text).toContain("1 project has it as its default agent: Site");
   expect(text).toContain("1 session uses it: Fix build");
   expect(text).toContain("keep that setting");

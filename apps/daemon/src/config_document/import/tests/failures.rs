@@ -11,7 +11,7 @@ async fn a_project_that_cannot_be_placed_is_reported_and_the_rest_are_imported()
     no_remote.remote_url = None;
     let mut bad_remote = project("bad-remote", &host_path("/gone/bad-remote"));
     bad_remote.remote_url = Some("ext::sh -c true".to_string());
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![
             project("missing", &host_path("/gone/missing")),
@@ -68,14 +68,17 @@ async fn a_refused_import_leaves_nothing_behind() {
     let area = ScratchDir::new("import-refused-area");
     let (state, _dir) = app_state("import-refused");
     let repo = directory(&area, "repo");
-    let valid = |extra: Vec<DocumentConsole>| {
-        let mut consoles = vec![console("Hub", vec![project("p", &repo.to_string_lossy())])];
-        consoles.extend(extra);
-        document(consoles)
+    let valid = |extra: Vec<DocumentWorkspace>| {
+        let mut workspaces = vec![workspace(
+            "Hub",
+            vec![project("p", &repo.to_string_lossy())],
+        )];
+        workspaces.extend(extra);
+        document(workspaces)
     };
-    let mut bad_icon = console("Second", Vec::new());
+    let mut bad_icon = workspace("Second", Vec::new());
     bad_icon.icon = Some("not-an-image".to_string());
-    let mut huge_icon = console("Third", Vec::new());
+    let mut huge_icon = workspace("Third", Vec::new());
     huge_icon.icon = Some(format!("data:image/png;base64,{}", "A".repeat(256 * 1024)));
     let mut newer = valid(Vec::new());
     newer["version"] = json!(CONFIGURATION_VERSION + 1);
@@ -87,7 +90,7 @@ async fn a_refused_import_leaves_nothing_behind() {
             Vec::new(),
             error_code::CONFIGURATION_VERSION_UNSUPPORTED,
         ),
-        // The first console is fine; the second one's avatar refuses the whole import.
+        // The first workspace is fine; the second one's avatar refuses the whole import.
         (
             valid(vec![bad_icon]),
             Vec::new(),
@@ -133,7 +136,7 @@ async fn a_refused_import_leaves_nothing_behind() {
             ApplyOptions {
                 settings: Vec::new(),
                 accounts: None,
-                consoles: true,
+                workspaces: true,
                 clone_dir: true,
                 connectors: false,
                 agents: None,
@@ -142,14 +145,14 @@ async fn a_refused_import_leaves_nothing_behind() {
         .await
         .expect_err(code.as_str());
         assert_eq!(code_of(&err), code);
-        // A refused avatar names the console it belongs to.
+        // A refused avatar names the workspace it belongs to.
         let coded = err.downcast_ref::<CodedError>().unwrap();
         match code {
-            error_code::ICON_NOT_AN_IMAGE => assert_eq!(coded.params["console_name"], "Second"),
-            error_code::ICON_TOO_LARGE => assert_eq!(coded.params["console_name"], "Third"),
-            _ => assert!(!coded.params.contains_key("console_name"), "{code}"),
+            error_code::ICON_NOT_AN_IMAGE => assert_eq!(coded.params["workspace_name"], "Second"),
+            error_code::ICON_TOO_LARGE => assert_eq!(coded.params["workspace_name"], "Third"),
+            _ => assert!(!coded.params.contains_key("workspace_name"), "{code}"),
         }
-        assert!(state.store.list_consoles().unwrap().is_empty(), "{code}");
+        assert!(state.store.list_workspaces().unwrap().is_empty(), "{code}");
         assert!(stored_projects(&state).is_empty(), "{code}");
     }
 }
@@ -157,7 +160,7 @@ async fn a_refused_import_leaves_nothing_behind() {
 #[tokio::test]
 async fn an_existence_check_that_does_not_come_back_offers_nothing_and_is_not_waited_for() {
     let probe = |project| Probe {
-        console: 0,
+        workspace: 0,
         project,
         exported: None,
         derived: None,
@@ -182,7 +185,7 @@ async fn an_existence_check_that_does_not_come_back_offers_nothing_and_is_not_wa
                     // A stat on a mount that has stopped answering.
                     std::thread::sleep(stalled_for);
                 }
-                ((probe.console, probe.project), answer.clone())
+                ((probe.workspace, probe.project), answer.clone())
             },
         )
         .await;
@@ -198,13 +201,13 @@ async fn an_existence_check_that_does_not_come_back_offers_nothing_and_is_not_wa
 }
 
 #[tokio::test]
-async fn a_console_that_cannot_be_created_is_reported_and_the_import_goes_on_to_the_result() {
-    let area = ScratchDir::new("import-console-fails-area");
-    let (state, dir) = app_state("import-console-fails");
-    // The directory consoles' working directories are made in is a file, so none can be.
-    std::fs::write(dir.join("consoles"), "").unwrap();
+async fn a_workspace_that_cannot_be_created_is_reported_and_the_import_goes_on_to_the_result() {
+    let area = ScratchDir::new("import-workspace-fails-area");
+    let (state, dir) = app_state("import-workspace-fails");
+    // The directory workspaces' working directories are made in is a file, so none can be.
+    std::fs::write(dir.join("workspaces"), "").unwrap();
     let repo = directory(&area, "repo");
-    let hub = console("Hub", vec![project("p", &repo.to_string_lossy())]);
+    let hub = workspace("Hub", vec![project("p", &repo.to_string_lossy())]);
     let applied = with_settings(document(vec![hub]), true, false);
 
     let imported = apply(
@@ -214,20 +217,20 @@ async fn a_console_that_cannot_be_created_is_reported_and_the_import_goes_on_to_
         ApplyOptions {
             settings: carried_sections(&applied),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
         },
     )
     .await
-    .expect("a console that fails is reported, not raised");
+    .expect("a workspace that fails is reported, not raised");
 
-    let console = &imported.consoles[0];
-    assert_eq!(console.status, ImportStatus::Failed);
-    assert_eq!(console.console, None);
-    assert!(console.error.is_some());
-    assert_eq!(console.projects[0].status, ImportStatus::NotAttempted);
+    let workspace = &imported.workspaces[0];
+    assert_eq!(workspace.status, ImportStatus::Failed);
+    assert_eq!(workspace.workspace, None);
+    assert!(workspace.error.is_some());
+    assert_eq!(workspace.projects[0].status, ImportStatus::NotAttempted);
     assert!(stored_projects(&state).is_empty());
     // The rest of the import still happens and is still reported.
     assert!(imported.settings_applied.is_some());
@@ -243,7 +246,7 @@ async fn a_clone_whose_target_directory_exists_fails_that_project_alone() {
     let good = directory(&area, "good");
     let mut cloned = project("cloned", &host_path("/gone/cloned"));
     cloned.remote_url = Some("https://example.invalid/o/taken.git".to_string());
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![cloned, project("good", &good.to_string_lossy())],
     );
@@ -275,7 +278,7 @@ async fn a_path_written_on_another_operating_system_offers_nothing_to_import_fro
     let (state, _dir) = state_cloning_into("import-foreign-choice", &clone_dir);
     // What the foreign path's last segment names exists, and must not be taken for it.
     directory(&clone_dir, "app");
-    let hub = console("Hub", vec![project("foreign", foreign_path())]);
+    let hub = workspace("Hub", vec![project("foreign", foreign_path())]);
 
     let imported = import(
         &state,

@@ -13,7 +13,7 @@ const SESSION = "s-web-2";
 const daemonWith = (sendMode: SendMode) =>
   createFixtureDaemon({
     state: snapshotState({
-      consoles: [SAMPLE.console],
+      workspaces: [SAMPLE.workspace],
       projects: [SAMPLE.web],
       sessions: SAMPLE.sessions.map((session): Session => (session.id === SESSION ? { ...session, send_mode: sendMode } : session)),
     }),
@@ -96,7 +96,7 @@ describe("the fixture daemon's composer queue", () => {
 });
 
 describe("the fixture daemon's session skills", () => {
-  const state = () => snapshotState({ consoles: [SAMPLE.console], projects: [SAMPLE.web], sessions: SAMPLE.sessions });
+  const state = () => snapshotState({ workspaces: [SAMPLE.workspace], projects: [SAMPLE.web], sessions: SAMPLE.sessions });
 
   it("lists the sample skills of a session unless the scenario gives others, sorted by name", async () => {
     const reply = await createFixtureDaemon({ state: state() }).request({ type: "list_session_skills", session: SESSION });
@@ -107,7 +107,7 @@ describe("the fixture daemon's session skills", () => {
   });
 
   it("lists an archived session's skills and refuses only a session that is not there", async () => {
-    const archived = snapshotState({ consoles: [SAMPLE.console], projects: [SAMPLE.web], sessions: SAMPLE.sessions.map((session): Session => (session.id === SESSION ? { ...session, status: "archived" } : session)) });
+    const archived = snapshotState({ workspaces: [SAMPLE.workspace], projects: [SAMPLE.web], sessions: SAMPLE.sessions.map((session): Session => (session.id === SESSION ? { ...session, status: "archived" } : session)) });
     expect(await createFixtureDaemon({ state: archived }).request({ type: "list_session_skills", session: SESSION })).toMatchObject({ type: "session_skills_listed", skills: SAMPLE_SKILLS });
     await expect(createFixtureDaemon({ state: state() }).request({ type: "list_session_skills", session: "missing" })).rejects.toMatchObject({ code: "unknown_session" });
   });
@@ -128,15 +128,15 @@ describe("the fixture daemon's transfer of a queued message", () => {
   const daemonOf = (queues: Record<string, QueuedMessage[]>) =>
     createFixtureDaemon({
       state: snapshotState({
-        consoles: [SAMPLE.console],
+        workspaces: [SAMPLE.workspace],
         projects: [SAMPLE.web, SAMPLE.api],
         sessions: [
-          sessionOf("from", SAMPLE.console.id, SAMPLE.web.id, "From", "idle"),
-          sessionOf("to", SAMPLE.console.id, SAMPLE.web.id, "To", "working"),
-          sessionOf("gone", SAMPLE.console.id, SAMPLE.web.id, "Gone", "archived"),
-          sessionOf("other", SAMPLE.console.id, SAMPLE.api.id, "Other project", "idle"),
-          sessionOf("hub", SAMPLE.console.id, undefined, "Console", "idle"),
-          sessionOf("hub-2", SAMPLE.console.id, undefined, "Console too", "idle"),
+          sessionOf("from", SAMPLE.workspace.id, SAMPLE.web.id, "From", "idle"),
+          sessionOf("to", SAMPLE.workspace.id, SAMPLE.web.id, "To", "working"),
+          sessionOf("gone", SAMPLE.workspace.id, SAMPLE.web.id, "Gone", "archived"),
+          sessionOf("other", SAMPLE.workspace.id, SAMPLE.api.id, "Other project", "idle"),
+          sessionOf("hub", SAMPLE.workspace.id, undefined, "Workspace", "idle"),
+          sessionOf("hub-2", SAMPLE.workspace.id, undefined, "Workspace too", "idle"),
         ],
         messageQueues: queues,
       }),
@@ -174,7 +174,7 @@ describe("the fixture daemon's transfer of a queued message", () => {
   it("refuses a target of another level or place with unreadable_request on to, before it looks the message up, changing nothing", async () => {
     const daemon = daemonOf({ from: [queuedMessage({ id: "a", text: "a" })], hub: [queuedMessage({ id: "c", text: "c" })] });
     const ask = (session: string, message: string, to: string) => daemon.request({ type: "transfer_queued_message", session, message, to });
-    // A project session's message goes to no console session or session of another project, and a console session's to no project session.
+    // A project session's message goes to no hub session or session of another project, and a hub session's to no project session.
     await expect(ask("from", "a", "hub")).rejects.toMatchObject({ code: "unreadable_request", params: { field: "to" } });
     await expect(ask("from", "a", "other")).rejects.toMatchObject({ code: "unreadable_request", params: { field: "to" } });
     await expect(ask("hub", "c", "to")).rejects.toMatchObject({ code: "unreadable_request", params: { field: "to" } });
@@ -182,7 +182,7 @@ describe("the fixture daemon's transfer of a queued message", () => {
     await expect(ask("from", "missing", "hub")).rejects.toMatchObject({ code: "unreadable_request" });
     expect(queueOf(daemon, "from").map((message) => message.id)).toEqual(["a"]);
     expect(queueOf(daemon, "hub").map((message) => message.id)).toEqual(["c"]);
-    // Another console session goes through.
+    // Another hub session goes through.
     await daemon.request({ type: "transfer_queued_message", session: "hub", message: "c", to: "hub-2" });
     expect(queueOf(daemon, "hub")).toEqual([]);
     expect(queueOf(daemon, "hub-2").map((message) => message.segments)).toEqual([[{ kind: "text", text: "c" }]]);
@@ -202,7 +202,7 @@ describe("the fixture daemon's messages waiting on the input box", () => {
   it("writes them up to the one sent now, a held one and a queued one alike, and has the next wait by itself", async () => {
     const daemonWith = () => createFixtureDaemon({
       state: snapshotState({
-        consoles: [SAMPLE.console], projects: [SAMPLE.web], sessions: SAMPLE.sessions,
+        workspaces: [SAMPLE.workspace], projects: [SAMPLE.web], sessions: SAMPLE.sessions,
         messageQueues: { [SESSION]: [queuedMessage({ id: "q", text: "mine", state: "sending", wait: { reason: "behind", place: 1 } })] },
         heldMessages: { [SESSION]: [heldMessage({ id: "h", text: "theirs" })] },
       }),

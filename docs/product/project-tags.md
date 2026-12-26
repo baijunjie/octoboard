@@ -3,8 +3,8 @@
 A tag is a short free-form label the user puts on a project to group projects, and the sidebar's filter narrows the
 project list by them (see "Filtering the project list" in `docs/product/sidebar.md`). There is no list of tags to create
 or manage: the first time a tag is used, the user types it in a project's settings (see "Editing a project" in
-`docs/product/projects.md`), and once that project is saved it is offered for other projects of the same console. The
-tags offered are simply the distinct ones the console's projects carry, so a tag no project carries any more is gone
+`docs/product/projects.md`), and once that project is saved it is offered for other projects of the same workspace. The
+tags offered are simply the distinct ones the workspace's projects carry, so a tag no project carries any more is gone
 from the choices. A project can carry as many tags as the user likes. A tag is trimmed, an empty one is dropped, and one
 that matches another of the project's tags ignoring case is dropped, the first spelling staying. Case is compared the
 same way on every machine, whatever its language settings, here as in the tags offered and the sidebar's filter. Agents carry tags under

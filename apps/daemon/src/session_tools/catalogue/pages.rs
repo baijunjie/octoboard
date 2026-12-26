@@ -101,7 +101,7 @@ pub(super) const DELETE_PAGES: ToolDef = ToolDef {
     name: "delete_pages",
     description: "Withdraw pages this session pushed with `show_page` from its report panel, for \
                   good: the user's panel drops them at once. When the last one goes, a \
-                  project session's Report panel and its toggle go with it, and a console \
+                  project session's Report panel and its toggle go with it, and a hub \
                   session's panel shows its empty state. Name them in `pages` (ids, as \
                   `show_page` and `list_pages` give them), or pass `all: true` for every page \
                   this session pushed; exactly one of the two. Only this session's own pages \

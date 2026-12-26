@@ -37,8 +37,8 @@ it("opens every owner's kinds on a first load", async () => {
   const stacks = (await load())().stacks;
   expect(stacks.project.open).toEqual(["files"]);
   expect(stacks.report.open).toEqual(["report"]);
-  // The console's stack holds the Terminal panel alone, which is not open until the user opens it.
-  expect(stacks.console.open).toEqual([]);
+  // The workspace's stack holds the Terminal panel alone, which is not open until the user opens it.
+  expect(stacks.workspace.open).toEqual([]);
 });
 
 it("carries a pane the old visibility preference hid over as no panel open, but only until a stack is stored", async () => {
@@ -46,7 +46,7 @@ it("carries a pane the old visibility preference hid over as no panel open, but 
   const latest = await load();
   expect(latest().stacks.project.open).toEqual([]);
   expect(latest().stacks.report.open).toEqual([]);
-  expect(latest().stacks.console.open).toEqual([]);
+  expect(latest().stacks.workspace.open).toEqual([]);
   act(() => latest().setStack("project", { open: ["files"], shares: {} }));
   vi.resetModules();
   expect((await load())().stacks.project.open).toEqual(["files"]);
@@ -62,20 +62,20 @@ it("keeps the stack of one owner when the other's changes, and writes it for the
   expect(next.project.open).toEqual(["files"]);
 });
 
-it("reads a stack stored before consoles had terminals, giving the console's stack closed and keeping the console session's", async () => {
+it("reads a stack stored before workspaces had terminals, giving the workspace's stack closed and keeping the hub session's", async () => {
   localStorage.setItem(PREFERENCE_KEYS.panelStacks, JSON.stringify({ project: { open: ["files"], shares: {} }, report: { open: ["processes"], shares: {} } }));
   const stacks = (await load())().stacks;
   expect(stacks.report.open).toEqual(["processes"]);
-  expect(stacks.console.open).toEqual([]);
+  expect(stacks.workspace.open).toEqual([]);
 });
 
-it("keeps a console's open Terminal panel apart from a console session's, for the next load", async () => {
+it("keeps a workspace's open Terminal panel apart from a hub session's, for the next load", async () => {
   const latest = await load();
-  act(() => latest().setStack("console", { open: ["terminal"], shares: {} }));
+  act(() => latest().setStack("workspace", { open: ["terminal"], shares: {} }));
   expect(latest().stacks.report.open).toEqual(["report"]);
   vi.resetModules();
   const next = (await load())().stacks;
-  expect(next.console.open).toEqual(["terminal"]);
+  expect(next.workspace.open).toEqual(["terminal"]);
   expect(next.report.open).toEqual(["report"]);
 });
 
@@ -126,18 +126,18 @@ it("remembers only the most recent closed Report panels", async () => {
   expect(closed).not.toContain("session-0");
 });
 
-it("keeps the stored console stack, unchanged, while a Report panel is carried into the stacks", async () => {
+it("keeps the stored workspace stack, unchanged, while a Report panel is carried into the stacks", async () => {
   const plain = await load();
-  act(() => plain().setStack("console", { open: ["terminal"], shares: { terminal: 1 } }));
+  act(() => plain().setStack("workspace", { open: ["terminal"], shares: { terminal: 1 } }));
 
   vi.resetModules();
   const withReport = await load("session-a");
   expect(withReport().stacks.project.open).toEqual(["report", "files"]);
-  expect(withReport().stacks.console).toEqual({ open: ["terminal"], shares: { terminal: 1 } });
-  expect(withReport().stacks.console).toBe((await import("./usePanelStacks")).stacksPreference.get().console);
+  expect(withReport().stacks.workspace).toEqual({ open: ["terminal"], shares: { terminal: 1 } });
+  expect(withReport().stacks.workspace).toBe((await import("./usePanelStacks")).stacksPreference.get().workspace);
 });
 
-it("has a console stack while a Report panel is carried, even with nothing stored for it", async () => {
+it("has a workspace stack while a Report panel is carried, even with nothing stored for it", async () => {
   const stacks = (await load("session-a"))().stacks;
-  expect(stacks.console).toEqual({ open: [], shares: {} });
+  expect(stacks.workspace).toEqual({ open: [], shares: {} });
 });

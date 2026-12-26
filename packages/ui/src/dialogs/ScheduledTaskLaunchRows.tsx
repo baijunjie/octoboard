@@ -46,7 +46,7 @@ export function ScheduledTaskLaunchRows({ launch, projectTask }: { launch: Sched
   const values = sessionModelValues(t, agent === undefined ? undefined : providerModelDisplay(providers, agent), { model: launch.model ?? null, effort: launch.effort ?? null, compatibility: {} });
   if (launch.model !== undefined) rows.push({ label: t("session.agentTooltip.model"), value: <span dir="auto">{values.model}</span> });
   if (launch.effort !== undefined) rows.push({ label: t("dialog.agentSettings.effort"), value: <span dir="auto">{values.effort}</span> });
-  // A console task has no session to report to.
+  // A workspace task has no session to report to.
   if (launch.bound_to !== undefined && projectTask) rows.push({ label: t("scheduledTasks.form.reportTo"), value: boundTo ? <span dir="auto">{sessionDisplayTitle(t, boundTo)}</span> : <Id>{launch.bound_to}</Id> });
   // The provider's declared order, as the task form lists them, then any the provider does not declare.
   const held = Object.entries(launch.compatibility);

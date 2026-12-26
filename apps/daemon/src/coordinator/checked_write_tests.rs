@@ -5,11 +5,12 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 
-use crate::coordinator::consoles::{update_console_checked, ConsoleChanges};
 use crate::coordinator::handle;
 use crate::coordinator::settings::{update_settings_checked, SettingsChanges};
+use crate::coordinator::workspaces::{update_workspace_checked, WorkspaceChanges};
 use crate::protocol::{
-    error_code, Account, AgentId, CodedError, Console, LaunchChange, Project, RequestBody, Settings,
+    error_code, Account, AgentId, CodedError, LaunchChange, Project, RequestBody, Settings,
+    Workspace,
 };
 use crate::providers::SettingKind;
 use crate::state::{AppState, Stamp};
@@ -28,12 +29,12 @@ fn read_settings(state: &AppState) -> Settings {
     settings
 }
 
-fn read_console(state: &AppState) -> Console {
-    let mut console = state.store.require_console("console-1").unwrap();
+fn read_workspace(state: &AppState) -> Workspace {
+    let mut workspace = state.store.require_workspace("workspace-1").unwrap();
     state
         .field_versions
-        .stamp_console(&mut console, Stamp::Snapshot);
-    console
+        .stamp_workspace(&mut workspace, Stamp::Snapshot);
+    workspace
 }
 
 fn read_project(state: &AppState) -> Project {
@@ -274,22 +275,23 @@ async fn a_single_action_advances_the_version_of_its_field() {
 }
 
 #[tokio::test]
-async fn a_stale_console_write_is_refused_and_a_write_of_another_field_succeeds() {
-    let (state, _dir) = crate::test_support::console_with_project_and_accounts("checked-console");
-    let read = read_console(&state);
+async fn a_stale_workspace_write_is_refused_and_a_write_of_another_field_succeeds() {
+    let (state, _dir) =
+        crate::test_support::workspace_with_project_and_accounts("checked-workspace");
+    let read = read_workspace(&state);
     send(
         &state,
-        json!({"type": "update_console", "console": "console-1", "name": "Renamed"}),
+        json!({"type": "update_workspace", "workspace": "workspace-1", "name": "Renamed"}),
     )
     .await
     .unwrap();
-    let current = read_console(&state);
+    let current = read_workspace(&state);
     assert!(current.versions["name"] > read.versions["name"]);
 
     let refused = send(
         &state,
         json!({
-            "type": "update_console", "console": "console-1", "name": "Mine",
+            "type": "update_workspace", "workspace": "workspace-1", "name": "Mine",
             "base_versions": {"name": read.versions["name"]},
         }),
     )
@@ -298,15 +300,15 @@ async fn a_stale_console_write_is_refused_and_a_write_of_another_field_succeeds(
     assert_eq!(fields, "name");
     assert_eq!(versions, json!({"name": current.versions["name"]}));
     assert_eq!(
-        state.store.require_console("console-1").unwrap().name,
+        state.store.require_workspace("workspace-1").unwrap().name,
         "Renamed"
     );
 
     send(
         &state,
         json!({
-            "type": "update_console", "console": "console-1", "console_session_prompt": "Hello",
-            "base_versions": {"console_session_prompt": read.versions["console_session_prompt"]},
+            "type": "update_workspace", "workspace": "workspace-1", "hub_session_prompt": "Hello",
+            "base_versions": {"hub_session_prompt": read.versions["hub_session_prompt"]},
         }),
     )
     .await
@@ -314,9 +316,9 @@ async fn a_stale_console_write_is_refused_and_a_write_of_another_field_succeeds(
     assert_eq!(
         state
             .store
-            .require_console("console-1")
+            .require_workspace("workspace-1")
             .unwrap()
-            .console_session_prompt
+            .hub_session_prompt
             .as_deref(),
         Some("Hello")
     );
@@ -324,7 +326,7 @@ async fn a_stale_console_write_is_refused_and_a_write_of_another_field_succeeds(
 
 #[tokio::test]
 async fn a_pin_advances_the_project_and_a_stale_project_write_is_refused() {
-    let (state, _dir) = crate::test_support::console_with_project_and_accounts("checked-project");
+    let (state, _dir) = crate::test_support::workspace_with_project_and_accounts("checked-project");
     let read = read_project(&state);
     send(
         &state,
@@ -362,7 +364,7 @@ async fn a_pin_advances_the_project_and_a_stale_project_write_is_refused() {
 
 #[tokio::test]
 async fn a_stale_account_write_is_refused_and_a_write_of_another_field_succeeds() {
-    let (state, dir) = crate::test_support::console_with_project_and_accounts("checked-account");
+    let (state, dir) = crate::test_support::workspace_with_project_and_accounts("checked-account");
     let read = read_account(&state, "claude-a");
     send(
         &state,
@@ -405,27 +407,27 @@ async fn a_stale_account_write_is_refused_and_a_write_of_another_field_succeeds(
 }
 
 #[tokio::test]
-async fn a_deleted_console_keeps_its_versions() {
-    let (state, _dir) = crate::test_support::console_with_project_and_accounts("checked-deleted");
+async fn a_deleted_workspace_keeps_its_versions() {
+    let (state, _dir) = crate::test_support::workspace_with_project_and_accounts("checked-deleted");
     send(
         &state,
-        json!({"type": "update_console", "console": "console-1", "name": "Renamed"}),
+        json!({"type": "update_workspace", "workspace": "workspace-1", "name": "Renamed"}),
     )
     .await
     .unwrap();
-    let before = read_console(&state);
-    let record = state.store.require_console("console-1").unwrap();
+    let before = read_workspace(&state);
+    let record = state.store.require_workspace("workspace-1").unwrap();
     send(
         &state,
-        json!({"type": "delete_console", "console": "console-1"}),
+        json!({"type": "delete_workspace", "workspace": "workspace-1"}),
     )
     .await
     .unwrap();
-    // The same console written back is told apart from a fresh one by the versions it still has.
+    // The same workspace written back is told apart from a fresh one by the versions it still has.
     let mut again = record;
     state
         .field_versions
-        .stamp_console(&mut again, Stamp::Snapshot);
+        .stamp_workspace(&mut again, Stamp::Snapshot);
     assert_eq!(again.versions, before.versions);
 }
 
@@ -476,15 +478,15 @@ async fn of_two_settings_writers_based_on_the_same_version_only_one_succeeds() {
 /// check, so they run one after the other rather than at the same time: this guards the check
 /// refusing the second writer, not contention between them.
 #[tokio::test]
-async fn of_two_console_writers_based_on_the_same_version_only_one_succeeds() {
+async fn of_two_workspace_writers_based_on_the_same_version_only_one_succeeds() {
     let (state, _dir) =
-        crate::test_support::console_with_project_and_accounts("checked-console-race");
-    let read = read_console(&state);
+        crate::test_support::workspace_with_project_and_accounts("checked-workspace-race");
+    let read = read_workspace(&state);
     let write = |name: &str| {
         send(
             &state,
             json!({
-                "type": "update_console", "console": "console-1", "name": name,
+                "type": "update_workspace", "workspace": "workspace-1", "name": name,
                 "base_versions": {"name": read.versions["name"]},
             }),
         )
@@ -497,7 +499,7 @@ async fn of_two_console_writers_based_on_the_same_version_only_one_succeeds() {
     };
     assert_eq!(conflict(refused).0, "name");
     assert_eq!(
-        state.store.require_console("console-1").unwrap().name,
+        state.store.require_workspace("workspace-1").unwrap().name,
         written
     );
 }
@@ -545,24 +547,24 @@ async fn an_import_write_of_settings_is_checked_again_against_the_fields_it_writ
     assert!(!stored.auto_select_account);
 }
 
-/// The version check of a console write that has to ask the agent for its models is made after
+/// The version check of a workspace write that has to ask the agent for its models is made after
 /// the answer, not before: a rename that lands while the write waits for it conflicts. The
 /// write is spawned on the single-threaded test runtime and runs until it waits for the models
 /// (off the runtime); the rename is then made without the test yielding, so it lands in that wait.
 #[tokio::test]
-async fn a_checked_console_write_that_waits_for_the_models_conflicts_with_a_rename_during_the_wait()
-{
+async fn a_checked_workspace_write_that_waits_for_the_models_conflicts_with_a_rename_during_the_wait(
+) {
     let (state, _dir) =
-        crate::test_support::console_with_project_and_accounts("checked-console-wait");
+        crate::test_support::workspace_with_project_and_accounts("checked-workspace-wait");
     crate::test_support::offer_models(&state, AgentId::CLAUDE, &[("fallback", &["low"])]);
-    let read = read_console(&state);
+    let read = read_workspace(&state);
     let write = tokio::spawn({
         let state = state.clone();
         let base = BTreeMap::from([("name".to_string(), read.versions["name"])]);
         async move {
-            let mut changes = ConsoleChanges {
+            let mut changes = WorkspaceChanges {
                 name: Some("Mine".to_string()),
-                ..ConsoleChanges::default()
+                ..WorkspaceChanges::default()
             };
             changes.launch.insert(
                 AgentId::CLAUDE,
@@ -572,20 +574,20 @@ async fn a_checked_console_write_that_waits_for_the_models_conflicts_with_a_rena
                     effort: None,
                 },
             );
-            update_console_checked(&state, "console-1", changes, &base).await
+            update_workspace_checked(&state, "workspace-1", changes, &base).await
         }
     });
     tokio::task::yield_now().await;
     send(
         &state,
-        json!({"type": "update_console", "console": "console-1", "name": "Renamed"}),
+        json!({"type": "update_workspace", "workspace": "workspace-1", "name": "Renamed"}),
     )
     .await
     .unwrap();
 
     let coded = refused_as_conflict(write.await.unwrap());
     assert_eq!(coded.params["fields"], "name");
-    let stored = state.store.require_console("console-1").unwrap();
+    let stored = state.store.require_workspace("workspace-1").unwrap();
     assert_eq!(stored.name, "Renamed");
     assert_eq!(stored.launch[AgentId::CLAUDE].model, None);
 }
@@ -593,14 +595,14 @@ async fn a_checked_console_write_that_waits_for_the_models_conflicts_with_a_rena
 #[tokio::test(start_paused = true)]
 async fn compatibility_each_level_versions_only_its_switch_and_refuses_stale_writes() {
     let (state, _dir) =
-        crate::test_support::console_with_project_and_accounts("checked-compatibility");
+        crate::test_support::workspace_with_project_and_accounts("checked-compatibility");
     for (kind, id_key, id, prefix) in [
         ("update_project", "project", "project-1", "launch"),
-        ("update_console", "console", "console-1", "launch"),
+        ("update_workspace", "workspace", "workspace-1", "launch"),
         (
-            "update_console",
-            "console",
-            "console-1",
+            "update_workspace",
+            "workspace",
+            "workspace-1",
             "project_session_launch",
         ),
     ] {
@@ -608,7 +610,7 @@ async fn compatibility_each_level_versions_only_its_switch_and_refuses_stale_wri
             if id_key == "project" {
                 read_project(&state).versions
             } else {
-                read_console(&state).versions
+                read_workspace(&state).versions
             }
         };
         let before = read();
@@ -627,7 +629,7 @@ async fn compatibility_each_level_versions_only_its_switch_and_refuses_stale_wri
         assert_eq!(conflict(stale).0, path);
         assert_eq!(read(), after);
         assert_ne!(
-            state.store.require_console("console-1").unwrap().name,
+            state.store.require_workspace("workspace-1").unwrap().name,
             "Must not apply"
         );
         assert_ne!(
@@ -641,22 +643,22 @@ async fn compatibility_each_level_versions_only_its_switch_and_refuses_stale_wri
 #[tokio::test(start_paused = true)]
 async fn compatibility_invalid_control_changes_are_refused_whole() {
     let (state, _dir) =
-        crate::test_support::console_with_project_and_accounts("invalid-compatibility");
+        crate::test_support::workspace_with_project_and_accounts("invalid-compatibility");
     for setting in ["future_switch", "approval_reviewer"] {
         for (kind, key, id, prefix) in [
             ("update_project", "project", "project-1", "launch"),
-            ("update_console", "console", "console-1", "launch"),
+            ("update_workspace", "workspace", "workspace-1", "launch"),
             (
-                "update_console",
-                "console",
-                "console-1",
+                "update_workspace",
+                "workspace",
+                "workspace-1",
                 "project_session_launch",
             ),
         ] {
             let before =
                 serde_json::to_value(state.store.require_project("project-1").unwrap()).unwrap();
-            let hub =
-                serde_json::to_value(state.store.require_console("console-1").unwrap()).unwrap();
+            let hub = serde_json::to_value(state.store.require_workspace("workspace-1").unwrap())
+                .unwrap();
             let err = send(&state, json!({"type":kind,key:id,"name":"Must not apply",prefix:{"codex":{"compatibility":{"claude_compatibility":true,setting:false}}}})).await.unwrap_err();
             assert_eq!(
                 crate::test_support::code_of(&err),
@@ -667,7 +669,8 @@ async fn compatibility_invalid_control_changes_are_refused_whole() {
                 before
             );
             assert_eq!(
-                serde_json::to_value(state.store.require_console("console-1").unwrap()).unwrap(),
+                serde_json::to_value(state.store.require_workspace("workspace-1").unwrap())
+                    .unwrap(),
                 hub
             );
         }

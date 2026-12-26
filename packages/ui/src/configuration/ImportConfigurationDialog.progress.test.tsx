@@ -23,7 +23,7 @@ import { mountDialog, press } from "./testSupport";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const DOCUMENT = { format: "octoboard-configuration", version: 1, consoles: [{ name: "Work laptop" }] };
+const DOCUMENT = { format: "octoboard-configuration", version: 6, workspaces: [{ name: "Work laptop" }] };
 
 /** A daemon that inspects as `REVIEW` and holds the import's reply until `finish` is called, with `report` delivering a
  * progress event, as the store does, to the listener of the import the request named. */
@@ -81,15 +81,15 @@ describe("the progress view", () => {
     expect(progressBar().textContent).toContain("Starting the import…");
     expect(accessibleName(progressBar())).toBe("Importing configuration");
 
-    await running.report({ item: { kind: "console", console: 0 }, state: "waiting" });
-    await running.report({ item: { kind: "project", console: 0, project: 0 }, state: "waiting" });
-    await running.report({ item: { kind: "project", console: 0, project: 1 }, state: "waiting" });
+    await running.report({ item: { kind: "workspace", workspace: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 1 }, state: "waiting" });
     expect(progressBar().getAttribute("aria-valuetext")).toBe("0 of 3 processed");
     expect(rowOf("Website").textContent).toContain("Waiting");
 
-    await running.report({ item: { kind: "console", console: 0 }, state: "creating" });
-    await running.report({ item: { kind: "project", console: 0, project: 0 }, state: "done" });
-    await running.report({ item: { kind: "project", console: 0, project: 1 }, state: "cloning" });
+    await running.report({ item: { kind: "workspace", workspace: 0 }, state: "creating" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 0 }, state: "done" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 1 }, state: "cloning" });
     expect(progressBar().getAttribute("aria-valuetext")).toBe("1 of 3 processed");
     expect(progressBar().getAttribute("aria-valuenow")).toBe("1");
     expect(progressBar().getAttribute("aria-valuemax")).toBe("3");
@@ -138,9 +138,9 @@ describe("the progress view", () => {
     mountImportDialog(running);
     await startImport();
 
-    await running.report({ item: { kind: "console", console: 0 }, state: "waiting" });
-    await running.report({ item: { kind: "project", console: 0, project: 0 }, state: "waiting" });
-    await running.report({ item: { kind: "project", console: 0, project: 1 }, state: "from_a_newer_daemon" } as never);
+    await running.report({ item: { kind: "workspace", workspace: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 1 }, state: "from_a_newer_daemon" } as never);
     const counted = progressBar().getAttribute("aria-valuetext");
     await running.report({ item: { kind: "from_a_newer_daemon", index: 0 } as never, state: "done" });
     expect(rowOf("Website").textContent).toContain("Waiting");
@@ -181,10 +181,10 @@ describe("the progress view", () => {
     const running = runningImport();
     mountImportDialog(running);
     await startImport();
-    await running.report({ item: { kind: "console", console: 0 }, state: "waiting" });
-    await running.report({ item: { kind: "project", console: 0, project: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "workspace", workspace: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 0 }, state: "waiting" });
     await running.report({
-      item: { kind: "project", console: 0, project: 0 },
+      item: { kind: "project", workspace: 0, project: 0 },
       state: "failed",
       error: { code: "path_not_found", params: { path: "/gone" }, message: "no such path /gone" },
     });
@@ -269,14 +269,14 @@ describe("the dialog Settings opens", () => {
 
     await press("Import");
     await startImportFromChoose();
-    await running.report({ item: { kind: "console", console: 0 }, state: "waiting" });
-    await running.report({ item: { kind: "project", console: 0, project: 0 }, state: "creating" });
+    await running.report({ item: { kind: "workspace", workspace: 0 }, state: "waiting" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 0 }, state: "creating" });
 
     act(() => closeSettings.current());
     expect(Array.from(document.body.querySelectorAll("button")).some((button) => button.textContent === "Export")).toBe(false);
     expect(progressBar().getAttribute("aria-valuetext")).toBe("0 of 2 processed");
 
-    await running.report({ item: { kind: "project", console: 0, project: 0 }, state: "done" });
+    await running.report({ item: { kind: "project", workspace: 0, project: 0 }, state: "done" });
     expect(progressBar().getAttribute("aria-valuetext")).toBe("1 of 2 processed");
     await running.finish();
     expect(text()).toContain("Import finished");

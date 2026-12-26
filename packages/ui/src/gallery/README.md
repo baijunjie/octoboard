@@ -44,7 +44,7 @@ which resets the dev app's `octoboard.*` preferences (hence port 5175 for `pnpm 
 - The frame holds a read of a file (`read_project_file`, `read_path_link`) back a few milliseconds before the fixture daemon answers it: the real daemon's reply never lands in the task that asked, and a viewer opened by a click on a terminal link asks from an effect, before the render that names the file has committed.
 - `chrome=1` in a frame URL gives the page the desktop window's `windowChrome` capability (the top bar's drag region, and
   on a macOS host the window's own Back and Forward keys), while keeping the browser platform kind. It does not make the
-  page the desktop app: what the app alone has by its platform kind (the console-session switch, which exists in the app on
+  page the desktop app: what the app alone has by its platform kind (the hub-session switch, which exists in the app on
   any system; the Back and Forward rows of Settings, on macOS) needs the scenario's
   `desktopApp`, which gives the page that kind, the window chrome and the native menu bar, for a view that exists only in
   the app (the full Keyboard shortcuts list). What opens on the daemon's host (the file manager, a file's default application,

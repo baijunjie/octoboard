@@ -53,7 +53,7 @@ export function ArchiveLayer({ view }: { view: View | undefined }): React.ReactE
     >
       <ArchiveView
         {...shown}
-        key={`${shown.console.id}:${shown.project?.id ?? ""}:${shown.boundTo?.id ?? ""}`}
+        key={`${shown.workspace.id}:${shown.project?.id ?? ""}:${shown.boundTo?.id ?? ""}`}
         active={open}
       />
     </div>

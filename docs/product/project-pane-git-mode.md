@@ -177,7 +177,7 @@ When the selector is set:
 
 - **Once for each selection of one of the project's sessions.** Every change of the selected session is a new
   selection, whether or not the project pane was in the right pane when it was made: selecting a session, then any
-  other session — of this project or another, or a console session — and then the first again sets it again. The
+  other session — of this project or another, or a hub session — and then the first again sets it again. The
   project pane put back in the right pane, or the Git mode shown again, while the same session stays selected does not
   set it again: what the selector holds stands, the user's choice included (see "What is remembered" below).
 - **Only from what is read after the selection.** The worktrees and branches the pane held from before the selection
@@ -191,7 +191,7 @@ When the selector is set:
   having been recorded only after the branch itself appeared, say — is followed then, once, provided the user has
   chosen no branch since the selection. Once a session's branch has been followed, later branch lists leave the
   selector alone, even one that names a newer branch for the session.
-- **Selecting any other session** — another project's, or a console session — or none leaves the selector as it is.
+- **Selecting any other session** — another project's, or a hub session — or none leaves the selector as it is.
 
 ## What is remembered
 

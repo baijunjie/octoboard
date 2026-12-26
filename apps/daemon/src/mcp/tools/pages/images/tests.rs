@@ -5,7 +5,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Map, Value};
 
 use crate::mcp::dispatch::call;
-use crate::mcp::test_support::{arguments, console, console_session, project_session, RepoState};
+use crate::mcp::test_support::{arguments, hub_session, project_session, workspace, RepoState};
 use crate::protocol::{error_code, CodedError};
 use crate::request_body::REQUEST_BODY_LIMIT;
 use crate::test_support::{git, ScratchDir};
@@ -149,27 +149,31 @@ async fn a_link_to_a_non_utf8_image_keeps_the_snapshot_without_a_lossy_origin() 
     assert!(block.get("image_sources").is_none());
 }
 
-/// Identical names in a console and a project resolve at each caller's working directory.
+/// Identical names in a workspace and a project resolve at each caller's working directory.
 #[tokio::test]
 async fn attaching_files_obeys_the_calling_sessions_directory() {
     let fixture = fixture("report-images-scope");
-    let console_root = ScratchDir::new("report-images-console");
+    let workspace_root = ScratchDir::new("report-images-workspace");
     let svg = "<svg xmlns='http://www.w3.org/2000/svg'/>";
-    std::fs::write(console_root.join("shot.gif"), svg).unwrap();
-    close_to_others(&console_root);
-    close_to_others(&console_root.join("shot.gif"));
-    let own_console = crate::protocol::Console {
-        id: "image-console".into(),
-        workdir: console_root.to_str().unwrap().into(),
-        ..console()
+    std::fs::write(workspace_root.join("shot.gif"), svg).unwrap();
+    close_to_others(&workspace_root);
+    close_to_others(&workspace_root.join("shot.gif"));
+    let own_workspace = crate::protocol::Workspace {
+        id: "image-workspace".into(),
+        workdir: workspace_root.to_str().unwrap().into(),
+        ..workspace()
     };
-    fixture.state.store.insert_console(&own_console).unwrap();
+    fixture
+        .state
+        .store
+        .insert_workspace(&own_workspace)
+        .unwrap();
     fixture
         .state
         .store
         .insert_session(&crate::protocol::Session {
-            console_id: own_console.id,
-            ..console_session("image-session")
+            workspace_id: own_workspace.id,
+            ..hub_session("image-session")
         })
         .unwrap();
     for (caller, media) in [
@@ -240,7 +244,7 @@ async fn worktree_images_resolve_relative_paths_at_the_registered_directory() {
         .store
         .insert_session(&crate::protocol::Session {
             project_id: Some("side-project".into()),
-            ..project_session("side-session", "console-1", None)
+            ..project_session("side-session", "workspace-1", None)
         })
         .unwrap();
     block["image_files"]["shot"] = json!("result");

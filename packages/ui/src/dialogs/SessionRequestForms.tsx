@@ -14,7 +14,7 @@ import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { StatusMark } from "../components/status/StatusMark";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
-import type { Account, Agent, Console, Project, Session } from "../protocol";
+import type { Account, Agent, Workspace, Project, Session } from "../protocol";
 import { accountUsage } from "../quota/accountUsage";
 import type { SessionRequest } from "../store";
 import { useAccountSwitchHeld, useDaemonStore, useProviders } from "../store";
@@ -105,7 +105,7 @@ function useReportForm(state: RequestFormState, onReport: OnReport): void {
 export function SwitchRequestForm({ request, onReport }: { request: SwitchRequest; onReport: OnReport }): React.ReactElement | null {
   const t = useT();
   const session = useDaemonStore((s) => s.sessions.get(request.target));
-  const parentConsole = useDaemonStore((s) => s.consoles.get(request.console));
+  const parentWorkspace = useDaemonStore((s) => s.workspaces.get(request.workspace));
   const project = useDaemonStore((s) => (request.project ? s.projects.get(request.project) : undefined));
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const agentAvailability = useDaemonStore((s) => s.agentAvailability);
@@ -169,7 +169,7 @@ export function SwitchRequestForm({ request, onReport }: { request: SwitchReques
     };
     return note.detail !== undefined ? { ...option, detail: note.detail, reason: note.reason } : option;
   });
-  const inherited = parentConsole ? inheritedSessionLaunch(parentConsole, project, session.agent, providerModelDisplay(providers, session.agent), session.kind === "project") : { model: null, effort: null, compatibility: {} };
+  const inherited = parentWorkspace ? inheritedSessionLaunch(parentWorkspace, project, session.agent, providerModelDisplay(providers, session.agent), session.kind === "project") : { model: null, effort: null, compatibility: {} };
   const { model, effort } = launchWithOverrides(launchWithOverrides(inherited, { model: session.model, effort: session.effort }), changed);
 
   return (
@@ -211,7 +211,7 @@ export function SwitchRequestForm({ request, onReport }: { request: SwitchReques
         compatibility={{ value: { ...session.compatibility, ...changed.compatibility },
           onChange: (compatibility) => setChanged((current) => ({ ...current, compatibility: changedCompatibility(applyCompatibility(session.compatibility, compatibility), session.compatibility) })),
           inherit: inherited.compatibility,
-          followLabel: session.kind === "project" ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+          followLabel: session.kind === "project" ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace",
         }}
         note={t("dialog.sessionRequest.switch.launchNoteLaunch")}
       />
@@ -226,26 +226,26 @@ export function SwitchRequestForm({ request, onReport }: { request: SwitchReques
  * same reasons: it is busy or starting, it is locked, held by an account switch, or on an account
  * whose sharing is changing. */
 export function HandoffRequestForm({ request, onReport }: { request: HandoffRequest; onReport: OnReport }): React.ReactElement | null {
-  const parentConsole = useDaemonStore((s) => s.consoles.get(request.console));
+  const parentWorkspace = useDaemonStore((s) => s.workspaces.get(request.workspace));
   const project = useDaemonStore((s) => (request.project ? s.projects.get(request.project) : undefined));
   const original = useDaemonStore((s) => s.sessions.get(request.target));
   const ownChanging = useDaemonStore((s) => sharingChangeRuns(s.accountSharing, original?.account_id ?? null));
   const switching = useAccountSwitchHeld(original);
-  if (!parentConsole) return <NoEdits request={request} onReport={onReport} />;
-  return <HandoffFields request={request} onReport={onReport} console={parentConsole} project={project} original={original} switching={switching} ownChanging={ownChanging} />;
+  if (!parentWorkspace) return <NoEdits request={request} onReport={onReport} />;
+  return <HandoffFields request={request} onReport={onReport} workspace={parentWorkspace} project={project} original={original} switching={switching} ownChanging={ownChanging} />;
 }
 
-/** The form of a handoff whose console the window does not know, which has nothing to change: the
+/** The form of a handoff whose workspace the window does not know, which has nothing to change: the
  * approval carries the request's own values. */
 function NoEdits({ request, onReport }: { request: HandoffRequest; onReport: OnReport }): null {
   useReportForm({ requestId: request.requestId, edits: {}, unavailable: false }, onReport);
   return null;
 }
 
-function HandoffFields({ request, onReport, console: parentConsole, project, original, switching, ownChanging }: {
+function HandoffFields({ request, onReport, workspace: parentWorkspace, project, original, switching, ownChanging }: {
   request: HandoffRequest;
   onReport: OnReport;
-  console: Console;
+  workspace: Workspace;
   project: Project | undefined;
   original: Pick<Session, "status" | "locked" | "agent" | "background_tasks" | "at_usage_limit"> | undefined;
   /** Whether an account switch holds the session (`holdsAccountSwitch`). */
@@ -253,7 +253,7 @@ function HandoffFields({ request, onReport, console: parentConsole, project, ori
   ownChanging: boolean;
 }): React.ReactElement {
   const t = useT();
-  const { choice, blocked, presetGone, unavailable, overrides, agentOptions, setPickedAgent, account, launch } = useLaunchChoice(parentConsole, project, original?.agent, undefined, {
+  const { choice, blocked, presetGone, unavailable, overrides, agentOptions, setPickedAgent, account, launch } = useLaunchChoice(parentWorkspace, project, original?.agent, undefined, {
     choice: { agent: request.agent, account: request.account },
     model: request.model,
     effort: request.effort,
@@ -286,7 +286,7 @@ function HandoffFields({ request, onReport, console: parentConsole, project, ori
       />
       <LaunchSettingsFields
         {...launch}
-        note={t(project ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.consoleLaunchInheritanceNote")}
+        note={t(project ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.workspaceLaunchInheritanceNote")}
         isDisabled={blocked || presetGone}
       />
     </>

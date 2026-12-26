@@ -18,8 +18,8 @@ use super::browse::{
 use super::codes::Code;
 use super::configuration::{
     ConfigurationDocument, DocumentSettings, ImportFailure, ImportItem, ImportItemState,
-    ImportedAccounts, ImportedConnector, ImportedConsole, InspectedAccounts, InspectedConnector,
-    InspectedConsole, InspectedSettings, SettingsSection,
+    ImportedAccounts, ImportedConnector, ImportedWorkspace, InspectedAccounts, InspectedConnector,
+    InspectedSettings, InspectedWorkspace, SettingsSection,
 };
 use super::conversation::{ConversationEntry, PendingEntry};
 use super::daemon_update::DaemonUpdateStatus;
@@ -49,8 +49,8 @@ use super::questions::QuestionSet;
 use super::quotas::{AccountQuota, ResetCreditOutcome};
 use super::records::StandingNotice;
 use super::records::{
-    AgentAvailability, Console, DirEntry, GitStatus, Host, Page, Project, PullOutcome, Session,
-    SessionKind, SessionStatus, ShellTerminal,
+    AgentAvailability, DirEntry, GitStatus, Host, Page, Project, PullOutcome, Session, SessionKind,
+    SessionStatus, ShellTerminal, Workspace,
 };
 use super::remote_access::{ConnectionDetails, RemoteAccess};
 use super::scheduled_tasks::{ScheduledTask, ScheduledTaskAsked, ScheduledTaskRun};
@@ -204,7 +204,7 @@ pub enum Event {
     },
     Snapshot {
         hosts: Vec<Host>,
-        consoles: Vec<Console>,
+        workspaces: Vec<Workspace>,
         projects: Vec<Project>,
         sessions: Vec<Session>,
         trusted_directories: Vec<String>,
@@ -335,11 +335,11 @@ pub enum Event {
     KeepAwakeHeldUpdated {
         keep_awake_held: bool,
     },
-    ConsoleUpserted {
-        console: Box<Console>,
+    WorkspaceUpserted {
+        workspace: Box<Workspace>,
     },
-    ConsoleDeleted {
-        console: String,
+    WorkspaceDeleted {
+        workspace: String,
     },
     ProjectUpserted {
         // Boxed: the record holds a value per registered provider.
@@ -359,7 +359,7 @@ pub enum Event {
     ShellTerminalUpserted {
         shell_terminal: ShellTerminal,
     },
-    /// A shell terminal was closed, or ended with the removal of its project or console, or with the
+    /// A shell terminal was closed, or ended with the removal of its project or workspace, or with the
     /// daemon.
     ShellTerminalDeleted {
         shell_terminal: String,
@@ -448,16 +448,16 @@ pub enum Event {
         session: String,
         /// What an approval does.
         action: SessionRequestAction,
-        /// Whether the session asked for would be a console session or a project session; for
+        /// Whether the session asked for would be a hub session or a project session; for
         /// `switch` and `handoff`, which the target is; for the scheduled task actions, which
         /// session the task starts (a task's target after the change).
         kind: SessionKind,
-        /// The console the new session would be in, or the console of the session to bring back,
-        /// switch or hand off; for the scheduled task actions, the task's console after the change.
-        console: String,
+        /// The workspace the new session would be in, or the workspace of the session to bring back,
+        /// switch or hand off; for the scheduled task actions, the task's workspace after the change.
+        workspace: String,
         /// The project the new session would be in, or the project of the session to bring back,
-        /// switch or hand off; null for a console session; for the scheduled task actions, the
-        /// task's project after the change, null for a console task.
+        /// switch or hand off; null for a hub session; for the scheduled task actions, the
+        /// task's project after the change, null for a workspace task.
         project: Option<String>,
         /// The agent the new session would run, or the agent of the session to bring back or
         /// switch; for `handoff`, the receiving agent; for the scheduled task actions, the agent
@@ -618,7 +618,7 @@ pub enum Event {
     },
     /// The reply to `inspect_configuration` (see "Configuration import" in
     /// `apps/daemon/PROTOCOL.md`): the settings and accounts the document carries,
-    /// and one entry per console of the document, in its order.
+    /// and one entry per workspace of the document, in its order.
     ConfigurationInspected {
         id: Option<String>,
         settings: Option<InspectedSettings>,
@@ -630,15 +630,15 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         connectors: Option<Vec<InspectedConnector>>,
-        consoles: Vec<InspectedConsole>,
+        workspaces: Vec<InspectedWorkspace>,
         /// The version of every settings field as it was read before the current values the
         /// reply shows, for `import_configuration`'s `settings_versions`.
         #[cfg_attr(test, ts(type = "Record<string, number>"))]
         settings_versions: BTreeMap<String, u64>,
     },
     /// The reply to `import_configuration`: what came of the settings and accounts asked for, and
-    /// one entry per console of the document, in its order, each naming the console created for
-    /// it; no entry at all with `apply_consoles` false.
+    /// one entry per workspace of the document, in its order, each naming the workspace created for
+    /// it; no entry at all with `apply_workspaces` false.
     ConfigurationImported {
         id: Option<String>,
         settings_applied: Option<DocumentSettings>,
@@ -654,7 +654,7 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         connectors: Option<Vec<ImportedConnector>>,
-        consoles: Vec<ImportedConsole>,
+        workspaces: Vec<ImportedWorkspace>,
     },
     /// Where one item of a running `import_configuration` stands, broadcast to every client; a
     /// client keeps the events whose `import_id` is the one it sent. Every item the import will
@@ -692,8 +692,8 @@ pub enum Event {
     ScheduledTaskUpserted {
         task: ScheduledTask,
     },
-    /// A scheduled task was deleted, by id. The tasks of a deleted console or project go with it
-    /// and are not announced one by one: a client drops them on `console_deleted` and
+    /// A scheduled task was deleted, by id. The tasks of a deleted workspace or project go with it
+    /// and are not announced one by one: a client drops them on `workspace_deleted` and
     /// `project_deleted`.
     ScheduledTaskDeleted {
         task: String,
@@ -956,8 +956,8 @@ pub enum Event {
     },
     /// The assignment rules of the package `extension`, in order: the reply to
     /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
-    /// package's rules change: a replacement, or a console deletion taking that console out of the
-    /// rules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such
+    /// package's rules change: a replacement, or a workspace deletion taking that workspace out of the
+    /// rules naming it (a rule left with no workspace is deleted; a package's own deletion is not announced here). `revision` moves on at every such
     /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
     /// no later ones, and of two announcements a client keeps the one with the higher revision.
     /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
@@ -1580,7 +1580,7 @@ mod tests {
             session: "s-1".to_owned(),
             action,
             kind: SessionKind::Project,
-            console: "console-1".to_owned(),
+            workspace: "workspace-1".to_owned(),
             project: Some("project-1".to_owned()),
             agent: AgentId::CLAUDE,
             target: None,
@@ -1765,7 +1765,7 @@ mod tests {
             serde_json::to_value(Event::ConfigurationImportProgress {
                 import_id: "import-1".to_owned(),
                 item: ImportItem::Project {
-                    console: 0,
+                    workspace: 0,
                     project: 2,
                 },
                 state: ImportItemState::Waiting,
@@ -1774,7 +1774,7 @@ mod tests {
             serde_json::json!({
                 "type": "configuration_import_progress",
                 "import_id": "import-1",
-                "item": {"kind": "project", "console": 0, "project": 2},
+                "item": {"kind": "project", "workspace": 0, "project": 2},
                 "state": "waiting",
             })
         );

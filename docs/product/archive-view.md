@@ -1,14 +1,14 @@
 # The archive view
 
-A project's, a console session's or a console's full archive opens in the archive view, over the conversation view.
+A project's, a hub session's or a workspace's full archive opens in the archive view, over the conversation view.
 
-**View all** — in a project's or console's "View archive" submenu, or in a focus mode's archived list — opens the
-archive view: **every** archived session of that project, every archived session under that console session (bound to
-it, or bound to an archived coordinator that is bound to it), or every archived console session of that console. A
-coordinator's own archived sessions are in that console session's archive only while the coordinator is archived too;
+**View all** — in a project's or workspace's "View archive" submenu, or in a focus mode's archived list — opens the
+archive view: **every** archived session of that project, every archived session under that hub session (bound to
+it, or bound to an archived coordinator that is bound to it), or every archived hub session of that workspace. A
+coordinator's own archived sessions are in that hub session's archive only while the coordinator is archived too;
 while
-the coordinator is still live they are in its project's archive alone. A project's heading in a console session's focus
-mode is the exception to "that project": its View all opens that console session's archive (see "A console session's
+the coordinator is still live they are in its project's archive alone. A project's heading in a hub session's focus
+mode is the exception to "that project": its View all opens that hub session's archive (see "A hub session's
 focus mode" in `docs/product/focus-mode.md`). The submenus offer View all whenever their archive is nonempty, so the
 archive's reopen and deletion controls remain reachable even when every session fits in the submenu. Focus mode's
 preview offers View all whenever it omits any archived session (see "What both views show" in
@@ -37,9 +37,9 @@ submenu. Focus mode's preview rows are described in "What both views show" in `d
   on a device whose primary input cannot hover (see "When the sidebar cannot dock" in
   `docs/product/sidebar-drawer.md`) — is closed when View all opens the view, since it would cover it; a sidebar card
   revealed by hover is left to its usual dismissal, and arriving at the view by Back or Forward closes no sidebar. The conversation view goes on running beneath it and is not resized.
-- Its header says how many archived sessions there are, over the title "Archived sessions" (for console sessions,
-  "Archived console sessions"; for sessions under a console session, "Archived bound sessions"), with **Delete all**
-  while there is at least one, and a **Close** button. Which project, console session or console it is for is shown in
+- Its header says how many archived sessions there are, over the title "Archived sessions" (for hub sessions,
+  "Archived hub sessions"; for sessions under a hub session, "Archived bound sessions"), with **Delete all**
+  while there is at least one, and a **Close** button. Which project, hub session or workspace it is for is shown in
   the top bar's breadcrumb (see "The top bar" in `docs/product/window-layout.md`).
 - The list is in the order the sessions were archived, most recent first. It shows 30 rows and adds 30 more each time
   its end is scrolled into view. A spinner marks the end while more rows are available. Each row shows the
@@ -89,8 +89,8 @@ submenu. Focus mode's preview rows are described in "What both views show" in `d
 - **Delete** deletes that session, with the confirmation rules in "Deleting archived sessions" in
   `docs/product/deleting-sessions.md` — for an archived owner, listing the archived sessions
   under it that are deleted with it; **Delete all** asks for confirmation, naming how many, then deletes every archived
-  session in the view's scope — for a console session's archive, the archived sessions under it and not the console
-  session itself; for a console's archived console sessions it also says how many archived sessions under them are
+  session in the view's scope — for a hub session's archive, the archived sessions under it and not the hub
+  session itself; for a workspace's archived hub sessions it also says how many archived sessions under them are
   deleted with them. Its counts are taken from the archive as it is now and follow it while the confirmation is open,
   since what is deleted is whatever is archived in the scope when the deletion is confirmed. Once the scope has no
   archived session left while the confirmation is open — such as everything deleted or reopened from another window
@@ -105,9 +105,9 @@ Archive rows, including inset sessions, follow "Items moving within a collection
 
 **It closes** on its Close button, on `Escape` while keyboard focus is in it, when a session is selected (from it or
 from anywhere else, as in "Selecting a session" in `docs/product/sidebar.md`), when this window opens a new session,
-when another console is made the current one (see "What switching console shows" in `docs/product/console-switcher.md`),
+when another workspace is made the current one (see "What switching workspace shows" in `docs/product/workspace-switcher.md`),
 on a move Back or Forward to a place without it (see `docs/product/navigation-history.md`), and by itself when its
-project, its console session or its console no longer exists. Closing it hands the keyboard focus it held, or focus left
+project, its hub session or its workspace no longer exists. Closing it hands the keyboard focus it held, or focus left
 on nothing, to the conversation view once the view has closed, or where the conversation view cannot take it, to what takes it in the
 conversation view's place: an archived session's history (see "Keyboard focus" in `docs/product/session-history.md`), or, with no
 session selected, the creation action the empty panel offers, else the top bar's first enabled control (see "With no

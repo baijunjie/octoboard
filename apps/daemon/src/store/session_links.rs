@@ -2,7 +2,7 @@
 //! lock and the notice of a change of owner.
 //!
 //! Every write that sets or clears `Session.bound_to` writes `Session.role` with it, since
-//! capability checks read the stored role (`Session::is_worker()`); a console session and a
+//! capability checks read the stored role (`Session::is_worker()`); a hub session and a
 //! session with no parent are always coordinators.
 
 use super::Result;
@@ -100,9 +100,9 @@ impl Store {
     }
 
     /// Moves the sessions bound to `from` to `to`, and, with `coordinator_of`, binds `to`, an
-    /// unbound project session, to that console session as a coordinator, all in one transaction.
+    /// unbound project session, to that hub session as a coordinator, all in one transaction.
     /// Returns the ids of the sessions moved, or `None` when that binding did not apply (`to` was
-    /// bound meanwhile, or `coordinator_of` is not a console session) and nothing changed. What may
+    /// bound meanwhile, or `coordinator_of` is not a hub session) and nothing changed. What may
     /// own what is the caller's to check.
     pub fn transfer_binding(
         &self,
@@ -122,7 +122,7 @@ impl Store {
                     to,
                     owner,
                     enum_to_text(&SessionKind::Project),
-                    enum_to_text(&SessionKind::Console),
+                    enum_to_text(&SessionKind::Hub),
                     enum_to_text(&Role::Coordinator)
                 ],
             )?;
@@ -276,7 +276,9 @@ mod tests {
     fn session_locks_persist_and_guard_every_store_removal() {
         let path = temp_db("session-locked");
         let store = Store::open(&path).unwrap();
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_project(&project(false)).unwrap();
         let mut record = session(None);
         record.project_id = Some("project-1".to_string());
@@ -292,7 +294,7 @@ mod tests {
         assert!(store.delete_session("session-1").is_err());
         assert!(store.delete_session_if_unused("session-1").is_err());
         assert!(store.delete_project("project-1").is_err());
-        assert!(store.delete_console("console-1").is_err());
+        assert!(store.delete_workspace("workspace-1").is_err());
         assert!(store.get_project("project-1").unwrap().is_some());
         store.set_session_locked("session-1", false).unwrap();
         store.archive_session("session-1", 1, None).unwrap();
@@ -327,7 +329,9 @@ mod tests {
     fn every_session_without_a_parent_is_a_coordinator_after_each_binding_operation() {
         let path = temp_db("unparented-coordinators");
         let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_session(&session(None)).unwrap();
         for id in ["a", "b"] {
             store.insert_session(&project_session(id, None)).unwrap();
@@ -381,11 +385,9 @@ mod tests {
         let path = temp_db("insert-under-owner");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
-        store
-            .insert_session(&session(None))
-            .expect("console session");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
+        store.insert_session(&session(None)).expect("hub session");
         store
             .insert_session(&project_session("owner", None))
             .expect("owner");
@@ -431,8 +433,8 @@ mod tests {
         let path = temp_db("insert-under-archived-owner");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let mut owner = project_session("owner", None);
         owner.status = SessionStatus::Archived;
         store.insert_session(&owner).expect("owner");
@@ -450,8 +452,8 @@ mod tests {
         let path = temp_db("lock-unless-archived");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store
             .insert_session(&project_session("live", None))
             .expect("live");
@@ -478,8 +480,8 @@ mod tests {
         let path = temp_db("owner-notice");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_session(&session(None)).expect("session");
         assert_eq!(store.owner_notice_pending("session-1").unwrap(), 0);
         assert_eq!(store.owner_notice_note("session-1").unwrap(), None);
@@ -502,11 +504,9 @@ mod tests {
         let path = temp_db("clear-binding");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
-        store
-            .insert_session(&session(None))
-            .expect("console session");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
+        store.insert_session(&session(None)).expect("hub session");
         store
             .insert_session(&project_session("coordinator", None))
             .expect("coordinator");
@@ -644,7 +644,7 @@ mod tests {
         );
         let child = store.get_session("child").unwrap().unwrap();
         assert_eq!(child.bound_to.as_deref(), Some("coordinator"));
-        // A console session is never bound, so nothing to clear.
+        // A hub session is never bound, so nothing to clear.
         assert!(store
             .clear_binding("session-1", "coordinator", false, None)
             .unwrap()

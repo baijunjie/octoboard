@@ -1,14 +1,14 @@
 import Foundation
 import OctoboardProtocol
 
-/// The archive a view or a deletion covers: a console's own archive of console sessions or the archive of one of its
+/// The archive a view or a deletion covers: a workspace's own archive of hub sessions or the archive of one of its
 /// projects.
 public struct ArchiveScope: Equatable, Sendable {
-  public var console: String
+  public var workspace: String
   public var project: String?
 
-  public init(console: String, project: String? = nil) {
-    self.console = console
+  public init(workspace: String, project: String? = nil) {
+    self.workspace = workspace
     self.project = project
   }
 }
@@ -18,23 +18,23 @@ extension DeviceStore {
   public func archiveScope(for target: NavigationState.ArchiveTarget) -> ArchiveScope? {
     switch target {
     case .project(let id):
-      projects[id].map { ArchiveScope(console: $0.consoleId, project: id) }
-    case .console(let id):
-      consoles[id] != nil ? ArchiveScope(console: id) : nil
+      projects[id].map { ArchiveScope(workspace: $0.workspaceId, project: id) }
+    case .workspace(let id):
+      workspaces[id] != nil ? ArchiveScope(workspace: id) : nil
     }
   }
 
-  /// A project's archived sessions or a console's archived console sessions, most recently archived first.
+  /// A project's archived sessions or a workspace's archived hub sessions, most recently archived first.
   public func archivedSessions(in scope: ArchiveScope) -> [ControlOutput.Session] {
     let all = Array(sessions.values)
     if let project = scope.project {
       return SessionRules.archived(all.filter { $0.projectId == project })
     }
-    return SessionRules.archived(all.filter { $0.consoleId == scope.console && Self.listedAmongConsoleSessions($0) })
+    return SessionRules.archived(all.filter { $0.workspaceId == scope.workspace && Self.listedAmongHubSessions($0) })
   }
 
-  /// The ids a deletion of `scope`'s archive covers: its archived sessions, and for a console's archive the archived
-  /// sessions under those console sessions, which are deleted with them.
+  /// The ids a deletion of `scope`'s archive covers: its archived sessions, and for a workspace's archive the archived
+  /// sessions under those hub sessions, which are deleted with them.
   public func deletedWithArchive(of scope: ArchiveScope) -> [ControlOutput.Session] {
     let direct = archivedSessions(in: scope)
     guard scope.project == nil else { return direct }
@@ -65,7 +65,7 @@ public enum ArchiveRows {
   public static func headingKey(_ target: NavigationState.ArchiveTarget) -> String {
     switch target {
     case .project: "archive.heading.project"
-    case .console: "archive.heading.consoleSessions"
+    case .workspace: "archive.heading.hubSessions"
     }
   }
 }

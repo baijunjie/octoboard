@@ -9,7 +9,7 @@ use anyhow::Result;
 use crate::branch_cleanup;
 use crate::hostfs::trash::TrashFailure;
 use crate::protocol::{
-    error_code, CodedError, ConsoleSessionColour, Event, Session, SessionBranchItem,
+    error_code, CodedError, Event, HubSessionColour, Session, SessionBranchItem,
     SessionBranchTarget, SessionKind, SessionStatus,
 };
 use crate::records;
@@ -31,8 +31,8 @@ use record_trash::trash_agent_records_of;
 /// Ends the session's process and archives it. What archiving means beyond ending the process
 /// belongs here and not in [`stop_process`], which a switch of the session's account shares.
 ///
-/// Archiving a session that has sessions bound to it — a console session, or a project session
-/// that started some — is a group operation along the binding, at both levels: a console
+/// Archiving a session that has sessions bound to it — a hub session, or a project session
+/// that started some — is a group operation along the binding, at both levels: a hub
 /// session's bound sessions include its bound coordinators, and theirs come along. It is decided by
 /// whether a process is running and not by status: refused, with nothing changed, while any
 /// session in the group has one (working, awaiting instructions or waiting for the user alike, at
@@ -311,7 +311,7 @@ pub(super) fn session_ids_where(
 }
 
 /// Removes Octoboard's record of one session: an archived one, and with an archived owner (a
-/// console session, or a project session that started some) the archived sessions bound to it, at
+/// hub session, or a project session that started some) the archived sessions bound to it, at
 /// both levels: left behind, reopening one would have no owner to come back with. Deleting an
 /// archived bound session on its own leaves its owner alone.
 ///
@@ -538,7 +538,7 @@ async fn trash_agent_records_with(
 }
 
 /// Deletes `session` if it is archived and says whether it did; the archived sessions bound to it
-/// go along, each with its own archived bound sessions, so an archived console session takes its
+/// go along, each with its own archived bound sessions, so an archived hub session takes its
 /// archived bound coordinators' archived sessions too. Deleting the owner first means a refusal,
 /// which only that first step can give, deletes nothing. It does not make the whole atomic: if a
 /// later step is skipped (a session being launched right now) or fails, the owner is already gone.
@@ -563,46 +563,46 @@ pub(crate) fn delete_archived_group(
     Ok(true)
 }
 
-/// Deletes every archived session of `project`, or every archived session bound to the console
-/// session `console_session_id`, or with neither every archived console session of `console` along
+/// Deletes every archived session of `project`, or every archived session bound to the hub
+/// session `hub_session_id`, or with neither every archived hub session of `workspace` along
 /// with the archived sessions bound to them; an archived bound coordinator in either of the last
 /// two takes its own archived sessions along. One that stopped being archived meanwhile (a resume
 /// got there first) is skipped. Returns every session deleted.
 fn delete_archived_sessions(
     state: &Arc<AppState>,
-    console_id: &str,
+    workspace_id: &str,
     project_id: Option<&str>,
-    console_session_id: Option<&str>,
+    hub_session_id: Option<&str>,
 ) -> Result<Vec<Session>> {
     let _removal = state.claim_session_removal();
-    state.store.require_console(console_id)?;
-    if project_id.is_some() && console_session_id.is_some() {
+    state.store.require_workspace(workspace_id)?;
+    if project_id.is_some() && hub_session_id.is_some() {
         return Err(CodedError::raised(
             error_code::CONFLICTING_FIELDS,
-            "`project` and `console_session` cannot both be given",
-            &[("first", "project"), ("second", "console_session")],
+            "`project` and `hub_session` cannot both be given",
+            &[("first", "project"), ("second", "hub_session")],
         ));
     }
     if let Some(project_id) = project_id {
         let project = state.store.require_project(project_id)?;
-        if project.console_id != console_id {
+        if project.workspace_id != workspace_id {
             return Err(CodedError::unknown_project(project_id));
         }
     }
-    if let Some(console_session_id) = console_session_id {
-        let owner = state.session_record(console_session_id)?;
-        if owner.console_id != console_id || owner.kind != SessionKind::Console {
-            return Err(CodedError::unknown_session(console_session_id));
+    if let Some(hub_session_id) = hub_session_id {
+        let owner = state.session_record(hub_session_id)?;
+        if owner.workspace_id != workspace_id || owner.kind != SessionKind::Hub {
+            return Err(CodedError::unknown_session(hub_session_id));
         }
     }
     let mut deleted = Vec::new();
     let mut selected = Vec::new();
     for session in state.store.list_sessions()? {
-        let in_scope = session.console_id == console_id
-            && match (project_id, console_session_id) {
+        let in_scope = session.workspace_id == workspace_id
+            && match (project_id, hub_session_id) {
                 (Some(project_id), _) => session.project_id.as_deref() == Some(project_id),
                 (None, Some(owner)) => session.bound_to.as_deref() == Some(owner),
-                (None, None) => session.kind == SessionKind::Console,
+                (None, None) => session.kind == SessionKind::Hub,
             };
         if in_scope && session.status == SessionStatus::Archived {
             ensure_unlocked(std::iter::once(session.clone()).chain(team(state, &session)?))?;
@@ -672,9 +672,9 @@ async fn delete_requested_with(
 /// moves records only on the user's tick ([`RecordsConsent::UntickedBulk`]).
 pub(super) async fn delete_archived_requested(
     state: &Arc<AppState>,
-    console: String,
+    workspace: String,
     project: Option<String>,
-    console_session: Option<String>,
+    hub_session: Option<String>,
     trash_agent_records: bool,
     force_remove: Vec<SessionBranchTarget>,
     keep: Vec<SessionBranchTarget>,
@@ -682,9 +682,9 @@ pub(super) async fn delete_archived_requested(
     let _admission = state.admit_change()?;
     let deleted = delete_archived_sessions(
         state,
-        &console,
+        &workspace,
         project.as_deref(),
-        console_session.as_deref(),
+        hub_session.as_deref(),
     )?;
     remove_branches_once_stopped(state, deleted.clone(), force_remove, keep);
     trash_agent_records_with(
@@ -718,14 +718,14 @@ pub fn set_session_locked(state: &Arc<AppState>, id: &str, locked: bool) -> Resu
     Ok(session)
 }
 
-/// Sets a console session's badge colour and broadcasts it. A project session carries none.
+/// Sets a hub session's badge colour and broadcasts it. A project session carries none.
 pub fn set_session_colour(
     state: &Arc<AppState>,
     id: &str,
-    colour: ConsoleSessionColour,
+    colour: HubSessionColour,
 ) -> Result<Session> {
-    if state.session_record(id)?.kind != SessionKind::Console {
-        anyhow::bail!("only a console session has a colour");
+    if state.session_record(id)?.kind != SessionKind::Hub {
+        anyhow::bail!("only a hub session has a colour");
     }
     state.store.set_session_colour(id, colour)?;
     let session = state.session_record(id)?;

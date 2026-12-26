@@ -45,7 +45,7 @@ const shortcut = (container: HTMLElement, label: string) => container.querySelec
 // no check on whether it is shown. For an unused session that is otherwise its Delete shortcut, which deletes the
 // session outright.
 it("opens an unused session on an accessibility press, without asking to delete it", () => {
-  const session = sessionOf("unused", "console", "project", "Unused", "idle", { has_conversation: false });
+  const session = sessionOf("unused", "workspace", "project", "Unused", "idle", { has_conversation: false });
   const { container, handlers, row } = mount(session);
   expect(shortcut(container, "Delete")).not.toBeNull();
   act(() => accessibilityActionElement(row)!.click());
@@ -54,7 +54,7 @@ it("opens an unused session on an accessibility press, without asking to delete 
 });
 
 it("opens a used session on an accessibility press, without archiving it", () => {
-  const session = sessionOf("used", "console", "project", "Used", "idle", { has_conversation: true });
+  const session = sessionOf("used", "workspace", "project", "Used", "idle", { has_conversation: true });
   const { container, handlers, row } = mount(session);
   expect(shortcut(container, "Archive")).not.toBeNull();
   act(() => accessibilityActionElement(row)!.click());
@@ -64,7 +64,7 @@ it("opens a used session on an accessibility press, without archiving it", () =>
 });
 
 it("still lets the Delete shortcut itself open the delete dialog", () => {
-  const session = sessionOf("unused", "console", "project", "Unused", "idle", { has_conversation: false });
+  const session = sessionOf("unused", "workspace", "project", "Unused", "idle", { has_conversation: false });
   const { container, handlers } = mount(session);
   act(() => shortcut(container, "Delete")!.click());
   expect(handlers.onOpenDialog).toHaveBeenCalledWith({ kind: "delete-session", session });

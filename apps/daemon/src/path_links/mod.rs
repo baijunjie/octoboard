@@ -32,7 +32,7 @@
 //! also belong to the daemon's user and be closed to writes by anyone else. A file of a project
 //! kept under a temp root is exempt where it is only shown, but not where `open` hands it to the
 //! host. A relative path is reachable only when exactly one of the project's roots has it, and not
-//! at all with no root to look from (a console session, a project whose directory is not found).
+//! at all with no root to look from (a hub session, a project whose directory is not found).
 //!
 //! The look that finds what a path names has a deadline: in a probe, and in the resolving step of
 //! a click (`open`, `read`, `locate`, `reveal`), on a thread of its own per place ([`place_of`]),

@@ -3,7 +3,7 @@
 // The UI imports it only through `protocol.ts`, which re-exports it.
 
 /** The protocol generation this file describes; see `hello`. */
-export const PROTOCOL_GENERATION = 8;
+export const PROTOCOL_GENERATION = 9;
 
 /**
  * A value of a string enum as the daemon sends it: one of the values of `T`, or one a newer daemon
@@ -15,7 +15,7 @@ export type Received<T extends string> = T | (string & {});
 
 /**
  * A named config directory of one agent, kept once for the whole application and referred to by
- * id wherever a config directory is referred to — a console's per-agent setting, a session's own
+ * id wherever a config directory is referred to — a workspace's per-agent setting, a session's own
  * copy of it. Every agent also has a *default* account, which is not a row here: it is the state
  * of pinning nothing. Its name is [`DEFAULT_ACCOUNT_NAME`] until the user gives it one of their
  * own (`Settings::default_account_names`, set by `set_default_account_name`), and it cannot be
@@ -32,7 +32,7 @@ export type Account = {
    */
   name: string,
   /**
-   * Absolute, lexically normalised, exactly as a console's pinned directory is stored today.
+   * Absolute, lexically normalised, exactly as a workspace's pinned directory is stored today.
    * Existence is not checked when this is set: the directory is created on first launch (by
    * Claude Code itself, by the Codex adapter for Codex), so a user pointing an account at a
    * directory they are about to create should not be stopped — this may therefore name a
@@ -1244,8 +1244,8 @@ export type ConfigurationDocument = {
    */
   exported_by: string | null,
   /**
-   * The application settings that are not console-scoped. Present when at least one section
-   * of them was exported, whichever consoles the export holds.
+   * The application settings that are not workspace-scoped. Present when at least one section
+   * of them was exported, whichever workspaces the export holds.
    */
   settings: DocumentSettings | null,
   /**
@@ -1260,9 +1260,9 @@ export type ConfigurationDocument = {
    */
   connectors?: Array<DocumentConnector>,
   /**
-   * The consoles exported, which may be none.
+   * The workspaces exported, which may be none.
    */
-  consoles: Array<DocumentConsole>,
+  workspaces: Array<DocumentWorkspace>,
 };
 
 /**
@@ -1543,69 +1543,6 @@ export type ConnectorValueInput = {
   value?: string,
   set?: boolean,
 };
-
-export type Console = {
-  id: string,
-  name: string,
-  workdir: string,
-  /**
-   * The agent a console session of this console is of.
-   */
-  default_agent: Agent,
-  /**
-   * The agent a project session falls back to when its project names none; `None` follows
-   * `default_agent`. Read it through [`Console::project_session_default`].
-   */
-  project_session_agent: Agent | null,
-  /**
-   * The account each agent's sessions opened in this console read, by id; one setting per
-   * agent, and a session reads only its own agent's. `null` means that agent's default account
-   * — the state of pinning nothing. What a referenced account resolves to at launch is
-   * `Account.config_dir`, read through `crate::store`, not carried here.
-   */
-  accounts: PerAgent<string | null>,
-  /**
-   * The model and reasoning effort a console session of this console is launched with, in the
-   * agent's own spelling; one pair per agent, and a session reads only its own agent's. `null`
-   * leaves the choice to the agent. Read when a console session is opened or resumed, so one
-   * already running keeps what it started with; a project session never reads it.
-   */
-  launch: PerAgent<Launch>,
-  /**
-   * The model and reasoning effort a project session of this console is launched with when
-   * neither the session nor its project names one, in the agent's own spelling; one pair per
-   * agent, as for the console session pair. `null` leaves the choice to the agent. Read at every
-   * launch, so a session already running keeps what it started with.
-   */
-  project_session_launch: PerAgent<Launch>,
-  /**
-   * A custom avatar as an `image/*` `data:` URL of at most 256 KiB; unset shows the default
-   * glyph.
-   */
-  icon: string | null,
-  /**
-   * The user's own text added after the console session's built-in instructions, inside user
-   * tags; `None` adds nothing. Never reachable through the MCP tools.
-   */
-  console_session_prompt: string | null,
-  created_at: number,
-  /**
-   * The version of each field a form edits, by path (`crate::state::FieldVersions`): always
-   * every path of the record. A write names the version it was based on in `base_versions`.
-   */
-  versions: Record<string, number>,
-};
-
-/**
- * A console session's badge colour, one of a fixed palette of sixteen colour families, in hue
- * order around the colour wheel and then the muted ones, assigned on creation and changed
- * afterwards only by the user (see `Session.colour`). The daemon only ever hands the label
- * around; what each one looks like in the light and the dark appearance is the UI's own
- * (`packages/ui/src/sessions/sessionColours.ts`), not here. A stored label must stay readable,
- * so once a release has stored it, one is renamed or removed only together with a schema version
- * step (`SCHEMA_VERSION` in `apps/daemon/src/store/schema.rs`).
- */
-export type ConsoleSessionColour = "red" | "orange" | "amber" | "yellow" | "lime" | "green" | "teal" | "cyan" | "sky" | "blue" | "indigo" | "violet" | "fuchsia" | "pink" | "brown" | "gray";
 
 export type ContentKind = "text" | "binary";
 
@@ -2121,63 +2058,27 @@ export type DocumentConnector = {
   enabled: boolean,
   server: ConnectorServer,
   /**
-   * Its assignment rules, in order. The export leaves out of a rule a console the document does
-   * not carry, and a rule left with no console.
+   * Its assignment rules, in order. The export leaves out of a rule a workspace the document does
+   * not carry, and a rule left with no workspace.
    */
   rules: Array<DocumentConnectorRule>,
 };
 
 /**
- * One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their
- * places in the document's `consoles` rather than by ids.
+ * One assignment rule of a document's connector: `ExtensionRule` with its workspaces named by their
+ * places in the document's `workspaces` rather than by ids.
  */
 export type DocumentConnectorRule = {
   /**
-   * The indices in `consoles` of the consoles whose sessions the rule matches; absent for every
-   * console.
+   * The indices in `workspaces` of the workspaces whose sessions the rule matches; absent for every
+   * workspace.
    */
-  consoles?: Array<number>,
+  workspaces?: Array<number>,
   session_kinds: Received<ExtensionSessionKinds>,
   /**
    * The agents whose sessions the rule matches; absent for every agent.
    */
   agents?: Array<Agent>,
-};
-
-/**
- * A console's own settings and the projects associated with it.
- */
-export type DocumentConsole = {
-  name: string,
-  icon: string | null,
-  default_agent: Agent,
-  /**
-   * The agent a project session falls back to; absent or `null` follows `default_agent`.
-   */
-  project_session_agent: Agent | null,
-  /**
-   * Each agent's account, by name; `null` is that agent's default account.
-   */
-  accounts: PerAgent<AccountName | null>,
-  /**
-   * Each agent's model and effort for a console session.
-   */
-  launch: PerAgent<Launch>,
-  /**
-   * The model and effort a project session falls back to.
-   */
-  project_session_launch: PerAgent<Launch>,
-  /**
-   * The user's own addition to the console session's instructions; absent is none.
-   */
-  console_session_prompt: string | null,
-  /**
-   * The console's memory entries, the most recently updated first, without its local ones,
-   * which hold only on the exporting machine. Absent in a document written before memory
-   * travelled, which gives the console none. A project's place's memory never travels.
-   */
-  memories?: Array<DocumentMemoryEntry>,
-  projects: Array<DocumentProject>,
 };
 
 /**
@@ -2201,7 +2102,7 @@ export type DocumentDefaultAccount = {
 };
 
 /**
- * One entry of a console's memory as a document carries it: what its writer gave, without its
+ * One entry of a workspace's memory as a document carries it: what its writer gave, without its
  * id, who wrote it, when, or its version, which belong to the machine it was written on; an
  * import gives it a new id, not local.
  */
@@ -2385,6 +2286,42 @@ export type DocumentSettings = {
   auto_delete_unresumable_archives?: boolean,
 };
 
+/**
+ * A workspace's own settings and the projects associated with it.
+ */
+export type DocumentWorkspace = {
+  name: string,
+  icon: string | null,
+  default_agent: Agent,
+  /**
+   * The agent a project session falls back to; absent or `null` follows `default_agent`.
+   */
+  project_session_agent: Agent | null,
+  /**
+   * Each agent's account, by name; `null` is that agent's default account.
+   */
+  accounts: PerAgent<AccountName | null>,
+  /**
+   * Each agent's model and effort for a hub session.
+   */
+  launch: PerAgent<Launch>,
+  /**
+   * The model and effort a project session falls back to.
+   */
+  project_session_launch: PerAgent<Launch>,
+  /**
+   * The user's own addition to the hub session's instructions; absent is none.
+   */
+  hub_session_prompt: string | null,
+  /**
+   * The workspace's memory entries, the most recently updated first, without its local ones,
+   * which hold only on the exporting machine. Absent in a document written before memory
+   * travelled, which gives the workspace none. A project's place's memory never travels.
+   */
+  memories?: Array<DocumentMemoryEntry>,
+  projects: Array<DocumentProject>,
+};
+
 export type EntryKind = "file" | "directory" | "symlink" | "other";
 
 export type Event = {
@@ -2524,7 +2461,7 @@ export type Event = {
 | {
   "type": "snapshot",
   hosts: Array<Host>,
-  consoles: Array<Console>,
+  workspaces: Array<Workspace>,
   projects: Array<Project>,
   sessions: Array<Session>,
   trusted_directories: Array<string>,
@@ -2663,12 +2600,12 @@ export type Event = {
   keep_awake_held: boolean,
 }
 | {
-  "type": "console_upserted",
-  console: Console,
+  "type": "workspace_upserted",
+  workspace: Workspace,
 }
 | {
-  "type": "console_deleted",
-  console: string,
+  "type": "workspace_deleted",
+  workspace: string,
 }
 | {
   "type": "project_upserted",
@@ -2749,20 +2686,20 @@ export type Event = {
    */
   action: Received<SessionRequestAction>,
   /**
-   * Whether the session asked for would be a console session or a project session; for
+   * Whether the session asked for would be a hub session or a project session; for
    * `switch` and `handoff`, which the target is; for the scheduled task actions, which
    * session the task starts (a task's target after the change).
    */
   kind: Received<SessionKind>,
   /**
-   * The console the new session would be in, or the console of the session to bring back,
-   * switch or hand off; for the scheduled task actions, the task's console after the change.
+   * The workspace the new session would be in, or the workspace of the session to bring back,
+   * switch or hand off; for the scheduled task actions, the task's workspace after the change.
    */
-  console: string,
+  workspace: string,
   /**
    * The project the new session would be in, or the project of the session to bring back,
-   * switch or hand off; null for a console session; for the scheduled task actions, the
-   * task's project after the change, null for a console task.
+   * switch or hand off; null for a hub session; for the scheduled task actions, the
+   * task's project after the change, null for a workspace task.
    */
   project: string | null,
   /**
@@ -2936,7 +2873,7 @@ export type Event = {
    * One entry per connector of the document, in its order; absent when it carries none.
    */
   connectors?: Array<InspectedConnector>,
-  consoles: Array<InspectedConsole>,
+  workspaces: Array<InspectedWorkspace>,
   /**
    * The version of every settings field as it was read before the current values the
    * reply shows, for `import_configuration`'s `settings_versions`.
@@ -2959,7 +2896,7 @@ export type Event = {
    * `apply_connectors` asked for them.
    */
   connectors?: Array<ImportedConnector>,
-  consoles: Array<ImportedConsole>,
+  workspaces: Array<ImportedWorkspace>,
 }
 | {
   "type": "configuration_import_progress",
@@ -3519,9 +3456,9 @@ export type Event = {
 };
 
 /**
- * Which consoles an export holds. On the wire it is the request's `consoles` field.
+ * Which workspaces an export holds. On the wire it is the request's `workspaces` field.
  */
-export type ExportedConsoles = "one" | "all" | "none";
+export type ExportedWorkspaces = "one" | "all" | "none";
 
 /**
  * What a `session_request` for a change to the extension library asks for, in the event's
@@ -3589,8 +3526,8 @@ export type ExtensionAsked = {
   /**
    * For `set_extension_rules`, the rules that would replace the package's, in order; empty
    * leaves the package reaching no session. For an install or an import, the rules the new
-   * package will be given: those the call named, else the default ones (every console's
-   * console and project sessions, of every agent).
+   * package will be given: those the call named, else the default ones (every workspace's
+   * hub and project sessions, of every agent).
    */
   rules?: Array<ExtensionRule>,
   /**
@@ -3859,12 +3796,12 @@ export type ExtensionPackage = {
  */
 export type ExtensionRule = {
   /**
-   * The consoles whose sessions the rule matches, so that the package stays invisible to every
-   * other console; absent for every console. A list names each console once and is never
-   * empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+   * The workspaces whose sessions the rule matches, so that the package stays invisible to every
+   * other workspace; absent for every workspace. A list names each workspace once and is never
+   * empty. A workspace is taken out of the rule when it is deleted, and the rule goes with its
    * last one.
    */
-  console_ids?: Array<string>,
+  workspace_ids?: Array<string>,
   /**
    * The kind of session the rule matches.
    */
@@ -3879,7 +3816,7 @@ export type ExtensionRule = {
 /**
  * Which kind of session a rule matches.
  */
-export type ExtensionSessionKinds = "console" | "project" | "both";
+export type ExtensionSessionKinds = "hub" | "project" | "both";
 
 /**
  * One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in
@@ -4248,7 +4185,7 @@ export type HostInfo = {
   application: boolean,
   /**
    * Whether `export_configuration` reads `projects`: always true for this daemon. Absent from
-   * a daemon that predates it, which exports every project of the console asked for whatever
+   * a daemon that predates it, which exports every project of the workspace asked for whatever
    * the request lists, so a client offers the choice of projects only where this is true.
    */
   export_projects: boolean,
@@ -4278,6 +4215,17 @@ export type HostSettingsName = "system_settings" | "settings";
 export type HostTrashName = "trash" | "recycle_bin";
 
 /**
+ * A hub session's badge colour, one of a fixed palette of sixteen colour families, in hue
+ * order around the colour wheel and then the muted ones, assigned on creation and changed
+ * afterwards only by the user (see `Session.colour`). The daemon only ever hands the label
+ * around; what each one looks like in the light and the dark appearance is the UI's own
+ * (`packages/ui/src/sessions/sessionColours.ts`), not here. A stored label must stay readable,
+ * so once a release has stored it, one is renamed or removed only together with a schema version
+ * step (`SCHEMA_VERSION` in `apps/daemon/src/store/schema.rs`).
+ */
+export type HubSessionColour = "red" | "orange" | "amber" | "yellow" | "lime" | "green" | "teal" | "cyan" | "sky" | "blue" | "indigo" | "violet" | "fuchsia" | "pink" | "brown" | "gray";
+
+/**
  * The original file of a snapshot, resolved on the daemon at attachment time.
  * Only the daemon sets this metadata. It is not an instruction to load the file.
  */
@@ -4303,12 +4251,12 @@ export type ImportFailure = {
  * those of `resolutions` and `account_resolutions`.
  */
 export type ImportItem = {
-  "kind": "console",
-  console: number,
+  "kind": "workspace",
+  workspace: number,
 }
 | {
   "kind": "project",
-  console: number,
+  workspace: number,
   project: number,
 }
 | {
@@ -4383,27 +4331,6 @@ export type ImportedConnector = {
   error: ImportFailure | null,
 };
 
-export type ImportedConsole = {
-  /**
-   * The id of the console created; absent when it could not be created.
-   */
-  console: string | null,
-  name: string,
-  /**
-   * `created` or `failed`.
-   */
-  status: Received<"created" | "failed">,
-  error: ImportFailure | null,
-  /**
-   * Empty unless the console was created.
-   */
-  account_fallbacks: Array<AccountFallback>,
-  /**
-   * All `not_attempted` when the console could not be created.
-   */
-  projects: Array<ImportedProject>,
-};
-
 export type ImportedProject = {
   name: string,
   status: Received<ImportStatus>,
@@ -4420,6 +4347,27 @@ export type ImportedProject = {
    * Empty unless the project was created.
    */
   account_fallbacks: Array<AccountFallback>,
+};
+
+export type ImportedWorkspace = {
+  /**
+   * The id of the workspace created; absent when it could not be created.
+   */
+  workspace: string | null,
+  name: string,
+  /**
+   * `created` or `failed`.
+   */
+  status: Received<"created" | "failed">,
+  error: ImportFailure | null,
+  /**
+   * Empty unless the workspace was created.
+   */
+  account_fallbacks: Array<AccountFallback>,
+  /**
+   * All `not_attempted` when the workspace could not be created.
+   */
+  projects: Array<ImportedProject>,
 };
 
 export type InspectedAccount = {
@@ -4533,12 +4481,6 @@ export type InspectedConnector = {
    * Whether its server signs in with OAuth, which the user is to do once it is created.
    */
   signs_in: boolean,
-};
-
-export type InspectedConsole = {
-  name: string,
-  account_fallbacks: Array<AccountFallback>,
-  projects: Array<InspectedProject>,
 };
 
 /**
@@ -4660,6 +4602,12 @@ export type InspectedSkill = {
    */
   name: string,
   description?: string,
+};
+
+export type InspectedWorkspace = {
+  name: string,
+  account_fallbacks: Array<AccountFallback>,
+  projects: Array<InspectedProject>,
 };
 
 /**
@@ -4979,8 +4927,8 @@ export type MemoryEntry = {
    */
   content: string,
   /**
-   * Whether a console entry is local to this machine. Always false for project entries.
-   * Configuration exports omit local console entries and all project memory.
+   * Whether a workspace entry is local to this machine. Always false for project entries.
+   * Configuration exports omit local workspace entries and all project memory.
    */
   local: boolean,
   /**
@@ -5027,8 +4975,8 @@ export type MemoryIndexEntry = {
  * Which memory an entry belongs to.
  */
 export type MemoryScope = {
-  "kind": "console",
-  console_id: string,
+  "kind": "workspace",
+  workspace_id: string,
 }
 | {
   "kind": "place",
@@ -5153,7 +5101,7 @@ export type OffersUnderCloneDir = {
   default: Received<"exported_path" | "default_clone_dir" | "clone"> | null,
 };
 
-export type Origin = "console" | "user";
+export type Origin = "session" | "user";
 
 /**
  * A place whose memory no project is at any more: what removing its projects left behind.
@@ -5175,8 +5123,8 @@ export type OrphanedMemory = {
 };
 
 /**
- * One page a session pushed to its report panel: a console session, or a project session that
- * faces the user (`show_page`). It belongs to that session, not to its console or project:
+ * One page a session pushed to its report panel: a hub session, or a project session that
+ * faces the user (`show_page`). It belongs to that session, not to its workspace or project:
  * `session_id` is the session that pushed it, of either kind. Every page is kept, so the
  * panel can be paged back through.
  */
@@ -5552,17 +5500,17 @@ export type PluginServerVariable = {
 };
 
 /**
- * How many trees there are under one project, or for one console session, and the memory their
- * processes use, in the count of every project's and console session's trees. It names a project
- * or a console session, never both.
+ * How many trees there are under one project, or for one hub session, and the memory their
+ * processes use, in the count of every project's and hub session's trees. It names a project
+ * or a hub session, never both.
  */
 export type ProcessCount = {
   /**
-   * The project the trees are listed under; absent for a console session.
+   * The project the trees are listed under; absent for a hub session.
    */
   project_id?: string,
   /**
-   * The console session whose trees these are; absent for a project.
+   * The hub session whose trees these are; absent for a project.
    */
   session_id?: string,
   /**
@@ -5632,7 +5580,7 @@ export type ProcessTree = {
 
 export type Project = {
   id: string,
-  console_id: string,
+  workspace_id: string,
   host_id: string,
   name: string,
   path: string,
@@ -5647,8 +5595,8 @@ export type Project = {
   /**
    * The model and reasoning effort a session of this project is launched with, in the agent's
    * own spelling; one pair per agent, and a session reads only its own agent's. `null` leaves
-   * the choice to the agent: there is no console-level fallback, the console's own pairs being
-   * for its console sessions alone. Read when a session is opened or resumed, so one already
+   * the choice to the agent: there is no workspace-level fallback, the workspace's own pairs being
+   * for its hub sessions alone. Read when a session is opened or resumed, so one already
    * running keeps what it started with.
    */
   launch: PerAgent<Launch>,
@@ -5663,7 +5611,7 @@ export type Project = {
    */
   trust_consent: boolean,
   /**
-   * The user pinned this project to the top of its console's project list. Only the user's
+   * The user pinned this project to the top of its workspace's project list. Only the user's
    * `update_project` changes it.
    */
   pinned: boolean,
@@ -5691,9 +5639,9 @@ export type Project = {
 };
 
 /**
- * What a project says about one agent's account, which is one more state than a console's
- * reference has: a console's is an account or the agent's default account, while a project can
- * also decline to say and leave the choice to its console.
+ * What a project says about one agent's account, which is one more state than a workspace's
+ * reference has: a workspace's is an account or the agent's default account, while a project can
+ * also decline to say and leave the choice to its workspace.
  */
 export type ProjectAccount = {
   "kind": "inherit"
@@ -5722,11 +5670,11 @@ export type ProjectAccountRef = {
 };
 
 /**
- * The choice for the project at `project` of the document's console at `console`, both indexes
+ * The choice for the project at `project` of the document's workspace at `workspace`, both indexes
  * into the document as it was sent.
  */
 export type ProjectResolution = {
-  console: number,
+  workspace: number,
   project: number,
   choice: DirectoryChoice,
 };
@@ -6296,14 +6244,14 @@ export type RemoteAccessState = "off" | "serving" | "failed";
  * changes are broadcast to every client instead and carry no id.
  *
  * `id` belongs to the envelope alone. Inside a request, what it acts on is named for its kind —
- * `console`, `project`, `session` — because one flattened object carries both: a request field
+ * `workspace`, `project`, `session` — because one flattened object carries both: a request field
  * named `id` would collide with the envelope's and silently lose one of the two, leaving the
  * daemon acting on the request id as if it were a record id.
  */
 export type Request = {
   id?: string,
 } & ({
-  "type": "create_console",
+  "type": "create_workspace",
   name: string,
   default_agent: Agent,
   /**
@@ -6316,7 +6264,7 @@ export type Request = {
    */
   accounts?: Partial<PerAgent<string>>,
   /**
-   * Each agent's model and reasoning effort for the console's console sessions; an agent
+   * Each agent's model and reasoning effort for the workspace's hub sessions; an agent
    * or a field left out, or blank, means the agent's own default.
    */
   launch?: Partial<PerAgent<{
@@ -6327,7 +6275,7 @@ export type Request = {
     }
   }>>,
   /**
-   * Each agent's model and reasoning effort for the console's project sessions whose
+   * Each agent's model and reasoning effort for the workspace's project sessions whose
    * project and session name none, with the same rule as `launch`.
    */
   project_session_launch?: Partial<PerAgent<{
@@ -6339,13 +6287,13 @@ export type Request = {
   }>>,
   icon?: string,
   /**
-   * Absent or blank means no addition to the console session's instructions.
+   * Absent or blank means no addition to the hub session's instructions.
    */
-  console_session_prompt?: string,
+  hub_session_prompt?: string,
 }
   | {
-  "type": "update_console",
-  console: string,
+  "type": "update_workspace",
+  workspace: string,
   name?: string,
   default_agent?: Agent,
   /**
@@ -6360,7 +6308,7 @@ export type Request = {
    */
   accounts?: Partial<PerAgent<string | null>>,
   /**
-   * Each agent's console session model and effort: an agent or a field left out is left
+   * Each agent's hub session model and effort: an agent or a field left out is left
    * alone; an explicit `null` (or a blank string) clears it back to the agent's own
    * default.
    */
@@ -6377,7 +6325,7 @@ export type Request = {
   /**
    * Absent leaves the addition alone; an explicit `null` (or a blank string) clears it.
    */
-  console_session_prompt?: string | null,
+  hub_session_prompt?: string | null,
   /**
    * The version of each field this request changes that the client read it at (the
    * record's `versions`), by path. Absent or empty means the write is not checked. A path
@@ -6388,12 +6336,12 @@ export type Request = {
   base_versions?: Record<string, number>,
 }
   | {
-  "type": "delete_console",
-  console: string,
+  "type": "delete_workspace",
+  workspace: string,
 }
   | {
   "type": "add_project",
-  console_id: string,
+  workspace_id: string,
   source: ProjectSource,
   path?: string,
   remote_url?: string,
@@ -6401,7 +6349,7 @@ export type Request = {
   default_agent?: Agent,
   /**
    * Each agent's account as a [`ProjectAccount`]; an agent left out, or `null`, inherits
-   * the console's reference. An account that names none of that agent's is refused with
+   * the workspace's reference. An account that names none of that agent's is refused with
    * `unknown_account`.
    */
   accounts?: Partial<PerAgent<ProjectAccount>>,
@@ -6419,7 +6367,7 @@ export type Request = {
   /**
    * Whether an absent `default_agent` is filled in from the directory's marker files. Absent
    * is true; a client that has already shown the user the detection, and so sends what it
-   * showed, sends false to have "inherit from console" kept as chosen.
+   * showed, sends false to have "inherit from workspace" kept as chosen.
    */
   detect_default_agent?: boolean,
   /**
@@ -6446,7 +6394,7 @@ export type Request = {
   name?: string,
   /**
    * Absent leaves the project's default agent alone; an explicit `null` clears it, which is
-   * how the project goes back to following the console's project session agent (else its
+   * how the project goes back to following the workspace's project session agent (else its
    * `default_agent`). The attribute is what keeps those two apart: serde otherwise reads a
    * present `null` into the outer `Option` as `None`, exactly as if the field had not been
    * sent.
@@ -6454,7 +6402,7 @@ export type Request = {
   default_agent?: Agent | null,
   /**
    * Each agent's account as a [`ProjectAccount`]: an agent left out is left alone; an
-   * explicit `null` puts it back to inheriting the console's reference. An account that
+   * explicit `null` puts it back to inheriting the workspace's reference. An account that
    * names none of that agent's is refused with `unknown_account`.
    */
   accounts?: Partial<PerAgent<ProjectAccount | null>>,
@@ -6516,7 +6464,7 @@ export type Request = {
   inspection?: string,
   /**
    * Deletes the memory of the project's place as well (see `list_memories`). Refused with
-   * `memory_place_in_use` while another project, of any console, is at the same place.
+   * `memory_place_in_use` while another project, of any workspace, is at the same place.
    * Absent is false, which keeps it: `list_orphaned_memories` finds it afterwards.
    */
   delete_memory?: boolean,
@@ -6550,8 +6498,8 @@ export type Request = {
 }
   | {
   "type": "export_configuration",
-  console?: string,
-  consoles?: ExportedConsoles,
+  workspace?: string,
+  workspaces?: ExportedWorkspaces,
   projects?: Array<string>,
   settings_sections?: Array<SettingsSection>,
   include_accounts?: boolean,
@@ -6594,13 +6542,13 @@ export type Request = {
    */
   account_resolutions?: Array<AccountResolution>,
   /**
-   * Whether to create the document's consoles and projects; absent means true. Without
-   * them no console or project is created and `resolutions` are not read.
+   * Whether to create the document's workspaces and projects; absent means true. Without
+   * them no workspace or project is created and `resolutions` are not read.
    */
-  apply_consoles?: boolean,
+  apply_workspaces?: boolean,
   /**
    * Whether to create the document's connectors in the extension library, after the
-   * consoles; absent means false. A connector whose name the library has already is kept
+   * workspaces; absent means false. A connector whose name the library has already is kept
    * as it is. Asking for them of a document that carries none is refused with
    * `import_connectors_missing`.
    */
@@ -6629,23 +6577,23 @@ export type Request = {
 }
   | {
   "type": "open_session",
-  console_id: string,
+  workspace_id: string,
   project_id?: string,
   /**
-   * The session's agent; absent takes the project's default, else the console's project
+   * The session's agent; absent takes the project's default, else the workspace's project
    * session agent, else its `default_agent`.
    */
   agent?: Agent,
   /**
    * The account this session's agent reads, by id. Absent leaves the choice to the
-   * project's reference for that agent, else the console's, else the default account; an
-   * explicit `null` chooses the default account outright, whatever the project or console
+   * project's reference for that agent, else the workspace's, else the default account; an
+   * explicit `null` chooses the default account outright, whatever the project or workspace
    * refers to. A reference that names no account of the session's agent is refused with
    * `unknown_account`.
    */
   account?: string | null,
   /**
-   * Absent inherits the project's (or console's) current setting; null or blank uses the
+   * Absent inherits the project's (or workspace's) current setting; null or blank uses the
    * agent's own default. A string is trimmed and kept for every later launch.
    */
   model?: string | null,
@@ -6654,7 +6602,7 @@ export type Request = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -6669,8 +6617,8 @@ export type Request = {
   /**
    * The session this (project) session should report to. Absent means none: a session the
    * user opens by hand stays outside the orchestration unless they choose one. Ignored for
-   * the console session itself, which is never bound. Must name a console session of
-   * `console_id`, or an unbound project session of `project_id`, or the request is refused
+   * the hub session itself, which is never bound. Must name a hub session of
+   * `workspace_id`, or an unbound project session of `project_id`, or the request is refused
    * with `unknown_session`.
    */
   bound_to?: string,
@@ -6738,7 +6686,7 @@ export type Request = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -6768,7 +6716,7 @@ export type Request = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -6866,9 +6814,9 @@ export type Request = {
 }
   | {
   "type": "delete_archived_sessions",
-  console: string,
+  workspace: string,
   project?: string,
-  console_session?: string,
+  hub_session?: string,
   /**
    * Moves native records to the Trash for every session deleted; defaults to false.
    */
@@ -6895,7 +6843,7 @@ export type Request = {
   | {
   "type": "set_session_colour",
   session: string,
-  colour: ConsoleSessionColour,
+  colour: HubSessionColour,
 }
   | {
   "type": "send_message",
@@ -7044,24 +6992,24 @@ export type Request = {
   | {
   "type": "list_memories",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
 }
   | {
   "type": "read_memory",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
   /**
@@ -7072,12 +7020,12 @@ export type Request = {
   | {
   "type": "save_memory",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
   /**
@@ -7093,7 +7041,7 @@ export type Request = {
    */
   content: string,
   /**
-   * Whether a console's entry holds only on this machine: absent is false for a new entry
+   * Whether a workspace's entry holds only on this machine: absent is false for a new entry
    * and keeps the entry's value on an update. Ignored for project memory, which is never exported.
    */
   local?: boolean,
@@ -7105,12 +7053,12 @@ export type Request = {
   | {
   "type": "delete_memory",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
   /**
@@ -7121,12 +7069,12 @@ export type Request = {
   | {
   "type": "delete_memories",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
 }
@@ -7377,7 +7325,7 @@ export type Request = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -7652,7 +7600,7 @@ export type Request = {
 }
   | {
   "type": "refresh_git_status",
-  console: string,
+  workspace: string,
 }
   | {
   "type": "pull_project_branch",
@@ -7666,7 +7614,7 @@ export type Request = {
   | {
   "type": "create_shell_terminal",
   project?: string,
-  console?: string,
+  workspace?: string,
   worktree?: string,
   path?: string,
   cols?: number,
@@ -7749,10 +7697,10 @@ export type Request = {
 }
   | {
   "type": "create_scheduled_task",
-  console_id: string,
+  workspace_id: string,
   /**
-   * Absent makes a task that starts a console session of `console_id`; a project must be
-   * one of that console's.
+   * Absent makes a task that starts a hub session of `workspace_id`; a project must be
+   * one of that workspace's.
    */
   project_id?: string,
   /**
@@ -7785,13 +7733,13 @@ export type Request = {
   "type": "update_scheduled_task",
   task: string,
   /**
-   * Present moves the task to that console; its project stays only when `project_id` is
-   * absent and the project belongs to the new console, else `unknown_project`.
+   * Present moves the task to that workspace; its project stays only when `project_id` is
+   * absent and the project belongs to the new workspace, else `unknown_project`.
    */
-  console_id?: string,
+  workspace_id?: string,
   /**
-   * Absent leaves the project alone; an explicit `null` makes a console task; a value makes
-   * a task of that project, which must belong to the resulting console.
+   * Absent leaves the project alone; an explicit `null` makes a workspace task; a value makes
+   * a task of that project, which must belong to the resulting workspace.
    */
   project_id?: string | null,
   launch?: ScheduledTaskLaunch,
@@ -7842,7 +7790,7 @@ export type Request = {
 });
 
 export type RequestBody = {
-  "type": "create_console",
+  "type": "create_workspace",
   name: string,
   default_agent: Agent,
   /**
@@ -7855,7 +7803,7 @@ export type RequestBody = {
    */
   accounts?: Partial<PerAgent<string>>,
   /**
-   * Each agent's model and reasoning effort for the console's console sessions; an agent
+   * Each agent's model and reasoning effort for the workspace's hub sessions; an agent
    * or a field left out, or blank, means the agent's own default.
    */
   launch?: Partial<PerAgent<{
@@ -7866,7 +7814,7 @@ export type RequestBody = {
     }
   }>>,
   /**
-   * Each agent's model and reasoning effort for the console's project sessions whose
+   * Each agent's model and reasoning effort for the workspace's project sessions whose
    * project and session name none, with the same rule as `launch`.
    */
   project_session_launch?: Partial<PerAgent<{
@@ -7878,13 +7826,13 @@ export type RequestBody = {
   }>>,
   icon?: string,
   /**
-   * Absent or blank means no addition to the console session's instructions.
+   * Absent or blank means no addition to the hub session's instructions.
    */
-  console_session_prompt?: string,
+  hub_session_prompt?: string,
 }
 | {
-  "type": "update_console",
-  console: string,
+  "type": "update_workspace",
+  workspace: string,
   name?: string,
   default_agent?: Agent,
   /**
@@ -7899,7 +7847,7 @@ export type RequestBody = {
    */
   accounts?: Partial<PerAgent<string | null>>,
   /**
-   * Each agent's console session model and effort: an agent or a field left out is left
+   * Each agent's hub session model and effort: an agent or a field left out is left
    * alone; an explicit `null` (or a blank string) clears it back to the agent's own
    * default.
    */
@@ -7916,7 +7864,7 @@ export type RequestBody = {
   /**
    * Absent leaves the addition alone; an explicit `null` (or a blank string) clears it.
    */
-  console_session_prompt?: string | null,
+  hub_session_prompt?: string | null,
   /**
    * The version of each field this request changes that the client read it at (the
    * record's `versions`), by path. Absent or empty means the write is not checked. A path
@@ -7927,12 +7875,12 @@ export type RequestBody = {
   base_versions?: Record<string, number>,
 }
 | {
-  "type": "delete_console",
-  console: string,
+  "type": "delete_workspace",
+  workspace: string,
 }
 | {
   "type": "add_project",
-  console_id: string,
+  workspace_id: string,
   source: ProjectSource,
   path?: string,
   remote_url?: string,
@@ -7940,7 +7888,7 @@ export type RequestBody = {
   default_agent?: Agent,
   /**
    * Each agent's account as a [`ProjectAccount`]; an agent left out, or `null`, inherits
-   * the console's reference. An account that names none of that agent's is refused with
+   * the workspace's reference. An account that names none of that agent's is refused with
    * `unknown_account`.
    */
   accounts?: Partial<PerAgent<ProjectAccount>>,
@@ -7958,7 +7906,7 @@ export type RequestBody = {
   /**
    * Whether an absent `default_agent` is filled in from the directory's marker files. Absent
    * is true; a client that has already shown the user the detection, and so sends what it
-   * showed, sends false to have "inherit from console" kept as chosen.
+   * showed, sends false to have "inherit from workspace" kept as chosen.
    */
   detect_default_agent?: boolean,
   /**
@@ -7985,7 +7933,7 @@ export type RequestBody = {
   name?: string,
   /**
    * Absent leaves the project's default agent alone; an explicit `null` clears it, which is
-   * how the project goes back to following the console's project session agent (else its
+   * how the project goes back to following the workspace's project session agent (else its
    * `default_agent`). The attribute is what keeps those two apart: serde otherwise reads a
    * present `null` into the outer `Option` as `None`, exactly as if the field had not been
    * sent.
@@ -7993,7 +7941,7 @@ export type RequestBody = {
   default_agent?: Agent | null,
   /**
    * Each agent's account as a [`ProjectAccount`]: an agent left out is left alone; an
-   * explicit `null` puts it back to inheriting the console's reference. An account that
+   * explicit `null` puts it back to inheriting the workspace's reference. An account that
    * names none of that agent's is refused with `unknown_account`.
    */
   accounts?: Partial<PerAgent<ProjectAccount | null>>,
@@ -8055,7 +8003,7 @@ export type RequestBody = {
   inspection?: string,
   /**
    * Deletes the memory of the project's place as well (see `list_memories`). Refused with
-   * `memory_place_in_use` while another project, of any console, is at the same place.
+   * `memory_place_in_use` while another project, of any workspace, is at the same place.
    * Absent is false, which keeps it: `list_orphaned_memories` finds it afterwards.
    */
   delete_memory?: boolean,
@@ -8089,8 +8037,8 @@ export type RequestBody = {
 }
 | {
   "type": "export_configuration",
-  console?: string,
-  consoles?: ExportedConsoles,
+  workspace?: string,
+  workspaces?: ExportedWorkspaces,
   projects?: Array<string>,
   settings_sections?: Array<SettingsSection>,
   include_accounts?: boolean,
@@ -8133,13 +8081,13 @@ export type RequestBody = {
    */
   account_resolutions?: Array<AccountResolution>,
   /**
-   * Whether to create the document's consoles and projects; absent means true. Without
-   * them no console or project is created and `resolutions` are not read.
+   * Whether to create the document's workspaces and projects; absent means true. Without
+   * them no workspace or project is created and `resolutions` are not read.
    */
-  apply_consoles?: boolean,
+  apply_workspaces?: boolean,
   /**
    * Whether to create the document's connectors in the extension library, after the
-   * consoles; absent means false. A connector whose name the library has already is kept
+   * workspaces; absent means false. A connector whose name the library has already is kept
    * as it is. Asking for them of a document that carries none is refused with
    * `import_connectors_missing`.
    */
@@ -8168,23 +8116,23 @@ export type RequestBody = {
 }
 | {
   "type": "open_session",
-  console_id: string,
+  workspace_id: string,
   project_id?: string,
   /**
-   * The session's agent; absent takes the project's default, else the console's project
+   * The session's agent; absent takes the project's default, else the workspace's project
    * session agent, else its `default_agent`.
    */
   agent?: Agent,
   /**
    * The account this session's agent reads, by id. Absent leaves the choice to the
-   * project's reference for that agent, else the console's, else the default account; an
-   * explicit `null` chooses the default account outright, whatever the project or console
+   * project's reference for that agent, else the workspace's, else the default account; an
+   * explicit `null` chooses the default account outright, whatever the project or workspace
    * refers to. A reference that names no account of the session's agent is refused with
    * `unknown_account`.
    */
   account?: string | null,
   /**
-   * Absent inherits the project's (or console's) current setting; null or blank uses the
+   * Absent inherits the project's (or workspace's) current setting; null or blank uses the
    * agent's own default. A string is trimmed and kept for every later launch.
    */
   model?: string | null,
@@ -8193,7 +8141,7 @@ export type RequestBody = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -8208,8 +8156,8 @@ export type RequestBody = {
   /**
    * The session this (project) session should report to. Absent means none: a session the
    * user opens by hand stays outside the orchestration unless they choose one. Ignored for
-   * the console session itself, which is never bound. Must name a console session of
-   * `console_id`, or an unbound project session of `project_id`, or the request is refused
+   * the hub session itself, which is never bound. Must name a hub session of
+   * `workspace_id`, or an unbound project session of `project_id`, or the request is refused
    * with `unknown_session`.
    */
   bound_to?: string,
@@ -8277,7 +8225,7 @@ export type RequestBody = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -8307,7 +8255,7 @@ export type RequestBody = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -8405,9 +8353,9 @@ export type RequestBody = {
 }
 | {
   "type": "delete_archived_sessions",
-  console: string,
+  workspace: string,
   project?: string,
-  console_session?: string,
+  hub_session?: string,
   /**
    * Moves native records to the Trash for every session deleted; defaults to false.
    */
@@ -8434,7 +8382,7 @@ export type RequestBody = {
 | {
   "type": "set_session_colour",
   session: string,
-  colour: ConsoleSessionColour,
+  colour: HubSessionColour,
 }
 | {
   "type": "send_message",
@@ -8583,24 +8531,24 @@ export type RequestBody = {
 | {
   "type": "list_memories",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
 }
 | {
   "type": "read_memory",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
   /**
@@ -8611,12 +8559,12 @@ export type RequestBody = {
 | {
   "type": "save_memory",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
   /**
@@ -8632,7 +8580,7 @@ export type RequestBody = {
    */
   content: string,
   /**
-   * Whether a console's entry holds only on this machine: absent is false for a new entry
+   * Whether a workspace's entry holds only on this machine: absent is false for a new entry
    * and keeps the entry's value on an update. Ignored for project memory, which is never exported.
    */
   local?: boolean,
@@ -8644,12 +8592,12 @@ export type RequestBody = {
 | {
   "type": "delete_memory",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
   /**
@@ -8660,12 +8608,12 @@ export type RequestBody = {
 | {
   "type": "delete_memories",
   /**
-   * The console whose memory this is; exactly one of `console` and `project` is given.
+   * The workspace whose memory this is; exactly one of `workspace` and `project` is given.
    */
-  console?: string,
+  workspace?: string,
   /**
    * A project whose place's memory this is (its host and stored path, shared by every
-   * project there); exactly one of `console` and `project` is given.
+   * project there); exactly one of `workspace` and `project` is given.
    */
   project?: string,
 }
@@ -8916,7 +8864,7 @@ export type RequestBody = {
    * The compatibility switches (provider settings declaring `compatibility_with`) the
    * session holds its own value for, by setting id, with the rule `effort` has: absent for a
    * switch leaves what the session has, `true` or `false` holds that value, `null` goes back
-   * to following the project's (else the console's, else the agent's). An unknown setting,
+   * to following the project's (else the workspace's, else the agent's). An unknown setting,
    * or one a launch cannot hold, is refused with `unreadable_request`.
    */
   compatibility?: {
@@ -9191,7 +9139,7 @@ export type RequestBody = {
 }
 | {
   "type": "refresh_git_status",
-  console: string,
+  workspace: string,
 }
 | {
   "type": "pull_project_branch",
@@ -9205,7 +9153,7 @@ export type RequestBody = {
 | {
   "type": "create_shell_terminal",
   project?: string,
-  console?: string,
+  workspace?: string,
   worktree?: string,
   path?: string,
   cols?: number,
@@ -9288,10 +9236,10 @@ export type RequestBody = {
 }
 | {
   "type": "create_scheduled_task",
-  console_id: string,
+  workspace_id: string,
   /**
-   * Absent makes a task that starts a console session of `console_id`; a project must be
-   * one of that console's.
+   * Absent makes a task that starts a hub session of `workspace_id`; a project must be
+   * one of that workspace's.
    */
   project_id?: string,
   /**
@@ -9324,13 +9272,13 @@ export type RequestBody = {
   "type": "update_scheduled_task",
   task: string,
   /**
-   * Present moves the task to that console; its project stays only when `project_id` is
-   * absent and the project belongs to the new console, else `unknown_project`.
+   * Present moves the task to that workspace; its project stays only when `project_id` is
+   * absent and the project belongs to the new workspace, else `unknown_project`.
    */
-  console_id?: string,
+  workspace_id?: string,
   /**
-   * Absent leaves the project alone; an explicit `null` makes a console task; a value makes
-   * a task of that project, which must belong to the resulting console.
+   * Absent leaves the project alone; an explicit `null` makes a workspace task; a value makes
+   * a task of that project, which must belong to the resulting workspace.
    */
   project_id?: string | null,
   launch?: ScheduledTaskLaunch,
@@ -9503,12 +9451,12 @@ export type ScheduledRunOutcome = {
 export type ScheduledRunTrigger = "scheduled" | "catch_up" | "run_now";
 
 /**
- * A scheduled task as the daemon stores it. A console session of `console_id` is started when
+ * A scheduled task as the daemon stores it. A hub session of `workspace_id` is started when
  * `project_id` is null, else a project session of that project.
  */
 export type ScheduledTask = {
   id: string,
-  console_id: string,
+  workspace_id: string,
   project_id: string | null,
   /**
    * What the session is started with, as the session dialog's New conversation offers it.
@@ -9526,7 +9474,7 @@ export type ScheduledTask = {
   enabled: boolean,
   /**
    * Whether the session a run starts is archived once its first turn ends while it is not
-   * waiting on the user. Read at each run; a session that reports to a console session is left
+   * waiting on the user. Read at each run; a session that reports to a hub session is left
    * to that session's own archiving on its `done` report, so this does nothing for it.
    */
   auto_archive: boolean,
@@ -9637,18 +9585,18 @@ export type ScheduledTaskLaunch = {
   title?: string,
   /**
    * Absent, with no `account` either, leaves it to each run: the project's default agent, else
-   * the console's, or the next added agent when none of its accounts can be used. Absent beside
+   * the workspace's, or the next added agent when none of its accounts can be used. Absent beside
    * an account, it is that account's agent.
    */
   agent?: Agent,
   /**
    * The account, by id. Absent leaves the choice to the project's reference, else the
-   * console's, at each run, or another account of the agent when that one cannot be used; an
+   * workspace's, at each run, or another account of the agent when that one cannot be used; an
    * explicit `null` chooses the default account. A run keeps to the account named here.
    */
   account?: string | null,
   /**
-   * Absent inherits the project's (or console's) setting at each run; an explicit `null`
+   * Absent inherits the project's (or workspace's) setting at each run; an explicit `null`
    * leaves the choice to the agent; a value pins the model.
    */
   model?: string | null,
@@ -9658,15 +9606,15 @@ export type ScheduledTaskLaunch = {
   effort?: string | null,
   /**
    * The compatibility switches the session holds its own value for, by setting id; one left
-   * out follows the project's, else the console's, else the agent's value. Absent in a request
+   * out follows the project's, else the workspace's, else the agent's value. Absent in a request
    * holds none.
    */
   compatibility: {
     [key in string]: boolean
   },
   /**
-   * The console session a project task's session reports to; absent for none. Ignored for a
-   * console task.
+   * The hub session a project task's session reports to; absent for none. Ignored for a
+   * workspace task.
    */
   bound_to?: string,
 };
@@ -9806,18 +9754,18 @@ export type Session = {
   id: string,
   agent: Agent,
   agent_session_id: string | null,
-  console_id: string,
+  workspace_id: string,
   project_id: string | null,
   host_id: string,
   kind: Received<SessionKind>,
   /**
    * Whether the session may own sessions (`Coordinator`) or reports to one and may not
-   * (`Worker`), independent of the parent in `bound_to`: a project coordinator under a console
-   * session keeps the coordinator role, including when it has no children. A console session
-   * and a session with no parent are always coordinators; a session created under a console
+   * (`Worker`), independent of the parent in `bound_to`: a project coordinator under a hub
+   * session keeps the coordinator role, including when it has no children. A hub session
+   * and a session with no parent are always coordinators; a session created under a hub
    * session starts as a coordinator and one created under a project coordinator as a worker.
-   * Binding an independent coordinator to a console session keeps it a coordinator, and a
-   * transfer to another console session preserves that; a transfer to a project session makes
+   * Binding an independent coordinator to a hub session keeps it a coordinator, and a
+   * transfer to another hub session preserves that; a transfer to a project session makes
    * it a worker, and a release makes it a coordinator again.
    */
   role: Received<Role>,
@@ -9956,26 +9904,26 @@ export type Session = {
   has_conversation: boolean,
   /**
    * The parent this session reports to, or `None` for an independent session. A parent is a
-   * console session of the same console or a coordinator of the same project. The hierarchy
+   * hub session of the same workspace or a coordinator of the same project. The hierarchy
    * has at most two reporting edges. Binding and transfer set this id; release clears it.
-   * Console sessions have no parent. Reports route directly by this id, since a console can
-   * have several console sessions. The storage and wire field retain their existing name.
+   * Hub sessions have no parent. Reports route directly by this id, since a workspace can
+   * have several hub sessions. The storage and wire field retain their existing name.
    */
   bound_to: string | null,
   /**
-   * A console session's badge colour, assigned on creation and changed afterwards only by
-   * `set_session_colour` (see `ConsoleSessionColour`). `None` for a project session, which
+   * A hub session's badge colour, assigned on creation and changed afterwards only by
+   * `set_session_colour` (see `HubSessionColour`). `None` for a project session, which
    * carries no colour of its own.
    */
-  colour: Received<ConsoleSessionColour> | null,
+  colour: Received<HubSessionColour> | null,
   /**
-   * A console session's place in its console's history, one past the highest ordinal ever
+   * A hub session's place in its workspace's history, one past the highest ordinal ever
    * used there. Never reused after archiving or deletion. `None` for a project session.
    */
   ordinal: number | null,
   /**
    * The account this session's own agent reads, by id: the one chosen for the session, else the
-   * project's reference for that agent, else the console's, as they stood when the session was
+   * project's reference for that agent, else the workspace's, as they stood when the session was
    * opened. `None` means the default account. Written when the session is opened and by a
    * successful switch of its account, and by nothing else.
    */
@@ -9990,7 +9938,7 @@ export type Session = {
    */
   config_dir: string | null,
   /**
-   * This session's model override: absent inherits its project's (or console's) current
+   * This session's model override: absent inherits its project's (or workspace's) current
    * setting, explicit null leaves the choice to the agent, and a value pins the model.
    */
   model?: string | null,
@@ -10001,7 +9949,7 @@ export type Session = {
   /**
    * The compatibility switches (provider settings declaring `compatibility_with`) this session
    * holds its own value for, by setting id; only what it holds, so one left out follows the
-   * project's, else the console's, else the agent's value, read at every launch like `model`.
+   * project's, else the workspace's, else the agent's value, read at every launch like `model`.
    */
   compatibility: {
     [key in string]: boolean
@@ -10138,7 +10086,7 @@ export type SessionHeldMessages = {
   messages: Array<HeldMessage>,
 };
 
-export type SessionKind = "console" | "project";
+export type SessionKind = "hub" | "project";
 
 /**
  * A session's composer queue, in queue order.
@@ -10254,7 +10202,7 @@ export type SettingKind = {
  */
 export type Settings = {
   /**
-   * Whether explicitly closing a project's or console's Terminal panel closes its idle shell
+   * Whether explicitly closing a project's or workspace's Terminal panel closes its idle shell
    * terminals.
    * Off unless the user turns it on; running programs are kept.
    */
@@ -10283,7 +10231,7 @@ export type Settings = {
    */
   auto_approve_branch_claims: boolean,
   /**
-   * Whether a console session's calls of the extension library tools that write (adding or
+   * Whether a hub session's calls of the extension library tools that write (adding or
    * removing a marketplace, installing, importing, updating or deleting a package, turning it,
    * one of its skills or its automatic updates on or off, setting its rules) run without asking
    * the user, independently
@@ -10314,7 +10262,7 @@ export type Settings = {
    * Whether the instructions given to every session at launch ask it to put each question that
    * needs the user's decision or answer as options to pick from. On unless the user turned it
    * off. Fixed per session when it starts, so a change reaches only sessions begun afterwards
-   * (a console session's file is rewritten at each launch, so it follows at the next one). Only
+   * (a hub session's file is rewritten at each launch, so it follows at the next one). Only
    * the user's own client changes it.
    */
   ask_questions_as_choices: boolean,
@@ -10328,7 +10276,7 @@ export type Settings = {
    */
   keep_sessions_in_own_project: boolean,
   /**
-   * Whether Octoboard's memory is on: sessions are offered the memory tools, a console session's
+   * Whether Octoboard's memory is on: sessions are offered the memory tools, a hub session's
    * instruction file and a project session's role description carry the memory's index, and
    * each session's launch turns its agent's own memory off where the agent has a switch for it.
    * Off unless the user turned it on. The launch-time effects follow it at each launch, so a
@@ -10564,7 +10512,7 @@ export type SharingProgress = {
 };
 
 /**
- * A plain shell the daemon runs in a project's directory, or in the home directory for a console,
+ * A plain shell the daemon runs in a project's directory, or in the home directory for a workspace,
  * beside its agent sessions. Live state held in memory, not stored in SQLite but for the name the
  * user gave it: the record lasts as long as the shell, which its holder keeps running across a
  * restart of the daemon.
@@ -10572,22 +10520,22 @@ export type SharingProgress = {
 export type ShellTerminal = {
   id: string,
   /**
-   * The project the terminal belongs to; null on a console's terminal, which has `console_id`
+   * The project the terminal belongs to; null on a workspace's terminal, which has `workspace_id`
    * instead. A record has exactly one of the two.
    */
   project_id: string | null,
   /**
-   * The console a console-level terminal belongs to; absent on a project's terminal.
+   * The workspace a workspace-level terminal belongs to; absent on a project's terminal.
    */
-  console_id?: string,
+  workspace_id?: string,
   /**
    * The worktree of the project's repository it was started in (`worktree` of the browse
-   * requests); null for the project's own directory and for a console's terminal.
+   * requests); null for the project's own directory and for a workspace's terminal.
    */
   worktree: string | null,
   /**
    * The directory the shell was started in, with its symbolic links resolved: the project's, or
-   * the home directory for a console's terminal. Where the shell is now is its own business: a
+   * the home directory for a workspace's terminal. Where the shell is now is its own business: a
    * `cd` in it changes nothing here.
    */
   cwd: string,
@@ -10608,7 +10556,7 @@ export type ShellTerminal = {
    */
   busy: boolean,
   /**
-   * When it was created, in milliseconds since the epoch; a project's or console's terminals are
+   * When it was created, in milliseconds since the epoch; a project's or workspace's terminals are
    * listed in this order.
    */
   created_at: number,
@@ -11023,6 +10971,58 @@ export type VisibleWhen = {
 };
 
 export type Weekday = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+
+export type Workspace = {
+  id: string,
+  name: string,
+  workdir: string,
+  /**
+   * The agent a hub session of this workspace is of.
+   */
+  default_agent: Agent,
+  /**
+   * The agent a project session falls back to when its project names none; `None` follows
+   * `default_agent`. Read it through [`Workspace::project_session_default`].
+   */
+  project_session_agent: Agent | null,
+  /**
+   * The account each agent's sessions opened in this workspace read, by id; one setting per
+   * agent, and a session reads only its own agent's. `null` means that agent's default account
+   * — the state of pinning nothing. What a referenced account resolves to at launch is
+   * `Account.config_dir`, read through `crate::store`, not carried here.
+   */
+  accounts: PerAgent<string | null>,
+  /**
+   * The model and reasoning effort a hub session of this workspace is launched with, in the
+   * agent's own spelling; one pair per agent, and a session reads only its own agent's. `null`
+   * leaves the choice to the agent. Read when a hub session is opened or resumed, so one
+   * already running keeps what it started with; a project session never reads it.
+   */
+  launch: PerAgent<Launch>,
+  /**
+   * The model and reasoning effort a project session of this workspace is launched with when
+   * neither the session nor its project names one, in the agent's own spelling; one pair per
+   * agent, as for the hub session pair. `null` leaves the choice to the agent. Read at every
+   * launch, so a session already running keeps what it started with.
+   */
+  project_session_launch: PerAgent<Launch>,
+  /**
+   * A custom avatar as an `image/*` `data:` URL of at most 256 KiB; unset shows the default
+   * glyph.
+   */
+  icon: string | null,
+  /**
+   * The user's own text added after the hub session's built-in instructions, inside user
+   * tags; `None` adds nothing. Never reachable through the MCP tools.
+   */
+  hub_session_prompt: string | null,
+  created_at: number,
+  /**
+   * The version of each field a form edits, by path (`crate::state::FieldVersions`): always
+   * every path of the record. A write names the version it was based on in `base_versions`.
+   */
+  versions: Record<string, number>,
+};
 
 export type WorktreeInfo = {
   id: string,

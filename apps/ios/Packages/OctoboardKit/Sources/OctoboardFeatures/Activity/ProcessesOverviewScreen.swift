@@ -3,7 +3,7 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The processes overview (`docs/product/processes-on-the-rail.md`) as a sheet: the running process trees counted per
-/// console session and per project, each row leading to the Processes panel that lists them. It lists no process itself
+/// hub session and per project, each row leading to the Processes panel that lists them. It lists no process itself
 /// and offers no Stop or Keep: those are the panel's. It closes by itself when the last counted tree goes.
 struct ProcessesOverviewScreen: View {
   let client: DeviceClient
@@ -42,8 +42,8 @@ struct ProcessesOverviewScreen: View {
         }
         if let overview {
           group(
-            overview.consoleSessions,
-            heading: l.shared("processes.global.consoleSessionsWithCount", l.number(overview.consoleSessions.count)))
+            overview.hubSessions,
+            heading: l.shared("processes.global.hubSessionsWithCount", l.number(overview.hubSessions.count)))
           group(
             overview.projects,
             heading: l.shared("processes.global.projectsWithCount", l.number(overview.projects.count)))
@@ -96,8 +96,8 @@ struct ProcessesOverviewScreen: View {
     var values: [String: any CVarArg] = [
       "name": l.isolated(row.title), "count": row.trees, "size": l.size(row.memoryBytes),
     ]
-    guard let console = row.console else { return l.shared("processes.global.showWithMemory", values: values) }
-    values["console"] = l.isolated(console)
+    guard let workspace = row.workspace else { return l.shared("processes.global.showWithMemory", values: values) }
+    values["workspace"] = l.isolated(workspace)
     return l.shared("processes.global.showInWithMemory", values: values)
   }
 
@@ -123,7 +123,7 @@ struct ProcessesOverviewScreen: View {
     }
   }
 
-  /// Closes the overview and opens the row's Processes panel; a row whose project or console session is gone opens
+  /// Closes the overview and opens the row's Processes panel; a row whose project or hub session is gone opens
   /// nothing.
   private func open(_ row: ProcessRow) {
     let opened = navigation.openProcesses(of: row.owner, store: client.store)
@@ -158,8 +158,8 @@ struct ProcessRowLabel: View {
   private var names: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(verbatim: row.title).font(.body.weight(.semibold))
-      if let console = row.console {
-        Text(verbatim: console).font(.processDetail).foregroundStyle(.secondary)
+      if let workspace = row.workspace {
+        Text(verbatim: workspace).font(.processDetail).foregroundStyle(.secondary)
       }
     }
   }

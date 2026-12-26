@@ -402,9 +402,10 @@ public actor ManagedDaemonLink: DaemonLink {
         }
       }
       let control: ControlSocket
+      let appGeneration = environment.appGeneration
       do {
         control = try await bounded(environment.commandTimeout, discard: { await $0.close() }) {
-          try await ControlSocket.open(socket)
+          try await ControlSocket.open(socket, appGeneration: appGeneration)
         }
       } catch ControlSocket.NoHello.closed {
         throw LinkFailure.endpointUnreachable(detail: "the daemon closed the connection before its hello")
@@ -413,13 +414,6 @@ public actor ManagedDaemonLink: DaemonLink {
         throw LinkFailure.generationMismatch(
           daemon: DaemonVersion(daemonVersion: session.answer.daemonVersion, generation: 0),
           appGeneration: environment.appGeneration)
-      }
-      if let failure = GenerationCheck.failure(
-        generation: control.daemon.generation, daemonVersion: control.daemon.daemonVersion,
-        appGeneration: environment.appGeneration)
-      {
-        await control.close()
-        throw failure
       }
       return Connected(session: session, control: control)
     } catch {

@@ -60,7 +60,7 @@ it("closes the sidebar drawer and stops floating it once the sidebar no longer e
   expect(narrow.panes().sidebarOpen).toBe(false);
 
   // At and above the breakpoint a hidden docked sidebar may float in, until it is gone. Only
-  // whether it may is public, as it floats in for a hovered console.
+  // whether it may is public, as it floats in for a hovered workspace.
   const wide = mountToggles(false);
   act(() => wide.panes().toggleSidebar());
   expect(wide.panes().sidebarPeek.peekable).toBe(true);

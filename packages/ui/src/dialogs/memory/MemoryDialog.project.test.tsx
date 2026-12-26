@@ -59,7 +59,7 @@ it("switches between the empty description and intro while keeping the full proj
   expectNameReference();
 });
 
-it("omits the console-only local flag from project entries and forms", async () => {
+it("omits the workspace-only local flag from project entries and forms", async () => {
   renderMemory({ target, entries: [mine("a", { local: true })] });
   await settle();
   expect(text()).not.toContain("This machine only");
@@ -103,18 +103,18 @@ it("deletes one entry or all of them through the project", async () => {
   expect(sent()).toEqual([{ type: "delete_memories", project: PROJECT.id }]);
 });
 
-it("follows the changes of its place, whichever project made them, and ignores another place and the console's memory", async () => {
+it("follows the changes of its place, whichever project made them, and ignores another place and the workspace's memory", async () => {
   const { broadcast } = renderMemory({ target, entries: [mine("a")] });
   await settle();
   broadcast(savedEvent(mine("b", { summary: "Fresh" })));
   expect(text()).toContain("Fresh");
   broadcast(savedEvent(mine("c", { summary: "Elsewhere", scope: { kind: "place", host_id: "other", path: "/work/app" } })));
   broadcast(savedEvent(mine("d", { summary: "Another folder", scope: { kind: "place", host_id: "local", path: "/work/other" } })));
-  broadcast(savedEvent(entryOf("e", { summary: "A console's" })));
+  broadcast(savedEvent(entryOf("e", { summary: "A workspace's" })));
   broadcast(savedEvent(mine("f", { summary: "Unknown kind", scope: { kind: "cluster" } as never })));
   expect(text()).not.toContain("Elsewhere");
   expect(text()).not.toContain("Another folder");
-  expect(text()).not.toContain("A console's");
+  expect(text()).not.toContain("A workspace's");
   expect(text()).not.toContain("Unknown kind");
   broadcast(deletedEvent(["a"], PROJECT_SCOPE));
   expect(text()).not.toContain("About a");

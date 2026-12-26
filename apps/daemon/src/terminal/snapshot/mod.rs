@@ -297,7 +297,7 @@ impl TerminalSnapshot {
 
     /// Keeps the title changes the output makes from now on, for [`Self::take_titles`], leaving out
     /// any made before the screen shows anything but blanks: a host that renders what the program
-    /// draws can set a title of its own as it starts (conhost names the console after the program
+    /// draws can set a title of its own as it starts (conhost names the workspace after the program
     /// it runs), and the program has drawn nothing by then.
     pub fn report_titles(&mut self) {
         self.events.titles().get_or_insert_with(Vec::new);

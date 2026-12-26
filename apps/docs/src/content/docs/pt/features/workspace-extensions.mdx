@@ -1,0 +1,55 @@
+---
+title: "Extensões"
+description: "Configure conectores, skills e plugins em um só lugar. Os agentes compatíveis podem compartilhar a configuração e manter suas próprias configurações de usuário. Encontre e instale plugins no marketplace."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Adicione conectores, habilidades ou plug-ins em <strong>Ajustes › Extensões</strong>. Agentes compatíveis podem usá-los em novas sessões.
+
+[Adicionar uma extensão](#adicionar-uma-extensão) · [Limitar uma extensão a um espaço de trabalho](#limitar-uma-extensão-a-um-espaço-de-trabalho)
+
+<Screenshot id="extension-settings" alt="As configurações de extensões com as abas de conectores, skills, plugins e marketplace." />
+
+## O que faz
+
+Você pode adicionar e gerenciar três tipos de extensões em um só lugar.
+
+- <strong>Conectores</strong> dão aos agentes acesso às ferramentas de servidores MCP locais ou remotos.
+- <strong>Skills</strong> fornecem instruções para tarefas recorrentes, como revisar um pull request.
+- <strong>Plugins</strong> podem reunir skills e servidores MCP para que você os adicione de uma vez.
+
+<strong>Limites.</strong> Alguns agentes carregam separadamente as skills e os servidores MCP de um plugin. O funcionamento de subagentes, comandos e hooks também depende do agente. Confira os detalhes em <strong>Suporte por agente</strong>. Os transportes e as opções de conectores compatíveis também variam conforme o agente.
+
+## Por que funciona assim
+
+Se dois agentes configurarem o mesmo conector de revisão de código em suas configurações de usuário, uma mudança de endereço do servidor exige editar as duas configurações. {productName} guarda uma única configuração do conector e a disponibiliza aos agentes compatíveis ao iniciar as sessões. Basta alterar o endereço uma vez para que sessões novas ou reiniciadas usem o endereço atualizado.
+
+## Adicionar uma extensão
+
+Abra <strong>Ajustes › Extensões</strong>. Em <strong>Conectores</strong>, use <strong>Adicionar</strong> para criar um conector MCP local ou remoto ou importar MCP JSON. Em <strong>Skills</strong> ou <strong>Plugins</strong>, importe uma pasta ou um arquivo ZIP. Em <strong>Marketplace</strong>, você pode instalar plugins.
+
+Na lista de plugins do marketplace, veja a versão ao lado do nome ou escolha <strong>Desinstalar</strong> para um plugin instalado. Ao remover um marketplace, os plugins são mantidos, a menos que você escolha desinstalá‑los também. A desinstalação apaga imediatamente todas as versões e regras salvas.
+
+Falta uma skill? O aviso acima da conversa mostra o que foi ignorado e qual fonte teve prioridade em caso de nomes iguais.
+
+<span id="limitar-uma-extensão-a-um-console"></span>
+
+## Limitar uma extensão a um espaço de trabalho
+
+Cada regra seleciona espaços de trabalho, tipos de sessão e agentes. Uma sessão recebe a extensão se corresponder a qualquer regra. Uma nova extensão costuma se aplicar a todas as sessões. As mudanças valem para sessões novas e reiniciadas.
+
+As skills e os servidores MCP de um plugin seguem as regras dele. Para alterá-las, abra <strong>Regras</strong> no menu do plugin correspondente em <strong>Plugins</strong>.
+
+<Steps>
+
+1. Abra <strong>Regras</strong> no menu da extensão. Em <strong>Espaços de trabalho</strong>, escolha <strong>Espaços de trabalho escolhidos</strong> e marque apenas o espaço de trabalho desejado. Escolha <strong>Sessões centrais e de projeto</strong> e <strong>Todos os agentes</strong> para incluir todas as sessões de agentes desse espaço de trabalho.
+2. Edite ou remova as outras regras que incluam outros espaços de trabalho e escolha <strong>Salvar</strong>. Inicie uma sessão nova ou reinicie uma existente.
+
+</Steps>
+
+## Próximos passos
+
+[Voltar ao início da documentação](../../)

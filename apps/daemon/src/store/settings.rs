@@ -967,8 +967,8 @@ mod tests {
         let path = temp_db("git-workflow-override");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         let stored = || store.get_project("project-1").unwrap().unwrap();
         assert_eq!(stored().git_workflow, GitWorkflowOverride::default());

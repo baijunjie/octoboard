@@ -70,7 +70,7 @@ pub(crate) fn check_run_scheduled_task(
 
 /// What a `create_scheduled_task` asks for.
 pub(crate) struct NewScheduledTask {
-    pub console_id: String,
+    pub workspace_id: String,
     pub project_id: Option<String>,
     pub launch: Option<ScheduledTaskLaunch>,
     pub prompt: String,
@@ -82,9 +82,9 @@ pub(crate) struct NewScheduledTask {
 }
 
 /// What an `update_scheduled_task` changes; `None` leaves a field alone, and for `project_id`
-/// `Some(None)` makes a console task.
+/// `Some(None)` makes a workspace task.
 pub(crate) struct ScheduledTaskChanges {
-    pub console_id: Option<String>,
+    pub workspace_id: Option<String>,
     pub project_id: Option<Option<String>>,
     pub launch: Option<ScheduledTaskLaunch>,
     pub prompt: Option<String>,
@@ -116,7 +116,7 @@ async fn checked_new(state: &Arc<AppState>, new: &NewScheduledTask) -> Result<De
     checked_definition(
         state,
         Definition {
-            console_id: new.console_id.clone(),
+            workspace_id: new.workspace_id.clone(),
             project_id: new.project_id.clone(),
             launch: new.launch.clone().unwrap_or_default(),
             prompt: new.prompt.clone(),
@@ -132,7 +132,7 @@ async fn checked_new(state: &Arc<AppState>, new: &NewScheduledTask) -> Result<De
 
 /// What `create_scheduled_task` would refuse `new` for, checked as it checks it and saving
 /// nothing. Gives the launch settings as the task would be saved with them: the title trimmed, the
-/// model and effort normalised, and no `bound_to` for a console task.
+/// model and effort normalised, and no `bound_to` for a workspace task.
 pub(crate) async fn check_new_scheduled_task(
     state: &Arc<AppState>,
     new: &NewScheduledTask,
@@ -153,7 +153,7 @@ pub(crate) async fn create_scheduled_task(
         next_run_at: enabled
             .then(|| next_run(&definition.schedule, now, &local_zone()))
             .flatten(),
-        console_id: definition.console_id,
+        workspace_id: definition.workspace_id,
         project_id: definition.project_id,
         launch: definition.launch,
         prompt: definition.prompt,
@@ -192,10 +192,10 @@ struct EditPause {
 }
 
 /// Changes a task. Every field of the result is checked, not only the changed ones: the launch
-/// settings depend on the target, and a project or console session they name may be gone since.
+/// settings depend on the target, and a project or hub session they name may be gone since.
 /// A one-off time is refused as passed only when the schedule is changed. `project_id` absent keeps
-/// the task's project, which moving to another console refuses (`unknown_project`) unless it
-/// belongs to that console; `null` makes a console task. `enabled` is not written, and the next run
+/// the task's project, which moving to another workspace refuses (`unknown_project`) unless it
+/// belongs to that workspace; `null` makes a workspace task. `enabled` is not written, and the next run
 /// is decided by the store from the task as it is when the edit lands (see
 /// [`crate::store::Store::edit_scheduled_task`]), as checking the launch settings can take
 /// seconds. The changes are merged onto the task as read, and the store writes only if the task's
@@ -228,7 +228,7 @@ pub(crate) async fn update_scheduled_task(
         }
         let now = now_millis();
         let edited = ScheduledTask {
-            console_id: definition.console_id,
+            workspace_id: definition.workspace_id,
             project_id: definition.project_id,
             launch: definition.launch,
             prompt: definition.prompt,
@@ -258,14 +258,14 @@ pub(crate) async fn update_scheduled_task(
 
 /// `task` with `changes` merged onto it, not yet checked.
 fn changed_definition(task: &ScheduledTask, changes: &ScheduledTaskChanges) -> Definition {
-    let (console_id, project_id) = match (&changes.console_id, &changes.project_id) {
-        (Some(console_id), Some(project_id)) => (console_id.clone(), project_id.clone()),
-        (Some(console_id), None) => (console_id.clone(), task.project_id.clone()),
-        (None, Some(project_id)) => (task.console_id.clone(), project_id.clone()),
-        (None, None) => (task.console_id.clone(), task.project_id.clone()),
+    let (workspace_id, project_id) = match (&changes.workspace_id, &changes.project_id) {
+        (Some(workspace_id), Some(project_id)) => (workspace_id.clone(), project_id.clone()),
+        (Some(workspace_id), None) => (workspace_id.clone(), task.project_id.clone()),
+        (None, Some(project_id)) => (task.workspace_id.clone(), project_id.clone()),
+        (None, None) => (task.workspace_id.clone(), task.project_id.clone()),
     };
     Definition {
-        console_id,
+        workspace_id,
         project_id,
         launch: changes
             .launch
@@ -367,7 +367,7 @@ fn saved(state: &Arc<AppState>, request_id: Option<String>, task: ScheduledTask)
 
 /// What a task starts and with what, before and after [`checked_definition`].
 struct Definition {
-    console_id: String,
+    workspace_id: String,
     project_id: Option<String>,
     launch: ScheduledTaskLaunch,
     prompt: String,
@@ -379,12 +379,12 @@ struct Definition {
 /// `definition` as it is stored, or the refusal: a blank prompt, a schedule that is not well
 /// formed (a one-off time not after `now` only when `check_once`), a catch-up window that is not
 /// one of [`CATCH_UP_HOURS`] (`unreadable_request`, a shape no client sends), a script step that is not well
-/// formed ([`checked_script`]), a project of another console, and whatever `open_session` would
+/// formed ([`checked_script`]), a project of another workspace, and whatever `open_session` would
 /// refuse the launch settings for. The prompt is required unless the script's condition is
 /// `never`, which starts no session. The prompt and title are trimmed, a weekly schedule's days
 /// sorted with each named once, the model and effort normalised as a session records them, and a
-/// console task's `bound_to` dropped, as `open_session` ignores it for a console session. A
-/// `bound_to` has to name a console session of the task's console that the daemon holds, whatever
+/// workspace task's `bound_to` dropped, as `open_session` ignores it for a hub session. A
+/// `bound_to` has to name a hub session of the task's workspace that the daemon holds, whatever
 /// its status: whether it can take a session is decided when the task runs.
 async fn checked_definition(
     state: &Arc<AppState>,
@@ -393,7 +393,7 @@ async fn checked_definition(
     now: i64,
 ) -> Result<Definition> {
     let Definition {
-        console_id,
+        workspace_id,
         project_id,
         mut launch,
         prompt,
@@ -422,7 +422,7 @@ async fn checked_definition(
     let schedule = checked_schedule(schedule, check_once, now)?;
     if let Some(project_id) = &project_id {
         let project = state.store.require_project(project_id)?;
-        if project.console_id != console_id {
+        if project.workspace_id != workspace_id {
             return Err(CodedError::unknown_project(project_id));
         }
     }
@@ -432,13 +432,13 @@ async fn checked_definition(
     }
     if let Some(owner) = &launch.bound_to {
         // `open_session` also takes an unbound project session as an owner; a task reports only
-        // to a console session, which outlives any one run. Its status is not checked here (the
+        // to a hub session, which outlives any one run. Its status is not checked here (the
         // opening below is not given the owner): a session that is archived or still starting
         // when the task runs leaves the run independent.
-        let is_console_session = state.store.get_session(owner)?.is_some_and(|session| {
-            session.kind == SessionKind::Console && session.console_id == console_id
+        let is_hub_session = state.store.get_session(owner)?.is_some_and(|session| {
+            session.kind == SessionKind::Hub && session.workspace_id == workspace_id
         });
-        if !is_console_session {
+        if !is_hub_session {
             return Err(CodedError::unknown_session(owner));
         }
     }
@@ -447,7 +447,7 @@ async fn checked_definition(
         state,
         &OpenRequest {
             default_title: None,
-            console_id: console_id.clone(),
+            workspace_id: workspace_id.clone(),
             project_id: project_id.clone(),
             agent,
             account: launch.account.clone(),
@@ -472,7 +472,7 @@ async fn checked_definition(
     launch.model = checked.model;
     launch.effort = checked.effort;
     Ok(Definition {
-        console_id,
+        workspace_id,
         project_id,
         launch,
         prompt,
@@ -483,7 +483,7 @@ async fn checked_definition(
 }
 
 /// The agent `launch` settles: the one it names, else the agent of the account it names, an account
-/// being one agent's. `None` leaves it to the project's default agent, else the console's, at
+/// being one agent's. `None` leaves it to the project's default agent, else the workspace's, at
 /// each run.
 fn launch_agent(state: &Arc<AppState>, launch: &ScheduledTaskLaunch) -> Result<Option<AgentId>> {
     if launch.agent.is_some() {

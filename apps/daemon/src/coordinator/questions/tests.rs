@@ -1,10 +1,10 @@
 use super::*;
 use crate::coordinator::handle;
-use crate::coordinator::test_support::{console, console_workdir_in};
+use crate::coordinator::test_support::{workspace, workspace_workdir_in};
 use crate::protocol::{AgentId, RequestBody, SessionKind, SessionStatus};
 use crate::test_support::{bare_session, code_of, output_containing, test_question_set};
 
-/// A console session `owner` of agent `agent` that has the unanswered set `set`, running as a
+/// A hub session `owner` of agent `agent` that has the unanswered set `set`, running as a
 /// stand-in when `running`.
 fn asked_state(
     name: &str,
@@ -16,12 +16,12 @@ fn asked_state(
     crate::test_support::StandIn,
 ) {
     let (state, dir) = crate::test_support::app_state(name);
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let mut session = bare_session("owner", SessionKind::Console);
+    let mut session = bare_session("owner", SessionKind::Hub);
     session.agent = agent;
     state.store.insert_session(&session).unwrap();
     let live = crate::test_support::idle_stand_in_of("owner", agent);
@@ -67,7 +67,7 @@ async fn asking_publishes_the_session_and_asking_again_replaces_the_set() {
     let (state, _dir, _live) = asked_state("ask-replaces", AgentId::CLAUDE, false);
     state
         .store
-        .insert_session(&bare_session("other", SessionKind::Console))
+        .insert_session(&bare_session("other", SessionKind::Hub))
         .unwrap();
     let content = test_question_set("x", "owner", 0).content;
     let mut events = state.subscribe();
@@ -109,7 +109,7 @@ async fn the_read_answers_the_set_or_none() {
     let (state, _dir, _live) = asked_state("read-set", AgentId::CLAUDE, false);
     state
         .store
-        .insert_session(&bare_session("quiet", SessionKind::Console))
+        .insert_session(&bare_session("quiet", SessionKind::Hub))
         .unwrap();
     let ask_for = |session: &str| {
         handle(
@@ -405,7 +405,7 @@ async fn settling_at_start_drops_marks_and_orphans() {
     state.store.mark_question_set_submitting("set").unwrap();
     state
         .store
-        .insert_session(&bare_session("gone", SessionKind::Console))
+        .insert_session(&bare_session("gone", SessionKind::Hub))
         .unwrap();
     state
         .store

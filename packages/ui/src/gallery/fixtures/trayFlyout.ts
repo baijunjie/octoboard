@@ -12,9 +12,9 @@ const GROUP = "Notification-area flyout";
 /** The version the application runs, which the update line names while no newer one is known. */
 const RUNNING = "0.2.1";
 
-const { console: console_, web, api } = SAMPLE;
+const { workspace: workspace_, web, api } = SAMPLE;
 
-/** What a daemon's menu is built from: one console with the two sample projects, the accounts of two agents and their
+/** What a daemon's menu is built from: one workspace with the two sample projects, the accounts of two agents and their
  * quota readings. Claude Code's default account is on the Max plan, and Work has used up its five-hour window, which
  * shows its Limit reached tag and grey bars; Codex's default account has both windows. */
 const accounts = [accountOf("a-work", "claude", "Work", "C:\\Users\\dev\\.claude-work")];
@@ -26,7 +26,7 @@ const readings = [
 
 function stateOf(sessions: ReturnType<typeof sessionOf>[]): Scenario["state"] {
   const state = snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [web, api],
     sessions,
     ...WINDOWS_MACHINE,
@@ -44,30 +44,30 @@ function stateOf(sessions: ReturnType<typeof sessionOf>[]): Scenario["state"] {
 /** This PC: sessions awaiting instructions, and none waiting for the user, so its tab has no hand. */
 const thisPc: TrayFlyoutTabFixture = {
   state: stateOf([
-    sessionOf("s-web-1", console_.id, web.id, "Fix the summary layout", "working"),
-    sessionOf("s-web-2", console_.id, web.id, "Update the dependencies", "idle"),
-    sessionOf("s-api-2", console_.id, api.id, "Review the schema change", "idle", { agent: "codex" }),
+    sessionOf("s-web-1", workspace_.id, web.id, "Fix the summary layout", "working"),
+    sessionOf("s-web-2", workspace_.id, web.id, "Update the dependencies", "idle"),
+    sessionOf("s-api-2", workspace_.id, api.id, "Review the schema change", "idle", { agent: "codex" }),
   ]),
   selectedSessionId: "s-web-2",
-  currentConsoleId: console_.id,
+  currentWorkspaceId: workspace_.id,
 };
 
 /** Staging: a session waiting for the user, which raises the hand on its tab. */
 const staging: TrayFlyoutTabFixture = {
   remote: "Staging",
   state: stateOf([
-    sessionOf("s-api-1", console_.id, api.id, "Add idempotency keys", "waiting_user"),
-    sessionOf("s-web-3", console_.id, web.id, "Draft the release notes", "idle"),
+    sessionOf("s-api-1", workspace_.id, api.id, "Add idempotency keys", "waiting_user"),
+    sessionOf("s-web-3", workspace_.id, web.id, "Draft the release notes", "idle"),
   ]),
   selectedSessionId: "s-api-1",
-  currentConsoleId: console_.id,
+  currentWorkspaceId: workspace_.id,
 };
 
 /** Build server: every session is working, which the menu does not list. */
 const buildServer: TrayFlyoutTabFixture = {
   remote: "Build server",
-  state: stateOf([sessionOf("s-web-4", console_.id, web.id, "Run the nightly checks", "working")]),
-  currentConsoleId: console_.id,
+  state: stateOf([sessionOf("s-web-4", workspace_.id, web.id, "Run the nightly checks", "working")]),
+  currentWorkspaceId: workspace_.id,
 };
 
 /** Production: its connection is held for the browser, with no window to list sessions from. */

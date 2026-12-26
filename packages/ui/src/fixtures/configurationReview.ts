@@ -35,7 +35,7 @@ const THIS_CLONE_DIR = "/Users/dev/Projects";
 /** An inspection of a document that carries no settings and no accounts unless `parts` gives them: the regions a document
  * does not carry are `null`, as the daemon sends them. Settings given without `settings_sections` are taken to carry
  * every section. */
-export function inspected(parts: Pick<Inspection, "consoles"> & Partial<Omit<Inspection, "type" | "consoles">>): Omit<Inspection, "type"> {
+export function inspected(parts: Pick<Inspection, "workspaces"> & Partial<Omit<Inspection, "type" | "workspaces">>): Omit<Inspection, "type"> {
   return {
     id: null,
     settings: null,
@@ -47,14 +47,14 @@ export function inspected(parts: Pick<Inspection, "consoles"> & Partial<Omit<Ins
 }
 
 /** An import's result that applied no settings and no accounts unless `parts` says it did, likewise. */
-export function imported(parts: Pick<Imported, "consoles"> & Partial<Omit<Imported, "type" | "consoles">>): Omit<Imported, "type"> {
+export function imported(parts: Pick<Imported, "workspaces"> & Partial<Omit<Imported, "type" | "workspaces">>): Omit<Imported, "type"> {
   return { id: null, settings_applied: null, settings_error: null, accounts: null, ...parts };
 }
 
 /** A document of a laptop's layout set up on a machine where it sits elsewhere: one project at its
  * recorded path, one found under the default clone directory, one to be cloned and one that nothing
  * places (whose recorded path is long enough to break over lines, and whose account falls back too),
- * a second console whose only project can be cloned, and one with no project. */
+ * a second workspace whose only project can be cloned, and one with no project. */
 export const REVIEW = inspected({
   settings: {
     auto_close_idle_shell_terminals: true,
@@ -93,7 +93,7 @@ export const REVIEW = inspected({
     foreign_default_clone_dir: false,
     current_default_clone_dir: THIS_CLONE_DIR,
   },
-  consoles: [
+  workspaces: [
     {
       name: "Work laptop",
       account_fallbacks: [fallback("claude", "Work")],
@@ -162,16 +162,16 @@ const LONG_CLONE_DETAIL = [
 ].join("\n");
 
 /** What importing `REVIEW` with its defaults came to: a project whose directory was gone by the time
- * it was imported, a clone that failed with a long reason, a project nothing placed, a console that
+ * it was imported, a clone that failed with a long reason, a project nothing placed, a workspace that
  * could not be created with its project not tried, and the account references that fell back. */
 export const MIXED_RESULT = imported({
   settings_applied: { auto_close_idle_shell_terminals: true, auto_pull_repositories: true, auto_delete_unresumable_archives: false, auto_approve_session_requests: true, auto_approve_resume_requests: true, auto_approve_branch_claims: true, auto_approve_extension_changes: true, auto_approve_account_switches: true, auto_approve_handoffs: true, auto_approve_scheduled_task_changes: true, ask_questions_as_choices: false, keep_sessions_in_own_project: true, resume_sessions_on_start: true, keep_awake: true, keep_awake_when: "always", git_workflow: FILE_GIT_WORKFLOW, default_clone_dir: FILE_CLONE_DIR },
   clone_dir_applied: FILE_CLONE_DIR,
-  consoles: [
+  workspaces: [
     {
       name: "Work laptop",
       status: "created",
-      console: "c-new-1",
+      workspace: "c-new-1",
       error: null,
       account_fallbacks: [fallback("claude", "Work")],
       projects: [
@@ -213,11 +213,11 @@ export const MIXED_RESULT = imported({
     {
       name: "Side projects",
       status: "failed",
-      console: null,
+      workspace: null,
       error: failure("internal_error", { detail: "the data directory cannot be written" }, "the data directory cannot be written"),
       account_fallbacks: [],
       projects: [{ name: "Dotfiles", status: "not_attempted", via: null, project: null, error: null, account_fallbacks: [] }],
     },
-    { name: "Scratch", status: "created", console: "c-new-3", error: null, account_fallbacks: [], projects: [] },
+    { name: "Scratch", status: "created", workspace: "c-new-3", error: null, account_fallbacks: [], projects: [] },
   ],
 });

@@ -2,7 +2,7 @@ import type { Translate } from "../i18n/catalog";
 import {
   type Agent,
   type AgentAvailability,
-  type Console,
+  type Workspace,
   type Launch,
   type ModelDisplay,
   type Project,
@@ -116,19 +116,19 @@ export function agentPickerOptions(
   );
 }
 
-/** The model and reasoning effort a project session of `agent` takes from its console when
- * neither it nor its project names one: the console's project session pair, `null` for the agent's
+/** The model and reasoning effort a project session of `agent` takes from its workspace when
+ * neither it nor its project names one: the workspace's project session pair, `null` for the agent's
  * own default. */
-export function consoleProjectLaunch(owner: Console, agent: Agent): Launch {
+export function workspaceProjectLaunch(owner: Workspace, agent: Agent): Launch {
   return owner.project_session_launch[agent] ?? NO_LAUNCH;
 }
 
 /** The model and reasoning effort a project session of `agent` runs with when it chose neither,
- * each value taken from the project, else from the console's project session pair, else `null`,
+ * each value taken from the project, else from the workspace's project session pair, else `null`,
  * the agent's own default. A stored model that is no model (see `shownModel`, which `display` is the agent's for) counts as unset at
  * each level, as the daemon reads it at launch, so it falls through to the next. */
-export function projectSessionLaunch(owner: Console, project: Project, agent: Agent, display: ModelDisplay | undefined): Launch {
-  const fallback = consoleProjectLaunch(owner, agent);
+export function projectSessionLaunch(owner: Workspace, project: Project, agent: Agent, display: ModelDisplay | undefined): Launch {
+  const fallback = workspaceProjectLaunch(owner, agent);
   const own = project.launch[agent] ?? NO_LAUNCH;
   return {
     model: shownModel(display, own.model) ?? shownModel(display, fallback.model),
@@ -138,12 +138,12 @@ export function projectSessionLaunch(owner: Console, project: Project, agent: Ag
 }
 
 /** What a session of `agent` takes when it chooses nothing: a project session's project value,
- * else its console's project session one; a console session's console session one.
- * Without a project, `projectSession` selects its console's project-session fallback; it defaults to a console session. */
-export function inheritedSessionLaunch(owner: Console, project: Project | undefined, agent: Agent, display: ModelDisplay | undefined, projectSession?: boolean): Launch {
+ * else its workspace's project session one; a hub session's hub session one.
+ * Without a project, `projectSession` selects its workspace's project-session fallback; it defaults to a hub session. */
+export function inheritedSessionLaunch(owner: Workspace, project: Project | undefined, agent: Agent, display: ModelDisplay | undefined, projectSession?: boolean): Launch {
   if (project) return projectSessionLaunch(owner, project, agent, display);
   const isProjectSession = projectSession ?? false;
-  const launch = isProjectSession ? consoleProjectLaunch(owner, agent) : owner.launch[agent] ?? NO_LAUNCH;
+  const launch = isProjectSession ? workspaceProjectLaunch(owner, agent) : owner.launch[agent] ?? NO_LAUNCH;
   return { model: shownModel(display, launch.model), effort: launch.effort, compatibility: launch.compatibility };
 }
 
@@ -166,14 +166,14 @@ export function launchWithOverrides(
 
 /** The agent a project session of `owner` is of when neither the session nor its project names
  * one. */
-export function projectSessionAgent(owner: Pick<Console, "default_agent" | "project_session_agent">): Agent {
+export function projectSessionAgent(owner: Pick<Workspace, "default_agent" | "project_session_agent">): Agent {
   return owner.project_session_agent ?? owner.default_agent;
 }
 
 /** The agent a new session is of when nothing picks one: a project session's is the project's default, else its
- * console's project session agent, and a console session's the console's default. `projectSession` says which of the two
+ * workspace's project session agent, and a hub session's the workspace's default. `projectSession` says which of the two
  * it is where no project is chosen yet. */
-export function defaultSessionAgent(owner: Pick<Console, "default_agent" | "project_session_agent">, project: Pick<Project, "default_agent"> | undefined, projectSession = project !== undefined): Agent {
+export function defaultSessionAgent(owner: Pick<Workspace, "default_agent" | "project_session_agent">, project: Pick<Project, "default_agent"> | undefined, projectSession = project !== undefined): Agent {
   return project?.default_agent ?? (projectSession ? projectSessionAgent(owner) : owner.default_agent);
 }
 

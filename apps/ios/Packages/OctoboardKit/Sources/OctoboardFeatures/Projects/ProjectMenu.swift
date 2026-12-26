@@ -180,7 +180,7 @@ struct ProjectMenu: View {
   private func openSession() {
     sheets?.present(
       SessionDialogs.newSession(
-        client: client, navigation: $navigation, console: project.consoleId, project: project.id, owner: nil))
+        client: client, navigation: $navigation, workspace: project.workspaceId, project: project.id, owner: nil))
   }
 
   private func togglePin() {

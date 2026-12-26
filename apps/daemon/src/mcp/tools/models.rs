@@ -14,7 +14,7 @@ use crate::protocol::{AgentId, Session, SessionKind};
 use crate::state::AppState;
 
 use crate::mcp::lookup::{
-    optional_string, own_console, own_project, parse_agent, required_str, resolve_account,
+    optional_string, own_project, own_workspace, parse_agent, required_str, resolve_account,
     resolve_project,
 };
 use crate::mcp::views::account_fields;
@@ -49,8 +49,8 @@ pub(in crate::mcp) async fn list_agent_models(
 }
 
 /// The account a session of `agent` that `caller` started now without naming one would open on:
-/// in the project `project` names (a console session's choice; a project session's own), else a
-/// console session of the caller's console. Each account has its own catalogue (a plan can offer
+/// in the project `project` names (a hub session's choice; a project session's own), else a
+/// hub session of the caller's workspace. Each account has its own catalogue (a plan can offer
 /// fewer models), so another account's would have the caller choose a model the session's account
 /// does not offer.
 fn opening_account(
@@ -59,15 +59,15 @@ fn opening_account(
     agent: AgentId,
     arguments: &Map<String, Value>,
 ) -> Result<Option<String>> {
-    let console = own_console(state, caller)?;
+    let workspace = own_workspace(state, caller)?;
     let named = optional_string(arguments, "project");
     let project = match caller.kind {
-        SessionKind::Console => named
-            .map(|wanted| resolve_project(state, &caller.console_id, &wanted))
+        SessionKind::Hub => named
+            .map(|wanted| resolve_project(state, &caller.workspace_id, &wanted))
             .transpose()?,
         SessionKind::Project => Some(own_project(state, caller, named, NAME_ONLY)?),
     };
-    started_session_account(state, caller, &console, project.as_ref(), agent)
+    started_session_account(state, caller, &workspace, project.as_ref(), agent)
 }
 
 /// What a project session's `project` may name, worded for [`own_project`]'s refusal.
@@ -78,9 +78,7 @@ mod tests {
     use super::*;
     use crate::agents::models::Listing;
     use crate::mcp::dispatch::call;
-    use crate::mcp::test_support::{
-        account, arguments, console_session, peer_state, project_session,
-    };
+    use crate::mcp::test_support::{account, arguments, hub_session, peer_state, project_session};
     use crate::mcp::tools::sessions::open_session;
     use crate::protocol::{AgentId, AgentModel, ModelsUnavailable, ProjectAccount};
     use crate::test_support::{stand_in_launch, Launched, ScratchDir, StandIn};
@@ -104,7 +102,7 @@ mod tests {
                 "/tmp/claude-work",
             ))
             .unwrap();
-        // A console session, an unbound project session and a bound one.
+        // A hub session, an unbound project session and a bound one.
         for caller in ["a", "starter", "mine"] {
             let listed = list(&state, caller, json!({ "agent": "claude" }))
                 .await
@@ -311,10 +309,10 @@ mod tests {
         (state, dir)
     }
 
-    fn reference_console_account(state: &Arc<AppState>, account: Option<&str>) {
-        let mut console = state.store.get_console("console-1").unwrap().unwrap();
-        console.accounts[AgentId::CODEX] = account.map(str::to_string);
-        state.store.update_console(&console).unwrap();
+    fn reference_workspace_account(state: &Arc<AppState>, account: Option<&str>) {
+        let mut workspace = state.store.get_workspace("workspace-1").unwrap().unwrap();
+        workspace.accounts[AgentId::CODEX] = account.map(str::to_string);
+        state.store.update_workspace(&workspace).unwrap();
     }
 
     fn reference_project_account(state: &Arc<AppState>, account: ProjectAccount) {
@@ -379,12 +377,12 @@ mod tests {
 
     /// With no account named and automatic selection off, a project session reads the catalogue
     /// of the account its project references for the agent, as `open_session` would open it,
-    /// else its console's where the project inherits, and the default account where the project
+    /// else its workspace's where the project inherits, and the default account where the project
     /// says so.
     #[tokio::test]
     async fn a_project_sessions_listing_is_of_its_projects_account() {
         let (state, _dir) = codex_state("list-agent-models-project-account");
-        reference_console_account(&state, Some("codex-other"));
+        reference_workspace_account(&state, Some("codex-other"));
         reference_project_account(
             &state,
             ProjectAccount::Account {
@@ -409,13 +407,13 @@ mod tests {
         assert_default(&state, "starter").await;
     }
 
-    /// A console session names the project the session would open in: it reads that project's
-    /// reference for the agent, the console's where the project inherits, and the console's own
+    /// A hub session names the project the session would open in: it reads that project's
+    /// reference for the agent, the workspace's where the project inherits, and the workspace's own
     /// where it names none.
     #[tokio::test]
-    async fn a_console_sessions_listing_is_of_the_project_it_names_else_its_console() {
-        let (state, _dir) = codex_state("list-agent-models-console-account");
-        reference_console_account(&state, Some("codex-other"));
+    async fn a_hub_sessions_listing_is_of_the_project_it_names_else_its_workspace() {
+        let (state, _dir) = codex_state("list-agent-models-workspace-account");
+        reference_workspace_account(&state, Some("codex-other"));
         reference_project_account(
             &state,
             ProjectAccount::Account {
@@ -440,8 +438,8 @@ mod tests {
         assert_eq!(listed_from(&state, "a", named("project-3")).await, other());
     }
 
-    /// A project session may name only its own project, and a console session only one of its
-    /// console's; any other is refused. `project` is not read where `account` is named.
+    /// A project session may name only its own project, and a hub session only one of its
+    /// workspace's; any other is refused. `project` is not read where `account` is named.
     #[tokio::test]
     async fn a_project_other_than_the_callers_is_refused() {
         let (state, _dir) = codex_state("list-agent-models-project-refused");
@@ -477,24 +475,24 @@ mod tests {
     }
 
     /// A session of the listed agent is opened on its own account when that can open one,
-    /// whatever its project or console references, as `open_session` does; when it cannot (turned
+    /// whatever its project or workspace references, as `open_session` does; when it cannot (turned
     /// off), the references decide.
     #[tokio::test]
     async fn a_caller_of_the_listed_agent_lists_its_own_account() {
         let (state, _dir) = codex_state("list-agent-models-callers-account");
-        reference_console_account(&state, Some("codex-other"));
+        reference_workspace_account(&state, Some("codex-other"));
         reference_project_account(
             &state,
             ProjectAccount::Account {
                 id: "codex-other".to_string(),
             },
         );
-        insert_codex_caller(&state, project_session("codex-mine", "console-1", None));
-        insert_codex_caller(&state, console_session("codex-console"));
+        insert_codex_caller(&state, project_session("codex-mine", "workspace-1", None));
+        insert_codex_caller(&state, hub_session("codex-workspace"));
         let named = json!({ "agent": "codex", "project": "project-3" });
         for automatic in [false, true] {
             state.store.set_auto_select_account(automatic).unwrap();
-            for caller in ["codex-mine", "codex-console"] {
+            for caller in ["codex-mine", "codex-workspace"] {
                 assert_eq!(
                     listed_from(&state, caller, json!({ "agent": "codex" })).await,
                     work(),
@@ -502,7 +500,7 @@ mod tests {
                 );
             }
             assert_eq!(
-                listed_from(&state, "codex-console", named.clone()).await,
+                listed_from(&state, "codex-workspace", named.clone()).await,
                 work(),
                 "{automatic}"
             );
@@ -519,7 +517,7 @@ mod tests {
             .unwrap();
         for automatic in [false, true] {
             state.store.set_auto_select_account(automatic).unwrap();
-            for caller in ["codex-mine", "codex-console"] {
+            for caller in ["codex-mine", "codex-workspace"] {
                 assert_eq!(
                     listed_from(&state, caller, json!({ "agent": "codex" })).await,
                     other(),
@@ -535,8 +533,8 @@ mod tests {
     #[tokio::test]
     async fn the_listed_account_is_the_one_open_session_opens_on() {
         let (state, _dir) = codex_state("list-agent-models-parity");
-        insert_codex_caller(&state, project_session("codex-mine", "console-1", None));
-        insert_codex_caller(&state, console_session("codex-console"));
+        insert_codex_caller(&state, project_session("codex-mine", "workspace-1", None));
+        insert_codex_caller(&state, hub_session("codex-workspace"));
         let launches = Arc::new(Mutex::new(Vec::<Launched>::new()));
         let started = Arc::new(Mutex::new(Vec::<StandIn>::new()));
         let settings = [
@@ -573,15 +571,15 @@ mod tests {
                 ProjectAccount::Default,
             ),
         ];
-        for (label, automatic, default_off, console_account, project_account) in settings {
+        for (label, automatic, default_off, workspace_account, project_account) in settings {
             state.store.set_auto_select_account(automatic).unwrap();
             state
                 .store
                 .set_default_account_disabled(AgentId::CODEX, default_off)
                 .unwrap();
-            reference_console_account(&state, console_account);
+            reference_workspace_account(&state, workspace_account);
             reference_project_account(&state, project_account);
-            for caller in ["a", "starter", "codex-mine", "codex-console"] {
+            for caller in ["a", "starter", "codex-mine", "codex-workspace"] {
                 let record = state.session_record(caller).unwrap();
                 let input = json!({ "agent": "codex", "project": "project-1" });
                 let listed = list(&state, caller, input.clone()).await.unwrap();
@@ -613,12 +611,12 @@ mod tests {
         }
     }
 
-    /// An account that is named wins over what the caller's project or console references, and
+    /// An account that is named wins over what the caller's project or workspace references, and
     /// over the automatic choice, and the answer names it and its display name.
     #[tokio::test]
     async fn a_named_account_wins_over_the_references_and_the_automatic_choice() {
         let (state, _dir) = codex_state("list-agent-models-named-wins");
-        reference_console_account(&state, Some("codex-work"));
+        reference_workspace_account(&state, Some("codex-work"));
         reference_project_account(
             &state,
             ProjectAccount::Account {
@@ -666,7 +664,7 @@ mod tests {
             .set_default_account_disabled(AgentId::CODEX, true)
             .unwrap();
         reference_project_account(&state, ProjectAccount::Default);
-        reference_console_account(&state, None);
+        reference_workspace_account(&state, None);
         for automatic in [false, true] {
             state.store.set_auto_select_account(automatic).unwrap();
             for caller in ["a", "starter", "mine"] {
@@ -724,7 +722,7 @@ mod tests {
         for id in ["codex-work", "codex-other"] {
             state.store.set_account_disabled(id, true).unwrap();
         }
-        reference_console_account(&state, Some("codex-other"));
+        reference_workspace_account(&state, Some("codex-other"));
         reference_project_account(
             &state,
             ProjectAccount::Account {

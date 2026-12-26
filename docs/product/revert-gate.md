@@ -209,7 +209,7 @@ changing them" in `docs/product/git-workflow-settings.md`.
 ## Where it runs
 
 - **Only git run inside a project session**, in the repository the session's project is in — its main working copy or
-  any linked worktree of it. The user's own terminal, IDE or git client, a console session, and a session's git working
+  any linked worktree of it. The user's own terminal, IDE or git client, a hub session, and a session's git working
   in any other repository are not checked. A git that does not reach the session's hook dispatchers — the cases listed
   in "Where a branch has no responsible session" in `docs/product/branch-responsible-session.md` for a git run
   without the session's environment or told to look elsewhere for hooks, and a session for which the hooks were not

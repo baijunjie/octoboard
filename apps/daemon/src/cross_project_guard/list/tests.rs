@@ -37,19 +37,19 @@ fn text(path: &Path) -> String {
 #[tokio::test]
 async fn a_list_is_made_only_for_a_project_session_while_the_switch_is_on() {
     let fixture = Fixture::new();
-    let mut console = session_record("console-session", "project");
-    console.project_id = None;
-    console.kind = SessionKind::Console;
-    fixture.state.store.insert_session(&console).unwrap();
+    let mut workspace = session_record("hub-session", "project");
+    workspace.project_id = None;
+    workspace.kind = SessionKind::Hub;
+    fixture.state.store.insert_session(&workspace).unwrap();
 
     assert_eq!(list_for(&fixture, "a").await, None, "the switch is off");
 
     switch(&fixture, true);
     assert!(list_for(&fixture, "a").await.is_some());
     assert_eq!(
-        list_for(&fixture, "console-session").await,
+        list_for(&fixture, "hub-session").await,
         None,
-        "a console session"
+        "a hub session"
     );
 
     switch(&fixture, false);
@@ -57,7 +57,7 @@ async fn a_list_is_made_only_for_a_project_session_while_the_switch_is_on() {
 }
 
 #[tokio::test]
-async fn the_list_names_the_tool_the_own_project_and_every_other_project_of_every_console() {
+async fn the_list_names_the_tool_the_own_project_and_every_other_project_of_every_workspace() {
     let fixture = Fixture::new();
     switch(&fixture, true);
     let first = repo_with("guard-list-first", &[(b"a", b"a")]);
@@ -73,13 +73,13 @@ async fn the_list_names_the_tool_the_own_project_and_every_other_project_of_ever
         .store
         .insert_project(&project("plain", &plain))
         .unwrap();
-    // Another console's project is listed as well.
-    let mut console = crate::test_support::console(&fixture.dir);
-    console.id = "console-two".to_string();
-    console.workdir = text(&fixture.dir.join("workdir-two"));
-    fixture.state.store.insert_console(&console).unwrap();
+    // Another workspace's project is listed as well.
+    let mut workspace = crate::test_support::workspace(&fixture.dir);
+    workspace.id = "workspace-two".to_string();
+    workspace.workdir = text(&fixture.dir.join("workdir-two"));
+    fixture.state.store.insert_workspace(&workspace).unwrap();
     let mut elsewhere = project("second", &second);
-    elsewhere.console_id = "console-two".to_string();
+    elsewhere.workspace_id = "workspace-two".to_string();
     fixture.state.store.insert_project(&elsewhere).unwrap();
 
     let list = list_for(&fixture, "a").await.expect("a list");

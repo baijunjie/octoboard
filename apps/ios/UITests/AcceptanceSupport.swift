@@ -36,14 +36,14 @@ struct ScratchHost: Decodable {
 /// (`DaemonPeer`). `OCTOBOARD_ACCEPTANCE_HOST` in the test runner's environment (`TEST_RUNNER_OCTOBOARD_ACCEPTANCE_HOST`
 /// when running `test:ui`) is the path of the connection file of a scratch host with the fixtures of
 /// `scripts/acceptance/fixtures.mjs`, and `OCTOBOARD_ACCEPTANCE_SECOND_HOST` that of another host; without them the
-/// tests are skipped. Each test makes a console of its own and deletes it at its end. Some change the fixtures for good,
+/// tests are skipped. Each test makes a workspace of its own and deletes it at its end. Some change the fixtures for good,
 /// so a run takes a fresh host.
 class AcceptanceTestCase: UITestCase {
   private(set) var host: ScratchHost!
   private(set) var peer: DaemonPeer!
-  /// The test's own console, its name and its ID.
-  private(set) var console = ""
-  private(set) var consoleID = ""
+  /// The test's own workspace, its name and its ID.
+  private(set) var workspace = ""
+  private(set) var workspaceID = ""
 
   static let hostVariable = "OCTOBOARD_ACCEPTANCE_HOST"
   static let secondHostVariable = "OCTOBOARD_ACCEPTANCE_SECOND_HOST"
@@ -59,54 +59,56 @@ class AcceptanceTestCase: UITestCase {
     peer = try DaemonPeer(port: host.daemonPort, key: host.daemonKey)
     // The fixtures' repositories change only when a test changes them.
     try peer.ask("update_settings", ["auto_pull_repositories": false])
-    console = "Acceptance \(UUID().uuidString.prefix(8))"
-    consoleID = try makeConsole(console, on: peer)
+    workspace = "Acceptance \(UUID().uuidString.prefix(8))"
+    workspaceID = try makeWorkspace(workspace, on: peer)
   }
 
   override func tearDownWithError() throws {
-    if let peer, !consoleID.isEmpty, peer.record("consoles", consoleID) != nil { try removeConsole(consoleID) }
+    if let peer, !workspaceID.isEmpty, peer.record("workspaces", workspaceID) != nil {
+      try removeWorkspace(workspaceID)
+    }
     peer = nil
     try super.tearDownWithError()
   }
 
   // MARK: Setting up through the second client
 
-  func makeConsole(_ name: String, on peer: DaemonPeer) throws -> String {
-    try peer.ask("create_console", ["name": name, "default_agent": "codex"])
-    return try id("consoles", where: "name", is: name, on: peer)
+  func makeWorkspace(_ name: String, on peer: DaemonPeer) throws -> String {
+    try peer.ask("create_workspace", ["name": name, "default_agent": "codex"])
+    return try id("workspaces", where: "name", is: name, on: peer)
   }
 
-  /// Adds the fixture directory `path` as a project of the test's console, or of `console`, named `name`, and returns
+  /// Adds the fixture directory `path` as a project of the test's workspace, or of `workspace`, named `name`, and returns
   /// its ID.
-  func addProject(_ path: String, name: String, in console: String? = nil) throws -> String {
-    let console = console ?? consoleID
-    let fields = ["console_id": console, "source": "local", "path": host.fixture(path), "name": name]
+  func addProject(_ path: String, name: String, in workspace: String? = nil) throws -> String {
+    let workspace = workspace ?? workspaceID
+    let fields = ["workspace_id": workspace, "source": "local", "path": host.fixture(path), "name": name]
     try peer.ask("add_project", fields)
-    return try id("projects", where: "name", is: name, on: peer, in: console)
+    return try id("projects", where: "name", is: name, on: peer, in: workspace)
   }
 
-  /// Opens a session of the real agent CLI in the test's console, or in `console`, at its own level or in `project`, and
+  /// Opens a session of the real agent CLI in the test's workspace, or in `workspace`, at its own level or in `project`, and
   /// returns its ID. The CLI has no account, so it does nothing but show its composer.
-  func openSession(_ title: String, project: String? = nil, in console: String? = nil) throws -> String {
-    var fields: DaemonPeer.Record = ["console_id": console ?? consoleID, "agent": "codex", "title": title]
+  func openSession(_ title: String, project: String? = nil, in workspace: String? = nil) throws -> String {
+    var fields: DaemonPeer.Record = ["workspace_id": workspace ?? workspaceID, "agent": "codex", "title": title]
     fields["project_id"] = project
     let session = try peer.ask("open_session", fields)["session"] as? DaemonPeer.Record
     return try XCTUnwrap(session?["id"] as? String)
   }
 
-  /// Archives the sessions of `console` and deletes it, asked again while the daemon still ends the CLI of a session it
+  /// Archives the sessions of `workspace` and deletes it, asked again while the daemon still ends the CLI of a session it
   /// reads as archived.
-  func removeConsole(_ console: String) throws {
-    for session in peer.all("sessions") where session["console_id"] as? String == console {
+  func removeWorkspace(_ workspace: String) throws {
+    for session in peer.all("sessions") where session["workspace_id"] as? String == workspace {
       guard let id = session["id"] as? String, session["status"] as? String != "archived" else { continue }
       try archive(id)
     }
     let deadline = Date().addingTimeInterval(20)
     while true {
       do {
-        try peer.ask("delete_console", ["console": console])
+        try peer.ask("delete_workspace", ["workspace": workspace])
         return
-      } catch let refusal as DaemonPeer.Refusal where refusal.code == "console_has_running_sessions" {
+      } catch let refusal as DaemonPeer.Refusal where refusal.code == "workspace_has_running_sessions" {
         guard Date() < deadline else { throw refusal }
       }
     }
@@ -118,13 +120,13 @@ class AcceptanceTestCase: UITestCase {
     _ = try peer.first("sessions") { $0["id"] as? String == session && $0["status"] as? String == "archived" }
   }
 
-  /// The ID of the entry of `list` whose `field` is `value`, in the test's console or in `console`, once the peer has it.
+  /// The ID of the entry of `list` whose `field` is `value`, in the test's workspace or in `workspace`, once the peer has it.
   func id(
-    _ list: String, where field: String, is value: String, on peer: DaemonPeer, in console: String? = nil
+    _ list: String, where field: String, is value: String, on peer: DaemonPeer, in workspace: String? = nil
   ) throws -> String {
-    let console = console ?? consoleID
+    let workspace = workspace ?? workspaceID
     let matches = { (entry: DaemonPeer.Record) in
-      entry[field] as? String == value && (list == "consoles" || entry["console_id"] as? String == console)
+      entry[field] as? String == value && (list == "workspaces" || entry["workspace_id"] as? String == workspace)
     }
     if let id = try peer.first(list, where: matches)["id"] as? String { return id }
     throw DaemonPeer.Refusal(description: "The daemon has no \(field) \(value) in \(list)")
@@ -145,7 +147,7 @@ class AcceptanceTestCase: UITestCase {
 
   // MARK: The app
 
-  /// Launches the app with the devices of `hosts` saved and connected and the first one shown, at the test's console,
+  /// Launches the app with the devices of `hosts` saved and connected and the first one shown, at the test's workspace,
   /// or at `session` in it. The first launch signs in with the password and has the app add its own key, so the later
   /// launches of a test (`reset: false`) ask for nothing.
   @MainActor
@@ -153,7 +155,7 @@ class AcceptanceTestCase: UITestCase {
     let hosts = hosts ?? [host]
     let shown =
       ["-connectDevices", "YES", "-selectDevice", hosts[0].name]
-      + ["-selectSession", "\(consoleID)/\(session ?? "")"]
+      + ["-selectSession", "\(workspaceID)/\(session ?? "")"]
     if reset {
       // A launch adds one device, so each further one takes another launch, which keeps those before it.
       for (index, host) in hosts.enumerated() {
@@ -163,7 +165,7 @@ class AcceptanceTestCase: UITestCase {
     } else {
       launch(shown, demo: false, reset: false)
     }
-    button("Switch console").waitOrFail(40)
+    button("Switch workspace").waitOrFail(40)
     if let session {
       // Where the list and the session share the screen's place, the app starts at the list with the session selected.
       guard !usesHomeColumns else { return }
@@ -171,8 +173,8 @@ class AcceptanceTestCase: UITestCase {
       let row = button(startingWith: isolated(title)).waitOrFail(30)
       scrollSidebar(to: row)
       row.tap()
-    } else if shownConsole() != console {
-      choose(console: console)
+    } else if shownWorkspace() != workspace {
+      choose(workspace: workspace)
     }
   }
 
@@ -192,10 +194,10 @@ class AcceptanceTestCase: UITestCase {
   }
 
   @MainActor
-  func choose(console name: String) {
-    tap("Switch console")
-    selectConsoleMenuOption(name)
-    eventually("\(name) is not the console shown") { self.shownConsole() == name }
+  func choose(workspace name: String) {
+    tap("Switch workspace")
+    selectWorkspaceMenuOption(name)
+    eventually("\(name) is not the workspace shown") { self.shownWorkspace() == name }
   }
 
   /// Opens `panel` of the project `id` from its actions in the sidebar.

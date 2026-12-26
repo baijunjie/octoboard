@@ -8,7 +8,7 @@ private typealias F = ProtocolFixtures
 
 private func project(_ name: String, id: String? = nil) throws -> ControlOutput.Project {
   try JSONDecoder().decode(
-    ControlOutput.Project.self, from: Data(F.frame(F.project(id: id ?? name, console: "c1", name: name)).utf8))
+    ControlOutput.Project.self, from: Data(F.frame(F.project(id: id ?? name, workspace: "c1", name: name)).utf8))
 }
 
 @Suite struct ProjectNameOrderTests {

@@ -313,14 +313,14 @@ mod tests {
     use crate::test_support::{project_session, session_ids, PATIENCE};
     use std::collections::HashMap;
 
-    /// The shared console with a project and accounts, under which every agent's installed version
+    /// The shared workspace with a project and accounts, under which every agent's installed version
     /// was seen writing records, so a record missing is proof
     /// (`crate::records::witness`); [`the_cleanup_deletes_nothing_without_a_witness`] is the other
     /// side.
-    fn console_with_project_and_accounts(
+    fn workspace_with_project_and_accounts(
         name: &str,
     ) -> (Arc<AppState>, crate::test_support::ScratchDir) {
-        let (state, dir) = crate::test_support::console_with_project_and_accounts(name);
+        let (state, dir) = crate::test_support::workspace_with_project_and_accounts(name);
         crate::records::fixtures::witness_every_agent(&state.record_witnesses);
         (state, dir)
     }
@@ -397,16 +397,16 @@ mod tests {
             }
         }
 
-        /// An archived console session of the account, which is what a bound coordinator binds to.
-        fn console_session(&self, id: &str) -> Session {
+        /// An archived hub session of the account, which is what a bound coordinator binds to.
+        fn hub_session(&self, id: &str) -> Session {
             Session {
-                kind: SessionKind::Console,
+                kind: SessionKind::Hub,
                 project_id: None,
                 ..self.session(id, None)
             }
         }
 
-        /// A coordinator under the console session `hub`.
+        /// A coordinator under the hub session `hub`.
         fn coordinator(&self, id: &str, hub: &str) -> Session {
             Session {
                 role: Role::Coordinator,
@@ -471,7 +471,7 @@ mod tests {
     #[tokio::test]
     async fn the_cleanup_deletes_nothing_without_a_witness() {
         let (state, dir) =
-            crate::test_support::console_with_project_and_accounts("archive-cleanup-unwitnessed");
+            crate::test_support::workspace_with_project_and_accounts("archive-cleanup-unwitnessed");
         let account = Account::new(&dir, &[]);
         state
             .store
@@ -494,7 +494,7 @@ mod tests {
     /// records in its agent's directory stays where it was.
     #[tokio::test]
     async fn the_cleanup_deletes_only_unresumable_archived_sessions() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-lone");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-lone");
         let account = Account::new(&dir, &["resumable"]);
         let leftover = account.leftover("gone");
         // A whole copy of the conversation in another account, as an earlier switch leaves one:
@@ -539,7 +539,7 @@ mod tests {
     /// agents' records; turning it back on lets the next scan delete as before.
     #[tokio::test]
     async fn the_cleanup_deletes_nothing_while_the_setting_is_off() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-off");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-off");
         let account = Account::new(&dir, &[]);
         let leftover = account.leftover("gone");
         state
@@ -574,52 +574,52 @@ mod tests {
     }
 
     /// A group goes whole or not at all, and what is left of every member's records stays in the
-    /// agent's directory. The hubs are console sessions, as a bound coordinator binds to one in
+    /// agent's directory. The hubs are hub sessions, as a bound coordinator binds to one in
     /// practice.
     #[tokio::test]
     async fn the_cleanup_deletes_a_group_only_when_every_member_is_unresumable() {
         use SessionStatus::{Idle, Interrupted};
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-groups");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-groups");
         let account = Account::new(&dir, &["live-member", "live-owner", "live-leaf"]);
         let sessions = [
             // Wholly unresumable, over two levels.
-            account.console_session("dead-hub"),
+            account.hub_session("dead-hub"),
             account.coordinator("dead-coordinator", "dead-hub"),
             account.session("dead-leaf", Some("dead-coordinator")),
             // The only member that keeps a two-level group is the leaf: resumable, unknown, pinned.
-            account.console_session("live-hub"),
+            account.hub_session("live-hub"),
             account.coordinator("live-coordinator", "live-hub"),
             account.session("live-leaf", Some("live-coordinator")),
-            account.console_session("unk-hub"),
+            account.hub_session("unk-hub"),
             account.coordinator("unk-coordinator", "unk-hub"),
             grok(account.session("unk-leaf", Some("unk-coordinator"))),
-            account.console_session("pin-hub"),
+            account.hub_session("pin-hub"),
             account.coordinator("pin-coordinator", "pin-hub"),
             Session {
                 pinned: true,
                 ..account.session("pin-leaf", Some("pin-coordinator"))
             },
             // A resumable member keeps the owner and the unresumable member beside it.
-            account.console_session("mixed-hub"),
+            account.hub_session("mixed-hub"),
             account.session("live-member", Some("mixed-hub")),
             account.session("dead-member", Some("mixed-hub")),
             // A resumable owner keeps its unresumable member too.
-            account.console_session("live-owner"),
+            account.hub_session("live-owner"),
             account.session("dead-under-live", Some("live-owner")),
             // An unknown member alone keeps a group whole.
-            account.console_session("unknown-hub"),
+            account.hub_session("unknown-hub"),
             grok(account.session("unknown-member", Some("unknown-hub"))),
             // A member that is not archived keeps the group, at either level.
-            account.console_session("open-hub"),
+            account.hub_session("open-hub"),
             with(
                 Interrupted,
                 account.session("open-member", Some("open-hub")),
             ),
-            account.console_session("open2-hub"),
+            account.hub_session("open2-hub"),
             account.coordinator("op2-coordinator", "open2-hub"),
             with(Idle, account.session("open2-leaf", Some("op2-coordinator"))),
             // The owner is not archived: a bound coordinator is the root of its own group.
-            with(Idle, account.console_session("running-hub")),
+            with(Idle, account.hub_session("running-hub")),
             account.coordinator("dead-root", "running-hub"),
             account.session("dead-root-leaf", Some("dead-root")),
             // And a bound session goes alone.
@@ -658,10 +658,10 @@ mod tests {
     /// A locked member keeps its group, and the scan goes on to the others.
     #[tokio::test]
     async fn the_cleanup_goes_on_after_a_group_it_keeps() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-continues");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-continues");
         let account = Account::new(&dir, &[]);
         for session in [
-            account.console_session("a-hub"),
+            account.hub_session("a-hub"),
             Session {
                 locked: true,
                 ..account.session("a-locked", Some("a-hub"))
@@ -679,10 +679,10 @@ mod tests {
     /// group: archived and reopened, or pinned, since.
     #[test]
     fn a_group_that_changed_after_judging_is_not_deleted() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-stale");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-stale");
         let account = Account::new(&dir, &[]);
         for session in [
-            account.console_session("hub"),
+            account.hub_session("hub"),
             account.session("leaf", Some("hub")),
         ] {
             state.store.insert_session(&session).unwrap();
@@ -718,10 +718,10 @@ mod tests {
     /// stays whole.
     #[test]
     fn a_session_bound_to_the_group_after_judging_keeps_it() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-late-member");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-late-member");
         let account = Account::new(&dir, &[]);
         for session in [
-            account.console_session("hub"),
+            account.hub_session("hub"),
             account.session("leaf", Some("hub")),
         ] {
             state.store.insert_session(&session).unwrap();
@@ -741,7 +741,7 @@ mod tests {
     /// on lets the same judged group go.
     #[test]
     fn a_group_judged_before_the_setting_was_turned_off_is_not_deleted() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-turned-off");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-turned-off");
         let account = Account::new(&dir, &[]);
         state
             .store
@@ -769,7 +769,7 @@ mod tests {
     /// has.
     #[test]
     fn a_pass_deletes_nothing_while_the_setting_is_off() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-pass-stops");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-pass-stops");
         let account = Account::new(&dir, &[]);
         for id in ["first", "second"] {
             state
@@ -789,10 +789,10 @@ mod tests {
     /// take the rest.
     #[test]
     fn a_group_with_a_launching_member_is_not_deleted() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-busy");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-busy");
         let account = Account::new(&dir, &[]);
         for session in [
-            account.console_session("hub"),
+            account.hub_session("hub"),
             account.session("leaf", Some("hub")),
         ] {
             state.store.insert_session(&session).unwrap();
@@ -814,7 +814,7 @@ mod tests {
         crate::records::fixtures::witness_every_agent(&state.record_witnesses);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         let repo = crate::test_support::repo_with("archive-cleanup-repo", &[(b"a.txt", b"one\n")]);
         crate::test_support::insert_project(&state, &repo);
@@ -867,7 +867,7 @@ mod tests {
     /// and ends once the state is gone.
     #[tokio::test]
     async fn the_cleanup_task_scans_at_start_and_on_every_period() {
-        let (state, dir) = console_with_project_and_accounts("archive-cleanup-task");
+        let (state, dir) = workspace_with_project_and_accounts("archive-cleanup-task");
         let account = Account::new(&dir, &[]);
         state
             .store

@@ -17,7 +17,7 @@ import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "./components/an
 import { ANNOUNCEMENT_MS } from "./app/useAnnouncement";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
 import { windowAttention } from "./components/announce/windowTestSupport";
-import { accountOf, consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from "./fixtures/builders";
+import { accountOf, workspaceOf, projectOf, queuedMessage, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import { PlatformProvider } from "./platform/react";
 import type { PlatformAdapter } from "./platform";
@@ -68,12 +68,12 @@ const DESKTOP = { kind: "tauri", isLocal: true } as const;
 /** Mounts the app in a browser at a non-loopback address unless `shell` says otherwise. */
 function mountApp(narrow = false, clipboard?: { writeText: (text: string) => Promise<void> }, withSession = false, links?: PlatformAdapter["links"], shell: { kind: PlatformAdapter["kind"]; isLocal?: boolean } = { kind: "browser" }) {
   stubWindow(narrow ? 390 : 1400);
-  const console_ = consoleOf("c-actions", "Main");
-  const projects = [projectOf("p-actions", console_.id, "Website"), projectOf("p-other", console_.id, "API")];
-  const sessions = withSession ? [sessionOf("s-archive", console_.id, "p-actions", "Fix bug", "idle")] : [];
+  const workspace_ = workspaceOf("c-actions", "Main");
+  const projects = [projectOf("p-actions", workspace_.id, "Website"), projectOf("p-other", workspace_.id, "API")];
+  const sessions = withSession ? [sessionOf("s-archive", workspace_.id, "p-actions", "Fix bug", "idle")] : [];
   const daemon = testDaemon({
     isLocal: shell.isLocal,
-    state: snapshotState({ consoles: [console_], projects, sessions }),
+    state: snapshotState({ workspaces: [workspace_], projects, sessions }),
     request: vi.fn(withEmptyReplies(async () => ({ type: "ack", id: null }))) as never,
     showNotice: vi.fn(),
   });
@@ -420,7 +420,7 @@ it("keeps the merge confirmation open under an alert for any other refusal of th
  * settles, it asks to close, which must not close the dialog that has been opened since. */
 it("keeps the dialog opened since open when a merge confirmation closed by its project's removal settles its pull", async () => {
   const { daemon, project } = mountApp();
-  const other = projectOf("p-other", project.console_id, "API");
+  const other = projectOf("p-other", project.workspace_id, "API");
   let release!: () => void;
   vi.mocked(daemon.request).mockImplementation((async (body: { type: string; merge?: boolean }) => {
     if (body.type !== "pull_project_branch") return { type: "ack", id: null };
@@ -495,7 +495,7 @@ it("offers Pull current branch in the project's row menu while the git status na
 async function pullWithSettingsOpen(appSettings = false) {
   const mounted = mountApp();
   const { daemon, project } = mounted;
-  const other = projectOf("p-other", project.console_id, "API");
+  const other = projectOf("p-other", project.workspace_id, "API");
   const replies = new Map<string, () => void>();
   vi.mocked(daemon.request).mockImplementation((async (body: { type: string; project: string; merge?: boolean }) => {
     if (body.type !== "pull_project_branch") return { type: "ack", id: null };

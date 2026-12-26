@@ -24,7 +24,7 @@ fn canonical(path: impl AsRef<Path>) -> std::path::PathBuf {
     crate::hostfs::canonical(path.as_ref()).unwrap()
 }
 
-/// Script text of several lines runs through PowerShell in the console's directory for a console
+/// Script text of several lines runs through PowerShell in the workspace's directory for a workspace
 /// task and in the project's for a project task, with the variables naming the run (the project's
 /// directory only for a project task); its exit code and both output tails are recorded.
 #[tokio::test]
@@ -38,14 +38,14 @@ async fn script_text_runs_through_powershell_in_the_tasks_directory_with_the_run
                   Write-Output \"project_dir=$env:OCTOBOARD_PROJECT_DIR\"\n\
                   [Console]::Error.WriteLine('broke')\n\
                   exit 3";
-    let console_task = ScheduledTask {
+    let workspace_task = ScheduledTask {
         prompt: String::new(),
         ..task_with(inline(report, ScriptCondition::Never))
     };
 
     let run = run_once(
         &state,
-        &console_task,
+        &workspace_task,
         ScheduledRunTrigger::CatchUp,
         &no_launch(),
     )
@@ -78,7 +78,7 @@ async fn script_text_runs_through_powershell_in_the_tasks_directory_with_the_run
         .store
         .insert_project(&crate::protocol::Project {
             path: project_dir.to_string_lossy().into_owned(),
-            ..project_of("console-1", "project-1")
+            ..project_of("workspace-1", "project-1")
         })
         .unwrap();
     let project_task = ScheduledTask {

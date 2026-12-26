@@ -18,10 +18,10 @@ const unreadableDir = (path: string): FixtureFile => ({
   },
 });
 
-const { console: console_, web, api, sessions } = SAMPLE;
-const state = snapshotState({ consoles: [console_], projects: [web, api], sessions });
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
+const state = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions });
 /** Website with a shell already running, so a terminal a row starts is told from it by its tab. */
-const shellState = snapshotState({ consoles: [console_], projects: [web, api], sessions, shellTerminals: [shellTerminalOf("sh-1", web, "pnpm dev", 0, { busy: true })] });
+const shellState = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions, shellTerminals: [shellTerminalOf("sh-1", web, "pnpm dev", 0, { busy: true })] });
 /** Shows the session's project in the Files panel. The wait is for the pane's entrance: in a window too narrow to dock
  * it, the pane floats in with a fade the page marks no end of, and a picture taken before it has settled catches the
  * card half drawn; a docked pane has no entrance, and the listing itself is waited on by the step that presses a row. */
@@ -245,7 +245,7 @@ export const projectFilesScenarios: Scenario[] = [
     title: "Project focus actions with its files already visible",
     description: "In Website's focus mode with its files visible, the header's actions menu starts with a group holding Copy project name and Copy absolute path, followed by the Open in and Open panel submenus. Open panel is open here and offers Processes and Terminal; Files is already on screen. The managing group below holds Rename and Project settings.",
     state,
-    preferences: { sidebarConsole: console_.id, sidebarFocus: `project:${web.id}` },
+    preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `project:${web.id}` },
     steps: [...openFiles, (ui) => ui.press(ui.t("sidebar.project.actions", { name: web.name })), (ui) => ui.press(ui.t("sidebar.project.openPanel"))],
   },
   {

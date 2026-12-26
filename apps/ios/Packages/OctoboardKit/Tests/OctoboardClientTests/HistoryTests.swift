@@ -61,7 +61,7 @@ private func historyEvent(
   @MainActor
   @Test(.timeLimit(.minutes(1))) func readingTheHistoryMapsTheDaemonsReplyAndItsRefusal() async throws {
     let link = ScriptedLink(deviceID: "d") { connection in
-      connection.deliver(F.snapshot(consoles: [F.console(id: "c1", name: "Work")]))
+      connection.deliver(F.snapshot(workspaces: [F.workspace(id: "c1", name: "Work")]))
       connection.setOnSend { request, connection in
         guard case .readSessionHistory(let body) = request.body else { return }
         if body.session == "gone" {

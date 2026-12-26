@@ -126,9 +126,9 @@
     // MARK: Configuration
 
     private static let exported: F.Fields = [
-      "format": "octoboard-configuration", "version": 4, "exported_by": "0.8.0",
+      "format": "octoboard-configuration", "version": 6, "exported_by": "0.8.0",
       "settings": ["interface_language": "en", "resume_sessions_on_start": true, "keep_awake": false] as F.Fields,
-      "consoles": [
+      "workspaces": [
         [
           "name": "Octoboard", "default_agent": "claude", "accounts": F.Fields(), "launch": F.Fields(),
           "project_session_launch": F.Fields(), "projects": [F.Fields](),
@@ -203,7 +203,7 @@
         "type": "configuration_inspected", "id": id, "settings": settings,
         "settings_sections": ["general", "appearance", "git"], "accounts": accounts,
         "settings_versions": ["resume_sessions_on_start": 1] as F.Fields,
-        "consoles": [
+        "workspaces": [
           [
             "name": "Octoboard", "account_fallbacks": [["agent": "claude", "name": "work"] as F.Fields],
             "projects": [
@@ -229,8 +229,8 @@
         F.frame(["type": "configuration_import_progress", "import_id": importId, "item": item, "state": state])
       }
       let items: [F.Fields] = [
-        ["kind": "account", "agent": "claude", "account": 0], ["kind": "console", "console": 0],
-        ["kind": "project", "console": 0, "project": 0], ["kind": "project", "console": 0, "project": 1],
+        ["kind": "account", "agent": "claude", "account": 0], ["kind": "workspace", "workspace": 0],
+        ["kind": "project", "workspace": 0, "project": 0], ["kind": "project", "workspace": 0, "project": 1],
         ["kind": "settings"],
       ]
       Task {
@@ -258,9 +258,9 @@
                 ] as F.Fields
               ],
             ] as F.Fields,
-            "consoles": [
+            "workspaces": [
               [
-                "console": "c-new", "name": "Octoboard", "status": "created", "account_fallbacks": [F.Fields](),
+                "workspace": "c-new", "name": "Octoboard", "status": "created", "account_fallbacks": [F.Fields](),
                 "projects": [
                   [
                     "name": "octoboard", "status": "created", "via": "exported_path", "project": "p-1",

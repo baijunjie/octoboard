@@ -19,7 +19,7 @@ Geliştirme sunucusunu hangi oturumun başlattığını veya hangi programın bi
 - <strong>Oturumun başlattığı işlemler onunla birlikte sona erer.</strong> Ajanın işlemi herhangi bir nedenle sona erdiğinde, örneğin kendiliğinden çıktığında, siz oturumu arşivlediğinizde veya uygulama kapandığında, {productName} o başlatmaya ait işlemleri durdurur. Korumayı seçtikleriniz çalışmayı sürdürür. macOS ve Linux’ta işlemlerden çıkmaları istenir ve 3 saniye sonra hâlâ çalışanlar zorla sonlandırılır.
 - <strong>Bir işlemi çalışır durumda tutabilirsiniz.</strong> İşlemde <strong>Koru</strong> seçeneğini seçerseniz oturumla birlikte durmaz. Projenin kendi listesine taşınır. Kendiliğinden durdurulmaz ve siz durdurana kadar kalır.
 - <strong>Devirde veya yeniden başlatmada işlemler sürer.</strong> Oturumun hesabı veya modeli değiştiğinde ya da oturum devredildiğinde, çalışan işlemleri onun yerine geçen oturuma aktarılır. Korunan işlemler korunmaya devam eder.
-- <strong>İşlemleri çalıştıkları yerde görürsünüz.</strong> Gezinme çubuğu tüm proje ve konsol oturumlarının işlem ağaçlarını sayar. Projenin İşlemler paneli, her işlemin komutunu, klasörünü, bellek kullanımını, dinlediği bağlantı noktalarını ve web sayfası sunan her bağlantı noktasının bağlantısını listeler.
+- <strong>İşlemleri çalıştıkları yerde görürsünüz.</strong> Gezinme çubuğu tüm proje ve merkez oturumlarının işlem ağaçlarını sayar. Projenin İşlemler paneli, her işlemin komutunu, klasörünü, bellek kullanımını, dinlediği bağlantı noktalarını ve web sayfası sunan her bağlantı noktasının bağlantısını listeler.
 - <strong>Uygulama yeniden başlatıldığında oturumlar sürer.</strong> Her oturumun terminali ayrı bir taşıyıcı işlem altında çalışır. Böylece güncelleme gibi planlı bir yeniden başlatmada oturumlar sonlandırılmadan devredilir. Olağan bir kapatma ise oturumları ve onların başlattığı işlemleri sonlandırır. Korunan işlemler çalışmaya devam eder.
 
 <Aside type="caution" title="Sınırlar">
@@ -38,15 +38,15 @@ Geliştirme sunucusunu hangi oturumun başlattığını veya hangi programın bi
 
 <Steps>
 
-1. Herhangi bir işlem çalışırken gezinme çubuğunda yeşil bir sayıyla <strong>İşlemler</strong> düğmesi görünür. İşaretçiyi düğmenin üzerinde tutun veya Enter’a basın. İşlemlerin nerede çalıştığını <strong>Konsol oturumları</strong> ve <strong>Projeler</strong> altında gruplar halinde görürsünüz.
-2. Bir satır seçin. Sağ bölme ilgili projenin veya konsol oturumunun <strong>İşlemler</strong> paneline geçer. Paneli üst çubuktaki <strong>İşlemler panelini göster</strong> seçeneğiyle de açabilirsiniz.
+1. Herhangi bir işlem çalışırken gezinme çubuğunda yeşil bir sayıyla <strong>İşlemler</strong> düğmesi görünür. İşaretçiyi düğmenin üzerinde tutun veya Enter’a basın. İşlemlerin nerede çalıştığını <strong>Merkez oturumları</strong> ve <strong>Projeler</strong> altında gruplar halinde görürsünüz.
+2. Bir satır seçin. Sağ bölme ilgili projenin veya merkez oturumunun <strong>İşlemler</strong> paneline geçer. Paneli üst çubuktaki <strong>İşlemler panelini göster</strong> seçeneğiyle de açabilirsiniz.
 3. Kartları inceleyin. <strong>Oturum işlemleri</strong> altında işlemler onları başlatan oturuma göre gruplanır. <strong>Proje işlemleri</strong> altında hiçbir oturuma ait olmayanlar bulunur. Sunucuyu tarayıcınızda açmak için kartındaki web bağlantısını seçin. <strong>Oturuma göre filtrele</strong> seçeneği listeyi tek bir oturumla sınırlar.
 4. Bir işlemi hemen sonlandırmak için işaretçiyi kartının üzerinde tutun veya karta odaklanın ve <strong>Durdur</strong> seçeneğini seçin. <strong>İşlemi durdur</strong> penceresinde onaylayın.
-5. Bir işlemin oturum bittikten sonra da çalışması için <strong>Koru</strong> seçeneğini seçip <strong>İşlemi koru</strong> penceresinde onaylayın. İşlem <strong>Proje işlemleri</strong> listesine taşınır. Yalnızca proje oturumu işlemleri korunabilir. Konsol oturumunun kartlarında yalnızca <strong>Durdur</strong> seçeneği bulunur.
+5. Bir işlemin oturum bittikten sonra da çalışması için <strong>Koru</strong> seçeneğini seçip <strong>İşlemi koru</strong> penceresinde onaylayın. İşlem <strong>Proje işlemleri</strong> listesine taşınır. Yalnızca proje oturumu işlemleri korunabilir. Merkez oturumunun kartlarında yalnızca <strong>Durdur</strong> seçeneği bulunur.
 
 </Steps>
 
-<Screenshot id="processes-on-rail" alt="Gezinme çubuğundan açılan “İşlemler” penceresinde çalışan işlemler konsol oturumuna ve projeye göre listeleniyor." />
+<Screenshot id="processes-on-rail" alt="Gezinme çubuğundan açılan “İşlemler” penceresinde çalışan işlemler merkez oturumuna ve projeye göre listeleniyor." />
 
 Kısa bir bildirim işlemin durdurulduğunu veya korunduğunu bildirir. Kart listeden kalkar veya başka listeye taşınır. Arşivleme sonunda çalışmayı sürdürecek işlemler varsa onay penceresi bunları listeler ve korumak istediklerinizin işaretini kaldırmanıza izin verir.
 
@@ -55,5 +55,5 @@ Kısa bir bildirim işlemin durdurulduğunu veya korunduğunu bildirir. Kart lis
 ## Sonraki adım
 
 - [Oturum durumu ve müdahale](../session-intervention/) sayfasında işi arka planda süren bir oturumun durumunu öğrenin.
-- [Projeler arası koordinasyon](../cross-project-work/) sayfasında konsol oturumlarının kendi İşlemler panelini nasıl kullandığını görün.
+- [Projeler arası koordinasyon](../cross-project-work/) sayfasında merkez oturumlarının kendi İşlemler panelini nasıl kullandığını görün.
 - [Uykuyu engelle](../keep-awake/) ile siz uzaktayken ve ajanlar çalışırken bilgisayarı uyanık tutun.

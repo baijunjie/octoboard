@@ -1,6 +1,6 @@
 //! Importing the document's connectors into the extension library: what inspecting says of each,
-//! and creating them once the consoles are, so a rule naming one of the document's consoles binds
-//! to the console the import created for it.
+//! and creating them once the workspaces are, so a rule naming one of the document's workspaces binds
+//! to the workspace the import created for it.
 //!
 //! A connector whose name the library has already, compared without regard to case, is kept as it
 //! is and never modified, as an account of an existing name is (`accounts.rs`). Every other one is
@@ -23,8 +23,8 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 
-/// Refuses, with what is wrong, connectors no export writes: a rule naming a console by a place the
-/// document's consoles do not have, or more rules than a package holds. Only a hand-edited document
+/// Refuses, with what is wrong, connectors no export writes: a rule naming a workspace by a place the
+/// document's workspaces do not have, or more rules than a package holds. Only a hand-edited document
 /// meets this, and it is refused as unreadable before anything is created, the inspection included.
 pub(super) fn check_connectors(
     document: &ConfigurationDocument,
@@ -37,15 +37,15 @@ pub(super) fn check_connectors(
                 connector.rules.len()
             ));
         }
-        if let Some(console) = connector
+        if let Some(workspace) = connector
             .rules
             .iter()
-            .filter_map(|rule| rule.consoles.as_deref())
+            .filter_map(|rule| rule.workspaces.as_deref())
             .flatten()
-            .find(|console| **console >= document.consoles.len())
+            .find(|workspace| **workspace >= document.workspaces.len())
         {
             return Err(format!(
-                "a rule of the connector {:?} names the console at {console}, which the document \
+                "a rule of the connector {:?} names the workspace at {workspace}, which the document \
                  does not have",
                 connector.name
             ));
@@ -102,14 +102,14 @@ pub(super) fn announce_connectors(connectors: &[DocumentConnector], progress: &P
 }
 
 /// Creates each of `connectors` that the library has no connector of the name of, reporting each
-/// as it goes; nothing fails the import as a whole. `consoles` is the id of the console the import
-/// created for each console of the document, in its order (`None` for one it did not create, and
-/// empty when it created none): a rule naming a console binds to it, and one naming a console
+/// as it goes; nothing fails the import as a whole. `workspaces` is the id of the workspace the import
+/// created for each workspace of the document, in its order (`None` for one it did not create, and
+/// empty when it created none): a rule naming a workspace binds to it, and one naming a workspace
 /// that was not created is left out.
 pub(super) async fn apply_connectors(
     state: &Arc<AppState>,
     connectors: Vec<DocumentConnector>,
-    consoles: &[Option<String>],
+    workspaces: &[Option<String>],
     progress: &Progress,
 ) -> Vec<ImportedConnector> {
     let mut imported = Vec::new();
@@ -126,7 +126,7 @@ pub(super) async fn apply_connectors(
             },
             Ok(None) => {
                 progress.report(item.clone(), ImportItemState::Creating);
-                match create(state, connectors.as_slice(), index, consoles).await {
+                match create(state, connectors.as_slice(), index, workspaces).await {
                     Ok(id) => ImportedConnector {
                         name: connector.name.clone(),
                         status: ConnectorOutcome::Created,
@@ -153,19 +153,19 @@ async fn create(
     state: &Arc<AppState>,
     connectors: &[DocumentConnector],
     index: usize,
-    consoles: &[Option<String>],
+    workspaces: &[Option<String>],
 ) -> Result<String> {
     let connector = connectors[index].clone();
     let rules: Vec<ExtensionRule> = connector
         .rules
         .iter()
         .filter_map(|rule| {
-            let console_ids = match &rule.consoles {
+            let workspace_ids = match &rule.workspaces {
                 None => None,
                 Some(places) => {
                     let ids: Vec<String> = places
                         .iter()
-                        .filter_map(|place| consoles.get(*place).cloned().flatten())
+                        .filter_map(|place| workspaces.get(*place).cloned().flatten())
                         .collect();
                     if ids.is_empty() {
                         return None;
@@ -174,7 +174,7 @@ async fn create(
                 }
             };
             Some(ExtensionRule {
-                console_ids,
+                workspace_ids,
                 session_kinds: rule.session_kinds,
                 agents: rule.agents.clone(),
             })

@@ -4,7 +4,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { App } from "./App";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { PlatformProvider } from "./platform/react";
 import type { Account } from "./protocol";
 import { DaemonProvider, type Daemon } from "./store";
@@ -44,11 +44,11 @@ function mountWith(incomplete: boolean) {
   document.documentElement.style.setProperty("--rail-width", "48px");
   document.documentElement.style.setProperty("--breakpoint-tablet", "768px");
   document.documentElement.style.setProperty("--breakpoint-phone", "390px");
-  const console_ = consoleOf("c-main", "Main", { accounts: { claude: "a-half" } });
+  const workspace_ = workspaceOf("c-main", "Main", { accounts: { claude: "a-half" } });
   const state = snapshotState({
-    consoles: [console_],
-    projects: [projectOf("p-1", console_.id, "Search API")],
-    sessions: [sessionOf("s-1", console_.id, undefined, "Half session", "interrupted", { account_id: "a-half" })],
+    workspaces: [workspace_],
+    projects: [projectOf("p-1", workspace_.id, "Search API")],
+    sessions: [sessionOf("s-1", workspace_.id, undefined, "Half session", "interrupted", { account_id: "a-half" })],
   });
   const daemon = testDaemon({
     state,

@@ -6,7 +6,7 @@ import { changeScope, useDaemon, useDaemonStore } from "../../store";
 import { scopeMatches, targetKey, targetRequest, type MemoryTarget } from "./memoryTarget";
 import { EMPTY_MEMORY, staleContents, withChange, withListing, withRead, type HeldMemory, type EntryChangeEvent } from "./memoryState";
 
-/** A console's or a project place's memory as the daemon holds it, kept current for as long as the caller is mounted.
+/** A workspace's or a project place's memory as the daemon holds it, kept current for as long as the caller is mounted.
  *
  * The daemon sends no memory in its `snapshot`, so the index is asked for at mount and again after every `snapshot` (a
  * change made while the connection was down or too far behind is then not lost), and kept by the changes the daemon

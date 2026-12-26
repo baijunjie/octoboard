@@ -34,7 +34,7 @@ import Testing
   }
 
   /// There is nothing to change then: the approval carries the request's own values, and the daemon judges it.
-  @Test func withoutTheSessionOrTheConsoleThereIsNoForm() throws {
+  @Test func withoutTheSessionOrTheWorkspaceThereIsNoForm() throws {
     let store = try store(accounts: ["a", "b"])
     let (change, handoff) = (try request("switch", account: "b"), try request("handoff", agent: "codex"))
     store.apply(try event(["type": "session_deleted", "session": "s1"]))
@@ -43,7 +43,7 @@ import Testing
 
     store.apply(try event(["type": "session_upserted", "session": session()]))
     #expect(switchReport(change, store) != nil)
-    store.apply(try event(["type": "console_deleted", "console": "c1"]))
+    store.apply(try event(["type": "workspace_deleted", "workspace": "c1"]))
     #expect(switchReport(change, store) == nil)
     #expect(handoffReport(handoff, store) == nil)
   }
@@ -65,7 +65,7 @@ import Testing
   private func store(accounts: [String]) throws -> DeviceStore {
     let store = DeviceStore()
     let snapshot = F.snapshot(
-      consoles: [F.console(id: "c1", name: "Work")], projects: [F.project(id: "p1", console: "c1", name: "api")],
+      workspaces: [F.workspace(id: "c1", name: "Work")], projects: [F.project(id: "p1", workspace: "c1", name: "api")],
       sessions: [session()], providers: ["claude", "codex"].map { F.provider(id: $0, label: $0) },
       settings: ["accounts": accounts.map(account)])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
@@ -73,7 +73,7 @@ import Testing
   }
 
   private func session(status: String = "idle") -> F.Fields {
-    F.session(id: "s1", console: "c1", project: "p1", title: "Tidy", status: status, ["account_id": "a"])
+    F.session(id: "s1", workspace: "c1", project: "p1", title: "Tidy", status: status, ["account_id": "a"])
   }
 
   private func account(_ id: String) -> F.Fields {
@@ -88,7 +88,7 @@ import Testing
   ) throws -> ControlOutput.Event.SessionRequest {
     let event = try event([
       "type": "session_request", "request_id": "r1", "session": "s9", "action": action, "kind": "project",
-      "console": "c1", "project": "p1", "agent": agent, "target": "s1", "owner": NSNull(),
+      "workspace": "c1", "project": "p1", "agent": agent, "target": "s1", "owner": NSNull(),
       "reopened_owners": [String](), "account": account.map { $0 as any Sendable } ?? NSNull(),
       "conversation": NSNull(), "branches": [String](), "compatibility": F.Fields(), "requested_at": 0,
     ])

@@ -5,7 +5,7 @@
 //
 //   node slow-link.mjs <connection.json> [--uploads | --prepare]
 //
-// The host must be one `host.mjs` started, with its daemon running. It makes its own console and project, once per
+// The host must be one `host.mjs` started, with its daemon running. It makes its own workspace and project, once per
 // home. `--uploads` adds the uploads, which need a session: a `codex` in the home's `bin`. `--prepare` checks nothing:
 // it leaves the project for the app's own tests, named in `slow-link.json` beside the connection file, and where the home
 // has that `codex` also a session, with an image and a file to attach, `upload.png` and `upload.bin`.
@@ -194,13 +194,13 @@ async function snapshot() {
   await client.end();
   return client.snapshot;
 }
-await direct.request({ type: "create_console", name: "Slow link", default_agent: "codex" });
-const made = (await snapshot()).consoles.find((each) => each.name === "Slow link");
-await direct.request({ type: "add_project", console_id: made.id, source: "local", path: dir });
+await direct.request({ type: "create_workspace", name: "Slow link", default_agent: "codex" });
+const made = (await snapshot()).workspaces.find((each) => each.name === "Slow link");
+await direct.request({ type: "add_project", workspace_id: made.id, source: "local", path: dir });
 const project = (await snapshot()).projects.find((each) => each.path === dir).id;
 /** Opens a session in the project and waits until its CLI has started. */
 async function openSession() {
-  const { session } = await direct.request({ type: "open_session", console_id: made.id, project_id: project, agent: "codex", title: "Uploads" });
+  const { session } = await direct.request({ type: "open_session", workspace_id: made.id, project_id: project, agent: "codex", title: "Uploads" });
   const id = session.id ?? session;
   for (let waited = 0; (direct.sessions.get(id)?.status ?? "starting") === "starting"; waited += 200) {
     if (waited > 40_000) throw new Error("the session did not start");
@@ -210,7 +210,7 @@ async function openSession() {
 }
 if (option === "--prepare") {
   const beside = (name) => path.join(path.dirname(connectionFile), name);
-  const prepared = { console: made.id, project };
+  const prepared = { workspace: made.id, project };
   if (fs.existsSync(path.join(home, "bin/codex"))) {
     // Trusted in advance, or the app asks about the folder over whatever it shows.
     fs.mkdirSync(path.join(home, ".codex"), { recursive: true, mode: 0o700 });

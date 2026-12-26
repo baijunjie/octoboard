@@ -52,7 +52,7 @@ pub enum ConversationLocation {
     /// A session of the asking project that is not archived records it, running or without a
     /// process: its conversation is in use already.
     LiveSession { session: String },
-    /// A session outside the asking project, a console session included, records it in any state.
+    /// A session outside the asking project, a hub session included, records it in any state.
     OutsideProject { session: String },
     /// No session records it, and an agent's own records do, in this account (`null` for the
     /// agent's default account).

@@ -10,7 +10,7 @@ as a search hides and shows them (see `docs/product/searching-settings.md`), sel
 listed in the account quota panel on the rail, the rows of the rail's Processes popover, the web links of a process
 tree's card in the Processes panel, the welcome screen's card of supported tools (see "What the welcome screen shows"
 in `docs/product/welcome-screen.md`), and tab strips: the agent tabs in Settings' Agent accounts section, in
-the account quota panel and in the console dialog's Advanced section, and the Terminal panel's tabs. The quota meters
+the account quota panel and in the workspace dialog's Advanced section, and the Terminal panel's tabs. The quota meters
 within one account are not such a collection: they appear and disappear without motion as its readings change, and
 neither are the pickers of the project dialog's Git workflow group, which appear and disappear without motion as its
 Where sessions develop picker changes. Horizontal and wrapping collections move horizontally and vertically as needed,

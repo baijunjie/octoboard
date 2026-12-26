@@ -4,11 +4,11 @@ import { ExportConfigurationDialog } from "../configuration/ExportConfigurationD
 import { openDialogFromAnywhere } from "../dialogs/dialogLauncher";
 import { useT } from "../i18n/react";
 import { usePlatform } from "../platform/react";
-import { useCurrentConsole } from "../store";
+import { useCurrentWorkspace } from "../store";
 import { SettingRow } from "./SettingRow";
 import { Button } from "../primitives";
 
-/** Moving configuration between computers: exporting consoles and projects, the application settings
+/** Moving configuration between computers: exporting workspaces and projects, the application settings
  * or the account structure to a file, and importing a file exported elsewhere (see
  * `docs/product/configuration-export-and-import-dialogs.md`). Export opens its dialog from here;
  * Import asks the window to open its own (see `dialogs/dialogLauncher.ts`), so an import under way outlives Settings.
@@ -17,7 +17,7 @@ import { Button } from "../primitives";
 export function ConfigurationSection(): React.ReactElement {
   const t = useT();
   const { configurationFile } = usePlatform();
-  const inHand = useCurrentConsole();
+  const inHand = useCurrentWorkspace();
   const [exporting, setExporting] = useState(false);
 
   if (!configurationFile) return <p className="text-sm text-app-muted">{t("settings.configuration.unavailable")}</p>;
@@ -34,7 +34,7 @@ export function ConfigurationSection(): React.ReactElement {
           {t("settings.configuration.import.button")}
         </Button>
       </SettingRow>
-      {exporting && <ExportConfigurationDialog console={inHand} onClose={() => setExporting(false)} />}
+      {exporting && <ExportConfigurationDialog workspace={inHand} onClose={() => setExporting(false)} />}
     </>
   );
 }

@@ -34,12 +34,12 @@ public final class TaskDraft {
   private let store: DeviceStore?
 
   public init(
-    task: ControlOutput.ScheduledTask?, console: String, zone: TimeZone, now: Int = nowMilliseconds(),
+    task: ControlOutput.ScheduledTask?, workspace: String, zone: TimeZone, now: Int = nowMilliseconds(),
     paths: HostPaths = HostPaths(), store: DeviceStore? = nil
   ) {
     self.paths = paths
     self.store = store
-    let fields = TaskFields(task: task, console: console, now: now, zone: zone, paths: paths)
+    let fields = TaskFields(task: task, workspace: workspace, now: now, zone: zone, paths: paths)
     saved = task
     baseFields = fields
     self.fields = fields
@@ -56,8 +56,8 @@ public final class TaskDraft {
     -> LaunchPicks
   {
     let project = fields.projectID.flatMap { store?.projects[$0] }
-    let target = store?.consoles[fields.consoleID].map {
-      LaunchChoices.targetAgent(console: $0, project: project, projectSession: project != nil)
+    let target = store?.workspaces[fields.workspaceID].map {
+      LaunchChoices.targetAgent(workspace: $0, project: project, projectSession: project != nil)
     }
     return TaskLaunchRules.picks(
       task.map { TaskLaunch($0.launch) }, accounts: store?.settings?.accounts ?? [], targetAgent: target)
@@ -111,15 +111,15 @@ public final class TaskDraft {
   public var edited: Bool { fields != baseFields || (saved == nil ? !automatic : pickersUsed) }
 
   /// The pickers' resolved choice for where the fields start the session, and the context it was resolved in; no
-  /// choice where the console is gone, and `blocked` where no agent can be picked. An account last read as not logged
+  /// choice where the workspace is gone, and `blocked` where no agent can be picked. An account last read as not logged
   /// in, or used up, may be chosen: whether it can run is decided when the task runs.
   public func settled(
     store: DeviceStore, now: Int, defaultName: String
   ) -> (choice: LaunchChoice?, context: LaunchContext, blocked: Bool) {
     let context = store.launchContext(now: now)
-    guard let console = store.consoles[fields.consoleID] else { return (nil, context, false) }
+    guard let workspace = store.workspaces[fields.workspaceID] else { return (nil, context, false) }
     let input = LaunchChoiceInput(
-      console: console, project: fields.projectID.flatMap { store.projects[$0] }, allowSignedOut: true,
+      workspace: workspace, project: fields.projectID.flatMap { store.projects[$0] }, allowSignedOut: true,
       context: context, defaultName: defaultName)
     let resolved = LaunchChoices.resolve(picks, input)
     return resolved.blocked ? (nil, context, true) : (resolved, context, false)
@@ -175,7 +175,7 @@ public final class TaskDraft {
     guard let task else { return }
     let builtSaved = !pickersUsed || builds(saved, settled)
     saved = task
-    let read = TaskFields(task: task, console: fields.consoleID, now: now, zone: zone, paths: paths)
+    let read = TaskFields(task: task, workspace: fields.workspaceID, now: now, zone: zone, paths: paths)
     for part in TaskFields.Part.allCases {
       let edited = !fields.same(part, as: baseFields)
       if !edited || fields.same(part, as: read) {
@@ -202,7 +202,7 @@ public final class TaskDraft {
   public func revert(to task: ControlOutput.ScheduledTask? = nil, zone: TimeZone, now: Int = nowMilliseconds()) {
     let task = task ?? saved
     saved = task
-    baseFields = TaskFields(task: task, console: fields.consoleID, now: now, zone: zone, paths: paths)
+    baseFields = TaskFields(task: task, workspace: fields.workspaceID, now: now, zone: zone, paths: paths)
     fields = baseFields
     picks = Self.picks(of: task, fields: fields, store: store)
     automatic = Self.startsAutomatic(task)

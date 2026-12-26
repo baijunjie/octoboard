@@ -12,8 +12,8 @@ public struct ImportProgress: Equatable, Sendable {
 
   /// The daemon's token for an item: its place in the document.
   public enum Key: Hashable, Sendable {
-    case console(Int)
-    case project(console: Int, project: Int)
+    case workspace(Int)
+    case project(workspace: Int, project: Int)
     case account(agent: String, account: Int)
     case connector(Int)
     case cloneDir, agentSettings, settings
@@ -30,8 +30,8 @@ public struct ImportProgress: Equatable, Sendable {
   /// The key an item goes by; nil for a kind this build does not know.
   public static func key(_ item: ControlOutput.ImportItem) -> Key? {
     switch item {
-    case .console(let console): .console(console.console)
-    case .project(let project): .project(console: project.console, project: project.project)
+    case .workspace(let workspace): .workspace(workspace.workspace)
+    case .project(let project): .project(workspace: project.workspace, project: project.project)
     case .account(let account): .account(agent: account.agent, account: account.account)
     case .cloneDir: .cloneDir
     case .agentSettings: .agentSettings

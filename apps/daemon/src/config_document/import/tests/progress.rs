@@ -25,8 +25,8 @@ pub(in crate::config_document::import) fn reported(
 
 fn item_name(item: &ImportItem) -> String {
     match item {
-        ImportItem::Console { console } => format!("console {console}"),
-        ImportItem::Project { console, project } => format!("project {console}.{project}"),
+        ImportItem::Workspace { workspace } => format!("workspace {workspace}"),
+        ImportItem::Project { workspace, project } => format!("project {workspace}.{project}"),
         ImportItem::Account { agent, account } => format!("account {}.{account}", agent.label()),
         ImportItem::CloneDir => "clone directory".to_string(),
         ImportItem::AgentSettings => "agent settings".to_string(),
@@ -60,7 +60,7 @@ async fn import_named(
         ApplyOptions {
             settings: apply_settings,
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -77,7 +77,7 @@ async fn every_item_is_announced_waiting_then_reported_as_it_is_handled() {
     let area = ScratchDir::new("import-progress-area");
     let (state, _dir) = app_state("import-progress");
     let good = directory(&area, "good");
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![
             project("good", &good.to_string_lossy()),
@@ -102,17 +102,17 @@ async fn every_item_is_announced_waiting_then_reported_as_it_is_handled() {
     )
     .await;
 
-    // A console is `done` once it is created, before its projects are handled.
+    // A workspace is `done` once it is created, before its projects are handled.
     assert_eq!(
         reported(&mut events, "one"),
         [
-            "console 0: waiting",
+            "workspace 0: waiting",
             "project 0.0: waiting",
             "project 0.2: waiting",
             "project 0.3: waiting",
             "settings: waiting",
-            "console 0: creating",
-            "console 0: done",
+            "workspace 0: creating",
+            "workspace 0: done",
             "project 0.0: creating",
             "project 0.0: done",
             // A clone is told apart from a placement; this one has no remote and fails.
@@ -149,7 +149,7 @@ async fn the_clone_directory_comes_first_and_the_agent_account_settings_follow_t
         ApplyOptions {
             settings: carried_sections(&document),
             accounts: Some(Vec::new()),
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -191,7 +191,7 @@ async fn the_clone_directory_is_not_announced_when_the_machines_own_is_kept() {
         ApplyOptions {
             settings: carried_sections(&document),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: false,
             connectors: false,
             agents: None,
@@ -209,13 +209,13 @@ async fn the_clone_directory_is_not_announced_when_the_machines_own_is_kept() {
 }
 
 #[tokio::test]
-async fn a_failed_console_fails_its_resolved_projects_as_not_attempted() {
-    let area = ScratchDir::new("import-progress-console-area");
-    let (state, dir) = app_state("import-progress-console");
-    // The directory consoles' working directories are made in is a file, so none can be.
-    std::fs::write(dir.join("consoles"), "").unwrap();
+async fn a_failed_workspace_fails_its_resolved_projects_as_not_attempted() {
+    let area = ScratchDir::new("import-progress-workspace-area");
+    let (state, dir) = app_state("import-progress-workspace");
+    // The directory workspaces' working directories are made in is a file, so none can be.
+    std::fs::write(dir.join("workspaces"), "").unwrap();
     let repo = directory(&area, "repo");
-    let hub = console(
+    let hub = workspace(
         "Hub",
         vec![
             project("p", &repo.to_string_lossy()),
@@ -236,10 +236,10 @@ async fn a_failed_console_fails_its_resolved_projects_as_not_attempted() {
     assert_eq!(
         reported(&mut events, "two"),
         [
-            "console 0: waiting",
+            "workspace 0: waiting",
             "project 0.0: waiting",
-            "console 0: creating",
-            "console 0: failed",
+            "workspace 0: creating",
+            "workspace 0: failed",
             "project 0.0: not attempted",
         ]
     );
@@ -248,7 +248,7 @@ async fn a_failed_console_fails_its_resolved_projects_as_not_attempted() {
 #[tokio::test]
 async fn a_failure_is_reported_as_the_result_reports_it() {
     let (state, _dir) = app_state("import-progress-failure");
-    let hub = console("Hub", vec![project("missing", "/gone/missing")]);
+    let hub = workspace("Hub", vec![project("missing", "/gone/missing")]);
     let mut events = state.subscribe();
 
     let imported = import_named(
@@ -272,7 +272,7 @@ async fn a_failure_is_reported_as_the_result_reports_it() {
         }
     }
     let failure = failure.expect("the project's failure is reported");
-    let result = imported.consoles[0].projects[0].error.as_ref().unwrap();
+    let result = imported.workspaces[0].projects[0].error.as_ref().unwrap();
     assert_eq!(failure.code, result.code);
     assert_eq!(failure.params, result.params);
     assert_eq!(failure.message, result.message);
@@ -281,18 +281,18 @@ async fn a_failure_is_reported_as_the_result_reports_it() {
 #[tokio::test]
 async fn a_refused_request_that_names_an_id_reports_nothing() {
     let (state, _dir) = app_state("import-progress-refused");
-    let mut bad_icon = console("Second", Vec::new());
+    let mut bad_icon = workspace("Second", Vec::new());
     bad_icon.icon = Some("not-an-image".to_string());
     let mut events = state.subscribe();
 
     let refused = apply_reporting(
         &state,
-        &document(vec![console("Hub", Vec::new()), bad_icon]),
+        &document(vec![workspace("Hub", Vec::new()), bad_icon]),
         Vec::new(),
         ApplyOptions {
             settings: Vec::new(),
             accounts: None,
-            consoles: true,
+            workspaces: true,
             clone_dir: true,
             connectors: false,
             agents: None,
@@ -316,7 +316,7 @@ async fn an_import_that_names_no_id_reports_nothing() {
 
     import_named(
         &state,
-        &document(vec![console("Hub", Vec::new())]),
+        &document(vec![workspace("Hub", Vec::new())]),
         Vec::new(),
         Vec::new(),
         None,
@@ -356,7 +356,7 @@ async fn only_the_accounts_of_the_agents_listed_are_announced() {
         ApplyOptions {
             settings: Vec::new(),
             accounts: Some(Vec::new()),
-            consoles: false,
+            workspaces: false,
             clone_dir: true,
             connectors: false,
             agents: Some(vec![AgentId::CODEX]),

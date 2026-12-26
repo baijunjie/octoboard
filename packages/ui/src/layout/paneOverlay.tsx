@@ -83,7 +83,7 @@ const FLOATING_FRAME = `sidebar-docked:start-[calc(var(--rail-width)+var(--peek-
  *
  * In `floating` mode none of the `sidebar-docked:` resets apply, and `peeking` takes the place of `open`
  * for whether the pane is on screen there. The card fades up from 4% of its height below its
- * resting position and fades down when dismissed, with the console-switch view's easing. It is `invisible` while
+ * resting position and fades down when dismissed, with the workspace-switch view's easing. It is `invisible` while
  * away, so a faded card stays out of the tab order. Drawers are likewise invisible while away. A
  * floating start pane is a `RailClip`'s child.
  *
@@ -190,7 +190,7 @@ const PEEK_SETTLE_MS = 290;
 
 /**
  * Tells a pane's `peek` where the pointer is relative to its card for as long as the card is
- * floating, however it floated in (a toggle, a console's avatar);
+ * floating, however it floated in (a toggle, a workspace's avatar);
  * `AsidePane` and `Sidebar` call it, `pane` naming the one whose `[data-pane]` card it is.
  *
  * The pane's own events do not suffice. A pointer that moves off the card into the content would be
@@ -202,7 +202,7 @@ const PEEK_SETTLE_MS = 290;
  * at that moment. The pane's toggle and the narrow bridge directly below it to the pane count as
  * inside too: resting on or moving from the control that floated the card in must not send it
  * away. The rest of the top bar stays outside. So is one on an element matching `alsoInside`, for what else keeps the
- * card up from outside it: the sidebar's, the console avatars on the rail, which sit outside the
+ * card up from outside it: the sidebar's, the workspace avatars on the rail, which sit outside the
  * halo and whose own enter and leave events do not cover a pointer moving about on one. A pointer
  * that leaves the window counts as leaving too, as no move follows to say so. `leave` is reported
  * once per excursion: a flag, which a move inside resets, stops every move outside from restarting

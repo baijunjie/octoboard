@@ -11,7 +11,7 @@ import { stickyScrollPaddingTop } from "../components/scroll/scrollFade";
 import { CONTROL_TOOLTIP_DELAY_MS, enter, mountForTooltip, openTooltip } from "../components/hint/tooltipTestSupport";
 import { CodedError } from "../errors/codedError";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { PlatformAdapter } from "../platform";
 import type { Event, ProcessTree, ClientRequestBody, Session } from "../protocol";
 import { BROWSER_HOST } from "../test/hosts";
@@ -23,14 +23,14 @@ import { ProcessPanelProvider, useProcessPanel } from "./useProcessPanel";
 import type { Project } from "../protocol";
 import { fakeTimers } from "../test/clock";
 
-type ProcessesScope = { session: Session } | { project: Project } | { console: Session };
+type ProcessesScope = { session: Session } | { project: Project } | { workspace: Session };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Search API");
-const running = sessionOf("s-1", console_.id, project.id, "Fix search", "idle");
-const second = sessionOf("s-2", console_.id, project.id, "Add filters", "working");
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Search API");
+const running = sessionOf("s-1", workspace_.id, project.id, "Fix search", "idle");
+const second = sessionOf("s-2", workspace_.id, project.id, "Add filters", "working");
 const NOW = Date.UTC(2026, 9, 28, 12, 0, 0);
 
 const tree = (id: string, extra: Partial<ProcessTree> = {}): ProcessTree => ({
@@ -51,7 +51,7 @@ async function mount(scope: ProcessesScope, request: (body: ClientRequestBody) =
   function Panel() {
     const [view, setView] = useState(scope);
     switchScope = setView;
-    const owner = "console" in view ? { kind: "report" as const, consoleSession: view.console.id } : { kind: "project" as const, project: "project" in view ? view.project.id : project.id };
+    const owner = "workspace" in view ? { kind: "report" as const, hubSession: view.workspace.id } : { kind: "project" as const, project: "project" in view ? view.project.id : project.id };
     const data = useProcessPanel(owner, "session" in view ? view.session.id : undefined, "live");
     return <ProcessPanelProvider value={data}><section data-region="panel-processes" tabIndex={-1}><ProcessesPanel /></section></ProcessPanelProvider>;
   }
@@ -331,7 +331,7 @@ it("offers Stop and Keep on a session's tree, each named by the command, and onl
   expect(button("Stop", rows()[2]).getAttribute("aria-label")).toContain("node old.js");
 });
 
-const AGENT_CONSOLE_REASON = "This process shares the agent's own conversation view, which closes when the session ends, so it cannot be kept.";
+const AGENT_WORKSPACE_REASON = "This process shares the agent's own conversation view, which closes when the session ends, so it cannot be kept.";
 const keepOf = (row: Element) => row.querySelector<HTMLButtonElement>('button[aria-label^="Keep "]')!;
 const describedBy = (element: Element) => (element.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean).map((id) => document.getElementById(id)?.textContent).join(" ");
 
@@ -346,11 +346,11 @@ it("leaves Keep unavailable on a tree that cannot be kept, saying why as its des
   expect(keep.disabled).toBe(false);
   expect(keep.getAttribute("aria-disabled")).toBe("true");
   expect(keep.getAttribute("aria-label")).toBe("Keep \u2068npm run dev\u2069");
-  expect(describedBy(keep)).toBe(AGENT_CONSOLE_REASON);
+  expect(describedBy(keep)).toBe(AGENT_WORKSPACE_REASON);
   enter(keep);
   // Control tooltips use HeroUI's CSS delay (react-stately's default without styles), not the popover delay.
   act(() => void vi.advanceTimersByTime(CONTROL_TOOLTIP_DELAY_MS));
-  expect(openTooltip()?.textContent).toBe(AGENT_CONSOLE_REASON);
+  expect(openTooltip()?.textContent).toBe(AGENT_WORKSPACE_REASON);
   // A press does nothing: no alert, no confirmation, no request.
   await act(async () => keep.click());
   expect(confirmation()).toBeNull();
@@ -404,9 +404,9 @@ it("puts actions beside single-line facts while the command and directory keep t
   expect(rows()[0].textContent).toContain("/work/search");
 });
 
-it("offers a console session's trees only Stop", async () => {
-  const consoleSession = sessionOf("s-console", console_.id, undefined, "Main", "idle");
-  await mount({ console: consoleSession }, async () => ({ type: "processes_listed", id: null, trees: [tree("1:1", { session_id: consoleSession.id })] }), [consoleSession]);
+it("offers a hub session's trees only Stop", async () => {
+  const hubSession = sessionOf("s-workspace", workspace_.id, undefined, "Main", "idle");
+  await mount({ workspace: hubSession }, async () => ({ type: "processes_listed", id: null, trees: [tree("1:1", { session_id: hubSession.id })] }), [hubSession]);
   expect(rows()).toHaveLength(1);
   expect([...rows()[0].querySelectorAll("button")].map((candidate) => candidate.textContent)).toEqual(["Stop"]);
 });

@@ -17,14 +17,14 @@ async fn a_project_recorded_by_its_directory_name_alone_is_offered_the_derived_d
     cloneable.remote_url = Some("https://example.com/o/cloneable.git".to_string());
     let nameless = project("nameless", "..");
 
-    let consoles = inspect(
+    let workspaces = inspect(
         &state,
-        &document(vec![console("Hub", vec![present, cloneable, nameless])]),
+        &document(vec![workspace("Hub", vec![present, cloneable, nameless])]),
     )
     .await
     .expect("inspected")
-    .consoles;
-    let projects = &consoles[0].projects;
+    .workspaces;
+    let projects = &workspaces[0].projects;
 
     assert!(projects.iter().all(|p| p.offers.exported_path.is_none()));
     assert_eq!(
@@ -67,18 +67,18 @@ async fn each_project_is_offered_the_choices_its_state_allows_and_the_first_is_t
     unclonable.remote_url = Some("ext::sh -c true".to_string());
     let hopeless = project("hopeless", "relative/hopeless");
 
-    let consoles = inspect(
+    let workspaces = inspect(
         &state,
-        &document(vec![console(
+        &document(vec![workspace(
             "Hub",
             vec![present, moved, cloneable, taken, unclonable, hopeless],
         )]),
     )
     .await
     .expect("inspected")
-    .consoles;
+    .workspaces;
 
-    let projects = &consoles[0].projects;
+    let projects = &workspaces[0].projects;
     let summary: Vec<_> = projects
         .iter()
         .map(|p| {
@@ -127,7 +127,7 @@ async fn each_project_is_offered_the_choices_its_state_allows_and_the_first_is_t
 #[tokio::test]
 async fn inspecting_reports_the_fallbacks_and_creates_nothing() {
     let (state, _dir) = app_state("import-inspect-readonly");
-    let mut hub = console("Hub", vec![project("p", "/nowhere/p")]);
+    let mut hub = workspace("Hub", vec![project("p", "/nowhere/p")]);
     hub.accounts[AgentId::CLAUDE] = Some(AccountName {
         name: "Missing".to_string(),
     });
@@ -135,14 +135,14 @@ async fn inspecting_reports_the_fallbacks_and_creates_nothing() {
         name: "Gone".to_string(),
     };
 
-    let consoles = inspect(&state, &document(vec![hub]))
+    let workspaces = inspect(&state, &document(vec![hub]))
         .await
         .unwrap()
-        .consoles;
+        .workspaces;
 
-    assert_eq!(consoles[0].account_fallbacks.len(), 1);
-    assert_eq!(consoles[0].projects[0].account_fallbacks.len(), 1);
-    assert!(state.store.list_consoles().unwrap().is_empty());
+    assert_eq!(workspaces[0].account_fallbacks.len(), 1);
+    assert_eq!(workspaces[0].projects[0].account_fallbacks.len(), 1);
+    assert!(state.store.list_workspaces().unwrap().is_empty());
     assert!(stored_projects(&state).is_empty());
 }
 
@@ -155,7 +155,7 @@ async fn an_export_without_the_accounts_region_inspects_with_no_fallbacks() {
         .insert_account(&account("acct-1", AgentId::CLAUDE, "Work"))
         .unwrap();
     let repo = directory(&area, "repo");
-    let mut hub = console("Hub", vec![project("repo", &repo.to_string_lossy())]);
+    let mut hub = workspace("Hub", vec![project("repo", &repo.to_string_lossy())]);
     hub.accounts[AgentId::CLAUDE] = Some(AccountName {
         name: "Work".to_string(),
     });
@@ -178,16 +178,16 @@ async fn an_export_without_the_accounts_region_inspects_with_no_fallbacks() {
         },
     )
     .unwrap();
-    assert!(with_accounts.consoles[0].accounts[AgentId::CLAUDE].is_some());
+    assert!(with_accounts.workspaces[0].accounts[AgentId::CLAUDE].is_some());
     let exported =
         serde_json::to_value(export::build(&source.store, &export::Selection::full(true)).unwrap())
             .unwrap();
 
     let (target, _target_dir) = app_state("import-no-accounts-target");
-    let consoles = inspect(&target, &exported).await.unwrap().consoles;
+    let workspaces = inspect(&target, &exported).await.unwrap().workspaces;
 
-    assert!(consoles[0].account_fallbacks.is_empty());
-    assert!(consoles[0].projects[0].account_fallbacks.is_empty());
+    assert!(workspaces[0].account_fallbacks.is_empty());
+    assert!(workspaces[0].projects[0].account_fallbacks.is_empty());
 }
 
 #[tokio::test]
@@ -206,17 +206,17 @@ async fn a_path_written_on_another_operating_system_is_marked_and_offers_only_a_
     let own = project("own", &host_path("/gone/layout/app"));
     let bare = project("bare", "app");
     let mut document = with_settings(
-        document(vec![console("Hub", vec![foreign, own, bare])]),
+        document(vec![workspace("Hub", vec![foreign, own, bare])]),
         false,
         false,
     );
     document["settings"]["default_clone_dir"] = json!(document_dir.to_string_lossy());
 
-    let consoles = inspect(&state, &document)
+    let workspaces = inspect(&state, &document)
         .await
         .expect("inspected")
-        .consoles;
-    let projects = &consoles[0].projects;
+        .workspaces;
+    let projects = &workspaces[0].projects;
 
     assert!(projects[0].foreign_path);
     assert_eq!(projects[0].offers.exported_path, None);

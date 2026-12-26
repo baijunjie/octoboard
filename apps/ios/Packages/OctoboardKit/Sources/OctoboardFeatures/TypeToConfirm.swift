@@ -31,7 +31,7 @@ private struct TypeToConfirmModifier: ViewModifier {
   func body(content: Content) -> some View {
     let word = l.shared("dialog.typeToConfirm.delete")
     let instruction = l.shared("dialog.typeToConfirm.label", l.isolated(word))
-    let confirmed = ConsoleForm.confirmsDeletion(typed: typed, word: word)
+    let confirmed = WorkspaceForm.confirmsDeletion(typed: typed, word: word)
     content
       .alert(title, isPresented: $isPresented) {
         TextField(instruction, text: $typed, prompt: Text(verbatim: ""))

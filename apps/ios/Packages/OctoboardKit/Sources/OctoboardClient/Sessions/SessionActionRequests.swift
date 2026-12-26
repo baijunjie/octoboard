@@ -58,7 +58,7 @@ public enum SessionActionRequests {
   /// Archiving `session`, with the choices its confirmation made over the branches, worktrees and processes.
   public static func archive(
     _ session: ControlOutput.Session, cleanup: BranchCleanup = BranchCleanup(items: []),
-    processes: ProcessStopping = ProcessStopping(trees: [], isConsoleSession: { _ in false })
+    processes: ProcessStopping = ProcessStopping(trees: [], isHubSession: { _ in false })
   ) -> SessionRequest {
     let choices = cleanup.choices
     return SessionRequest(
@@ -96,7 +96,7 @@ public enum SessionActionRequests {
     return SessionRequest(
       body: .deleteArchivedSessions(
         .init(
-          console: scope.console, project: scope.project,
+          workspace: scope.workspace, project: scope.project,
           trashAgentRecords: trashRecords, forceRemove: choices.forceRemove, keep: choices.keep)),
       failureTitleKey: "dialog.deleteArchived.failedTitle")
   }

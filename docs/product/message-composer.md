@@ -495,7 +495,7 @@ these differences:
   message turns out to have been sent. A failure notice, or a warning to acknowledge (see "Notices to acknowledge" in
   `docs/product/error-alerts.md`), about a session that shows no
   composer, such as `queued_message_discarded` for an archived session, raises the error alert. Any other notice about such a session shows as a toast titled with where the session
-  is — its project, or the console whose console session it is — with the notice under it, and dismisses itself after
+  is — its project, or the workspace whose hub session it is — with the notice under it, and dismisses itself after
   about 5 seconds; it is not kept for the composer, and the notice being withdrawn later does not take a toast already
   shown away.
 - **When the agent waits for an answer**, VoiceOver announces the prompt and the Send button's hint directs the

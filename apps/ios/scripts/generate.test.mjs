@@ -135,7 +135,7 @@ test("a variant rule chooses what the code's own function chooses, by literal, n
     [(params) => (params.field === "name" || params.field === "description" ? params.field : undefined), [{ field: "name" }, { field: "description" }, { field: "other" }, {}]],
     [(params) => (/^\d+$/.test(params.resets_at ?? "") ? "resets" : undefined), [{ resets_at: "0" }, { resets_at: "1700000000" }, { resets_at: "soon" }, {}]],
     [(params) => (params.signing_in !== "true" ? undefined : /^[1-9]\d*$/.test(params.sessions ?? "") ? "both" : "signingIn"), [{ signing_in: "true", sessions: "2" }, { signing_in: "true", sessions: "0" }, { signing_in: "true" }, { sessions: "2" }]],
-    [(params) => (params.console_name ? "import" : undefined), [{ console_name: "Work" }, { console_name: "" }, {}]],
+    [(params) => (params.workspace_name ? "import" : undefined), [{ workspace_name: "Work" }, { workspace_name: "" }, {}]],
   ];
   for (const [variantOf, samples] of cases) {
     const rule = variantRule(variantOf);

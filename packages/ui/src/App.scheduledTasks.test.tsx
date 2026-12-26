@@ -8,8 +8,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { errorAlerts } from "./components/alerts/errorAlerts";
 import { framesAsTimers, settleFrames } from "./components/dialog/dialogTestSupport";
 import { MODAL_CLOSE_SETTLE_MS } from "./components/focus/modalFocus";
-import { fakeDaemon, mountApp, pressElement, pressMenuItem, railConsole, regionOfFocus, row, stubWindow } from "./appTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { fakeDaemon, mountApp, pressElement, pressMenuItem, railWorkspace, regionOfFocus, row, stubWindow } from "./appTestSupport";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { t } from "./i18n/language";
 import type { PlatformAdapter, RemoteDaemonEntry } from "./platform";
 import type { ScheduledTask, ScheduledTaskRun, Session } from "./protocol";
@@ -46,15 +46,15 @@ vi.mock("./app/useTerminalQuoteTarget", async (importOriginal) => {
   };
 });
 
-const main = consoleOf("c-main", "Main");
-const second = consoleOf("c-second", "Second");
+const main = workspaceOf("c-main", "Main");
+const second = workspaceOf("c-second", "Second");
 const site = projectOf("p-site", main.id, "Website");
 const fix = sessionOf("s-fix", main.id, site.id, "Fix header", "idle");
 
 function taskOf(id: string, title: string): ScheduledTask {
   return {
     id,
-    console_id: main.id,
+    workspace_id: main.id,
     project_id: null,
     launch: { title, compatibility: {} },
     prompt: "Summarise yesterday's commits",
@@ -103,12 +103,12 @@ beforeEach(() => {
   acknowledgeAllAlerts();
 });
 
-/** The window over two consoles, Main current with a session selected, holding `tasks` as the daemon listed them, and
+/** The window over two workspaces, Main current with a session selected, holding `tasks` as the daemon listed them, and
  * `runs` as it listed their runs. */
 async function mountWindow(tasks: ScheduledTask[] = [REPORT, CLEANUP], platform?: PlatformAdapter, { runs = [], sessions = [] }: { runs?: ScheduledTaskRun[]; sessions?: Session[] } = {}) {
   stubWindow(1400);
   const daemon: Daemon = fakeDaemon({
-    ...snapshotState({ consoles: [main, second], projects: [site], sessions: [fix, ...sessions] }),
+    ...snapshotState({ workspaces: [main, second], projects: [site], sessions: [fix, ...sessions] }),
     scheduledTasks: new Map(tasks.map((task) => [task.id, task])),
     scheduledTaskRuns: new Map(tasks.map((task) => [task.id, runs.filter((run) => run.task_id === task.id)])),
   }, (body) => {
@@ -149,7 +149,7 @@ it("shows the page in place of the sessions, the sidebar listing the tasks, the 
   // Hidden, not unmounted.
   expect(hidden(terminal)).toBe(true);
   expect(isCurrent(tasksButton())).toBe(true);
-  expect(isCurrent(railConsole(main.name))).toBe(false);
+  expect(isCurrent(railWorkspace(main.name))).toBe(false);
   // Opened from the rail, focus moves into the page.
   expect(page()!.contains(document.activeElement)).toBe(true);
 });
@@ -167,12 +167,12 @@ it("keeps Back, Forward and the sidebar's toggle in the top bar, and names the p
   expect(topBar().textContent).toContain("Weekly cleanup");
 });
 
-it("leaves the page for the console whose avatar is chosen", async () => {
+it("leaves the page for the workspace whose avatar is chosen", async () => {
   await mountWindow();
   await showPage();
-  await pressElement(railConsole(second.name));
+  await pressElement(railWorkspace(second.name));
   expect(page()).toBeNull();
-  expect(isCurrent(railConsole(second.name))).toBe(true);
+  expect(isCurrent(railWorkspace(second.name))).toBe(true);
   expect(isCurrent(tasksButton())).toBe(false);
 });
 
@@ -251,7 +251,7 @@ it("has no button while the daemon has not been read from, where the rail holds 
   expect(tasksButton()).toBeNull();
 });
 
-it("shows a session a run started in place of the page, though it is a session of the console the page was opened over", async () => {
+it("shows a session a run started in place of the page, though it is a session of the workspace the page was opened over", async () => {
   const started = sessionOf("s-started", main.id, site.id, "Morning session", "idle");
   const run: ScheduledTaskRun = { id: "r-1", task_id: REPORT.id, ran_at: 1, due_at: null, trigger: "run_now", outcome: { kind: "started", session: started.id, started_independent: false } };
   await mountWindow([REPORT, CLEANUP], undefined, { runs: [run], sessions: [started] });
@@ -293,7 +293,7 @@ it("opens the page on the task whose failed run's notification is chosen", async
 
 it("shows nothing of a failed listing of the tasks, and raises no alert, in a window where the page is not open", async () => {
   stubWindow(1400);
-  const daemon = fakeDaemon(snapshotState({ consoles: [main], projects: [site], sessions: [fix] }), (body) => {
+  const daemon = fakeDaemon(snapshotState({ workspaces: [main], projects: [site], sessions: [fix] }), (body) => {
     if (body.type === "list_scheduled_tasks") throw daemonError("internal_error", { detail: "database is locked" });
     return defaultDaemonReply(body);
   });

@@ -19,9 +19,9 @@ const preview = useTemplateRef("preview");
 useSectionReveal(page);
 useSeoMeta({
   title: () => t("codingAgentsSeoTitle"),
-  description: () => t("workspaceSeoSummary"),
+  description: () => t("appSeoSummary"),
   ogTitle: () => t("codingAgentsSeoTitle"),
-  ogDescription: () => t("workspaceSeoSummary"),
+  ogDescription: () => t("appSeoSummary"),
 });
 </script>
 
@@ -41,11 +41,11 @@ useSeoMeta({
             <span class="red-square" aria-hidden="true" />{{ t("brandSlogan") }}
           </p>
           <h1>
-            <span>{{ t("workspaceTitle") }}</span
-            ><span>{{ t("workspaceTitleSecond") }}</span
-            ><span class="metal-type">{{ t("workspaceTitleAccent") }}</span>
+            <span>{{ t("heroTitle") }}</span
+            ><span>{{ t("heroTitleSecond") }}</span
+            ><span class="metal-type">{{ t("heroTitleAccent") }}</span>
           </h1>
-          <p class="hero-description">{{ t("workspaceIntroduction") }}</p>
+          <p class="hero-description">{{ t("appIntroduction") }}</p>
           <div class="hero-actions">
             <NuxtLink :to="localePath('/download/')" class="button"
             ><SiteIcon name="download-simple" />{{ t("downloadCta") }}</NuxtLink
@@ -82,7 +82,7 @@ useSeoMeta({
       </div>
       <div class="hero-bottom wrap">
         <div class="agent-rail">
-          <span class="eyebrow">{{ t("workspaceAgentLabel") }}</span>
+          <span class="eyebrow">{{ t("heroAgentLabel") }}</span>
           <div>
             <span v-for="agent in heroAgents" :key="agent.icon"
             ><AgentMark :agent="agent.icon" />{{ agent.name }}</span

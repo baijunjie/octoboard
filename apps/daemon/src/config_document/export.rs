@@ -1,4 +1,4 @@
-//! The configuration document: what the consoles' and projects' configuration, the application's
+//! The configuration document: what the workspaces' and projects' configuration, the application's
 //! settings and the account structure look like once they have been lifted out of this machine's
 //! database, each region on its own. `apps/daemon/PROTOCOL.md`
 //! ("Configuration export") is the specification; the types are in `protocol` and this module
@@ -9,9 +9,9 @@
 //! [`CONFIGURATION_VERSION`] identify it, and nothing in it is a database id.
 //!
 //! What it leaves out is deliberate. A session, a page, a transcript and a trust record are state
-//! of this machine and not configuration. A console's `workdir` is left out because the daemon
-//! derives it from the console's id when the console is created, so it would carry that id and
-//! Octoboard's own layout, and an import makes its own. An account referenced by a console or a
+//! of this machine and not configuration. A workspace's `workdir` is left out because the daemon
+//! derives it from the workspace's id when the workspace is created, so it would carry that id and
+//! Octoboard's own layout, and an import makes its own. An account referenced by a workspace or a
 //! project travels, when the export holds the accounts region and only then, as its name alone
 //! ([`AccountName`]) and never as an id or a `config_dir`, since an id means nothing elsewhere and
 //! the directory is this machine's layout. The accounts region ([`DocumentAccounts`]) is the one
@@ -29,29 +29,29 @@ use anyhow::Result;
 use crate::hostfs::dir_key;
 use crate::project_git::remote_url;
 use crate::protocol::{
-    error_code, Account, AccountName, AgentId, CodedError, ConfigurationDocument, Console,
-    DocumentAccount, DocumentAccounts, DocumentAgentAccounts, DocumentAgentSettings,
-    DocumentConsole, DocumentDefaultAccount, DocumentMemoryEntry, DocumentProject,
-    DocumentSettings, ExportedConsoles, MemoryScope, PerAgent, Project, ProjectAccount,
-    ProjectAccountRef, SettingsSection, CONFIGURATION_FORMAT, CONFIGURATION_VERSION,
+    error_code, Account, AccountName, AgentId, CodedError, ConfigurationDocument, DocumentAccount,
+    DocumentAccounts, DocumentAgentAccounts, DocumentAgentSettings, DocumentDefaultAccount,
+    DocumentMemoryEntry, DocumentProject, DocumentSettings, DocumentWorkspace, ExportedWorkspaces,
+    MemoryScope, PerAgent, Project, ProjectAccount, ProjectAccountRef, SettingsSection, Workspace,
+    CONFIGURATION_FORMAT, CONFIGURATION_VERSION,
 };
 use crate::store::Store;
 
-/// Which consoles an export holds, as `build` takes it.
+/// Which workspaces an export holds, as `build` takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ConsoleScope {
+pub enum WorkspaceScope {
     One(String),
-    /// The console `0` with only those of its projects whose ids are `1`.
+    /// The workspace `0` with only those of its projects whose ids are `1`.
     Projects(String, Vec<String>),
     All,
     None,
 }
 
-/// What an export holds: its consoles and projects, the sections of the application settings and
+/// What an export holds: its workspaces and projects, the sections of the application settings and
 /// the accounts, each chosen on its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Selection {
-    pub consoles: ConsoleScope,
+    pub workspaces: WorkspaceScope,
     /// In Settings order, without repeats; empty writes no `settings` region.
     pub settings: Vec<SettingsSection>,
     pub accounts: bool,
@@ -62,12 +62,12 @@ pub struct Selection {
 }
 
 impl Selection {
-    /// Every console, every section of the application settings and no accounts: what an export
+    /// Every workspace, every section of the application settings and no accounts: what an export
     /// with no choices made holds.
     #[cfg(test)]
     pub fn full(paths: bool) -> Self {
         Self {
-            consoles: ConsoleScope::All,
+            workspaces: WorkspaceScope::All,
             settings: SettingsSection::ALL.to_vec(),
             accounts: false,
             connectors: false,
@@ -75,11 +75,11 @@ impl Selection {
         }
     }
 
-    /// The console `id` alone.
+    /// The workspace `id` alone.
     #[cfg(test)]
-    pub fn console(id: &str, paths: bool) -> Self {
+    pub fn workspace(id: &str, paths: bool) -> Self {
         Self {
-            consoles: ConsoleScope::One(id.to_string()),
+            workspaces: WorkspaceScope::One(id.to_string()),
             settings: Vec::new(),
             accounts: false,
             connectors: false,
@@ -89,49 +89,49 @@ impl Selection {
 
     /// The selection a request's fields make, with the absent ones as `export_configuration`
     /// documents them. A selection that holds nothing is refused with `export_empty`, and `one`
-    /// without a console with `field_required`. `projects` is read only for `one`.
+    /// without a workspace with `field_required`. `projects` is read only for `one`.
     pub fn from_request(
-        console: Option<String>,
-        consoles: Option<ExportedConsoles>,
+        workspace: Option<String>,
+        workspaces: Option<ExportedWorkspaces>,
         projects: Option<Vec<String>>,
         settings_sections: Option<Vec<SettingsSection>>,
         include_accounts: Option<bool>,
         include_connectors: Option<bool>,
         paths: bool,
     ) -> Result<Self> {
-        // The one console exported, whether `consoles` says `one` or leaves it to `console`;
+        // The one workspace exported, whether `workspaces` says `one` or leaves it to `workspace`;
         // `projects` narrows it the same way either way.
-        let one_console = match consoles {
-            Some(ExportedConsoles::None | ExportedConsoles::All) => None,
-            Some(ExportedConsoles::One) => Some(console.ok_or_else(|| {
+        let one_workspace = match workspaces {
+            Some(ExportedWorkspaces::None | ExportedWorkspaces::All) => None,
+            Some(ExportedWorkspaces::One) => Some(workspace.ok_or_else(|| {
                 CodedError::raised(
                     error_code::FIELD_REQUIRED,
-                    "`console` is required when `consoles` is `one`",
-                    &[("field", "console")],
+                    "`workspace` is required when `workspaces` is `one`",
+                    &[("field", "workspace")],
                 )
             })?),
-            None => console,
+            None => workspace,
         };
-        let consoles = match (consoles, one_console) {
-            (_, Some(console)) => match projects {
-                Some(projects) => ConsoleScope::Projects(console, projects),
-                None => ConsoleScope::One(console),
+        let workspaces = match (workspaces, one_workspace) {
+            (_, Some(workspace)) => match projects {
+                Some(projects) => WorkspaceScope::Projects(workspace, projects),
+                None => WorkspaceScope::One(workspace),
             },
-            (Some(ExportedConsoles::None), None) => ConsoleScope::None,
-            (_, None) => ConsoleScope::All,
+            (Some(ExportedWorkspaces::None), None) => WorkspaceScope::None,
+            (_, None) => WorkspaceScope::All,
         };
         let selection = Self {
             settings: match settings_sections {
                 Some(sections) => SettingsSection::normalized(&sections),
-                None if consoles == ConsoleScope::All => SettingsSection::ALL.to_vec(),
+                None if workspaces == WorkspaceScope::All => SettingsSection::ALL.to_vec(),
                 None => Vec::new(),
             },
             accounts: include_accounts.unwrap_or(false),
             connectors: include_connectors.unwrap_or(false),
-            consoles,
+            workspaces,
             paths,
         };
-        if selection.consoles == ConsoleScope::None
+        if selection.workspaces == WorkspaceScope::None
             && selection.settings.is_empty()
             && !selection.accounts
             && !selection.connectors
@@ -146,23 +146,25 @@ impl Selection {
     }
 }
 
-/// The document `selection` asks for. A console that does not exist is refused rather than
-/// exported as an empty document, and so is a listed project that is not one of the console's. Without `paths` a project's `path` is only its last segment, so
+/// The document `selection` asks for. A workspace that does not exist is refused rather than
+/// exported as an empty document, and so is a listed project that is not one of the workspace's. Without `paths` a project's `path` is only its last segment, so
 /// the document carries nothing of this machine's layout; an import takes such a name for what it
 /// is (see `config_document::import`).
 pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocument> {
-    let mut consoles = match &selection.consoles {
-        ConsoleScope::One(id) | ConsoleScope::Projects(id, _) => vec![store.require_console(id)?],
-        ConsoleScope::All => store.list_consoles()?,
-        ConsoleScope::None => Vec::new(),
+    let mut workspaces = match &selection.workspaces {
+        WorkspaceScope::One(id) | WorkspaceScope::Projects(id, _) => {
+            vec![store.require_workspace(id)?]
+        }
+        WorkspaceScope::All => store.list_workspaces()?,
+        WorkspaceScope::None => Vec::new(),
     };
     let include_paths = selection.paths;
     // Ordered here and not left to the queries, which `snapshot` shares and which leave ties
-    // undefined: consoles are created in quick succession and a console's projects may share a
+    // undefined: workspaces are created in quick succession and a workspace's projects may share a
     // name. The id only breaks a tie and does not reach the document.
-    consoles.sort_by(|a, b| (a.created_at, &a.id).cmp(&(b.created_at, &b.id)));
+    workspaces.sort_by(|a, b| (a.created_at, &a.id).cmp(&(b.created_at, &b.id)));
     let all_accounts = store.list_accounts()?;
-    // Without the accounts region nothing names an account: a console or project that referenced
+    // Without the accounts region nothing names an account: a workspace or project that referenced
     // one is written as it is once the account is gone, using the agent's default account (or
     // inheriting, for a project), so an import elsewhere finds no account missing.
     let accounts: HashMap<String, Account> = if selection.accounts {
@@ -175,11 +177,11 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
         HashMap::new()
     };
     let mut projects = store.list_projects()?;
-    if let ConsoleScope::Projects(console, wanted) = &selection.consoles {
+    if let WorkspaceScope::Projects(workspace, wanted) = &selection.workspaces {
         if let Some(stray) = wanted.iter().find(|id| {
             !projects
                 .iter()
-                .any(|p| &p.id == *id && &p.console_id == console)
+                .any(|p| &p.id == *id && &p.workspace_id == workspace)
         }) {
             return Err(CodedError::unknown_project(stray));
         }
@@ -245,23 +247,29 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
         None
     };
     let connectors = if selection.connectors {
-        let console_ids: Vec<String> = consoles.iter().map(|console| console.id.clone()).collect();
-        Some(super::connectors::document_connectors(store, &console_ids)?)
+        let workspace_ids: Vec<String> = workspaces
+            .iter()
+            .map(|workspace| workspace.id.clone())
+            .collect();
+        Some(super::connectors::document_connectors(
+            store,
+            &workspace_ids,
+        )?)
     } else {
         None
     };
 
-    let consoles = consoles
+    let workspaces = workspaces
         .into_iter()
-        .map(|console| {
+        .map(|workspace| {
             let own = projects
                 .iter()
-                .filter(|project| project.console_id == console.id)
+                .filter(|project| project.workspace_id == workspace.id)
                 .cloned()
                 .collect();
-            let memories = document_memories(store, &console.id)?;
-            Ok(document_console(
-                &console,
+            let memories = document_memories(store, &workspace.id)?;
+            Ok(document_workspace(
+                &workspace,
                 own,
                 memories,
                 &accounts,
@@ -276,7 +284,7 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
         settings,
         accounts: document_accounts,
         connectors,
-        consoles,
+        workspaces,
     })
 }
 
@@ -389,12 +397,12 @@ fn document_directory(dir: &str, home: &Path) -> String {
     }
 }
 
-/// The memory entries of `console_id` a document carries, the most recently updated first: every
+/// The memory entries of `workspace_id` a document carries, the most recently updated first: every
 /// one but the local ones, which hold only on this machine and would be wrong on another. Their
 /// ids stay behind: an import gives each a new one. A project's place's memory never travels.
-fn document_memories(store: &Store, console_id: &str) -> Result<Vec<DocumentMemoryEntry>> {
-    let scope = MemoryScope::Console {
-        console_id: console_id.to_string(),
+fn document_memories(store: &Store, workspace_id: &str) -> Result<Vec<DocumentMemoryEntry>> {
+    let scope = MemoryScope::Workspace {
+        workspace_id: workspace_id.to_string(),
     };
     Ok(store
         .memories(&scope)?
@@ -407,24 +415,24 @@ fn document_memories(store: &Store, console_id: &str) -> Result<Vec<DocumentMemo
         .collect())
 }
 
-fn document_console(
-    console: &Console,
+fn document_workspace(
+    workspace: &Workspace,
     projects: Vec<Project>,
     memories: Vec<DocumentMemoryEntry>,
     accounts: &HashMap<String, Account>,
     include_paths: bool,
-) -> DocumentConsole {
-    DocumentConsole {
-        name: console.name.clone(),
-        icon: console.icon.clone(),
-        default_agent: console.default_agent,
-        project_session_agent: console.project_session_agent,
+) -> DocumentWorkspace {
+    DocumentWorkspace {
+        name: workspace.name.clone(),
+        icon: workspace.icon.clone(),
+        default_agent: workspace.default_agent,
+        project_session_agent: workspace.project_session_agent,
         accounts: PerAgent::from_fn(|agent| {
-            account_ref(accounts, agent, console.accounts.get(agent).as_deref())
+            account_ref(accounts, agent, workspace.accounts.get(agent).as_deref())
         }),
-        launch: super::exported_launches(console.launch.clone()),
-        project_session_launch: super::exported_launches(console.project_session_launch.clone()),
-        console_session_prompt: console.console_session_prompt.clone(),
+        launch: super::exported_launches(workspace.launch.clone()),
+        project_session_launch: super::exported_launches(workspace.project_session_launch.clone()),
+        hub_session_prompt: workspace.hub_session_prompt.clone(),
         memories: Some(memories),
         projects: projects
             .into_iter()
@@ -503,27 +511,27 @@ mod tests {
     use crate::store::LOCAL_HOST_ID;
     use crate::test_support::bare_session;
 
-    fn console(id: &str, name: &str) -> Console {
-        Console {
+    fn workspace(id: &str, name: &str) -> Workspace {
+        Workspace {
             id: id.to_string(),
             name: name.to_string(),
-            workdir: format!("/consoles/{id}"),
+            workdir: format!("/workspaces/{id}"),
             default_agent: AgentId::CODEX,
             project_session_agent: None,
             accounts: Default::default(),
             launch: Default::default(),
             project_session_launch: Default::default(),
             icon: None,
-            console_session_prompt: None,
+            hub_session_prompt: None,
             created_at: 0,
             versions: Default::default(),
         }
     }
 
-    fn project(id: &str, console_id: &str, name: &str) -> Project {
+    fn project(id: &str, workspace_id: &str, name: &str) -> Project {
         Project {
             id: id.to_string(),
-            console_id: console_id.to_string(),
+            workspace_id: workspace_id.to_string(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: name.to_string(),
             path: format!("/work/{name}"),
@@ -554,7 +562,7 @@ mod tests {
         }
     }
 
-    /// One console holding every kind of project, and two more beside it. Consoles and projects are
+    /// One workspace holding every kind of project, and two more beside it. Workspaces and projects are
     /// inserted in the opposite order to the one they are exported in, so insertion order (what a
     /// query without an `ORDER BY` returns) cannot pass for the right one.
     fn populated(store: &Store) {
@@ -575,7 +583,7 @@ mod tests {
             ))
             .unwrap();
 
-        let mut hub = console("console-1", "Hub");
+        let mut hub = workspace("workspace-1", "Hub");
         hub.created_at = 2000;
         hub.icon = Some("data:image/png;base64,AAAA".to_string());
         hub.accounts[AgentId::CLAUDE] = Some("acct-1".to_string());
@@ -584,18 +592,25 @@ mod tests {
         hub.accounts[AgentId::GROK] = Some("acct-1".to_string());
         hub.launch[AgentId::CLAUDE].model = Some("opus".to_string());
         hub.launch[AgentId::CLAUDE].effort = Some("some-future-level".to_string());
-        hub.console_session_prompt = Some("Be brief.".to_string());
-        store.insert_console(&hub).unwrap();
+        hub.hub_session_prompt = Some("Be brief.".to_string());
+        store.insert_workspace(&hub).unwrap();
         // Created at the same instant as each other and before `hub`; the id breaks the tie.
-        for id in ["console-3", "console-2"] {
-            let mut tied = console(id, if id == "console-2" { "Other" } else { "Third" });
+        for id in ["workspace-3", "workspace-2"] {
+            let mut tied = workspace(
+                id,
+                if id == "workspace-2" {
+                    "Other"
+                } else {
+                    "Third"
+                },
+            );
             tied.created_at = 1000;
-            store.insert_console(&tied).unwrap();
+            store.insert_workspace(&tied).unwrap();
         }
         store.set_auto_pull_repositories(true).unwrap();
         store.set_auto_delete_unresumable_archives(false).unwrap();
 
-        let mut cloned = project("project-1", "console-1", "cloned");
+        let mut cloned = project("project-1", "workspace-1", "cloned");
         cloned.source = ProjectSource::Git;
         cloned.remote_url = Some("git@example.com:team/cloned.git".to_string());
         cloned.default_agent = Some(AgentId::GROK);
@@ -613,25 +628,25 @@ mod tests {
         cloned.launch[AgentId::CODEX].effort = Some("high".to_string());
         // Not a git repository: exported like any other.
         store
-            .insert_project(&project("project-0", "console-1", "plain"))
+            .insert_project(&project("project-0", "workspace-1", "plain"))
             .unwrap();
         store.insert_project(&cloned).unwrap();
         // Two projects of one name, in the opposite order to their ids; the paths differ, as two
-        // projects of one console cannot share one.
+        // projects of one workspace cannot share one.
         for (id, path) in [("project-5", "/work/twin-b"), ("project-4", "/work/twin-a")] {
-            let mut twin = project(id, "console-1", "twin");
+            let mut twin = project(id, "workspace-1", "twin");
             twin.path = path.to_string();
             store.insert_project(&twin).unwrap();
         }
         store
-            .insert_project(&project("project-3", "console-2", "elsewhere"))
+            .insert_project(&project("project-3", "workspace-2", "elsewhere"))
             .unwrap();
     }
 
-    /// Everything a document is built from, for the single-console and full-export cases alike.
-    fn exported(console: Option<&str>) -> (ConfigurationDocument, String) {
-        exported_with(match console {
-            Some(id) => Selection::console(id, true),
+    /// Everything a document is built from, for the single-workspace and full-export cases alike.
+    fn exported(workspace: Option<&str>) -> (ConfigurationDocument, String) {
+        exported_with(match workspace {
+            Some(id) => Selection::workspace(id, true),
             None => Selection::full(true),
         })
     }
@@ -694,7 +709,7 @@ mod tests {
     }
 
     #[test]
-    fn a_full_export_holds_every_console_with_its_projects_and_the_application_settings() {
+    fn a_full_export_holds_every_workspace_with_its_projects_and_the_application_settings() {
         let (document, _, clone_dir) = exported_with_store(Selection::full(true));
 
         assert_eq!(
@@ -739,21 +754,25 @@ mod tests {
         ] {
             assert!(written.get(moved).is_none(), "{moved} is still in settings");
         }
-        let names = |console: &DocumentConsole| {
-            console
+        let names = |workspace: &DocumentWorkspace| {
+            workspace
                 .projects
                 .iter()
                 .map(|p| p.name.clone())
                 .collect::<Vec<_>>()
         };
-        let order: Vec<&str> = document.consoles.iter().map(|c| c.name.as_str()).collect();
+        let order: Vec<&str> = document
+            .workspaces
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect();
         assert_eq!(order, ["Other", "Third", "Hub"]);
-        assert_eq!(names(&document.consoles[0]), ["elsewhere"]);
+        assert_eq!(names(&document.workspaces[0]), ["elsewhere"]);
         assert_eq!(
-            names(&document.consoles[2]),
+            names(&document.workspaces[2]),
             ["cloned", "plain", "twin", "twin"]
         );
-        let twin_paths: Vec<&str> = document.consoles[2].projects[2..]
+        let twin_paths: Vec<&str> = document.workspaces[2].projects[2..]
             .iter()
             .map(|p| p.path.as_str())
             .collect();
@@ -763,10 +782,10 @@ mod tests {
             "the id breaks the tie"
         );
 
-        let hub = &document.consoles[2];
+        let hub = &document.workspaces[2];
         assert_eq!(hub.icon.as_deref(), Some("data:image/png;base64,AAAA"));
         assert_eq!(hub.launch[AgentId::CLAUDE].model.as_deref(), Some("opus"));
-        assert_eq!(hub.console_session_prompt.as_deref(), Some("Be brief."));
+        assert_eq!(hub.hub_session_prompt.as_deref(), Some("Be brief."));
         assert_eq!(
             hub.launch[AgentId::CLAUDE].effort.as_deref(),
             Some("some-future-level"),
@@ -807,15 +826,15 @@ mod tests {
         populated(&state.store);
         let document = build(&state.store, &Selection::full(false)).expect("built");
         let hub = document
-            .consoles
+            .workspaces
             .iter()
-            .find(|console| console.name == "Hub")
+            .find(|workspace| workspace.name == "Hub")
             .unwrap();
         assert_eq!(hub.projects[0].path, "cloned");
         let paths: Vec<&str> = document
-            .consoles
+            .workspaces
             .iter()
-            .flat_map(|console| &console.projects)
+            .flat_map(|workspace| &workspace.projects)
             .map(|project| project.path.as_str())
             .collect();
         assert!(paths.iter().all(|path| !path.contains('/')), "{paths:?}");
@@ -828,7 +847,7 @@ mod tests {
     fn an_export_without_paths_keeps_only_a_remote_that_can_be_cloned_from() {
         let (state, _dir) = crate::test_support::app_state("config-export-remotes");
         populated(&state.store);
-        let mut local = project("project-local", "console-1", "local-remote");
+        let mut local = project("project-local", "workspace-1", "local-remote");
         local.source = ProjectSource::Git;
         local.remote_url = Some("/Users/someone/origin.git".to_string());
         state.store.insert_project(&local).unwrap();
@@ -836,9 +855,9 @@ mod tests {
         let projects = |include_paths| {
             build(&state.store, &Selection::full(include_paths))
                 .expect("built")
-                .consoles
+                .workspaces
                 .into_iter()
-                .flat_map(|console| console.projects)
+                .flat_map(|workspace| workspace.projects)
                 .map(|project| (project.name, project.remote_url))
                 .collect::<HashMap<_, _>>()
         };
@@ -858,7 +877,7 @@ mod tests {
     fn a_credential_in_a_recorded_remote_is_left_out_of_the_document() {
         let (state, _dir) = crate::test_support::app_state("config-export-credentials");
         populated(&state.store);
-        let mut secret = project("project-secret", "console-1", "secret");
+        let mut secret = project("project-secret", "workspace-1", "secret");
         secret.source = ProjectSource::Git;
         secret.remote_url = Some("https://user:token@example.com/team/secret.git".to_string());
         state.store.insert_project(&secret).unwrap();
@@ -866,9 +885,9 @@ mod tests {
         for include_paths in [true, false] {
             let remote = build(&state.store, &Selection::full(include_paths))
                 .expect("built")
-                .consoles
+                .workspaces
                 .into_iter()
-                .flat_map(|console| console.projects)
+                .flat_map(|workspace| workspace.projects)
                 .find(|project| project.name == "secret")
                 .and_then(|project| project.remote_url);
             assert_eq!(
@@ -887,21 +906,21 @@ mod tests {
     }
 
     #[test]
-    fn a_single_console_export_holds_that_console_alone_and_no_application_settings() {
-        let (document, _) = exported(Some("console-2"));
+    fn a_single_workspace_export_holds_that_workspace_alone_and_no_application_settings() {
+        let (document, _) = exported(Some("workspace-2"));
 
         assert_eq!(document.settings, None);
-        assert_eq!(document.consoles.len(), 1);
-        assert_eq!(document.consoles[0].name, "Other");
-        assert_eq!(document.consoles[0].projects.len(), 1);
-        assert_eq!(document.consoles[0].projects[0].name, "elsewhere");
+        assert_eq!(document.workspaces.len(), 1);
+        assert_eq!(document.workspaces[0].name, "Other");
+        assert_eq!(document.workspaces[0].projects.len(), 1);
+        assert_eq!(document.workspaces[0].projects[0].name, "elsewhere");
     }
 
-    /// The selection of the one console `console` with `projects` as the request lists them.
-    fn one_console_with(console: &str, projects: Option<Vec<&str>>) -> Selection {
+    /// The selection of the one workspace `workspace` with `projects` as the request lists them.
+    fn one_workspace_with(workspace: &str, projects: Option<Vec<&str>>) -> Selection {
         Selection::from_request(
-            Some(console.to_string()),
-            Some(ExportedConsoles::One),
+            Some(workspace.to_string()),
+            Some(ExportedWorkspaces::One),
             projects.map(|ids| ids.into_iter().map(str::to_string).collect()),
             None,
             None,
@@ -912,7 +931,7 @@ mod tests {
     }
 
     fn project_names(document: &ConfigurationDocument) -> Vec<&str> {
-        document.consoles[0]
+        document.workspaces[0]
             .projects
             .iter()
             .map(|p| p.name.as_str())
@@ -920,9 +939,9 @@ mod tests {
     }
 
     #[test]
-    fn a_one_console_export_without_projects_holds_every_project_of_the_console() {
-        let (document, _) = exported_with(one_console_with("console-1", None));
-        assert_eq!(document.consoles.len(), 1);
+    fn a_one_workspace_export_without_projects_holds_every_project_of_the_workspace() {
+        let (document, _) = exported_with(one_workspace_with("workspace-1", None));
+        assert_eq!(document.workspaces.len(), 1);
         assert_eq!(
             project_names(&document),
             ["cloned", "plain", "twin", "twin"]
@@ -930,42 +949,43 @@ mod tests {
     }
 
     #[test]
-    fn a_one_console_export_with_projects_holds_only_those_in_the_order_of_any_export() {
+    fn a_one_workspace_export_with_projects_holds_only_those_in_the_order_of_any_export() {
         // Listed in the opposite order to the one they are exported in.
-        let (document, _) = exported_with(one_console_with(
-            "console-1",
+        let (document, _) = exported_with(one_workspace_with(
+            "workspace-1",
             Some(vec!["project-5", "project-1"]),
         ));
-        assert_eq!(document.consoles.len(), 1);
-        assert_eq!(document.consoles[0].name, "Hub");
+        assert_eq!(document.workspaces.len(), 1);
+        assert_eq!(document.workspaces[0].name, "Hub");
         assert_eq!(project_names(&document), ["cloned", "twin"]);
-        assert_eq!(document.consoles[0].projects[1].path, "/work/twin-b");
+        assert_eq!(document.workspaces[0].projects[1].path, "/work/twin-b");
         // The projects chosen are the whole of what they are in a full export.
-        let cloned = &document.consoles[0].projects[0];
+        let cloned = &document.workspaces[0].projects[0];
         assert_eq!(cloned.tags, ["backend", "Rust"]);
         assert!(cloned.pinned);
     }
 
     #[test]
-    fn a_one_console_export_with_no_projects_still_holds_the_console_and_what_belongs_to_it() {
-        let (document, _) = exported_with(one_console_with("console-1", Some(Vec::new())));
-        assert_eq!(document.consoles.len(), 1);
-        let hub = &document.consoles[0];
+    fn a_one_workspace_export_with_no_projects_still_holds_the_workspace_and_what_belongs_to_it() {
+        let (document, _) = exported_with(one_workspace_with("workspace-1", Some(Vec::new())));
+        assert_eq!(document.workspaces.len(), 1);
+        let hub = &document.workspaces[0];
         assert_eq!(hub.name, "Hub");
         assert_eq!(hub.icon.as_deref(), Some("data:image/png;base64,AAAA"));
-        assert_eq!(hub.console_session_prompt.as_deref(), Some("Be brief."));
+        assert_eq!(hub.hub_session_prompt.as_deref(), Some("Be brief."));
         assert!(hub.projects.is_empty());
     }
 
     #[test]
-    fn a_project_that_is_not_one_of_the_consoles_is_refused_with_its_id_and_nothing_is_exported() {
+    fn a_project_that_is_not_one_of_the_workspaces_is_refused_with_its_id_and_nothing_is_exported()
+    {
         let (state, _dir) = crate::test_support::app_state("config-export-stray-project");
         populated(&state.store);
-        // `project-3` belongs to another console, the others to none at all; one stray id among
+        // `project-3` belongs to another workspace, the others to none at all; one stray id among
         // valid ones refuses the whole export.
         for stray in ["project-3", "no-such-project"] {
-            let selection = one_console_with("console-1", Some(vec!["project-1", stray]));
-            let err = build(&state.store, &selection).expect_err("not a project of the console");
+            let selection = one_workspace_with("workspace-1", Some(vec!["project-1", stray]));
+            let err = build(&state.store, &selection).expect_err("not a project of the workspace");
             let coded = err.downcast_ref::<CodedError>().expect("coded");
             assert_eq!(coded.code, error_code::UNKNOWN_PROJECT);
             assert_eq!(coded.params.get("project").map(String::as_str), Some(stray));
@@ -973,12 +993,12 @@ mod tests {
     }
 
     #[test]
-    fn projects_are_read_only_for_one_console() {
-        use ExportedConsoles::{All, None as NoConsoles, One};
-        let with_projects = |consoles| {
+    fn projects_are_read_only_for_one_workspace() {
+        use ExportedWorkspaces::{All, None as NoWorkspaces, One};
+        let with_projects = |workspaces| {
             Selection::from_request(
-                Some("console-1".to_string()),
-                Some(consoles),
+                Some("workspace-1".to_string()),
+                Some(workspaces),
                 Some(vec!["no-such-project".to_string()]),
                 None,
                 Some(true),
@@ -987,17 +1007,20 @@ mod tests {
             )
             .unwrap()
         };
-        assert_eq!(with_projects(All).consoles, ConsoleScope::All);
-        assert_eq!(with_projects(NoConsoles).consoles, ConsoleScope::None);
+        assert_eq!(with_projects(All).workspaces, WorkspaceScope::All);
+        assert_eq!(with_projects(NoWorkspaces).workspaces, WorkspaceScope::None);
         assert_eq!(
-            with_projects(One).consoles,
-            ConsoleScope::Projects("console-1".to_string(), vec!["no-such-project".to_string()])
+            with_projects(One).workspaces,
+            WorkspaceScope::Projects(
+                "workspace-1".to_string(),
+                vec!["no-such-project".to_string()]
+            )
         );
-        // `one` is also what a `console` alone says, and the list narrows it the same way; with no console
+        // `one` is also what a `workspace` alone says, and the list narrows it the same way; with no workspace
         // there is none to narrow, and the list is ignored.
-        let implied = |console: Option<&str>| {
+        let implied = |workspace: Option<&str>| {
             Selection::from_request(
-                console.map(str::to_string),
+                workspace.map(str::to_string),
                 None,
                 Some(vec!["project-1".to_string()]),
                 None,
@@ -1006,25 +1029,25 @@ mod tests {
                 true,
             )
             .unwrap()
-            .consoles
+            .workspaces
         };
         assert_eq!(
-            implied(Some("console-1")),
-            ConsoleScope::Projects("console-1".to_string(), vec!["project-1".to_string()])
+            implied(Some("workspace-1")),
+            WorkspaceScope::Projects("workspace-1".to_string(), vec!["project-1".to_string()])
         );
-        assert_eq!(implied(None), ConsoleScope::All);
-        // An export of every console ignores the list rather than refusing it.
+        assert_eq!(implied(None), WorkspaceScope::All);
+        // An export of every workspace ignores the list rather than refusing it.
         let (state, _dir) = crate::test_support::app_state("config-export-ignored-projects");
         populated(&state.store);
         let document = build(&state.store, &with_projects(All)).unwrap();
-        assert_eq!(document.consoles.len(), 3);
-        assert_eq!(document.consoles[2].projects.len(), 4);
+        assert_eq!(document.workspaces.len(), 3);
+        assert_eq!(document.workspaces[2].projects.len(), 4);
     }
 
     #[test]
     fn the_request_reads_projects_as_a_list_of_ids() {
         let parsed: crate::protocol::Request = serde_json::from_str(
-            r#"{"type":"export_configuration","console":"c","consoles":"one","projects":["a","b"]}"#,
+            r#"{"type":"export_configuration","workspace":"c","workspaces":"one","projects":["a","b"]}"#,
         )
         .unwrap();
         match parsed.body {
@@ -1034,7 +1057,7 @@ mod tests {
             other => panic!("{other:?}"),
         }
         let empty: crate::protocol::Request = serde_json::from_str(
-            r#"{"type":"export_configuration","console":"c","consoles":"one","projects":[]}"#,
+            r#"{"type":"export_configuration","workspace":"c","workspaces":"one","projects":[]}"#,
         )
         .unwrap();
         match empty.body {
@@ -1050,8 +1073,8 @@ mod tests {
         let (state, _dir) = crate::test_support::app_state("config-export-coordinator-projects");
         populated(&state.store);
         let request = |projects: Vec<&str>| RequestBody::ExportConfiguration {
-            console: Some("console-1".to_string()),
-            consoles: Some(ExportedConsoles::One),
+            workspace: Some("workspace-1".to_string()),
+            workspaces: Some(ExportedWorkspaces::One),
             projects: Some(projects.into_iter().map(str::to_string).collect()),
             settings_sections: None,
             include_accounts: None,
@@ -1073,7 +1096,7 @@ mod tests {
         let refused =
             crate::coordinator::handle(&state, Some("r2".to_string()), request(vec!["project-3"]))
                 .await
-                .expect_err("a project of another console");
+                .expect_err("a project of another workspace");
         let coded = refused.downcast_ref::<CodedError>().expect("coded");
         assert_eq!(coded.code, error_code::UNKNOWN_PROJECT);
     }
@@ -1082,10 +1105,10 @@ mod tests {
     fn an_account_travels_as_its_name_alone_and_a_reference_to_a_missing_account_is_dropped() {
         let (document, text) = exported_with(Selection {
             accounts: true,
-            ..Selection::console("console-1", true)
+            ..Selection::workspace("workspace-1", true)
         });
 
-        let hub = &document.consoles[0];
+        let hub = &document.workspaces[0];
         assert_eq!(
             hub.accounts[AgentId::CLAUDE],
             Some(AccountName {
@@ -1116,9 +1139,9 @@ mod tests {
             "acct-1",
             "acct-2",
             "acct-gone",
-            "console-1",
-            "console-2",
-            "console-3",
+            "workspace-1",
+            "workspace-2",
+            "workspace-3",
             "project-1",
             "project-0",
             "project-3",
@@ -1134,11 +1157,11 @@ mod tests {
 
     #[test]
     fn an_export_without_the_accounts_region_names_no_account_anywhere() {
-        let (document, text) = exported_with(Selection::console("console-1", true));
+        let (document, text) = exported_with(Selection::workspace("workspace-1", true));
 
-        let hub = &document.consoles[0];
+        let hub = &document.workspaces[0];
         for agent in AgentId::ALL {
-            assert_eq!(hub.accounts[agent], None, "the console uses the default");
+            assert_eq!(hub.accounts[agent], None, "the workspace uses the default");
             for project in &hub.projects {
                 assert!(
                     !matches!(project.accounts[agent], ProjectAccountRef::Account { .. }),
@@ -1186,7 +1209,7 @@ mod tests {
             .store
             .insert_session(&Session {
                 id: "session-2".to_string(),
-                kind: SessionKind::Console,
+                kind: SessionKind::Hub,
                 project_id: None,
                 title: "Hub".to_string(),
                 ..session_1()
@@ -1232,14 +1255,14 @@ mod tests {
     }
 
     fn request(
-        console: Option<&str>,
-        consoles: Option<ExportedConsoles>,
+        workspace: Option<&str>,
+        workspaces: Option<ExportedWorkspaces>,
         settings_sections: Option<Vec<SettingsSection>>,
         include_accounts: Option<bool>,
     ) -> Result<Selection> {
         Selection::from_request(
-            console.map(str::to_string),
-            consoles,
+            workspace.map(str::to_string),
+            workspaces,
             None,
             settings_sections,
             include_accounts,
@@ -1252,14 +1275,14 @@ mod tests {
     fn a_request_without_the_new_fields_means_what_it_always_did() {
         let selection = request(None, None, None, None).unwrap();
         assert_eq!(selection, Selection::full(true));
-        let selection = request(Some("console-1"), None, None, None).unwrap();
-        assert_eq!(selection, Selection::console("console-1", true));
+        let selection = request(Some("workspace-1"), None, None, None).unwrap();
+        assert_eq!(selection, Selection::workspace("workspace-1", true));
         let parsed: crate::protocol::Request =
-            serde_json::from_str(r#"{"type":"export_configuration","console":"c"}"#).unwrap();
+            serde_json::from_str(r#"{"type":"export_configuration","workspace":"c"}"#).unwrap();
         match parsed.body {
             RequestBody::ExportConfiguration {
-                console,
-                consoles,
+                workspace,
+                workspaces,
                 projects,
                 settings_sections,
                 include_accounts,
@@ -1267,8 +1290,8 @@ mod tests {
                 include_paths,
             } => assert_eq!(
                 (
-                    console.as_deref(),
-                    consoles,
+                    workspace.as_deref(),
+                    workspaces,
                     projects,
                     settings_sections,
                     include_accounts,
@@ -1281,17 +1304,17 @@ mod tests {
     }
 
     #[test]
-    fn each_region_is_chosen_on_its_own_and_settings_follow_the_consoles_only_while_unsaid() {
-        use ExportedConsoles::{All, None as NoConsoles, One};
+    fn each_region_is_chosen_on_its_own_and_settings_follow_the_workspaces_only_while_unsaid() {
+        use ExportedWorkspaces::{All, None as NoWorkspaces, One};
         let all = || SettingsSection::ALL.to_vec();
-        let selection = |consoles, settings, accounts| {
-            request(Some("console-1"), Some(consoles), settings, accounts).unwrap()
+        let selection = |workspaces, settings, accounts| {
+            request(Some("workspace-1"), Some(workspaces), settings, accounts).unwrap()
         };
         let one = selection(One, None, None);
         assert_eq!(
-            (one.consoles.clone(), one.settings, one.accounts),
+            (one.workspaces.clone(), one.settings, one.accounts),
             (
-                ConsoleScope::One("console-1".to_string()),
+                WorkspaceScope::One("workspace-1".to_string()),
                 Vec::new(),
                 false
             )
@@ -1299,17 +1322,17 @@ mod tests {
         let one_with_settings = selection(One, Some(all()), Some(true));
         assert!(one_with_settings.settings == all() && one_with_settings.accounts);
         let all_without_settings = selection(All, Some(Vec::new()), None);
-        assert_eq!(all_without_settings.consoles, ConsoleScope::All);
+        assert_eq!(all_without_settings.workspaces, WorkspaceScope::All);
         assert!(all_without_settings.settings.is_empty());
-        // `console` is read for `one` alone.
-        let none_with_accounts = selection(NoConsoles, None, Some(true));
-        assert_eq!(none_with_accounts.consoles, ConsoleScope::None);
+        // `workspace` is read for `one` alone.
+        let none_with_accounts = selection(NoWorkspaces, None, Some(true));
+        assert_eq!(none_with_accounts.workspaces, WorkspaceScope::None);
         assert!(none_with_accounts.settings.is_empty() && none_with_accounts.accounts);
-        assert_eq!(selection(NoConsoles, Some(all()), None).settings, all());
-        assert!(request(None, Some(NoConsoles), None, Some(true)).is_ok());
-        // Without a console, accounts alone leave the default meaning of the rest.
+        assert_eq!(selection(NoWorkspaces, Some(all()), None).settings, all());
+        assert!(request(None, Some(NoWorkspaces), None, Some(true)).is_ok());
+        // Without a workspace, accounts alone leave the default meaning of the rest.
         let only_accounts = request(None, None, None, Some(true)).unwrap();
-        assert_eq!(only_accounts.consoles, ConsoleScope::All);
+        assert_eq!(only_accounts.workspaces, WorkspaceScope::All);
         assert!(only_accounts.settings == all() && only_accounts.accounts);
     }
 
@@ -1330,7 +1353,7 @@ mod tests {
             let (state, _dir) = crate::test_support::app_state("config-export-sections");
             state.store.set_interface_language("de").unwrap();
             let selection = Selection {
-                consoles: ConsoleScope::None,
+                workspaces: WorkspaceScope::None,
                 settings: sections,
                 accounts: true,
                 connectors: false,
@@ -1385,12 +1408,12 @@ mod tests {
     }
 
     #[test]
-    fn an_export_of_nothing_is_refused_and_so_is_one_console_without_its_name() {
-        use ExportedConsoles::{None as NoConsoles, One};
+    fn an_export_of_nothing_is_refused_and_so_is_one_workspace_without_its_name() {
+        use ExportedWorkspaces::{None as NoWorkspaces, One};
         for refused in [
-            request(None, Some(NoConsoles), None, None),
-            request(None, Some(NoConsoles), Some(Vec::new()), Some(false)),
-            request(Some("console-1"), Some(NoConsoles), None, Some(false)),
+            request(None, Some(NoWorkspaces), None, None),
+            request(None, Some(NoWorkspaces), Some(Vec::new()), Some(false)),
+            request(Some("workspace-1"), Some(NoWorkspaces), None, Some(false)),
         ] {
             let err = refused.expect_err("nothing to export");
             assert_eq!(
@@ -1398,7 +1421,7 @@ mod tests {
                 error_code::EXPORT_EMPTY
             );
         }
-        let err = request(None, Some(One), None, None).expect_err("no console named");
+        let err = request(None, Some(One), None, None).expect_err("no workspace named");
         assert_eq!(
             err.downcast_ref::<CodedError>().unwrap().code,
             error_code::FIELD_REQUIRED
@@ -1406,12 +1429,12 @@ mod tests {
     }
 
     #[test]
-    fn the_regions_of_a_document_follow_the_selection_whatever_the_consoles() {
+    fn the_regions_of_a_document_follow_the_selection_whatever_the_workspaces() {
         let (state, _dir) = crate::test_support::app_state("config-export-regions");
         populated(&state.store);
-        let built = |consoles, settings: Vec<SettingsSection>, accounts| {
+        let built = |workspaces, settings: Vec<SettingsSection>, accounts| {
             let selection = Selection {
-                consoles,
+                workspaces,
                 settings,
                 accounts,
                 connectors: false,
@@ -1419,24 +1442,24 @@ mod tests {
             };
             build(&state.store, &selection).unwrap()
         };
-        let none = built(ConsoleScope::None, SettingsSection::ALL.to_vec(), false);
-        assert!(none.consoles.is_empty() && none.settings.is_some() && none.accounts.is_none());
+        let none = built(WorkspaceScope::None, SettingsSection::ALL.to_vec(), false);
+        assert!(none.workspaces.is_empty() && none.settings.is_some() && none.accounts.is_none());
         let one = built(
-            ConsoleScope::One("console-2".to_string()),
+            WorkspaceScope::One("workspace-2".to_string()),
             SettingsSection::ALL.to_vec(),
             true,
         );
-        assert_eq!(one.consoles.len(), 1);
+        assert_eq!(one.workspaces.len(), 1);
         assert!(one.settings.is_some() && one.accounts.is_some());
-        let accounts_alone = built(ConsoleScope::None, Vec::new(), true);
-        assert!(accounts_alone.consoles.is_empty() && accounts_alone.settings.is_none());
+        let accounts_alone = built(WorkspaceScope::None, Vec::new(), true);
+        assert!(accounts_alone.workspaces.is_empty() && accounts_alone.settings.is_none());
         let text = serde_json::to_string(&accounts_alone).unwrap();
         assert!(
             text.contains(r#""accounts":{"#) && text.contains(r#""settings":null"#),
             "{text}"
         );
-        let all = built(ConsoleScope::All, Vec::new(), false);
-        assert_eq!(all.consoles.len(), 3);
+        let all = built(WorkspaceScope::All, Vec::new(), false);
+        assert_eq!(all.workspaces.len(), 3);
         assert!(all.settings.is_none());
         assert!(serde_json::to_value(&all)
             .unwrap()
@@ -1489,7 +1512,7 @@ mod tests {
 
     fn exported_accounts(store: &Store, paths: bool) -> DocumentAccounts {
         let selection = Selection {
-            consoles: ConsoleScope::None,
+            workspaces: WorkspaceScope::None,
             settings: Vec::new(),
             accounts: true,
             connectors: false,
@@ -1685,16 +1708,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_unknown_console_is_refused_with_the_protocol_error_instead_of_an_empty_document() {
-        let (state, _dir) = crate::test_support::app_state("config-export-unknown-console");
+    async fn an_unknown_workspace_is_refused_with_the_protocol_error_instead_of_an_empty_document()
+    {
+        let (state, _dir) = crate::test_support::app_state("config-export-unknown-workspace");
         populated(&state.store);
 
         let refused = crate::coordinator::handle(
             &state,
             Some("req-1".to_string()),
             RequestBody::ExportConfiguration {
-                console: Some("no-such-console".to_string()),
-                consoles: None,
+                workspace: Some("no-such-workspace".to_string()),
+                workspaces: None,
                 projects: None,
                 settings_sections: None,
                 include_accounts: None,
@@ -1703,16 +1727,16 @@ mod tests {
             },
         )
         .await
-        .expect_err("no such console");
+        .expect_err("no such workspace");
         let coded = refused.downcast_ref::<CodedError>().expect("coded");
-        assert_eq!(coded.code, error_code::UNKNOWN_CONSOLE);
+        assert_eq!(coded.code, error_code::UNKNOWN_WORKSPACE);
 
         let reply = crate::coordinator::handle(
             &state,
             Some("req-2".to_string()),
             RequestBody::ExportConfiguration {
-                console: None,
-                consoles: None,
+                workspace: None,
+                workspaces: None,
                 projects: None,
                 settings_sections: None,
                 include_accounts: None,
@@ -1725,7 +1749,7 @@ mod tests {
         match reply {
             Some(crate::protocol::Event::ConfigurationExported { id, document }) => {
                 assert_eq!(id.as_deref(), Some("req-2"));
-                assert_eq!(document.consoles.len(), 3);
+                assert_eq!(document.workspaces.len(), 3);
             }
             other => panic!("expected configuration_exported, got {other:?}"),
         }

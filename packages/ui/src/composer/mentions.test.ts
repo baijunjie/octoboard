@@ -103,24 +103,24 @@ describe("mentionSessions", () => {
   const title = (session: { title: string }) => session.title;
   const sessions = [
     current,
-    sessionOf("other-console", "c2", "p9", "Elsewhere", "idle", { started_at: 90 }),
-    sessionOf("console-older", "c1", undefined, "Console older", "idle", { started_at: 10 }),
+    sessionOf("other-workspace", "c2", "p9", "Elsewhere", "idle", { started_at: 90 }),
+    sessionOf("workspace-older", "c1", undefined, "Workspace older", "idle", { started_at: 10 }),
     sessionOf("same-project", "c1", "p1", "Same project", "working", { started_at: 20 }),
-    sessionOf("console-newer", "c1", "p2", "Console newer", "idle", { started_at: 30 }),
+    sessionOf("workspace-newer", "c1", "p2", "Workspace newer", "idle", { started_at: 30 }),
     sessionOf("archived", "c1", "p1", "Archived", "archived", { started_at: 99 }),
   ];
 
-  it("offers every other unarchived session: same project, then same console, then other consoles, newest first within each", () => {
-    expect(mentionSessions(sessions, current, "", title).map((session) => session.id)).toEqual(["same-project", "console-newer", "console-older", "other-console"]);
+  it("offers every other unarchived session: same project, then same workspace, then other workspaces, newest first within each", () => {
+    expect(mentionSessions(sessions, current, "", title).map((session) => session.id)).toEqual(["same-project", "workspace-newer", "workspace-older", "other-workspace"]);
   });
 
   it("keeps the sessions whose title contains the query, ignoring case", () => {
-    expect(mentionSessions(sessions, current, "CONSOLE", title).map((session) => session.id)).toEqual(["console-newer", "console-older"]);
+    expect(mentionSessions(sessions, current, "WORKSPACE", title).map((session) => session.id)).toEqual(["workspace-newer", "workspace-older"]);
   });
 
-  it("puts no session first for a console session, which has no project", () => {
-    const consoleSession = sessionOf("cs", "c1", undefined, "Console", "idle");
-    expect(mentionSessions([consoleSession, ...sessions.slice(1)], consoleSession, "", title).map((session) => session.id)).toEqual(["console-newer", "same-project", "console-older", "other-console"]);
+  it("puts no session first for a hub session, which has no project", () => {
+    const hubSession = sessionOf("cs", "c1", undefined, "Workspace", "idle");
+    expect(mentionSessions([hubSession, ...sessions.slice(1)], hubSession, "", title).map((session) => session.id)).toEqual(["workspace-newer", "same-project", "workspace-older", "other-workspace"]);
   });
 });
 

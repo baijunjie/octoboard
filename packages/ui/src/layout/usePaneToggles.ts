@@ -6,7 +6,7 @@ import { isImeKey } from "../input/imeKey";
 import { CANNOT_HOVER } from "../input/touchInput";
 import { useIsNarrow, useMediaQuery } from "../components/hooks/breakpoint";
 import { useDockedPanelVisible } from "./panelVisibility";
-import { type ConsolePeek, useConsolePeek } from "./useConsolePeek";
+import { type WorkspacePeek, useWorkspacePeek } from "./useWorkspacePeek";
 import { MODAL_OPEN } from "../components/focus/selectors";
 import { useKeyboardModality } from "../primitives";
 
@@ -34,7 +34,7 @@ export interface PanePeek {
   /** Whether the pane is currently floating. Never true while it is docked. */
   active: boolean;
   /** Floats the pane in, as the pointer rests on whatever brings it up (a panel kind's toggle for
-   * the aside; the sidebar's is its toggle and the rail's avatars, through `useConsolePeek`); does
+   * the aside; the sidebar's is its toggle and the rail's avatars, through `useWorkspacePeek`); does
    * nothing where the pane cannot float, and closes the other side's floating pane. It arms no slide-away timer: that
    * starts when the pointer leaves the pane or whatever brought it up (`leave`). */
   reveal: (force?: boolean) => void;
@@ -44,10 +44,10 @@ export interface PanePeek {
   leave: () => void;
 }
 
-/** The hidden docked sidebar's hover reveal: its `reveal` floats it in showing the current console,
- * and the console whose avatar on the rail the pointer rests on floats it in showing that one
- * (`useConsolePeek`). */
-export type SidebarPeek = Omit<PanePeek, "reveal"> & ConsolePeek;
+/** The hidden docked sidebar's hover reveal: its `reveal` floats it in showing the current workspace,
+ * and the workspace whose avatar on the rail the pointer rests on floats it in showing that one
+ * (`useWorkspacePeek`). */
+export type SidebarPeek = Omit<PanePeek, "reveal"> & WorkspacePeek;
 
 interface PeekControl extends PanePeek {
   peekable: boolean;
@@ -120,7 +120,7 @@ function usePanePeek(panel: Pane, peekable: boolean, focusTerminal: () => void, 
 export interface PaneToggles {
   sidebarOpen: boolean;
   sidebarDocked: boolean;
-  /** The hidden docked sidebar floating over the terminal, from its toggle or a console's avatar. */
+  /** The hidden docked sidebar floating over the terminal, from its toggle or a workspace's avatar. */
   sidebarPeek: SidebarPeek;
   /** Reveals the aside's open cards while the group floats. */
   asidePeek: PanePeek & {
@@ -143,12 +143,12 @@ export interface PaneToggles {
  * The aside's stored panel stack is independent of its docking choice. A floating group uses
  * `asidePeek` to reveal all its open cards; with none open the group stays hidden.
  * Mobile interaction (`useAsideFloats`) shows only one panel at a time.
- * Likewise a hidden docked sidebar floats in from its toggle or a console's avatar on the rail
+ * Likewise a hidden docked sidebar floats in from its toggle or a workspace's avatar on the rail
  * (`sidebarPeek`). Leaving a floating pane (or Escape) hides it again. The two never float
  * together: revealing one hides the other.
  *
  * `isNarrow` means the sidebar cannot fit beside the terminal.
- * `hasSidebar` is whether the sidebar is rendered at all (it is not while there is no console);
+ * `hasSidebar` is whether the sidebar is rendered at all (it is not while there is no workspace);
  * `asidePeekable` is whether the aside may reveal its open floating group, with an owner and
  * outside mobile interaction. Neither pane floats in on a
  * device whose primary input cannot hover. `focusTerminal` is where keyboard focus goes when the
@@ -191,7 +191,7 @@ export function usePaneToggles({
     other.hide();
     mine.reveal();
   };
-  const consolePeek = useConsolePeek({ ...sidebarPeek, reveal: revealPeek(sidebarPeek, asidePeek) });
+  const workspacePeek = useWorkspacePeek({ ...sidebarPeek, reveal: revealPeek(sidebarPeek, asidePeek) });
 
   // The drawer left open stops meaning anything once the window is wide enough to show its
   // content in the row instead — without this, widening past the breakpoint with it open
@@ -213,9 +213,9 @@ export function usePaneToggles({
     setSidebarOpen(false);
   }, [isNarrow]);
 
-  // The sidebar going away (the last console deleted, perhaps by another client) leaves
+  // The sidebar going away (the last workspace deleted, perhaps by another client) leaves
   // `sidebarOpen` with nothing to mean: a drawer left open would keep the Escape listener armed with
-  // nothing to close, and would be open already when a console comes back.
+  // nothing to close, and would be open already when a workspace comes back.
   useEffect(() => {
     if (!hasSidebar) setSidebarOpen(false);
   }, [hasSidebar]);
@@ -309,7 +309,7 @@ export function usePaneToggles({
   return {
     sidebarOpen,
     sidebarDocked,
-    sidebarPeek: { active: sidebarPeek.active, keep: sidebarPeek.keep, leave: sidebarPeek.leave, ...consolePeek },
+    sidebarPeek: { active: sidebarPeek.active, keep: sidebarPeek.keep, leave: sidebarPeek.leave, ...workspacePeek },
     // The aside's float would come out over the sidebar's open drawer, so the drawer makes way.
     asidePeek: {
       ...asidePeek,

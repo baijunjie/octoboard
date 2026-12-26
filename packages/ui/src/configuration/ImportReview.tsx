@@ -8,7 +8,7 @@ import { Message, useT } from "../i18n/react";
 import {
   accountsNeedAttention,
   carriedParts,
-  consolesNeedAttention,
+  workspacesNeedAttention,
   importedParts,
   regionsOf,
   withEffectiveFallbacks,
@@ -20,7 +20,7 @@ import {
 } from "./importPlan";
 import { ImportAccounts } from "./ImportAccounts";
 import { ImportConnectors } from "./ImportConnectors";
-import { ImportConsoles } from "./ImportConsoles";
+import { ImportWorkspaces } from "./ImportWorkspaces";
 import type { ImportChoice, Shown } from "./importParts";
 import type { ClientSettingValue } from "./clientSettings";
 import type { SettingValue } from "./importValues";
@@ -32,7 +32,7 @@ import { Checkbox } from "../primitives";
 
 /** The name of each part of a document, as its checkbox and its tab read. */
 const PART_LABEL: Record<ImportPart, PlainMessageKey> = {
-  consoles: "configuration.import.tab.consoles",
+  workspaces: "configuration.import.tab.workspaces",
   settings: "settings.title",
   accounts: "settings.section.accounts",
   connectors: "configuration.import.tab.connectors",
@@ -40,12 +40,12 @@ const PART_LABEL: Record<ImportPart, PlainMessageKey> = {
 
 /**
  * The step between reading a document and applying it: the sentence naming the file, a checkbox for every part the
- * document carries (the consoles and projects, the Settings, the accounts, the connectors; none where it carries only one: importing
+ * document carries (the workspaces and projects, the Settings, the accounts, the connectors; none where it carries only one: importing
  * that file is importing that part), then the regions of the checked parts as tabs, always with the tab bar, even for a
  * single one (see `RegionTabs`), so an unchecked part, which is not imported, has no tab. The Settings tab stands while
  * the Settings are checked, with a card and checkbox for each carried section. A tab whose panel needs attention
- * carries a warning glyph. Consoles and projects: see `ImportConsoles`. An account reference to an account the import
- * would create (as proposed or in another directory) is no fallback while the accounts are imported, so the consoles'
+ * carries a warning glyph. Workspaces and projects: see `ImportWorkspaces`. An account reference to an account the import
+ * would create (as proposed or in another directory) is no fallback while the accounts are imported, so the workspaces'
  * marks follow the Agent accounts checkbox and each account's choice. Agent accounts: see `ImportAccounts`. Settings:
  * see `ImportSettings`. Connectors: see `ImportConnectors`; a connector that cannot be created marks its tab. The state of every choice and the selected tab are the caller's, so applying sends what is on
  * screen, and a problem found at apply can bring its tab forward.
@@ -103,12 +103,12 @@ export function ImportReview({
   const accounts = inspection.accounts;
   const carried = carriedParts(inspection);
   const imported = importedParts(carried, checked);
-  const consoles = withEffectiveFallbacks(inspection.consoles, accounts, accountReview, imported.includes("accounts"));
+  const workspaces = withEffectiveFallbacks(inspection.workspaces, accounts, accountReview, imported.includes("accounts"));
   const choices = Object.fromEntries(SETTINGS_SECTIONS.map((section) => [section, { on: sectionsChecked[section], onChange: (on: boolean) => onSectionChecked(section, on) }])) as Record<SettingsSection, ImportChoice>;
   const contents: Record<Region, { attention: boolean; content: React.ReactNode } | undefined> = {
-    consoles: {
-      attention: consolesNeedAttention(consoles),
-      content: <ImportConsoles consoles={consoles} review={review} onReview={onReview} onAnnounce={setAnnouncement} shown={shown} />,
+    workspaces: {
+      attention: workspacesNeedAttention(workspaces),
+      content: <ImportWorkspaces workspaces={workspaces} review={review} onReview={onReview} onAnnounce={setAnnouncement} shown={shown} />,
     },
     settings: settings ? { attention: false, content: <ImportSettings settings={settings} sections={inspection.settings_sections} choices={choices} clientSettings={clientSettings} sorting={sorting} shortcuts={shortcuts} cloneDir={cloneDir} /> } : undefined,
     accounts: accounts ? {

@@ -205,14 +205,14 @@ fn a_repository_no_project_is_in_and_one_the_daemon_cannot_trace_pass() {
 }
 
 #[test]
-fn console_sessions_and_unknown_sessions_pass() {
+fn hub_sessions_and_unknown_sessions_pass() {
     let (fixture, other) = with_foreign_repository();
-    let mut console = session_record("console-session", "project");
-    console.project_id = None;
-    console.kind = SessionKind::Console;
-    fixture.state.store.insert_session(&console).unwrap();
+    let mut workspace = session_record("hub-session", "project");
+    workspace.project_id = None;
+    workspace.kind = SessionKind::Hub;
+    fixture.state.store.insert_session(&workspace).unwrap();
 
-    assert_eq!(verdict(&fixture, "console-session", &other), None);
+    assert_eq!(verdict(&fixture, "hub-session", &other), None);
     assert_eq!(verdict(&fixture, "nobody", &other), None);
 }
 

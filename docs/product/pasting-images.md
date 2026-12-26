@@ -14,7 +14,7 @@ Pasting text, and the editing menu itself, are described in
 
 ## Which pastes paste an image
 
-- **Only the conversation view**: that of the selected project or console session, whose program is its agent.
+- **Only the conversation view**: that of the selected project or hub session, whose program is its agent.
   A shell terminal in the Terminal panel pastes no image: a clipboard holding only an image is pasted there as an empty
   paste, as before.
 - **Only an agent that takes images.** A session whose agent's provider does not declare `message_images`, or whose

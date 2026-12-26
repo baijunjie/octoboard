@@ -353,14 +353,14 @@ const orphaned: FixtureGit = {
   forks: { "main..gh-pages": null },
 };
 
-const { console: console_, web, sessions } = SAMPLE;
+const { workspace: workspace_, web, sessions } = SAMPLE;
 /** The session responsible for `feature/ranking-experiments`, checked out in the side worktree. The
  * other Git scenarios select `sessions[1]`, which is responsible for no branch, so that the selector
  * starts at the branch the project's folder has checked out. */
-const rankingSession = sessionOf("s-ranking", console_.id, web.id, "Tune the ranking weights", "idle");
+const rankingSession = sessionOf("s-ranking", workspace_.id, web.id, "Tune the ranking weights", "idle");
 /** The session responsible for `chore/update-dependencies`, which no worktree has checked out. */
 const dependenciesSession = sessions[2];
-const state = snapshotState({ consoles: [console_], projects: [web, SAMPLE.api], sessions: [...sessions, rankingSession] });
+const state = snapshotState({ workspaces: [workspace_], projects: [web, SAMPLE.api], sessions: [...sessions, rankingSession] });
 
 /** The task each of the two live responsible sessions is working on, for the scenario that shows
  * the branch badges' tooltips: the badge names a session as the sidebar does, the task beside the
@@ -373,7 +373,7 @@ const withTasks = new Map([
   [dependenciesSession.id, DEPENDENCIES_TASK],
 ]);
 const stateWithTasks = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, SAMPLE.api],
   sessions: [...sessions, rankingSession].map((session) => (withTasks.has(session.id) ? { ...session, terminal_title: withTasks.get(session.id) } : session)),
 });

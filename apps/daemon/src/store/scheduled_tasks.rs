@@ -15,7 +15,7 @@ use crate::protocol::{
     SCHEDULED_TASK_RUNS_KEPT,
 };
 
-const SCHEDULED_TASK_COLUMNS: &str = "id, console_id, project_id, title, agent, account_id, \
+const SCHEDULED_TASK_COLUMNS: &str = "id, workspace_id, project_id, title, agent, account_id, \
      account_set, model, model_set, effort, effort_set, compatibility, bound_to, prompt, schedule, \
      enabled, created_at, updated_at, next_run_at, last_run_at, auto_archive, \
      catch_up_hours, script";
@@ -35,7 +35,7 @@ impl Store {
             ),
             params![
                 task.id,
-                task.console_id,
+                task.workspace_id,
                 task.project_id,
                 launch.title,
                 launch.agent,
@@ -131,7 +131,7 @@ impl Store {
             next_run(&task.schedule)
         };
         tx.execute(
-            "UPDATE scheduled_tasks SET console_id = ?2, project_id = ?3, title = ?4, agent = ?5,
+            "UPDATE scheduled_tasks SET workspace_id = ?2, project_id = ?3, title = ?4, agent = ?5,
                  account_id = ?6, account_set = ?7, model = ?8, model_set = ?9, effort = ?10,
                  effort_set = ?11, compatibility = ?12, bound_to = ?13, prompt = ?14,
                  schedule = ?15, updated_at = MAX(?16, updated_at + 1), next_run_at = ?17,
@@ -139,7 +139,7 @@ impl Store {
              WHERE id = ?1",
             params![
                 task.id,
-                task.console_id,
+                task.workspace_id,
                 task.project_id,
                 launch.title,
                 launch.agent,
@@ -356,7 +356,7 @@ pub enum ScheduledTaskEdit {
 /// Whether `a` and `b` have the same definition: what an edit writes, as against what the
 /// scheduler and turning a task on or off move.
 fn same_definition(a: &ScheduledTask, b: &ScheduledTask) -> bool {
-    a.console_id == b.console_id
+    a.workspace_id == b.workspace_id
         && a.project_id == b.project_id
         && a.launch == b.launch
         && a.prompt == b.prompt
@@ -577,7 +577,7 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
     let chosen = |value: Option<String>, set: bool| set.then_some(value);
     Ok(Some(ScheduledTask {
         id: row.get(0)?,
-        console_id: row.get(1)?,
+        workspace_id: row.get(1)?,
         project_id: row.get(2)?,
         launch: ScheduledTaskLaunch {
             title: row.get(3)?,
@@ -605,7 +605,7 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_support::{console, project, temp_db};
+    use super::super::test_support::{project, temp_db, workspace};
     use super::*;
     use crate::protocol::{ScriptCondition, ScriptEnd, ScriptSource, TimeOfDay, Weekday};
     use std::collections::BTreeMap;
@@ -613,7 +613,7 @@ mod tests {
     fn task(id: &str, created_at: i64) -> ScheduledTask {
         ScheduledTask {
             id: id.to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             project_id: None,
             launch: ScheduledTaskLaunch::default(),
             prompt: "Check the build".to_string(),
@@ -634,7 +634,9 @@ mod tests {
     fn store_with_project(name: &str) -> (crate::test_support::ScratchFile, Store) {
         let path = temp_db(name);
         let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         store.insert_project(&project(false)).unwrap();
         (path, store)
     }
@@ -1254,7 +1256,7 @@ mod tests {
         store.insert_scheduled_task(&task("task-2", 2)).unwrap();
         for id in ["s-1", "s-2", "s-3"] {
             store
-                .insert_session(&bare_session(id, SessionKind::Console))
+                .insert_session(&bare_session(id, SessionKind::Hub))
                 .unwrap();
         }
         let run = |id: &str, task_id: &str, outcome: ScheduledRunOutcome| ScheduledTaskRun {
@@ -1405,12 +1407,12 @@ mod tests {
         assert!(store.get_scheduled_task("task-1").unwrap().is_none());
     }
 
-    /// Deleting the project takes its tasks, and deleting the console takes the rest.
+    /// Deleting the project takes its tasks, and deleting the workspace takes the rest.
     #[test]
-    fn deleting_a_console_or_project_takes_its_tasks() {
+    fn deleting_a_workspace_or_project_takes_its_tasks() {
         let (_path, store) = store_with_project("scheduled-cascade");
         store
-            .insert_scheduled_task(&task("console-task", 1))
+            .insert_scheduled_task(&task("workspace-task", 1))
             .unwrap();
         store
             .insert_scheduled_task(&ScheduledTask {
@@ -1425,8 +1427,8 @@ mod tests {
             .into_iter()
             .map(|task| task.id)
             .collect();
-        assert_eq!(ids, ["console-task"]);
-        store.delete_console("console-1").unwrap();
+        assert_eq!(ids, ["workspace-task"]);
+        store.delete_workspace("workspace-1").unwrap();
         assert!(store.list_scheduled_tasks().unwrap().is_empty());
     }
 

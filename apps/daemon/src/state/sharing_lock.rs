@@ -283,7 +283,8 @@ mod tests {
     /// An account is marked as being removed until every removal of it has ended.
     #[test]
     fn an_account_is_being_removed_until_every_removal_has_ended() {
-        let (state, _dir) = crate::test_support::console_with_project_and_accounts("state-removal");
+        let (state, _dir) =
+            crate::test_support::workspace_with_project_and_accounts("state-removal");
         let account = state.store.get_account("claude-a").unwrap().unwrap();
         assert!(state.account_being_removed(&account.id).is_none());
         let first = state.begin_account_removal(&account);

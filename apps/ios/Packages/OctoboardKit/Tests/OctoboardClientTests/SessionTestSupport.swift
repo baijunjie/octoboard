@@ -69,18 +69,18 @@ func provider(_ id: String, settings: [ProtocolFixtures.Fields] = []) throws -> 
   try decoded(ProtocolFixtures.merged(ProtocolFixtures.provider(id: id, label: id), ["settings": settings]))
 }
 
-func console(_ fields: ProtocolFixtures.Fields = [:]) throws -> ControlOutput.Console {
-  try decoded(ProtocolFixtures.console(id: "c1", name: "Work", fields))
+func workspace(_ fields: ProtocolFixtures.Fields = [:]) throws -> ControlOutput.Workspace {
+  try decoded(ProtocolFixtures.workspace(id: "c1", name: "Work", fields))
 }
 
 func project(_ fields: ProtocolFixtures.Fields = [:]) throws -> ControlOutput.Project {
-  try decoded(ProtocolFixtures.project(id: "p1", console: "c1", name: "api", fields))
+  try decoded(ProtocolFixtures.project(id: "p1", workspace: "c1", name: "api", fields))
 }
 
 func session(
   _ id: String, project: String? = "p1", status: String = "idle", _ fields: ProtocolFixtures.Fields = [:]
 ) throws -> ControlOutput.Session {
-  try decoded(ProtocolFixtures.session(id: id, console: "c1", project: project, title: id, status: status, fields))
+  try decoded(ProtocolFixtures.session(id: id, workspace: "c1", project: project, title: id, status: status, fields))
 }
 
 /// A provider whose capabilities and quota windows differ from the fixture's defaults.

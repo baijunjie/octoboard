@@ -72,7 +72,7 @@ characters, with Developer Mode off and nothing elevated, from that user's own d
 have, and the opposite setup hides defects:
 
 - An administrator's or an elevated process can make file symlinks, so every path for a host without file links
-  (configuration sharing reported unavailable, a console's `CLAUDE.md` written as a plain file) never runs, and Codex
+  (configuration sharing reported unavailable, a workspace's `CLAUDE.md` written as a plain file) never runs, and Codex
   behaves differently when run as administrator.
 - A session over OpenSSH runs inside a kill-on-close job and passes the inherited "ignore Ctrl-C" flag to everything
   it starts; an administrator's runs at High integrity there (a standard user's at Medium, as on its desktop). So what

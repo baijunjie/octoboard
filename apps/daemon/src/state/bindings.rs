@@ -22,7 +22,7 @@ fn bound_in<'a>(sessions: &'a [Session], owner: &Session) -> impl Iterator<Item 
 }
 
 /// `root` and every session below it along the bindings, in any status: the sessions bound to it,
-/// each followed by its own. Bindings are two levels deep at most (a console session, its
+/// each followed by its own. Bindings are two levels deep at most (a hub session, its
 /// coordinator sessions, what is bound to those), so the walk goes no further.
 pub(crate) fn group_in<'a>(sessions: &'a [Session], root: &'a Session) -> Vec<&'a Session> {
     let mut group = vec![root];

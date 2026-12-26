@@ -26,10 +26,10 @@ public enum ConfigurationSections {
   }
 }
 
-/// One thing of a document the user chooses to import or not: its consoles and projects, its Settings (within which
+/// One thing of a document the user chooses to import or not: its workspaces and projects, its Settings (within which
 /// each carried section is chosen on its own), its accounts, or its connectors.
 public enum ImportPart: String, CaseIterable, Sendable {
-  case consoles, settings, accounts, connectors
+  case workspaces, settings, accounts, connectors
 }
 
 /// Where a project goes: the three directories the daemon works out, a directory the user points at, or nowhere.
@@ -84,7 +84,7 @@ public struct ImportReviewState: Equatable, Sendable {
   public typealias Inspection = ControlOutput.Event.ConfigurationInspected
 
   public private(set) var inspection: Inspection
-  /// `[console][project]`, as the document is indexed, which is also how a resolution names a project.
+  /// `[workspace][project]`, as the document is indexed, which is also how a resolution names a project.
   public var projects: [[ProjectRow]]
   /// `[agent][account]`, the account being its index among the document's accounts of that agent.
   public var accounts: [[AccountRow]]
@@ -95,17 +95,17 @@ public struct ImportReviewState: Equatable, Sendable {
   /// Whether the file's default clone directory is applied with the Git settings or this machine's own is kept.
   public var useCloneDir = true
 
-  /// What a review opens on: the consoles and projects checked, the settings not (they change how the machine behaves
+  /// What a review opens on: the workspaces and projects checked, the settings not (they change how the machine behaves
   /// rather than add to what it holds) with every section they carry checked once they are, and the accounts checked
   /// when the file brings something for an agent.
   public init(_ inspection: Inspection) {
     self.inspection = inspection
-    projects = inspection.consoles.map { console in
-      console.projects.map { ProjectRow(placement: Self.offeredDefault($0) ?? .skip) }
+    projects = inspection.workspaces.map { workspace in
+      workspace.projects.map { ProjectRow(placement: Self.offeredDefault($0) ?? .skip) }
     }
     accounts = Self.initialAccounts(inspection.accounts)
     checked = [
-      .consoles: true, .settings: false, .accounts: Self.bringsAccounts(inspection.accounts), .connectors: true,
+      .workspaces: true, .settings: false, .accounts: Self.bringsAccounts(inspection.accounts), .connectors: true,
     ]
     sectionsChecked = Set(ConfigurationSections.all)
   }
@@ -120,13 +120,13 @@ public struct ImportReviewState: Equatable, Sendable {
 
   /// The parts the document carries, in the order the review lists them; the connectors count as carried when the
   /// document carries at least one (a file exported with the connectors of an empty library carries none to import). A
-  /// document with nothing in it at all still counts as carrying its (empty) consoles.
+  /// document with nothing in it at all still counts as carrying its (empty) workspaces.
   public var carriedParts: [ImportPart] {
     var parts: [ImportPart] = []
     let settings = !carriedSections.isEmpty
     let connectors = !(inspection.connectors ?? []).isEmpty
-    if !inspection.consoles.isEmpty || (inspection.accounts == nil && !connectors && !settings) {
-      parts.append(.consoles)
+    if !inspection.workspaces.isEmpty || (inspection.accounts == nil && !connectors && !settings) {
+      parts.append(.workspaces)
     }
     if settings { parts.append(.settings) }
     if inspection.accounts != nil { parts.append(.accounts) }
@@ -146,11 +146,11 @@ public struct ImportReviewState: Equatable, Sendable {
     importedParts.contains(.settings) ? carriedSections.filter { sectionsChecked.contains($0) } : []
   }
 
-  /// Whether an import would do nothing: no consoles, no accounts and no connectors, and the settings either not
+  /// Whether an import would do nothing: no workspaces, no accounts and no connectors, and the settings either not
   /// imported or with every section unchecked.
   public var nothingToImport: Bool {
     let parts = importedParts
-    return !parts.contains(.consoles) && !parts.contains(.accounts) && !parts.contains(.connectors)
+    return !parts.contains(.workspaces) && !parts.contains(.accounts) && !parts.contains(.connectors)
       && importedSections.isEmpty
   }
 
@@ -176,8 +176,8 @@ public struct ImportReviewState: Equatable, Sendable {
   }
 
   /// The directories a project's choices come to under the clone directory the import takes, with the preselected one.
-  public func offers(console: Int, project: Int) -> (offers: ControlOutput.DirectoryOffers, preselected: Placement?) {
-    let inspected = inspection.consoles[console].projects[project]
+  public func offers(workspace: Int, project: Int) -> (offers: ControlOutput.DirectoryOffers, preselected: Placement?) {
+    let inspected = inspection.workspaces[workspace].projects[project]
     if takesDocumentCloneDir, let document = inspected.inDocumentCloneDir {
       let placement: Placement? =
         switch document.default {
@@ -191,9 +191,9 @@ public struct ImportReviewState: Equatable, Sendable {
     return (inspected.offers, Self.offeredDefault(inspected))
   }
 
-  /// The directory a placement of `console`'s `project` would use.
-  public func offered(_ placement: Placement, console: Int, project: Int) -> String? {
-    let offers = offers(console: console, project: project).offers
+  /// The directory a placement of `workspace`'s `project` would use.
+  public func offered(_ placement: Placement, workspace: Int, project: Int) -> String? {
+    let offers = offers(workspace: workspace, project: project).offers
     switch placement {
     case .exportedPath: return offers.exportedPath
     case .defaultCloneDir: return offers.defaultCloneDir
@@ -204,49 +204,49 @@ public struct ImportReviewState: Equatable, Sendable {
 
   /// The choices a project's state allows, in the order the review lists them. Pointing at a directory and leaving the
   /// project out are open to every project.
-  public func placements(console: Int, project: Int) -> [Placement] {
-    Placement.offered.filter { offered($0, console: console, project: project) != nil } + [.directory, .skip]
+  public func placements(workspace: Int, project: Int) -> [Placement] {
+    Placement.offered.filter { offered($0, workspace: workspace, project: project) != nil } + [.directory, .skip]
   }
 
   /// Whether the daemon found the project nowhere: nothing is offered, so it is left out unless a directory is chosen.
-  public func isNotFound(console: Int, project: Int) -> Bool {
-    offers(console: console, project: project).preselected == nil
+  public func isNotFound(workspace: Int, project: Int) -> Bool {
+    offers(workspace: workspace, project: project).preselected == nil
   }
 
   /// Moves the rows after the offers changed (the clone directory choice, or a fresh inspection of the same document):
   /// a row the user never touched follows the new preselected choice, or is left out where there is none; a row the
   /// user chose for keeps its choice, unless the new offers lack it, which goes to the new preselected choice too.
   public mutating func followOffers() {
-    for console in projects.indices {
-      for project in projects[console].indices {
-        let now = offers(console: console, project: project)
+    for workspace in projects.indices {
+      for project in projects[workspace].indices {
+        let now = offers(workspace: workspace, project: project)
         let fallback = now.preselected ?? .skip
-        var row = projects[console][project]
+        var row = projects[workspace][project]
         if !row.chosen {
           row.placement = fallback
         } else if Placement.offered.contains(row.placement)
-          && offered(row.placement, console: console, project: project) == nil
+          && offered(row.placement, workspace: workspace, project: project) == nil
         {
           row.placement = fallback
         }
-        projects[console][project] = row
+        projects[workspace][project] = row
       }
     }
   }
 
   /// Puts `placement` on a project, which the user has now chosen for.
-  public mutating func choose(_ placement: Placement, console: Int, project: Int) {
-    projects[console][project].placement = placement
-    projects[console][project].chosen = true
+  public mutating func choose(_ placement: Placement, workspace: Int, project: Int) {
+    projects[workspace][project].placement = placement
+    projects[workspace][project].chosen = true
   }
 
   /// How many projects `placement` can be applied to: those whose state offers it, and every project for leaving it
   /// out.
   public func available(_ placement: Placement) -> Int {
     var count = 0
-    for console in projects.indices {
-      for project in projects[console].indices
-      where placement == .skip || offered(placement, console: console, project: project) != nil {
+    for workspace in projects.indices {
+      for project in projects[workspace].indices
+      where placement == .skip || offered(placement, workspace: workspace, project: project) != nil {
         count += 1
       }
     }
@@ -256,10 +256,10 @@ public struct ImportReviewState: Equatable, Sendable {
   /// `placement` on every project it is available for, which the user has now chosen for; a project it is not available
   /// for keeps its row.
   public mutating func chooseForAll(_ placement: Placement) {
-    for console in projects.indices {
-      for project in projects[console].indices
-      where placement == .skip || offered(placement, console: console, project: project) != nil {
-        choose(placement, console: console, project: project)
+    for workspace in projects.indices {
+      for project in projects[workspace].indices
+      where placement == .skip || offered(placement, workspace: workspace, project: project) != nil {
+        choose(placement, workspace: workspace, project: project)
       }
     }
   }
@@ -275,15 +275,15 @@ public struct ImportReviewState: Equatable, Sendable {
     return isUsableDirectory(directory, windows: windows) ? nil : .notAbsolute
   }
 
-  public func problem(console: Int, project: Int, windows: Bool) -> DirectoryProblem? {
-    let row = projects[console][project]
+  public func problem(workspace: Int, project: Int, windows: Bool) -> DirectoryProblem? {
+    let row = projects[workspace][project]
     return row.placement == .directory ? Self.problem(row.typed, windows: windows) : nil
   }
 
   /// Whether any project's row still has a directory the daemon would refuse.
   public func hasProjectProblem(windows: Bool) -> Bool {
-    projects.indices.contains { console in
-      projects[console].indices.contains { problem(console: console, project: $0, windows: windows) != nil }
+    projects.indices.contains { workspace in
+      projects[workspace].indices.contains { problem(workspace: workspace, project: $0, windows: windows) != nil }
     }
   }
 
@@ -368,7 +368,7 @@ public struct ImportReviewState: Equatable, Sendable {
     "\(agent):\(name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())"
   }
 
-  /// The account references of a console or project that fall back to a default account. While the accounts are
+  /// The account references of a workspace or project that fall back to a default account. While the accounts are
   /// imported a reference binds to an account the import creates, by whichever choice it is created, so only a
   /// reference to an account left out (or of an agent left out) still falls back; otherwise the references stand as the
   /// daemon reported them.
@@ -388,12 +388,12 @@ public struct ImportReviewState: Equatable, Sendable {
     return fallbacks.filter { !bound.contains(Self.key($0.agent, $0.name)) }
   }
 
-  /// Whether the consoles part has something that needs attention: a project found nowhere, or a reference that falls
+  /// Whether the workspaces part has something that needs attention: a project found nowhere, or a reference that falls
   /// back to a default account.
-  public var consolesNeedAttention: Bool {
-    inspection.consoles.contains { console in
-      !effectiveFallbacks(console.accountFallbacks).isEmpty
-        || console.projects.contains { $0.default == nil || !effectiveFallbacks($0.accountFallbacks).isEmpty }
+  public var workspacesNeedAttention: Bool {
+    inspection.workspaces.contains { workspace in
+      !effectiveFallbacks(workspace.accountFallbacks).isEmpty
+        || workspace.projects.contains { $0.default == nil || !effectiveFallbacks($0.accountFallbacks).isEmpty }
     }
   }
 
@@ -431,7 +431,7 @@ public struct ImportReviewState: Equatable, Sendable {
 
   /// The resolutions to send: one per project that is placed, none for a project left out.
   public var resolutions: [ControlInput.ProjectResolution] {
-    projects.enumerated().flatMap { console, rows in
+    projects.enumerated().flatMap { workspace, rows in
       rows.enumerated().compactMap { project, row -> ControlInput.ProjectResolution? in
         let choice: ControlInput.DirectoryChoice
         switch row.placement {
@@ -441,7 +441,7 @@ public struct ImportReviewState: Equatable, Sendable {
         case .defaultCloneDir: choice = .defaultCloneDir
         case .clone: choice = .clone
         }
-        return ControlInput.ProjectResolution(console: console, project: project, choice: choice)
+        return ControlInput.ProjectResolution(workspace: workspace, project: project, choice: choice)
       }
     }
   }
@@ -467,12 +467,12 @@ public struct ImportReviewState: Equatable, Sendable {
     let sections = importedSections
     var request = ControlInput.RequestBody.ImportConfiguration(document: document)
     request.importId = .value(importId)
-    request.resolutions = parts.contains(.consoles) ? resolutions : []
+    request.resolutions = parts.contains(.workspaces) ? resolutions : []
     request.applySettings = sections
     // The versions the preview read: a setting changed elsewhere since refuses the import as a conflict.
     request.settingsVersions = inspection.settingsVersions
     // Absent means true, so only a refusal is spelled out.
-    if carriedParts.contains(.consoles) && !parts.contains(.consoles) { request.applyConsoles = false }
+    if carriedParts.contains(.workspaces) && !parts.contains(.workspaces) { request.applyWorkspaces = false }
     if sections.contains(.git) && !useCloneDir { request.applyCloneDir = false }
     if parts.contains(.accounts), inspection.accounts != nil {
       request.applyAccounts = true

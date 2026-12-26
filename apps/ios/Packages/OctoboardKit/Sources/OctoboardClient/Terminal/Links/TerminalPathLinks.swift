@@ -206,7 +206,7 @@ public enum PathLinkOpening: Equatable, Sendable {
 }
 
 extension DeviceClient {
-  /// The project a terminal's paths are looked for in: its session's, or its shell terminal's; nil for a console
+  /// The project a terminal's paths are looked for in: its session's, or its shell terminal's; nil for a hub
   /// session, whose relative paths have no root to be tried against.
   public func pathLinkProject(of target: String) -> String? {
     store.sessions[target]?.projectId ?? store.shellTerminals[target]?.projectId

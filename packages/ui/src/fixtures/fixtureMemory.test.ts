@@ -1,47 +1,47 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { byAgent, CONSOLE_SCOPE, deletedEvent, entryOf, placeScope, PROJECT, PROJECT_SCOPE, savedEvent } from "./memoryBuilders";
+import { byAgent, WORKSPACE_SCOPE, deletedEvent, entryOf, placeScope, PROJECT, PROJECT_SCOPE, savedEvent } from "./memoryBuilders";
 import type { MemoryChangeEvent } from "../store";
 import { afterQueuedWork } from "../test/clock";
-import { consoleOf, projectOf, snapshotState } from "./builders";
+import { workspaceOf, projectOf, snapshotState } from "./builders";
 import { createFixtureDaemon } from "./fixtureDaemon";
 import type { MemoryFixture } from "./fixture";
 
 const daemonOf = (memory?: MemoryFixture, projects = [PROJECT]) => {
-  const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c-1", "Main")], projects, sessions: [] }), memory });
+  const daemon = createFixtureDaemon({ state: snapshotState({ workspaces: [workspaceOf("c-1", "Main")], projects, sessions: [] }), memory });
   const heard: MemoryChangeEvent[] = [];
   daemon.onMemoryChange((event) => heard.push(event));
   return { daemon, heard };
 };
-/** A request that creates an entry (neither `memory` nor `version`), or updates `memory` at `version`, in console `c-1`'s memory
+/** A request that creates an entry (neither `memory` nor `version`), or updates `memory` at `version`, in workspace `c-1`'s memory
  * or, with `project`, in the memory of that project's place. */
 const save = (target: { memory?: string; version?: number; project?: string } = {}, summary = " About it ", local?: boolean) => {
   const { project, ...rest } = target;
-  return { type: "save_memory" as const, ...(project === undefined ? { console: "c-1" } : { project }), summary, content: "Text", ...(local === undefined ? {} : { local }), ...rest };
+  return { type: "save_memory" as const, ...(project === undefined ? { workspace: "c-1" } : { project }), summary, content: "Text", ...(local === undefined ? {} : { local }), ...rest };
 };
 const savedEntry = (event: MemoryChangeEvent | undefined) => (event as Extract<MemoryChangeEvent, { type: "memory_saved" }>).entry;
 const orphanBroadcasts = (heard: MemoryChangeEvent[]) => heard.filter((event) => event.type === "orphaned_memory_list");
 
-describe("the fixture daemon's console memory", () => {
+describe("the fixture daemon's workspace memory", () => {
   it("lists the entries without their content and scope, the most recently updated first, and reads one in full", async () => {
     const { daemon } = daemonOf({ entries: [entryOf("old00000", { updated_at: 1_000 }), entryOf("new00000", { updated_at: 5_000, local: true })] });
-    const listing = await daemon.request({ type: "list_memories", console: "c-1" });
-    expect(listing.scope).toEqual(CONSOLE_SCOPE);
+    const listing = await daemon.request({ type: "list_memories", workspace: "c-1" });
+    expect(listing.scope).toEqual(WORKSPACE_SCOPE);
     expect(listing.memories.map((line) => line.id)).toEqual(["new00000", "old00000"]);
     expect(listing.memories[0]).toMatchObject({ local: true });
     expect(listing.memories[0]).not.toHaveProperty("content");
     expect(listing.memories[0]).not.toHaveProperty("scope");
-    expect((await daemon.request({ type: "read_memory", console: "c-1", memory: "old00000" })).entry.content).toBe("Content of old00000");
-    await expect(daemon.request({ type: "read_memory", console: "c-1", memory: "none0000" })).rejects.toMatchObject({ code: "unknown_memory", params: { memory: "none0000" } });
-    await expect(daemon.request({ type: "list_memories", console: "missing" })).rejects.toMatchObject({ code: "unknown_console" });
+    expect((await daemon.request({ type: "read_memory", workspace: "c-1", memory: "old00000" })).entry.content).toBe("Content of old00000");
+    await expect(daemon.request({ type: "read_memory", workspace: "c-1", memory: "none0000" })).rejects.toMatchObject({ code: "unknown_memory", params: { memory: "none0000" } });
+    await expect(daemon.request({ type: "list_memories", workspace: "missing" })).rejects.toMatchObject({ code: "unknown_workspace" });
   });
 
   it("holds a listing back or refuses it as the scenario says", async () => {
     const error = { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error" }, message: "disk I/O error" };
-    await expect(daemonOf({ listing: error }).daemon.request({ type: "list_memories", console: "c-1" })).rejects.toMatchObject({ code: "store_write_failed" });
+    await expect(daemonOf({ listing: error }).daemon.request({ type: "list_memories", workspace: "c-1" })).rejects.toMatchObject({ code: "store_write_failed" });
     const settled = vi.fn();
-    void daemonOf({ listing: "pending" }).daemon.request({ type: "list_memories", console: "c-1" }).then(settled, settled);
+    void daemonOf({ listing: "pending" }).daemon.request({ type: "list_memories", workspace: "c-1" }).then(settled, settled);
     await afterQueuedWork();
     expect(settled).not.toHaveBeenCalled();
   });
@@ -49,7 +49,7 @@ describe("the fixture daemon's console memory", () => {
   it("creates an entry as the user under an id it assigns, announcing it, and updates one at its version", async () => {
     const { daemon, heard } = daemonOf({ entries: [entryOf("kept0000", { version: 3 })] });
     expect(await daemon.request(save())).toEqual({ type: "ack", id: null });
-    expect(savedEntry(heard[0])).toMatchObject({ scope: CONSOLE_SCOPE, summary: "About it", local: false, version: 1, updated_by: { kind: "user" } });
+    expect(savedEntry(heard[0])).toMatchObject({ scope: WORKSPACE_SCOPE, summary: "About it", local: false, version: 1, updated_by: { kind: "user" } });
     const created = savedEntry(heard[0]);
     expect(created.id).toMatch(/^[a-z0-9]{8}$/);
     // The same summary is no clash: entries are told apart by id.
@@ -57,11 +57,11 @@ describe("the fixture daemon's console memory", () => {
     expect(savedEntry(heard[1]).id).not.toBe(created.id);
     await daemon.request(save({ memory: "kept0000", version: 3 }, "Changed"));
     expect(savedEntry(heard[2])).toMatchObject({ id: "kept0000", summary: "Changed", version: 4, created_at: 1_000 });
-    expect((await daemon.request({ type: "list_memories", console: "c-1" })).memories.find((line) => line.id === "kept0000")?.version).toBe(4);
+    expect((await daemon.request({ type: "list_memories", workspace: "c-1" })).memories.find((line) => line.id === "kept0000")?.version).toBe(4);
     expect(heard).toHaveLength(3);
   });
 
-  it("marks a console's entry local when asked and keeps the mark over an update that leaves it out", async () => {
+  it("marks a workspace's entry local when asked and keeps the mark over an update that leaves it out", async () => {
     const { daemon, heard } = daemonOf({ entries: [entryOf("kept0000", { local: true })] });
     await daemon.request(save({}, "Mine", true));
     expect(savedEntry(heard[0]).local).toBe(true);
@@ -80,10 +80,10 @@ describe("the fixture daemon's console memory", () => {
     expect(heard).toEqual([]);
   });
 
-  it("refuses a request that names both a console and a project, or neither", async () => {
+  it("refuses a request that names both a workspace and a project, or neither", async () => {
     const { daemon } = daemonOf();
-    await expect(daemon.request({ type: "list_memories", console: "c-1", project: PROJECT.id })).rejects.toMatchObject({ code: "unreadable_request" });
-    await expect(daemon.request({ type: "list_memories" })).rejects.toMatchObject({ code: "field_required", params: { field: "console" } });
+    await expect(daemon.request({ type: "list_memories", workspace: "c-1", project: PROJECT.id })).rejects.toMatchObject({ code: "unreadable_request" });
+    await expect(daemon.request({ type: "list_memories" })).rejects.toMatchObject({ code: "field_required", params: { field: "workspace" } });
     await expect(daemon.request({ type: "list_memories", project: "missing" })).rejects.toMatchObject({ code: "unknown_project" });
   });
 
@@ -94,19 +94,19 @@ describe("the fixture daemon's console memory", () => {
 
   it("checks a save against, and reads, the entry as the daemon holds it now when the window never heard of the change", async () => {
     const { daemon, heard } = daemonOf({ entries: [entryOf("a0000000")], unheard: [entryOf("a0000000", { summary: "Newer text", version: 2 })] });
-    expect((await daemon.request({ type: "list_memories", console: "c-1" })).memories[0].version).toBe(1);
+    expect((await daemon.request({ type: "list_memories", workspace: "c-1" })).memories[0].version).toBe(1);
     await expect(daemon.request(save({ memory: "a0000000", version: 1 }))).rejects.toMatchObject({ code: "memory_changed", params: { memory: "a0000000", summary: "Newer text" } });
     // Reading the entry again finds what the daemon holds now.
-    expect((await daemon.request({ type: "read_memory", console: "c-1", memory: "a0000000" })).entry).toMatchObject({ summary: "Newer text", version: 2 });
+    expect((await daemon.request({ type: "read_memory", workspace: "c-1", memory: "a0000000" })).entry).toMatchObject({ summary: "Newer text", version: 2 });
     expect(heard).toEqual([]);
   });
 
   it("announces deletions, and nothing for a memory with no entries", async () => {
     const { daemon, heard } = daemonOf({ entries: [entryOf("a0000000"), entryOf("b0000000")] });
-    await daemon.request({ type: "delete_memory", console: "c-1", memory: "a0000000" });
-    await expect(daemon.request({ type: "delete_memory", console: "c-1", memory: "a0000000" })).rejects.toMatchObject({ code: "unknown_memory", params: { memory: "a0000000" } });
-    await daemon.request({ type: "delete_memories", console: "c-1" });
-    await daemon.request({ type: "delete_memories", console: "c-1" });
+    await daemon.request({ type: "delete_memory", workspace: "c-1", memory: "a0000000" });
+    await expect(daemon.request({ type: "delete_memory", workspace: "c-1", memory: "a0000000" })).rejects.toMatchObject({ code: "unknown_memory", params: { memory: "a0000000" } });
+    await daemon.request({ type: "delete_memories", workspace: "c-1" });
+    await daemon.request({ type: "delete_memories", workspace: "c-1" });
     expect(heard).toEqual([deletedEvent(["a0000000"]), deletedEvent(["b0000000"])]);
   });
 
@@ -115,7 +115,7 @@ describe("the fixture daemon's console memory", () => {
     const entry = entryOf("sess0000", { updated_by: byAgent("codex") });
     daemon.deliverMemoryChange(savedEvent(entry));
     expect(heard).toEqual([savedEvent(entry)]);
-    expect((await daemon.request({ type: "read_memory", console: "c-1", memory: "sess0000" })).entry).toEqual(entry);
+    expect((await daemon.request({ type: "read_memory", workspace: "c-1", memory: "sess0000" })).entry).toEqual(entry);
   });
 });
 

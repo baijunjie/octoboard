@@ -218,15 +218,15 @@ async fn deleting_a_project_releases_the_hold_of_its_sessions() {
 }
 
 #[tokio::test]
-async fn deleting_a_console_releases_the_hold_of_its_sessions() {
-    let (state, _dir) = app_state("keep-awake-console-deleted");
+async fn deleting_a_workspace_releases_the_hold_of_its_sessions() {
+    let (state, _dir) = app_state("keep-awake-workspace-deleted");
     let (holds, mut events) = start(&state, false);
     set(&state, true, KeepAwakeWhen::Working);
     publish(&state, &working_session("s", SessionStatus::Working));
     assert!(next_held(&mut events).await);
 
-    state.broadcast(Event::ConsoleDeleted {
-        console: "console-1".to_string(),
+    state.broadcast(Event::WorkspaceDeleted {
+        workspace: "workspace-1".to_string(),
     });
     assert!(!next_held(&mut events).await);
     assert_eq!(holds.standing.load(Ordering::SeqCst), 0);

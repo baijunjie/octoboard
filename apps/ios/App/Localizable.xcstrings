@@ -758,7 +758,7 @@
       }
     },
     "archiveView.deleteAll.alsoUnder": {
-      "comment": "Said when deleting a console's archive also deletes the archived sessions under its console sessions. Argument 1 is their count.",
+      "comment": "Said when deleting a workspace's archive also deletes the archived sessions under its hub sessions. Argument 1 is their count.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -3355,542 +3355,326 @@
         }
       }
     },
-    "connection.incompatible.body": {
-      "comment": "Shown when the device's daemon speaks another protocol version than the app.",
+    "workspace.none.title": {
+      "comment": "Shown in the sidebar when the daemon has no workspace.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يمكن لهذا التطبيق العمل مع الخدمة الخلفية على هذا الجهاز لأن إصدارَي البروتوكول لديهما مختلفان. حدّث التطبيق أو الخدمة الخلفية ليصبحا بالإصدار نفسه."
+            "value": "لا توجد مساحات عمل بعد"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese App kann nicht mit dem Hintergrunddienst auf diesem Gerät arbeiten, weil ihre Protokollversionen verschieden sind. Aktualisiere die App oder den Hintergrunddienst, damit beide dieselbe Version haben."
+            "value": "Noch keine Arbeitsbereiche"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This app cannot work with the daemon on this device because their protocol versions differ. Update the app or the daemon so that both are the same version."
+            "value": "No workspaces yet"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta app no puede trabajar con el servicio en segundo plano de este dispositivo porque sus versiones de protocolo son distintas. Actualiza la app o el servicio en segundo plano para que ambos tengan la misma versión."
+            "value": "Aún no hay espacios de trabajo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette app ne peut pas fonctionner avec le service d’arrière-plan de cet appareil, car leurs versions de protocole diffèrent. Mettez à jour l’app ou le service d’arrière-plan pour qu’ils aient la même version."
+            "value": "Aucun espace de travail pour l’instant"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यह ऐप इस डिवाइस के डेमन के साथ काम नहीं कर सकता, क्योंकि दोनों के प्रोटोकॉल संस्करण अलग हैं। ऐप या डेमन को अपडेट करें ताकि दोनों एक ही संस्करण के हों।"
+            "value": "अभी कोई वर्कस्पेस नहीं"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikasi ini tidak dapat bekerja dengan daemon di perangkat ini karena versi protokolnya berbeda. Perbarui aplikasi atau daemon agar keduanya berversi sama."
+            "value": "Belum ada ruang kerja"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa app non può funzionare con il servizio in background di questo dispositivo perché le loro versioni del protocollo sono diverse. Aggiorna l’app o il servizio in background in modo che abbiano la stessa versione."
+            "value": "Ancora nessuna area di lavoro"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロトコルのバージョンが異なるため、このアプリはこのデバイスのデーモンと連携できません。アプリかデーモンを更新して、同じバージョンにしてください。"
+            "value": "ワークスペースはまだありません"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "프로토콜 버전이 서로 달라 이 앱은 이 기기의 데몬과 함께 작동할 수 없습니다. 앱이나 데몬을 업데이트해 버전을 맞추세요."
+            "value": "아직 워크스페이스가 없습니다"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este app não consegue trabalhar com o daemon deste dispositivo porque as versões de protocolo são diferentes. Atualize o app ou o daemon para que ambos tenham a mesma versão."
+            "value": "Ainda não há espaços de trabalho"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это приложение не может работать с фоновой службой на этом устройстве: у них разные версии протокола. Обновите приложение или фоновую службу, чтобы версии совпали."
+            "value": "Рабочих областей пока нет"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แอปนี้ทำงานกับดีมอนบนอุปกรณ์นี้ไม่ได้ เพราะเวอร์ชันโปรโตคอลไม่ตรงกัน อัปเดตแอปหรือดีมอนให้เป็นเวอร์ชันเดียวกัน"
+            "value": "ยังไม่มีพื้นที่ทำงาน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protokol sürümleri farklı olduğu için bu uygulama bu cihazdaki arka plan hizmetiyle çalışamıyor. İkisinin aynı sürümde olması için uygulamayı veya arka plan hizmetini güncelleyin."
+            "value": "Henüz çalışma alanı yok"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ứng dụng này không thể làm việc với daemon trên thiết bị này vì phiên bản giao thức khác nhau. Hãy cập nhật ứng dụng hoặc daemon để cả hai cùng phiên bản."
+            "value": "Chưa có không gian làm việc nào"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此应用与该设备上的守护进程协议版本不同，无法配合使用。请更新应用或守护进程，使两者版本一致。"
+            "value": "还没有工作区"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 App 與該裝置上的背景服務協定版本不同，無法搭配使用。請更新 App 或背景服務，使兩者版本一致。"
+            "value": "還沒有工作區"
           }
         }
       }
     },
-    "connection.incompatible.versions": {
-      "comment": "The versions on a version mismatch. Arguments: the app's protocol version, the daemon's protocol version, the daemon's release version.",
+    "workspace.switch": {
+      "comment": "The accessible name of the workspace switcher at the top of the sidebar.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إصدار بروتوكول التطبيق: %1$@. إصدار بروتوكول الخدمة الخلفية: %2$@. إصدار الخدمة الخلفية: %3$@."
+            "value": "تبديل مساحة العمل"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protokollversion der App: %1$@. Protokollversion des Hintergrunddiensts: %2$@. Version des Hintergrunddiensts: %3$@."
+            "value": "Arbeitsbereich wechseln"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "App protocol version: %1$@. Daemon protocol version: %2$@. Daemon version: %3$@."
+            "value": "Switch workspace"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versión de protocolo de la app: %1$@. Versión de protocolo del servicio en segundo plano: %2$@. Versión del servicio en segundo plano: %3$@."
+            "value": "Cambiar de espacio de trabajo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version de protocole de l’app : %1$@. Version de protocole du service d’arrière-plan : %2$@. Version du service d’arrière-plan : %3$@."
+            "value": "Changer d’espace de travail"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ऐप का प्रोटोकॉल संस्करण: %1$@। डेमन का प्रोटोकॉल संस्करण: %2$@। डेमन संस्करण: %3$@।"
+            "value": "वर्कस्पेस बदलें"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versi protokol aplikasi: %1$@. Versi protokol daemon: %2$@. Versi daemon: %3$@."
+            "value": "Ganti ruang kerja"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versione del protocollo dell’app: %1$@. Versione del protocollo del servizio in background: %2$@. Versione del servizio in background: %3$@."
+            "value": "Cambia area di lavoro"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリのプロトコルバージョン: %1$@。デーモンのプロトコルバージョン: %2$@。デーモンのバージョン: %3$@。"
+            "value": "ワークスペースを切り替え"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앱 프로토콜 버전: %1$@. 데몬 프로토콜 버전: %2$@. 데몬 버전: %3$@."
+            "value": "워크스페이스 전환"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versão de protocolo do app: %1$@. Versão de protocolo do daemon: %2$@. Versão do daemon: %3$@."
+            "value": "Trocar de espaço de trabalho"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Версия протокола приложения: %1$@. Версия протокола фоновой службы: %2$@. Версия фоновой службы: %3$@."
+            "value": "Сменить рабочую область"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เวอร์ชันโปรโตคอลของแอป: %1$@ เวอร์ชันโปรโตคอลของดีมอน: %2$@ เวอร์ชันดีมอน: %3$@"
+            "value": "สลับพื้นที่ทำงาน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uygulama protokol sürümü: %1$@. Arka plan hizmeti protokol sürümü: %2$@. Arka plan hizmeti sürümü: %3$@."
+            "value": "Çalışma alanı değiştir"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phiên bản giao thức của ứng dụng: %1$@. Phiên bản giao thức của daemon: %2$@. Phiên bản daemon: %3$@."
+            "value": "Chuyển không gian làm việc"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用协议版本：%1$@。守护进程协议版本：%2$@。守护进程版本：%3$@。"
+            "value": "切换工作区"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "App 協定版本：%1$@。背景服務協定版本：%2$@。背景服務版本：%3$@。"
+            "value": "切換工作區"
           }
         }
       }
     },
-    "console.none.title": {
-      "comment": "Shown in the sidebar when the daemon has no console.",
+    "workspace.switch.othersWaiting": {
+      "comment": "Read by VoiceOver with the workspace switcher's value while its dot shows: a session of another workspace is waiting for the user.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا توجد وحدات تحكم بعد"
+            "value": "توجد جلسات في مساحات عمل أخرى تنتظرك"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine Konsolen"
+            "value": "In anderen Arbeitsbereichen warten Sitzungen auf dich"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No consoles yet"
+            "value": "Sessions in other workspaces are waiting for you"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no hay consolas"
+            "value": "Hay sesiones en otros espacios de trabajo esperándote"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune console pour l’instant"
+            "value": "Des sessions d’autres espaces de travail vous attendent"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अभी कोई कंसोल नहीं"
+            "value": "अन्य वर्कस्पेस में सेशन आपका इंतज़ार कर रहे हैं"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Belum ada konsol"
+            "value": "Ada sesi di ruang kerja lain yang menunggu Anda"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ancora nessuna console"
+            "value": "Ci sono sessioni in altre aree di lavoro che ti aspettano"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コンソールはまだありません"
+            "value": "ほかのワークスペースに応答を待っているセッションがあります"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아직 콘솔이 없습니다"
+            "value": "다른 워크스페이스에 응답을 기다리는 세션이 있습니다"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ainda não há consoles"
+            "value": "Há sessões em outros espaços de trabalho esperando por você"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Консолей пока нет"
+            "value": "В других рабочих областях вас ждут сеансы"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยังไม่มีคอนโซล"
+            "value": "มีเซสชันในพื้นที่ทำงานอื่นที่กำลังรอคุณ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Henüz konsol yok"
+            "value": "Diğer çalışma alanlarında sizi bekleyen oturumlar var"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa có console nào"
+            "value": "Có phiên trong các không gian làm việc khác đang chờ bạn"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有控制台"
+            "value": "其他工作区有会话在等你"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還沒有主控台"
-          }
-        }
-      }
-    },
-    "console.switch": {
-      "comment": "The accessible name of the console switcher at the top of the sidebar.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تبديل وحدة التحكم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konsole wechseln"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch console"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar de consola"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changer de console"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कंसोल बदलें"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ganti konsol"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambia console"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コンソールを切り替え"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "콘솔 전환"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trocar de console"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сменить консоль"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "สลับคอนโซล"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konsol değiştir"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chuyển console"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换控制台"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切換主控台"
-          }
-        }
-      }
-    },
-    "console.switch.othersWaiting": {
-      "comment": "Read by VoiceOver with the console switcher's value while its dot shows: a session of another console is waiting for the user.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "توجد جلسات في وحدات تحكم أخرى تنتظرك"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In anderen Konsolen warten Sitzungen auf dich"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sessions in other consoles are waiting for you"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hay sesiones en otras consolas esperándote"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Des sessions d’autres consoles vous attendent"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अन्य कंसोल में सेशन आपका इंतज़ार कर रहे हैं"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ada sesi di konsol lain yang menunggu Anda"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ci sono sessioni in altre console che ti aspettano"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ほかのコンソールに応答を待っているセッションがあります"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다른 콘솔에 응답을 기다리는 세션이 있습니다"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Há sessões em outros consoles esperando por você"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В других консолях вас ждут сеансы"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "มีเซสชันในคอนโซลอื่นที่กำลังรอคุณ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diğer konsollarda sizi bekleyen oturumlar var"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Có phiên trong các console khác đang chờ bạn"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他控制台有会话在等你"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他主控台有工作階段在等你"
+            "value": "其他工作區有工作階段在等你"
           }
         }
       }
@@ -12751,109 +12535,109 @@
       }
     },
     "devices.settings.askAgent": {
-      "comment": "Second sentence of the Device settings alert's message: an agent in a console session on the device can change its settings.",
+      "comment": "Second sentence of the Device settings alert's message: an agent in a hub session on the device can change its settings.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يمكنك فتح جلسة وحدة تحكم على هذا الجهاز وتكليف وكيل بتغييرها نيابةً عنك."
+            "value": "يمكنك فتح جلسة محورية على هذا الجهاز وتكليف وكيل بتغييرها نيابةً عنك."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du kannst auf diesem Gerät eine Konsolensitzung öffnen und einen Agenten die Änderungen für dich vornehmen lassen."
+            "value": "Du kannst auf diesem Gerät eine Hub-Sitzung öffnen und einen Agenten die Änderungen für dich vornehmen lassen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can open a console session on this device and have an agent change them for you."
+            "value": "You can open a hub session on this device and have an agent change them for you."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puedes abrir una sesión de consola en este dispositivo y pedirle a un agente que los cambie por ti."
+            "value": "Puedes abrir una sesión central en este dispositivo y pedirle a un agente que los cambie por ti."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous pouvez ouvrir une session de console sur cet appareil et demander à un agent de les modifier pour vous."
+            "value": "Vous pouvez ouvrir une session centrale sur cet appareil et demander à un agent de les modifier pour vous."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आप इस डिवाइस पर कंसोल सेशन खोलकर किसी एजेंट से इन्हें बदलवा सकते हैं।"
+            "value": "आप इस डिवाइस पर हब सेशन खोलकर किसी एजेंट से इन्हें बदलवा सकते हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anda dapat membuka sesi konsol di perangkat ini dan meminta agen mengubahnya untuk Anda."
+            "value": "Anda dapat membuka sesi hub di perangkat ini dan meminta agen mengubahnya untuk Anda."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puoi aprire una sessione di console su questo dispositivo e chiedere a un agente di modificarle per te."
+            "value": "Puoi aprire una sessione centrale su questo dispositivo e chiedere a un agente di modificarle per te."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このデバイスでコンソールセッションを開き、エージェントに変更を頼むことができます。"
+            "value": "このデバイスでハブセッションを開き、エージェントに変更を頼むことができます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기에서 콘솔 세션을 열고 에이전트에게 변경을 맡길 수 있습니다."
+            "value": "이 기기에서 허브 세션을 열고 에이전트에게 변경을 맡길 수 있습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você pode abrir uma sessão de console neste dispositivo e pedir a um agente que os altere para você."
+            "value": "Você pode abrir uma sessão central neste dispositivo e pedir a um agente que os altere para você."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы можете открыть сеанс консоли на этом устройстве и поручить изменения агенту."
+            "value": "Вы можете открыть центральный сеанс на этом устройстве и поручить изменения агенту."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เปิดเซสชันคอนโซลบนอุปกรณ์นี้แล้วให้เอเจนต์เปลี่ยนให้ได้"
+            "value": "เปิดเซสชันศูนย์กลางบนอุปกรณ์นี้แล้วให้เอเจนต์เปลี่ยนให้ได้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu cihazda bir konsol oturumu açıp değişiklikleri bir ajana yaptırabilirsiniz."
+            "value": "Bu cihazda bir merkez oturumu açıp değişiklikleri bir ajana yaptırabilirsiniz."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bạn có thể mở một phiên bảng điều khiển trên thiết bị này và nhờ tác tử thay đổi giúp."
+            "value": "Bạn có thể mở một phiên trung tâm trên thiết bị này và nhờ tác tử thay đổi giúp."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你可以在这台设备上打开控制台会话，让智能体帮你修改。"
+            "value": "你可以在这台设备上打开调度会话，让智能体帮你修改。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你可以在這台裝置上開啟主控台工作階段，讓代理程式幫你修改。"
+            "value": "你可以在這台裝置上開啟調度工作階段，讓代理程式幫你修改。"
           }
         }
       }
@@ -15341,7 +15125,7 @@
       }
     },
     "launch.followWithValue": {
-      "comment": "A launch setting's choice that follows the level above, with the value it comes to: %1$@ is what it follows (Same as console, The agent's own setting), %2$@ the value (a model, an effort, On or Off).",
+      "comment": "A launch setting's choice that follows the level above, with the value it comes to: %1$@ is what it follows (Same as workspace, The agent's own setting), %2$@ the value (a model, an effort, On or Off).",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -16959,110 +16743,110 @@
         }
       }
     },
-    "session.context.console": {
-      "comment": "Header for the first group in the open session form. The argument is the console name.",
+    "session.context.workspace": {
+      "comment": "Header for the first group in the open session form. The argument is the workspace name.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "وحدة التحكم · %@"
+            "value": "مساحة العمل · %@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsole · %@"
+            "value": "Arbeitsbereich · %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Console · %@"
+            "value": "Workspace · %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consola · %@"
+            "value": "Espacio de trabajo · %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Console · %@"
+            "value": "Espace de travail · %@"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "कंसोल · %@"
+            "value": "वर्कस्पेस · %@"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsol · %@"
+            "value": "Ruang kerja · %@"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Console · %@"
+            "value": "Area di lavoro · %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コンソール · %@"
+            "value": "ワークスペース · %@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "콘솔 · %@"
+            "value": "워크스페이스 · %@"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Console · %@"
+            "value": "Espaço de trabalho · %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Консоль · %@"
+            "value": "Рабочая область · %@"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คอนโซล · %@"
+            "value": "พื้นที่ทำงาน · %@"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsol · %@"
+            "value": "Çalışma alanı · %@"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bảng điều khiển · %@"
+            "value": "Không gian làm việc · %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "控制台 · %@"
+            "value": "工作区 · %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "主控台 · %@"
+            "value": "工作區 · %@"
           }
         }
       }
@@ -21495,103 +21279,103 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تعود وحدات التحكم التي تستخدمه إلى حساب %1$@ الافتراضي، وتعود المشاريع التي تستخدمه إلى حساب وحدة التحكم. يُنقل مجلده إلى سلة المحذوفات، لذا لا يمكن استئناف جلساته المؤرشفة: فمحادثاتها فيه."
+            "value": "تعود مساحات العمل التي تستخدمه إلى حساب %1$@ الافتراضي، وتعود المشاريع التي تستخدمه إلى حساب مساحة العمل. يُنقل مجلده إلى سلة المحذوفات، لذا لا يمكن استئناف جلساته المؤرشفة: فمحادثاتها فيه."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsolen, die es verwenden, kehren zum Standardkonto von %1$@ zurück. Projekte, die es verwenden, kehren zum Konto ihrer Konsole zurück. Sein Verzeichnis wird in den Papierkorb gelegt. Seine archivierten Sitzungen können dann nicht mehr fortgesetzt werden, da ihre Gespräche darin liegen."
+            "value": "Arbeitsbereiche, die es verwenden, kehren zum Standardkonto von %1$@ zurück. Projekte, die es verwenden, kehren zum Konto ihres Arbeitsbereichs zurück. Sein Verzeichnis wird in den Papierkorb gelegt. Seine archivierten Sitzungen können dann nicht mehr fortgesetzt werden, da ihre Gespräche darin liegen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consoles that use it go back to the default %1$@ account, and projects that use it go back to their console’s. Its directory is moved to the Recycle Bin, so its archived sessions can no longer be resumed: their conversations are in it."
+            "value": "Workspaces that use it go back to the default %1$@ account, and projects that use it go back to their workspace’s. Its directory is moved to the Recycle Bin, so its archived sessions can no longer be resumed: their conversations are in it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las consolas que la usan vuelven a la cuenta predeterminada de %1$@ y los proyectos que la usan vuelven a la de su consola. Su directorio se mueve a la papelera de reciclaje, por lo que sus sesiones archivadas ya no se pueden reanudar: sus conversaciones están en él."
+            "value": "Los espacios de trabajo que la usan vuelven a la cuenta predeterminada de %1$@ y los proyectos que la usan vuelven a la de su espacio de trabajo. Su directorio se mueve a la papelera de reciclaje, por lo que sus sesiones archivadas ya no se pueden reanudar: sus conversaciones están en él."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les consoles qui l’utilisent reviennent au compte par défaut de %1$@ et les projets qui l’utilisent reviennent à celui de leur console. Son répertoire est placé dans la corbeille. Ses sessions archivées ne peuvent donc plus être reprises, car leurs conversations s’y trouvent."
+            "value": "Les espaces de travail qui l’utilisent reviennent au compte par défaut de %1$@ et les projets qui l’utilisent reviennent à celui de leur espace de travail. Son répertoire est placé dans la corbeille. Ses sessions archivées ne peuvent donc plus être reprises, car leurs conversations s’y trouvent."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इसे इस्तेमाल करने वाले कंसोल डिफ़ॉल्ट %1$@ अकाउंट पर और प्रोजेक्ट अपने कंसोल के अकाउंट पर वापस जाते हैं। इसकी डायरेक्टरी रीसायकल बिन में जाती है, इसलिए इसके आर्काइव किए सेशन फिर से शुरू नहीं हो सकते: उनकी बातचीत उसी में है।"
+            "value": "इसे इस्तेमाल करने वाले वर्कस्पेस डिफ़ॉल्ट %1$@ अकाउंट पर और प्रोजेक्ट अपने वर्कस्पेस के अकाउंट पर वापस जाते हैं। इसकी डायरेक्टरी रीसायकल बिन में जाती है, इसलिए इसके आर्काइव किए सेशन फिर से शुरू नहीं हो सकते: उनकी बातचीत उसी में है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsol yang menggunakannya kembali ke akun %1$@ default, dan proyek yang menggunakannya kembali ke akun konsolnya. Direktorinya dipindahkan ke Keranjang Sampah, sehingga sesinya yang diarsipkan tidak dapat dilanjutkan lagi: percakapannya tersimpan di sana."
+            "value": "Ruang kerja yang menggunakannya kembali ke akun %1$@ default, dan proyek yang menggunakannya kembali ke akun ruang kerjanya. Direktorinya dipindahkan ke Keranjang Sampah, sehingga sesinya yang diarsipkan tidak dapat dilanjutkan lagi: percakapannya tersimpan di sana."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le console che lo usano tornano all’account predefinito di %1$@ e i progetti che lo usano tornano a quello della propria console. La sua directory viene spostata nel Cestino, quindi le sessioni archiviate non possono più essere riprese: le conversazioni si trovano al suo interno."
+            "value": "Le aree di lavoro che lo usano tornano all’account predefinito di %1$@ e i progetti che lo usano tornano a quello della propria area di lavoro. La sua directory viene spostata nel Cestino, quindi le sessioni archiviate non possono più essere riprese: le conversazioni si trovano al suo interno."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このアカウントを使用するコンソールは %1$@ のデフォルトアカウントに、プロジェクトは所属するコンソールのアカウントに戻ります。ディレクトリをごみ箱に入れるため、そこに会話を保存しているアーカイブ済みセッションは、再開できなくなります。"
+            "value": "このアカウントを使用するワークスペースは %1$@ のデフォルトアカウントに、プロジェクトは所属するワークスペースのアカウントに戻ります。ディレクトリをごみ箱に入れるため、そこに会話を保存しているアーカイブ済みセッションは、再開できなくなります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 계정을 사용하는 콘솔은 %1$@의 기본 계정으로, 프로젝트는 소속 콘솔의 계정으로 돌아갑니다. 계정 디렉터리를 휴지통(으)로 이동하므로 대화가 그 안에 있는 아카이브 세션은 더 이상 재개할 수 없습니다."
+            "value": "이 계정을 사용하는 워크스페이스는 %1$@의 기본 계정으로, 프로젝트는 소속 워크스페이스의 계정으로 돌아갑니다. 계정 디렉터리를 휴지통(으)로 이동하므로 대화가 그 안에 있는 아카이브 세션은 더 이상 재개할 수 없습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consoles que a usam voltam para a conta padrão de %1$@, e projetos que a usam voltam para a conta do console. Seu diretório é movido para a Lixeira, portanto suas sessões arquivadas não podem mais ser retomadas: suas conversas estão nele."
+            "value": "Espaços de trabalho que a usam voltam para a conta padrão de %1$@, e projetos que a usam voltam para a conta do espaço de trabalho. Seu diretório é movido para a Lixeira, portanto suas sessões arquivadas não podem mais ser retomadas: suas conversas estão nele."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Консоли, использующие её, вернутся к учётной записи %1$@ по умолчанию, а проекты — к учётной записи своей консоли. Её каталог будет перемещён в Корзину, поэтому архивированные сеансы больше нельзя будет возобновить: их разговоры находятся там."
+            "value": "Рабочие области, использующие её, вернутся к учётной записи %1$@ по умолчанию, а проекты — к учётной записи своей рабочей области. Её каталог будет перемещён в Корзину, поэтому архивированные сеансы больше нельзя будет возобновить: их разговоры находятся там."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คอนโซลที่ใช้บัญชีนี้จะกลับไปใช้บัญชีเริ่มต้นของ %1$@ และโปรเจ็กต์ที่ใช้บัญชีนี้จะกลับไปใช้บัญชีของคอนโซล ไดเรกทอรีของบัญชีจะถูกย้ายไปที่ถังรีไซเคิล จึงกลับมาทำงานต่อกับเซสชันที่เก็บถาวรไว้ไม่ได้อีก เพราะบทสนทนาอยู่ในไดเรกทอรีนั้น"
+            "value": "พื้นที่ทำงานที่ใช้บัญชีนี้จะกลับไปใช้บัญชีเริ่มต้นของ %1$@ และโปรเจ็กต์ที่ใช้บัญชีนี้จะกลับไปใช้บัญชีของพื้นที่ทำงาน ไดเรกทอรีของบัญชีจะถูกย้ายไปที่ถังรีไซเคิล จึงกลับมาทำงานต่อกับเซสชันที่เก็บถาวรไว้ไม่ได้อีก เพราะบทสนทนาอยู่ในไดเรกทอรีนั้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu hesabı kullanan konsollar saptanmış %1$@ hesabına, projeler ise kendi konsollarının hesabına döner. Dizini Geri Dönüşüm Kutusu’na taşınır; arşivlenmiş oturumlarının konuşmaları bu dizinde olduğundan artık sürdürülemezler."
+            "value": "Bu hesabı kullanan çalışma alanları saptanmış %1$@ hesabına, projeler ise kendi çalışma alanlarının hesabına döner. Dizini Geri Dönüşüm Kutusu’na taşınır; arşivlenmiş oturumlarının konuşmaları bu dizinde olduğundan artık sürdürülemezler."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các bảng điều khiển đang dùng tài khoản này trở về tài khoản mặc định của %1$@; các dự án đang dùng trở về tài khoản của bảng điều khiển tương ứng. Thư mục của tài khoản được chuyển vào Thùng rác nên không thể tiếp tục các phiên đã lưu trữ vì hội thoại nằm trong đó."
+            "value": "Các không gian làm việc đang dùng tài khoản này trở về tài khoản mặc định của %1$@; các dự án đang dùng trở về tài khoản của không gian làm việc tương ứng. Thư mục của tài khoản được chuyển vào Thùng rác nên không thể tiếp tục các phiên đã lưu trữ vì hội thoại nằm trong đó."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用它的控制台会改回使用 %1$@ 的默认账户，使用它的项目会改回沿用所属控制台的账户。它的目录会移到回收站，因此它的已归档会话将无法再恢复：这些会话的对话记录都保存在该目录中。"
+            "value": "使用它的工作区会改回使用 %1$@ 的默认账户，使用它的项目会改回沿用所属工作区的账户。它的目录会移到回收站，因此它的已归档会话将无法再恢复：这些会话的对话记录都保存在该目录中。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用它的主控台會改回使用 %1$@ 的預設帳號，使用它的專案會改回沿用所屬主控台的帳號。它的目錄會移到資源回收筒，因此它的已封存工作階段將無法再恢復：這些工作階段的對話記錄都儲存在此目錄中。"
+            "value": "使用它的工作區會改回使用 %1$@ 的預設帳號，使用它的專案會改回沿用所屬工作區的帳號。它的目錄會移到資源回收筒，因此它的已封存工作階段將無法再恢復：這些工作階段的對話記錄都儲存在此目錄中。"
           }
         }
       }
@@ -21603,103 +21387,103 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تعود وحدات التحكم التي تستخدمه إلى حساب %1$@ الافتراضي، وتعود المشاريع التي تستخدمه إلى حساب وحدة التحكم. يُنقل مجلده إلى سلة المهملات، لذا لا يمكن استئناف جلساته المؤرشفة: فمحادثاتها فيه."
+            "value": "تعود مساحات العمل التي تستخدمه إلى حساب %1$@ الافتراضي، وتعود المشاريع التي تستخدمه إلى حساب مساحة العمل. يُنقل مجلده إلى سلة المهملات، لذا لا يمكن استئناف جلساته المؤرشفة: فمحادثاتها فيه."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsolen, die es verwenden, kehren zum Standardkonto von %1$@ zurück. Projekte, die es verwenden, kehren zum Konto ihrer Konsole zurück. Sein Verzeichnis wird in den Papierkorb gelegt. Seine archivierten Sitzungen können dann nicht mehr fortgesetzt werden, da ihre Gespräche darin liegen."
+            "value": "Arbeitsbereiche, die es verwenden, kehren zum Standardkonto von %1$@ zurück. Projekte, die es verwenden, kehren zum Konto ihres Arbeitsbereichs zurück. Sein Verzeichnis wird in den Papierkorb gelegt. Seine archivierten Sitzungen können dann nicht mehr fortgesetzt werden, da ihre Gespräche darin liegen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consoles that use it go back to the default %1$@ account, and projects that use it go back to their console’s. Its directory is moved to the Trash, so its archived sessions can no longer be resumed: their conversations are in it."
+            "value": "Workspaces that use it go back to the default %1$@ account, and projects that use it go back to their workspace’s. Its directory is moved to the Trash, so its archived sessions can no longer be resumed: their conversations are in it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las consolas que la usan vuelven a la cuenta predeterminada de %1$@ y los proyectos que la usan vuelven a la de su consola. Su directorio se mueve a la papelera, por lo que sus sesiones archivadas ya no se pueden reanudar: sus conversaciones están en él."
+            "value": "Los espacios de trabajo que la usan vuelven a la cuenta predeterminada de %1$@ y los proyectos que la usan vuelven a la de su espacio de trabajo. Su directorio se mueve a la papelera, por lo que sus sesiones archivadas ya no se pueden reanudar: sus conversaciones están en él."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les consoles qui l’utilisent reviennent au compte par défaut de %1$@ et les projets qui l’utilisent reviennent à celui de leur console. Son répertoire est placé dans la corbeille. Ses sessions archivées ne peuvent donc plus être reprises, car leurs conversations s’y trouvent."
+            "value": "Les espaces de travail qui l’utilisent reviennent au compte par défaut de %1$@ et les projets qui l’utilisent reviennent à celui de leur espace de travail. Son répertoire est placé dans la corbeille. Ses sessions archivées ne peuvent donc plus être reprises, car leurs conversations s’y trouvent."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इसे इस्तेमाल करने वाले कंसोल डिफ़ॉल्ट %1$@ अकाउंट पर और प्रोजेक्ट अपने कंसोल के अकाउंट पर वापस जाते हैं। इसकी डायरेक्टरी ट्रैश में जाती है, इसलिए इसके आर्काइव किए सेशन फिर से शुरू नहीं हो सकते: उनकी बातचीत उसी में है।"
+            "value": "इसे इस्तेमाल करने वाले वर्कस्पेस डिफ़ॉल्ट %1$@ अकाउंट पर और प्रोजेक्ट अपने वर्कस्पेस के अकाउंट पर वापस जाते हैं। इसकी डायरेक्टरी ट्रैश में जाती है, इसलिए इसके आर्काइव किए सेशन फिर से शुरू नहीं हो सकते: उनकी बातचीत उसी में है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsol yang menggunakannya kembali ke akun %1$@ default, dan proyek yang menggunakannya kembali ke akun konsolnya. Direktorinya dipindahkan ke Tong Sampah, sehingga sesinya yang diarsipkan tidak dapat dilanjutkan lagi: percakapannya tersimpan di sana."
+            "value": "Ruang kerja yang menggunakannya kembali ke akun %1$@ default, dan proyek yang menggunakannya kembali ke akun ruang kerjanya. Direktorinya dipindahkan ke Tong Sampah, sehingga sesinya yang diarsipkan tidak dapat dilanjutkan lagi: percakapannya tersimpan di sana."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le console che lo usano tornano all’account predefinito di %1$@ e i progetti che lo usano tornano a quello della propria console. La sua directory viene spostata nel Cestino, quindi le sessioni archiviate non possono più essere riprese: le conversazioni si trovano al suo interno."
+            "value": "Le aree di lavoro che lo usano tornano all’account predefinito di %1$@ e i progetti che lo usano tornano a quello della propria area di lavoro. La sua directory viene spostata nel Cestino, quindi le sessioni archiviate non possono più essere riprese: le conversazioni si trovano al suo interno."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このアカウントを使用するコンソールは %1$@ のデフォルトアカウントに、プロジェクトは所属するコンソールのアカウントに戻ります。ディレクトリをゴミ箱に入れるため、そこに会話を保存しているアーカイブ済みセッションは、再開できなくなります。"
+            "value": "このアカウントを使用するワークスペースは %1$@ のデフォルトアカウントに、プロジェクトは所属するワークスペースのアカウントに戻ります。ディレクトリをゴミ箱に入れるため、そこに会話を保存しているアーカイブ済みセッションは、再開できなくなります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 계정을 사용하는 콘솔은 %1$@의 기본 계정으로, 프로젝트는 소속 콘솔의 계정으로 돌아갑니다. 계정 디렉터리를 휴지통(으)로 이동하므로 대화가 그 안에 있는 아카이브 세션은 더 이상 재개할 수 없습니다."
+            "value": "이 계정을 사용하는 워크스페이스는 %1$@의 기본 계정으로, 프로젝트는 소속 워크스페이스의 계정으로 돌아갑니다. 계정 디렉터리를 휴지통(으)로 이동하므로 대화가 그 안에 있는 아카이브 세션은 더 이상 재개할 수 없습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consoles que a usam voltam para a conta padrão de %1$@, e projetos que a usam voltam para a conta do console. Seu diretório é movido para o Lixo, portanto suas sessões arquivadas não podem mais ser retomadas: suas conversas estão nele."
+            "value": "Espaços de trabalho que a usam voltam para a conta padrão de %1$@, e projetos que a usam voltam para a conta do espaço de trabalho. Seu diretório é movido para o Lixo, portanto suas sessões arquivadas não podem mais ser retomadas: suas conversas estão nele."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Консоли, использующие её, вернутся к учётной записи %1$@ по умолчанию, а проекты — к учётной записи своей консоли. Её каталог будет перемещён в Корзину, поэтому архивированные сеансы больше нельзя будет возобновить: их разговоры находятся там."
+            "value": "Рабочие области, использующие её, вернутся к учётной записи %1$@ по умолчанию, а проекты — к учётной записи своей рабочей области. Её каталог будет перемещён в Корзину, поэтому архивированные сеансы больше нельзя будет возобновить: их разговоры находятся там."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คอนโซลที่ใช้บัญชีนี้จะกลับไปใช้บัญชีเริ่มต้นของ %1$@ และโปรเจ็กต์ที่ใช้บัญชีนี้จะกลับไปใช้บัญชีของคอนโซล ไดเรกทอรีของบัญชีจะถูกย้ายไปที่ถังขยะ จึงกลับมาทำงานต่อกับเซสชันที่เก็บถาวรไว้ไม่ได้อีก เพราะบทสนทนาอยู่ในไดเรกทอรีนั้น"
+            "value": "พื้นที่ทำงานที่ใช้บัญชีนี้จะกลับไปใช้บัญชีเริ่มต้นของ %1$@ และโปรเจ็กต์ที่ใช้บัญชีนี้จะกลับไปใช้บัญชีของพื้นที่ทำงาน ไดเรกทอรีของบัญชีจะถูกย้ายไปที่ถังขยะ จึงกลับมาทำงานต่อกับเซสชันที่เก็บถาวรไว้ไม่ได้อีก เพราะบทสนทนาอยู่ในไดเรกทอรีนั้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu hesabı kullanan konsollar saptanmış %1$@ hesabına, projeler ise kendi konsollarının hesabına döner. Dizini Çöp Sepeti’ne taşınır; arşivlenmiş oturumlarının konuşmaları bu dizinde olduğundan artık sürdürülemezler."
+            "value": "Bu hesabı kullanan çalışma alanları saptanmış %1$@ hesabına, projeler ise kendi çalışma alanlarının hesabına döner. Dizini Çöp Sepeti’ne taşınır; arşivlenmiş oturumlarının konuşmaları bu dizinde olduğundan artık sürdürülemezler."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các bảng điều khiển đang dùng tài khoản này trở về tài khoản mặc định của %1$@; các dự án đang dùng trở về tài khoản của bảng điều khiển tương ứng. Thư mục của tài khoản được chuyển vào Thùng rác nên không thể tiếp tục các phiên đã lưu trữ vì hội thoại nằm trong đó."
+            "value": "Các không gian làm việc đang dùng tài khoản này trở về tài khoản mặc định của %1$@; các dự án đang dùng trở về tài khoản của không gian làm việc tương ứng. Thư mục của tài khoản được chuyển vào Thùng rác nên không thể tiếp tục các phiên đã lưu trữ vì hội thoại nằm trong đó."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用它的控制台会改回使用 %1$@ 的默认账户，使用它的项目会改回沿用所属控制台的账户。它的目录会移到废纸篓，因此它的已归档会话将无法再恢复：这些会话的对话记录都保存在该目录中。"
+            "value": "使用它的工作区会改回使用 %1$@ 的默认账户，使用它的项目会改回沿用所属工作区的账户。它的目录会移到废纸篓，因此它的已归档会话将无法再恢复：这些会话的对话记录都保存在该目录中。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用它的主控台會改回使用 %1$@ 的預設帳號，使用它的專案會改回沿用所屬主控台的帳號。它的目錄會移到垃圾桶，因此它的已封存工作階段將無法再恢復：這些工作階段的對話記錄都儲存在此目錄中。"
+            "value": "使用它的工作區會改回使用 %1$@ 的預設帳號，使用它的專案會改回沿用所屬工作區的帳號。它的目錄會移到垃圾桶，因此它的已封存工作階段將無法再恢復：這些工作階段的對話記錄都儲存在此目錄中。"
           }
         }
       }

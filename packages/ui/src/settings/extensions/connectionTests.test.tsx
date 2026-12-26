@@ -6,7 +6,7 @@ import { partSelector } from "../../primitives";
 import { providerLabel } from "../../agents/providers";
 import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
-import { accountOf, consoleOf, projectOf, snapshotState } from "../../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, snapshotState } from "../../fixtures/builders";
 import { t } from "../../i18n/language";
 import type { ClientRequestBody, ConnectionCheck, ExtensionPackage, ServerOverriddenBy } from "../../protocol";
 import { DEFAULT_SETTINGS, type Daemon, trackConnectionTest, useDaemonStore } from "../../store";
@@ -452,10 +452,10 @@ const claude = providerLabel(t, TEST_PROVIDERS, "claude");
 const codex = providerLabel(t, TEST_PROVIDERS, "codex");
 
 function mountOverridden(overriddenBy: readonly ServerOverriddenBy[] | undefined) {
-  const main = consoleOf("c-main", "Main");
+  const main = workspaceOf("c-main", "Main");
   const daemon = testDaemon({
     state: snapshotState({
-      consoles: [main],
+      workspaces: [main],
       projects: [projectOf("p-web", main.id, "Website")],
       settings: { ...DEFAULT_SETTINGS, accounts: [accountOf("acc-work", "claude", "Work", "/cfg/claude-work")] },
     }),

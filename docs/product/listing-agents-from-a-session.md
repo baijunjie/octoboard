@@ -84,7 +84,7 @@ Each reading runs the agent's CLI, which is why a session's request is limited p
 caller: the tool's description tells the agent to ask only when a reading is too old to decide on.
 
 **A session with a parent is told to report a low quota.** The role description of a worker, and of a coordinator that
-reports to a console session, tells it that its account's quota can run out while it works: to find the account it runs
+reports to a hub session, tells it that its account's quota can run out while it works: to find the account it runs
 on with `get_session` (no `session`), look it up in `list_agents` — where an account the user turned off, possibly its
 own, is not listed — and, when that shows it running low, say so in a `report` with the status `needs_decision`, naming
 the account and what is left, rather than carry on until it stops, its parent deciding whether to switch it to another

@@ -168,7 +168,7 @@ code does it is in the module docs of `session/draft_clear.rs`, `session/compose
 - **Text one session, or Octoboard on its behalf, writes into another carries a header saying sender, relation and what
   it is (`docs/product/message-headers.md`).** Passed-along text is quoted with `naming::quote`, a parent's instruction
   goes through `texts::render_instruction`, and a new header is named in `message_headers` in `session_tools/role.rs`
-  and the console session's instruction file (a test checks the file). The user's own typing is the only text with no
+  and the hub session's instruction file (a test checks the file). The user's own typing is the only text with no
   header.
 - **A key the daemon types into a session on its own is written through `LiveSession::write_keys_if`, with a gate that
   re-checks the target state under the input lock right before each key.** The same key does harm in another agent state

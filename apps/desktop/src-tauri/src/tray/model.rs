@@ -100,7 +100,7 @@ pub struct TraySubmenu {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) icon: Option<String>,
     pub items: Vec<SubmenuItem>,
-    /// The current console's account quota for this agent, selected by the UI.
+    /// The current workspace's account quota for this agent, selected by the UI.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quota_remaining: Option<u8>,

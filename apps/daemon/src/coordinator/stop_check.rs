@@ -103,15 +103,12 @@ mod tests {
         let (state, dir) = crate::test_support::app_state("stop-impact-standing");
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         for id in ["quiet", "serving"] {
             state
                 .store
-                .insert_session(&crate::test_support::console_session(
-                    id,
-                    SessionStatus::Idle,
-                ))
+                .insert_session(&crate::test_support::hub_session(id, SessionStatus::Idle))
                 .unwrap();
         }
         state.apply_background_tasks_change(
@@ -196,7 +193,7 @@ mod tests {
                     terminal_holds_quit(&ShellTerminal {
                         id: held.id.clone(),
                         project_id: Some("p".to_owned()),
-                        console_id: None,
+                        workspace_id: None,
                         worktree: None,
                         cwd: "/".to_owned(),
                         title: "zsh".to_owned(),

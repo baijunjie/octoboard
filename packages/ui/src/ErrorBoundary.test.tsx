@@ -39,7 +39,7 @@ async function mountCrashed(sizes: { scrollHeight: number; clientHeight: number 
     container.remove();
     restore.forEach((undo) => undo());
   });
-  // React reports a caught render error on the console; the test asserts the fallback instead.
+  // React reports a caught render error on the workspace; the test asserts the fallback instead.
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   onTestFinished(() => error.mockRestore());
   act(() =>

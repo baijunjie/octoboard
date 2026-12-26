@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::protocol::{Account, Console, Project, Settings, GIT_WORKFLOW_ITEMS};
+use crate::protocol::{Account, Project, Settings, Workspace, GIT_WORKFLOW_ITEMS};
 use crate::providers::AgentId;
 
 /// A record's value at each of its versioned paths.
@@ -138,15 +138,15 @@ pub(crate) fn settings_paths(settings: &Settings) -> Paths {
     paths
 }
 
-pub(crate) fn console_paths(console: &Console) -> Paths {
-    let value = json(console);
+pub(crate) fn workspace_paths(workspace: &Workspace) -> Paths {
+    let value = json(workspace);
     let mut paths = Paths::new();
     for name in [
         "name",
         "default_agent",
         "project_session_agent",
         "icon",
-        "console_session_prompt",
+        "hub_session_prompt",
     ] {
         field(&mut paths, &value, name, &[name]);
     }

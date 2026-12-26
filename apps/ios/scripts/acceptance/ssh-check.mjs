@@ -14,6 +14,7 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const generation = JSON.parse(fs.readFileSync(new URL("../../../../contracts/protocol/control-output.schema.json", import.meta.url), "utf8"))["x-octoboard-protocol"].generation;
 const connectionFile = path.resolve(process.argv[2] ?? "");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const connection = () => JSON.parse(fs.readFileSync(connectionFile, "utf8"));
@@ -79,7 +80,7 @@ check("the private key signs in", run.status === 0, run);
 
 for (const [name, spelled] of [["its path", daemon], ["$HOME", `"$HOME"/${word(path.relative(host.home, host.octoboardd))}`]]) {
   run = ssh(own, `${spelled} address --json`);
-  check(`address by ${name}`, run.status === 0 && JSON.parse(run.stdout).generation === 8, run.status);
+  check(`address by ${name}`, run.status === 0 && JSON.parse(run.stdout).generation === generation, run.status);
 }
 check("octoboardd is missing elsewhere", (run = ssh(own, "'octoboardd' address --json")).status === 127, run);
 
@@ -153,7 +154,7 @@ async function hello() {
   }
 }
 const first = await hello().catch((error) => ({ type: error.message }));
-check("proxy carries the daemon's hello", first.type === "hello" && first.generation === 8, first.type);
+check("proxy carries the daemon's hello", first.type === "hello" && first.generation === generation, first.type);
 
 told("daemon", "stop");
 check("address says no daemon runs", (run = ssh(own, `${daemon} address --json`)).status === 3, run.status);

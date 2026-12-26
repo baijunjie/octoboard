@@ -1,4 +1,4 @@
-//! The console session's tools that create and change a connector of the extension library:
+//! The hub session's tools that create and change a connector of the extension library:
 //! `create_connector`, from a definition or from an MCP JSON, and `update_connector`. Turning a
 //! connector on and off, its rules and its deletion are the library's package tools.
 //!

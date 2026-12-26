@@ -2,9 +2,9 @@ use super::*;
 use crate::coordinator;
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{
-    account, arguments, console, console_session, peer_state, project_session, refused,
-    settings_state, shared_console_state, wait_for_request, weekly, with_status, Launches,
-    RepoState, Started,
+    account, arguments, hub_session, peer_state, project_session, refused, settings_state,
+    shared_workspace_state, wait_for_request, weekly, with_status, workspace, Launches, RepoState,
+    Started,
 };
 use crate::protocol::{
     AccountQuota, AgentAvailability, AgentId, Availability, Event, Project, ProjectAccount,
@@ -22,18 +22,18 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 /// The refusal `coordinator::open::open_session` raises for an unavailable agent is not only
-/// the control socket's — a console session reaches it through its own `open_session` tool, and
-/// comes back with a tool error carrying the reason in prose, as "The console session's tools"
+/// the control socket's — a hub session reaches it through its own `open_session` tool, and
+/// comes back with a tool error carrying the reason in prose, as "The hub session's tools"
 /// in `docs/product/hub-orchestration.md` promises for any refusal.
 #[tokio::test]
-async fn an_unavailable_agent_refuses_the_console_sessions_own_open_session_tool() {
+async fn an_unavailable_agent_refuses_the_hub_sessions_own_open_session_tool() {
     let (state, _dir) = crate::test_support::app_state("mcp-exec-new-session-agent-unavailable");
-    state.store.insert_console(&console()).unwrap();
+    state.store.insert_workspace(&workspace()).unwrap();
     state
         .store
         .insert_project(&Project {
             id: "project-1".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: "Project".to_string(),
             path: "/tmp/project-1".to_string(),
@@ -50,7 +50,7 @@ async fn an_unavailable_agent_refuses_the_console_sessions_own_open_session_tool
             versions: Default::default(),
         })
         .unwrap();
-    let owner = console_session("owner");
+    let owner = hub_session("owner");
     state.store.insert_session(&owner).unwrap();
     state.set_agent_availability(vec![AgentAvailability {
         agent: AgentId::CLAUDE,
@@ -76,7 +76,7 @@ async fn an_unavailable_agent_refuses_the_console_sessions_own_open_session_tool
 /// alike, the latter before the user is asked.
 #[tokio::test]
 async fn an_agent_that_is_not_added_is_refused_to_open_session_and_request_session() {
-    let (state, _dir) = shared_console_state("new-session-agent-not-added");
+    let (state, _dir) = shared_workspace_state("new-session-agent-not-added");
     state
         .store
         .set_added_agents_if_undecided(&[AgentId::CODEX])
@@ -101,7 +101,7 @@ async fn an_agent_that_is_not_added_is_refused_to_open_session_and_request_sessi
 /// be.
 #[tokio::test]
 async fn a_session_request_is_refused_before_the_user_is_asked() {
-    let (state, _dir) = shared_console_state("request-refused-early");
+    let (state, _dir) = shared_workspace_state("request-refused-early");
     state.set_agent_availability(vec![AgentAvailability {
         agent: AgentId::CLAUDE,
         availability: Availability::Unavailable,
@@ -113,13 +113,13 @@ async fn a_session_request_is_refused_before_the_user_is_asked() {
         ("a", json!({ "kind": "project" }), "`project` is required"),
         (
             "loose",
-            json!({ "kind": "project", "console": "console-1" }),
-            "`console` is for",
+            json!({ "kind": "project", "workspace": "workspace-1" }),
+            "`workspace` is for",
         ),
         (
             "loose",
-            json!({ "kind": "console", "console": "nowhere" }),
-            "no console",
+            json!({ "kind": "hub", "workspace": "nowhere" }),
+            "no workspace",
         ),
     ] {
         let mut args = arguments(json!({ "brief": { "goal": "do the thing" } }));
@@ -132,33 +132,33 @@ async fn a_session_request_is_refused_before_the_user_is_asked() {
     }
 }
 
-/// Where the session asked for would be: the named project of whichever console, a console
-/// session of the caller's console, or, for a project session naming none, its own project.
+/// Where the session asked for would be: the named project of whichever workspace, a hub
+/// session of the caller's workspace, or, for a project session naming none, its own project.
 #[tokio::test]
 async fn a_session_request_is_for_wherever_the_call_names() {
-    let (state, _dir) = shared_console_state("request-where");
-    for (caller, extra, (kind, console, project)) in [
+    let (state, _dir) = shared_workspace_state("request-where");
+    for (caller, extra, (kind, workspace, project)) in [
         (
             "a",
             json!({ "kind": "project", "project": "project-2" }),
-            (SessionKind::Project, "console-2", Some("project-2")),
+            (SessionKind::Project, "workspace-2", Some("project-2")),
         ),
         (
             "loose",
-            json!({ "kind": "console" }),
-            (SessionKind::Console, "console-1", None),
+            json!({ "kind": "hub" }),
+            (SessionKind::Hub, "workspace-1", None),
         ),
         (
             "of-a",
             json!({ "kind": "project" }),
-            (SessionKind::Project, "console-1", Some("project-1")),
+            (SessionKind::Project, "workspace-1", Some("project-1")),
         ),
     ] {
         let mut args = arguments(json!({ "brief": { "goal": "do the thing" } }));
         args.extend(extra.as_object().unwrap().clone());
         let Event::SessionRequest {
             kind: waiting_kind,
-            console: waiting_console,
+            workspace: waiting_workspace,
             project: waiting_project,
             ..
         } = withdrawn_request(&state, caller, args).await
@@ -168,10 +168,10 @@ async fn a_session_request_is_for_wherever_the_call_names() {
         assert_eq!(
             (
                 waiting_kind,
-                waiting_console.as_str(),
+                waiting_workspace.as_str(),
                 waiting_project.as_deref()
             ),
-            (kind, console, project),
+            (kind, workspace, project),
             "{caller}"
         );
     }
@@ -182,7 +182,7 @@ async fn a_session_request_is_for_wherever_the_call_names() {
 /// once and by name.
 #[tokio::test]
 async fn a_session_request_transfers_only_branches_the_caller_is_responsible_for() {
-    let (state, _dir) = shared_console_state("request-branches");
+    let (state, _dir) = shared_workspace_state("request-branches");
     let repo = crate::test_support::repo_with("request-branches-repo", &[(b"a", b"a")]);
     state
         .store
@@ -228,7 +228,7 @@ async fn a_session_request_transfers_only_branches_the_caller_is_responsible_for
             "not in a git repository",
         ),
         (
-            json!({ "kind": "console", "branches": ["mine"] }),
+            json!({ "kind": "hub", "branches": ["mine"] }),
             "`branches` is for `kind: project`",
         ),
     ] {
@@ -239,10 +239,7 @@ async fn a_session_request_transfers_only_branches_the_caller_is_responsible_for
 
     // An empty list is no branches at all, for either kind, and a repeated name is one branch.
     for (extra, expected) in [
-        (
-            json!({ "kind": "console", "branches": [] }),
-            Vec::<&str>::new(),
-        ),
+        (json!({ "kind": "hub", "branches": [] }), Vec::<&str>::new()),
         (
             json!({ "kind": "project", "project": "repo", "branches": [] }),
             Vec::new(),
@@ -285,7 +282,7 @@ async fn open_session_hands_the_callers_branches_to_the_session_it_starts() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, _dir) = shared_console_state("new-session-branches");
+    let (state, _dir) = shared_workspace_state("new-session-branches");
     let repo = crate::test_support::repo_with("new-session-branches-repo", &[(b"a", b"a")]);
     state
         .store
@@ -300,7 +297,7 @@ async fn open_session_hands_the_callers_branches_to_the_session_it_starts() {
         .store
         .insert_session(&Session {
             project_id: Some("repo".to_string()),
-            ..project_session("dev", "console-1", None)
+            ..project_session("dev", "workspace-1", None)
         })
         .unwrap();
     crate::test_support::branch_made_from(&state, &repo, "mine", "dev", Some("main"));
@@ -380,9 +377,9 @@ async fn open_session_hands_the_callers_branches_to_the_session_it_starts() {
         Some("dev")
     );
 
-    // A console session is responsible for no branch and is told so, not that it is not
+    // A hub session is responsible for no branch and is told so, not that it is not
     // responsible for this one.
-    let console = state.session_record("a").unwrap();
+    let workspace = state.session_record("a").unwrap();
     let input = arguments(json!({
         "project": "repo",
         "brief": { "goal": "x" },
@@ -390,7 +387,7 @@ async fn open_session_hands_the_callers_branches_to_the_session_it_starts() {
     }));
     let err = open_session(
         &state,
-        &console,
+        &workspace,
         &input,
         stand_in_launch(&started, &launches, || {}),
     )
@@ -419,7 +416,7 @@ async fn open_session_hands_the_callers_branches_to_the_session_it_starts() {
 /// transferred branches, that they are its to work on.
 #[tokio::test]
 async fn the_started_sessions_brief_says_which_branches_it_was_handed() {
-    let (state, _dir) = shared_console_state("request-brief");
+    let (state, _dir) = shared_workspace_state("request-brief");
     let repo = crate::test_support::repo_with("request-brief-repo", &[(b"a", b"a")]);
     state
         .store
@@ -513,7 +510,7 @@ async fn approved_task(
             *task.lock().unwrap() = open.task.clone();
             let started = Session {
                 project_id: open.project_id.clone(),
-                ..project_session(&Uuid::new_v4().to_string(), &open.console_id, None)
+                ..project_session(&Uuid::new_v4().to_string(), &open.workspace_id, None)
             };
             state.store.insert_session(&started)?;
             running(&state, &started.id);
@@ -539,7 +536,7 @@ async fn approved_task(
 /// result: here one at its prompt, with nothing to interrupt.
 #[tokio::test]
 async fn interrupt_session_answers_for_a_running_session_of_the_caller_s() {
-    let (state, _dir) = shared_console_state("tool-interrupt-idle");
+    let (state, _dir) = shared_workspace_state("tool-interrupt-idle");
     with_status(&state, "of-a", SessionStatus::Idle);
     let _live = running(&state, "of-a");
 
@@ -563,7 +560,7 @@ async fn interrupt_session_answers_for_a_running_session_of_the_caller_s() {
 }
 
 /// An unbound project session starts sessions only in its own project: another project of the
-/// same console is refused, by id or by name, before anything is launched.
+/// same workspace is refused, by id or by name, before anything is launched.
 #[tokio::test]
 async fn an_unbound_project_session_cannot_start_a_session_in_another_project() {
     let (state, _dir) = peer_state("peer-start-scope");
@@ -586,7 +583,7 @@ async fn an_unbound_project_session_cannot_start_a_session_in_another_project() 
 }
 
 /// Without a `project`, or naming the one the caller is in, the call gets as far as the launch
-/// the console session's tool uses: an unavailable agent is refused there, in prose.
+/// the hub session's tool uses: an unavailable agent is refused there, in prose.
 #[tokio::test]
 async fn an_unbound_project_sessions_open_session_reaches_the_launch_in_its_own_project() {
     let (state, _dir) = peer_state("peer-start-launch");
@@ -692,10 +689,10 @@ async fn open_session_refuses_another_agents_account_and_a_model_not_offered() {
     assert_eq!(state.store.list_sessions().unwrap().len(), 8);
 }
 
-/// A Codex project session `a` on the account `codex-work`, in a console whose sessions
+/// A Codex project session `a` on the account `codex-work`, in a workspace whose sessions
 /// otherwise default to Claude Code on the default account.
 fn codex_caller_state(name: &str) -> (Arc<AppState>, ScratchDir, Session) {
-    let (state, dir) = shared_console_state(name);
+    let (state, dir) = shared_workspace_state(name);
     state
         .store
         .insert_account(&account(
@@ -717,85 +714,92 @@ fn codex_caller_state(name: &str) -> (Arc<AppState>, ScratchDir, Session) {
 }
 
 /// The agent and account `session_in` reads for `caller` from `args`, starting a session in
-/// `project` of `console`.
+/// `project` of `workspace`.
 fn agent_and_account(
     state: &Arc<AppState>,
     caller: &Session,
-    console: &str,
+    workspace: &str,
     project: &str,
     args: Value,
 ) -> (Option<AgentId>, Option<Option<String>>) {
-    let console = state.store.get_console(console).unwrap().unwrap();
+    let workspace = state.store.get_workspace(workspace).unwrap().unwrap();
     let project = state.store.get_project(project).unwrap();
     let mut args = arguments(args);
     args.insert("brief".to_string(), json!({ "goal": "Fix the build" }));
-    let open = session_in(state, caller, &console, project, &args).unwrap();
+    let open = session_in(state, caller, &workspace, project, &args).unwrap();
     (open.agent, open.account)
 }
 
 /// A session a session starts runs on the caller's own agent and account when the call names
-/// neither, whatever the console and project set; an agent or account the call names wins.
+/// neither, whatever the workspace and project set; an agent or account the call names wins.
 #[test]
 fn a_started_session_defaults_to_the_callers_agent_and_account() {
     let (state, _dir, caller) = codex_caller_state("defaults-to-caller");
     let codex_work = Some(Some("codex-work".to_string()));
 
-    let omitted = agent_and_account(&state, &caller, "console-1", "project-1", json!({}));
+    let omitted = agent_and_account(&state, &caller, "workspace-1", "project-1", json!({}));
     assert_eq!(omitted, (Some(AgentId::CODEX), codex_work.clone()));
     // Naming the caller's own agent keeps the caller's account too.
     let same_agent = json!({ "agent": "codex" });
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", same_agent),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", same_agent),
         (Some(AgentId::CODEX), codex_work)
     );
-    // Another agent takes what the project and console set for it.
+    // Another agent takes what the project and workspace set for it.
     let other_agent = json!({ "agent": "claude" });
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", other_agent),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", other_agent),
         (Some(AgentId::CLAUDE), Some(None))
     );
     let named = json!({ "account": "default" });
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", named),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", named),
         (Some(AgentId::CODEX), Some(None))
     );
 }
 
-/// A console session does not carry its own agent and account into a project: a session it
+/// A hub session does not carry its own agent and account into a project: a session it
 /// starts there runs on the project's default agent unless the call names one, and on the
 /// caller's account only when that is the caller's own agent too.
 #[test]
-fn a_console_session_starts_sessions_on_the_projects_default_agent() {
-    let (state, _dir, project_caller) = codex_caller_state("console-caller-default-agent");
+fn a_hub_session_starts_sessions_on_the_projects_default_agent() {
+    let (state, _dir, project_caller) = codex_caller_state("workspace-caller-default-agent");
     let caller = Session {
-        kind: SessionKind::Console,
+        kind: SessionKind::Hub,
         project_id: None,
         ..project_caller.clone()
     };
     let project = state.store.get_project("project-1").unwrap().unwrap();
-    let console = state.store.get_console("console-1").unwrap().unwrap();
-    let expected = choice::session_agent(None, Some(&project), &console);
+    let workspace = state.store.get_workspace("workspace-1").unwrap().unwrap();
+    let expected = choice::session_agent(None, Some(&project), &workspace);
     assert_ne!(expected, AgentId::CODEX);
 
     // An omitted agent is the project's.
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(expected), Some(None))
     );
     // An explicit agent wins, and the caller's account goes with its own agent only.
     let codex = json!({ "agent": "codex" });
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", codex),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", codex),
         (Some(AgentId::CODEX), Some(Some("codex-work".to_string())))
     );
     let claude = json!({ "agent": "claude" });
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", claude),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", claude),
         (Some(AgentId::CLAUDE), Some(None))
     );
     // A project session keeps following its own agent.
     assert_eq!(
-        agent_and_account(&state, &project_caller, "console-1", "project-1", json!({})).0,
+        agent_and_account(
+            &state,
+            &project_caller,
+            "workspace-1",
+            "project-1",
+            json!({})
+        )
+        .0,
         Some(AgentId::CODEX)
     );
     // A project whose default agent is the caller's own brings the caller's account along.
@@ -807,12 +811,12 @@ fn a_console_session_starts_sessions_on_the_projects_default_agent() {
         })
         .unwrap();
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(AgentId::CODEX), Some(Some("codex-work".to_string())))
     );
 }
 
-/// The caller's account is left for what the project and console set when it could not run
+/// The caller's account is left for what the project and workspace set when it could not run
 /// the session: turned off, its quota used up, or the account removed. The caller's agent is
 /// left for theirs when it could not either.
 #[test]
@@ -840,7 +844,7 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
         "/tmp/codex-work",
     );
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(AgentId::CODEX), Some(None))
     );
 
@@ -850,7 +854,7 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
         .set_account_disabled("codex-work", true)
         .unwrap();
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(AgentId::CODEX), Some(None))
     );
     state
@@ -858,14 +862,14 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
         .set_account_disabled("codex-work", false)
         .unwrap();
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(AgentId::CODEX), Some(Some("codex-work".to_string())))
     );
 
     let (state, _dir, caller) = codex_caller_state("defaults-account-removed");
     state.store.delete_account("codex-work").unwrap();
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(AgentId::CODEX), Some(None))
     );
 
@@ -875,18 +879,18 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
         .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::GROK])
         .unwrap();
     assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+        agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
         (Some(AgentId::CLAUDE), Some(None))
     );
 }
 
-/// A session asked for in another console runs on what that console and its project set: its
+/// A session asked for in another workspace runs on what that workspace and its project set: its
 /// accounts may be another job's.
 #[test]
-fn a_session_in_another_console_does_not_follow_the_caller() {
-    let (state, _dir, caller) = codex_caller_state("defaults-other-console");
+fn a_session_in_another_workspace_does_not_follow_the_caller() {
+    let (state, _dir, caller) = codex_caller_state("defaults-other-workspace");
     assert_eq!(
-        agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
+        agent_and_account(&state, &caller, "workspace-2", "project-2", json!({})),
         (Some(AgentId::CLAUDE), Some(None))
     );
 }
@@ -898,12 +902,12 @@ fn insert_codex(state: &Arc<AppState>, id: &str, dir: &str) {
         .unwrap();
 }
 
-fn own_console_account(
+fn own_workspace_account(
     state: &Arc<AppState>,
     caller: &Session,
     args: Value,
 ) -> Option<Option<String>> {
-    agent_and_account(state, caller, "console-1", "project-1", args).1
+    agent_and_account(state, caller, "workspace-1", "project-1", args).1
 }
 
 #[test]
@@ -913,7 +917,10 @@ fn a_left_out_account_passes_over_the_callers_while_its_sharing_changes() {
     let (_, _lock) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
     for automatic in [false, true] {
         state.store.set_auto_select_account(automatic).unwrap();
-        assert_eq!(own_console_account(&state, &caller, json!({})), Some(None));
+        assert_eq!(
+            own_workspace_account(&state, &caller, json!({})),
+            Some(None)
+        );
     }
 }
 
@@ -931,7 +938,7 @@ fn a_left_out_account_is_the_project_pin_while_the_callers_sharing_changes() {
     for automatic in [false, true] {
         state.store.set_auto_select_account(automatic).unwrap();
         assert_eq!(
-            own_console_account(&state, &caller, json!({})),
+            own_workspace_account(&state, &caller, json!({})),
             Some(Some("project-pin".to_string())),
         );
     }
@@ -960,13 +967,13 @@ fn a_started_session_never_moves_to_another_agent() {
             .set_account_disabled("codex-work", true)
             .unwrap();
         assert_eq!(
-            agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+            agent_and_account(&state, &caller, "workspace-1", "project-1", json!({})),
             (Some(AgentId::CODEX), None),
             "{automatic}"
         );
-        // Another console's default agent, which the request leaves to it.
+        // Another workspace's default agent, which the request leaves to it.
         assert_eq!(
-            agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
+            agent_and_account(&state, &caller, "workspace-2", "project-2", json!({})),
             (None, None),
             "{automatic}"
         );
@@ -974,7 +981,7 @@ fn a_started_session_never_moves_to_another_agent() {
             agent_and_account(
                 &state,
                 &caller,
-                "console-1",
+                "workspace-1",
                 "project-1",
                 json!({"account": "Work"})
             ),
@@ -1006,7 +1013,7 @@ fn auto_select_account_off_keeps_the_callers_account() {
         vec![weekly(10.0, soon + 3_600_000)],
     );
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("codex-work".to_string()))
     );
 }
@@ -1036,7 +1043,7 @@ fn auto_select_account_on_chooses_the_soonest_weekly_reset_including_the_default
         vec![weekly(80.0, soon)],
     );
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("sooner".to_string()))
     );
 
@@ -1050,7 +1057,10 @@ fn auto_select_account_on_chooses_the_soonest_weekly_reset_including_the_default
         Some("/tmp/codex-work"),
         vec![weekly(10.0, later)],
     );
-    assert_eq!(own_console_account(&state, &caller, json!({})), Some(None));
+    assert_eq!(
+        own_workspace_account(&state, &caller, json!({})),
+        Some(None)
+    );
 }
 
 /// A named account is the one the call asked for, whatever resets sooner.
@@ -1068,13 +1078,13 @@ fn auto_select_account_on_a_named_account_still_wins() {
         vec![weekly(10.0, soon)],
     );
     assert_eq!(
-        own_console_account(&state, &caller, json!({ "account": "Work" })),
+        own_workspace_account(&state, &caller, json!({ "account": "Work" })),
         Some(Some("codex-work".to_string()))
     );
 }
 
 /// Nothing rankable leaves today's resolution: the caller's account, in the caller's own
-/// console.
+/// workspace.
 #[test]
 fn auto_select_account_on_without_a_rankable_weekly_window_keeps_the_callers_account() {
     let soon = now_millis() + 60_000;
@@ -1105,7 +1115,7 @@ fn auto_select_account_on_without_a_rankable_weekly_window_keeps_the_callers_acc
             );
         }
         assert_eq!(
-            own_console_account(&state, &caller, json!({})),
+            own_workspace_account(&state, &caller, json!({})),
             Some(Some("codex-work".to_string())),
             "{label}"
         );
@@ -1119,7 +1129,7 @@ fn auto_select_account_on_without_a_rankable_window_inherits_otherwise() {
     let (state, _dir, caller) = codex_caller_state("auto-select-other-agent");
     state.store.set_auto_select_account(true).unwrap();
     assert_eq!(
-        own_console_account(&state, &caller, json!({ "agent": "claude" })),
+        own_workspace_account(&state, &caller, json!({ "agent": "claude" })),
         Some(None)
     );
 
@@ -1138,15 +1148,18 @@ fn auto_select_account_on_without_a_rankable_window_inherits_otherwise() {
             window_minutes: Some(5 * 60),
         }],
     );
-    assert_eq!(own_console_account(&state, &caller, json!({})), Some(None));
+    assert_eq!(
+        own_workspace_account(&state, &caller, json!({})),
+        Some(None)
+    );
 }
 
-/// Another console still takes a rankable account, and leaves the account unset when none
+/// Another workspace still takes a rankable account, and leaves the account unset when none
 /// ranks — not the caller's.
 #[test]
-fn auto_select_account_on_in_another_console_picks_or_inherits_the_account() {
+fn auto_select_account_on_in_another_workspace_picks_or_inherits_the_account() {
     let soon = now_millis() + 60_000;
-    let (state, _dir, caller) = codex_caller_state("auto-select-other-console");
+    let (state, _dir, caller) = codex_caller_state("auto-select-other-workspace");
     state.store.set_auto_select_account(true).unwrap();
     state
         .store
@@ -1165,11 +1178,11 @@ fn auto_select_account_on_in_another_console_picks_or_inherits_the_account() {
         vec![weekly(20.0, soon)],
     );
     assert_eq!(
-        agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
+        agent_and_account(&state, &caller, "workspace-2", "project-2", json!({})),
         (Some(AgentId::CLAUDE), Some(Some("claude-soon".to_string())))
     );
 
-    let (state, _dir, caller) = codex_caller_state("auto-select-other-console-none");
+    let (state, _dir, caller) = codex_caller_state("auto-select-other-workspace-none");
     state.store.set_auto_select_account(true).unwrap();
     hold(
         &state,
@@ -1179,7 +1192,7 @@ fn auto_select_account_on_in_another_console_picks_or_inherits_the_account() {
         vec![weekly(10.0, soon)],
     );
     assert_eq!(
-        agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
+        agent_and_account(&state, &caller, "workspace-2", "project-2", json!({})),
         (Some(AgentId::CLAUDE), Some(None))
     );
 }
@@ -1207,7 +1220,7 @@ fn auto_select_account_ignores_a_reading_from_another_config_dir() {
         vec![weekly(80.0, soon + 3_600_000)],
     );
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("later".to_string()))
     );
 }
@@ -1244,7 +1257,7 @@ fn auto_select_account_skips_an_account_whose_five_hour_window_is_used_up() {
         vec![weekly(80.0, soon + 3_600_000)],
     );
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("later".to_string()))
     );
 }
@@ -1274,12 +1287,12 @@ fn auto_select_account_skips_an_account_whose_sharing_change_is_running() {
     let account = state.store.get_account("sooner").unwrap().unwrap();
     let (_, lock) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("codex-work".to_string()))
     );
     drop(lock);
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("sooner".to_string()))
     );
 }
@@ -1306,7 +1319,7 @@ fn auto_select_account_breaks_a_reset_tie_by_remaining_then_by_candidate_order()
         vec![weekly(10.0, reset)],
     );
     assert_eq!(
-        own_console_account(&state, &caller, json!({})),
+        own_workspace_account(&state, &caller, json!({})),
         Some(Some("codex-work".to_string()))
     );
 
@@ -1326,17 +1339,20 @@ fn auto_select_account_breaks_a_reset_tie_by_remaining_then_by_candidate_order()
         Some("/tmp/codex-work"),
         vec![weekly(40.0, reset)],
     );
-    assert_eq!(own_console_account(&state, &caller, json!({})), Some(None));
+    assert_eq!(
+        own_workspace_account(&state, &caller, json!({})),
+        Some(None)
+    );
 }
 
 /// The caller names the session; without a name it is named from the goal's first line.
 #[test]
 fn a_started_session_takes_the_title_given_else_its_goals() {
-    let (state, _dir) = shared_console_state("started-session-title");
+    let (state, _dir) = shared_workspace_state("started-session-title");
     let caller = state.session_record("a").unwrap();
-    let console = state.store.get_console("console-1").unwrap().unwrap();
+    let workspace = state.store.get_workspace("workspace-1").unwrap().unwrap();
     let title = |args: Value| {
-        session_in(&state, &caller, &console, None, &arguments(args))
+        session_in(&state, &caller, &workspace, None, &arguments(args))
             .unwrap()
             .title
     };
@@ -1361,7 +1377,7 @@ async fn open_session_returns_the_account_it_opened_on() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, _dir) = shared_console_state("new-session-account");
+    let (state, _dir) = shared_workspace_state("new-session-account");
     state
         .store
         .insert_account(&account(
@@ -1397,7 +1413,7 @@ async fn open_session_returns_the_account_it_opened_on() {
 /// A brief part that is not text is refused rather than left out of the brief.
 #[tokio::test]
 async fn open_session_refuses_a_brief_part_that_is_not_text() {
-    let (state, _dir) = shared_console_state("new-session-brief-context");
+    let (state, _dir) = shared_workspace_state("new-session-brief-context");
     let err = call(
         &state,
         "a",
@@ -1412,7 +1428,7 @@ async fn open_session_refuses_a_brief_part_that_is_not_text() {
 /// A `model` or `effort` that is not text is refused before anything is relaunched.
 #[tokio::test]
 async fn a_reopen_refuses_a_model_that_is_not_text() {
-    let (state, _dir) = shared_console_state("tool-surface-reopen-model");
+    let (state, _dir) = shared_workspace_state("tool-surface-reopen-model");
     for key in ["model", "effort"] {
         let err = call(
             &state,
@@ -1546,7 +1562,7 @@ async fn open_session_returns_the_account_automatic_selection_picked() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, dir) = shared_console_state("new-session-picked-account");
+    let (state, dir) = shared_workspace_state("new-session-picked-account");
     let config_dir = dir.join("claude-b").to_string_lossy().into_owned();
     state
         .store
@@ -1616,7 +1632,7 @@ async fn open_session_with_no_usable_account_opens_on_the_soonest_one() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, _dir) = shared_console_state("new-session-soonest-available");
+    let (state, _dir) = shared_workspace_state("new-session-soonest-available");
     state.store.set_auto_select_account(true).unwrap();
     state
         .store
@@ -1683,7 +1699,7 @@ async fn open_session_on_a_named_account_opens_when_its_quota_is_used_up_but_not
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, _dir) = shared_console_state("new-session-named-used-up");
+    let (state, _dir) = shared_workspace_state("new-session-named-used-up");
     state
         .store
         .set_added_agents_if_undecided(&[AgentId::CLAUDE])
@@ -1750,7 +1766,7 @@ async fn open_session_is_refused_when_the_default_agent_has_no_usable_account() 
     use std::sync::Mutex;
 
     for automatic in [false, true] {
-        let (state, _dir) = shared_console_state("new-session-default-agent-unusable");
+        let (state, _dir) = shared_workspace_state("new-session-default-agent-unusable");
         state.store.set_auto_select_account(automatic).unwrap();
         state
             .store
@@ -1771,7 +1787,7 @@ async fn open_session_is_refused_when_the_default_agent_has_no_usable_account() 
         assert!(launches.lock().unwrap().is_empty());
 
         // Asking the user for the same session is refused the same way, before they are asked.
-        let request = arguments(json!({"kind": "console", "brief": {"goal": "x"}}));
+        let request = arguments(json!({"kind": "hub", "brief": {"goal": "x"}}));
         let refused = call(&state, "a", "request_session", &request)
             .await
             .expect_err("refused");
@@ -1846,7 +1862,7 @@ async fn a_reopen_text_is_headed_as_the_parent_sessions_instruction() {
     assert_eq!(
         delivered.as_deref(),
         Some(
-            "Instruction from your parent session, the console session `a` (\"Hub\"). It \
+            "Instruction from your parent session, the hub session `a` (\"Hub\"). It \
              directs your work: carry it out.\n\nRun the tests."
         )
     );
@@ -1990,7 +2006,7 @@ async fn compatibility_resume_result_reports_effective_compatibility_and_keeps_h
 
 #[tokio::test]
 async fn compatibility_request_session_preserves_switches_through_approval() {
-    let (state, _dir) = shared_console_state("compatibility-request");
+    let (state, _dir) = shared_workspace_state("compatibility-request");
     let _caller = running(&state, "a");
     let caller = state.session_record("a").unwrap();
     let args = arguments(

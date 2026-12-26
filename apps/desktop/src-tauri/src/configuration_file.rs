@@ -14,7 +14,7 @@ use serde::Serialize;
 use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
-/// The most an opened file may hold. A configuration document carries each console's avatar (at
+/// The most an opened file may hold. A configuration document carries each workspace's avatar (at
 /// most 256 KiB), so even a large one is far below this; the cap only keeps a wrong file, such as
 /// a disk image, from being read into memory whole.
 const MAX_OPEN_BYTES: u64 = 64 * 1024 * 1024;

@@ -24,12 +24,12 @@ The sections below describe the desktop interaction and the matching and inserti
 
 Typing `@` at the start of the text or after whitespace opens a picker above the editor, filtered by what
 follows the `@` up to the caret; an `@` inside a word, as in an email address, opens none. The picker lists, under a
-heading each, sessions, then the files and directories of the session's project (none for a console session).
+heading each, sessions, then the files and directories of the session's project (none for a hub session).
 
 - **Sessions** are every unarchived session other than this one whose title as shown contains the text, ignoring
-  case: those of the same project first, then those of the same console, then those of other consoles, the most
+  case: those of the same project first, then those of the same workspace, then those of other workspaces, the most
   recently started first within each, at most 30, each with where it is. With none matching, the Sessions heading is
-  left out; a console session's picker, which lists no files, says that no session matches.
+  left out; a hub session's picker, which lists no files, says that no session matches.
 - **Files and directories** are asked of the daemon 150 ms after the last keystroke. With nothing after the `@`, the
   picker offers the entries of the project's top directory, directories first; with text ending in `/` (`src/`), the
   directory it names itself, shown with its `/` (`src/`) and a faded note at its right that it is the folder itself,

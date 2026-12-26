@@ -4,7 +4,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
-import type { Console } from "../protocol";
+import type { Workspace } from "../protocol";
 import { usePaneLayout } from "./usePaneLayout";
 import { usePaneWidths } from "./usePaneWidths";
 import { matchesWidthQuery } from "../test/viewport";
@@ -40,12 +40,12 @@ it("docks only the open columns, protects 400px and restores preferences after r
     localStorage.clear();
   });
   viewport(1168);
-  const currentConsole = { id: "c" } as Console;
+  const currentWorkspace = { id: "c" } as Workspace;
   let layout!: ReturnType<typeof usePaneLayout>;
   let widths!: ReturnType<typeof usePaneWidths>;
   function Probe() {
     layout = usePaneLayout({ asideOwner: { kind: "project", project: "p" }, terminalScope: { kind: "project", project: "p" }, hasAside: true,
-      asideProjectId: "p", consoles: new Map([["c", currentConsole]]), currentConsole,
+      asideProjectId: "p", workspaces: new Map([["c", currentWorkspace]]), currentWorkspace,
       selectedSession: undefined, selectedSessionId: undefined, focusTerminal: () => {},
     });
     widths = usePaneWidths({ noSidebar: false, isNarrow: layout.isNarrow,

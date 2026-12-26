@@ -30,13 +30,13 @@ import { useTaskZone } from "./useTaskZone";
 /** The sidebar's content while the Scheduled tasks page shows: a header with the page's title and New scheduled task,
  * and below it the tasks, oldest first, one row each: a glyph showing the task's state (`TaskStateIcon`), its name on one
  * line whatever the state, and under the name one quiet line with its schedule in
- * a few words, then the name of the console or project it starts a session in (the part that fades where the row is
+ * a few words, then the name of the workspace or project it starts a session in (the part that fades where the row is
  * too narrow), and at the line's end how long until it next runs, or that it is off. The row's accessible name includes
  * the state the glyph shows. The countdown's tooltip is the time of the next run, and the line's own is its whole text where it is cut
  * short; the long wording, with that time, is the row's description for assistive technology.
  * The row's menu (Run now, unavailable while that task's own run is being asked for; Enable or Disable; Delete) opens
  * from its ⋮ and on a right-click. The selected row is marked as the current item. With none, one compact
- * empty row stands in the list's place, whose press starts New scheduled task; with no console to start a session in,
+ * empty row stands in the list's place, whose press starts New scheduled task; with no workspace to start a session in,
  * New scheduled task is unavailable with that as its reason, and the row is no button. Nothing is listed until the
  * tasks have been read, and a failure to read them is a compact row with Try again in the list's place. */
 export function ScheduledTasksSidebar(): React.ReactElement {
@@ -45,12 +45,12 @@ export function ScheduledTasksSidebar(): React.ReactElement {
   const listRef = useListMotion<HTMLDivElement>();
   // The failure goes, with the Try again that was pressed, when a retry succeeds: focus held on it goes to the first
   // control of the list that takes its place (the first task, or the empty row's New scheduled task), and with none (an
-  // empty list and no console, whose row has no action) to the header's New scheduled task, which keeps focus while it is
+  // empty list and no workspace, whose row has no action) to the header's New scheduled task, which keeps focus while it is
   // unavailable; the ring follows the last input.
   const scroller = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement>(null);
   const handoffFrom = useHandoffAfterRemoval(() => scroller.current?.querySelector<HTMLElement>(FOCUSABLE) ?? header.current?.querySelector<HTMLElement>("button"));
-  const noConsole = t("scheduledTasks.noConsoles");
+  const noWorkspace = t("scheduledTasks.noWorkspaces");
   return (
     <>
       <div ref={header} className={`${PANE_HEADER_FRAME_CLASS} gap-2 px-(--pane-inset)`}>
@@ -58,7 +58,7 @@ export function ScheduledTasksSidebar(): React.ReactElement {
           <RowLabel title={t("scheduledTasks.label")} className="block">{t("scheduledTasks.label")}</RowLabel>
         </h2>
         <RowIconGroup>
-          <RowIconButton icon={Plus} label={t("scheduledTasks.new")} unavailable={canAdd ? undefined : noConsole} onPress={startAdd} />
+          <RowIconButton icon={Plus} label={t("scheduledTasks.new")} unavailable={canAdd ? undefined : noWorkspace} onPress={startAdd} />
         </RowIconGroup>
       </div>
       <FadedScroller ref={scroller} className="min-h-0 flex-1 px-(--row-fill-inset) pt-2 pb-2">
@@ -79,7 +79,7 @@ export function ScheduledTasksSidebar(): React.ReactElement {
           </div>
         )}
         {tasks && tasks.length === 0 && (
-          // One compact row in the list's place, whose press starts what fills it; with no console there is nothing to
+          // One compact row in the list's place, whose press starts what fills it; with no workspace there is nothing to
           // start, and the row is plain.
           <EmptyPanel compact icon={canAdd ? ClockPlus : Clock} message={t("scheduledTasks.empty")} action={canAdd ? { label: t("scheduledTasks.new"), onPress: startAdd } : undefined} />
         )}
@@ -115,7 +115,7 @@ export function TaskRow({ task, selected, running, onSelect, onRunNow, onSetEnab
   const hostPaths = useHostPathsOrEmpty();
   const name = taskName(task, hostPaths.style);
   const zone = useTaskZone();
-  const target = useTarget(task.console_id, task.project_id);
+  const target = useTarget(task.workspace_id, task.project_id);
   const schedule = scheduleWords(t, language, task.schedule, zone);
   const next = task.next_run_at;
   // The full wording the row's description carries, one message for each form; the countdown is left out of it so that it

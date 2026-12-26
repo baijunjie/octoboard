@@ -146,7 +146,7 @@ On iPhone or iPad, compare the two warnings and dismiss each independently. The 
 ## Questions demo
 
 Launch a Debug build with `-demo YES -demoDevice 0 -demoSession s-sidebar -demoDetail YES -demoQuestions YES`.
-Use `s-coord` instead for a console session. Pass `-collapsedQuestions.laptop '("questions-s-sidebar")'` to start with the banner for `s-sidebar`.
+Use `s-coord` instead for a hub session. Pass `-collapsedQuestions.laptop '("questions-s-sidebar")'` to start with the banner for `s-sidebar`.
 The optional launch environment variable `DEMO_QUESTION_CONTENT` accepts the JSON content of a question set
 for trying other fields or languages, with the set's `images` beside its `body`. The scripted daemon handles reading and submitting the set.
 

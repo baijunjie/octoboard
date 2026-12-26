@@ -142,13 +142,13 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::console_with_project_and_accounts;
+    use crate::test_support::workspace_with_project_and_accounts;
 
     /// `does` asks nothing of which work it is: a clean-up run leaves out every kind there is, one
     /// added later included, and any other daemon none.
     #[test]
     fn only_a_clean_up_run_leaves_the_start_work_out_and_it_leaves_all_of_it_out() {
-        let (state, _dir) = console_with_project_and_accounts("clean-up-run-work");
+        let (state, _dir) = workspace_with_project_and_accounts("clean-up-run-work");
         let asked = [StartWork::ScheduledTasks, StartWork::KeepingProcesses];
         assert!(!state.clean_up_run());
         assert!(asked.iter().all(|work| state.does(*work)));
@@ -161,7 +161,7 @@ mod tests {
     /// makes a planned stop with no successor.
     #[tokio::test]
     async fn a_daemon_whose_command_is_gone_makes_a_planned_stop() {
-        let (state, _dir) = console_with_project_and_accounts("clean-up-run-follow");
+        let (state, _dir) = workspace_with_project_and_accounts("clean-up-run-follow");
         let own = crate::owner_record::own_identity().expect("this process's start is known");
         assert!(own.is_running());
         // This process's pid, as a process that started at another time had it: gone.
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn only_a_clean_up_run_refuses_to_launch_an_agent_and_says_why() {
-        let (state, _dir) = console_with_project_and_accounts("clean-up-run-launch");
+        let (state, _dir) = workspace_with_project_and_accounts("clean-up-run-launch");
         state.admit_launch().unwrap();
         state.set_clean_up_run();
         let refused = state.admit_launch().unwrap_err();
@@ -202,7 +202,7 @@ mod tests {
         use crate::protocol::{AgentId, SessionStatus};
         use crate::test_support::project_session;
 
-        let (state, _dir) = console_with_project_and_accounts("clean-up-run-claim");
+        let (state, _dir) = workspace_with_project_and_accounts("clean-up-run-claim");
         state
             .store
             .insert_session(&project_session(

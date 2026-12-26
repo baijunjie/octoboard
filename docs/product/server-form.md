@@ -50,7 +50,7 @@ started by hand, by `octoboardd start` or by a service manager.
   "Crashes and forced termination" in `docs/product/application-lifecycle.md` describes, their screens rebuilt rather
   than kept.
 - **One daemon per data directory, and the data directory is the owner's.** The lock in "Starting up" in
-  `docs/product/application-lifecycle.md` is per `~/.octoboard`, so per Unix user on the server; the daemon's consoles,
+  `docs/product/application-lifecycle.md` is per `~/.octoboard`, so per Unix user on the server; the daemon's workspaces,
   projects and sessions are that user's, and its agents are launched under that user's own agent accounts, with that
   user's logins and keys — every client of the daemon acts as that user.
 
@@ -85,7 +85,7 @@ a hash of their contents are kept for good; every other file is checked again on
 
 **In the browser.** The page comes from `127.0.0.1` through the forward, which a browser treats as a secure context, so
 copying to the clipboard works and the browser's notifications are available, a session's raised hand among them once
-the browser has allowed them (see `docs/product/notification-settings.md`). Consoles, projects and their sessions
+the browser has allowed them (see `docs/product/notification-settings.md`). Workspaces, projects and their sessions
 work as in the desktop application, every path, directory and account being the server's: Browse uses the application's
 directory browser, which lists the server's directories (see "Browsing directories" in `docs/product/projects.md`).
 Nothing is opened on the server's screen: the file manager, a file's default application and the system terminal are

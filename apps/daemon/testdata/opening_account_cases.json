@@ -1,5 +1,5 @@
 {
-  "comment": "The account a new session of one agent opens on when none is named. `accounts` are the agent's, in the saved order; the id null is the default account. `inherited` is the account the console sets. `expected` is the account the session opens on, or is refused on when it cannot be used. `changing_sharing` is an account whose sharing is being changed.",
+  "comment": "The account a new session of one agent opens on when none is named. `accounts` are the agent's, in the saved order; the id null is the default account. `inherited` is the account the workspace sets. `expected` is the account the session opens on, or is refused on when it cannot be used. `changing_sharing` is an account whose sharing is being changed.",
   "cases": [
     {"name": "off: the inherited account, whatever resets sooner", "auto_select": false, "inherited": "b", "accounts": [{"id": null, "windows": [{"kind": "weekly", "used_percent": 10, "resets_in_minutes": 60}]}, {"id": "b", "windows": [{"kind": "weekly", "used_percent": 10, "resets_in_minutes": 6000}]}], "expected": "b"},
     {"name": "off: an inherited account turned off gives way to the first usable one in the saved order", "auto_select": false, "inherited": "b", "accounts": [{"id": "c", "windows": []}, {"id": null, "windows": []}, {"id": "b", "windows": [], "disabled": true}], "expected": "c"},

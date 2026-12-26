@@ -29,7 +29,7 @@ struct SessionTerminalView: View {
   }
 
   // A push hides the session but keeps its view in the stack. Keep the same live screen and scrollback
-  // until the session itself leaves, even if the workspace is removed while the panel is on top.
+  // until the session itself leaves, even if the device view is removed while the panel is on top.
   @State private var attachment: SessionAttachment?
   @State private var shortcutsShown = false
   @State private var terminalFocused = false

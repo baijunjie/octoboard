@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { canGo, EMPTY_HISTORY, go, HISTORY_LIMIT, isLive, type Location, type NavigationHistory, push, replaceCurrent } from "./history";
 
-const at = (session: string): Location => ({ console: "c-1", session });
+const at = (session: string): Location => ({ workspace: "c-1", session });
 const visit = (...sessions: string[]): NavigationHistory => sessions.reduce((history, s) => push(history, at(s)), EMPTY_HISTORY);
 const everything = () => true;
 const sessionsOf = (history: NavigationHistory) => history.entries.map((entry) => entry.session);
@@ -20,16 +20,16 @@ describe("push", () => {
   });
 
   it("tells locations apart by every part of them", () => {
-    const base: Location = { console: "c-1", session: "a" };
+    const base: Location = { workspace: "c-1", session: "a" };
     let history = push(EMPTY_HISTORY, base);
     history = push(history, { ...base, focus: "project:p-1" });
-    history = push(history, { ...base, focus: "project:p-1", archive: { console: "c-1", project: "p-1" } });
-    history = push(history, { ...base, focus: "project:p-1", archive: { console: "c-1", consoleSession: "a" } });
+    history = push(history, { ...base, focus: "project:p-1", archive: { workspace: "c-1", project: "p-1" } });
+    history = push(history, { ...base, focus: "project:p-1", archive: { workspace: "c-1", hubSession: "a" } });
     expect(history.entries).toHaveLength(4);
   });
 
   it("tells the Remote devices page, and each device on it, from the page it is shown over", () => {
-    const base: Location = { console: "c-1", session: "a" };
+    const base: Location = { workspace: "c-1", session: "a" };
     let history = push(EMPTY_HISTORY, base);
     history = push(history, { ...base, devices: "d1" });
     history = push(history, { ...base, devices: "d2" });
@@ -112,55 +112,55 @@ describe("replaceCurrent", () => {
 });
 
 describe("isLive", () => {
-  const main = consoleOf("c-1", "Main");
+  const main = workspaceOf("c-1", "Main");
   const project = projectOf("p-1", main.id, "Search API");
   const hub = sessionOf("s-hub", main.id, undefined, "Hub", "idle");
   const bound = sessionOf("s-bound", main.id, project.id, "Bound", "idle", { bound_to: hub.id });
   const owner = sessionOf("s-owner", main.id, project.id, "Owner", "idle");
   const started = sessionOf("s-started", main.id, project.id, "Started", "idle", { bound_to: owner.id });
   const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((item) => [item.id, item]));
-  const data = { consoles: byId([main]), projects: byId([project]), sessions: byId([hub, bound, owner, started]) };
+  const data = { workspaces: byId([main]), projects: byId([project]), sessions: byId([hub, bound, owner, started]) };
 
   it.each<[string, Location, boolean]>([
     ["nothing shown", {}, true],
-    ["a console and its session", { console: "c-1", session: "s-hub" }, true],
-    ["a deleted console", { console: "c-gone" }, false],
-    ["a deleted session", { console: "c-1", session: "s-gone" }, false],
-    ["a project's focus mode", { console: "c-1", focus: "project:p-1" }, true],
-    ["a deleted project's focus mode", { console: "c-1", focus: "project:p-gone" }, false],
-    ["a console session's focus mode", { console: "c-1", focus: "consoleSession:s-hub" }, true],
-    ["a focus mode with a session it lists", { console: "c-1", session: "s-bound", focus: "consoleSession:s-hub" }, true],
-    ["a project focus mode with a bound session its summary represents", { console: "c-1", session: "s-bound", focus: "project:p-1" }, true],
-    ["a project's focus mode with a session bound to a project session", { console: "c-1", session: "s-started", focus: "project:p-1" }, true],
-    ["a project's archive", { console: "c-1", archive: { console: "c-1", project: "p-1" } }, true],
-    ["a deleted project's archive", { console: "c-1", archive: { console: "c-1", project: "p-gone" } }, false],
-    ["a deleted console session's archive", { console: "c-1", archive: { console: "c-1", consoleSession: "s-gone" } }, false],
+    ["a workspace and its session", { workspace: "c-1", session: "s-hub" }, true],
+    ["a deleted workspace", { workspace: "c-gone" }, false],
+    ["a deleted session", { workspace: "c-1", session: "s-gone" }, false],
+    ["a project's focus mode", { workspace: "c-1", focus: "project:p-1" }, true],
+    ["a deleted project's focus mode", { workspace: "c-1", focus: "project:p-gone" }, false],
+    ["a hub session's focus mode", { workspace: "c-1", focus: "hubSession:s-hub" }, true],
+    ["a focus mode with a session it lists", { workspace: "c-1", session: "s-bound", focus: "hubSession:s-hub" }, true],
+    ["a project focus mode with a bound session its summary represents", { workspace: "c-1", session: "s-bound", focus: "project:p-1" }, true],
+    ["a project's focus mode with a session bound to a project session", { workspace: "c-1", session: "s-started", focus: "project:p-1" }, true],
+    ["a project's archive", { workspace: "c-1", archive: { workspace: "c-1", project: "p-1" } }, true],
+    ["a deleted project's archive", { workspace: "c-1", archive: { workspace: "c-1", project: "p-gone" } }, false],
+    ["a deleted hub session's archive", { workspace: "c-1", archive: { workspace: "c-1", hubSession: "s-gone" } }, false],
   ])("%s", (_, location, expected) => {
     expect(isLive(location, data)).toBe(expected);
   });
 
   const withDevices = { ...data, devices: new Set(["d1"]) };
   it.each<[string, Location, boolean]>([
-    ["a saved device on the Remote devices page", { console: "c-1", devices: "d1" }, true],
-    ["a deleted device on the Remote devices page", { console: "c-1", devices: "d-gone" }, false],
-    ["the page with no device saved", { console: "c-1", devices: "" }, true],
-    ["the page over a deleted session", { console: "c-1", session: "s-gone", devices: "d1" }, false],
-    ["the page over a deleted console", { console: "c-gone", devices: "d1" }, false],
+    ["a saved device on the Remote devices page", { workspace: "c-1", devices: "d1" }, true],
+    ["a deleted device on the Remote devices page", { workspace: "c-1", devices: "d-gone" }, false],
+    ["the page with no device saved", { workspace: "c-1", devices: "" }, true],
+    ["the page over a deleted session", { workspace: "c-1", session: "s-gone", devices: "d1" }, false],
+    ["the page over a deleted workspace", { workspace: "c-gone", devices: "d1" }, false],
   ])("%s", (_, location, expected) => {
     expect(isLive(location, withDevices)).toBe(expected);
   });
 
   const withTasks = { ...data, tasks: new Set(["t1"]) };
   it.each<[string, Location, boolean]>([
-    ["a task on the Scheduled tasks page", { console: "c-1", tasks: "t1" }, true],
-    ["a deleted task on the Scheduled tasks page", { console: "c-1", tasks: "t-gone" }, false],
-    ["the page with no task", { console: "c-1", tasks: "" }, true],
+    ["a task on the Scheduled tasks page", { workspace: "c-1", tasks: "t1" }, true],
+    ["a deleted task on the Scheduled tasks page", { workspace: "c-1", tasks: "t-gone" }, false],
+    ["the page with no task", { workspace: "c-1", tasks: "" }, true],
   ])("%s", (_, location, expected) => {
     expect(isLive(location, withTasks)).toBe(expected);
   });
 
   it("tells the Scheduled tasks page, and each task on it, from the Remote devices page and the page it is shown over", () => {
-    const base: Location = { console: "c-1", session: "a" };
+    const base: Location = { workspace: "c-1", session: "a" };
     let history = push(EMPTY_HISTORY, base);
     history = push(history, { ...base, tasks: "t1" });
     history = push(history, { ...base, tasks: "t2" });
@@ -170,7 +170,7 @@ describe("isLive", () => {
   });
 
   it("takes a device for live where the saved devices are not known", () => {
-    expect(isLive({ console: "c-1", devices: "d-anything" }, data)).toBe(true);
+    expect(isLive({ workspace: "c-1", devices: "d-anything" }, data)).toBe(true);
   });
 
   it.each<[string, Location, boolean, boolean]>([

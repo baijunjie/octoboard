@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it } from "vitest";
 
-import { consoleOf } from "../fixtures/builders";
+import { workspaceOf } from "../fixtures/builders";
 import { BASELINE_PROVIDERS } from "../test/testProviders";
 import type { AccountQuota, QuotaWindow } from "../protocol";
 import { account, availability, NOW, reading, signedOut, windowOf } from "./accountChoicesTestSupport";
@@ -31,6 +31,6 @@ it.each(cases)("opens on the account the daemon would: $name", ({ auto_select, i
   const disabledDefaults = held.some(({ id, disabled }) => id === null && disabled) ? ["claude"] : [];
   const sharing = new Map(held.flatMap(({ id, changing_sharing }) => (id !== null && changing_sharing ? [[id, { account: id, progress: { share: true, phase: "changing" as const, done: 0, total: 1 } }] as const] : [])));
   const groups = choiceGroups(stored, availability({}), ["claude"], BASELINE_PROVIDERS, () => "Default", { quotas, now: NOW }, sharing, disabledDefaults, { claude: held.map(({ id }) => id) });
-  const owner = consoleOf("c-1", "Main", { default_agent: "claude", accounts: { claude: inherited } });
+  const owner = workspaceOf("c-1", "Main", { default_agent: "claude", accounts: { claude: inherited } });
   expect(agentOpeningChoice(owner, undefined, "claude", stored, groups, auto_select ? { now: NOW } : undefined)).toEqual({ agent: "claude", account: expected });
 });

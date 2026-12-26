@@ -7,7 +7,7 @@ it, as in a web browser (see "The top bar" in `docs/product/window-layout.md`).
 
 A place is what the window shows, taken together:
 
-- the current console (see "The console switcher" in `docs/product/console-switcher.md`); a console the floating sidebar
+- the current workspace (see "The workspace switcher" in `docs/product/workspace-switcher.md`); a workspace the floating sidebar
   is only previewing is not part of the place;
 - the selected session, or none;
 - the focus mode the sidebar is in, if any (see `docs/product/focus-mode.md`);
@@ -21,19 +21,19 @@ What the right pane shows is not part of a place: Open panel in a project's acti
 gives the right pane what selecting the session moved to would, or leaves it as it is when the selected session stays
 (see "What the right pane shows" in `docs/product/window-layout.md`).
 
-**Every change of any of these is a visit**, whatever made it: a sidebar row, a console avatar on the rail, entering or
+**Every change of any of these is a visit**, whatever made it: a sidebar row, a workspace avatar on the rail, entering or
 leaving focus mode, a chip in a focus mode, the archive view opening or closing, a page of the window opening or
 another device or task chosen on it, the notification of a failed scheduled run or of a waiting session, the waiting
 count, the menu bar icon's menu, a session this window opened being selected, a keyboard shortcut. A change that leaves
 the window where it already was is not recorded again.
 
-**Switching console is one visit**: the new current console together with the session it shows, the one last
-selected there or none (see "What switching console shows" in `docs/product/console-switcher.md`). Back from it returns
-to the console before and the session that was selected there.
+**Switching workspace is one visit**: the new current workspace together with the session it shows, the one last
+selected there or none (see "What switching workspace shows" in `docs/product/workspace-switcher.md`). Back from it returns
+to the workspace before and the session that was selected there.
 
-A press inside the floating sidebar that makes the console it previews the current one (see "Previewing a console
-from the rail" in `docs/product/console-switcher.md`) is one visit too: the console change together with the session the
-press goes on to select there, or, when it selects none, with the console's remembered session shown once the press has
+A press inside the floating sidebar that makes the workspace it previews the current one (see "Previewing a workspace
+from the rail" in `docs/product/workspace-switcher.md`) is one visit too: the workspace change together with the session the
+press goes on to select there, or, when it selects none, with the workspace's remembered session shown once the press has
 ended. Back from it returns to where the window was before the press. A selection made after that press has ended is
 a visit of its own.
 
@@ -52,8 +52,8 @@ and every client has its own. It holds the **100** most recent places; older one
 - **A move that would leave a page form holding changes not saved asks first**, by its button or its shortcut alike; a
   move declined is not made, and nothing is recorded (see `docs/product/leaving-a-form-with-unsaved-changes.md`).
 - A **visit after going back** drops every place that was ahead, as a browser does: Forward then has nowhere to go.
-- **A place that cannot be shown any more is passed over**: one whose console, session, project or console session has
-  since been deleted, whose focus mode no longer exists (a console session archived, a project removed), or whose focus
+- **A place that cannot be shown any more is passed over**: one whose workspace, session, project or hub session has
+  since been deleted, whose focus mode no longer exists (a hub session archived, a project removed), or whose focus
   mode does not list its session, one whose Remote devices page shows a device no longer saved, and one whose
   Scheduled tasks page shows a task that no longer exists. So is a place
   identical to the one on screen. Each button is **disabled** while every
@@ -64,10 +64,10 @@ and every client has its own. It holds the **100** most recent places; older one
   restore a maximized panel that would cover it (see "Maximizing a panel" in `docs/product/right-pane-panels.md`).
 - **An archive view comes back as it was left**: moving to a place with the archive view open shows as many rows as were
   loaded when that scope's view was last left, scrolled to the same offset — or as far as the list now goes, if it has
-  since become shorter. This is kept per scope (a project, a console session or a console), in memory alone, for as long
+  since become shorter. This is kept per scope (a project, a hub session or a workspace), in memory alone, for as long
   as the history is. Opening the archive view anew with any **View all** starts it at the top with its first rows, while
   asking for the scope that is already open leaves it where it is.
-- **When the place on screen stops existing** — its selected session deleted, its console deleted, its focus mode gone —
+- **When the place on screen stops existing** — its selected session deleted, its workspace deleted, its focus mode gone —
   the window falls back by itself, as described where each of those is, and the place it falls back to takes the place
   of the one that has gone rather than counting as a visit.
 - When a move leaves keyboard focus on nothing, or on a control the move has just disabled, such as Back or Forward,

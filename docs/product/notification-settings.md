@@ -61,7 +61,7 @@ in front:
   tap, connecting to the last device used where the tap launched it.
 
 Revoking permission clears the badge. Restoring permission restores the current count without replaying old
-events. Session status and console counts remain visible. Desktop and browser preferences are independent.
+events. Session status and workspace counts remain visible. Desktop and browser preferences are independent.
 
 ### Remote notifications
 
@@ -98,7 +98,7 @@ Below the System notifications row, under the group heading **Sessions** (see "G
 `docs/product/settings.md`), one switch, **Notify when a session is waiting for you**, on by default, daemon setting
 `notify_session_waiting`, chooses whether a session that starts waiting for the user raises a notification (see "When
 one is raised" in `docs/product/waiting-session-notifications.md`). Off, that notification is not raised; everything else the raised
-hand makes findable stays as it is: the raised hand on the session's row, its project and its console's avatar, the
+hand makes findable stays as it is: the raised hand on the session's row, its project and its workspace's avatar, the
 rail's count, the Dock badge and the menu bar icon. The switch is read as each session starts waiting, so a session
 already waiting when it is turned on is not notified for that wait. Its line of text says what it notifies about,
 worded for the switch being on or off.
@@ -123,7 +123,7 @@ the next run recorded.
 **The daemon holds the switches of the Sessions and Scheduled tasks groups**, one value each, which applies to every
 session and every task: every window of that daemon, a browser included, shows and follows the same values, and in a
 remote window they are the remote daemon's (see "The remote window" in `docs/product/remote-daemons.md`). They save as
-the other switches the daemon holds do (see "How switches save" in `docs/product/settings.md`). A console session reads
+the other switches the daemon holds do (see "How switches save" in `docs/product/settings.md`). A hub session reads
 and changes them through the settings tools (see "Application settings: `get_settings` and `update_settings`" in
 `docs/product/agent-settings-tools.md`); no configuration document carries them (see "Which settings travel" in
 `docs/product/settings-in-a-configuration.md`). Each is found by a settings search as any row is (see

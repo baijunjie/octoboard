@@ -29,7 +29,7 @@ describe("the daemon's update status after a greeting", () => {
     const store = createStateStore({ daemonUpdate: IDLE });
     applyDaemonEvent(store, hello);
     applyDaemonEvent(store, {
-      type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+      type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
       agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], daemon_update: null,
       home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
     } as unknown as Event);

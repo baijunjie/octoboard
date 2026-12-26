@@ -11,7 +11,7 @@ export interface QuoteTarget {
   blocked: () => QuoteBlock | undefined;
   /** Writes `text` into that session's input as a quote, without sending it. */
   quote: (text: string) => void;
-  /** The project of that session, whose root the paths added as context are relative to; none for a console session
+  /** The project of that session, whose root the paths added as context are relative to; none for a hub session
    * or with no session to write to. Asked as a menu opens, not during a render. */
   project: () => string | undefined;
   /** Whether that session cannot take a path added as context now (it takes no input). Asked as a menu opens. */

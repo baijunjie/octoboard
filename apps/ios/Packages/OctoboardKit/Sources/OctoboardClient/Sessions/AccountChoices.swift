@@ -204,16 +204,17 @@ public enum AccountRules {
   }
 
   /// The account a session of `agent` runs under when none is chosen: the project's own setting (which may be the
-  /// default account and then stops the chain), else the console's, else the default account.
+  /// default account and then stops the chain), else the workspace's, else the default account.
   public static func inherited(
-    console: ControlOutput.Console, project: ControlOutput.Project?, agent: String, accounts: [ControlOutput.Account]
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, agent: String,
+    accounts: [ControlOutput.Account]
   ) -> String? {
-    let consoleAccount = stored(console.accounts[agent] ?? nil, agent, accounts)
-    guard let project else { return consoleAccount }
+    let workspaceAccount = stored(workspace.accounts[agent] ?? nil, agent, accounts)
+    guard let project else { return workspaceAccount }
     switch project.accounts[agent] ?? .inherit {
     case .default: return nil
-    case .account(let reference): return stored(reference.id, agent, accounts) ?? consoleAccount
-    default: return consoleAccount
+    case .account(let reference): return stored(reference.id, agent, accounts) ?? workspaceAccount
+    default: return workspaceAccount
     }
   }
 
@@ -310,9 +311,9 @@ public enum AccountRules {
   }
 
   /// The account a new session of `agent` opens on: with `autoSelect`, the one whose quota is to be spent first when
-  /// one ranks; otherwise the account the project or console resolves to.
+  /// one ranks; otherwise the account the project or workspace resolves to.
   static func openedOn(
-    console: ControlOutput.Console, project: ControlOutput.Project?, agent: String, context: LaunchContext,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, agent: String, context: LaunchContext,
     groups: [ChoiceGroup]
   ) -> String? {
     if context.autoSelect,
@@ -320,7 +321,7 @@ public enum AccountRules {
     {
       return preferred.account
     }
-    return inherited(console: console, project: project, agent: agent, accounts: context.accounts)
+    return inherited(workspace: workspace, project: project, agent: agent, accounts: context.accounts)
   }
 
   /// `choice`, or when its account is not usable and its agent may be picked, the first account of the same agent that
@@ -340,12 +341,12 @@ public enum AccountRules {
   /// settles the account of a session that names none by the same rule: the cases in
   /// `apps/daemon/testdata/opening_account_cases.json` pin the two, and the desktop window's, together.
   public static func agentOpening(
-    console: ControlOutput.Console, project: ControlOutput.Project?, agent: String, context: LaunchContext,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, agent: String, context: LaunchContext,
     groups: [ChoiceGroup]
   ) -> AccountChoice {
     let first = AccountChoice(
       agent: agent,
-      account: openedOn(console: console, project: project, agent: agent, context: context, groups: groups))
+      account: openedOn(workspace: workspace, project: project, agent: agent, context: context, groups: groups))
     let choice = avoidingUnavailable(first, groups)
     guard context.autoSelect, let found = find(groups, choice), found.selectable, !found.entry.isUsable else {
       return choice

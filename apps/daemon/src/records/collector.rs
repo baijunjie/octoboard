@@ -970,11 +970,14 @@ mod tests {
     #[tokio::test]
     async fn a_live_projection_reports_a_rewind_without_a_record_write() {
         use crate::protocol::SessionStatus;
-        use crate::test_support::{app_state, console, console_session, fake_live_session};
+        use crate::test_support::{app_state, fake_live_session, hub_session, workspace};
 
         let (state, directory) = app_state("record-collector-live-projection");
-        state.store.insert_console(&console(&directory)).unwrap();
-        let mut session = console_session("s", SessionStatus::Idle);
+        state
+            .store
+            .insert_workspace(&workspace(&directory))
+            .unwrap();
+        let mut session = hub_session("s", SessionStatus::Idle);
         session.agent = AgentId::PI;
         state.store.insert_session(&session).unwrap();
         let first = fake_live_session("s", session.agent, 80, 24, "sleep 30");
@@ -1010,11 +1013,14 @@ mod tests {
     #[tokio::test]
     async fn a_stop_hook_supplies_the_window_for_the_recorded_branch() {
         use crate::protocol::SessionStatus;
-        use crate::test_support::{app_state, console, console_session, fake_live_session};
+        use crate::test_support::{app_state, fake_live_session, hub_session, workspace};
 
         let (state, directory) = app_state("record-collector-hook-window");
-        state.store.insert_console(&console(&directory)).unwrap();
-        let mut session = console_session("s", SessionStatus::Idle);
+        state
+            .store
+            .insert_workspace(&workspace(&directory))
+            .unwrap();
+        let mut session = hub_session("s", SessionStatus::Idle);
         session.agent = AgentId::QWEN;
         let mut stop = include_str!("../../testdata/qwen_hooks.jsonl")
             .lines()
@@ -1067,27 +1073,27 @@ mod tests {
     #[test]
     fn collector_backfills_archives_publishes_changes_and_refreshes_resumed_sources() {
         let (state, directory) = crate::test_support::app_state("record-collector");
-        let console = crate::protocol::Console {
-            id: "console".to_owned(),
-            name: "Console".to_owned(),
-            workdir: directory.join("console").to_string_lossy().into_owned(),
+        let workspace = crate::protocol::Workspace {
+            id: "workspace".to_owned(),
+            name: "Workspace".to_owned(),
+            workdir: directory.join("workspace").to_string_lossy().into_owned(),
             default_agent: AgentId::CLAUDE,
             project_session_agent: None,
             accounts: Default::default(),
             launch: Default::default(),
             project_session_launch: Default::default(),
             icon: None,
-            console_session_prompt: None,
+            hub_session_prompt: None,
             created_at: 0,
             versions: Default::default(),
         };
-        state.store.insert_console(&console).unwrap();
+        state.store.insert_workspace(&workspace).unwrap();
         let root = directory.join("account");
         let record = root.join("projects/project/native.jsonl");
         std::fs::create_dir_all(record.parent().unwrap()).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"claude","agent_session_id":"native","console_id":"console",
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"claude","agent_session_id":"native","workspace_id":"workspace",
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -1145,11 +1151,11 @@ mod tests {
         let record = root.join("projects/project").join(format!("{id}.jsonl"));
         std::fs::create_dir_all(record.parent().unwrap()).unwrap();
         std::fs::write(&record, "{}\n").unwrap();
-        let console = crate::test_support::console(&directory);
-        state.store.insert_console(&console).unwrap();
+        let workspace = crate::test_support::workspace(&directory);
+        state.store.insert_workspace(&workspace).unwrap();
         let mut session = crate::records::fixtures::session(AgentId::CLAUDE, id, Some(&root));
-        session.console_id = console.id;
-        session.kind = crate::protocol::SessionKind::Console;
+        session.workspace_id = workspace.id;
+        session.kind = crate::protocol::SessionKind::Hub;
         session.status = crate::protocol::SessionStatus::Idle;
         state.store.insert_session(&session).unwrap();
         // Every pass looks, whatever the machine's speed.
@@ -1202,16 +1208,16 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-claude-window");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let record = root.join("projects/project/native.jsonl");
         std::fs::create_dir_all(record.parent().unwrap()).unwrap();
         std::fs::write(&record, claude_request(48_762) + "\n").unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"claude","agent_session_id":"native","console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"claude","agent_session_id":"native","workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"idle","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -1241,7 +1247,7 @@ mod tests {
             crate::test_support::app_state("record-collector-claude-window-restart");
         restarted
             .store
-            .insert_console(&crate::test_support::console(&restarted_dir))
+            .insert_workspace(&crate::test_support::workspace(&restarted_dir))
             .unwrap();
         restarted
             .store
@@ -1259,14 +1265,14 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-title");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         let root = directory.join("account");
         std::fs::create_dir_all(&root).unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":"thread-1","console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":"thread-1","workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -1309,9 +1315,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-compressed");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let rollout = root
             .join("sessions/2026/10/01")
@@ -1320,8 +1326,8 @@ mod tests {
         let capture = include_str!("../../testdata/usage_codex_0.162.1.jsonl");
         std::fs::write(&rollout, zstd::encode_all(capture.as_bytes(), 0).unwrap()).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":ID,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":ID,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -1347,9 +1353,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-forget-observed");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let rollout = root
             .join("sessions/2026/10/01")
@@ -1358,8 +1364,8 @@ mod tests {
         let named = include_str!("../../testdata/observed_codex_0.162.1.jsonl");
         std::fs::write(&rollout, named).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":ID,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":ID,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"idle","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -1406,7 +1412,7 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("model-boundary-restart");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         let root = directory.join("account");
         let rollout = root
@@ -1445,7 +1451,7 @@ mod tests {
             "/opt/octoboardd".to_string(),
             "/opt/octoboardd".to_string(),
             directory.join("output"),
-            directory.join("consoles"),
+            directory.join("workspaces"),
             directory.join("handoff"),
             directory.join("composer"),
             directory.join("agent-query-homes"),
@@ -1604,9 +1610,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("model-boundary-switch");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let transcript = |account: &str| {
             directory
                 .join(account)
@@ -1617,8 +1623,8 @@ mod tests {
         std::fs::create_dir_all(transcript("a").parent().unwrap()).unwrap();
         std::fs::write(transcript("a"), capture).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"claude","agent_session_id":ID,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"claude","agent_session_id":ID,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"idle","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":directory.join("a").to_string_lossy()}))
         .unwrap();
@@ -1685,9 +1691,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-default-effort");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let rollout = root
             .join("sessions/2026/10/01")
@@ -1701,8 +1707,8 @@ mod tests {
         )
         .unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":ID,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":ID,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"idle","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -1743,14 +1749,14 @@ mod tests {
             let (state, directory) = crate::test_support::app_state("record-collector-chain");
             state
                 .store
-                .insert_console(&crate::test_support::console(&directory))
+                .insert_workspace(&crate::test_support::workspace(&directory))
                 .unwrap();
-            let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+            let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
             let root = directory.join("account");
             crate::test_support::codex_chain(&root, ID, compressed);
             let session: crate::protocol::Session = serde_json::from_value(json!({
-                "id":"s","agent":"codex","agent_session_id":ID,"console_id":console_id,
-                "host_id":"local","kind":"console","origin":"user","title":"Session",
+                "id":"s","agent":"codex","agent_session_id":ID,"workspace_id":workspace_id,
+                "host_id":"local","kind":"hub","origin":"user","title":"Session",
                 "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
                 "config_dir":root.to_string_lossy()}))
             .unwrap();
@@ -1777,17 +1783,17 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-linked-title");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let shared = directory.join("shared");
         let chain = crate::test_support::codex_chain(&shared, ID, false);
         let root = directory.join("account");
         std::fs::create_dir_all(&root).unwrap();
         crate::test_support::symlink(shared.join("sessions"), root.join("sessions")).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":ID,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":ID,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy(),
             "record_titles":{"named":null,"prompt":"head prompt"}}))
@@ -1958,9 +1964,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-segment");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let count = |last: u64| {
             codex_count(json!({"last_token_usage":{"total_tokens":last},
@@ -1995,8 +2001,8 @@ mod tests {
             json!({"thread_id":ID,"end_ordinal_exclusive":3,"end_byte_offset":kept.len()});
         std::fs::write(&head, meta(base_ref.clone()) + &prompt).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":ID,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":ID,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -2078,10 +2084,10 @@ mod tests {
     }
 
     fn codex_session(state: &AppState, root: &Path, id: &str) {
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"codex","agent_session_id":id,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"codex","agent_session_id":id,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -2098,7 +2104,7 @@ mod tests {
             let (state, directory) = crate::test_support::app_state("record-collector-chain-base");
             state
                 .store
-                .insert_console(&crate::test_support::console(&directory))
+                .insert_workspace(&crate::test_support::workspace(&directory))
                 .unwrap();
             let root = directory.join("account");
             segment_chain(&root, ID, figures);
@@ -2118,7 +2124,7 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-late-base");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         let root = directory.join("account");
         // Only the head is on disk at first: its chain names files that are not there.
@@ -2154,9 +2160,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-grok");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let session_dir = root.join("sessions/project/native");
         std::fs::create_dir_all(&session_dir).unwrap();
@@ -2172,8 +2178,8 @@ mod tests {
         )
         .unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"grok","agent_session_id":"native","console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"grok","agent_session_id":"native","workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"archived","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -2199,7 +2205,7 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("model-boundary-head-only");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         let root = directory.join("account");
         let head = segment_chain(&root, ID, [Some(1_000), Some(2_000)]);
@@ -2219,9 +2225,9 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("model-boundary-grok-collect");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let root = directory.join("account");
         let session_dir = root.join("sessions/project/native");
         std::fs::create_dir_all(&session_dir).unwrap();
@@ -2235,8 +2241,8 @@ mod tests {
         let summary = session_dir.join("summary.json");
         std::fs::write(&summary, capture).unwrap();
         let session: crate::protocol::Session = serde_json::from_value(json!({
-            "id":"s","agent":"grok","agent_session_id":"native","console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":"s","agent":"grok","agent_session_id":"native","workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":"idle","role":"coordinator","has_conversation":true,"pinned":false,"started_at":0,
             "config_dir":root.to_string_lossy()}))
         .unwrap();
@@ -2569,12 +2575,12 @@ mod tests {
             crate::test_support::app_state("record-collector-rows-unread-twice");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         let account = directory.join("account");
         let mut session = crate::records::fixtures::session(AgentId::TEST, ROW_ID, Some(&account));
-        session.console_id = "console-1".to_owned();
-        session.kind = crate::protocol::SessionKind::Console;
+        session.workspace_id = "workspace-1".to_owned();
+        session.kind = crate::protocol::SessionKind::Hub;
         session.status = crate::protocol::SessionStatus::Idle;
         state.store.insert_session(&session).unwrap();
         let live = crate::test_support::idle_stand_in_of("s", AgentId::TEST);
@@ -2638,13 +2644,13 @@ mod tests {
         let (state, directory) = crate::test_support::app_state("record-collector-rows-pass");
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         let account = directory.join("account");
         row_database(&account, &[(ROW_ID, ROW_TURNS)]);
         let mut session = crate::records::fixtures::session(AgentId::TEST, ROW_ID, Some(&account));
-        session.console_id = "console-1".to_owned();
-        session.kind = crate::protocol::SessionKind::Console;
+        session.workspace_id = "workspace-1".to_owned();
+        session.kind = crate::protocol::SessionKind::Hub;
         session.status = crate::protocol::SessionStatus::Idle;
         state.store.insert_session(&session).unwrap();
         let mut cursors = Cursors::default();
@@ -2684,19 +2690,19 @@ mod tests {
     async fn a_slow_row_read_does_not_hold_back_a_later_session() {
         use crate::protocol::{SessionKind, SessionStatus};
         use crate::records::fixtures::{row_database, session, ROW_ID, ROW_TURNS};
-        use crate::test_support::{app_state, console, idle_stand_in_of, PATIENCE};
+        use crate::test_support::{app_state, idle_stand_in_of, workspace, PATIENCE};
 
         let _declared = crate::providers::test_provider::with_row_records();
         let (state, dir) = app_state("record-collector-row-concurrency");
-        state.store.insert_console(&console(&dir)).unwrap();
+        state.store.insert_workspace(&workspace(&dir)).unwrap();
         let mut stand_ins = Vec::new();
         for (id, started_at) in [("a-slow", 1), ("b-fast", 2)] {
             let account = dir.join(id);
             row_database(&account, &[(ROW_ID, ROW_TURNS)]);
             let mut each = session(AgentId::TEST, ROW_ID, Some(&account));
             each.id = id.to_owned();
-            each.console_id = "console-1".to_owned();
-            each.kind = SessionKind::Console;
+            each.workspace_id = "workspace-1".to_owned();
+            each.kind = SessionKind::Hub;
             each.status = SessionStatus::Idle;
             each.started_at = started_at;
             state.store.insert_session(&each).unwrap();
@@ -2803,11 +2809,11 @@ mod tests {
         each: &crate::records::fixtures::Unreported,
         status: &str,
     ) {
-        let console_id = state.store.list_consoles().unwrap()[0].id.clone();
+        let workspace_id = state.store.list_workspaces().unwrap()[0].id.clone();
         let id = each.agent.descriptor().id;
         let session: Session = serde_json::from_value(json!({
-            "id":id,"agent":id,"agent_session_id":each.agent_id,"console_id":console_id,
-            "host_id":"local","kind":"console","origin":"user","title":"Session",
+            "id":id,"agent":id,"agent_session_id":each.agent_id,"workspace_id":workspace_id,
+            "host_id":"local","kind":"hub","origin":"user","title":"Session",
             "status":status,"role":"coordinator","has_conversation":false,"pinned":false,
             "started_at":0,"config_dir":each.account.to_string_lossy()}))
         .unwrap();
@@ -2818,7 +2824,7 @@ mod tests {
         let (state, directory) = crate::test_support::app_state(label);
         state
             .store
-            .insert_console(&crate::test_support::console(&directory))
+            .insert_workspace(&crate::test_support::workspace(&directory))
             .unwrap();
         (state, directory)
     }

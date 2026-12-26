@@ -57,7 +57,7 @@
       for (let rep = 0; rep < Number(params.get("reps") ?? 3); rep++) {
         await step("avatar→C2", () => avatar(2), false);
         await step("select p2-s1 (attach)", () => card("p2-s1"), true);
-        await step("select p2-s2 (attach, same console)", () => card("p2-s2"), true);
+        await step("select p2-s2 (attach, same workspace)", () => card("p2-s2"), true);
         await step("avatar→C3", () => avatar(3), false);
         await step("select p3-s1 (attach)", () => card("p3-s1"), true);
         await step("avatar→C1", () => avatar(1), false);

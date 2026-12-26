@@ -6,7 +6,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { TEST_AGENTS, TEST_PROVIDERS } from "../test/testProviders";
 import { PROVIDER_MESSAGES } from "../providers/registry";
 import { SessionAgentTooltip } from "../components/icons/SessionAgentIcon";
-import { accountOf, consoleOf, gitStatusOf, projectOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, gitStatusOf, projectOf, sessionOf } from "../fixtures/builders";
 import { gitBadgeContent } from "../git/gitStatusCopy";
 import { gitBadgeAriaLabel } from "../git/gitStatusLabel";
 import { currentLanguage, setLanguage, t } from "../i18n/language";
@@ -32,15 +32,15 @@ it.each(["en", "zh-CN", "ar"] as const)("keeps rich location wording equal to pl
   const before = currentLanguage();
   setLanguage(language);
   onTestFinished(() => setLanguage(before));
-  const owner = consoleOf("c", "مركز Work 中文");
+  const owner = workspaceOf("c", "مركز Work 中文");
   const project = projectOf("p", "c", "مشروع Project 中文");
-  const consoles = new Map([[owner.id, owner]]);
+  const workspaces = new Map([[owner.id, owner]]);
   const projects = new Map([[project.id, project]]);
   for (const projectId of [project.id, "gone", undefined]) {
     const session = sessionOf("s", owner.id, projectId, "Task", "idle");
-    const container = mount(sessionLocationContent(t, session, consoles, projects));
-    expect(container.textContent).toBe(bare(sessionLocation(t, session, consoles, projects)));
-    // A project's name is the whole title, so it is no chip; a console's name runs inside a sentence, so it is one.
+    const container = mount(sessionLocationContent(t, session, workspaces, projects));
+    expect(container.textContent).toBe(bare(sessionLocation(t, session, workspaces, projects)));
+    // A project's name is the whole title, so it is no chip; a workspace's name runs inside a sentence, so it is one.
     expect(container.querySelector("[data-inline-reference]") === null).toBe(projectId === project.id || projectId === "gone");
     for (const chip of container.querySelectorAll("[data-inline-reference]")) {
       expect(chip.getAttribute("dir")).toBe("auto");

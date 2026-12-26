@@ -4,14 +4,14 @@
 on the machine the daemon runs on. It is offered only in the desktop application's own window on its local daemon, not
 in a browser or in a remote window (see "Where they are offered" in
 `docs/product/actions-that-open-on-the-daemons-machine.md`). There it is offered for every project, including one
-that is not a git repository and one whose git status has not arrived yet. That menu is on the project's row, on the focused project's header, and on a project's heading in a console session's focus mode; a right-click opens
+that is not a git repository and one whose git status has not arrived yet. That menu is on the project's row, on the focused project's header, and on a project's heading in a hub session's focus mode; a right-click opens
 it too (see "Project rows" in `docs/product/sidebar-project-rows.md`). Choosing it closes the menu at once. No notice is
 raised when the terminal has been opened. A failure is an error alert titled that the project could not be opened in
 the system terminal, worded from the refusal below.
 
 The terminal is not part of Octoboard's window. The request finishes once the terminal has been asked to open, not when
 the user closes it, and quitting Octoboard or the daemon does not close it. The shells the daemon itself runs for a
-project or a console, shown in the window's Terminal panel, are a different thing (see `docs/product/shell-terminals.md`
+project or a workspace, shown in the window's Terminal panel, are a different thing (see `docs/product/shell-terminals.md`
 and `docs/product/terminal-panel.md`).
 
 ## Which terminal opens
@@ -40,7 +40,7 @@ given the directory as an argument: they inherit it as their own working directo
 process has been started, not when its window is on screen.
 
 On Windows, Octoboard starts Windows Terminal (`wt.exe`) in the directory when it is found on the `PATH` of the user's
-environment (see "The launch environment" in `docs/product/launching-agents.md`), and otherwise opens a new console
+environment (see "The launch environment" in `docs/product/launching-agents.md`), and otherwise opens a new workspace
 window of `cmd.exe` in the directory. Either is handed the directory as its working directory, never on its command
 line, so a directory whose name holds characters those programs read specially (`;`, `&`, `^`, parentheses) opens all
 the same. Whether Windows Terminal opens a new window or a tab in one already open is its own setting. The request

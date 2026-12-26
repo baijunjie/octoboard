@@ -79,7 +79,7 @@ export interface StatusEntry {
   tone: (typeof STATUS_TONE)[keyof typeof STATUS_TONE];
 }
 
-/** The statuses a finished import and a running one share: an item that failed, and one never tried because the console
+/** The statuses a finished import and a running one share: an item that failed, and one never tried because the workspace
  * it belongs to failed. */
 export const SHARED_STATUS = {
   failed: { label: "configuration.import.result.failed", icon: CircleAlert, tone: STATUS_TONE.danger },
@@ -286,7 +286,7 @@ export function FallbackLines({ fallbacks }: { fallbacks: AccountFallback[] }): 
   );
 }
 
-/** The warning mark after the name of a console or a project whose account references name no account of
+/** The warning mark after the name of a workspace or a project whose account references name no account of
  * this machine: its popover says, per reference, that the agent's default account is used instead. Nothing
  * when there are none. `size` is the name's text size class. */
 export function FallbackMark({ subject, fallbacks, size }: { subject: string; fallbacks: AccountFallback[]; size: string }): React.ReactElement | null {

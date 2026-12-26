@@ -12,7 +12,7 @@ public final class DeviceStore {
   /// How many snapshots have arrived, which what the daemon keeps out of a snapshot (scheduled tasks, report pages) is
   /// listed again after.
   public private(set) var snapshots = 0
-  public private(set) var consoles: [String: ControlOutput.Console] = [:]
+  public private(set) var workspaces: [String: ControlOutput.Workspace] = [:]
   public private(set) var projects: [String: ControlOutput.Project] = [:]
   public private(set) var sessions: [String: ControlOutput.Session] = [:]
   public private(set) var shellTerminals: [String: ControlOutput.ShellTerminal] = [:]
@@ -61,12 +61,12 @@ public final class DeviceStore {
 
   public init() {}
 
-  /// The sessions a console's or project's deletion takes with it, which the daemon says only through that event; none
+  /// The sessions a workspace's or project's deletion takes with it, which the daemon says only through that event; none
   /// for any other event. Read before the event is applied.
   func sessionsTaken(by event: ControlOutput.Event) -> [String] {
     let taken: (ControlOutput.Session) -> Bool
     switch event {
-    case .consoleDeleted(let deleted): taken = { $0.consoleId == deleted.console }
+    case .workspaceDeleted(let deleted): taken = { $0.workspaceId == deleted.workspace }
     case .projectDeleted(let deleted): taken = { $0.projectId == deleted.project }
     default: return []
     }
@@ -86,11 +86,11 @@ public final class DeviceStore {
     trackRanks()
   }
 
-  /// Drops the shell terminals of projects and consoles no longer held (`withoutRemovedOwnerTerminals` in the desktop
-  /// window's store). A console's terminal names no project.
+  /// Drops the shell terminals of projects and workspaces no longer held (`withoutRemovedOwnerTerminals` in the desktop
+  /// window's store). A workspace's terminal names no project.
   private func pruneShellTerminals() {
     func held(_ terminal: ControlOutput.ShellTerminal) -> Bool {
-      guard let project = terminal.projectId else { return terminal.consoleId.map { consoles[$0] != nil } ?? true }
+      guard let project = terminal.projectId else { return terminal.workspaceId.map { workspaces[$0] != nil } ?? true }
       return projects[project] != nil
     }
     if !shellTerminals.values.allSatisfy(held) {
@@ -133,20 +133,20 @@ public final class DeviceStore {
     case .snapshot(let snapshot):
       replace(with: snapshot)
       snapshots += 1
-    case .consoleUpserted(let event):
-      consoles[event.console.id] = event.console
-    case .consoleDeleted(let event):
-      // The daemon's database takes the console's projects and sessions with it and says so only through this event.
-      let taken = sessionsTaken(by: .consoleDeleted(event))
-      consoles[event.console] = nil
-      projects = projects.filter { $0.value.consoleId != event.console }
+    case .workspaceUpserted(let event):
+      workspaces[event.workspace.id] = event.workspace
+    case .workspaceDeleted(let event):
+      // The daemon's database takes the workspace's projects and sessions with it and says so only through this event.
+      let taken = sessionsTaken(by: .workspaceDeleted(event))
+      workspaces[event.workspace] = nil
+      projects = projects.filter { $0.value.workspaceId != event.workspace }
       gitStatuses = gitStatuses.filter { projects[$0.key] != nil }
       pruneShellTerminals()
       removeSessions(taken)
     case .projectUpserted(let event):
       projects[event.project.id] = event.project
     case .projectDeleted(let event):
-      // The same cascade as a deleted console's, one level down.
+      // The same cascade as a deleted workspace's, one level down.
       let taken = sessionsTaken(by: .projectDeleted(event))
       projects[event.project] = nil
       gitStatuses[event.project] = nil
@@ -211,7 +211,7 @@ public final class DeviceStore {
   /// Replaces the whole state with `snapshot`: the first one on a connection, or a later one sent to a client that fell
   /// too far behind the broadcasts.
   public func replace(with snapshot: ControlOutput.Event.Snapshot) {
-    consoles = Dictionary(snapshot.consoles.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    workspaces = Dictionary(snapshot.workspaces.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     projects = Dictionary(snapshot.projects.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     sessions = Dictionary(snapshot.sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     trackRanks()
@@ -274,9 +274,9 @@ public final class DeviceStore {
     providers.first { $0.id == agent }
   }
 
-  /// The consoles in the order they were created, as the console switcher lists them.
-  public var orderedConsoles: [ControlOutput.Console] {
-    consoles.values.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+  /// The workspaces in the order they were created, as the workspace switcher lists them.
+  public var orderedWorkspaces: [ControlOutput.Workspace] {
+    workspaces.values.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
   }
 
   /// Whether `project` has a shell terminal, which a swipe needs before it opens the Terminal panel.

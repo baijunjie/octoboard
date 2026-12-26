@@ -221,7 +221,7 @@ fn try_start(
 fn daemon(label: &str, sessions: &[(&str, SessionStatus)]) -> Daemon {
     let (state, dir) = state_for_opening(label);
     for (id, status) in sessions {
-        let mut session = bare_session(id, SessionKind::Console);
+        let mut session = bare_session(id, SessionKind::Hub);
         session.status = *status;
         state.store.insert_session(&session).unwrap();
     }
@@ -293,7 +293,7 @@ fn occurrence(sent: &Sent) -> String {
 fn task(id: &str, prompt: &str) -> ScheduledTask {
     ScheduledTask {
         id: id.to_string(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         launch: Default::default(),
         prompt: prompt.to_string(),
@@ -763,7 +763,7 @@ async fn clients_reach_the_running_alerts_by_the_protocol() {
 fn restarted(before: &Daemon, label: &str, sessions: &[(&str, SessionStatus)]) -> Daemon {
     let (state, dir) = state_for_opening(label);
     for (id, status) in sessions {
-        let mut session = bare_session(id, SessionKind::Console);
+        let mut session = bare_session(id, SessionKind::Hub);
         session.status = *status;
         state.store.insert_session(&session).unwrap();
     }
@@ -966,7 +966,7 @@ async fn a_wait_whose_event_was_missed_is_found_in_the_store() {
     assert_eq!(daemon.service.alerts().len(), 1);
 }
 
-/// A console deleted while events are still unread has the sessions looked at only once those are
+/// A workspace deleted while events are still unread has the sessions looked at only once those are
 /// read: a wait they tell of is announced once.
 #[tokio::test(start_paused = true)]
 async fn a_deletion_does_not_announce_an_unread_wait_twice() {
@@ -983,8 +983,8 @@ async fn a_deletion_does_not_announce_an_unread_wait_twice() {
 
     // Without yielding, so that all of it is unread when the deletion is.
     daemon.state.store.delete_session("gone").unwrap();
-    daemon.state.broadcast(Event::ConsoleDeleted {
-        console: "console-2".to_string(),
+    daemon.state.broadcast(Event::WorkspaceDeleted {
+        workspace: "workspace-2".to_string(),
     });
     for status in [SessionStatus::Working, SessionStatus::WaitingUser] {
         daemon.state.apply_hook_status("s", status).unwrap();

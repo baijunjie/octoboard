@@ -2,7 +2,7 @@
 import { providerLabel } from "../../agents/providers";
 import type { PlainMessageKey, Translate } from "../../i18n/catalog";
 import { isolate } from "../../i18n/isolate";
-import type { Console, ExtensionDelivery, ExtensionPackage, ExtensionRule, ExtensionSessionKinds, ProviderInfo } from "../../protocol";
+import type { Workspace, ExtensionDelivery, ExtensionPackage, ExtensionRule, ExtensionSessionKinds, ProviderInfo } from "../../protocol";
 
 /** Which kind's wording a package takes in a message that names its kind (a deletion, a failed switch); a kind this build
  * does not know is worded as a skill's. */
@@ -28,32 +28,32 @@ export function originWords(t: Translate, pkg: Pick<ExtensionPackage, "origin" |
 }
 
 /** The session kinds a rule matches, as the rules editor offers them, in its order. */
-export const SESSION_KINDS: readonly ExtensionSessionKinds[] = ["both", "console", "project"];
+export const SESSION_KINDS: readonly ExtensionSessionKinds[] = ["both", "hub", "project"];
 
 /** The words of the sessions a rule matches. */
 export function sessionKindWords(t: Translate, kinds: ExtensionRule["session_kinds"]): string {
-  if (kinds === "console") return t("settings.extensions.rule.sessions.console");
+  if (kinds === "hub") return t("settings.extensions.rule.sessions.hub");
   if (kinds === "project") return t("settings.extensions.rule.sessions.project");
   return t("settings.extensions.rule.sessions.both");
 }
 
-/** One rule in a line: the sessions, the consoles and the agents it matches, as a run joined by `·`. Consoles the window
- * does not hold any more are named once as gone; an agent by its provider's label. Each console name is isolated, so that
+/** One rule in a line: the sessions, the workspaces and the agents it matches, as a run joined by `·`. Workspaces the window
+ * does not hold any more are named once as gone; an agent by its provider's label. Each workspace name is isolated, so that
  * names in another direction than the language keep the separators between them where they belong. */
-export function ruleWords(t: Translate, rule: ExtensionRule, consoles: ReadonlyMap<string, Console>, providers: readonly ProviderInfo[]): string {
+export function ruleWords(t: Translate, rule: ExtensionRule, workspaces: ReadonlyMap<string, Workspace>, providers: readonly ProviderInfo[]): string {
   const separator = t("settings.extensions.rule.separator");
-  const consoles_ = rule.console_ids === undefined
-    ? t("settings.extensions.rule.console.every")
+  const workspaces_ = rule.workspace_ids === undefined
+    ? t("settings.extensions.rule.workspace.every")
     : [
-      ...rule.console_ids.flatMap((id) => { const name = consoles.get(id)?.name; return name === undefined ? [] : [isolate(name)]; }),
-      ...(rule.console_ids.some((id) => !consoles.has(id)) ? [t("settings.extensions.rule.console.gone")] : []),
+      ...rule.workspace_ids.flatMap((id) => { const name = workspaces.get(id)?.name; return name === undefined ? [] : [isolate(name)]; }),
+      ...(rule.workspace_ids.some((id) => !workspaces.has(id)) ? [t("settings.extensions.rule.workspace.gone")] : []),
     ].join(separator);
   const agents = rule.agents === undefined
     ? t("settings.extensions.rule.agents.every")
     : rule.agents.length === 0
       ? t("settings.extensions.rule.agents.none")
       : rule.agents.map((agent) => providerLabel(t, providers, agent)).join(separator);
-  return [sessionKindWords(t, rule.session_kinds), consoles_, agents].join(" · ");
+  return [sessionKindWords(t, rule.session_kinds), workspaces_, agents].join(" · ");
 }
 
 /** The message key of how an agent takes one kind of content; a delivery this build does not know reads as unsupported. */

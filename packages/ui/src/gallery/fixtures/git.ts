@@ -1,24 +1,24 @@
 import { type Ui } from "../../fixtures/interact";
 import type { Scenario } from "../scenario";
 import type { FixtureGit } from "../../fixtures/changeFixtures";
-import { SAMPLE, consoleOf, gitStatusOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { SAMPLE, workspaceOf, gitStatusOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 import { RESTORE_FILES, RESTORE_GIT, RESTORED_PROJECT } from "../../fixtures/restoreSample";
 
 const GROUP = "Branch badges";
 
-const console_ = consoleOf("c-1", "Main");
+const workspace_ = workspaceOf("c-1", "Main");
 
-const evenProject = projectOf("p-even", console_.id, "Even with upstream");
-const aheadBehindProject = projectOf("p-ahead-behind", console_.id, "Ahead and behind");
-const checkingProject = projectOf("p-checking", console_.id, "Checking now");
-const pullingProject = projectOf("p-pulling", console_.id, "Pulling now");
-const errorProject = projectOf("p-error", console_.id, "Fetch failed");
-const detachedProject = projectOf("p-detached", console_.id, "Detached HEAD");
-const noRepoProject = projectOf("p-no-repo", console_.id, "Not a git repository");
-const noCommitsProject = projectOf("p-no-commits", console_.id, "Empty repository");
-const unreadableProject = projectOf("p-unreadable", console_.id, "Branch unreadable");
-const firstCheckProject = projectOf("p-first-check", console_.id, "First check");
-const retryingProject = projectOf("p-retrying", console_.id, "Retrying after a failure");
+const evenProject = projectOf("p-even", workspace_.id, "Even with upstream");
+const aheadBehindProject = projectOf("p-ahead-behind", workspace_.id, "Ahead and behind");
+const checkingProject = projectOf("p-checking", workspace_.id, "Checking now");
+const pullingProject = projectOf("p-pulling", workspace_.id, "Pulling now");
+const errorProject = projectOf("p-error", workspace_.id, "Fetch failed");
+const detachedProject = projectOf("p-detached", workspace_.id, "Detached HEAD");
+const noRepoProject = projectOf("p-no-repo", workspace_.id, "Not a git repository");
+const noCommitsProject = projectOf("p-no-commits", workspace_.id, "Empty repository");
+const unreadableProject = projectOf("p-unreadable", workspace_.id, "Branch unreadable");
+const firstCheckProject = projectOf("p-first-check", workspace_.id, "First check");
+const retryingProject = projectOf("p-retrying", workspace_.id, "Retrying after a failure");
 
 const projects = [
   evenProject,
@@ -33,7 +33,7 @@ const projects = [
   firstCheckProject,
 ];
 
-const sessions = projects.map((project, i) => sessionOf(`s-${i}`, console_.id, project.id, "Working on it", "idle"));
+const sessions = projects.map((project, i) => sessionOf(`s-${i}`, workspace_.id, project.id, "Working on it", "idle"));
 
 const errorStatus = gitStatusOf(errorProject.id, { ahead: 2, behind: 1, error: "fetch: Could not resolve host 'origin'" });
 const unreadableStatus = gitStatusOf(unreadableProject.id, { branch: null, upstream: null, error: "HEAD: unreadable" });
@@ -61,38 +61,38 @@ const gitStatuses = [
 // its upward activity spinner distinct from the scrolling ahead-count arrow in the row and focus header.
 const squeezeProject = projectOf(
   "p-squeeze",
-  console_.id,
+  workspace_.id,
   "A project with a genuinely long name that does not fit a narrow sidebar",
 );
-const squeezeSession = sessionOf("s-squeeze", console_.id, squeezeProject.id, "Working on it", "idle");
+const squeezeSession = sessionOf("s-squeeze", workspace_.id, squeezeProject.id, "Working on it", "idle");
 const squeezeStatus = gitStatusOf(squeezeProject.id, {
   branch: "feature/ABC-1234-a-genuinely-long-branch-name-a-branch-title-that-will-not-fit-in-a-narrow-sidebar",
   activity: "pushing",
   ahead: 12,
   behind: 345,
 });
-const regionalProject = projectOf("p-regional", console_.id, "Regional deployment coordination with a project name too long for the sidebar");
+const regionalProject = projectOf("p-regional", workspace_.id, "Regional deployment coordination with a project name too long for the sidebar");
 const regionalStatus = gitStatusOf(regionalProject.id, {
   branch: "feature/regional-deployment-status-and-tooltip-wrapping-verification",
   ahead: 12,
   behind: 345,
 });
-const countsProject = projectOf("p-counts", console_.id, "Counts beside a clipped branch");
+const countsProject = projectOf("p-counts", workspace_.id, "Counts beside a clipped branch");
 const countsStatus = gitStatusOf(countsProject.id, { branch: "main", ahead: 12345, behind: 67890 });
 const squeezeProjects = [squeezeProject, regionalProject, countsProject];
 const squeezeSessions = [
   squeezeSession,
-  sessionOf("s-regional", console_.id, regionalProject.id, "Working on it", "idle"),
-  sessionOf("s-counts", console_.id, countsProject.id, "Working on it", "idle"),
+  sessionOf("s-regional", workspace_.id, regionalProject.id, "Working on it", "idle"),
+  sessionOf("s-counts", workspace_.id, countsProject.id, "Working on it", "idle"),
 ];
 const squeezeStatuses = [squeezeStatus, regionalStatus, countsStatus];
 
 // Short branches and a wider sidebar keep both count arrows visible throughout a transfer.
-const pushPreview = projectOf("p-transfer-push", console_.id, "Pushing");
-const pullPreview = projectOf("p-transfer-pull", console_.id, "Pulling");
-const noCountsPreview = projectOf("p-transfer-no-counts", console_.id, "Pushing with no counts");
+const pushPreview = projectOf("p-transfer-push", workspace_.id, "Pushing");
+const pullPreview = projectOf("p-transfer-pull", workspace_.id, "Pulling");
+const noCountsPreview = projectOf("p-transfer-no-counts", workspace_.id, "Pushing with no counts");
 const transferState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [pushPreview, pullPreview, noCountsPreview],
   gitStatuses: [
     gitStatusOf(pushPreview.id, { branch: "main", activity: "pushing", ahead: 3, behind: 2 }),
@@ -112,34 +112,34 @@ const openGitSubmenu = (name: string) => [
 const retryingStatus = gitStatusOf(retryingProject.id, { activity: "checking", error: "fetch: Could not resolve host 'origin'" });
 const failureProjects = [errorProject, unreadableProject, retryingProject];
 const failureState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: failureProjects,
   sessions: [
     ...sessions.filter(({ project_id }) => project_id === errorProject.id || project_id === unreadableProject.id),
-    sessionOf("s-retrying", console_.id, retryingProject.id, "Working on it", "idle"),
+    sessionOf("s-retrying", workspace_.id, retryingProject.id, "Working on it", "idle"),
   ],
   gitStatuses: [errorStatus, unreadableStatus, retryingStatus],
 });
 
 const normalProjects = [...projects, ...squeezeProjects].filter(({ id }) => id !== errorProject.id && id !== unreadableProject.id);
 const badgesState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: normalProjects,
   sessions: [...sessions, ...squeezeSessions].filter(({ project_id }) => normalProjects.some(({ id }) => id === project_id)),
   gitStatuses: [...gitStatuses, ...squeezeStatuses].filter(({ project }) => normalProjects.some(({ id }) => id === project)),
 });
 const longFailureState = snapshotState({
-  consoles: [console_], projects: [squeezeProject], sessions: [squeezeSession],
+  workspaces: [workspace_], projects: [squeezeProject], sessions: [squeezeSession],
   gitStatuses: [{ ...squeezeStatus, activity: "idle", error: `fetch: Could not resolve host 'origin'; remote URL: ssh://git@ssh.github.com:443/octoboard/${"long-diagnostic-segment/".repeat(30)}repository.git; END-OF-DIAGNOSTIC` }],
 });
-const gitMissingProject = projectOf("p-git-missing", console_.id, "Without Git");
+const gitMissingProject = projectOf("p-git-missing", workspace_.id, "Without Git");
 const gitMissingState = snapshotState({
-  consoles: [console_], projects: [gitMissingProject],
-  sessions: [sessionOf("s-git-missing", console_.id, gitMissingProject.id, "Working on it", "idle")],
+  workspaces: [workspace_], projects: [gitMissingProject],
+  sessions: [sessionOf("s-git-missing", workspace_.id, gitMissingProject.id, "Working on it", "idle")],
   gitStatuses: [gitStatusOf(gitMissingProject.id, { branch: null, upstream: null, error: "git was not found on the login shell's PATH", error_code: "binary_not_found" })],
 });
-const restoreProject = projectOf("p-restore", console_.id, "Search API مرحبا 東京 UnbrokenProjectNameForRestoreConfirmationWrapping");
-const restoreState = snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id)] });
+const restoreProject = projectOf("p-restore", workspace_.id, "Search API مرحبا 東京 UnbrokenProjectNameForRestoreConfirmationWrapping");
+const restoreState = snapshotState({ workspaces: [workspace_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id)] });
 const restoreFixture = { state: restoreState, git: RESTORE_GIT, files: RESTORE_FILES };
 const openRestore = [...openGitSubmenu(restoreProject.name), (ui: Ui) => ui.press(ui.t("sidebar.project.restoreChanges"))];
 
@@ -166,8 +166,8 @@ const switchFixture = {
 const openSwitch = [...openGitSubmenu(restoreProject.name), (ui: Ui) => ui.press(ui.t("sidebar.project.switchBranch")), (ui: Ui) => ui.wait(300)];
 const showSwitchStatus = [...openSwitch, (ui: Ui) => ui.hoverIndicator(ui.t("sidebar.project.switchBranch"))];
 
-const hostState = snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { ahead: 2 })] });
-const divergedState = snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { ahead: 2, behind: 3 })] });
+const hostState = snapshotState({ workspaces: [workspace_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { ahead: 2 })] });
+const divergedState = snapshotState({ workspaces: [workspace_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { ahead: 2, behind: 3 })] });
 const openPull = [...openGitSubmenu(restoreProject.name), (ui: Ui) => ui.press(ui.t("sidebar.project.pullBranch")), (ui: Ui) => ui.wait(300)];
 
 /** What a merge that met conflicts lists: one conflicted path per line, one of them far longer than the alert is wide. */
@@ -214,7 +214,7 @@ export const gitScenarios: Scenario[] = [
     title: `Open a project in ${host}`,
     description: `Open in groups File manager, System terminal and ${host}, the system terminal with the plain terminal icon. The repository destination uses ${id === "custom-host" ? "the hostname and a globe icon" : `the ${host} brand icon, and a GitLab or Bitbucket remote shows its own in the same place`}.`,
     state: snapshotState({
-      consoles: [console_], projects: [{ ...restoreProject, remote_url: remote }],
+      workspaces: [workspace_], projects: [{ ...restoreProject, remote_url: remote }],
       gitStatuses: [gitStatusOf(restoreProject.id)],
     }),
     steps: [openProjectMenu(restoreProject.name), (ui) => ui.press(ui.t("common.openIn"))],
@@ -225,7 +225,7 @@ export const gitScenarios: Scenario[] = [
     category: "normal",
     title: "Push unavailable while a push is running",
     description: "The project's push is still running (its badge shows a spinner), and the Git submenu of its actions menu is open: Push current branch is dimmed and cannot be chosen, with no reason beside it, while the other Git items stay available.",
-    state: snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { activity: "pushing", ahead: 2 })] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { activity: "pushing", ahead: 2 })] }),
     steps: openGitSubmenu(restoreProject.name),
   },
   {
@@ -234,7 +234,7 @@ export const gitScenarios: Scenario[] = [
     category: "normal",
     title: "Pull unavailable without an upstream",
     description: "The project's branch has no upstream, and the Git submenu of its actions menu is open: Pull current branch is dimmed and cannot be chosen, with its reason, No upstream, in muted text under its label and the longer explanation as the item's description for assistive technology (not shown on screen), while the other Git items stay available. A project that is not on a branch (detached HEAD) disables the same item with Not on a branch.",
-    state: snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { upstream: null })] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { upstream: null })] }),
     steps: openGitSubmenu(restoreProject.name),
   },
   {
@@ -249,7 +249,7 @@ export const gitScenarios: Scenario[] = [
     title: "Pulling in project focus",
     description: "The focus header shows the spinner while only the ↓ count arrow scrolls downward; the zero ahead count is omitted.",
     state: transferState,
-    preferences: { sidebarWidth: 480, sidebarConsole: console_.id, sidebarFocus: `project:${pullPreview.id}` },
+    preferences: { sidebarWidth: 480, sidebarWorkspace: workspace_.id, sidebarFocus: `project:${pullPreview.id}` },
   },
   {
     id: "git-badges-errors", group: GROUP, category: "exceptional",
@@ -268,9 +268,9 @@ export const gitScenarios: Scenario[] = [
   {
     id: "git-badge-focus-long-error", group: GROUP, category: "exceptional",
     title: "Fetch failure at the narrowest project focus header",
-    description: "The failure is deliberate: fetch cannot resolve origin. The failure mark's popover is open with the reason, remedy and a single long diagnostic line. Scroll all the way to the right: END-OF-DIAGNOSTIC must be fully readable clear of the floating Copy button, which stays at the top right and copies the entire line. At the narrowest sidebar the mark and the two counts take more than half of the header's free width, so the branch has no room and the badge shows only them, while the title (console over project name) keeps the rest and fades at its end. Hovering the counts shows the badge's tooltip, which does not mention the failure.",
+    description: "The failure is deliberate: fetch cannot resolve origin. The failure mark's popover is open with the reason, remedy and a single long diagnostic line. Scroll all the way to the right: END-OF-DIAGNOSTIC must be fully readable clear of the floating Copy button, which stays at the top right and copies the entire line. At the narrowest sidebar the mark and the two counts take more than half of the header's free width, so the branch has no room and the badge shows only them, while the title (workspace over project name) keeps the rest and fades at its end. Hovering the counts shows the badge's tooltip, which does not mention the failure.",
     state: longFailureState,
-    preferences: { sidebarWidth: 260, sidebarConsole: console_.id, sidebarFocus: `project:${squeezeProject.id}` },
+    preferences: { sidebarWidth: 260, sidebarWorkspace: workspace_.id, sidebarFocus: `project:${squeezeProject.id}` },
     steps: [(ui) => ui.openGitFailure()],
   },
   {
@@ -295,7 +295,7 @@ export const gitScenarios: Scenario[] = [
     title: "No local branches",
     description: "The project's Switch branch submenu holds one greyed-out item, No local branches, with the empty-data (inbox) icon.",
     ...restoreFixture, git: { ...RESTORE_GIT, branches: [], worktrees: RESTORE_GIT.worktrees.map((worktree) => ({ ...worktree, head: null, branch: null })) },
-    state: snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { branch: null, upstream: null })] }),
+    state: snapshotState({ workspaces: [workspace_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { branch: null, upstream: null })] }),
     steps: openSwitch,
   },
   {
@@ -398,7 +398,7 @@ export const gitScenarios: Scenario[] = [
     category: "normal",
     title: "A project's Open panel menu",
     description: "Website's menu with no project panel on screen: below the separator, Open panel sits directly above Open in, and its submenu is open with Files, Processes and Terminal, each beside its own icon (Processes' is the SquareActivity glyph of its toggle, the Terminal's the framed one the Terminal toggle uses). There is no Report item and no Browse files.",
-    state: snapshotState({ consoles: [SAMPLE.console], projects: [SAMPLE.web, SAMPLE.api], sessions: SAMPLE.sessions }),
+    state: snapshotState({ workspaces: [SAMPLE.workspace], projects: [SAMPLE.web, SAMPLE.api], sessions: SAMPLE.sessions }),
     steps: [openProjectMenu(SAMPLE.web.name), (ui) => ui.press(ui.t("sidebar.project.openPanel"))],
   },
   {
@@ -407,7 +407,7 @@ export const gitScenarios: Scenario[] = [
     category: "normal",
     title: "A project's Terminal panel opened from its menu",
     description: "Open panel, then Terminal, chosen from Website's menu with no session open and no shell running: the project's Files and Terminal panels fill the right pane, and the Terminal has started one shell, at a prompt in the project's folder, ~/code/website. A project that already has shells only gets its panel opened, with no new tab.",
-    state: snapshotState({ consoles: [SAMPLE.console], projects: [SAMPLE.web, SAMPLE.api], sessions: SAMPLE.sessions }),
+    state: snapshotState({ workspaces: [SAMPLE.workspace], projects: [SAMPLE.web, SAMPLE.api], sessions: SAMPLE.sessions }),
     steps: [openProjectMenu(SAMPLE.web.name), (ui) => ui.press(ui.t("sidebar.project.openPanel")), (ui) => ui.wait(300), (ui) => ui.press(ui.t("panel.terminal.name")), (ui) => ui.wait(600)],
   },
   {
@@ -436,7 +436,7 @@ export const gitScenarios: Scenario[] = [
     category: "exceptional",
     title: "Unreadable branch in project focus",
     state: failureState,
-    preferences: { sidebarConsole: console_.id, sidebarFocus: `project:${unreadableProject.id}` },
+    preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `project:${unreadableProject.id}` },
     description: "The focus header has only the danger-coloured failure mark named Git check failed, with no branch, counts or tooltip; press it for the reason, the remedy and then Git's own text about the unreadable branch.",
   },
   {
@@ -445,8 +445,8 @@ export const gitScenarios: Scenario[] = [
     category: "normal",
     title: "Long title and branch sharing the project focus header",
     state: badgesState,
-    preferences: { sidebarWidth: 400, sidebarConsole: console_.id, sidebarFocus: `project:${squeezeProject.id}` },
-    description: "The title (console over project name) and the branch each take half of the header's free width. The branch fades at its start and shows its end, and the title fades at its end; hover either for its own marquee, while the glyph and both counts stay visible. The leading spinner turns during pushing, and the always-visible ahead-count arrow scrolls upward; hover the glyph for the pushing status. Hovering the console subtitle or header controls leaves both still.",
+    preferences: { sidebarWidth: 400, sidebarWorkspace: workspace_.id, sidebarFocus: `project:${squeezeProject.id}` },
+    description: "The title (workspace over project name) and the branch each take half of the header's free width. The branch fades at its start and shows its end, and the title fades at its end; hover either for its own marquee, while the glyph and both counts stay visible. The leading spinner turns during pushing, and the always-visible ahead-count arrow scrolls upward; hover the glyph for the pushing status. Hovering the workspace subtitle or header controls leaves both still.",
   },
   {
     id: "git-push-accepted",

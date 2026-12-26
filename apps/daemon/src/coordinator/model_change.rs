@@ -196,13 +196,13 @@ pub(crate) async fn set_session_model_with(
         state.mark_model_change(id);
     }
     crate::accounts::shared_config::refuse_if_changing(state, before.account_id.as_deref())?;
-    let (project, console) = session_scope(state, &before)?;
+    let (project, workspace) = session_scope(state, &before)?;
     check_launch_settings(
         state,
         before.agent,
         before.account_id.clone(),
         project.as_ref(),
-        &console,
+        &workspace,
         model.clone(),
         effort.clone(),
         SettingsChecked::Changed {

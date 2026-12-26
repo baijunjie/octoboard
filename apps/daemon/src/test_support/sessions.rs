@@ -25,7 +25,7 @@ pub(crate) fn bare_session(id: &str, kind: SessionKind) -> Session {
         id: id.to_string(),
         agent: AgentId::CLAUDE,
         agent_session_id: None,
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         host_id: crate::store::LOCAL_HOST_ID.to_string(),
         kind,
@@ -68,11 +68,11 @@ pub(crate) fn bare_session(id: &str, kind: SessionKind) -> Session {
     }
 }
 
-pub(crate) fn console_session(id: &str, status: SessionStatus) -> Session {
+pub(crate) fn hub_session(id: &str, status: SessionStatus) -> Session {
     Session {
         title: id.to_string(),
         status,
-        ..bare_session(id, SessionKind::Console)
+        ..bare_session(id, SessionKind::Hub)
     }
 }
 

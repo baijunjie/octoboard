@@ -11,7 +11,7 @@ import { useNow } from "../format/useNow";
 import type { HostPaths } from "../format/hostPath";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
-import type { Console, Project, Schedule, ScheduledTask, ScheduledTaskLaunch } from "../protocol";
+import type { Workspace, Project, Schedule, ScheduledTask, ScheduledTaskLaunch } from "../protocol";
 import { offersCatchUp, offersScriptStep, type State, useDaemonStore } from "../store";
 import { sameValue } from "../values/sameValue";
 import { isBlankPrompt } from "./blankPrompt";
@@ -20,25 +20,25 @@ import { fieldsOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf,
 import { useTaskLaunch } from "./useTaskLaunch";
 import { useTaskZone } from "./useTaskZone";
 
-/** The console and the project, if any, the fields name, while they exist: a project that is gone, or that is no
- * longer the console's, is none, and a console that is gone is `fallback`. */
-function resolveTarget(fields: Pick<TaskFields, "consoleId" | "projectId">, consoles: Console[], projects: Project[], fallback: string): { console: Console; project?: Project } {
-  const found = consoles.find((one) => one.id === fields.consoleId) ?? consoles.find((one) => one.id === fallback) ?? consoles[0]!;
-  return { console: found, project: projects.find((one) => one.id === fields.projectId && one.console_id === found.id) };
+/** The workspace and the project, if any, the fields name, while they exist: a project that is gone, or that is no
+ * longer the workspace's, is none, and a workspace that is gone is `fallback`. */
+function resolveTarget(fields: Pick<TaskFields, "workspaceId" | "projectId">, workspaces: Workspace[], projects: Project[], fallback: string): { workspace: Workspace; project?: Project } {
+  const found = workspaces.find((one) => one.id === fields.workspaceId) ?? workspaces.find((one) => one.id === fallback) ?? workspaces[0]!;
+  return { workspace: found, project: projects.find((one) => one.id === fields.projectId && one.workspace_id === found.id) };
 }
 
-/** Whether `id` is a console session of `console` that the window holds, which a task can report to whatever its status. */
-function ownerFits(s: State, id: string, console: string): boolean {
+/** Whether `id` is a hub session of `workspace` that the window holds, which a task can report to whatever its status. */
+function ownerFits(s: State, id: string, workspace: string): boolean {
   const owner = s.sessions.get(id);
-  return owner?.kind === "console" && owner.console_id === console;
+  return owner?.kind === "hub" && owner.workspace_id === workspace;
 }
 
-/** Whether `task` names no console session to report to, or one the window holds. */
+/** Whether `task` names no hub session to report to, or one the window holds. */
 function ownerHeld(s: State, task: ScheduledTask | undefined): boolean {
-  return task?.launch.bound_to == null || ownerFits(s, task.launch.bound_to, task.console_id);
+  return task?.launch.bound_to == null || ownerFits(s, task.launch.bound_to, task.workspace_id);
 }
 
-/** `launch` without the console session it reports to, which is gone. */
+/** `launch` without the hub session it reports to, which is gone. */
 function withoutOwner(launch: ScheduledTaskLaunch): ScheduledTaskLaunch {
   const { bound_to: _gone, ...rest } = launch;
   return rest;
@@ -46,7 +46,7 @@ function withoutOwner(launch: ScheduledTaskLaunch): ScheduledTaskLaunch {
 
 /** Which parts of a saved task the form, showing `fields`, `prompt` (trimmed), `schedule`, `script` and `launch`, would change. */
 interface Differences {
-  console: boolean;
+  workspace: boolean;
   project: boolean;
   launch: boolean;
   prompt: boolean;
@@ -60,7 +60,7 @@ interface Differences {
 /** The parts the form changes of `task`, whose launch the form compares with is `taskLaunch`, whose schedule it reads as
  * `taskSchedule`, and whose script and automatic archiving it reads through `taskFields`, the fields of the task as the form
  * reads them (so a task from a daemon that sends no `auto_archive` is not changed): the schedule through the fields' own reading (a one-off's time to the minute), and the target by the
- * ids the task names, so a console or project the window does not hold yet does not read as changed. A schedule of a
+ * ids the task names, so a workspace or project the window does not hold yet does not read as changed. A schedule of a
  * kind this client does not know is changed only once a kind is picked. */
 function differences(
   shown: { fields: TaskFields; prompt: string; schedule: Schedule | undefined; script: ReturnType<typeof scriptOf>; launch: ScheduledTaskLaunch },
@@ -72,7 +72,7 @@ function differences(
 ): Differences {
   const { fields } = shown;
   return {
-    console: fields.consoleId !== task.console_id,
+    workspace: fields.workspaceId !== task.workspace_id,
     project: (fields.projectId === NO_PROJECT ? null : fields.projectId) !== task.project_id,
     launch: !sameLaunch(shown.launch, taskLaunch),
     prompt: shown.prompt !== task.prompt,
@@ -88,7 +88,7 @@ function differences(
 function eitherDiffers(left: Differences, right: Differences | undefined): Differences {
   if (!right) return left;
   return {
-    console: left.console || right.console,
+    workspace: left.workspace || right.workspace,
     project: left.project || right.project,
     launch: left.launch || right.launch,
     prompt: left.prompt || right.prompt,
@@ -117,9 +117,9 @@ function eitherDiffers(left: Differences, right: Differences | undefined): Diffe
  * save pressed before the first landed sends it. The schedule and the launch are compared with the saved task run
  * through the same reading as the fields (a one-off's time is read to the minute, a condition this client does not know is Always), and the target by the ids the task
  * names, so that a form nothing was changed in is never dirty for what the window cannot show of it. What this client
- * does not know of the saved task (a schedule kind a newer daemon sends, a console session that is not among the
- * console's sessions it holds as the one to report to) is shown as none and does not make the form dirty; a console
- * session of the console that is archived or still starting is shown as that session.
+ * does not know of the saved task (a schedule kind a newer daemon sends, a hub session that is not among the
+ * workspace's sessions it holds as the one to report to) is shown as none and does not make the form dirty; a hub
+ * session of the workspace that is archived or still starting is shown as that session.
  *
  * A field says what is wrong with it (`shownError`) once it was edited and left, never merely because another control
  * changed; a Save pressed with something wrong saves nothing, says it of every such field and counts an
@@ -132,11 +132,11 @@ function eitherDiffers(left: Differences, right: Differences | undefined): Diffe
  * window's guard (`useUnsavedChanges`), which asks before the page is left; `revert` is what its Discard calls, as the
  * form's own Revert does.
  */
-export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
+export function useTaskDraft({ task, workspaceId, workspaces, projects, onSave }: {
   task: ScheduledTask | undefined;
-  /** The console a new task's target starts on. */
-  consoleId: string;
-  consoles: Console[];
+  /** The workspace a new task's target starts on. */
+  workspaceId: string;
+  workspaces: Workspace[];
   projects: Project[];
   /** Sends the save; for a saved task, answers with the task the daemon's last reply to it carried. */
   onSave: (save: TaskSave) => Promise<ScheduledTask | undefined>;
@@ -147,7 +147,7 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   const [opened] = useState(now);
   const zone = useTaskZone();
   const paths = useHostPaths();
-  const fieldsFor = (one: ScheduledTask | undefined) => fieldsOf(one, consoleId, opened, zone.zone, paths);
+  const fieldsFor = (one: ScheduledTask | undefined) => fieldsOf(one, workspaceId, opened, zone.zone, paths);
   const [state, setState] = useState(NO_DRAFT);
   // Brought up to the saved task as it is now: set during render, behind the check that it changes something.
   const draft = draftOver(state, task, fieldsFor);
@@ -157,20 +157,20 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   const marks = useValidationMarks();
   const { busy, run } = useDialogAction(undefined, t("scheduledTasks.form.saveFailedTitle"));
   const held: TaskFields = { ...draftBase(draft, task, fieldsFor), ...draft.edits };
-  // A console session to report to must be one of the task's console that the window holds (the daemon takes it whatever
+  // A hub session to report to must be one of the task's workspace that the window holds (the daemon takes it whatever
   // its status), or it is none, shown and saved as none; so is the saved task's own, and the base's.
-  const ownerExists = useDaemonStore((s) => held.boundTo === NO_OWNER || ownerFits(s, held.boundTo, held.consoleId));
+  const ownerExists = useDaemonStore((s) => held.boundTo === NO_OWNER || ownerFits(s, held.boundTo, held.workspaceId));
   const savedOwnerExists = useDaemonStore((s) => ownerHeld(s, task));
   const baseOwnerExists = useDaemonStore((s) => ownerHeld(s, base));
   const fields: TaskFields = ownerExists ? held : { ...held, boundTo: NO_OWNER };
-  // A project that is gone (removed while the form is open) is none, and a console that is gone falls back to the one the
+  // A project that is gone (removed while the form is open) is none, and a workspace that is gone falls back to the one the
   // form opened on.
-  const target = resolveTarget(fields, consoles, projects, consoleId);
+  const target = resolveTarget(fields, workspaces, projects, workspaceId);
   const projectTask = target.project !== undefined;
-  // A saved task's own project, which the window may not hold yet, keeps the console session it reports to.
+  // A saved task's own project, which the window may not hold yet, keeps the hub session it reports to.
   const keepsOwner = projectTask || (task?.project_id != null && fields.projectId === task.project_id);
 
-  const taskLaunch = useTaskLaunch({ base: base?.launch, console: target.console, project: target.project, fields, keepsOwner });
+  const taskLaunch = useTaskLaunch({ base: base?.launch, workspace: target.workspace, project: target.project, fields, keepsOwner });
   const builtLaunch = taskLaunch.launch;
   const groups = useChoiceGroups();
   // A daemon of the same generation released before the script step, automatic archiving or the catch-up window would
@@ -191,9 +191,9 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   const fromTask = task && differences(shown, task, savedOwnerExists ? task.launch : withoutOwner(task.launch), scheduleOf(fieldsFor(task), zone.zone), fieldsFor(task), paths);
   const fromSent = base && draft.sent && differences(shown, base, baseOwnerExists ? base.launch : withoutOwner(base.launch), scheduleOf(fieldsFor(base), zone.zone), fieldsFor(base), paths);
   const moved = fromTask && eitherDiffers(fromTask, fromSent);
-  const consoleChanged = !moved || moved.console;
+  const workspaceChanged = !moved || moved.workspace;
   const changed = {
-    target: consoleChanged || !moved || moved.project,
+    target: workspaceChanged || !moved || moved.project,
     launch: !moved || moved.launch,
     prompt: !moved || moved.prompt,
     schedule: !moved || moved.schedule,
@@ -240,7 +240,7 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
       return;
     }
     const save: TaskSave = {
-      ...(changed.target && { target: { ...(consoleChanged && { console_id: target.console.id }), project_id: target.project?.id ?? null } }),
+      ...(changed.target && { target: { ...(workspaceChanged && { workspace_id: target.workspace.id }), project_id: target.project?.id ?? null } }),
       ...(changed.launch && { launch: builtLaunch }),
       ...(changed.prompt && { prompt }),
       ...(changed.schedule && schedule && { schedule }),
@@ -276,7 +276,7 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
     shownError,
     /** The turned-off account the save names, which refuses it. */
     accountError,
-    /** The console and the project, if any, the fields name. */
+    /** The workspace and the project, if any, the fields name. */
     target,
     projectTask,
     zone,

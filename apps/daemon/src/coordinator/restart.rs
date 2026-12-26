@@ -326,7 +326,7 @@ pub(crate) async fn give_up_what_a_restart_held(
 /// Gives up what a restart (a switch, a model change or a change of an account's sharing) that
 /// failed after it had ended the session's process still holds for the relaunch: kept for the
 /// user, among the processes of the session's project, as a tree the user keeps is, when the
-/// session is left interrupted in a project; stopped, when it is a console session, which keeps
+/// session is left interrupted in a project; stopped, when it is a hub session, which keeps
 /// nothing, or was archived meanwhile, which stops what it started, or when the daemon is shutting
 /// down, or makes a clean-up run, after which nothing of Octoboard's is to run on
 /// (`StartWork::KeepingProcesses`). A process that had exited by itself is not the restart's doing, so what it left is

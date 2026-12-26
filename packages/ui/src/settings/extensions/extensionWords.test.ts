@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import { isolate } from "../../i18n/isolate";
 import { t } from "../../i18n/language";
-import { consoleOf } from "../../fixtures/builders";
+import { workspaceOf } from "../../fixtures/builders";
 import { TEST_PROVIDERS } from "../../test/testProviders";
 import type { ExtensionPackage } from "../../protocol";
 import { deliveryKey, kindWords, originWords, ruleWords, SESSION_KINDS, sessionKindWords, wordedKind } from "./extensionWords";
@@ -28,37 +28,37 @@ it("names where a package came from: the app, an import, or the marketplace, a g
   expect(originWords(t, { origin: "somewhere" as never })).toBe("somewhere");
 });
 
-it("offers the session kinds in the order both, console, project, each worded", () => {
-  expect(SESSION_KINDS).toEqual(["both", "console", "project"]);
-  expect(SESSION_KINDS.map((kinds) => sessionKindWords(t, kinds))).toEqual(["Console and project sessions", "Console sessions", "Project sessions"]);
+it("offers the session kinds in the order both, workspace, project, each worded", () => {
+  expect(SESSION_KINDS).toEqual(["both", "hub", "project"]);
+  expect(SESSION_KINDS.map((kinds) => sessionKindWords(t, kinds))).toEqual(["Hub and project sessions", "Hub sessions", "Project sessions"]);
 });
 
-it("words a rule as its sessions, console and agents, naming a console that is gone and the agents by label", () => {
-  const work = consoleOf("c-work", "Work");
-  const consoles = new Map([[work.id, work]]);
-  expect(ruleWords(t, { session_kinds: "both" }, consoles, TEST_PROVIDERS)).toBe("Console and project sessions · Every console · Every agent");
-  expect(ruleWords(t, { console_ids: ["c-work"], session_kinds: "project", agents: [] }, consoles, TEST_PROVIDERS)).toBe(`Project sessions · ${isolate("Work")} · No agent`);
-  expect(ruleWords(t, { console_ids: ["c-deleted"], session_kinds: "console" }, consoles, TEST_PROVIDERS)).toBe("Console sessions · Deleted console · Every agent");
+it("words a rule as its sessions, workspace and agents, naming a workspace that is gone and the agents by label", () => {
+  const work = workspaceOf("c-work", "Work");
+  const workspaces = new Map([[work.id, work]]);
+  expect(ruleWords(t, { session_kinds: "both" }, workspaces, TEST_PROVIDERS)).toBe("Hub and project sessions · Every workspace · Every agent");
+  expect(ruleWords(t, { workspace_ids: ["c-work"], session_kinds: "project", agents: [] }, workspaces, TEST_PROVIDERS)).toBe(`Project sessions · ${isolate("Work")} · No agent`);
+  expect(ruleWords(t, { workspace_ids: ["c-deleted"], session_kinds: "hub" }, workspaces, TEST_PROVIDERS)).toBe("Hub sessions · Deleted workspace · Every agent");
   const [first, second] = TEST_PROVIDERS;
-  const words = ruleWords(t, { session_kinds: "both", agents: [first!.id, second!.id] }, consoles, TEST_PROVIDERS);
+  const words = ruleWords(t, { session_kinds: "both", agents: [first!.id, second!.id] }, workspaces, TEST_PROVIDERS);
   expect(words.split(" · ")[2]!.split(", ")).toHaveLength(2);
 });
 
-it("words a rule's consoles as the names of those it lists, with Deleted console once however many are gone", () => {
-  const work = consoleOf("c-work", "Work");
-  const home = consoleOf("c-home", "Home");
-  const consoles = new Map([[work.id, work], [home.id, home]]);
-  const consolesPart = (console_ids: string[]) => ruleWords(t, { console_ids, session_kinds: "both" }, consoles, TEST_PROVIDERS).split(" · ")[1];
-  expect(consolesPart(["c-work", "c-home"])).toBe(`${isolate("Work")}, ${isolate("Home")}`);
-  expect(consolesPart(["c-home", "c-gone-1", "c-work", "c-gone-2"])).toBe(`${isolate("Home")}, ${isolate("Work")}, Deleted console`);
-  expect(consolesPart(["c-gone-1", "c-gone-2"])).toBe("Deleted console");
+it("words a rule's workspaces as the names of those it lists, with Deleted workspace once however many are gone", () => {
+  const work = workspaceOf("c-work", "Work");
+  const home = workspaceOf("c-home", "Home");
+  const workspaces = new Map([[work.id, work], [home.id, home]]);
+  const workspacesPart = (workspace_ids: string[]) => ruleWords(t, { workspace_ids, session_kinds: "both" }, workspaces, TEST_PROVIDERS).split(" · ")[1];
+  expect(workspacesPart(["c-work", "c-home"])).toBe(`${isolate("Work")}, ${isolate("Home")}`);
+  expect(workspacesPart(["c-home", "c-gone-1", "c-work", "c-gone-2"])).toBe(`${isolate("Home")}, ${isolate("Work")}, Deleted workspace`);
+  expect(workspacesPart(["c-gone-1", "c-gone-2"])).toBe("Deleted workspace");
 });
 
-it("names two different consoles that share a name, both", () => {
-  const first = consoleOf("c-1", "Work");
-  const second = consoleOf("c-2", "Work");
-  const consoles = new Map([[first.id, first], [second.id, second]]);
-  expect(ruleWords(t, { console_ids: ["c-1", "c-2"], session_kinds: "both" }, consoles, TEST_PROVIDERS).split(" · ")[1]).toBe(`${isolate("Work")}, ${isolate("Work")}`);
+it("names two different workspaces that share a name, both", () => {
+  const first = workspaceOf("c-1", "Work");
+  const second = workspaceOf("c-2", "Work");
+  const workspaces = new Map([[first.id, first], [second.id, second]]);
+  expect(ruleWords(t, { workspace_ids: ["c-1", "c-2"], session_kinds: "both" }, workspaces, TEST_PROVIDERS).split(" · ")[1]).toBe(`${isolate("Work")}, ${isolate("Work")}`);
 });
 
 it("words how an agent takes a kind of content, reading one this build does not know as not supported", () => {

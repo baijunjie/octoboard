@@ -352,7 +352,7 @@ mod tests {
     fn project_at(id: &str, path: &Path) -> Project {
         Project {
             id: id.to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: id.to_string(),
             path: path.to_string_lossy().into_owned(),
@@ -735,7 +735,7 @@ mod tests {
         let deleted = project_at("deleted", &folder);
         state
             .store
-            .insert_console(&crate::test_support::console(&dir))
+            .insert_workspace(&crate::test_support::workspace(&dir))
             .unwrap();
         state.store.insert_project(&deleted).unwrap();
         let projects = [deleted.clone(), project_at("elsewhere", &elsewhere)];

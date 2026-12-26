@@ -18,7 +18,7 @@ user has turned it on, is switch a session to another account of the same agent 
 
 ## What can be handed off
 
-A console session or a project session, of either role and with any reporting relationship, can be handed off only
+A hub session or a project session, of either role and with any reporting relationship, can be handed off only
 while it is **at rest**.
 
 **At rest** is at its prompt — paused, done, awaiting instructions, *child sessions working* or *working in background*
@@ -66,9 +66,9 @@ changed, when:
   `docs/product/application-lifecycle.md`).
 
 The model and reasoning effort follow the rules for opening a session (see "Which model and reasoning effort a session
-uses" in `docs/product/opening-sessions.md`): left out, they come from the project or console as for any new session of
+uses" in `docs/product/opening-sessions.md`): left out, they come from the project or workspace as for any new session of
 that agent. So do the compatibility switches: the receiving session holds only those the handoff names, each of its
-agent's other switches following its project or console, then the agent-level value (see "A session's own switches"
+agent's other switches following its project or workspace, then the agent-level value (see "A session's own switches"
 in `docs/product/compatibility-switches-in-launch-settings.md`). The account, where none is named, is chosen as for any
 new session of the receiving agent, and never makes the session another agent's (see "Which account a session uses" in
 `docs/product/opening-sessions.md`): **Automatically select an account** decides which account comes first, and another
@@ -82,9 +82,9 @@ deleted.
 ## Handing off from the window
 
 A session's action menu offers **Hand off** right after Switch account (where that is offered), in the group before
-Rename, for a project session or a console session that is not archived, wherever that menu is offered. It is disabled
+Rename, for a project session or a hub session that is not archived, wherever that menu is offered. It is disabled
 while the session is locked, as Archive is, while it is not at rest or is *starting* (see "What can be handed off"
-above), while no agent other than the session's own can be picked (see "Which agents the agent pickers list" in `docs/product/consoles.md`), while a switch of its
+above), while no agent other than the session's own can be picked (see "Which agents the agent pickers list" in `docs/product/workspaces.md`), while a switch of its
 account holds it and while its own account's sharing is being changed; which of these show a reason under the item is
 in "Session rows" in `docs/product/sidebar-session-rows.md`.
 
@@ -99,7 +99,7 @@ While the handoff request is under way the count stays as it was when it was sen
 **Moves to the new session**, it lists what moves:
 
 - the number of branches the session is responsible for, as the daemon's inspection of the session's branches finds
-  them when the dialog opens — a project session only, a console session having no branches. While that inspection is
+  them when the dialog opens — a project session only, a hub session having no branches. While that inspection is
   under way the list says the branches are being checked;
 - the number of sessions it owns, archived ones included;
 - its place under its owner, named, when it is bound to one.
@@ -121,9 +121,9 @@ Then come the fields:
 
 - **Hand off to** — an agent picker joined to an account picker, as in the session dialog (see the **Agent** field in
   "The session dialog" in `docs/product/opening-sessions.md`), except that the session's own agent is never offered. It
-  opens on the agent a new session of the project (or, for a console session, of the console) would use by default (see
+  opens on the agent a new session of the project (or, for a hub session, of the workspace) would use by default (see
   "Which agent a session uses" in `docs/product/opening-sessions.md`) when that is another agent and can be picked (see
-  "Which agents the agent pickers list" in `docs/product/consoles.md`), otherwise on the first other agent that can, in
+  "Which agents the agent pickers list" in `docs/product/workspaces.md`), otherwise on the first other agent that can, in
   the order of the added agents. The session dialog's rule leaving out an agent whose accounts are all turned off,
   including its fallback when the selected agent's last enabled account is turned off, applies here too.
   The account it opens on for that agent — and for any other agent the user switches to without having picked one of its
@@ -158,8 +158,8 @@ report to it, and to hand it off once its sessions are at rest.
 
 ## Handing off from an owner's tool
 
-`handoff_session` is offered to every session that can own sessions — a console session or project coordinator — and not
-to a worker (see "The console session's tools" and "Project coordinators' tools" in
+`handoff_session` is offered to every session that can own sessions — a hub session or project coordinator — and not
+to a worker (see "The hub session's tools" and "Project coordinators' tools" in
 `docs/product/hub-orchestration.md`). The user is asked to approve the handoff first (see "The user's approval of an
 owner's handoff" below), unless **Automatically approve handoffs** is on, in which case the handoff is made at once (see
 "Approving requests automatically" in `docs/product/session-requests.md`).
@@ -168,10 +168,10 @@ owner's handoff" below), unless **Automatically approve handoffs** is on, in whi
 |---|---|---|
 | `session` | yes | The session to hand off: one of the caller's (`yours: true`). |
 | `agent` | yes | The receiving agent, `claude`, `codex` or `grok`; not the session's own. |
-| `account` | no | The receiving session's account: an account's id or name, or `default` for the agent's default account. It must belong to `agent`. `default` chooses that account outright and does not fall through to a project pin. Left out or blank, it is chosen among `agent`'s accounts only, as for a session of `agent` the caller starts in the session's project (or, for a console session, its console); see "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`. A left-out account is settled when the call is made; where the user is asked, that is the account their form starts on. |
+| `account` | no | The receiving session's account: an account's id or name, or `default` for the agent's default account. It must belong to `agent`. `default` chooses that account outright and does not fall through to a project pin. Left out or blank, it is chosen among `agent`'s accounts only, as for a session of `agent` the caller starts in the session's project (or, for a hub session, its workspace); see "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`. A left-out account is settled when the call is made; where the user is asked, that is the account their form starts on. |
 | `title` | no | The receiving session's custom name, stored trimmed. See "What the receiving session takes over" below for the default when omitted or blank. It is to be written in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
-| `model`, `effort` | no | The receiving session's model and reasoning effort. Left out, each comes from the project or console, as for any handoff; blank, it is the agent's own default; any other must be one the agent offers. |
-| `compatibility` | no | The receiving session's own compatibility switches, an object of `agent`'s switches by setting id, each `true` or `false` to hold that value or `null` to follow (see "Accounts and launch settings in arguments and results" in `docs/product/agent-settings-tools.md`). A switch left out follows the project or console, then the agent-level value; one `agent` does not declare is refused. |
+| `model`, `effort` | no | The receiving session's model and reasoning effort. Left out, each comes from the project or workspace, as for any handoff; blank, it is the agent's own default; any other must be one the agent offers. |
+| `compatibility` | no | The receiving session's own compatibility switches, an object of `agent`'s switches by setting id, each `true` or `false` to hold that value or `null` to follow (see "Accounts and launch settings in arguments and results" in `docs/product/agent-settings-tools.md`). A switch left out follows the project or workspace, then the agent-level value; one `agent` does not declare is refused. |
 | `note` | no | What the caller tells the receiving session beyond the package, such as where the work stands and what to do first. It is added to the receiving session's opening prompt after what the prompt says of the package and before the responsibilities it lists, introduced as a note from the session that handed the work off, every line quoted. Blank is the same as left out. |
 
 The receiving session takes the original's place, so it is the caller's, as the original was, and reports to it. The
@@ -195,7 +195,7 @@ The call returns:
 
 Refused before the user is asked, with the reason in prose (as a tool error) and nothing changed:
 
-- a session that is not the caller's — an independent one, one bound to another session, a console session, or the
+- a session that is not the caller's — an independent one, one bound to another session, a hub session, or the
   caller itself — with a reason naming who owns it, as for the other tools that act on a session of the caller's;
 - an `agent` the daemon does not serve, or an `account` that is not one of `agent`'s;
 - a session that is archived, not at rest or locked, and a receiving agent that is the session's own (see "What can be
@@ -261,7 +261,7 @@ asking again on confirming: its popover says that the account's last sharing cha
 configuration and conversations may be incomplete (see "Starting a session on an account whose last change is
 incomplete" in `docs/product/sharing-the-default-configuration.md`). A mark that appears after the dialog opened is
 announced once, as in a request to switch a session's account. While the pickers show nothing chosen, there is no
-mark. A window that does not know the session's console shows no form, and so no mark, and its approval is for what the
+mark. A window that does not know the session's workspace shows no form, and so no mark, and its approval is for what the
 call asked for.
 
 **On approval the handoff is made with what the form ended on**: the agent and the account it shows, and the model,
@@ -275,7 +275,7 @@ refuses is refused at that moment, and is answered as in "When an approval canno
 The package is a Markdown file built by program alone — no model is called — from the original's records, for the
 receiving session to read. It holds:
 
-- **the original session**: its title, id, agent and account, kind and project or console, its status when handed off,
+- **the original session**: its title, id, agent and account, kind and project or workspace, its status when handed off,
   the title of the session it reports to, if any, and where the agent's own conversation record is;
 - **an earlier handoff**, only when the original itself took another session over through a handoff and the package it
   read then is still there: that package's path, as the place the conversation before the original's own is kept,
@@ -330,14 +330,14 @@ below). No separate message announcing handoff completion is sent to the receivi
 
 Once it is running, it takes the original's whole place:
 
-- **the same kind, project or console** as the original;
+- **the same kind, project or workspace** as the original;
 - **the original's fixed default name**. Unless the owner's `handoff_session` supplies a custom name, the
   receiving session starts with the original's displayed name. Everything before the default, including any
   visible task title, becomes its editable name. If there is nothing before the default, it uses the default
   alone. The receiving agent's own task title appears before the same default, which is carried over only once
   on each handoff (see "Displayed names" in `docs/product/session-titles.md`);
 - **the same role and parent**: a worker reports to the original's parent from its first launch; a coordinator
-  reporting to a console session launches with the independent coordinator description, then has that same console
+  reporting to a hub session launches with the independent coordinator description, then has that same hub
   parent set, retaining the coordinator role (see "Coordinators with a parent session" in
   `docs/product/hub-orchestration.md`); an independent coordinator stays independent;
 - **every session the original owns**, archived ones included, bound to it instead;

@@ -20,7 +20,7 @@ export const featureGroups = [
     "managedAccounts", "accountContinuity", "quotaScheduling", "usageMonitor", "startUsageWindows", "sharedConfiguration",
   ] },
   { id: "feature-automation", key: "featureAutomationTitle", icon: "plugs-connected", features: [
-    "consoleExtensions", "scheduledTasks", "keepAwake",
+    "workspaceExtensions", "scheduledTasks", "keepAwake",
   ] },
 ] as const;
 

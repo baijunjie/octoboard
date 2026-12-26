@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-/// Blocking work that outran its deadline and whose thread is still running, per key — a console
+/// Blocking work that outran its deadline and whose thread is still running, per key — a workspace
 /// whose project directories were being looked at, a path being looked at. Each thread is held
 /// weakly: it owns the strong reference, so its entry reads as gone once it has ended. Once a
 /// thread has run long enough to count as stuck ([`StalledPasses::record_from`]; at once for

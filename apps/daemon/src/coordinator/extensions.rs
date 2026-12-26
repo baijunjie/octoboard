@@ -531,12 +531,12 @@ fn set_enabled_blocking(
     Ok(())
 }
 
-/// The one rule a package that is imported or installed is first given: every console's console and
+/// The one rule a package that is imported or installed is first given: every workspace's workspace and
 /// project sessions, of every agent, the rule the "all" choices of the rules dialog make. A call
 /// that names rules of its own replaces it, and an update keeps whatever rules the package has.
 pub(crate) fn default_rules() -> Vec<ExtensionRule> {
     vec![ExtensionRule {
-        console_ids: None,
+        workspace_ids: None,
         session_kinds: ExtensionSessionKinds::Both,
         agents: None,
     }]
@@ -697,7 +697,7 @@ pub fn resolve_for_launch(
 ) -> Result<Vec<crate::store::ResolvedExtension>> {
     Ok(state.store.resolve_and_record_extensions(
         &session.id,
-        &session.console_id,
+        &session.workspace_id,
         session.kind,
         session.agent,
     )?)
@@ -715,7 +715,7 @@ pub(crate) fn grant_adopted_connectors(
     token: &str,
 ) {
     let resolved = match state.store.resolve_extensions(
-        &session.console_id,
+        &session.workspace_id,
         session.kind,
         session.agent,
     ) {

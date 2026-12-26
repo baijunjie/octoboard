@@ -303,14 +303,16 @@ mod tests {
     use crate::store::test_support::*;
     use crate::test_support::test_question_set;
 
-    /// A store holding a console and a console session for each of `ids`; the file goes with the
+    /// A store holding a workspace and a hub session for each of `ids`; the file goes with the
     /// first of the pair.
     fn store_with_sessions(name: &str, ids: &[&str]) -> (crate::test_support::ScratchFile, Store) {
         let path = temp_db(name);
         let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
+        store
+            .insert_workspace(&workspace(None, None, None))
+            .unwrap();
         for id in ids {
-            store.insert_session(&console_session(id)).unwrap();
+            store.insert_session(&hub_session(id)).unwrap();
         }
         (path, store)
     }

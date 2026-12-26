@@ -192,19 +192,19 @@ export function useExtensionLibrary(): ExtensionLibrary {
   useEffect(() => {
     asked.current = new Set();
   }, [snapshotEpoch]);
-  // Deleting a console takes it out of the rules that name it (and a rule left with none goes), so every package's rules
-  // are asked for again once a console is gone.
-  const consoleIds = useDaemonStore((s) => [...s.consoles.keys()].join("\n"));
+  // Deleting a workspace takes it out of the rules that name it (and a rule left with none goes), so every package's rules
+  // are asked for again once a workspace is gone.
+  const workspaceIds = useDaemonStore((s) => [...s.workspaces.keys()].join("\n"));
   const [gone, setGone] = useState(0);
-  const heldConsoles = useRef(consoleIds);
+  const heldWorkspaces = useRef(workspaceIds);
   useEffect(() => {
-    const now = new Set(consoleIds.split("\n"));
-    const lost = heldConsoles.current !== "" && heldConsoles.current.split("\n").some((id) => !now.has(id));
-    heldConsoles.current = consoleIds;
+    const now = new Set(workspaceIds.split("\n"));
+    const lost = heldWorkspaces.current !== "" && heldWorkspaces.current.split("\n").some((id) => !now.has(id));
+    heldWorkspaces.current = workspaceIds;
     if (!lost) return;
     asked.current = new Set();
     setGone((n) => n + 1);
-  }, [consoleIds]);
+  }, [workspaceIds]);
   const ids = packages.items.map(({ id }) => id).join("\n");
   // Replies are dropped only once the caller unmounts, not when the effect runs again: `asked` still records a package
   // whose rules are out, so cancelling that ask would leave its rules unread until the next snapshot.

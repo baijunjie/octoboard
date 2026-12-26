@@ -2223,8 +2223,8 @@ fn the_skill_index_gives_way_to_the_command_lines_room() {
 
     for from_library in [true, false] {
         let mut fixture = spec_fixture();
-        // A console session's role text is short, so the base arguments fit on every host.
-        fixture.kind = crate::protocol::SessionKind::Console;
+        // A hub session's role text is short, so the base arguments fit on every host.
+        fixture.kind = crate::protocol::SessionKind::Hub;
         if from_library {
             fixture.extensions.skills = skills.clone();
         } else {
@@ -2688,7 +2688,7 @@ fn the_context_helper_gives_nothing_to_an_excepted_agent() {
 }
 
 /// Only what a launch has leaves its instructions: a project session without a compatibility
-/// source moves its memory and tells a started agent nothing, and a console session, whose memory
+/// source moves its memory and tells a started agent nothing, and a hub session, whose memory
 /// is in its instruction file, moves the compatibility section alone.
 #[test]
 fn only_the_parts_a_launch_has_are_given_as_context() {
@@ -2706,12 +2706,12 @@ fn only_the_parts_a_launch_has_are_given_as_context() {
     let (context, _) = context_of(&project, "octoboard-context");
     assert!(context.starts_with(MEMORY) && !context.contains(COMPATIBILITY));
 
-    let (mut console, memory) = crowded_session(false);
-    console.kind = crate::protocol::SessionKind::Console;
-    console.owner = None;
+    let (mut workspace, memory) = crowded_session(false);
+    workspace.kind = crate::protocol::SessionKind::Hub;
+    workspace.owner = None;
     // A role given or left out words the compatibility section differently.
-    std::fs::remove_dir_all(console.scratch.join("claude/agents")).unwrap();
-    let mut spec = console.spec();
+    std::fs::remove_dir_all(workspace.scratch.join("claude/agents")).unwrap();
+    let mut spec = workspace.spec();
     spec.memory = &memory;
     spec.memory_enabled = true;
     let whole = instructions_of(&CodexProvider.plan(&spec).unwrap().args);
@@ -2719,7 +2719,7 @@ fn only_the_parts_a_launch_has_are_given_as_context() {
     spec.model = Some(&model);
     let plan = CodexProvider.plan(&spec).unwrap();
     let text = instructions_of(&plan.args);
-    let (context, _) = context_of(&console, "octoboard-context");
+    let (context, _) = context_of(&workspace, "octoboard-context");
     assert!(context.contains(COMPATIBILITY) && !context.contains("entry-000"));
     // Nothing of the instructions is lost between the two places.
     assert_eq!(format!("{text}\n\n{context}"), whole);
@@ -2731,9 +2731,9 @@ fn only_the_parts_a_launch_has_are_given_as_context() {
 fn the_skill_index_gives_way_before_the_parts_leave_the_instructions() {
     use crate::session_tools::skill_index::SKILL_INDEX_LIMIT;
 
-    // A console session's role text is short enough for the whole index beside it on every host.
+    // A hub session's role text is short enough for the whole index beside it on every host.
     let (mut fixture, _) = crowded_session(false);
-    fixture.kind = crate::protocol::SessionKind::Console;
+    fixture.kind = crate::protocol::SessionKind::Hub;
     fixture.owner = None;
     let mut spec = fixture.spec();
     spec.model = Some("m");

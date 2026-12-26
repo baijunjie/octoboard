@@ -18,11 +18,11 @@ pub const EXTENSION_MAX_RULES: usize = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtensionSessionKinds {
-    /// Console sessions only.
-    Console,
+    /// Hub sessions only.
+    Hub,
     /// Project sessions only.
     Project,
-    /// Console and project sessions.
+    /// Hub and project sessions.
     Both,
 }
 
@@ -31,9 +31,7 @@ impl ExtensionSessionKinds {
     pub fn matches(self, kind: SessionKind) -> bool {
         matches!(
             (self, kind),
-            (Self::Both, _)
-                | (Self::Console, SessionKind::Console)
-                | (Self::Project, SessionKind::Project)
+            (Self::Both, _) | (Self::Hub, SessionKind::Hub) | (Self::Project, SessionKind::Project)
         )
     }
 }
@@ -42,13 +40,13 @@ impl ExtensionSessionKinds {
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionRule {
-    /// The consoles whose sessions the rule matches, so that the package stays invisible to every
-    /// other console; absent for every console. A list names each console once and is never
-    /// empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+    /// The workspaces whose sessions the rule matches, so that the package stays invisible to every
+    /// other workspace; absent for every workspace. A list names each workspace once and is never
+    /// empty. A workspace is taken out of the rule when it is deleted, and the rule goes with its
     /// last one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
-    pub console_ids: Option<Vec<String>>,
+    pub workspace_ids: Option<Vec<String>>,
     /// The kind of session the rule matches.
     pub session_kinds: ExtensionSessionKinds,
     /// The agents whose sessions the rule matches; absent for every agent. An empty list matches
@@ -59,11 +57,11 @@ pub struct ExtensionRule {
 }
 
 impl ExtensionRule {
-    /// Whether the rule matches a session of `kind` and `agent` in the console `console_id`.
-    pub fn matches(&self, console_id: &str, kind: SessionKind, agent: AgentId) -> bool {
-        self.console_ids
+    /// Whether the rule matches a session of `kind` and `agent` in the workspace `workspace_id`.
+    pub fn matches(&self, workspace_id: &str, kind: SessionKind, agent: AgentId) -> bool {
+        self.workspace_ids
             .as_ref()
-            .is_none_or(|own| own.iter().any(|own| own == console_id))
+            .is_none_or(|own| own.iter().any(|own| own == workspace_id))
             && self.session_kinds.matches(kind)
             && self
                 .agents
@@ -71,21 +69,21 @@ impl ExtensionRule {
                 .is_none_or(|agents| agents.contains(&agent))
     }
 
-    /// The rule with each of its consoles named once, in the order they were first named. Refused
-    /// with `field_required` (`field` `console_ids`) when it names an empty list, since a rule for
-    /// no console matches nothing.
-    pub fn checked_consoles(mut self) -> anyhow::Result<Self> {
-        if let Some(consoles) = &mut self.console_ids {
-            if consoles.is_empty() {
+    /// The rule with each of its workspaces named once, in the order they were first named. Refused
+    /// with `field_required` (`field` `workspace_ids`) when it names an empty list, since a rule for
+    /// no workspace matches nothing.
+    pub fn checked_workspaces(mut self) -> anyhow::Result<Self> {
+        if let Some(workspaces) = &mut self.workspace_ids {
+            if workspaces.is_empty() {
                 return Err(CodedError::raised(
                     error_code::FIELD_REQUIRED,
-                    "a rule that names consoles names at least one; leave `console_ids` out for \
-                     every console",
-                    &[("field", "console_ids")],
+                    "a rule that names workspaces names at least one; leave `workspace_ids` out for \
+                     every workspace",
+                    &[("field", "workspace_ids")],
                 ));
             }
             let mut seen = std::collections::HashSet::new();
-            consoles.retain(|console| seen.insert(console.clone()));
+            workspaces.retain(|workspace| seen.insert(workspace.clone()));
         }
         Ok(self)
     }
@@ -108,7 +106,7 @@ mod tests {
         let body: RequestBody = serde_json::from_str(&format!(
             r#"{{"type":"set_extension_rules","extension":"e","rules":[
                 {{"session_kinds":"both"}},
-                {{"console_ids":["c1","c2"],"session_kinds":"project","agents":["{}"]}}
+                {{"workspace_ids":["c1","c2"],"session_kinds":"project","agents":["{}"]}}
             ]}}"#,
             agent.wire_name()
         ))
@@ -127,12 +125,12 @@ mod tests {
             rules,
             vec![
                 ExtensionRule {
-                    console_ids: None,
+                    workspace_ids: None,
                     session_kinds: ExtensionSessionKinds::Both,
                     agents: None,
                 },
                 ExtensionRule {
-                    console_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
+                    workspace_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
                     session_kinds: ExtensionSessionKinds::Project,
                     agents: Some(vec![agent]),
                 },
@@ -157,8 +155,8 @@ mod tests {
             id: None,
             extension: "e".to_string(),
             rules: vec![ExtensionRule {
-                console_ids: None,
-                session_kinds: ExtensionSessionKinds::Console,
+                workspace_ids: None,
+                session_kinds: ExtensionSessionKinds::Hub,
                 agents: None,
             }],
             revision: 2,
@@ -170,72 +168,74 @@ mod tests {
         assert_eq!(json["max_rules"], EXTENSION_MAX_RULES);
         assert_eq!(
             json["rules"][0],
-            serde_json::json!({"session_kinds": "console"})
+            serde_json::json!({"session_kinds": "hub"})
         );
     }
 
-    /// A rule names each console once, keeping the order they were first named, and a list with no
-    /// console is refused.
+    /// A rule names each workspace once, keeping the order they were first named, and a list with no
+    /// workspace is refused.
     #[test]
-    fn a_rule_names_each_console_once_and_never_none() {
-        let rule = |consoles: &[&str]| ExtensionRule {
-            console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+    fn a_rule_names_each_workspace_once_and_never_none() {
+        let rule = |workspaces: &[&str]| ExtensionRule {
+            workspace_ids: Some(workspaces.iter().map(|id| id.to_string()).collect()),
             session_kinds: ExtensionSessionKinds::Both,
             agents: None,
         };
-        let distinct = rule(&["b", "a", "b", "c", "a"]).checked_consoles().unwrap();
+        let distinct = rule(&["b", "a", "b", "c", "a"])
+            .checked_workspaces()
+            .unwrap();
         assert_eq!(distinct, rule(&["b", "a", "c"]));
         let every = ExtensionRule {
-            console_ids: None,
+            workspace_ids: None,
             ..distinct
         };
-        assert_eq!(every.clone().checked_consoles().unwrap(), every);
-        let error = rule(&[]).checked_consoles().unwrap_err();
+        assert_eq!(every.clone().checked_workspaces().unwrap(), every);
+        let error = rule(&[]).checked_workspaces().unwrap_err();
         assert_eq!(
             crate::test_support::code_of(&error),
             error_code::FIELD_REQUIRED
         );
-        assert!(error.to_string().contains("`console_ids`"), "{error}");
+        assert!(error.to_string().contains("`workspace_ids`"), "{error}");
     }
 
-    /// A rule matches by all three dimensions at once: its console (or every console), its kind of
+    /// A rule matches by all three dimensions at once: its workspace (or every workspace), its kind of
     /// session, and its agents (or every agent).
     #[test]
-    fn a_rule_matches_by_console_session_kind_and_agent() {
+    fn a_rule_matches_by_hub_session_kind_and_agent() {
         let every = ExtensionRule {
-            console_ids: None,
+            workspace_ids: None,
             session_kinds: ExtensionSessionKinds::Both,
             agents: None,
         };
-        assert!(every.matches("c1", SessionKind::Console, AgentId::TEST));
+        assert!(every.matches("c1", SessionKind::Hub, AgentId::TEST));
         assert!(every.matches("c2", SessionKind::Project, AgentId::TEST));
 
-        let one_console = ExtensionRule {
-            console_ids: Some(vec!["c1".to_string()]),
+        let one_workspace = ExtensionRule {
+            workspace_ids: Some(vec!["c1".to_string()]),
             ..every.clone()
         };
-        assert!(one_console.matches("c1", SessionKind::Project, AgentId::TEST));
-        assert!(!one_console.matches("c2", SessionKind::Project, AgentId::TEST));
-        let two_consoles = ExtensionRule {
-            console_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
+        assert!(one_workspace.matches("c1", SessionKind::Project, AgentId::TEST));
+        assert!(!one_workspace.matches("c2", SessionKind::Project, AgentId::TEST));
+        let two_workspaces = ExtensionRule {
+            workspace_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
             ..every.clone()
         };
-        assert!(two_consoles.matches("c1", SessionKind::Project, AgentId::TEST));
-        assert!(two_consoles.matches("c2", SessionKind::Project, AgentId::TEST));
-        assert!(!two_consoles.matches("c3", SessionKind::Project, AgentId::TEST));
+        assert!(two_workspaces.matches("c1", SessionKind::Project, AgentId::TEST));
+        assert!(two_workspaces.matches("c2", SessionKind::Project, AgentId::TEST));
+        assert!(!two_workspaces.matches("c3", SessionKind::Project, AgentId::TEST));
 
         let projects = ExtensionRule {
             session_kinds: ExtensionSessionKinds::Project,
             ..every.clone()
         };
         assert!(projects.matches("c1", SessionKind::Project, AgentId::TEST));
-        assert!(!projects.matches("c1", SessionKind::Console, AgentId::TEST));
-        let consoles = ExtensionRule {
-            session_kinds: ExtensionSessionKinds::Console,
+        assert!(!projects.matches("c1", SessionKind::Hub, AgentId::TEST));
+        let workspaces = ExtensionRule {
+            session_kinds: ExtensionSessionKinds::Hub,
             ..every.clone()
         };
-        assert!(consoles.matches("c1", SessionKind::Console, AgentId::TEST));
-        assert!(!consoles.matches("c1", SessionKind::Project, AgentId::TEST));
+        assert!(workspaces.matches("c1", SessionKind::Hub, AgentId::TEST));
+        assert!(!workspaces.matches("c1", SessionKind::Project, AgentId::TEST));
 
         let other = AgentId::ALL
             .into_iter()
@@ -245,12 +245,12 @@ mod tests {
             agents: Some(vec![other]),
             ..every.clone()
         };
-        assert!(some_agents.matches("c1", SessionKind::Console, other));
-        assert!(!some_agents.matches("c1", SessionKind::Console, AgentId::TEST));
+        assert!(some_agents.matches("c1", SessionKind::Hub, other));
+        assert!(!some_agents.matches("c1", SessionKind::Hub, AgentId::TEST));
         let no_agent = ExtensionRule {
             agents: Some(Vec::new()),
             ..every
         };
-        assert!(!no_agent.matches("c1", SessionKind::Console, other));
+        assert!(!no_agent.matches("c1", SessionKind::Hub, other));
     }
 }

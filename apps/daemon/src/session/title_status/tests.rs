@@ -12,7 +12,7 @@ use crate::session::title_activity::{spinner_activity, Shown};
 use crate::session::title_interrupt::{polls_settled, with_settle_held, without_settle};
 use crate::state::TurnClose;
 use crate::test_support::{
-    app_state, bare_stand_in_of, console, console_session, within, ScratchDir, StandIn,
+    app_state, bare_stand_in_of, hub_session, within, workspace, ScratchDir, StandIn,
 };
 
 /// Captures from Grok Build 1.0.70; see `testdata/grok-activity-titles.md`.
@@ -48,12 +48,15 @@ struct Fixture {
 /// A bare launch of `agent` for session `s`, at its prompt, registered, on a 120x40 terminal.
 fn bare(name: &str, agent: AgentId) -> Fixture {
     let (state, dir) = app_state(&format!("title-status-{name}"));
-    state.store.insert_console(&console(&dir)).expect("console");
+    state
+        .store
+        .insert_workspace(&workspace(&dir))
+        .expect("workspace");
     state
         .store
         .insert_session(&Session {
             agent,
-            ..console_session("s", SessionStatus::Idle)
+            ..hub_session("s", SessionStatus::Idle)
         })
         .expect("session");
     let live = bare_stand_in_of("s", agent, 120, 40);
@@ -265,12 +268,15 @@ async fn a_hook_takes_over() {
 #[tokio::test]
 async fn a_launch_with_hooks_takes_nothing_from_its_title() {
     let (state, dir) = app_state("title-status-hooks");
-    state.store.insert_console(&console(&dir)).expect("console");
+    state
+        .store
+        .insert_workspace(&workspace(&dir))
+        .expect("workspace");
     state
         .store
         .insert_session(&Session {
             agent: AgentId::GROK,
-            ..console_session("s", SessionStatus::Idle)
+            ..hub_session("s", SessionStatus::Idle)
         })
         .expect("session");
     let live = crate::test_support::idle_stand_in_of("s", AgentId::GROK);

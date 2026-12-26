@@ -6,7 +6,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { ChromeButton } from "../shell/ChromeButton";
 import { Rail } from "../shell/Rail";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
 import { PANE_ID } from "../layout/paneOverlay";
 import type { PanePeek } from "../layout/usePaneToggles";
@@ -27,12 +27,12 @@ import { IS_MAC } from "../test/hosts";
 // Reduced motion keeps the view's slide animation, which jsdom has no `animate` for, from playing.
 window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia;
 
-const main = consoleOf("c-1", "Main");
+const main = workspaceOf("c-1", "Main");
 const web = projectOf("p-web", main.id, "Website");
 const hub1 = sessionOf("s-hub-1", main.id, undefined, "Hub", "idle", { colour: "teal" });
 const hub2 = sessionOf("s-hub-2", main.id, undefined, "Hub 2", "idle", { colour: "pink" });
 const sessions = [hub1, hub2, sessionOf("web-bound", main.id, web.id, "Fix the layout", "idle", { bound_to: hub1.id })];
-// A bound coordinator (bound to a console session, with sessions of its own), its two sessions and an
+// A bound coordinator (bound to a hub session, with sessions of its own), its two sessions and an
 // unbound session beside it, to read the project list's three levels off.
 const coordinator = sessionOf("web-coordinator", main.id, web.id, "Rework the gallery", "idle", { bound_to: hub1.id });
 const team = [
@@ -70,7 +70,7 @@ function toggleProject(container: HTMLElement, projectId: string): void {
  * other props. */
 function mountSidebar(initial: SidebarTestProps, beside?: React.ReactNode) {
   const daemon = testDaemon({ state: { sessions: sessionMap(sessions) } });
-  const handlers = { onFocus: vi.fn(), onOpenDialog: vi.fn(), onQuickCreateSession: vi.fn(), onOpenArchive: vi.fn(), onSelectSession: vi.fn(), onSwitchConsoleSession: vi.fn() } as unknown as SidebarHandlers;
+  const handlers = { onFocus: vi.fn(), onOpenDialog: vi.fn(), onQuickCreateSession: vi.fn(), onOpenArchive: vi.fn(), onSelectSession: vi.fn(), onSwitchHubSession: vi.fn() } as unknown as SidebarHandlers;
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   onTestFinished(() => {
@@ -87,7 +87,7 @@ function mountSidebar(initial: SidebarTestProps, beside?: React.ReactNode) {
       root.render(
         <TestHost daemon={daemon}>
           {beside}
-          <Sidebar {...handlers} projects={[web]} shownConsole={main} open sidebarWidth={sidebarWidth} {...props} />
+          <Sidebar {...handlers} projects={[web]} shownWorkspace={main} open sidebarWidth={sidebarWidth} {...props} />
         </TestHost>,
       );
     });
@@ -163,11 +163,11 @@ async function focusAfterMove(first: FocusTarget, pick: (nav: HTMLElement) => HT
   return { active, pickedConnected };
 }
 
-it("hands lost focus to the new current chip when one console session's focus mode gives way to another's", async () => {
+it("hands lost focus to the new current chip when one hub session's focus mode gives way to another's", async () => {
   const { active, pickedConnected } = await focusAfterMove(
-    { consoleSession: hub1 },
+    { hubSession: hub1 },
     (nav) => nav.querySelector<HTMLElement>("[role=group] button:not([data-switch-current])"),
-    { consoleSession: hub2 },
+    { hubSession: hub2 },
     "[data-switch-current]",
   );
   expect(active?.getAttribute("aria-label")).toBe(`${isolate("Hub 2")}, Done`);
@@ -176,11 +176,11 @@ it("hands lost focus to the new current chip when one console session's focus mo
   expect(pickedConnected).toBe(false);
 });
 
-it("goes to the way out of focus mode when a project's focus mode gives way to a console session's", async () => {
+it("goes to the way out of focus mode when a project's focus mode gives way to a hub session's", async () => {
   const { active } = await focusAfterMove(
     { project: web },
     (nav) => nav.querySelector<HTMLElement>("button[aria-label^='Enter focus mode for']"),
-    { consoleSession: hub1 },
+    { hubSession: hub1 },
     "[data-focus-exit]",
   );
   expect(active?.hasAttribute("data-focus-exit")).toBe(true);
@@ -237,11 +237,11 @@ it("positions a new hover card without motion, then enables its enter and leave 
   expect(nav.classList.contains("sidebar-docked:invisible")).toBe(true);
 });
 
-it("shows the console it is given, and a hover alone commits nothing", () => {
-  const other = consoleOf("c-2", "Other");
+it("shows the workspace it is given, and a hover alone commits nothing", () => {
+  const other = workspaceOf("c-2", "Other");
   const onPeekPress = vi.fn();
   const { container, root } = mountSidebar({
-    shownConsole: other,
+    shownWorkspace: other,
     open: false,
     peek: { active: true, keep: vi.fn(), leave: vi.fn() },
     onPeekPress,
@@ -252,7 +252,7 @@ it("shows the console it is given, and a hover alone commits nothing", () => {
   act(() => root.unmount());
 });
 
-it("lists a project session's own sessions under it, and the binding badge only for a console session's owner", () => {
+it("lists a project session's own sessions under it, and the binding badge only for a hub session's owner", () => {
   const { container, root } = mountSidebar({ sessions: [hub1, hub2, coordinator, ...team, unbound] });
   const rows = Array.from(container.querySelectorAll<HTMLElement>("[data-sessions] div[role=button]"));
   // The bound coordinator, which has work delegated to its team, is ranked against the unbound session as
@@ -271,17 +271,17 @@ it("lists a project session's own sessions under it, and the binding badge only 
   act(() => root.unmount());
 });
 
-it("lists a session of a kind it does not know with no project among the console's sessions, with no console session's colour badge", () => {
+it("lists a session of a kind it does not know with no project among the workspace's sessions, with no hub session's colour badge", () => {
   const odd = { ...sessionOf("s-odd", main.id, undefined, "Odd hub", "idle", { colour: "teal" }), kind: "from_a_newer_daemon" };
   const { container } = mountSidebar({ sessions: [hub1, odd, unbound] });
-  const heading = Array.from(container.querySelectorAll("h3, h2")).find((node) => node.textContent?.startsWith("Console sessions"));
-  expect(heading?.textContent).toBe("Console sessions (2)");
+  const heading = Array.from(container.querySelectorAll("h3, h2")).find((node) => node.textContent?.startsWith("Hub sessions"));
+  expect(heading?.textContent).toBe("Hub sessions (2)");
   const rowOf = (title: string) => Array.from(container.querySelectorAll<HTMLElement>("div[role=button]")).find((row) => row.getAttribute("aria-label")?.includes(title));
-  // Listed among the console's sessions, not among the project's.
+  // Listed among the workspace's sessions, not among the project's.
   expect(rowOf("Odd hub")).toBeDefined();
   expect(rowOf("Odd hub")!.closest("[data-sessions]")).toBeNull();
   expect(rowOf("Tidy the changelog")!.closest("[data-sessions]")).not.toBeNull();
-  // The colour badge is a console session's own.
+  // The colour badge is a hub session's own.
   expect(rowOf("Odd hub")!.querySelector(".session-colour-dot")).toBeNull();
   expect(rowOf("Hub")!.querySelector(".session-colour-dot")).not.toBeNull();
 });
@@ -322,11 +322,11 @@ function mountPeeking() {
         <svg />
       </ChromeButton>
       <Rail
-        consoles={[main]}
-        currentConsoleId={main.id}
-        onSelectConsole={vi.fn()}
-        onConsoleEnter={vi.fn()}
-        onConsoleLeave={vi.fn()}
+        workspaces={[main]}
+        currentWorkspaceId={main.id}
+        onSelectWorkspace={vi.fn()}
+        onWorkspaceEnter={vi.fn()}
+        onWorkspaceLeave={vi.fn()}
         hoverOpensSidebar
         remoteDevicesShown={false}
         onOpenRemoteDevices={() => {}}
@@ -400,7 +400,7 @@ it("keeps the card when the pointer moves 3px from it into the gap above it", ()
   expect(hide).not.toHaveBeenCalled();
 });
 
-it("keeps the card while the pointer rests on a console's avatar on the rail, and lets it go off it", () => {
+it("keeps the card while the pointer rests on a workspace's avatar on the rail, and lets it go off it", () => {
   const { peek, hide, onAvatar, onContent } = mountPeeking();
   onAvatar(24, 100);
   onAvatar(25, 101);
@@ -440,7 +440,7 @@ it("updates a session's visible and accessible name as the daemon title changes"
 });
 
 
-it("uses the card entry alone for a new console, then animates switches while the card is visible", () => {
+it("uses the card entry alone for a new workspace, then animates switches while the card is visible", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), FAKE_FRAME_MS));
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
@@ -453,13 +453,13 @@ it("uses the card entry alone for a new console, then animates switches while th
     vi.unstubAllGlobals();
   });
   const peek = { active: false, keep: vi.fn(), leave: vi.fn() };
-  const other = consoleOf("c-2", "Other");
+  const other = workspaceOf("c-2", "Other");
   const { render } = mountSidebar({ peek, projects: [], sessions: [] });
-  render({ shownConsole: other, peek: { ...peek, active: true }, projects: [], sessions: [] });
+  render({ shownWorkspace: other, peek: { ...peek, active: true }, projects: [], sessions: [] });
   expect(animate).not.toHaveBeenCalled();
   act(() => void vi.advanceTimersByTime(FAKE_FRAME_MS));
   act(() => void vi.advanceTimersByTime(FAKE_FRAME_MS));
-  render({ shownConsole: main, peek: { ...peek, active: true }, projects: [], sessions: [] });
+  render({ shownWorkspace: main, peek: { ...peek, active: true }, projects: [], sessions: [] });
   expect(animate).toHaveBeenCalledOnce();
   expect(animate).toHaveBeenCalledWith(
     [{ transform: "translateY(6px)", opacity: 0 }, {}],
@@ -468,7 +468,7 @@ it("uses the card entry alone for a new console, then animates switches while th
 });
 
 
-it("switches focused console sessions immediately and fades up when switching consoles", () => {
+it("switches focused hub sessions immediately and fades up when switching workspaces", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   const originalAnimate = HTMLElement.prototype.animate;
   const animate = vi.fn();
@@ -479,8 +479,8 @@ it("switches focused console sessions immediately and fades up when switching co
     vi.unstubAllGlobals();
   });
 
-  const other = consoleOf("c-2", "Other");
-  const { container, render } = mountSidebar({ focus: { consoleSession: hub1 } });
+  const other = workspaceOf("c-2", "Other");
+  const { container, render } = mountSidebar({ focus: { hubSession: hub1 } });
   const currentName = () => container.querySelector('[aria-current="true"]')?.getAttribute("aria-label");
   const expectEntryFrom = (transform: string) => {
     expect(animate).toHaveBeenCalledExactlyOnceWith([{ transform, opacity: 0 }, {}], expect.anything());
@@ -488,7 +488,7 @@ it("switches focused console sessions immediately and fades up when switching co
   };
   expect(currentName()).toBe(`${isolate("Hub")}, Done`);
 
-  const focus = { consoleSession: hub2 };
+  const focus = { hubSession: hub2 };
   render({ focus });
   expect(currentName()).toBe(`${isolate("Hub 2")}, Done`);
   expect(animate).not.toHaveBeenCalled();
@@ -500,7 +500,7 @@ it("switches focused console sessions immediately and fades up when switching co
   expect(currentName()).toBe(`${isolate("Hub 2")}, Done`);
   expectEntryFrom("translateX(var(--view-shift))");
 
-  render({ shownConsole: other, projects: [] });
+  render({ shownWorkspace: other, projects: [] });
   expectEntryFrom("translateY(6px)");
 });
 
@@ -518,9 +518,9 @@ it("cuts a running view-switch animation short when reduced motion is requested"
     else Reflect.deleteProperty(HTMLElement.prototype, "animate");
     vi.unstubAllGlobals();
   });
-  const other = consoleOf("c-2", "Other");
+  const other = workspaceOf("c-2", "Other");
   const { render } = mountSidebar({ projects: [], sessions: [] });
-  render({ shownConsole: other, projects: [], sessions: [] });
+  render({ shownWorkspace: other, projects: [], sessions: [] });
   expect(animate).toHaveBeenCalledOnce();
   expect(cancel).not.toHaveBeenCalled();
   act(() => {
@@ -528,7 +528,7 @@ it("cuts a running view-switch animation short when reduced motion is requested"
     preference.dispatchEvent(new Event("change"));
   });
   expect(cancel).toHaveBeenCalledOnce();
-  render({ shownConsole: main, projects: [], sessions: [] });
+  render({ shownWorkspace: main, projects: [], sessions: [] });
   expect(animate).toHaveBeenCalledOnce();
 });
 
@@ -588,7 +588,7 @@ it("expands only projects with unarchived sessions and keeps interrupted project
 });
 
 
-it("shows existing rows immediately when switching consoles and animates additions within the console", () => {
+it("shows existing rows immediately when switching workspaces and animates additions within the workspace", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   const originalAnimate = HTMLElement.prototype.animate;
   const animate = vi.fn();
@@ -598,7 +598,7 @@ it("shows existing rows immediately when switching consoles and animates additio
     else Reflect.deleteProperty(HTMLElement.prototype, "animate");
     vi.unstubAllGlobals();
   });
-  const other = consoleOf("c-2", "Other");
+  const other = workspaceOf("c-2", "Other");
   const app = projectOf("p-app", other.id, "App");
   const otherHub = sessionOf("s-other", other.id, undefined, "Other hub", "idle");
   const projects = [web, app];
@@ -606,9 +606,9 @@ it("shows existing rows immediately when switching consoles and animates additio
   const { render } = mountSidebar({ projects, sessions: held });
   const presenceCalls = () => animate.mock.calls.filter(([frames]) => "opacity" in frames[0] && "transform" in frames[0] && frames[0].transform.includes("translateX"));
   expect(presenceCalls()).toHaveLength(0);
-  render({ shownConsole: other, projects, sessions: held });
+  render({ shownWorkspace: other, projects, sessions: held });
   expect(presenceCalls()).toHaveLength(0);
-  render({ shownConsole: main, projects, sessions: held });
+  render({ shownWorkspace: main, projects, sessions: held });
   expect(presenceCalls()).toHaveLength(0);
 
   const added = projectOf("p-added", main.id, "Added");
@@ -679,8 +679,8 @@ it("animates project contents when folded, making departing controls inert and c
 });
 
 
-it("keeps a manual fold across session updates that leave the project's activity unchanged, and across console switches", () => {
-  const other = consoleOf("c-2", "Other");
+it("keeps a manual fold across session updates that leave the project's activity unchanged, and across workspace switches", () => {
+  const other = workspaceOf("c-2", "Other");
   const added = projectOf("p-added", other.id, "Added");
   const { container, render } = mountSidebar({ projects: [], sessions: [] });
   const projects = [web, added];
@@ -693,9 +693,9 @@ it("keeps a manual fold across session updates that leave the project's activity
   expect(isExpanded(container, web.id)).toBe(false);
   render({ projects, sessions: [...held, { ...second, status: "archived" }] });
   expect(isExpanded(container, web.id)).toBe(false);
-  render({ projects, sessions: held, shownConsole: other });
+  render({ projects, sessions: held, shownWorkspace: other });
   expect(isExpanded(container, added.id)).toBe(true);
-  render({ projects, sessions: held, shownConsole: main });
+  render({ projects, sessions: held, shownWorkspace: main });
   expect(isExpanded(container, web.id)).toBe(false);
 });
 
@@ -716,7 +716,7 @@ it("expands a collapsed project on its first unarchived session and collapses it
   expect(isExpanded(container, empty.id)).toBe(false);
 });
 
-it("follows a project's sessions while a console session's focus mode replaces the list", () => {
+it("follows a project's sessions while a hub session's focus mode replaces the list", () => {
   const { container, render } = mountSidebar({ projects: [], sessions: [] });
   const projects = [web];
   render({ projects, sessions });
@@ -726,14 +726,14 @@ it("follows a project's sessions while a console session's focus mode replaces t
   // inactive and back, so it comes back expanded although it was collapsed by hand.
   const archived = sessions.map((session) => (session.project_id === web.id ? { ...session, status: "archived" as const } : session));
   const bound = sessionOf("web-new", main.id, web.id, "New task", "idle", { bound_to: hub1.id });
-  render({ projects, sessions, focus: { consoleSession: hub1 } });
-  render({ projects, sessions: archived, focus: { consoleSession: hub1 } });
-  render({ projects, sessions: [...archived, bound], focus: { consoleSession: hub1 } });
+  render({ projects, sessions, focus: { hubSession: hub1 } });
+  render({ projects, sessions: archived, focus: { hubSession: hub1 } });
+  render({ projects, sessions: [...archived, bound], focus: { hubSession: hub1 } });
   render({ projects, sessions: [...archived, bound], focus: undefined });
   expect(isExpanded(container, web.id)).toBe(true);
 });
 
-it("says no agent is installed in the console's sessions with a neutral glyph, not a warning one", () => {
+it("says no agent is installed in the workspace's sessions with a neutral glyph, not a warning one", () => {
   const { container, daemon } = mountSidebar({});
   const none = new Map<Agent, AgentAvailability>(TEST_AGENTS.map((agent) => [agent as Agent, { agent, availability: "unavailable", default_account_dir: null } as AgentAvailability]));
   act(() => daemon.store.setState({ agentAvailability: none }));
@@ -769,7 +769,7 @@ it.each(["list", "focus"] as const)("%s project emptiness explains unavailable a
   const row = rows().find((row) => row.textContent?.includes("No sessions yet"));
   expect(row).toBeDefined();
   act(() => row!.querySelector<HTMLButtonElement>("button")!.click());
-  expect(handlers.onOpenDialog).toHaveBeenCalledWith({ kind: "new-session", console: main, project: web, binding: { kind: view === "list" ? "choose" : "unbound" } });
+  expect(handlers.onOpenDialog).toHaveBeenCalledWith({ kind: "new-session", workspace: main, project: web, binding: { kind: view === "list" ? "choose" : "unbound" } });
 });
 
 it("orders the inactive projects by when an archived session of each ended last, with Recently used chosen", () => {
@@ -797,38 +797,38 @@ const createKey = (init: { shift?: boolean } = {}): KeyboardEvent => {
   return event;
 };
 
-const consoleTarget = { kind: "new-console-session", console: main };
+const workspaceTarget = { kind: "new-hub-session", workspace: main };
 
-it("creates a console session in the shown console from the creation shortcuts outside focus mode, once per press", () => {
+it("creates a hub session in the shown workspace from the creation shortcuts outside focus mode, once per press", () => {
   const { handlers } = mountSidebar({ sessions: [hub1] });
   expect(createKey().defaultPrevented).toBe(true);
-  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith(consoleTarget);
+  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith(workspaceTarget);
   expect(handlers.onQuickCreateSession).not.toHaveBeenCalled();
   expect(createKey({ shift: true }).defaultPrevented).toBe(true);
-  expect(handlers.onQuickCreateSession).toHaveBeenCalledExactlyOnceWith(consoleTarget);
+  expect(handlers.onQuickCreateSession).toHaveBeenCalledExactlyOnceWith(workspaceTarget);
   expect(handlers.onOpenDialog).toHaveBeenCalledTimes(1);
 });
 
-it("targets the console the sidebar shows when it switches", () => {
-  const other = consoleOf("c-2", "Other");
+it("targets the workspace the sidebar shows when it switches", () => {
+  const other = workspaceOf("c-2", "Other");
   const { handlers, render } = mountSidebar({});
-  render({ shownConsole: other });
+  render({ shownWorkspace: other });
   createKey();
-  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "new-console-session", console: other });
+  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "new-hub-session", workspace: other });
 });
 
-it("creates in a project from the creation shortcuts in its focus mode alone, with no console header registering a second time", () => {
+it("creates in a project from the creation shortcuts in its focus mode alone, with no workspace header registering a second time", () => {
   const { container, handlers } = mountSidebar({ focus: { project: web } });
-  expect(container.querySelector('button[aria-label="New console session"]')).toBeNull();
+  expect(container.querySelector('button[aria-label="New hub session"]')).toBeNull();
   createKey();
-  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "new-session", console: main, project: web, binding: { kind: "unbound" } });
+  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "new-session", workspace: main, project: web, binding: { kind: "unbound" } });
   createKey({ shift: true });
-  expect(handlers.onQuickCreateSession).toHaveBeenCalledExactlyOnceWith({ kind: "new-session", console: main, project: web, binding: { kind: "unbound" } });
+  expect(handlers.onQuickCreateSession).toHaveBeenCalledExactlyOnceWith({ kind: "new-session", workspace: main, project: web, binding: { kind: "unbound" } });
 });
 
-it("hands the creation shortcuts to a console session's focus mode, not to the console header", () => {
-  const { container, handlers } = mountSidebar({ sessions: [hub1], focus: { consoleSession: hub1 } });
-  expect(container.querySelector('button[aria-label="New console session"]')).toBeNull();
+it("hands the creation shortcuts to a hub session's focus mode, not to the workspace header", () => {
+  const { container, handlers } = mountSidebar({ sessions: [hub1], focus: { hubSession: hub1 } });
+  expect(container.querySelector('button[aria-label="New hub session"]')).toBeNull();
   expect(document.querySelector('[role="menu"]')).toBeNull();
   createKey();
   // The focus header's project menu answered the press: it is the only registration.
@@ -837,26 +837,26 @@ it("hands the creation shortcuts to a console session's focus mode, not to the c
   expect(handlers.onQuickCreateSession).not.toHaveBeenCalled();
 });
 
-it("gives the shortcut back to the console header once focus mode is left, and takes it away when it is entered", () => {
+it("gives the shortcut back to the workspace header once focus mode is left, and takes it away when it is entered", () => {
   const { handlers, render } = mountSidebar({ sessions: [hub1], focus: { project: web } });
   render({ sessions: [hub1], focus: undefined });
   createKey();
-  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith(consoleTarget);
+  expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith(workspaceTarget);
   render({ sessions: [hub1], focus: { project: web } });
   createKey();
   expect(handlers.onOpenDialog).toHaveBeenCalledTimes(2);
   expect(handlers.onOpenDialog).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "new-session", project: web }));
 });
 
-it.each([false, true])("shows the creation shortcut in the console header's tooltip (modifier held: %s)", (held) => {
+it.each([false, true])("shows the creation shortcut in the workspace header's tooltip (modifier held: %s)", (held) => {
   const { container } = mountSidebar({});
   // The hover is put on the plain button first: the helper's pointer carries no modifier, which would let the hold go.
-  enter(container.querySelector('button[aria-label="New console session"]')!);
+  enter(container.querySelector('button[aria-label="New hub session"]')!);
   runOutTimers();
   if (held) act(() => void window.dispatchEvent(new KeyboardEvent("keydown", IS_MAC ? { metaKey: true } : { ctrlKey: true })));
   const tooltip = openTooltip();
-  // The label alone: "New console session" is also a prefix of the quick label.
-  expect(tooltip?.firstElementChild?.firstElementChild?.textContent).toBe(held ? "New console session with defaults" : "New console session");
+  // The label alone: "New hub session" is also a prefix of the quick label.
+  expect(tooltip?.firstElementChild?.firstElementChild?.textContent).toBe(held ? "New hub session with defaults" : "New hub session");
   const keys = tooltip?.querySelector("kbd")?.getAttribute("aria-label") ?? "";
   expect(keys.endsWith("+N")).toBe(true);
   expect(keys.includes("Shift")).toBe(held);
@@ -873,10 +873,10 @@ it("shows no creation shortcut in a project row's \"+\" tooltip", () => {
   expect(tooltip?.querySelector("kbd")).toBeNull();
 });
 
-// The console header's menu and a project row's follow the memory setting, which the sidebar reads from the store.
+// The workspace header's menu and a project row's follow the memory setting, which the sidebar reads from the store.
 it.each([
-  { menu: "console", trigger: 'button[aria-label^="Actions for console"]', sibling: "Console settings", on: true },
-  { menu: "console", trigger: 'button[aria-label^="Actions for console"]', sibling: "Console settings", on: false },
+  { menu: "workspace", trigger: 'button[aria-label^="Actions for workspace"]', sibling: "Workspace settings", on: true },
+  { menu: "workspace", trigger: 'button[aria-label^="Actions for workspace"]', sibling: "Workspace settings", on: false },
   { menu: "project", trigger: 'button[aria-label^="Actions for project"]', sibling: "Project settings", on: true },
   { menu: "project", trigger: 'button[aria-label^="Actions for project"]', sibling: "Project settings", on: false },
 ])("offers Memory in the $menu menu only while the memory setting is on (on: $on)", ({ trigger, sibling, on }) => {

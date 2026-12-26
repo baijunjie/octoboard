@@ -1,20 +1,20 @@
 # Skill and plugin tools for agents
 
-The tools of Octoboard's MCP server through which a session reads, and a console session changes, Octoboard's library
+The tools of Octoboard's MCP server through which a session reads, and a hub session changes, Octoboard's library
 of skills, plugins and connectors (see `docs/product/skills-and-plugins.md`) and its marketplaces (see
 `docs/product/plugin-marketplaces-and-updates.md`). They do what the Settings section does (see
 `docs/product/skills-and-plugins-settings.md`), and refuse what it refuses. The library is the application's, not a
-console's: every session reads the same library.
+workspace's: every session reads the same library.
 
 ## Who is offered which tools
 
-| Tools | Console session | Project coordinator | Project worker |
+| Tools | Hub session | Project coordinator | Project worker |
 |---|---|---|---|
 | `extensions_guide`, `list_extensions`, `list_extension_files`, `read_extension_file`, `list_extension_marketplaces`, `list_marketplace_plugins` | yes | yes | yes |
 | `refresh_extension_marketplace`, `check_extension_updates`, `test_connector` | yes | — | — |
 | `add_extension_marketplace`, `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`, `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`, `update_connector`, `update_plugin_server` | yes, with the user's approval | — | — |
 
-The role descriptions and the console session's instruction file name only `extensions_guide` for the library, and
+The role descriptions and the hub session's instruction file name only `extensions_guide` for the library, and
 leave the rest of the tools to it (see "What is injected on every launch" in `docs/product/launching-agents.md`).
 
 ## The guide: `extensions_guide`
@@ -24,7 +24,7 @@ their rules match, none while a package has no rule or is turned off, an importe
 with the rule for every session, and that it is the user's), what a connector is (one standalone MCP server, winning
 over a plugin's or the account's own server of the same name, its secrets never shown, only whether each is set), that a
 plugin's MCP server stays the plugin's and is only given values, that a change reaches only sessions started or
-restarted afterwards, and, to a console session, that it changes the library only when the user asked, that each
+restarted afterwards, and, to a hub session, that it changes the library only when the user asked, that each
 change waits for the user's approval unless they chose to have such changes approved automatically, how a refusal or
 a withdrawal ends, and that a token is given only as a `${VAR}` reference or as a secret the user fills in Settings; to
 a project session, that it only reads. `tools` lists the extension tools the caller is offered, each `{tool, when}`.
@@ -64,7 +64,7 @@ a project session, that it only reads. `tools` lists the extension tools the cal
 
 ## Changing the library
 
-A console session also has:
+A hub session also has:
 
 - **`refresh_extension_marketplace`** (`marketplace`; returns `marketplace`) and **`check_extension_updates`** (no
   arguments; returns `updates`, each `{extension, version, latest_version}`, after reading every marketplace again).
@@ -182,8 +182,8 @@ in to the agent, which signs Octoboard out. The command, arguments, URL and tran
 ### Arguments and shapes
 
 A package is named by its `id`, a marketplace by its `id`, and a plugin of a marketplace by its name in the catalogue,
-compared without regard to case. A rule is `{console_ids?, session_kinds, agents?}`: `console_ids` the consoles whose
-sessions it matches (absent for every console), `session_kinds` `console`, `project` or `both`, and `agents` the agent
+compared without regard to case. A rule is `{workspace_ids?, session_kinds, agents?}`: `workspace_ids` the workspaces whose
+sessions it matches (absent for every workspace), `session_kinds` `hub`, `project` or `both`, and `agents` the agent
 ids whose sessions it matches (absent for every agent; an empty list matches none). A `path` to import is absolute or
 starts with `~`, or is a git source in one of the forms of "Sources" in `docs/product/importing-skills-and-plugins.md`.
 
@@ -202,7 +202,7 @@ installed already; an import path that is neither absolute nor a git source; an 
 of no marketplace still added; a skill the plugin does not hold, or a server it does not declare; values or a sign-in a
 plugin's server cannot be given (a reference as a variable's value, or a variable under a name no environment variable
 can have; environment variables for a remote server; headers or a sign-in for a local one; a sign-in for a server that
-cannot be signed in to; a name Settings would refuse); rules naming a console there is none of, or more than
+cannot be signed in to; a name Settings would refuse); rules naming a workspace there is none of, or more than
 32 rules; deleting a built-in package, which can be turned off instead; and for connectors, a name or server the
 Settings section would refuse, a name another connector holds (compared without regard to case), a secret given a value
 or kept where it is not set, a server and an MCP JSON at once, an MCP JSON that defines no server, or several and no

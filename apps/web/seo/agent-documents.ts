@@ -210,16 +210,16 @@ function homeMarkdown(copy: AgentCopy, locale: SiteLocale): string {
   return document([
     heading(
       1,
-      `${text("workspaceTitle")} ${text("workspaceTitleSecond")} ${text("workspaceTitleAccent")}`,
+      `${text("heroTitle")} ${text("heroTitleSecond")} ${text("heroTitleAccent")}`,
     ),
     `Canonical: ${canonical}`,
     text("brandSlogan"),
     text("brandSloganMeaning"),
-    text("workspaceIntroduction"),
+    text("appIntroduction"),
     text("heroStatus"),
     text(heroPlatformsKey(offersWindowsArm(copy.downloads, copy.repositoryUrl))),
     link(text("heroSecondary"), copy.repositoryUrl),
-    text("workspaceAgentLabel"),
+    text("heroAgentLabel"),
     heroAgents.map((agent) => agent.name).join(", "),
     heading(2, text("coordinationGoalTitle")),
     text("coordinationWalkthroughDescription"),
@@ -346,7 +346,7 @@ function llmsTxt(copy: AgentCopy): string {
   const plain: Text = (key, values = {}) =>
     flatten(message(english, key, { ...params, ...values }));
   const notes = [
-    text("workspaceIntroduction"),
+    text("appIntroduction"),
     text(heroPlatformsKey(offersWindowsArm(copy.downloads, copy.repositoryUrl))),
     ...[...availablePlatforms, ...plannedPlatforms].map(
       (platform) => `${platform.name}: ${text(platform.status)}`,
@@ -389,7 +389,7 @@ function llmsTxt(copy: AgentCopy): string {
   });
   return document([
     heading(1, copy.appName),
-    `> ${text("workspaceSeoSummary")}`,
+    `> ${text("appSeoSummary")}`,
     `Canonical Origin: ${copy.siteUrl}`,
     ["**Notes:**", ...notes].join("\n\n"),
     ["## Available Languages on Website", "", ...languages].join("\n"),
@@ -419,7 +419,7 @@ function llmsFull(
   code = "en",
 ): string {
   const description = flatten(
-    message(catalog(copy, code), "workspaceSeoSummary", valuesFor(copy)),
+    message(catalog(copy, code), "appSeoSummary", valuesFor(copy)),
   );
   const header = document([
     heading(1, copy.appName),

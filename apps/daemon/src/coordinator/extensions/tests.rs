@@ -808,7 +808,7 @@ async fn a_plugins_server_is_listed_and_turned_off_and_on_on_its_own() {
         .all(|package| package.disabled_servers.is_empty()));
 }
 
-/// An imported package is given the default rule, every console's console and project sessions of
+/// An imported package is given the default rule, every workspace's hub and project sessions of
 /// every agent, so it reaches sessions without a rules dialog.
 #[tokio::test]
 async fn an_imported_package_is_given_the_default_rule() {
@@ -821,7 +821,7 @@ async fn an_imported_package_is_given_the_default_rule() {
     .unwrap();
     let rules = state.store.extension_rules(&package.id).unwrap();
     assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].console_ids, None);
+    assert_eq!(rules[0].workspace_ids, None);
     assert_eq!(
         rules[0].session_kinds,
         crate::protocol::ExtensionSessionKinds::Both

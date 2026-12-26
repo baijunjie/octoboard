@@ -9,13 +9,13 @@ use serde::{Deserialize, Serialize};
 use super::agents::AgentId;
 use super::fields::present_option;
 
-/// A scheduled task as the daemon stores it. A console session of `console_id` is started when
+/// A scheduled task as the daemon stores it. A hub session of `workspace_id` is started when
 /// `project_id` is null, else a project session of that project.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScheduledTask {
     pub id: String,
-    pub console_id: String,
+    pub workspace_id: String,
     pub project_id: Option<String>,
     /// What the session is started with, as the session dialog's New conversation offers it.
     pub launch: ScheduledTaskLaunch,
@@ -26,7 +26,7 @@ pub struct ScheduledTask {
     /// A disabled task does not run on its schedule.
     pub enabled: bool,
     /// Whether the session a run starts is archived once its first turn ends while it is not
-    /// waiting on the user. Read at each run; a session that reports to a console session is left
+    /// waiting on the user. Read at each run; a session that reports to a hub session is left
     /// to that session's own archiving on its `done` report, so this does nothing for it.
     pub auto_archive: bool,
     /// How old a missed occurrence may be, in hours, and still be made up by one catch-up run;
@@ -142,13 +142,13 @@ pub struct ScheduledTaskLaunch {
     #[cfg_attr(test, ts(optional))]
     pub title: Option<String>,
     /// Absent, with no `account` either, leaves it to each run: the project's default agent, else
-    /// the console's, or the next added agent when none of its accounts can be used. Absent beside
+    /// the workspace's, or the next added agent when none of its accounts can be used. Absent beside
     /// an account, it is that account's agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub agent: Option<AgentId>,
     /// The account, by id. Absent leaves the choice to the project's reference, else the
-    /// console's, at each run, or another account of the agent when that one cannot be used; an
+    /// workspace's, at each run, or another account of the agent when that one cannot be used; an
     /// explicit `null` chooses the default account. A run keeps to the account named here.
     #[serde(
         default,
@@ -157,7 +157,7 @@ pub struct ScheduledTaskLaunch {
     )]
     #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
     pub account: Option<Option<String>>,
-    /// Absent inherits the project's (or console's) setting at each run; an explicit `null`
+    /// Absent inherits the project's (or workspace's) setting at each run; an explicit `null`
     /// leaves the choice to the agent; a value pins the model.
     #[serde(
         default,
@@ -175,12 +175,12 @@ pub struct ScheduledTaskLaunch {
     #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
     pub effort: Option<Option<String>>,
     /// The compatibility switches the session holds its own value for, by setting id; one left
-    /// out follows the project's, else the console's, else the agent's value. Absent in a request
+    /// out follows the project's, else the workspace's, else the agent's value. Absent in a request
     /// holds none.
     #[serde(default)]
     pub compatibility: BTreeMap<String, bool>,
-    /// The console session a project task's session reports to; absent for none. Ignored for a
-    /// console task.
+    /// The hub session a project task's session reports to; absent for none. Ignored for a
+    /// workspace task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub bound_to: Option<String>,
@@ -327,7 +327,7 @@ pub enum ScheduledRunTrigger {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ScheduledRunOutcome {
     /// The session `session` was started and handed the prompt (and the script's result, for a
-    /// task with a script). `started_independent` is true when the task names a console session
+    /// task with a script). `started_independent` is true when the task names a hub session
     /// to report to that could not take sessions by then (archived, deleted or still starting),
     /// so the session was started reporting to none.
     Started {
@@ -529,15 +529,15 @@ mod tests {
     fn the_requests_read_what_a_client_sends() {
         let create: RequestBody = serde_json::from_value(json!({
             "type": "create_scheduled_task",
-            "console_id": "c-1",
+            "workspace_id": "c-1",
             "prompt": "Check the build",
             "schedule": {"kind": "manual"},
         }))
         .unwrap();
         assert!(matches!(
             create,
-            RequestBody::CreateScheduledTask { console_id, project_id: None, launch: None, prompt, schedule: Schedule::Manual, enabled: true, auto_archive: false, catch_up_hours: 0, script: None }
-                if console_id == "c-1" && prompt == "Check the build"
+            RequestBody::CreateScheduledTask { workspace_id, project_id: None, launch: None, prompt, schedule: Schedule::Manual, enabled: true, auto_archive: false, catch_up_hours: 0, script: None }
+                if workspace_id == "c-1" && prompt == "Check the build"
         ));
 
         let update: RequestBody = serde_json::from_value(json!({
@@ -548,7 +548,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             update,
-            RequestBody::UpdateScheduledTask { task, console_id: None, project_id: None, launch: None, prompt: Some(prompt), schedule: None, auto_archive: None, catch_up_hours: None, script: None }
+            RequestBody::UpdateScheduledTask { task, workspace_id: None, project_id: None, launch: None, prompt: Some(prompt), schedule: None, auto_archive: None, catch_up_hours: None, script: None }
                 if task == "t-1" && prompt == "Another"
         ));
 
@@ -578,7 +578,7 @@ mod tests {
         let created = |extra: serde_json::Value| {
             let mut request = json!({
                 "type": "create_scheduled_task",
-                "console_id": "c-1",
+                "workspace_id": "c-1",
                 "prompt": "Check the build",
                 "schedule": {"kind": "manual"},
             });
@@ -613,7 +613,7 @@ mod tests {
         for wrong in [json!(-1), json!("6"), json!(1.5)] {
             assert!(serde_json::from_value::<RequestBody>(json!({
                 "type": "create_scheduled_task",
-                "console_id": "c-1",
+                "workspace_id": "c-1",
                 "prompt": "x",
                 "schedule": {"kind": "manual"},
                 "catch_up_hours": wrong,
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(CATCH_UP_HOURS, [0, 1, 6, 12, 24, 72, 168]);
     }
 
-    /// An update's `project_id` tells a missing key (leave the project) from `null` (make a console
+    /// An update's `project_id` tells a missing key (leave the project) from `null` (make a workspace
     /// task) from a project id, and a create can be asked to start disabled.
     #[test]
     fn an_updates_project_id_is_tri_state_and_a_create_can_start_disabled() {
@@ -663,7 +663,7 @@ mod tests {
 
         let create: RequestBody = serde_json::from_value(json!({
             "type": "create_scheduled_task",
-            "console_id": "c-1",
+            "workspace_id": "c-1",
             "prompt": "Check the build",
             "schedule": {"kind": "manual"},
             "enabled": false,
@@ -836,7 +836,7 @@ mod tests {
 
         let create: RequestBody = serde_json::from_value(json!({
             "type": "create_scheduled_task",
-            "console_id": "c-1",
+            "workspace_id": "c-1",
             "prompt": "",
             "schedule": {"kind": "manual"},
             "script": {"source": {"kind": "inline", "text": "true"}, "condition": "never", "timeout_seconds": 5},

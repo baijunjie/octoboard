@@ -19,8 +19,8 @@ final class NavigationButtonsUITests: UITestCase {
 
   @MainActor
   func testBackKeepsTheSystemColorItsHistoryMenuAndItsSwipe() throws {
-    launch(Self.purple + ["-demoSheet", "consoleMemory", "-demoEmptyMemory", "YES"])
-    let list = app.navigationBars["Console memory"].waitOrFail()
+    launch(Self.purple + ["-demoSheet", "workspaceMemory", "-demoEmptyMemory", "YES"])
+    let list = app.navigationBars["Workspace memory"].waitOrFail()
     try expectNeutral(list.buttons["Close"])
     let form = app.navigationBars["Add memory entry"]
 
@@ -32,7 +32,7 @@ final class NavigationButtonsUITests: UITestCase {
     let below = form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: 300))
     back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1, thenDragTo: below)
     attach("History menu")
-    tapMenuItem("Console memory")
+    tapMenuItem("Workspace memory")
     form.waitGone()
 
     tap("Add entry")
@@ -54,7 +54,7 @@ final class NavigationButtonsUITests: UITestCase {
 
   @MainActor
   func testASheetsCancelIsACloseButtonNamedCancel() throws {
-    launch(Self.purple + ["-demoSheet", "newConsole"])
+    launch(Self.purple + ["-demoSheet", "newWorkspace"])
     let cancel = app.navigationBars.buttons["Cancel"].firstMatch.waitOrFail()
     attach("Sheet with Cancel")
     try expectNeutral(cancel)

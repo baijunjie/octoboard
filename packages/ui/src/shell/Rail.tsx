@@ -6,9 +6,9 @@ import type { ShownStatusKind } from "../sessions/sessionStatus";
 import { isolate } from "../i18n/isolate";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { isRailPeekArea, PHONE_SLIDE_AWAY } from "../layout/paneOverlay";
-import type { Console } from "../protocol";
+import type { Workspace } from "../protocol";
 import { statusLabel } from "../sessions/sessionLabel";
-import { consoleMenu, type ConsoleMenuHandlers } from "../sidebar/menus";
+import { workspaceMenu, type WorkspaceMenuHandlers } from "../sidebar/menus";
 import type { OpenSettings } from "../settings/settingsLauncher";
 import { RailRemoteDevices, REMOTE_DEVICES_BUTTON_ID } from "./RailRemoteDevices";
 import { RailScheduledTasks } from "./RailScheduledTasks";
@@ -20,11 +20,11 @@ import { RailUpdateEntry } from "./RailUpdateEntry";
 import { RailForwardsEntry } from "./RailForwardsEntry";
 import { RailCountBadge } from "./RailCountBadge";
 import type { ProcessJump } from "../process/processJump";
-import { useArchivedOwnerSessions, useConsoleStatusCounts, useDaemonStore } from "../store";
+import { useArchivedOwnerSessions, useWorkspaceStatusCounts, useDaemonStore } from "../store";
 import { ActionMenu } from "../components/menus/ActionMenu";
 import { CHROME_BUTTON_FILLS, CHROME_CURRENT_FILLS, ChromeButton } from "./ChromeButton";
-import { ConsoleAvatar } from "./ConsoleAvatar";
-import { ConsoleAvatarBadge } from "./ConsoleAvatarBadge";
+import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { WorkspaceAvatarBadge } from "./WorkspaceAvatarBadge";
 import { NotificationsBell } from "./NotificationsBell";
 import { useListMotion } from "../components/motion/useListMotion";
 import { HeadedTooltip } from "../components/hint/HeadedTooltip";
@@ -33,7 +33,7 @@ import { BadgeAnchor, Button, FIXED_SMALL_ICON_BUTTONS_CLASS } from "../primitiv
 
 const TOOLTIP_STATUSES: readonly ShownStatusKind[] = ["waiting_user", "dormant", "paused", "done", "idle", "delegated", "background", "working", "starting", "switching", "reconnecting", "unknown", "interrupted"];
 
-const NEW_CONSOLE_ID = "rail-new-console";
+const NEW_WORKSPACE_ID = "rail-new-workspace";
 
 /** At the tablet boundary and below a rail that is `onDemand` leaves the row and lies over the open
  * drawer's card (`drawerClass` in `layout/paneOverlay.tsx`, whose `max-tablet:` padding leaves the
@@ -49,24 +49,24 @@ const ON_DEMAND_FRAME =
 const ON_DEMAND_OPEN = "max-tablet:opacity-100";
 const ON_DEMAND_AWAY = `max-tablet:opacity-0 max-tablet:invisible ${PHONE_SLIDE_AWAY}`;
 
-/** Puts focus on the rail's New console button, by identity (the console tiles come before it), or, where the rail has
+/** Puts focus on the rail's New workspace button, by identity (the workspace tiles come before it), or, where the rail has
  * none (the daemon is not usable), on its Remote devices button. */
-export function focusNewConsole(): void {
-  (document.getElementById(NEW_CONSOLE_ID) ?? document.getElementById(REMOTE_DEVICES_BUTTON_ID))?.focus();
+export function focusNewWorkspace(): void {
+  (document.getElementById(NEW_WORKSPACE_ID) ?? document.getElementById(REMOTE_DEVICES_BUTTON_ID))?.focus();
 }
 
-/** One console on the rail: its avatar, marked with what is going on in it, and the current one on the current fill. The tooltip and accessible name count the console's sessions by shown status.
- * The decorative badge has no tooltip of its own. A right-click offers the console's own actions, from a menu whose trigger is not drawn: the
+/** One workspace on the rail: its avatar, marked with what is going on in it, and the current one on the current fill. The tooltip and accessible name count the workspace's sessions by shown status.
+ * The decorative badge has no tooltip of its own. A right-click offers the workspace's own actions, from a menu whose trigger is not drawn: the
  * sidebar's header has the same menu on a visible button. */
-const ConsoleTile = memo(function ConsoleTile({
-  console: thisConsole,
+const WorkspaceTile = memo(function WorkspaceTile({
+  workspace: thisWorkspace,
   current,
   onSelect,
   onHoverChange,
   hoverOpensSidebar,
   handlers,
 }: {
-  console: Console;
+  workspace: Workspace;
   current: boolean;
   onSelect: () => void;
   /** A mouse pointer entered or left the avatar; touch and pen are ignored. */
@@ -76,23 +76,23 @@ const ConsoleTile = memo(function ConsoleTile({
    * name), so a mouse user with the docked sidebar hidden never reads those words; the activity
    * is reachable there only from the session rows' own status glyphs. */
   hoverOpensSidebar: boolean;
-  handlers: ConsoleMenuHandlers;
+  handlers: WorkspaceMenuHandlers;
 }): React.ReactElement {
   const t = useT();
   const memory = useDaemonStore((s) => s.settings.memory_enabled);
-  // Read here rather than handed down, so an event about a session renders only its console's tile.
-  const counts = useConsoleStatusCounts(thisConsole.id);
+  // Read here rather than handed down, so an event about a session renders only its workspace's tile.
+  const counts = useWorkspaceStatusCounts(thisWorkspace.id);
   const language = useCurrentLanguage();
-  const sessions = useArchivedOwnerSessions(thisConsole.id);
+  const sessions = useArchivedOwnerSessions(thisWorkspace.id);
   const tileRef = useRef<HTMLDivElement>(null);
   const entries = TOOLTIP_STATUSES.filter((kind) => counts[kind]).map((kind) => ({
     kind,
     count: counts[kind]!,
     text: t("rail.statusCount", { status: statusLabel(t, kind), count: counts[kind]! }),
   }));
-  const label = entries.length ? t("session.status.named", { name: isolate(thisConsole.name), status: joinPhrases(language, entries.map((entry) => entry.text)) }) : thisConsole.name;
+  const label = entries.length ? t("session.status.named", { name: isolate(thisWorkspace.name), status: joinPhrases(language, entries.map((entry) => entry.text)) }) : thisWorkspace.name;
   const tooltip = entries.length ? (
-    <HeadedTooltip heading={thisConsole.name}>
+    <HeadedTooltip heading={thisWorkspace.name}>
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5">
         {entries.map(({ kind, count }) => (
           <React.Fragment key={kind}>
@@ -102,9 +102,9 @@ const ConsoleTile = memo(function ConsoleTile({
         ))}
       </dl>
     </HeadedTooltip>
-  ) : thisConsole.name;
+  ) : thisWorkspace.name;
   return (
-    <div ref={tileRef} data-list-motion={thisConsole.id} className="flex">
+    <div ref={tileRef} data-list-motion={thisWorkspace.id} className="flex">
       <BadgeAnchor>
         <Button
           tooltip={tooltip}
@@ -126,39 +126,39 @@ const ConsoleTile = memo(function ConsoleTile({
           onPress={onSelect}
           onMouseHoverChange={onHoverChange}
           // Round, with the avatar 4px inside it, so the fill shows around the avatar as it shows around a rail button's
-          // glyph and the current console's circle matches the current page button's (by the user's decision).
+          // glyph and the current workspace's circle matches the current page button's (by the user's decision).
           className={`size-8 min-w-0 rounded-full p-0 ${current ? CHROME_CURRENT_FILLS : CHROME_BUTTON_FILLS}`}
         >
-          <ConsoleAvatar name={thisConsole.name} icon={thisConsole.icon} className="size-6" />
+          <WorkspaceAvatar name={thisWorkspace.name} icon={thisWorkspace.icon} className="size-6" />
         </Button>
-        <ConsoleAvatarBadge waiting={Boolean(counts.waiting_user)} count={Object.values(counts).reduce((sum, count) => sum + count, 0)} />
+        <WorkspaceAvatarBadge waiting={Boolean(counts.waiting_user)} count={Object.values(counts).reduce((sum, count) => sum + count, 0)} />
       </BadgeAnchor>
       <ActionMenu
         className="hidden"
-        label={t("sidebar.console.actions", { name: isolate(thisConsole.name) })}
+        label={t("sidebar.workspace.actions", { name: isolate(thisWorkspace.name) })}
         tooltip={false}
-        items={consoleMenu(t, thisConsole, handlers, sessions, { memory })}
+        items={workspaceMenu(t, thisWorkspace, handlers, sessions, { memory })}
         contextTargetRef={tileRef}
       />
     </div>
   );
 });
 
-/** The console menu's handlers serve the avatars' menus; `onOpenDialog` also opens New console. */
-interface RailProps extends ConsoleMenuHandlers {
-  consoles: Console[];
-  /** The current console, which the sidebar shows unless it is previewing another. */
-  currentConsoleId?: string;
+/** The workspace menu's handlers serve the avatars' menus; `onOpenDialog` also opens New workspace. */
+interface RailProps extends WorkspaceMenuHandlers {
+  workspaces: Workspace[];
+  /** The current workspace, which the sidebar shows unless it is previewing another. */
+  currentWorkspaceId?: string;
   selectedSessionId?: string;
-  onSelectConsole: (consoleId: string) => void;
-  /** The pointer is on a console's avatar: with the docked sidebar hidden, that floats it in
-   * showing this console. */
-  onConsoleEnter: (consoleId: string) => void;
-  onConsoleLeave: () => void;
+  onSelectWorkspace: (workspaceId: string) => void;
+  /** The pointer is on a workspace's avatar: with the docked sidebar hidden, that floats it in
+   * showing this workspace. */
+  onWorkspaceEnter: (workspaceId: string) => void;
+  onWorkspaceLeave: () => void;
   onRailHoverChange?: (hovered: boolean) => void;
   /** Whether the hidden sidebar can float in on hovering an avatar right now. */
   hoverOpensSidebar: boolean;
-  /** The Remote devices page shows in place of the session UI, which the Remote devices button says and no console's
+  /** The Remote devices page shows in place of the session UI, which the Remote devices button says and no workspace's
    * tile does; `onOpenRemoteDevices` shows it. */
   remoteDevicesShown: boolean;
   onOpenRemoteDevices: () => void;
@@ -179,8 +179,8 @@ interface RailProps extends ConsoleMenuHandlers {
    * failed to start): the rail holds only the Remote devices button, which does not need it. */
   offline?: boolean;
   /** At the tablet boundary and below the rail is not in the row but comes in with the sidebar's
-   * drawer. False where there is no drawer (no console): the rail is then the only way to New
-   * console and Settings, so it stays in the row. */
+   * drawer. False where there is no drawer (no workspace): the rail is then the only way to New
+   * workspace and Settings, so it stays in the row. */
   onDemand: boolean;
   /** The rail is out of the window for now (`onDemand`, at the tablet boundary and below, the drawer
    * closed): out of reach too, not focusable, skipped by the region cycle and hidden from assistive
@@ -189,8 +189,8 @@ interface RailProps extends ConsoleMenuHandlers {
 }
 
 /**
- * The left rail, the window chrome's second half beside the top bar: at the top the console
- * switcher (one avatar per console, in their order, then New console), under it, in the application's own window, the
+ * The left rail, the window chrome's second half beside the top bar: at the top the workspace
+ * switcher (one avatar per workspace, in their order, then New workspace), under it, in the application's own window, the
  * Remote devices button (`RailRemoteDevices`), at the bottom, pushed down,
  * the waiting count, the notifications bell (browser only, while the permission is undecided), the
  * account quota entry and Settings. It sits at the reading direction's start, like the sidebar, and
@@ -202,12 +202,12 @@ interface RailProps extends ConsoleMenuHandlers {
  * and below an `onDemand` rail leaves the row and comes in with the sidebar's drawer (`ON_DEMAND_FRAME`).
  */
 export function Rail({
-  consoles,
-  currentConsoleId,
+  workspaces,
+  currentWorkspaceId,
   selectedSessionId,
-  onSelectConsole,
-  onConsoleEnter,
-  onConsoleLeave,
+  onSelectWorkspace,
+  onWorkspaceEnter,
+  onWorkspaceLeave,
   onRailHoverChange,
   hoverOpensSidebar,
   remoteDevicesShown,
@@ -228,7 +228,7 @@ export function Rail({
   offline = false,
 }: RailProps): React.ReactElement {
   const t = useT();
-  const consolesRef = useListMotion<HTMLDivElement>({ descendants: true });
+  const workspacesRef = useListMotion<HTMLDivElement>({ descendants: true });
 
   return (
     <nav
@@ -245,33 +245,33 @@ export function Rail({
       className={`flex w-(--rail-width) shrink-0 flex-col items-center gap-2 py-2 select-none ${FIXED_SMALL_ICON_BUTTONS_CLASS} ${onDemand ? `${ON_DEMAND_FRAME} ${away ? ON_DEMAND_AWAY : ON_DEMAND_OPEN}` : ""}`}
     >
       {offline ? (
-        // Only what needs no daemon: the daemon is not there to give consoles, sessions, accounts or settings.
+        // Only what needs no daemon: the daemon is not there to give workspaces, sessions, accounts or settings.
         <RailRemoteDevices shown={remoteDevicesShown} onPress={onOpenRemoteDevices} />
       ) : (
         <>
           {/* Gives way in a window too short for everything: the Remote devices button below
               (`RailRemoteDevices`) and the bottom group never leave the rail. */}
-          <div ref={consolesRef} className="relative flex min-h-0 shrink flex-col items-center gap-2">
-            {/* More consoles than fit scroll here, the scrollbar left out: the rail is too narrow for
+          <div ref={workspacesRef} className="relative flex min-h-0 shrink flex-col items-center gap-2">
+            {/* More workspaces than fit scroll here, the scrollbar left out: the rail is too narrow for
                 one, which leaves the fade as the only thing saying there are more. Its padding keeps the
                 tiles' focus rings and badges inside the scroll viewport: 8px at the sides, where an avatar's
                 widest count badge (99+) overhangs by about 6px, and 4px above and below, where every badge and
                 ring overhangs by 4px; the negative margin takes the room of that padding back out of the stack. */}
             <FadedScroller hideScrollBar className="relative -my-1 flex min-h-0 flex-col items-center gap-2 overscroll-contain px-2 py-1">
-              {consoles.map((c) => (
-                <ConsoleTile
+              {workspaces.map((c) => (
+                <WorkspaceTile
                   key={c.id}
-                  console={c}
-                  current={c.id === currentConsoleId && !remoteDevicesShown && !scheduledTasksShown}
-                  onSelect={() => onSelectConsole(c.id)}
+                  workspace={c}
+                  current={c.id === currentWorkspaceId && !remoteDevicesShown && !scheduledTasksShown}
+                  onSelect={() => onSelectWorkspace(c.id)}
                   hoverOpensSidebar={hoverOpensSidebar}
-                  onHoverChange={(hovered) => (hovered ? onConsoleEnter(c.id) : onConsoleLeave())}
+                  onHoverChange={(hovered) => (hovered ? onWorkspaceEnter(c.id) : onWorkspaceLeave())}
                   handlers={{ onOpenDialog, onSelectSession, onOpenArchive }}
                 />
               ))}
             </FadedScroller>
-            <div data-list-motion="new-console" className="flex shrink-0">
-              <ChromeButton id={NEW_CONSOLE_ID} label={t("rail.newConsole")} onPress={() => onOpenDialog({ kind: "new-console" })} tooltipPlacement="end" className="shrink-0">
+            <div data-list-motion="new-workspace" className="flex shrink-0">
+              <ChromeButton id={NEW_WORKSPACE_ID} label={t("rail.newWorkspace")} onPress={() => onOpenDialog({ kind: "new-workspace" })} tooltipPlacement="end" className="shrink-0">
                 <Plus className="size-4" />
               </ChromeButton>
             </div>

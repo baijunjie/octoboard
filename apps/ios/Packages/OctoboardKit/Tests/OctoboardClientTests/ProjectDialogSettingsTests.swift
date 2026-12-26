@@ -8,7 +8,7 @@ private typealias F = ProtocolFixtures
 
 private func settingsProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Project {
   try JSONDecoder().decode(
-    ControlOutput.Project.self, from: Data(F.frame(F.project(id: "p1", console: "c1", name: "api", fields)).utf8))
+    ControlOutput.Project.self, from: Data(F.frame(F.project(id: "p1", workspace: "c1", name: "api", fields)).utf8))
 }
 
 private func update(_ body: ControlInput.RequestBody?) -> ControlInput.RequestBody.UpdateProject? {
@@ -92,7 +92,7 @@ private func update(_ body: ControlInput.RequestBody?) -> ControlInput.RequestBo
   @Test func theAddRequestSendsOnlyWhatIsSet() {
     var draft = ProjectDraft(directory: "/a")
     draft.agent = .agent("claude")
-    guard case .addProject(let bare) = ProjectForm.addRequest(draft, console: "c1") else { return }
+    guard case .addProject(let bare) = ProjectForm.addRequest(draft, workspace: "c1") else { return }
     #expect(bare.accounts == nil)
     #expect(bare.launch == nil)
     if case .absent = bare.gitWorkflow {} else { Issue.record("no workflow expected") }
@@ -100,7 +100,7 @@ private func update(_ body: ControlInput.RequestBody?) -> ControlInput.RequestBo
     draft.accounts["codex"] = .inherit
     AgentLaunches.setEffort(&draft.launch, agent: "claude", "high")
     draft.gitWorkflow.revertGate = true
-    guard case .addProject(let add) = ProjectForm.addRequest(draft, console: "c1") else { return }
+    guard case .addProject(let add) = ProjectForm.addRequest(draft, workspace: "c1") else { return }
     #expect(add.accounts?.count == 1)
     #expect(add.accounts?["claude"] == .some(.default))
     #expect(add.launch?["claude"]?.effort == .value("high"))
@@ -119,7 +119,7 @@ private func update(_ body: ControlInput.RequestBody?) -> ControlInput.RequestBo
     draft.accounts["claude"] = .default
     AgentLaunches.setModel(&draft.launch, agent: "claude", "opus")
     draft.gitWorkflow.development = .worktree
-    guard case .addProject(let add) = ProjectForm.addRequest(draft, console: "c1") else { return }
+    guard case .addProject(let add) = ProjectForm.addRequest(draft, workspace: "c1") else { return }
     #expect(add.accounts == nil)
     #expect(add.launch == nil)
     if case .value = add.gitWorkflow {} else { Issue.record("workflow expected") }
@@ -156,10 +156,10 @@ private func update(_ body: ControlInput.RequestBody?) -> ControlInput.RequestBo
     #expect(AccountPickers.projectAccount(key: "") == .inherit)
   }
 
-  @Test func theDefaultAccountEndsTheChainAndInheritingTakesTheConsoles() {
-    #expect(AccountPickers.resolved(.default, consoleAccount: "c") == nil)
-    #expect(AccountPickers.resolved(.account(.init(id: "p")), consoleAccount: "c") == "p")
-    #expect(AccountPickers.resolved(.inherit, consoleAccount: "c") == "c")
+  @Test func theDefaultAccountEndsTheChainAndInheritingTakesTheWorkspaces() {
+    #expect(AccountPickers.resolved(.default, workspaceAccount: "c") == nil)
+    #expect(AccountPickers.resolved(.account(.init(id: "p")), workspaceAccount: "c") == "p")
+    #expect(AccountPickers.resolved(.inherit, workspaceAccount: "c") == "c")
   }
 
   @Test func anAccountThatIsNoLongerStoredCountsAsInheriting() throws {

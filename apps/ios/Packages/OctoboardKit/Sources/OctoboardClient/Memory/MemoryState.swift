@@ -1,10 +1,10 @@
 import Foundation
 import OctoboardProtocol
 
-/// Whose memory is shown: a console's, or the memory of the place a project is at (its host and stored path, shared by
+/// Whose memory is shown: a workspace's, or the memory of the place a project is at (its host and stored path, shared by
 /// every project there). Ported from the desktop window's `dialogs/memory/memoryTarget.ts`.
 public enum MemoryTarget: Equatable, Hashable, Sendable {
-  case console(String)
+  case workspace(String)
   /// A project, with the host and path of its place.
   case project(String, hostID: String, path: String)
 
@@ -12,20 +12,20 @@ public enum MemoryTarget: Equatable, Hashable, Sendable {
     self = .project(project.id, hostID: project.hostId, path: project.path)
   }
 
-  /// Whether the entries of this memory can be marked machine-only: a console's, not a place's.
-  public var flagsLocal: Bool { if case .console = self { true } else { false } }
+  /// Whether the entries of this memory can be marked machine-only: a workspace's, not a place's.
+  public var flagsLocal: Bool { if case .workspace = self { true } else { false } }
 
-  var console: String? { if case .console(let id) = self { id } else { nil } }
+  var workspace: String? { if case .workspace(let id) = self { id } else { nil } }
   var project: String? { if case .project(let id, _, _) = self { id } else { nil } }
 
-  public var list: ControlInput.RequestBody { .listMemories(.init(console: console, project: project)) }
+  public var list: ControlInput.RequestBody { .listMemories(.init(workspace: workspace, project: project)) }
   public func read(_ memory: String) -> ControlInput.RequestBody {
-    .readMemory(.init(console: console, project: project, memory: memory))
+    .readMemory(.init(workspace: workspace, project: project, memory: memory))
   }
   public func delete(_ memory: String) -> ControlInput.RequestBody {
-    .deleteMemory(.init(console: console, project: project, memory: memory))
+    .deleteMemory(.init(workspace: workspace, project: project, memory: memory))
   }
-  public var deleteAll: ControlInput.RequestBody { .deleteMemories(.init(console: console, project: project)) }
+  public var deleteAll: ControlInput.RequestBody { .deleteMemories(.init(workspace: workspace, project: project)) }
 
   /// The `save_memory` of a new entry (`editing` nil) or of an edit of the entry `editing` read at `version`.
   public func save(
@@ -33,14 +33,14 @@ public enum MemoryTarget: Equatable, Hashable, Sendable {
   ) -> ControlInput.RequestBody {
     .saveMemory(
       .init(
-        console: console, project: project, memory: editing?.id, summary: summary, content: content,
+        workspace: workspace, project: project, memory: editing?.id, summary: summary, content: content,
         local: flagsLocal ? local : nil, version: editing?.version))
   }
 
   /// Whether `scope`, one the daemon sent, is this memory. A scope of a kind this build does not know is nobody's.
   public func matches(_ scope: ControlOutput.MemoryScope) -> Bool {
     switch (self, scope) {
-    case (.console(let id), .console(let scope)): scope.consoleId == id
+    case (.workspace(let id), .workspace(let scope)): scope.workspaceId == id
     case (.project(_, let host, let path), .place(let place)): place.hostId == host && place.path == path
     default: false
     }

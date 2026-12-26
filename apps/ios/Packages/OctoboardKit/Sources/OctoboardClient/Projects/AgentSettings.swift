@@ -1,7 +1,7 @@
 import Foundation
 import OctoboardProtocol
 
-// The per-agent settings a console or project dialog holds (accounts, model, reasoning effort, compatibility
+// The per-agent settings a workspace or project dialog holds (accounts, model, reasoning effort, compatibility
 // switches), their diff into a request and their versioned paths: a port of the UI's `agents/agentFields.ts`. Which
 // agents and switches exist is the daemon's; nothing here names one.
 
@@ -120,7 +120,7 @@ public enum AgentLaunches {
   }
 }
 
-/// A project's per-agent accounts: inheriting the console's reference, the agent's default account, or a named one.
+/// A project's per-agent accounts: inheriting the workspace's reference, the agent's default account, or a named one.
 public enum ProjectAccounts {
   public typealias Map = [String: ControlOutput.ProjectAccount]
 

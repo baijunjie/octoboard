@@ -4,8 +4,8 @@ import { applyCompatibility } from "../agents/launchCompatibility";
 import { sameValue } from "../values/sameValue";
 import { defaultSessionAgent, isAgentAdded, isAgentUnavailable } from "../agents/agents";
 import { servedLabel } from "./fixtureProviders";
-import { type Agent, type ConsoleSessionColour, type Session, type SessionRecordPresence, type StandingNotice } from "../protocol";
-import { CONSOLE_SESSION_COLOURS } from "../sessions/sessionColours";
+import { type Agent, type HubSessionColour, type Session, type SessionRecordPresence, type StandingNotice } from "../protocol";
+import { HUB_SESSION_COLOURS } from "../sessions/sessionColours";
 import { sessionTitleParts } from "../sessions/sessionLabel";
 import { sessionIsBusy, sessionStopsAHandoff } from "../sessions/sessionStatus";
 import { applyDaemonEvent } from "../store";
@@ -40,16 +40,16 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
   // The daemon remembers its ordinal counter independently of session history. Seed it from
   // fixture ordinals once, so renaming or deleting a session never reuses an ordinal.
   const initial = store.getState();
-  const nextConsoleOrdinals = new Map([...initial.consoles.keys()].map((id) => {
-    const sessions = [...initial.sessions.values()].filter((session) => session.console_id === id && session.kind === "console");
+  const nextWorkspaceOrdinals = new Map([...initial.workspaces.keys()].map((id) => {
+    const sessions = [...initial.sessions.values()].filter((session) => session.workspace_id === id && session.kind === "hub");
     return [id, Math.max(0, ...sessions.map((session, index) => session.ordinal ?? index + 1)) + 1];
   }));
 
-  /** A console session's colour as the daemon assigns one: the first of the palette that no session of
-   * the console that is not archived wears (an interrupted one still holds its colour), else the first. */
-  const freshColour = (consoleId: string): ConsoleSessionColour => {
-    const used = new Set([...store.getState().sessions.values()].filter((session) => session.console_id === consoleId && session.kind === "console" && session.status !== "archived").map((session) => session.colour));
-    return CONSOLE_SESSION_COLOURS.find((colour) => !used.has(colour)) ?? CONSOLE_SESSION_COLOURS[0];
+  /** A hub session's colour as the daemon assigns one: the first of the palette that no session of
+   * the workspace that is not archived wears (an interrupted one still holds its colour), else the first. */
+  const freshColour = (workspaceId: string): HubSessionColour => {
+    const used = new Set([...store.getState().sessions.values()].filter((session) => session.workspace_id === workspaceId && session.kind === "hub" && session.status !== "archived").map((session) => session.colour));
+    return HUB_SESSION_COLOURS.find((colour) => !used.has(colour)) ?? HUB_SESSION_COLOURS[0];
   };
   const recordsPresence = (ids: string[]): SessionRecordPresence => {
     let presence: SessionRecordPresence = "absent";
@@ -197,22 +197,22 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       if (isAgentUnavailable(current.agentAvailability, body.agent)) return fail({ code: "agent_not_available", params: { agent: servedLabel(body.agent) }, message: `${servedLabel(body.agent)} is not available` });
       if (!isAgentAdded(current.settings.added_agents, body.agent)) return fail(agentNotAdded(body.agent));
       if (body.account != null && !current.settings.accounts.some((account) => account.id === body.account && account.agent === body.agent)) return fail({ code: "unknown_account", params: { account: body.account }, message: `unknown account ${body.account}` });
-      const owner = current.consoles.get(session.console_id);
-      if (!owner) return fail({ code: "unknown_console", params: { console: session.console_id }, message: `unknown console ${session.console_id}` });
+      const owner = current.workspaces.get(session.workspace_id);
+      if (!owner) return fail({ code: "unknown_workspace", params: { workspace: session.workspace_id }, message: `unknown workspace ${session.workspace_id}` });
       const project = session.project_id ? current.projects.get(session.project_id) : undefined;
       const account = launchAccount(owner, project, body.agent, body.account);
       refuseIfDisabled(body.agent, account);
       refuseIfNotSignedIn(body.agent, account);
       refuseIfSharingChanges(account?.id);
-      const ordinal = nextConsoleOrdinals.get(owner.id) ?? 1;
-      if (!project) nextConsoleOrdinals.set(owner.id, ordinal + 1);
+      const ordinal = nextWorkspaceOrdinals.get(owner.id) ?? 1;
+      if (!project) nextWorkspaceOrdinals.set(owner.id, ordinal + 1);
       // The receiving session takes the original's place; the original is archived and what it
       // owned is bound to the new one.
       const defaultTitle = session.default_title ?? session.title;
       const received: Session = {
         id: `s-gallery-opened-${++openedSessionCount}`,
         agent: body.agent,
-        console_id: session.console_id,
+        workspace_id: session.workspace_id,
         project_id: session.project_id,
         host_id: session.host_id,
         kind: session.kind,
@@ -251,14 +251,14 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       if (scenario.sessionReleaseError) {
         const movedTo = scenario.sessionReleaseMovedTo;
         if (movedTo) {
-          // As the daemon's transfer: a coordinator stays one under a console session, and is a worker under any other owner.
-          const stays = session.role === "coordinator" && store.getState().sessions.get(movedTo)?.kind === "console";
+          // As the daemon's transfer: a coordinator stays one under a hub session, and is a worker under any other owner.
+          const stays = session.role === "coordinator" && store.getState().sessions.get(movedTo)?.kind === "hub";
           store.setState((state) => ({ sessions: new Map(state.sessions).set(session.id, { ...session, bound_to: movedTo, role: stays ? "coordinator" : "worker" }) }));
         }
         return fail(scenario.sessionReleaseError);
       }
       // Refused with the daemon's codes and English messages.
-      if (session.kind === "console") return fail({ code: "console_session_never_bound", params: { session: session.id }, message: `\`${session.id}\` is a console session, which is never bound, so it has no owner to be released from` });
+      if (session.kind === "hub") return fail({ code: "hub_session_never_bound", params: { session: session.id }, message: `\`${session.id}\` is a hub session, which is never bound, so it has no owner to be released from` });
       if (!session.bound_to) return fail({ code: "session_not_bound", params: { session: session.id }, message: `\`${session.id}\` is not bound to any owner, so there is nothing to release` });
       // Whatever the session owns stays bound to it, and so do its branches; only its own binding goes.
       store.setState((state) => ({ sessions: new Map(state.sessions).set(session.id, { ...session, bound_to: null, role: "coordinator" }) }));
@@ -269,7 +269,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       const session = sessions.get(body.session);
       if (!session) return fail({ code: "unknown_session", params: { session: body.session }, message: `unknown session ${body.session}` });
       // Refused with the daemon's codes and English messages, in the order it checks them.
-      if (session.kind === "console") return fail({ code: "console_session_never_bound", params: { session: session.id }, message: `\`${session.id}\` is a console session, and a console session cannot be bound to another session` });
+      if (session.kind === "hub") return fail({ code: "hub_session_never_bound", params: { session: session.id }, message: `\`${session.id}\` is a hub session, and a hub session cannot be bound to another session` });
       if (session.status === "archived") return fail({ code: "session_archived", params: { session: session.id }, message: `\`${session.id}\` is archived, so it cannot be bound to an owner` });
       if (session.bound_to) return fail({ code: "session_already_bound", params: { session: session.id }, message: `\`${session.id}\` is already bound to \`${session.bound_to}\`: only an unbound session can be bound to an owner` });
       const owner = sessions.get(body.owner);
@@ -278,16 +278,16 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       const label = (named: Session) => `\`${named.id}\` ("${named.title.split(/\s+/).filter(Boolean).join(" ")}")`;
       const cannotOwn = (reason: string) => fail({ code: "owner_cannot_own", params: { session: session.id, owner: owner.id }, message: reason });
       if (owner.id === session.id) return cannotOwn(`${label(session)} cannot be its own owner`);
-      if (owner.console_id !== session.console_id) return cannotOwn(`${label(owner)} belongs to another console, and an owner must be in the console of the session it owns`);
+      if (owner.workspace_id !== session.workspace_id) return cannotOwn(`${label(owner)} belongs to another workspace, and an owner must be in the workspace of the session it owns`);
       if (owner.kind === "project") {
         if (owner.project_id !== session.project_id) return cannotOwn(`${label(owner)} is a session of another project, and a project session owns only sessions of its own project`);
         if (owner.role === "worker") return cannotOwn(`${label(owner)} reports to a session and cannot own sessions of its own: orchestration is at most two levels deep`);
         const owned = [...sessions.values()].filter((other) => other.bound_to === session.id);
-        if (owned.length > 0) return cannotOwn(`${label(session)} has sessions of its own (${owned.map((other) => `\`${other.id}\``).join(", ")}), and a session bound to a project session cannot own any: only a console session can own it`);
+        if (owned.length > 0) return cannotOwn(`${label(session)} has sessions of its own (${owned.map((other) => `\`${other.id}\``).join(", ")}), and a session bound to a project session cannot own any: only a hub session can own it`);
       }
       if (owner.status === "interrupted" || owner.status === "archived" || owner.status === "starting") return cannotOwn(`${label(owner)} is not running`);
-      // Under a console session it stays the coordinator it is; under a project session it becomes a worker.
-      store.setState((state) => ({ sessions: new Map(state.sessions).set(session.id, { ...session, bound_to: owner.id, role: owner.kind === "console" ? session.role : "worker" }) }));
+      // Under a hub session it stays the coordinator it is; under a project session it becomes a worker.
+      store.setState((state) => ({ sessions: new Map(state.sessions).set(session.id, { ...session, bound_to: owner.id, role: owner.kind === "hub" ? session.role : "worker" }) }));
       return { type: "ack", id: null };
     },
     set_session_pinned: (body) => {
@@ -371,8 +371,8 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
     open_session: (body) => {
       if (scenario.sessionOpenError) return fail(scenario.sessionOpenError);
       const current = store.getState();
-      const owner = current.consoles.get(body.console_id);
-      if (!owner) return fail({ code: "unknown_console", params: { console: body.console_id }, message: `unknown console ${body.console_id}` });
+      const owner = current.workspaces.get(body.workspace_id);
+      if (!owner) return fail({ code: "unknown_workspace", params: { workspace: body.workspace_id }, message: `unknown workspace ${body.workspace_id}` });
       const project = body.project_id ? current.projects.get(body.project_id) : undefined;
       if (body.project_id && !project) return fail({ code: "unknown_project", params: { project: body.project_id }, message: `unknown project ${body.project_id}` });
       const agent = body.agent ?? defaultSessionAgent(owner, project);
@@ -394,16 +394,16 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         at: Date.now(),
       } : undefined;
       const standing = [unconfirmed, notFound].filter((notice): notice is StandingNotice => notice !== undefined);
-      const ordinal = nextConsoleOrdinals.get(owner.id) ?? 1;
-      if (!project) nextConsoleOrdinals.set(owner.id, ordinal + 1);
+      const ordinal = nextWorkspaceOrdinals.get(owner.id) ?? 1;
+      if (!project) nextWorkspaceOrdinals.set(owner.id, ordinal + 1);
       const defaultTitle = (body.default_title?.trim() || undefined) ?? project?.name ?? owner.name;
       const session: Session = {
         id: `s-gallery-opened-${++openedSessionCount}`,
         agent,
-        console_id: owner.id,
+        workspace_id: owner.id,
         project_id: project?.id ?? null,
         host_id: project?.host_id ?? "local",
-        kind: project ? "project" : "console",
+        kind: project ? "project" : "hub",
         role: project && body.bound_to ? "worker" : "coordinator",
         origin: "user",
         title: body.title?.trim() || defaultTitle,
@@ -508,17 +508,17 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         doomed.add(session.id);
         all.filter((s) => s.bound_to === session.id).forEach(deleteGroup);
       };
-      // The scope is the project's, the console session's, or with neither the console's
-      // console sessions.
+      // The scope is the project's, the hub session's, or with neither the workspace's
+      // hub sessions.
       all
         .filter(
           (s) =>
-            s.console_id === body.console &&
+            s.workspace_id === body.workspace &&
             (body.project !== undefined
               ? s.project_id === body.project
-              : body.console_session !== undefined
-                ? s.bound_to === body.console_session
-                : s.kind === "console"),
+              : body.hub_session !== undefined
+                ? s.bound_to === body.hub_session
+                : s.kind === "hub"),
         )
         .forEach(deleteGroup);
       refuseLocked(all.filter((record) => doomed.has(record.id)));
@@ -531,7 +531,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
     list_pages: (body) => {
       const refused = scenario.pageListErrors?.[body.session];
       if (refused) return fail(refused);
-      // As the real client's reply reaches the reducer, so a console session with no fixture pages ends up listed as
+      // As the real client's reply reaches the reducer, so a hub session with no fixture pages ends up listed as
       // empty rather than not listed yet, and the session counts as listed (what the Report panel's reactions to a
       // page pushed or edited afterwards wait for).
       const pages = store.getState().pages.get(body.session) ?? [];

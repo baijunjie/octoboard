@@ -44,7 +44,7 @@ private struct FailureInfoAnchor: PreferenceKey {
   }
 }
 
-/// Browsing a device in the sidebar is independent of the workspace open in Sessions.
+/// Browsing a device in the sidebar is independent of the device view open in Sessions.
 struct DeviceListView<Empty: View>: View {
   let model: AppModel
   let empty: (DeviceAddActions) -> Empty

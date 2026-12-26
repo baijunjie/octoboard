@@ -1,7 +1,7 @@
 # wkbench: UI latency in the system WKWebView
 
 `pnpm bench:wkwebview` (run in `packages/ui`) measures how long the real UI takes to answer the user's input —
-switching console, attaching a session's terminal, scrolling it — and what one style recalculation and layout cost per
+switching workspace, attaching a session's terminal, scrolling it — and what one style recalculation and layout cost per
 region of the page. It runs the production bundle in the **system WKWebView**, the engine the desktop app runs in,
 because nothing else gives the real number: style recalculation there is several times slower per element than in
 Playwright's headless WebKit (which reports about a fifth of it) and slower still than in Chrome, so a cause that
@@ -68,7 +68,7 @@ under `home/` that `rm -rf` cannot remove.
 1. Compiles `host.swift`, builds the production bundle with `vite build`.
 2. Starts `octoboardd` on the scratch `HOME` and `TMPDIR` with a clean environment, whose login shell puts
    `standin-claude.py` first on `PATH` as `claude`, so no real agent is launched.
-3. Seeds the fixtures over the daemon's WebSocket protocol (`fixtures.mjs`): three consoles with one driven project
+3. Seeds the fixtures over the daemon's WebSocket protocol (`fixtures.mjs`): three workspaces with one driven project
    and two sessions each, plus extra projects whose sessions stop drawing after 3 s, to give the sidebar a realistic
    size. It then waits `spinner_secs + 2` s, so the driven sessions' spinners have stopped and their replays no
    longer change.
@@ -83,10 +83,10 @@ The app has no benchmark hook.
 
 | Scenario  | What it does |
 |-----------|--------------|
-| `switch`  | Selects a session (warm-up), then per round: console avatar to Console 2, attach `p2-s1`, attach `p2-s2` (same console), avatar to Console 3, attach `p3-s1`, avatar to Console 1, attach `p1-s1`. |
+| `switch`  | Selects a session (warm-up), then per round: workspace avatar to Workspace 2, attach `p2-s1`, attach `p2-s2` (same workspace), avatar to Workspace 3, attach `p3-s1`, avatar to Workspace 1, attach `p1-s1`. |
 | `scroll`  | Attaches `p2-s1`, then wheel-scrolls its terminal up and down for 3 s each, one event per frame. |
 | `restyle` | Calibrates one forced style recalculation and layout per region: sets a custom property and changes the padding by 1px on the region, then reads `offsetHeight`. |
-| `idle`    | Not in the default set. The page shows a console for 5 s while `event-pump.mjs` renames sessions on the daemon, as a busy board's broadcasts do. |
+| `idle`    | Not in the default set. The page shows a workspace for 5 s while `event-pump.mjs` renames sessions on the daemon, as a busy board's broadcasts do. |
 
 ### Reading the tables
 
@@ -149,7 +149,7 @@ code.
   as the only agent. It never looks for, attaches to or reads a running daemon. The one exception is `--port <n>` (with `--key`),
   which the operator passes explicitly; the harness then starts, seeds and stops nothing, but it drives that daemon's
   sessions and, under `idle`, renames and restores some of their titles.
-  Never point `fixtures.mjs` at a daemon that is not throwaway: it creates consoles and sessions and trusts folders.
+  Never point `fixtures.mjs` at a daemon that is not throwaway: it creates workspaces and sessions and trusts folders.
 - It stops only the processes it started, by their PIDs (the builds, the daemon, the host, the event pump), on
   success, on failure and on Ctrl-C. Do not `pkill` or `killall` by name: other worktrees' daemons and the user's own
   app match the same patterns.
@@ -167,7 +167,7 @@ code.
 | `instrument.js` | Observation hooks, the heartbeat, the lookups and press, the main-thread-idle wait, the terminal-change wait, `?probe=1` forced-layout attribution. |
 | `driver.js` | The `switch`, `scroll` and `idle` scenarios. |
 | `domcost.js` | The `restyle` calibration. |
-| `fixtures.mjs` | Consoles, projects and sessions over the daemon's protocol. |
+| `fixtures.mjs` | Workspaces, projects and sessions over the daemon's protocol. |
 | `standin-claude.py` | The stand-in agent: a transcript, a spinner region redrawn for a while, then its pid once. |
 | `event-pump.mjs` | Synthetic daemon broadcasts for `idle`; restores the titles it changed when stopped. |
 | `stall.mjs` | The 150 s silence watchdog, which reads the heartbeats to say what stalled. |

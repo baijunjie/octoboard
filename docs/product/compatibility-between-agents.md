@@ -4,7 +4,7 @@ What a session's launch is given while one of its agent's compatibility switches
 another agent's configuration as well as its own: Claude compatibility for Codex, Grok Build and OpenCode, Codex
 compatibility for Claude Code and Grok Build. The switches themselves, their defaults and who may read them are in
 "Claude compatibility" and "Codex compatibility" in `docs/product/per-agent-settings.md`; whether a switch is on for a
-given launch — the session's own value, else its project's or its console's, else the agent-level one — is in "Which
+given launch — the session's own value, else its project's or its workspace's, else the agent-level one — is in "Which
 value a launch uses" in `docs/product/compatibility-switches-in-launch-settings.md`, and "on" below means on as resolved
 there. The rest of each agent's launch is in `docs/product/per-agent-launch-specifics.md`.
 
@@ -27,8 +27,8 @@ session's own agent for a task. It does not get the session's role description. 
   nothing but its instructions then holds it to them;
 - **what binds every agent a session starts**: to do its one task and hand the result back to the agent that started it,
   questions for the user included; to leave Octoboard's tools to that agent; not to merge, push, open a pull request or
-  remove a branch or worktree unless its task says so; and not to use the program's own memory. In a console session it
-  may read the console's projects and is not to change them.
+  remove a branch or worktree unless its task says so; and not to use the program's own memory. In a hub session it
+  may read the workspace's projects and is not to change them.
 
 ## Claude compatibility for Codex
 

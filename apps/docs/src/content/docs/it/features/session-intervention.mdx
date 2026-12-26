@@ -17,9 +17,9 @@ Con più sessioni in esecuzione, nella barra laterale vedi quali aspettano una r
 
 - <strong>Lo stato deriva dai segnali dell’agente.</strong> {productName} segue gli hook e gli eventi dell’agente della sessione per capire quando un turno inizia, attende un input o termina. Per alcune situazioni gli agenti non inviano un segnale e {productName} legge il terminale, per esempio il titolo che Codex mostra quando ha bisogno di te.
 - <strong>Il colore indica che cosa ti chiede la sessione.</strong> Arancione significa che ha bisogno di te (<strong>Ti sta aspettando</strong>, <strong>Inattiva</strong>). Verde significa che è pronta a ricevere istruzioni (<strong>In pausa</strong>, <strong>Completata</strong>, <strong>In attesa di istruzioni</strong>, <strong>Sessioni figlie al lavoro</strong>, <strong>Al lavoro in background</strong>). Blu significa che è occupata (<strong>Al lavoro</strong>). Grigio significa che al momento non puoi scriverle (<strong>Avvio</strong>, <strong>Cambio account</strong>, <strong>Riconnessione</strong>, <strong>Interrotta</strong>). <strong>Stato sconosciuto</strong> è un cerchio vuoto tratteggiato che indica uno stato sconosciuto a questa finestra.
-- <strong>Una sessione in attesa è facile da trovare.</strong> Nella sua riga compare una mano alzata. La stessa icona compare sul progetto quando è chiuso e sull’avatar della console nella barra a sinistra. {productName} mostra anche una notifica di sistema quando la sessione entra in attesa, una sola volta, a meno che tu abbia disattivato <strong>Notifica quando una sessione ti sta aspettando</strong>.
-- <strong>Per intervenire basta scrivere.</strong> Il terminale della sessione è attivo. Come in qualsiasi terminale, i tasti premuti arrivano direttamente all’agente. Rispondi alle domande o alle richieste di autorizzazione dove compaiono. Per cambiare le istruzioni di una sessione in esecuzione, scrivile un messaggio, sia che l’abbia avviata tu sia che l’abbia avviata una sessione di console.
-- <strong>Per interrompere un turno usa il tasto di interruzione dell’agente.</strong> L’interruzione si fa nel terminale della sessione, perché la finestra è priva di un pulsante di arresto. La sessione mantiene il processo e la conversazione e passa a <strong>In pausa</strong>, pronta per il prossimo messaggio. Una sessione di console, o una sessione che ne ha avviate altre, può interrompere allo stesso modo le sessioni di sua proprietà. Lo stato <strong>Interrotta</strong> indica invece che il processo della sessione è terminato. Seleziona la riga di una sessione in questo stato per riprenderla.
+- <strong>Una sessione in attesa è facile da trovare.</strong> Nella sua riga compare una mano alzata. La stessa icona compare sul progetto quando è chiuso e sull’avatar dell’area di lavoro nella barra a sinistra. {productName} mostra anche una notifica di sistema quando la sessione entra in attesa, una sola volta, a meno che tu abbia disattivato <strong>Notifica quando una sessione ti sta aspettando</strong>.
+- <strong>Per intervenire basta scrivere.</strong> Il terminale della sessione è attivo. Come in qualsiasi terminale, i tasti premuti arrivano direttamente all’agente. Rispondi alle domande o alle richieste di autorizzazione dove compaiono. Per cambiare le istruzioni di una sessione in esecuzione, scrivile un messaggio, sia che l’abbia avviata tu sia che l’abbia avviata una sessione centrale.
+- <strong>Per interrompere un turno usa il tasto di interruzione dell’agente.</strong> L’interruzione si fa nel terminale della sessione, perché la finestra è priva di un pulsante di arresto. La sessione mantiene il processo e la conversazione e passa a <strong>In pausa</strong>, pronta per il prossimo messaggio. Una sessione centrale, o una sessione che ne ha avviate altre, può interrompere allo stesso modo le sessioni di sua proprietà. Lo stato <strong>Interrotta</strong> indica invece che il processo della sessione è terminato. Seleziona la riga di una sessione in questo stato per riprenderla.
 
 <Aside type="caution" title="Limiti">
 - Se un agente chiude il turno con una domanda nel testo della risposta, per l’app il turno è finito e la sessione mostra <strong>Completata</strong>.
@@ -34,10 +34,10 @@ Con più sessioni in esecuzione, nella barra laterale vedi quali aspettano una r
 <Steps>
 
 1. Leggi il simbolo di stato nella riga di una sessione nella barra laterale. Un progetto chiuso mostra il simbolo della sua sessione più urgente, quindi puoi lasciarlo chiuso. Passa il puntatore sul simbolo per leggere il nome dello stato.
-2. Trova la sessione che ti aspetta. La mano alzata in fondo alla barra a sinistra conta le sessioni in attesa. Premila per selezionare la prossima e premila ancora per passare a quella dopo. Puoi anche selezionare l’avatar di una console, che mostra un indicatore per la sua sessione più urgente.
+2. Trova la sessione che ti aspetta. La mano alzata in fondo alla barra a sinistra conta le sessioni in attesa. Premila per selezionare la prossima e premila ancora per passare a quella dopo. Puoi anche selezionare l’avatar di un’area di lavoro, che mostra un indicatore per la sua sessione più urgente.
 3. Se appare la [scheda delle domande](../questions/), rispondi lì. Gestisci le richieste di input e di autorizzazione dell’agente nel terminale.
 4. Per fermare il turno, premi il tasto di interruzione dell’agente nel suo terminale. La riga passa a <strong>In pausa</strong>.
-5. Per vedere come schede le sessioni di un progetto o di una sessione di console, scegli <strong>Modalità concentrazione</strong> nel menu del progetto o della sessione. Scegli <strong>Esci dalla modalità concentrazione</strong> per tornare indietro.
+5. Per vedere come schede le sessioni di un progetto o di una sessione centrale, scegli <strong>Modalità concentrazione</strong> nel menu del progetto o della sessione. Scegli <strong>Esci dalla modalità concentrazione</strong> per tornare indietro.
 
 </Steps>
 
@@ -54,6 +54,6 @@ Quando rispondi, la sessione passa da <strong>Ti sta aspettando</strong> a <stro
 ## Passaggi successivi
 
 - [Editor dei messaggi](../message-composer/) spiega come scrivere la prossima istruzione, allegare file e scegliere quando inviarla.
-- [Coordinamento tra progetti](../cross-project-work/) spiega come le sessioni avviate da una sessione di console le riferiscono il risultato.
+- [Coordinamento tra progetti](../cross-project-work/) spiega come le sessioni avviate da una sessione centrale le riferiscono il risultato.
 - [Monitoraggio dei processi](../process-monitoring/) mostra che cosa rimane in esecuzione dopo che una sessione si ferma.
 - [Impedire la sospensione](../keep-awake/) spiega come lasciare attivo il computer mentre gli agenti lavorano e tu sei via.

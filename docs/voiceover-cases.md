@@ -354,7 +354,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 |---|---|---|
 | [NAME-1 Retained picker trigger](#name-1-retained-picker-trigger) | control name read on focus | Pass |
 | [NAME-2 Opened picker option](#name-2-opened-picker-option) | option name read on navigation | Pass |
-| [NAME-3 Console account row](#name-3-console-account-row) | `aria-describedby` to a hidden name and badge | Pass |
+| [NAME-3 Workspace account row](#name-3-workspace-account-row) | `aria-describedby` to a hidden name and badge | Pass |
 | [NAME-4 Advanced tab](#name-4-advanced-tab) | tab name read on focus | Pass |
 | [NAME-5 Conflicted file heading includes its kind](#name-5-conflicted-file-heading-includes-its-kind) | single-string viewer heading and dialog name | Pass |
 | [SA-A Later change, no focus move](#sa-a-later-change-no-focus-move) | `StatusAnnouncer`, exposed beside a modal | Pass |
@@ -393,7 +393,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 | [PLAIN-1 Text change in a mounted plain status](#plain-1-text-change-in-a-mounted-plain-status) | `role="status"` replaced in place inside a modal | Pass (first build) |
 | [PLAIN-2 Persistent visible status with an action](#plain-2-persistent-visible-status-with-an-action) | plain `role="status"` filled in place | Pass |
 | [ALERT-1 A conflicted file read fails](#alert-1-a-conflicted-file-read-fails) | delayed `PaneFailure` alert inside the viewer | Pass for file-not-found |
-| [ALERT-2 Checked-write refusal opens the error alert](#alert-2-checked-write-refusal-opens-the-error-alert) | focus on the named and described error modal | Pass for console save and import-submit conflicts |
+| [ALERT-2 Checked-write refusal opens the error alert](#alert-2-checked-write-refusal-opens-the-error-alert) | focus on the named and described error modal | Pass for workspace save and import-submit conflicts |
 | [ALERT-3 Import re-read failure and its recovery](#alert-3-import-re-read-failure-and-its-recovery) | delayed alert per failure attempt, recovery controls retained | Pass after fixing KNW-13 and KNW-14; failed history retained |
 | [ALERT-4 Import finishes with settings conflicts](#alert-4-import-finishes-with-settings-conflicts) | delayed alert in the selected result region | Pass for application and account settings conflicts |
 | [WARN-1 Deletion warning order and checked option descriptions](#warn-1-deletion-warning-order-and-checked-option-descriptions) | warning title, session list and consequence text; checkbox name and hint | Pass (history; superseded by WARN-3) |
@@ -414,20 +414,20 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
 ### NAME-1 Retained picker trigger
 
-- **Location and state change.** Console settings, Default agent, "Console sessions". A saved default of Codex, a named
-  Codex account and a supported non-default console effort, then Codex removed from the added agents, then the editor
+- **Location and state change.** Workspace settings, Default agent, "Hub sessions". A saved default of Codex, a named
+  Codex account and a supported non-default workspace effort, then Codex removed from the added agents, then the editor
   reopened. The stored selection stays visible and is badged "Not added".
 - **Mechanism.** The accessible name and description of the trigger, read when it takes focus. No live region and no
   write delay. `packages/ui/src/components/form/OptionSelect.tsx` (`OptionSelect`: the select's `aria-label`, optional
   `aria-labelledby` and descriptions, and the selected value rendered with `StatusBadge`), fed by
-  `packages/ui/src/dialogs/ConsoleDialog.tsx` (label "Console sessions", hidden label, stored default agent) and the
+  `packages/ui/src/dialogs/WorkspaceDialog.tsx` (label "Hub sessions", hidden label, stored default agent) and the
   agent option list in `packages/ui/src/agents/agents.ts` (held agents are retained and badged "Not added").
   `packages/ui/src/components/status/StatusBadge.tsx` adds an `sr-only` comma and space before the visible "Not added"
   text; it has no role, live attribute or explicit label. The agent icon is `aria-hidden`.
 - **ARIA wiring as rendered.** Native tree: a pop-up button with has-popup set, enabled; title and description `Codex ,
-  Not added Console sessions`; no live, atomic or relevant attributes. The source select label "Console sessions" is
+  Not added Hub sessions`; no live, atomic or relevant attributes. The source select label "Hub sessions" is
   distinct from the computed trigger content.
-- **Result.** Spoken on focus: `Codex , Not added Console sessions 列表框弹出 按钮 Default agent A project with its own default
+- **Result.** Spoken on focus: `Codex , Not added Hub sessions 列表框弹出 按钮 Default agent A project with its own default
   agent uses that instead. group`. No unnamed badge was encountered. Repeated explicit focus reads were deliberate, not
   duplicate automatic announcements.
 - **Capture.** Last phrase through AppleScript after focusing this exact control with an accessibility action.
@@ -446,7 +446,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   agent option, a child name and `StatusBadge`; the select's `disabledBehavior` of selection, so a removed option can be
   navigated to but not chosen). No explicit option `aria-label` and no live region. That the child badge contributes to
   speech is a verified runtime outcome, not something `textValue` alone implies.
-- **ARIA wiring as rendered.** Native tree: the container is a list described "Console sessions"; the retained item is
+- **ARIA wiring as rendered.** Native tree: the container is a list described "Hub sessions"; the retained item is
   static text titled `Codex , Not added`, selected, enabled, no live attributes. The source `isDisabled` flag does not
   map to a disabled native state here (observed: enabled, navigation permitted); do not claim it does.
 - **Result.** Spoken on navigation: `Codex , Not added 已选择 （3/3）`. The preceding option read `Grok Build （2/3）`. No
@@ -457,12 +457,12 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 - **Reuse scope.** Covers an `OptionSelect` list item with a name plus `StatusBadge` child and `disabledBehavior` of
   selection. A list item with a different disabled mapping or without the badge child does not match.
 
-### NAME-3 Console account row
+### NAME-3 Workspace account row
 
-- **Location and state change.** Console settings, Agent default accounts, the retained Codex account. A named account
+- **Location and state change.** Workspace settings, Agent default accounts, the retained Codex account. A named account
   saved before removal; the editor reopened after removal to read persisted state.
 - **Mechanism.** `aria-describedby` from the account picker to a hidden name-plus-badge subtree. No live region and no
-  write delay. `packages/ui/src/dialogs/ConsoleAccountsField.tsx` (the visible agent name and badge wrapper is
+  write delay. `packages/ui/src/dialogs/WorkspaceAccountsField.tsx` (the visible agent name and badge wrapper is
   `aria-hidden`; its inner span carries a generated ID that the account `OptionSelect` receives as `describedBy` when
   the agent is marked "Not added"), and `packages/ui/src/components/form/OptionSelect.tsx` (`describedBy` becomes
   `aria-describedby`). The agent name and state are therefore the picker's description, separate from its selected
@@ -471,7 +471,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   badge fixture Codex account`; no live attributes. This native API did not serialize the `aria-describedby` ID itself.
   The speech confirms the referenced subtree is consumed; the whole spoken phrase is not the popup's accessible name.
 - **Result.** Spoken on focus: `Speech badge fixture Codex account Codex , Not added 列表框弹出 按钮 Agent default accounts
-  Every session of an agent in this console uses its account here, unless a project or the session picks another.
+  Every session of an agent in this workspace uses its account here, unless a project or the session picks another.
   group`. Named account and agent state, no unnamed status.
 - **Capture.** Last phrase through AppleScript after focusing this exact control.
 - **Environment.** E1.
@@ -483,9 +483,9 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
 ### NAME-4 Advanced tab
 
-- **Location and state change.** Console settings, Advanced. A supported console reasoning effort of low stored while
+- **Location and state change.** Workspace settings, Advanced. A supported workspace reasoning effort of low stored while
   Codex was added; Codex removed; the tab stays because a saved model or effort remains.
-- **Mechanism.** Tab name read on focus. `packages/ui/src/dialogs/ConsoleLaunchFields.tsx` (retains any agent with a
+- **Mechanism.** Tab name read on focus. `packages/ui/src/dialogs/WorkspaceLaunchFields.tsx` (retains any agent with a
   non-empty saved model or effort; the tab list is labelled "Agent"; each tab holds a decorative icon, the agent name,
   `StatusBadge` and an indicator, with no explicit `aria-label`, `aria-labelledby`, `aria-describedby` or live region).
   This is not `packages/ui/src/components/tabs/AgentTabList.tsx`.
@@ -497,7 +497,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   later capture shows the effort offered normally. The first error is not evidence that the effort is unsupported.
 - **Environment.** E1.
 - **Date.** 2026-10-20.
-- **Reuse scope.** Covers a tab built like those in `ConsoleLaunchFields` (name plus `StatusBadge` as its content, no
+- **Reuse scope.** Covers a tab built like those in `WorkspaceLaunchFields` (name plus `StatusBadge` as its content, no
   explicit naming props). A tab list with another structure, or `AgentTabList`, does not match.
 
 ### NAME-5 Conflicted file heading includes its kind
@@ -524,7 +524,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   the field "Project name contains" holding "Alpha", the project is renamed by the daemon to "Status fixture Beta" while
   the field keeps focus and value. The filter then matches nothing, and renaming back clears the status.
 - **Mechanism.** A `StatusAnnouncer` mounted for the life of the projects section, empty until the change.
-  `packages/ui/src/sidebar/ConsoleView.tsx` (the no-match text, derived from projects existing and none matching the filter)
+  `packages/ui/src/sidebar/WorkspaceView.tsx` (the no-match text, derived from projects existing and none matching the filter)
   renders it inside a `div` marked `data-live-announcer="true"`, which keeps the region exposed beside the modal filter
   popover; the visible empty panel is `silent`, so nothing is said twice. The announcer's default 100 ms first write
   delay had long elapsed, so this later change is written at once. No caller timer.
@@ -1164,7 +1164,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   broken.svg web dialog 包含8个项目 This image cannot be displayed, so its text is shown instead. 已折叠 button
   ```
 
-  Quota returned to its button and spoke `Account quota 已折叠 button Consoles and window controls navigation`.
+  Quota returned to its button and spoke `Account quota 已折叠 button Workspaces and window controls navigation`.
 - **Capture.** AppleScript last phrase after native focus actions, Enter, Escape, VoiceOver cursor navigation and item
   chooser selection; native trees before and after opening for focus and effective roles. Process-targeted key injection
   did not reliably exercise Enter, so the successful Enter and Escape observations used System Events after activating
@@ -1470,7 +1470,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
 ### WARN-1 Deletion warning order and checked option descriptions
 
-- **Location and state change.** Delete an archived console owner with two archived bound project sessions. Before
+- **Location and state change.** Delete an archived hub session owner with two archived bound project sessions. Before
   opening its Delete confirmation, the real daemon's branch inspection reported one uncommitted worktree and one locked
   worktree, and its agent-record inspection reported `present`. Tick the force-remove, locked-worktree and agent-record
   options, let the warning update settle, read each checkbox, then read through the warning.
@@ -1581,7 +1581,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
 ### WARN-3 Deletion warning modal with option notes outside the checkbox
 
-- **Location and state change.** Delete an archived console owner with two archived bound project sessions. Before and
+- **Location and state change.** Delete an archived hub session owner with two archived bound project sessions. Before and
   after archiving, the real daemon's inspections reported one uncommitted worktree and one locked worktree (with their
   checked-out branches), and the agent-record inspection reported `present`. Tick the force-remove, locked-worktree and
   agent-record options, let the update settle, focus each checkbox anew, then read from Close through the body, the
@@ -2118,12 +2118,12 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
 ### SA-Q Checked form fields replaced by another client
 
-- **Location and state change.** E18, 2026-11-10 JST: a locally edited Name in the console, project and account
+- **Location and state change.** E18, 2026-11-10 JST: a locally edited Name in the workspace, project and account
   dialogs, and the locally edited Default clone directory in Settings → Git, replaced while the field retained focus.
   A second authenticated control WebSocket changed the same real record. No save was in flight in these four cases.
 - **Mechanism.** `packages/ui/src/components/announce/ChangedElsewhereAnnouncer.tsx`
   (`ChangedElsewhereAnnouncer`) → `components/announce/ChangeAnnouncer.tsx` (`ChangeAnnouncer`) →
-  `AttendedStatusAnnouncer` → `StatusAnnouncer`. Callers are `dialogs/ConsoleDialog.tsx` (`ConsoleDialog`),
+  `AttendedStatusAnnouncer` → `StatusAnnouncer`. Callers are `dialogs/WorkspaceDialog.tsx` (`WorkspaceDialog`),
   `dialogs/ProjectDialog.tsx` (`ProjectDialog`), `settings/accounts/AccountDialog.tsx` (`AccountDialog`) and
   `settings/CloneDirSetting.tsx` (`CloneDirSetting`), all relative to `packages/ui/src/`.
 - **Wiring and native rendering.** An empty region remounted per change, written after 1500 ms of attended time and
@@ -2135,7 +2135,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
   | Caller | Exact automatic phrase | Evidence directory |
   |---|---|---|
-  | `ConsoleDialog` | `Changed elsewhere: Name. The current value is shown.` | `20261110T084927-console-replaced` |
+  | `WorkspaceDialog` | `Changed elsewhere: Name. The current value is shown.` | `20261110T084927-workspace-replaced` |
   | `ProjectDialog` | `Changed elsewhere: Name. The current value is shown.` | `20261110T085007-project-replaced` |
   | `AccountDialog` | `Changed elsewhere: Name. The current value is shown.` | `20261110T085141-account-replaced` |
   | `CloneDirSetting` | `Changed elsewhere: Default clone directory. The current value is shown.` | `20261110T085210-clone-directory-replaced` |
@@ -2164,8 +2164,8 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 
 ### ALERT-2 Checked-write refusal opens the error alert
 
-- **Location and state change.** E18, 2026-11-10 JST: a console Name save was held on the verification transport;
-  a second client changed the same real console before that unchanged save was forwarded. The real daemon rejected
+- **Location and state change.** E18, 2026-11-10 JST: a workspace Name save was held on the verification transport;
+  a second client changed the same real workspace before that unchanged save was forwarded. The real daemon rejected
   its old `base_versions` with `write_conflict`. A separate import request used the same race with settings versions.
 - **Mechanism.** The form's save failure through `components/dialog/dialogHooks.ts` (`useDialogAction`),
   `shell/ErrorAlerts.tsx` (`ErrorAlertHost`) and `components/dialog/Dialog.tsx` (`Dialog`); the import caller is
@@ -2173,15 +2173,15 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   `packages/ui/src/`.
 - **Wiring and native rendering.** The modal is named by its heading and described by its body. Native `AXGroup` /
   `AXApplicationAlertDialog`, live `assertive`, atomic `false`, relevant `additions text`; its title/name was
-  `Could not save the console` or `Could not import the configuration`. Focus moved from the submitted control to
+  `Could not save the workspace` or `Could not import the configuration`. Focus moved from the submitted control to
   the alert, and the underlying form stayed hidden. No separate ChangedElsewhere status was emitted for the
   replacement during the outstanding save.
 - **Result.** Pass, keyboard submission, automatic speech:
-  - `20261110T085456-write-conflict-calibrated`: `Could not save the console A change was made elsewhere after you
+  - `20261110T085456-write-conflict-calibrated`: `Could not save the workspace A change was made elsewhere after you
     last saw this, so nothing was saved. Check the current value, then make your change again. 网页警告对话框`.
   - `20261110T085826-import-submit-conflict-alert`: `Could not import the configuration Settings changed after the
     file was read. Choose the file again to read it with the current settings. 网页警告对话框`.
-- **Capture limits and reuse scope.** The first two console attempts, `20261110T085239-write-conflict-alert` and
+- **Capture limits and reuse scope.** The first two workspace attempts, `20261110T085239-write-conflict-alert` and
   `20261110T085335-write-conflict-keyboard`, captured only Save while the VoiceOver cursor remained on the underlying
   Name field. They are excluded from both pass and product-failure claims: after restarting only the owned VoiceOver
   and switching away/back, the cursor was proved on Save before the passing repetition. This case covers a genuine
@@ -2576,7 +2576,7 @@ tree equal to main `505f1c2fc`, with the holder-runtime repair `30eb3e434`) and 
 - **Location and state change.** The message composer below a session's terminal: typing `@` in its text area opens
   the mention picker above it. While the project's files are searched and none are listed yet, its note reads
   `Searching project files`; once answered with no match, `No matching files`; a failed search, `Could not search
-  project files`; in a console session's composer, which lists no files, `No matching sessions` when no session's title
+  project files`; in a hub session's composer, which lists no files, `No matching sessions` when no session's title
   contains what follows the `@`. Typing on changes the note in place; the picker closes as the mention ends.
 - **Mechanism.** A `StatusAnnouncer` mounted with the picker, so with each opening, and given the note's text from the
   first render (`packages/ui/src/composer/MentionPicker.tsx`, `MentionList`); later changes are written at once. A
@@ -2768,7 +2768,7 @@ items, and was not itself heard. A candidate still has to pass the checks under 
 
 | Caller (file, symbol) | Announces | Case | Basis | Why |
 |---|---|---|---|---|
-| `sidebar/ConsoleView.tsx` | filter no-match | SA-A for a change while the section is mounted; no match for the rest | Heard | The section is kept per console, so it can mount with the no-match text already present (switching back to a console, leaving a focus view). SA-H does not cover that: SA-H was heard for a panel toggle with focus left on the toggle, while these mounts come with a console or view switch whose focus relation was not recorded. |
+| `sidebar/WorkspaceView.tsx` | filter no-match | SA-A for a change while the section is mounted; no match for the rest | Heard | The section is kept per workspace, so it can mount with the no-match text already present (switching back to a workspace, leaving a focus view). SA-H does not cover that: SA-H was heard for a panel toggle with focus left on the toggle, while these mounts come with a workspace or view switch whose focus relation was not recorded. |
 | `shell/ConnectionBanner.tsx` | outage | SA-B | Heard | Matches in full. |
 | `settings/accounts/AccountLoginDialog.tsx` | login progress | SA-C for the dialog opening; no match for the rest | Heard | After Log in again the announcer remounts with a footer focus move, not a dialog opening, which was not heard. |
 | `settings/accounts/AccountLogin.tsx`, `AccountLoginAnnouncer` | login success | SA-D on the current table and the second mount in `settings/accounts/AccountDetailsDialog.tsx` (E10) | Heard | Current table direct/menu/return paths and the owned-account details path were heard in E10; SA-E heard the table remount. |
@@ -2803,7 +2803,7 @@ items, and was not itself heard. A candidate still has to pass the checks under 
 | `report/ReportPanel.tsx` | list failure mark's words | none | none | Region mounted through every state of the panel. Not heard. |
 | `sidebar/useGitRetryAnnouncement.tsx`, through `AttendedStatusAnnouncer` | "Git check failed" after a Try again on the branch badge's Git-missing mark that still finds no Git | SA-P for the sidebar `ProjectNode` placement (E13); other placements have no complete match | Heard | Mounted empty outside the row button; two request-answer writes after the attended wait, alternating trailing no-break space, row focus restored and automatic clear heard. Focus-mode header/group placements and window-attention transitions were not heard. |
 | `dialogs/BranchCleanupOptions.tsx`, `DelayedAnnouncer` | the sentence of the project-removal dialog's "Other worktrees unknown" mark after inspection fails, and after a still-failing missing-Git retry | SA-O for the recorded tick/retry/untick paths (E13) | Heard | Region mounted empty with the Trash option; each failure delayed 1500 ms, pending retry empties it for a same-words repeat. Missing Git tick/retry and malformed config tick were heard; untick cleared it. Unattended windows and other focus relations were not heard. |
-| `dialogs/ConsoleDialog.tsx`, `dialogs/ProjectDialog.tsx`, `settings/accounts/AccountDialog.tsx`, through `ChangedElsewhereAnnouncer` | the fields the user had edited that were replaced because they changed elsewhere | SA-Q, separately heard for each dialog (E18) | Heard for listed variants | Singular Name replacement, focused field retained, attended window, exposed inside the active dialog, per-change 1500 ms wait and automatic clear. Plural, overlap, attention and covering-modal variants remain outside the recording; KNW-2 still applies to a hidden region. |
+| `dialogs/WorkspaceDialog.tsx`, `dialogs/ProjectDialog.tsx`, `settings/accounts/AccountDialog.tsx`, through `ChangedElsewhereAnnouncer` | the fields the user had edited that were replaced because they changed elsewhere | SA-Q, separately heard for each dialog (E18) | Heard for listed variants | Singular Name replacement, focused field retained, attended window, exposed inside the active dialog, per-change 1500 ms wait and automatic clear. Plural, overlap, attention and covering-modal variants remain outside the recording; KNW-2 still applies to a hidden region. |
 | `settings/CloneDirSetting.tsx`, through `ChangedElsewhereAnnouncer` | the clone directory field replaced over what was typed because it changed elsewhere | SA-Q (E18) | Heard for listed variant | Singular directory replacement while focus remains in the Settings field; same native status and per-change attended wait as the dialog cases. Covering-modal and unattended variants were not heard. |
 | `configuration/ImportConfigurationDialog.tsx`, through `ChangeAnnouncer` | the file was read again because settings changed | SA-R (E18, E20) | Heard for listed variants | Ordinary refresh with Import focused, and successful retry with focus handed from Try again to Import; 1500 ms attended wait and later clear. The inline failure alerts are measured separately in ALERT-3, not as this status. |
 | `terminal/TerminalPane.tsx`, through `useAttendedDelivery` | "Recovered terminal display" when `screen_inexact` rises under the open session (`useAnnouncedOnRise`, `clearAfterRead`); the pending cover's sentence when a session is opened already pending (`useAnnouncedWhilePending`'s `delayed`) | RCV-1 for recovered rise; RCV-3 for the separately listed delayed pending relations | Heard for listed variants | Listed for `useAttendedDelivery`: the attended wait after a focus move that delivers these sentences (RCV-1, RCV-3). Two regions mounted with the pane inside a `liveAnnouncerProps` wrapper, so a write beside an unrelated modal stays exposed. Each sentence is queued per session and written `AFTER_FOCUS_MOVE_DELAY_MS` of attended time later, the wait restarted on each return to the window; it is dropped unsaid when the session changes, the flag turns off or the pending period ends first. A rise under the pending cover is queued only once that cover and the loading cover after it are gone, as is a rise still waiting when a new pending cover comes up, so the wait follows the uncover and its focus return. The delayed pending sentence is skipped when the cover has focus as the wait ends. RCV-6 heard it held through maximized-panel inertness and either spoken on exposure or consumed silently when the cover holds focus. The RCV cases give the measured terminal-specific attention, cover and destination relations; responsive inert floating remains unconfirmed. |
@@ -2816,7 +2816,7 @@ items, and was not itself heard. A candidate still has to pass the checks under 
 Totals: of 45 callers (the three dialogs of one row count as three, and the terminal views' attended regions count apart from their other regions), 22 were heard for the writes named (`Sidebar`, `ConnectionBanner`, `AccountLoginDialog`,
 `AccountLoginAnnouncer`, `PermissionsSection`, `ViewerContentView`, `UnchangedView`, `CopyButton`, `GitView`,
 `ActionMenu`, `CodeSurface`, `AdvancedSection`, `FileNotice`, `useGitRetryAnnouncement`, `DelayedAnnouncer`, and the
-attended regions of `TerminalPane` and `ShellTerminalView`, `ConsoleDialog`, `ProjectDialog`, `AccountDialog`,
+attended regions of `TerminalPane` and `ShellTerminalView`, `WorkspaceDialog`, `ProjectDialog`, `AccountDialog`,
 `CloneDirSetting` and `ImportConfigurationDialog`), 8 are candidates (`ImportReview`, `ChangeList`,
 `FilesPanel`, `TerminalPane` and `ShellTerminalView` for their other regions, `MentionList`, `SessionComposer` and
 `SessionQueueLine`) and 15 have no complete match (`ShellTerminalPanel`, `SpotNotice`,

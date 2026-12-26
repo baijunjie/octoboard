@@ -360,8 +360,8 @@ pub fn record_remote_url(state: &AppState, project_id: &str, url: Option<String>
 
 /// Re-reads every project's remote URL from its directory and corrects what is stored, in a task
 /// of its own so the daemon's start does not wait for it, [`BLOCKING_WIDTH`] directories at a
-/// time. The git status check only visits the console a client is showing, so a project of a
-/// console nobody has opened would otherwise keep a remote the user changed since, and a
+/// time. The git status check only visits the workspace a client is showing, so a project of a
+/// workspace nobody has opened would otherwise keep a remote the user changed since, and a
 /// configuration exported from it would name the wrong repository.
 ///
 /// [`BLOCKING_WIDTH`]: crate::blocking_pass::BLOCKING_WIDTH
@@ -396,7 +396,7 @@ fn reconcile_project(
 mod tests {
     use super::*;
     use crate::git::run::UserGit;
-    use crate::protocol::{AgentId, Console, Event, ProjectSource};
+    use crate::protocol::{AgentId, Event, ProjectSource, Workspace};
     use crate::store::LOCAL_HOST_ID;
     use crate::test_support::{
         app_state, fixture_git, git, isolated_git_env, redirecting_overrides, repo_pair, repo_with,
@@ -804,9 +804,9 @@ mod tests {
         let (state, dir) = app_state(label);
         state
             .store
-            .insert_console(&Console {
-                id: "console-1".to_string(),
-                name: "Console".to_string(),
+            .insert_workspace(&Workspace {
+                id: "workspace-1".to_string(),
+                name: "Workspace".to_string(),
                 workdir: dir.join("workdir").to_string_lossy().into_owned(),
                 default_agent: AgentId::CLAUDE,
                 project_session_agent: None,
@@ -814,16 +814,16 @@ mod tests {
                 launch: Default::default(),
                 project_session_launch: Default::default(),
                 icon: None,
-                console_session_prompt: None,
+                hub_session_prompt: None,
                 created_at: 0,
                 versions: Default::default(),
             })
-            .expect("console");
+            .expect("workspace");
         state
             .store
             .insert_project(&Project {
                 id: "project-1".to_string(),
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 host_id: LOCAL_HOST_ID.to_string(),
                 name: "Project".to_string(),
                 path: "/tmp/project-1".to_string(),

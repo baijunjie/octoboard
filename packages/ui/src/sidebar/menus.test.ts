@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ActionMenuEntry, ActionMenuItem, ActionMenuSubmenu } from "../components/menus/menuEntries";
 import { SessionRelativeTime } from "../components/status/SessionMetadata";
-import { accountOf, consoleOf, gitStatusOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, gitStatusOf, sessionOf } from "../fixtures/builders";
 import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 import { format } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { Translate } from "../i18n/catalog";
 import type { Account, GitStatus, Project, Session } from "../protocol";
-import { archiveSubmenu, consoleMenu, type MenuPlacement, projectMenu, sessionMenu } from "./menus";
+import { archiveSubmenu, workspaceMenu, type MenuPlacement, projectMenu, sessionMenu } from "./menus";
 import { BROWSER_HOST } from "../test/hosts";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import type { SidebarHandlers } from "./types";
@@ -27,14 +27,14 @@ function submenu(session: Session, accounts: Account[], handlers = {} as Sidebar
 
 describe("the Switch account entry", () => {
   const project = (extra: Partial<Session> = {}) => sessionOf("s", "c", "p", "Title", "idle", extra);
-  const consoleSession = sessionOf("h", "c", undefined, "Hub", "idle");
+  const hubSession = sessionOf("h", "c", undefined, "Hub", "idle");
 
   it.each([
     ["the agent has only its default account", project(), [], false],
     ["the agent has a stored account", project(), [account("w", "claude")], true],
     ["only another agent has a stored account", project(), [account("c", "codex")], false],
     ["the session is on an account that was removed, and the default is somewhere to go", project({ account_id: "gone", config_dir: "/x" }), [], true],
-    ["it is a console session of an agent with a stored account", consoleSession, [account("w", "claude")], true],
+    ["it is a hub session of an agent with a stored account", hubSession, [account("w", "claude")], true],
     ["the session is archived", project({ status: "archived" }), [account("w", "claude")], false],
     ["the session is still starting", project({ status: "starting" }), [account("w", "claude")], false],
   ] as const)("is present exactly when there is somewhere to go: %s", (_, session, accounts, shown) => {
@@ -259,7 +259,7 @@ describe("the Hand off entry", () => {
     expect(handoff?.reason).toEqual({ state: "No other agent" });
   });
 
-  it("is offered for console sessions and not for an archived one, and opens the handoff dialog", () => {
+  it("is offered for hub sessions and not for an archived one, and opens the handoff dialog", () => {
     const hub = sessionOf("h", "c", undefined, "Hub", "idle");
     expect(item(sessionOf("h", "c", undefined, "Hub", "archived"))).toBeUndefined();
     const handlers = { onOpenDialog: vi.fn() } as unknown as SidebarHandlers;
@@ -386,7 +386,7 @@ describe("the Open in the app entry", () => {
   });
 
   it("sits with Reopen in the first group, before Copy session ID and Delete, in an archived session's menu", () => {
-    const menu = sessionMenu(t, {} as SidebarHandlers, asleep("archived"), [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp: app(), focusTarget: { consoleSession: sessionOf("owner", "c", undefined, "Owner", "idle") } });
+    const menu = sessionMenu(t, {} as SidebarHandlers, asleep("archived"), [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp: app(), focusTarget: { hubSession: sessionOf("owner", "c", undefined, "Owner", "idle") } });
     const labels = menu.map((entry) => entry === "separator" ? entry : entry.label);
     expect(labels).toEqual(["Reopen", "Open in Claude app", "separator", "Copy session ID", "separator", "Delete"]);
   });
@@ -454,7 +454,7 @@ describe("the order of a session's action menu", () => {
     if (current.length > 0) grouped.push(current);
     return grouped;
   };
-  const focusTarget = { consoleSession: sessionOf("owner", "c", undefined, "Owner", "idle") };
+  const focusTarget = { hubSession: sessionOf("owner", "c", undefined, "Owner", "idle") };
   const stored = [account("w", "claude")];
   const project = (extra: Partial<Session> = {}) => sessionOf("s", "c", "p", "Title", "idle", extra);
   const hub = (extra: Partial<Session> = {}) => sessionOf("h", "c", undefined, "Hub", "idle", extra);
@@ -485,7 +485,7 @@ describe("the order of a session's action menu", () => {
       ["Rename"],
       ["Archive"],
     ]],
-    ["a live console session", hub(), "list", true, stored, [
+    ["a live hub session", hub(), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
       ["Colour"],
       ["Copy session ID"],
@@ -493,7 +493,7 @@ describe("the order of a session's action menu", () => {
       ["Rename"],
       ["Archive"],
     ]],
-    ["a live console session in its focus mode", hub(), "focused", true, stored, [
+    ["a live hub session in its focus mode", hub(), "focused", true, stored, [
       ["Lock"],
       ["Colour"],
       ["Copy session ID"],
@@ -527,7 +527,7 @@ describe("the order of a session's action menu", () => {
       ["Copy session ID"],
       ["Delete"],
     ]],
-    ["an archived console session", hub({ status: "archived" }), "list", true, stored, [
+    ["an archived hub session", hub({ status: "archived" }), "list", true, stored, [
       ["Reopen"],
       ["Copy session ID"],
       ["Delete"],
@@ -555,8 +555,8 @@ describe("the Colour entry", () => {
   const entry = (session: Session, handlers = {} as SidebarHandlers) => sessionMenu(t, handlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false }).find((candidate) => typeof candidate === "object" && candidate.label === "Colour");
 
   it.each([
-    ["a console session's row", hub, true],
-    ["an archived console session", { ...hub, status: "archived" as const }, false],
+    ["a hub session's row", hub, true],
+    ["an archived hub session", { ...hub, status: "archived" as const }, false],
     ["a project session", sessionOf("s", "c", "p", "Title", "idle"), false],
   ] as const)("is offered for %s", (_, session, offered) => {
     expect(entry(session) !== undefined).toBe(offered);
@@ -576,22 +576,22 @@ describe("the Colour entry", () => {
 describe("the Focus mode entry", () => {
   const hub = sessionOf("h", "c", undefined, "Hub", "idle");
   const labels = (session: Session, placement: MenuPlacement = "list") =>
-    sessionMenu(t, {} as SidebarHandlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, placement, focusTarget: { consoleSession: hub } }).flatMap((entry) => (typeof entry === "object" ? [entry.label] : []));
+    sessionMenu(t, {} as SidebarHandlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, placement, focusTarget: { hubSession: hub } }).flatMap((entry) => (typeof entry === "object" ? [entry.label] : []));
 
   it.each([
-    ["a console session's row", hub, "list", true],
-    ["a console session's own focus mode", hub, "focused", false],
-    ["an archived console session", { ...hub, status: "archived" as const }, "list", false],
+    ["a hub session's row", hub, "list", true],
+    ["a hub session's own focus mode", hub, "focused", false],
+    ["an archived hub session", { ...hub, status: "archived" as const }, "list", false],
     ["a selected project session", sessionOf("s", "c", "p", "Title", "idle"), "list", true],
   ] as const)("is offered for %s: %#", (_, session, placement, offered) => {
     expect(labels(session, placement).includes("Focus mode")).toBe(offered);
   });
 
-  it("enters the console session's focus mode", () => {
+  it("enters the hub session's focus mode", () => {
     const handlers = { onFocus: vi.fn() } as unknown as SidebarHandlers;
-    const entry = sessionMenu(t, handlers, hub, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, focusTarget: { consoleSession: hub } }).find((candidate) => typeof candidate === "object" && candidate.label === "Focus mode");
+    const entry = sessionMenu(t, handlers, hub, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, focusTarget: { hubSession: hub } }).find((candidate) => typeof candidate === "object" && candidate.label === "Focus mode");
     (entry as { onClick: () => void }).onClick();
-    expect(handlers.onFocus).toHaveBeenCalledWith({ consoleSession: hub });
+    expect(handlers.onFocus).toHaveBeenCalledWith({ hubSession: hub });
   });
 });
 
@@ -742,7 +742,7 @@ describe("a project's menu", () => {
   });
 });
 
-describe("a console session's Pin entry", () => {
+describe("a hub session's Pin entry", () => {
   const hub = sessionOf("h", "c", undefined, "Hub", "idle");
   it("is left out of its own focus mode's menu only", () => {
     const pin = (placement: MenuPlacement) =>
@@ -751,19 +751,19 @@ describe("a console session's Pin entry", () => {
   });
 });
 
-describe("a console's menu", () => {
+describe("a workspace's menu", () => {
   it("groups project and archive actions before settings and deletion", () => {
     const handlers = { onOpenDialog: vi.fn(), onOpenArchive: vi.fn(), onSelectSession: vi.fn() };
-    const hub = sessionOf("hub", "c", undefined, "Old hub", "archived", { kind: "console" });
-    const menu = consoleMenu(t, consoleOf("c", "Main"), handlers, [hub], { memory: true });
+    const hub = sessionOf("hub", "c", undefined, "Old hub", "archived", { kind: "hub" });
+    const menu = workspaceMenu(t, workspaceOf("c", "Main"), handlers, [hub], { memory: true });
     const labels = menu.map((entry) => (entry === "separator" ? entry : entry.label));
-    expect(labels).toEqual(["Add project", "View archive", "separator", "Console settings", "Memory", "separator", "Delete console"]);
+    expect(labels).toEqual(["Add project", "View archive", "separator", "Workspace settings", "Memory", "separator", "Delete workspace"]);
     // While the memory setting is off, there is no Memory item.
-    expect(consoleMenu(t, consoleOf("c", "Main"), handlers, [hub]).map((entry) => (entry === "separator" ? entry : entry.label))).not.toContain("Memory");
+    expect(workspaceMenu(t, workspaceOf("c", "Main"), handlers, [hub]).map((entry) => (entry === "separator" ? entry : entry.label))).not.toContain("Memory");
     const archive = menu[1] as { items: { label: string; onClick: () => void }[] };
     expect(archive.items.map((item) => item.label)).toEqual(["Old hub", "View all"]);
     archive.items[1].onClick();
-    expect(handlers.onOpenArchive).toHaveBeenCalledWith({ console: "c" });
+    expect(handlers.onOpenArchive).toHaveBeenCalledWith({ workspace: "c" });
   });
 });
 
@@ -777,7 +777,7 @@ describe("archive previews in menus", () => {
   it.each(["list", "nested"] as const)("a project's %s menu shows the archive's ten newest rows and keeps the full archive reachable", (placement) => {
     const handlers = { onOpenArchive: vi.fn(), onSelectSession: vi.fn() } as unknown as SidebarHandlers;
     const archived = [...roots, archivedOwner, child, nested];
-    const menu = projectMenu(t, handlers, { id: "p", console_id: "c" } as Project, archived, { placement });
+    const menu = projectMenu(t, handlers, { id: "p", workspace_id: "c" } as Project, archived, { placement });
     const archive = menu.find((entry) => typeof entry === "object" && "items" in entry && entry.label === "View archive");
     const items = (archive as { items: { label: string; onClick: () => void }[] }).items;
     expect(items.map((item) => item.label)).toEqual([
@@ -786,7 +786,7 @@ describe("archive previews in menus", () => {
     items[0].onClick();
     expect(handlers.onSelectSession).toHaveBeenCalledWith(child);
     items[10].onClick();
-    expect(handlers.onOpenArchive).toHaveBeenCalledWith({ console: "c", project: "p" });
+    expect(handlers.onOpenArchive).toHaveBeenCalledWith({ workspace: "c", project: "p" });
   });
 
   it("shows each archived session's archive time at the item's end", () => {
@@ -833,8 +833,8 @@ it("asks for confirmation before restoring project changes", () => {
 describe("the Copy session ID entry", () => {
   it.each([
     ["project", "idle", "list"],
-    ["console", "idle", "focused"],
-    ["console", "starting", "list"],
+    ["workspace", "idle", "focused"],
+    ["workspace", "starting", "list"],
     ["project", "archived", "nested"],
   ] as const)("copies a %s session while %s in the %s menu", (kind, status, placement) => {
     const session = sessionOf("session-id", "c", kind === "project" ? "p" : undefined, "Title", status);
@@ -879,19 +879,19 @@ describe("the Bind to entry", () => {
   const free = sessionOf("free", "c", "p", "Free", "idle");
   const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
   const coordinator = sessionOf("coord", "c", "p", "Coordinator", "idle", { agent: "codex" });
-  const menuOf = (session: Session, bindOwners: { console: Session[]; project: Session[] } | undefined, handlers = {} as SidebarHandlers, switching = false) =>
+  const menuOf = (session: Session, bindOwners: { workspace: Session[]; project: Session[] } | undefined, handlers = {} as SidebarHandlers, switching = false) =>
     sessionMenu(t, handlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching, bindOwners });
   const bindOf = (menu: ActionMenuEntry[]) => menu.find((entry) => typeof entry === "object" && entry.label === "Bind to");
   const labelsOf = (menu: ActionMenuEntry[]) => menu.map((entry) => (entry === "separator" ? entry : entry.label));
 
   it("is offered where Unbind would be, right after Hand off", () => {
-    const labels = labelsOf(menuOf(free, { console: [hub], project: [] }));
+    const labels = labelsOf(menuOf(free, { workspace: [hub], project: [] }));
     expect(labels.indexOf("Bind to")).toBe(labels.indexOf("Hand off") + 1);
     expect(labels).not.toContain("Unbind");
   });
 
   it("is a submenu with the Link icon", () => {
-    const entry = bindOf(menuOf(free, { console: [hub], project: [] })) as ActionMenuSubmenu;
+    const entry = bindOf(menuOf(free, { workspace: [hub], project: [] })) as ActionMenuSubmenu;
     expect(entry.items).toBeInstanceOf(Array);
     expect(entry.icon).toBe(Link);
   });
@@ -907,28 +907,28 @@ describe("the Bind to entry", () => {
     expect(labelsOf(menu)).toContain("Unbind");
   });
 
-  it("groups the owners under a Console sessions and a Project sessions heading, with a separator between the groups", () => {
-    const entry = bindOf(menuOf(free, { console: [hub], project: [coordinator] })) as ActionMenuSubmenu;
-    expect(entry.items.map((item) => (item === "separator" ? item : item.label))).toEqual(["Console sessions", "Hub", "separator", "Project sessions", "Coordinator"]);
+  it("groups the owners under a Hub sessions and a Project sessions heading, with a separator between the groups", () => {
+    const entry = bindOf(menuOf(free, { workspace: [hub], project: [coordinator] })) as ActionMenuSubmenu;
+    expect(entry.items.map((item) => (item === "separator" ? item : item.label))).toEqual(["Hub sessions", "Hub", "separator", "Project sessions", "Coordinator"]);
     expect(entry.items[0]).toMatchObject({ heading: true });
     expect(entry.items[3]).toMatchObject({ heading: true });
   });
 
   it("shows only the heading of the group that has owners, with no separator", () => {
-    const only = (owners: { console: Session[]; project: Session[] }) => (bindOf(menuOf(free, owners)) as ActionMenuSubmenu).items.map((item) => (item === "separator" ? item : item.label));
-    expect(only({ console: [hub], project: [] })).toEqual(["Console sessions", "Hub"]);
-    expect(only({ console: [], project: [coordinator] })).toEqual(["Project sessions", "Coordinator"]);
+    const only = (owners: { workspace: Session[]; project: Session[] }) => (bindOf(menuOf(free, owners)) as ActionMenuSubmenu).items.map((item) => (item === "separator" ? item : item.label));
+    expect(only({ workspace: [hub], project: [] })).toEqual(["Hub sessions", "Hub"]);
+    expect(only({ workspace: [], project: [coordinator] })).toEqual(["Project sessions", "Coordinator"]);
   });
 
   it("keeps the owners in the order given", () => {
     const second = sessionOf("hub2", "c", undefined, "Second", "idle");
-    const entry = bindOf(menuOf(free, { console: [second, hub], project: [] })) as ActionMenuSubmenu;
+    const entry = bindOf(menuOf(free, { workspace: [second, hub], project: [] })) as ActionMenuSubmenu;
     expect(entry.items.slice(1).map((item) => (item as ActionMenuItem).label)).toEqual(["Second", "Hub"]);
   });
 
   it("binds the session to the owner that is chosen, showing the owner's agent", () => {
     const handlers = { onBindSession: vi.fn() } as unknown as SidebarHandlers;
-    const entry = bindOf(menuOf(free, { console: [], project: [coordinator] }, handlers)) as ActionMenuSubmenu;
+    const entry = bindOf(menuOf(free, { workspace: [], project: [coordinator] }, handlers)) as ActionMenuSubmenu;
     const item = entry.items[1] as ActionMenuItem;
     expect(item.icon).toBeTruthy();
     expect(item).toHaveProperty("content");
@@ -939,7 +939,7 @@ describe("the Bind to entry", () => {
   it("names each owner for assistive technology by its title and its agent with the account it runs under", () => {
     const plain = sessionOf("hub2", "c", undefined, "Second hub", "idle");
     const onAccount = sessionOf("hub3", "c", undefined, "Third hub", "idle", { account_id: "w", config_dir: "/home/w" });
-    const menu = sessionMenu(t, {} as SidebarHandlers, free, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, bindOwners: { console: [plain, onAccount], project: [] } });
+    const menu = sessionMenu(t, {} as SidebarHandlers, free, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, bindOwners: { workspace: [plain, onAccount], project: [] } });
     const items = (bindOf(menu) as ActionMenuSubmenu).items.filter((item): item is ActionMenuItem => typeof item === "object" && "onClick" in item);
     const agent = format("en", "provider.claude.label");
     const agentOn = (name: string) => format("en", "session.agentAccount", { agent: isolate(agent), account: isolate(name) });
@@ -949,19 +949,19 @@ describe("the Bind to entry", () => {
   });
 
   it("is a submenu of a single disabled item when no session can own it", () => {
-    const entry = bindOf(menuOf(free, { console: [], project: [] })) as ActionMenuSubmenu;
+    const entry = bindOf(menuOf(free, { workspace: [], project: [] })) as ActionMenuSubmenu;
     expect(entry.items).toHaveLength(1);
     expect(entry.items[0]).toMatchObject({ label: "No possible owners", disabled: true, icon: Inbox });
   });
 
   it("is a disabled plain item, not a submenu, while the session is still starting", () => {
-    const entry = bindOf(menuOf(sessionOf("new", "c", "p", "New", "starting"), { console: [hub], project: [] }));
+    const entry = bindOf(menuOf(sessionOf("new", "c", "p", "New", "starting"), { workspace: [hub], project: [] }));
     expect(entry).toMatchObject({ label: "Bind to", disabled: true });
     expect(entry).not.toHaveProperty("items");
   });
 
   it("is a disabled plain item, not a submenu, while an account switch holds the session", () => {
-    const entry = bindOf(menuOf(free, { console: [hub], project: [] }, {} as SidebarHandlers, true));
+    const entry = bindOf(menuOf(free, { workspace: [hub], project: [] }, {} as SidebarHandlers, true));
     expect(entry).toMatchObject({ label: "Bind to", disabled: true });
     expect(entry).not.toHaveProperty("items");
   });
@@ -1021,11 +1021,11 @@ describe("menu-only letters on direct actions", () => {
     }
   });
 
-  it("gives a console's direct actions letters and leaves its archive submenu unbound", () => {
-    const menu = consoleMenu(t, consoleOf("c", "Main"), { onOpenDialog: vi.fn(), onSelectSession: vi.fn(), onOpenArchive: vi.fn() }, [], { memory: true });
-    expect(letters(menu)).toEqual([["Add project", "A"], ["Console settings", "E"], ["Memory", "M"], ["Delete console", "D"]]);
+  it("gives a workspace's direct actions letters and leaves its archive submenu unbound", () => {
+    const menu = workspaceMenu(t, workspaceOf("c", "Main"), { onOpenDialog: vi.fn(), onSelectSession: vi.fn(), onOpenArchive: vi.fn() }, [], { memory: true });
+    expect(letters(menu)).toEqual([["Add project", "A"], ["Workspace settings", "E"], ["Memory", "M"], ["Delete workspace", "D"]]);
     // With the memory setting off, M is no shortcut of the menu.
-    expect(letters(consoleMenu(t, consoleOf("c", "Main"), { onOpenDialog: vi.fn(), onSelectSession: vi.fn(), onOpenArchive: vi.fn() }, []))).toEqual([["Add project", "A"], ["Console settings", "E"], ["Delete console", "D"]]);
+    expect(letters(workspaceMenu(t, workspaceOf("c", "Main"), { onOpenDialog: vi.fn(), onSelectSession: vi.fn(), onOpenArchive: vi.fn() }, []))).toEqual([["Add project", "A"], ["Workspace settings", "E"], ["Delete workspace", "D"]]);
     noNestedLetters(menu);
     uniqueLetters(menu);
   });
@@ -1069,7 +1069,7 @@ it("offers no Git submenu without a git status, or for a project that is not a r
 
 describe("the menu of a session in a status this client does not know", () => {
   const nativeApp = { label: "Open in Claude app", seen: true, onOpen: () => {} };
-  const labelsOf = (session: Session) => sessionMenu(t, {} as SidebarHandlers, session, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp, bindOwners: { console: [sessionOf("hub", "c", undefined, "Hub", "idle")], project: [] } })
+  const labelsOf = (session: Session) => sessionMenu(t, {} as SidebarHandlers, session, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp, bindOwners: { workspace: [sessionOf("hub", "c", undefined, "Hub", "idle")], project: [] } })
     .flatMap((entry) => (typeof entry === "object" && "label" in entry ? [entry.label] : []));
 
   it("offers no Change model, Switch account, Hand off, Open in app, Bind to or Unbind, which depend on the status", () => {
@@ -1092,13 +1092,13 @@ describe("the menu of a session of a kind this client does not know", () => {
   const labelsOf = (session: Session) => sessionMenu(t, {} as SidebarHandlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false })
     .flatMap((entry) => (typeof entry === "object" && "label" in entry ? [entry.label] : []));
 
-  it("offers no Colour, which is a console session's own, and keeps the actions of any session", () => {
+  it("offers no Colour, which is a hub session's own, and keeps the actions of any session", () => {
     const labels = labelsOf({ ...sessionOf("s", "c", undefined, "Title", "idle"), kind: "from_a_newer_daemon" });
     expect(labels).not.toContain("Colour");
     for (const label of ["Lock", "Rename", "Archive", "Copy session ID"]) expect(labels).toContain(label);
   });
 
-  it("offers Colour for a console session, so the omission above is the kind's", () => {
+  it("offers Colour for a hub session, so the omission above is the kind's", () => {
     expect(labelsOf(sessionOf("s", "c", undefined, "Title", "idle"))).toContain("Colour");
   });
 });

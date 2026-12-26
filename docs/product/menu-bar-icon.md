@@ -26,7 +26,7 @@ tint — and set in solid head all round:
   for a light or dark menu bar, rather than in the octopus's tint. The dot is about **5.5 pt** across within the
   18 pt icon. It appears with or without a readable quota.
   It is part of the icon's look and is not presented to assistive technology on
-  its own. Sessions across every console of every daemon the application shows count, independently of which statuses
+  its own. Sessions across every workspace of every daemon the application shows count, independently of which statuses
   the menu lists. A dormant
   session can light the dot even when the menu has no sessions to show. What counts is the shown status (see "Which
   status a session shows" in `docs/product/session-statuses.md`), so a session shown as switching account or
@@ -123,11 +123,11 @@ the application's. From top to bottom:
      other agent marks keep their own colours, chosen to read on both. The "N More…" line has none. Each quota
      submenu's opening line (below) carries the mark of its agent in the same way; the title is what is read, the
      mark adds nothing to it.
-   - Within a group, sessions come in the order the sidebar lists them: console by console in the order the consoles
-     were created, its console sessions before its projects' sessions, both in the sidebar's order, as the sort chosen
+   - Within a group, sessions come in the order the sidebar lists them: workspace by workspace in the order the workspaces
+     were created, its hub sessions before its projects' sessions, both in the sidebar's order, as the sort chosen
      in that daemon's window orders them (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`). Every
-     console is included, not only the one the sidebar shows.
-   - Each session reads as its title and where it is — the project it runs in, or the console whose console session it
+     workspace is included, not only the one the sidebar shows.
+   - Each session reads as its title and where it is — the project it runs in, or the workspace whose hub session it
      is — worded as its system notification names it (see "When one is raised" in
      `docs/product/waiting-session-notifications.md`). A
      session whose editable name or fixed default matches the current project name omits the separate project
@@ -204,9 +204,9 @@ the application's. From top to bottom:
      either, and without an age, which its header carries.
 
    Each submenu's opening line can show **remaining-quota bars** at its right, before the submenu arrow.
-   It uses that agent's account configured for the **current console**, independently of the selected session that
+   It uses that agent's account configured for the **current workspace**, independently of the selected session that
    supplies the menu bar icon's capsule. A missing, deleted or wrong-agent account reference falls back to the
-   agent's default account. With no current console there are no opener bars, and neither are there while that
+   agent's default account. With no current workspace there are no opener bars, and neither are there while that
    account is turned off (see "Turning an account off" in `docs/product/agent-accounts.md`), unless the submenu lists
    it as the account the selected session is running on: the opener then shows its bars and names it as for any other
    account. When the account has both
@@ -215,7 +215,7 @@ the application's. From top to bottom:
    that picture, with window priority five-hour, then account-wide weekly, then the credit pool; model-specific windows
    are excluded.
    An unread account, a reading without an eligible window or a failed latest reading has no opener bars,
-   including when the submenu retains stale windows. Switching consoles or editing their account choices updates
+   including when the submenu retains stale windows. Switching workspaces or editing their account choices updates
    the bars. The bars are placed for a menu at most **640 pt** wide: a menu whose lines ask for more is laid out as
    if it were 640 pt wide.
 
@@ -230,7 +230,7 @@ the application's. From top to bottom:
    Countdowns, the ages of readings, where the time-left ticks stand and whether a window's reset time has passed (so
    that it is drawn full, without a tick; see "How an account's quota is shown" in `docs/product/account-quotas.md`)
    are as of the last time the menu was updated. A
-   change of the selected session, current console, sessions, consoles, projects, accounts, added agents, agents'
+   change of the selected session, current workspace, sessions, workspaces, projects, accounts, added agents, agents'
    availability, quotas or the UI's language updates it, and so does the clock: at the earliest reset time still to
    come among the readings held, and each time a reading's age reaches another whole minute, so that while the menu
    is closed the countdowns, ages and ticks keep up with the clock to the minute and a window goes full at its reset.
@@ -293,7 +293,7 @@ one change the menu shows while open.
 ### Choosing a session
 
 Choosing a session in the menu brings its daemon's window back as Open Board does, then selects that session as if it
-had been selected in the sidebar — the sidebar follows it to its console, and an interrupted session is resumed (see
+had been selected in the sidebar — the sidebar follows it to its workspace, and an interrupted session is resumed (see
 "Selecting a session" in `docs/product/sidebar.md`) — and puts keyboard focus in its conversation view. A session that has gone
 away since the menu was opened only brings the window back.
 

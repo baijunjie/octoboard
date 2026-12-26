@@ -8,7 +8,7 @@ import { partSelector } from "../primitives";
 import { CodedError } from "../errors/codedError";
 import { daemonMessage } from "../errors/daemonMessage";
 import { noticeErrorPresentation, noticeKind } from "../errors/errorPresentation";
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { createStateStore, DaemonProvider, errorNotification, type Daemon } from "../store";
 import { broadcastNotification } from "../store/notifications";
 import { testDaemon } from "../test/testDaemon";
@@ -314,7 +314,7 @@ it("shows a failed launch's shell timeout once: the title names the launch, the 
 
 it("shows the error heading above a structured error's details when the alert has a session", () => {
   fakeTimers();
-  const session = { id: "s1", console_id: "c1", project_id: "p1" } as unknown as import("../protocol").Session;
+  const session = { id: "s1", workspace_id: "c1", project_id: "p1" } as unknown as import("../protocol").Session;
   const { deliver } = mountNotifications(createStateStore({ sessions: new Map([["s1", session]]) }));
   const error = new CodedError("fallback", "shell_environment_timeout", { shell: "/bin/zsh", command: "env -0", timeout: "10s" });
   act(() => deliver({ kind: "error", message: error.message, session: "s1", daemonError: error }));
@@ -325,15 +325,15 @@ it("shows the error heading above a structured error's details when the alert ha
 
 it.each([
   ["project", "p1", true, "Project: Search API", "Search API"],
-  ["console", undefined, true, "Console: Main", "Main"],
+  ["workspace", undefined, true, "Workspace: Main", "Main"],
   ["missing project", "p1", false, "Project: Unknown", undefined],
-  ["missing console", undefined, false, "Console: Unknown", undefined],
+  ["missing workspace", undefined, false, "Workspace: Unknown", undefined],
 ] as const)("labels the session and its %s separately in an error alert", (_case, projectId, known, placeText, placeName) => {
   fakeTimers();
   const { deliver } = mountNotifications(createStateStore({
     sessions: new Map([["s1", sessionOf("s1", "c1", projectId, "Fix 登录 مراجعة", "idle")]]),
     projects: new Map(known ? [["p1", projectOf("p1", "c1", "Search API")]] : []),
-    consoles: new Map(known ? [["c1", consoleOf("c1", "Main")]] : []),
+    workspaces: new Map(known ? [["c1", workspaceOf("c1", "Main")]] : []),
   }));
   act(() => deliver({ kind: "error", message: "Not sent.", session: "s1", daemonError: new CodedError("", "message_not_sent", { agent: "Claude Code" }) }));
   const alert = document.querySelector('[role="alertdialog"]');
@@ -370,10 +370,10 @@ it("titles a failed launch's alert for the failure, never with the session's nam
   expect(gone?.querySelector("h2")?.textContent).toBe("Could not start the session");
   expect(gone?.querySelector("h2")?.textContent).not.toContain("Fix login");
   expect(gone?.textContent).toContain("Session: Fix login");
-  expect(gone?.textContent).not.toMatch(/Project:|Console:/);
+  expect(gone?.textContent).not.toMatch(/Project:|Workspace:/);
   act(() => errorAlerts.acknowledge());
   act(() => deliver(errorNotification(new CodedError("The session is gone.", "session_archived", {}), { title: undefined, session: "unknown" })));
-  expect(document.querySelector('[role="alertdialog"]')?.textContent).not.toMatch(/Session:|Project:|Console:/);
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).not.toMatch(/Session:|Project:|Workspace:/);
 });
 
 it("titles the toast of an automatic account switch with the session's project and names the switched session in its description", () => {

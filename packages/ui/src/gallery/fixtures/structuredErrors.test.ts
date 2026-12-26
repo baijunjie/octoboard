@@ -4,13 +4,13 @@ import { shellTerminalOf } from "../../fixtures/builders";
 import { structuredErrorScenarios } from "./structuredErrors";
 
 const sample = structuredErrorScenarios[0].state!;
-const [consoleId] = sample.consoles!.keys();
+const [workspaceId] = sample.workspaces!.keys();
 const [project] = sample.projects!.values();
 const shellTerminal = shellTerminalOf("shell-errors", project, "بناء Build shell", 0);
 
 /** The names a text is worded from: the records the scenarios' shared state holds, and a shell terminal. */
 const records = {
-  consoles: sample.consoles!, projects: sample.projects!, sessions: sample.sessions!,
+  workspaces: sample.workspaces!, projects: sample.projects!, sessions: sample.sessions!,
   shellTerminals: new Map([[shellTerminal.id, shellTerminal]]), accounts: sample.settings!.accounts,
 };
 
@@ -18,8 +18,8 @@ const records = {
  * is gone, and session notices and request failures shown elsewhere or nowhere in the gallery — so their placeholders
  * stay filled in every language without a scenario here. */
 const UNSHOWN: Array<{ code: string; params: Record<string, string> }> = [
-  { code: "unknown_console", params: { console: consoleId } },
-  { code: "unknown_console", params: { console: "missing-console-42" } },
+  { code: "unknown_workspace", params: { workspace: workspaceId } },
+  { code: "unknown_workspace", params: { workspace: "missing-workspace-42" } },
   { code: "unknown_project", params: { project: project.id } },
   { code: "unknown_project", params: { project: "missing-project-42" } },
   { code: "unknown_shell_terminal", params: { shell_terminal: shellTerminal.id } },
@@ -28,7 +28,7 @@ const UNSHOWN: Array<{ code: string; params: Record<string, string> }> = [
   { code: "not_a_git_repository", params: { project: "missing-project-42" } },
   { code: "unknown_page", params: { page: "page-errors" } },
   { code: "field_too_long", params: { field: "default_clone_dir", limit: "255" } },
-  { code: "field_required", params: { field: "console_id" } },
+  { code: "field_required", params: { field: "workspace_id" } },
   { code: "invalid_launch_setting", params: { agent: "Claude Code", field: "reasoning_effort", value: "unsupported-effort" } },
   { code: "terminal_input_lost", params: { shell_terminal: shellTerminal.id } },
   { code: "submit_retry_failed", params: { agent: "Codex", detail: "Broken pipe (os error 32) (0 bytes written)" } },
@@ -68,7 +68,7 @@ describe("structured error fixture contracts", () => {
         const error = notification.kind === "broadcast" ? notification.event : notification.kind === "raised" ? notification : undefined;
         if (!error?.code) continue;
         const text = daemonMessage(language, error.code, error.params ?? {}, typeof error.message === "string" ? error.message : "", {
-          consoles: state.consoles!, projects: state.projects!, sessions: state.sessions!,
+          workspaces: state.workspaces!, projects: state.projects!, sessions: state.sessions!,
           shellTerminals: state.shellTerminals, accounts: state.settings!.accounts,
         });
         expect(text, scenario.id).not.toMatch(/\{[a-zA-Z_]+\}/);

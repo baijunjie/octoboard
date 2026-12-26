@@ -25,7 +25,7 @@ const id = useId();
       </g>
     </defs>
 
-    <g v-if="feature === 'crossProjectWork' || feature === 'consoleExtensions' || feature === 'sharedConfiguration'">
+    <g v-if="feature === 'crossProjectWork' || feature === 'workspaceExtensions' || feature === 'sharedConfiguration'">
       <g v-for="(agent,i) in agents" :key="agent" :transform="'translate(0 '+(i*62)+')'">
         <path :d="'M128 '+(120-i*62)+' C174 '+(120-i*62)+' 164 58 212 58'" :stroke="accent[i]" stroke-width="1.6" />
         <circle cx="210" cy="58" r="3" :fill="accent[i]" />

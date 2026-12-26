@@ -39,7 +39,7 @@ describe("reconcileExpandPin", () => {
   });
 });
 
-describe("the fold button over a console", () => {
+describe("the fold button over a workspace", () => {
   const step = (pin: boolean, open: string[]) => {
     const next = reconcileExpandPin(pin, ids, collapsed(...open));
     return { pin: next, control: projectFoldControl(next, ids, collapsed(...open)) };
@@ -81,12 +81,12 @@ describe("the fold button over a console", () => {
 
 describe("reconcileExpandPins", () => {
   const projects = [
-    { id: "a", console_id: "one" },
-    { id: "b", console_id: "one" },
-    { id: "c", console_id: "two" },
+    { id: "a", workspace_id: "one" },
+    { id: "b", workspace_id: "one" },
+    { id: "c", workspace_id: "two" },
   ];
 
-  it("moves only the console whose projects are all one way", () => {
+  it("moves only the workspace whose projects are all one way", () => {
     const next = reconcileExpandPins(new Map([["two", true]]), projects, new Set(["a", "b"]));
     expect(next).toEqual(
       new Map([

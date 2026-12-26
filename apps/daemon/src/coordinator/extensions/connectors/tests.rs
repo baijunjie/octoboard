@@ -243,7 +243,7 @@ async fn a_connector_is_created_edited_switched_given_rules_listed_and_deleted()
 
     // Given rules of its own.
     let rule = ExtensionRule {
-        console_ids: None,
+        workspace_ids: None,
         session_kinds: ExtensionSessionKinds::Project,
         agents: None,
     };
@@ -268,7 +268,7 @@ async fn a_connector_is_created_edited_switched_given_rules_listed_and_deleted()
     let agent = crate::protocol::AgentId::from_wire_name("claude").unwrap();
     let given = state
         .store
-        .resolve_extensions("console", SessionKind::Project, agent)
+        .resolve_extensions("workspace", SessionKind::Project, agent)
         .unwrap();
     assert_eq!(given.len(), 1);
     assert_eq!(given[0].id, created.id);
@@ -276,7 +276,7 @@ async fn a_connector_is_created_edited_switched_given_rules_listed_and_deleted()
     assert_eq!(given[0].connector, created_server_of(&state, &created.id));
     assert!(state
         .store
-        .resolve_extensions("console", SessionKind::Console, agent)
+        .resolve_extensions("workspace", SessionKind::Hub, agent)
         .unwrap()
         .is_empty());
 

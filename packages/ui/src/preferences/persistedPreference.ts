@@ -1,3 +1,4 @@
+import { readMigratedPreference } from "./workspaceMigration";
 import { useSyncExternalStore } from "react";
 
 export interface PersistedPreference<T> {
@@ -26,7 +27,7 @@ export interface PersistedPreference<T> {
  * - `application`: the application's, shared by every window. A change one window makes is taken up
  *   by the others as it is stored (the `storage` event, which the browser sends every other page of
  *   the same origin).
- * - `daemon`: what a window remembers of its daemon (the selected console, the file browsers' state),
+ * - `daemon`: what a window remembers of its daemon (the selected workspace, the file browsers' state),
  *   kept under that daemon's identity (`daemonScopedKey`), so the window of another daemon neither
  *   changes nor removes it. `inherit` reads the application's value under the bare key when the
  *   daemon has none of its own yet, for a layout a new daemon's window starts from; under a daemon's key a value
@@ -80,7 +81,7 @@ export function storageKeyFor(key: string, scope: PreferenceScope["scope"], iden
 
 function readStorage(key: string): string | null {
   try {
-    return localStorage.getItem(key);
+    return readMigratedPreference(key);
   } catch {
     return null;
   }

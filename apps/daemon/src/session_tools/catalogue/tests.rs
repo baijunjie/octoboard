@@ -27,7 +27,7 @@ fn only_the_withdrawn_calls_and_the_model_change_run_on_the_call() {
 
 /// A worker is chosen an agent by capability: a project session that owns sessions chooses the
 /// agent of the worker it starts by capability, weighing the agents' tags, unless the user named
-/// one, and the text gives no reason for it. A console session and a `request_session` peer name
+/// one, and the text gives no reason for it. A hub session and a `request_session` peer name
 /// another agent only when the user asked for it, and give no reason either; the account is named
 /// only when the user asked, and `handoff_session` says nothing of tags.
 #[test]
@@ -80,13 +80,13 @@ fn a_worker_is_chosen_by_capability_but_a_coordinator_or_peer_gets_only_the_agen
     // The sentence about the agent in the tool description, and the one in the `agent` field.
     for (kind, tool, in_description, in_field) in [
         (
-            SessionKind::Console,
+            SessionKind::Hub,
             "open_session",
             "Name another account or agent only when the user asked for it",
             "Pass another only when the user asked for it",
         ),
         (
-            SessionKind::Console,
+            SessionKind::Hub,
             "request_session",
             "Pass an account or an agent only when the user asked for one",
             "Pass one only when the user asked for it",
@@ -117,7 +117,7 @@ fn a_worker_is_chosen_by_capability_but_a_coordinator_or_peer_gets_only_the_agen
         );
         assert!(!account.contains("`list_agents`"), "{tool}: {account}");
     }
-    let (description, _, _) = text(SessionKind::Console, "handoff_session");
+    let (description, _, _) = text(SessionKind::Hub, "handoff_session");
     assert!(!description.contains("tags"), "{description}");
 }
 
@@ -164,7 +164,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "read_project_diff",
             "read_session_history",
             "list_agent_models",
-            "list_consoles",
+            "list_workspaces",
             "list_projects",
             "list_archived_sessions",
             "inform_session",
@@ -228,7 +228,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "read_project_diff",
             "read_session_history",
             "list_agent_models",
-            "list_consoles",
+            "list_workspaces",
             "list_projects",
             "inform_session",
             "get_project",
@@ -252,14 +252,14 @@ fn the_tools_offered_follow_from_kind_and_binding() {
         ]
     );
     assert_eq!(
-        names(SessionKind::Console, false),
+        names(SessionKind::Hub, false),
         [
             "list_projects",
             "settings_guide",
             "add_project",
             "update_project",
-            "get_console",
-            "update_console",
+            "get_workspace",
+            "update_workspace",
             "get_settings",
             "update_settings",
             "save_memory",
@@ -301,7 +301,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "read_project_diff",
             "read_session_history",
             "list_agent_models",
-            "list_consoles",
+            "list_workspaces",
             "inform_session",
             "list_agents",
             "list_pages",
@@ -344,7 +344,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
         "list_project_branches",
         "read_project_diff",
         "list_agent_models",
-        "list_consoles",
+        "list_workspaces",
         "list_projects",
         "list_archived_sessions",
         "list_agents",
@@ -361,14 +361,14 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             let tool = tool_by_name(kind, worker, read).unwrap_or_else(|| panic!("{read}"));
             (tool.description.to_string(), (tool.schema)())
         };
-        let console = described(SessionKind::Console, false);
-        assert_eq!(console, described(SessionKind::Project, false), "{read}");
-        assert_eq!(console, described(SessionKind::Project, true), "{read}");
+        let workspace = described(SessionKind::Hub, false);
+        assert_eq!(workspace, described(SessionKind::Project, false), "{read}");
+        assert_eq!(workspace, described(SessionKind::Project, true), "{read}");
     }
-    // Console sessions are never bound, so the flag changes nothing for them.
+    // Hub sessions are never bound, so the flag changes nothing for them.
     assert_eq!(
-        names(SessionKind::Console, false),
-        names(SessionKind::Console, true)
+        names(SessionKind::Hub, false),
+        names(SessionKind::Hub, true)
     );
     // A bound project session is a subset of what it may have had while it could own sessions,
     // so a session whose binding changes while it runs never calls a tool its child did not
@@ -381,7 +381,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
 /// An unbound project session starts sessions only in its own project, so it is not asked
 /// which one.
 #[test]
-fn only_the_console_sessions_open_session_asks_for_a_project() {
+fn only_the_hub_sessions_open_session_asks_for_a_project() {
     let schema = |tools: &'static [ToolDef]| {
         let tool = tools
             .iter()
@@ -389,9 +389,9 @@ fn only_the_console_sessions_open_session_asks_for_a_project() {
             .unwrap();
         (tool.schema)()
     };
-    let console = schema(tools_for(SessionKind::Console, false));
+    let workspace = schema(tools_for(SessionKind::Hub, false));
     let project = schema(tools_for(SessionKind::Project, false));
-    assert!(console["properties"]["project"].is_object());
+    assert!(workspace["properties"]["project"].is_object());
     assert!(project["properties"]["project"].is_null());
     assert_eq!(project["required"], json!(["brief"]));
 }
@@ -402,7 +402,7 @@ fn only_the_console_sessions_open_session_asks_for_a_project() {
 fn every_model_parameter_points_to_the_tool_that_lists_the_models() {
     let mut checked = 0;
     for (kind, bound) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, true),
         (SessionKind::Project, false),
     ] {
@@ -432,7 +432,7 @@ fn every_model_parameter_points_to_the_tool_that_lists_the_models() {
 fn every_title_says_which_language_to_write_the_name_in() {
     let mut naming = Vec::new();
     for (kind, bound) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, true),
         (SessionKind::Project, false),
     ] {
@@ -497,7 +497,7 @@ fn the_qualified_name_follows_the_agent() {
 /// announces, and the descriptions name the fields the results really carry.
 #[test]
 fn the_schemas_and_descriptions_name_what_the_tools_take_and_return() {
-    let tool = |name| tool_by_name(SessionKind::Console, false, name).unwrap();
+    let tool = |name| tool_by_name(SessionKind::Hub, false, name).unwrap();
     let schema = |name| (tool(name).schema)();
     // A session reads itself by leaving `session` out.
     assert_eq!(schema("get_session")["required"], json!([]));
@@ -570,7 +570,7 @@ fn the_schemas_and_descriptions_name_what_the_tools_take_and_return() {
     for field in ["`project`", "`host`", "`trust_consent`"] {
         assert!(project.description.contains(field), "get_project: {field}");
     }
-    assert!(tool("get_console").description.contains("`console`"));
+    assert!(tool("get_workspace").description.contains("`workspace`"));
     for field in ["`account_name`", "`account`"] {
         assert!(
             tool("open_session").description.contains(field),
@@ -591,7 +591,7 @@ fn the_schemas_and_descriptions_name_what_the_tools_take_and_return() {
     }
 }
 
-/// A project session is pointed at `get_project` for what its project sets, a console session
+/// A project session is pointed at `get_project` for what its project sets, a hub session
 /// at `get_settings` for the accounts to choose from, and neither at what it cannot read.
 #[test]
 fn the_open_session_schema_points_each_role_at_what_it_can_read() {
@@ -621,15 +621,15 @@ fn the_open_session_schema_points_each_role_at_what_it_can_read() {
         );
     }
 
-    let console = open_session_schema(true);
-    let account = text(&console, "account");
+    let workspace = open_session_schema(true);
+    let account = text(&workspace, "account");
     assert!(
         account.contains("an account's id or name (see `get_settings`), or `default`"),
         "{account}"
     );
     assert!(account.contains("for the agent."), "{account}");
     assert!(!account.contains("get_project"), "{account}");
-    for schema in [&project, &console] {
+    for schema in [&project, &workspace] {
         let account = text(schema, "account");
         assert!(
             account.contains("Pass one only when the user asked for it"),
@@ -641,11 +641,11 @@ fn the_open_session_schema_points_each_role_at_what_it_can_read() {
         );
     }
     for field in ["model", "effort"] {
-        let text = text(&console, field);
+        let text = text(&workspace, field);
         assert!(!text.contains("get_project"), "{text}");
     }
 
-    // `request_session` can target any project and is a console session's tool too, so its
+    // `request_session` can target any project and is a hub session's tool too, so its
     // pointer names a project session's own project.
     let request = request_session_schema();
     for field in ["account", "model", "effort"] {
@@ -660,7 +660,7 @@ fn the_open_session_schema_points_each_role_at_what_it_can_read() {
 #[test]
 fn every_tool_announces_an_object_schema() {
     for (kind, bound) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, true),
         (SessionKind::Project, false),
     ] {
@@ -695,7 +695,7 @@ fn the_protocol_tools_table_names_every_tool_of_the_catalogues() {
         })
         .collect();
     let catalogued: BTreeSet<&str> = [
-        CONSOLE_SESSION_TOOLS.as_slice(),
+        HUB_SESSION_TOOLS.as_slice(),
         COORDINATOR_PROJECT_SESSION_TOOLS.as_slice(),
         WORKER_PROJECT_SESSION_TOOLS.as_slice(),
     ]
@@ -709,7 +709,7 @@ fn the_protocol_tools_table_names_every_tool_of_the_catalogues() {
 /// The five-hour window's names come from the providers that report one, in the registry's order.
 #[test]
 fn list_agents_names_the_five_hour_window_as_each_provider_reporting_one_does() {
-    let tool = tool_by_name(SessionKind::Console, false, "list_agents").unwrap();
+    let tool = tool_by_name(SessionKind::Hub, false, "list_agents").unwrap();
     let named: Vec<String> = crate::providers::descriptors()
         .filter(|descriptor| {
             descriptor
@@ -747,7 +747,7 @@ fn compatibility_session_and_launch_tools_advertise_nullable_boolean_overrides()
         "resume_session",
         "set_session_model",
     ] {
-        let tool = tools_for(SessionKind::Console, false)
+        let tool = tools_for(SessionKind::Hub, false)
             .iter()
             .find(|tool| tool.name == name)
             .unwrap();
@@ -762,15 +762,15 @@ fn compatibility_session_and_launch_tools_advertise_nullable_boolean_overrides()
             "{name}"
         );
     }
-    for name in ["add_project", "update_project", "update_console"] {
-        let tool = tools_for(SessionKind::Console, false)
+    for name in ["add_project", "update_project", "update_workspace"] {
+        let tool = tools_for(SessionKind::Hub, false)
             .iter()
             .find(|tool| tool.name == name)
             .unwrap();
         let schema = (tool.schema)();
         assert!(schema.to_string().contains("compatibility"), "{name}");
     }
-    let tool = tools_for(SessionKind::Console, false)
+    let tool = tools_for(SessionKind::Hub, false)
         .iter()
         .find(|tool| tool.name == "update_settings")
         .unwrap();
@@ -779,8 +779,8 @@ fn compatibility_session_and_launch_tools_advertise_nullable_boolean_overrides()
 
 #[test]
 fn compatibility_schema_names_the_launch_level_it_edits() {
-    for name in ["add_project", "update_project", "update_console"] {
-        let tool = tools_for(SessionKind::Console, false)
+    for name in ["add_project", "update_project", "update_workspace"] {
+        let tool = tools_for(SessionKind::Hub, false)
             .iter()
             .find(|tool| tool.name == name)
             .unwrap();
@@ -815,9 +815,7 @@ fn the_git_workflow_tools_offer_merge_and_push_between_merge_and_pull_request() 
         ("update_project", true),
         ("update_settings", false),
     ] {
-        let schema = (tool_by_name(SessionKind::Console, false, name)
-            .unwrap()
-            .schema)();
+        let schema = (tool_by_name(SessionKind::Hub, false, name).unwrap().schema)();
         let delivery = &schema["properties"]["git_workflow"]["properties"]["delivery"];
         let mut expected = vec![
             json!("ask"),
@@ -848,7 +846,7 @@ fn the_git_workflow_tools_offer_merge_and_push_between_merge_and_pull_request() 
 /// The settings tools offer nothing about remote access, which is the user's alone.
 #[test]
 fn the_settings_tools_offer_no_remote_access() {
-    let tool = |name| tool_by_name(SessionKind::Console, false, name).unwrap();
+    let tool = |name| tool_by_name(SessionKind::Hub, false, name).unwrap();
     let update = tool("update_settings");
     let schema = (update.schema)();
     let properties = schema["properties"].as_object().expect("properties");
@@ -865,11 +863,11 @@ fn the_settings_tools_offer_no_remote_access() {
     }
 }
 
-/// The scheduled task tools are for console sessions and project coordinators, never workers; a
+/// The scheduled task tools are for hub sessions and project coordinators, never workers; a
 /// coordinator is not asked for a project, and every write says it waits for the user unless they
 /// chose automatic approval.
 #[test]
-fn the_scheduled_task_tools_are_for_console_sessions_and_coordinators() {
+fn the_scheduled_task_tools_are_for_hub_sessions_and_coordinators() {
     let reads = [
         "scheduled_tasks_guide",
         "list_scheduled_tasks",
@@ -887,12 +885,12 @@ fn the_scheduled_task_tools_are_for_console_sessions_and_coordinators() {
             tool_by_name(SessionKind::Project, true, name).is_none(),
             "{name}"
         );
-        for kind in [SessionKind::Console, SessionKind::Project] {
+        for kind in [SessionKind::Hub, SessionKind::Project] {
             assert!(tool_by_name(kind, false, name).is_some(), "{name}");
         }
     }
     for name in writes {
-        for kind in [SessionKind::Console, SessionKind::Project] {
+        for kind in [SessionKind::Hub, SessionKind::Project] {
             let tool = tool_by_name(kind, false, name).unwrap();
             assert!(
                 tool.description.contains("approved automatically"),
@@ -904,12 +902,12 @@ fn the_scheduled_task_tools_are_for_console_sessions_and_coordinators() {
     }
     for name in ["create_scheduled_task", "update_scheduled_task"] {
         let schema = |kind| (tool_by_name(kind, false, name).unwrap().schema)();
-        assert!(schema(SessionKind::Console)["properties"]["project"].is_object());
+        assert!(schema(SessionKind::Hub)["properties"]["project"].is_object());
         assert!(schema(SessionKind::Project)["properties"]["project"].is_null());
     }
     // Reads need no approval and say nothing of asking.
     for name in reads {
-        let tool = tool_by_name(SessionKind::Console, false, name).unwrap();
+        let tool = tool_by_name(SessionKind::Hub, false, name).unwrap();
         assert!(
             !tool.description.contains("approved automatically"),
             "{name}"
@@ -932,7 +930,7 @@ fn no_session_is_offered_a_tool_for_the_clean_up_before_uninstalling() {
         "octoboardd uninstall",
     ];
     for (kind, worker) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, false),
         (SessionKind::Project, true),
     ] {
@@ -959,7 +957,7 @@ fn no_session_is_offered_a_tool_for_the_clean_up_before_uninstalling() {
 /// window among what they return.
 #[test]
 fn the_scheduled_task_tools_take_the_catch_up_window_and_the_yearly_schedule() {
-    for kind in [SessionKind::Console, SessionKind::Project] {
+    for kind in [SessionKind::Hub, SessionKind::Project] {
         for name in ["create_scheduled_task", "update_scheduled_task"] {
             let schema = (tool_by_name(kind, false, name).unwrap().schema)();
             let window = &schema["properties"]["catch_up_hours"];
@@ -996,7 +994,7 @@ fn the_scheduled_task_tools_take_the_catch_up_window_and_the_yearly_schedule() {
 #[test]
 fn withdraw_questions_is_offered_to_every_role_and_takes_no_input() {
     for (kind, worker) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, false),
         (SessionKind::Project, true),
     ] {
@@ -1024,7 +1022,7 @@ fn withdraw_questions_is_offered_to_every_role_and_takes_no_input() {
 #[test]
 fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
     for (kind, worker) in [
-        (SessionKind::Console, false),
+        (SessionKind::Hub, false),
         (SessionKind::Project, false),
         (SessionKind::Project, true),
     ] {

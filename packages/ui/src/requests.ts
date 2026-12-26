@@ -7,9 +7,9 @@ import type { Event, ClientRequestBody } from "./protocol";
  * nothing to return is answered with `ack`; `answer_session_request` with the session it started, or `ack` when it
  * started none. A new request has to name its reply here, which `DaemonClient.request` checks every reply against. */
 export const REPLY_TYPES = {
-  create_console: "ack",
-  update_console: "ack",
-  delete_console: "ack",
+  create_workspace: "ack",
+  update_workspace: "ack",
+  delete_workspace: "ack",
   add_project: "ack",
   update_project: "ack",
   delete_project: "ack",

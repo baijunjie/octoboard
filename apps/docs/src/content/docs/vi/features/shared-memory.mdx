@@ -7,25 +7,25 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Khi bật bộ nhớ dùng chung, các phiên mới của một dự án có thể đọc ghi chú đã lưu, kể cả khi bạn đổi tác tử hoặc tài khoản. Các phiên bảng điều khiển có bộ nhớ riêng.
+Khi bật bộ nhớ dùng chung, các phiên mới của một dự án có thể đọc ghi chú đã lưu, kể cả khi bạn đổi tác tử hoặc tài khoản. Các phiên trung tâm có bộ nhớ riêng.
 
 [Bật và quản lý bộ nhớ dùng chung](#cách-sử-dụng)
 
-<Screenshot id="memory-dialog" alt="Hộp thoại “Bộ nhớ của bảng điều khiển” liệt kê từng mục với một dòng tóm tắt, thời gian và người cập nhật, cùng các nút “Thêm mục” và “Xóa tất cả”." />
+<Screenshot id="memory-dialog" alt="Hộp thoại “Bộ nhớ của không gian làm việc” liệt kê từng mục với một dòng tóm tắt, thời gian và người cập nhật, cùng các nút “Thêm mục” và “Xóa tất cả”." />
 
 ## Cách hoạt động
 
-- <strong>Có hai loại bộ nhớ.</strong> Mọi phiên bảng điều khiển của cùng một bảng đều đọc và ghi bộ nhớ của bảng đó. Bộ nhớ lưu sở thích, điều bạn đã sửa, loại yêu cầu thuộc về dự án nào và thông tin về máy dùng cho công việc không liên quan đến dự án nào. Mọi phiên làm việc trong cùng dự án đều đọc và ghi bộ nhớ của dự án. Bộ nhớ này lưu những điều tác tử cần biết về máy chứa dự án, chẳng hạn đường dẫn cục bộ, cổng và cách công cụ cục bộ hoạt động trên máy đó. Những thông tin khác về dự án thuộc về tài liệu riêng của dự án.
+- <strong>Có hai loại bộ nhớ.</strong> Mọi phiên trung tâm của cùng một bảng đều đọc và ghi bộ nhớ của bảng đó. Bộ nhớ lưu sở thích, điều bạn đã sửa, loại yêu cầu thuộc về dự án nào và thông tin về máy dùng cho công việc không liên quan đến dự án nào. Mọi phiên làm việc trong cùng dự án đều đọc và ghi bộ nhớ của dự án. Bộ nhớ này lưu những điều tác tử cần biết về máy chứa dự án, chẳng hạn đường dẫn cục bộ, cổng và cách công cụ cục bộ hoạt động trên máy đó. Những thông tin khác về dự án thuộc về tài liệu riêng của dự án.
 - <strong>Mặc định, tính năng tắt.</strong> <strong>Cho các phiên dùng chung bộ nhớ của ứng dụng</strong> trong <strong>Cài đặt › Bộ nhớ</strong> là công tắc bộ nhớ dùng chung của {productName} và tắt cho đến khi bạn bật. Trong lúc tắt, phiên hoạt động như không có bộ nhớ. Tắt lại tính năng không xóa gì.
-- <strong>Phiên bắt đầu với một chỉ mục và mở mục khi cần.</strong> Mỗi mục có một câu tóm tắt. Phiên mới nhận danh sách tóm tắt theo thứ tự cập nhật gần nhất trước, rồi chỉ đọc toàn văn khi phần tóm tắt liên quan đến công việc. Phiên lưu mà không hỏi bạn. Phiên bảng điều khiển cho biết trong câu trả lời những gì nó đã lưu, để bạn có thể sửa.
+- <strong>Phiên bắt đầu với một chỉ mục và mở mục khi cần.</strong> Mỗi mục có một câu tóm tắt. Phiên mới nhận danh sách tóm tắt theo thứ tự cập nhật gần nhất trước, rồi chỉ đọc toàn văn khi phần tóm tắt liên quan đến công việc. Phiên lưu mà không hỏi bạn. Phiên trung tâm cho biết trong câu trả lời những gì nó đã lưu, để bạn có thể sửa.
 - <strong>Mục bộ nhớ là ghi chú ngắn có thể đọc.</strong> Mỗi mục gồm tóm tắt tối đa 200 ký tự, nội dung Markdown tối đa 16.384 byte, thời điểm và người cập nhật gần nhất, có thể là bạn hoặc một tác tử như Codex. Mỗi bộ nhớ chứa tối đa 200 mục.
 
 <Aside type="caution" title="Giới hạn">
 - Cài đặt chỉ đến các phiên khởi chạy sau khi bạn thay đổi. Phiên đang chạy giữ thiết lập từ lúc bắt đầu.
 - Chỉ mục của phiên là bản chụp lúc khởi chạy. Phiên có thể yêu cầu chỉ mục hiện tại để xem cả những mục do phiên khác lưu sau đó.
 - Bộ nhớ cung cấp thông tin nền. Chỉ dẫn của bạn, quy ước riêng của dự án và lời bạn nói trong cuộc trò chuyện được ưu tiên hơn. Phiên kiểm tra trước khi dùng thông tin trong bộ nhớ.
-- Có thể đánh dấu mục của bộ nhớ bảng điều khiển là <strong>Chỉ máy này</strong> nếu thông tin chỉ đúng trên máy chạy daemon, chương trình chạy nền của {productName}. Bản xuất cấu hình mang theo bộ nhớ của bảng điều khiển trừ các mục đó. Bản xuất không mang theo bộ nhớ dự án hay chính cài đặt này.
-- Xóa bảng điều khiển sẽ xóa bộ nhớ của bảng đó.
+- Có thể đánh dấu mục của bộ nhớ không gian làm việc là <strong>Chỉ máy này</strong> nếu thông tin chỉ đúng trên máy chạy daemon, chương trình chạy nền của {productName}. Bản xuất cấu hình mang theo bộ nhớ của không gian làm việc trừ các mục đó. Bản xuất không mang theo bộ nhớ dự án hay chính cài đặt này.
+- Xóa không gian làm việc sẽ xóa bộ nhớ của bảng đó.
 </Aside>
 
 ## Lý do thiết kế như vậy
@@ -39,9 +39,9 @@ Khi bật bộ nhớ dùng chung, các phiên mới của một dự án có th�
 <Steps>
 
 1. Mở <strong>Cài đặt › Bộ nhớ</strong> và bật <strong>Cho các phiên dùng chung bộ nhớ của ứng dụng</strong>. Từ đó, các phiên được khởi chạy sẽ đọc và lưu vào bộ nhớ của {productName}.
-2. Mở menu thao tác của bảng điều khiển rồi chọn <strong>Bộ nhớ</strong>, hoặc mở menu thao tác của dự án rồi chọn <strong>Bộ nhớ</strong>. Hộp thoại có tên <strong>Bộ nhớ của bảng điều khiển</strong> hoặc <strong>Bộ nhớ của dự án</strong>, liệt kê các mục phiên đã lưu và các mục bạn đã thêm. Mục menu chỉ hiện khi cài đặt đang bật.
+2. Mở menu thao tác của không gian làm việc rồi chọn <strong>Bộ nhớ</strong>, hoặc mở menu thao tác của dự án rồi chọn <strong>Bộ nhớ</strong>. Hộp thoại có tên <strong>Bộ nhớ của không gian làm việc</strong> hoặc <strong>Bộ nhớ của dự án</strong>, liệt kê các mục phiên đã lưu và các mục bạn đã thêm. Mục menu chỉ hiện khi cài đặt đang bật.
 3. Chọn một hàng để đọc toàn bộ mục. Menu của hàng có <strong>Xem</strong>, <strong>Sửa</strong> và <strong>Xóa</strong>.
-4. Để tự thêm mục, chọn <strong>Thêm mục</strong> và điền <strong>Tóm tắt</strong> cùng <strong>Nội dung</strong>. Biểu mẫu của bảng điều khiển còn có ô <strong>Chỉ máy này</strong>.
+4. Để tự thêm mục, chọn <strong>Thêm mục</strong> và điền <strong>Tóm tắt</strong> cùng <strong>Nội dung</strong>. Biểu mẫu của không gian làm việc còn có ô <strong>Chỉ máy này</strong>.
 5. Để xóa hết các mục trong bộ nhớ, chọn <strong>Xóa tất cả</strong> và nhập từ mà hộp thoại yêu cầu để xác nhận.
 
 </Steps>
@@ -56,6 +56,6 @@ Khi gỡ một dự án, bộ nhớ của dự án được giữ lại trừ kh
 
 ## Bước tiếp theo
 
-- [Điều phối giữa các dự án](../cross-project-work/) giải thích các phiên bảng điều khiển và phiên dự án dùng những bộ nhớ này.
+- [Điều phối giữa các dự án](../cross-project-work/) giải thích các phiên trung tâm và phiên dự án dùng những bộ nhớ này.
 - [Bàn giao phiên cho tác tử khác](../agent-handoff/) để chuyển việc sang tác tử khác có thể đọc cùng bộ nhớ.
 - [Mức sử dụng ngữ cảnh và phiên mới](../fresh-session/) để mở phiên mới bắt đầu từ bộ nhớ dùng chung.

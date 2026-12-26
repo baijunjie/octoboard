@@ -286,14 +286,14 @@ describe("gallery scenarios", () => {
     expect(recorded.filter(({ matcher, translated }) => !translated && isEnglishCopy(matcher)).map(({ matcher }) => matcher)).toEqual(recorded.slice(2).map(({ matcher }) => matcher));
   });
 
-  it.each(Object.keys(CATALOGS) as Language[])("name a control by the rail's translated console label in %s without matching similarly named sessions", async (language) => {
-    const avatars = [["collapsed-project-activity", "Main console avatar", "Main"], ["layout-history", "avatar(Operations)", "Operations"]];
+  it.each(Object.keys(CATALOGS) as Language[])("name a control by the rail's translated workspace label in %s without matching similarly named sessions", async (language) => {
+    const avatars = [["collapsed-project-activity", "Main workspace avatar", "Main"], ["layout-history", "avatar(Operations)", "Operations"]];
     const recorded = await matchersOf(language, SCENARIOS.filter(({ id }) => avatars.some(([scenario]) => scenario === id)));
     const t = createUi({} as Document, language).t;
     for (const [id, description, name] of avatars) {
       const matcher = recorded.find((item) => item.id === id && String(item.matcher) === description)!.matcher;
       expect(typeof matcher).toBe("function");
-      if (typeof matcher !== "function") throw new Error(`No console matcher for ${id}`);
+      if (typeof matcher !== "function") throw new Error(`No workspace matcher for ${id}`);
       expect(matcher(t("session.status.named", { name, status: t("session.status.idle") }))).toBe(true);
       expect(matcher(name)).toBe(true);
       expect(matcher(`${name} hub`)).toBe(false);

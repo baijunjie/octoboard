@@ -1,6 +1,6 @@
 import { appConfig } from "../../appConfig";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry } from "../../platform";
-import { SAMPLE, consoleOf, snapshotState } from "../../fixtures/builders";
+import { SAMPLE, workspaceOf, snapshotState } from "../../fixtures/builders";
 import type { Step, Ui } from "../../fixtures/interact";
 import { scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
 import type { Scenario } from "../scenario";
@@ -8,28 +8,28 @@ import type { Scenario } from "../scenario";
 const RAIL_GROUP = "Window layout";
 const GROUP = "Remote devices";
 
-const { console: console_, web, api, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, sessions } = SAMPLE;
 
-/** The rail has the consoles above its Remote devices button; one console is enough to see the button under them. */
-const state = snapshotState({ consoles: [console_], projects: [web, api], sessions });
+/** The rail has the workspaces above its Remote devices button; one workspace is enough to see the button under them. */
+const state = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions });
 
 /** Three scheduled tasks, Morning report off, so the rail's badge counts the other two. */
 const enabledTasks = {
   tasks: [
-    scheduledTaskOf("t-deps", console_.id, { project_id: web.id, launch: { title: "Weekly dependency review", compatibility: {} }, schedule: { kind: "weekdays", time: { hour: 9, minute: 30 } } }),
-    scheduledTaskOf("t-report", console_.id, { launch: { title: "Morning report", compatibility: {} }, enabled: false }),
-    scheduledTaskOf("t-index", console_.id, { project_id: api.id, launch: { title: "Check the search index health", compatibility: {} }, schedule: { kind: "hourly", minute: 15 } }),
+    scheduledTaskOf("t-deps", workspace_.id, { project_id: web.id, launch: { title: "Weekly dependency review", compatibility: {} }, schedule: { kind: "weekdays", time: { hour: 9, minute: 30 } } }),
+    scheduledTaskOf("t-report", workspace_.id, { launch: { title: "Morning report", compatibility: {} }, enabled: false }),
+    scheduledTaskOf("t-index", workspace_.id, { project_id: api.id, launch: { title: "Check the search index health", compatibility: {} }, schedule: { kind: "hourly", minute: 15 } }),
   ],
 };
 
-/** No console at all, which the Remote devices page is still reachable from. */
-const noConsoleState = snapshotState({ consoles: [], projects: [], sessions: [] });
+/** No workspace at all, which the Remote devices page is still reachable from. */
+const noWorkspaceState = snapshotState({ workspaces: [], projects: [], sessions: [] });
 
-/** Enough consoles (about 40px each) that the rail's strip of them scrolls up to a window about 1300px tall, so the
+/** Enough workspaces (about 40px each) that the rail's strip of them scrolls up to a window about 1300px tall, so the
  * Remote devices button meets the bottom group, which is where the groove under the button is drawn. */
 const CROWD_NAMES = ["Main", "Website", "Search API", "Billing", "Docs", "Mobile app", "Data pipeline", "Infrastructure", "Design system", "Analytics", "Support tools", "Release train", "Internal wiki", "Prototypes", ...Array.from({ length: 10 }, (_, i) => `Archive ${i + 1}`)];
 const crowdedState = snapshotState({
-  consoles: CROWD_NAMES.map((name, i) => (i === 0 ? console_ : consoleOf(`c-crowd-${i}`, name))),
+  workspaces: CROWD_NAMES.map((name, i) => (i === 0 ? workspace_ : workspaceOf(`c-crowd-${i}`, name))),
   projects: [web, api],
   sessions,
 });
@@ -163,7 +163,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Rail with the Scheduled tasks and Remote devices buttons, both counting",
     description:
-      "Under the consoles and a groove, the rail's two page buttons: Scheduled tasks above and the Remote devices button (the Server glyph) of the main window, each with a green badge at its top right corner. Scheduled tasks counts the tasks that are enabled, 2 here (Weekly dependency review and Check the search index health; Morning report is off and does not count), and its tooltip and name say so. Remote devices counts the connections held: 3 here (Staging in a window, Production for the browser, Build server reconnecting). Pressing Remote devices only opens the Remote devices page (in the main area, in place of the console's sessions), which the scenarios below draw.",
+      "Under the workspaces and a groove, the rail's two page buttons: Scheduled tasks above and the Remote devices button (the Server glyph) of the main window, each with a green badge at its top right corner. Scheduled tasks counts the tasks that are enabled, 2 here (Weekly dependency review and Check the search index health; Morning report is off and does not count), and its tooltip and name say so. Remote devices counts the connections held: 3 here (Staging in a window, Production for the browser, Build server reconnecting). Pressing Remote devices only opens the Remote devices page (in the main area, in place of the workspace's sessions), which the scenarios below draw.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -175,7 +175,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     group: RAIL_GROUP,
     category: "normal",
     title: "Rail with the Remote devices button, nothing connected",
-    description: "Remote devices are saved but none is connected: the button is there all the same, under the Scheduled tasks button, the consoles and a groove, with no badge, and the Scheduled tasks button has none either, since no task is enabled.",
+    description: "Remote devices are saved but none is connected: the button is there all the same, under the Scheduled tasks button, the workspaces and a groove, with no badge, and the Scheduled tasks button has none either, since no task is enabled.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED },
@@ -185,9 +185,9 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "rail-remote-devices-crowded",
     group: RAIL_GROUP,
     category: "normal",
-    title: "Rail with the Remote devices button, consoles filling the rail",
+    title: "Rail with the Remote devices button, workspaces filling the rail",
     description:
-      "So many consoles that the rail's list of them scrolls, fading at its edge, and the two page buttons (Scheduled tasks and Remote devices) meet the group at the bottom (the waiting count, notifications, usage and settings). A groove is drawn above the buttons, and another between them and the bottom group, with equal spacing around both; nothing overlaps. Making the frame taller until the consoles fit leaves free space under the button, and the lower groove disappears.",
+      "So many workspaces that the rail's list of them scrolls, fading at its edge, and the two page buttons (Scheduled tasks and Remote devices) meet the group at the bottom (the waiting count, notifications, usage and settings). A groove is drawn above the buttons, and another between them and the bottom group, with equal spacing around both; nothing overlaps. Making the frame taller until the workspaces fit leaves free space under the button, and the lower groove disappears.",
     state: crowdedState,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -199,7 +199,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page with saved remote devices",
     description:
-      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote devices as session-style rows: a leading glyph that shows the device's connection state, with the state's words in a tooltip (a green server for Connected and for Opened in browser, a grey spinner for Reconnecting, a grey crossed-out server for Home lab and the relay, which are not connected), then the name; Production, opened in the browser, also has a small grey browser window at the row's end, and no other row has anything there. As in a session row, the row's menu button slides in on hover, focus or the selected row and pushes the window to its left; the long-named relay is cut off at the row's end. `remote-devices-row-states` draws every state together. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
+      "The Remote devices page, a page of the main window like a workspace's sessions: the rail's button is drawn as the current item, a filled circle (a workspace button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote devices as session-style rows: a leading glyph that shows the device's connection state, with the state's words in a tooltip (a green server for Connected and for Opened in browser, a grey spinner for Reconnecting, a grey crossed-out server for Home lab and the relay, which are not connected), then the name; Production, opened in the browser, also has a small grey browser window at the row's end, and no other row has anything there. As in a session row, the row's menu button slides in on hover, focus or the selected row and pushes the window to its left; the long-named relay is cut off at the row's end. `remote-devices-row-states` draws every state together. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -305,13 +305,13 @@ export const remoteDaemonsScenarios: Scenario[] = [
   },
 
   {
-    id: "remote-devices-no-console",
+    id: "remote-devices-no-workspace",
     group: GROUP,
     category: "normal",
-    title: "Remote devices page with no console",
+    title: "Remote devices page with no workspace",
     description:
-      "Nothing but the Remote devices page to show, as before a first console exists: it still has its device sidebar listing the saved remote devices, with the first one selected and its form in the content area, as it does beside consoles.",
-    state: noConsoleState,
+      "Nothing but the Remote devices page to show, as before a first workspace exists: it still has its device sidebar listing the saved remote devices, with the first one selected and its form in the content area, as it does beside workspaces.",
+    state: noWorkspaceState,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
     steps: [showPage],

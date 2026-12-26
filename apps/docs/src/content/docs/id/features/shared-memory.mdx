@@ -7,25 +7,25 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Dengan memori bersama aktif, sesi baru di proyek yang sama dapat membaca catatan proyek tersimpan, meskipun agen atau akun berganti. Sesi konsol punya memorinya sendiri.
+Dengan memori bersama aktif, sesi baru di proyek yang sama dapat membaca catatan proyek tersimpan, meskipun agen atau akun berganti. Sesi hub punya memorinya sendiri.
 
 [Aktifkan dan kelola memori bersama](#cara-menggunakan)
 
-<Screenshot id="memory-dialog" alt="Dialog “Memori konsol” menampilkan entri dengan ringkasan satu baris, waktu dan pihak yang terakhir memperbaruinya, serta tombol “Tambah entri” dan “Hapus semua”." />
+<Screenshot id="memory-dialog" alt="Dialog “Memori ruang kerja” menampilkan entri dengan ringkasan satu baris, waktu dan pihak yang terakhir memperbaruinya, serta tombol “Tambah entri” dan “Hapus semua”." />
 
 ## Cara kerja
 
-- <strong>Ada dua jenis memori.</strong> Memori konsol dibaca dan ditulis oleh setiap sesi konsol di konsol tersebut. Isinya mencakup preferensi dan koreksi Anda, proyek yang menangani masing-masing jenis permintaan, dan fakta tentang komputer untuk pekerjaan di luar proyek. Memori proyek dibaca dan ditulis oleh setiap sesi yang bekerja di proyek tersebut. Isinya adalah hal yang perlu diketahui agen tentang komputer tempat proyek berada, seperti jalur lokal, port, dan cara kerja alat lokal. Informasi lain tentang proyek disimpan dalam dokumen proyek itu sendiri.
+- <strong>Ada dua jenis memori.</strong> Memori ruang kerja dibaca dan ditulis oleh setiap sesi hub di ruang kerja tersebut. Isinya mencakup preferensi dan koreksi Anda, proyek yang menangani masing-masing jenis permintaan, dan fakta tentang komputer untuk pekerjaan di luar proyek. Memori proyek dibaca dan ditulis oleh setiap sesi yang bekerja di proyek tersebut. Isinya adalah hal yang perlu diketahui agen tentang komputer tempat proyek berada, seperti jalur lokal, port, dan cara kerja alat lokal. Informasi lain tentang proyek disimpan dalam dokumen proyek itu sendiri.
 - <strong>Fitur ini mati secara default.</strong> <strong>Biarkan sesi berbagi memori aplikasi</strong> di <strong>Pengaturan › Memori</strong> tetap mati sampai Anda mengaktifkannya. Saat mati, sesi berjalan seolah-olah tidak ada memori. Menonaktifkannya kembali tidak menghapus apa pun.
-- <strong>Sesi mendapat indeks saat dimulai dan membuka entri sesuai kebutuhan.</strong> Setiap entri memiliki ringkasan satu kalimat. Sesi baru mendapat daftar ringkasan dengan entri yang terakhir diperbarui di urutan teratas. Sesi hanya membaca entri secara lengkap jika ringkasannya berkaitan dengan pekerjaan. Sesi menyimpan entri tanpa bertanya. Sesi konsol menyebutkan dalam jawabannya apa yang disimpan, sehingga Anda dapat memperbaikinya.
+- <strong>Sesi mendapat indeks saat dimulai dan membuka entri sesuai kebutuhan.</strong> Setiap entri memiliki ringkasan satu kalimat. Sesi baru mendapat daftar ringkasan dengan entri yang terakhir diperbarui di urutan teratas. Sesi hanya membaca entri secara lengkap jika ringkasannya berkaitan dengan pekerjaan. Sesi menyimpan entri tanpa bertanya. Sesi hub menyebutkan dalam jawabannya apa yang disimpan, sehingga Anda dapat memperbaikinya.
 - <strong>Entri adalah catatan singkat yang dapat Anda baca.</strong> Setiap entri berisi ringkasan hingga 200 karakter dan konten Markdown hingga 16.384 byte. Entri juga mencatat kapan terakhir diperbarui dan siapa yang memperbaruinya, baik Anda maupun agen seperti Codex. Satu memori dapat memuat hingga 200 entri.
 
 <Aside type="caution" title="Batasan">
 - Pengaturan hanya berlaku untuk sesi yang dimulai setelah Anda mengubahnya. Sesi yang sudah berjalan tetap memakai pengaturan awal.
 - Indeks sesi mencerminkan keadaan saat sesi dimulai. Sesi dapat meminta indeks terbaru, termasuk entri yang disimpan sesi lain sejak saat itu.
 - Memori berisi konteks pendukung dan kedudukannya di bawah instruksi Anda, aturan proyek, serta apa yang Anda katakan dalam percakapan. Sesi memeriksanya sebelum mengandalkannya.
-- Entri di memori konsol dapat ditandai <strong>Hanya perangkat ini</strong> untuk hal yang hanya berlaku di komputer yang menjalankan daemon, program latar belakang {productName}. Ekspor konfigurasi menyertakan memori konsol selain entri yang ditandai tersebut. Memori proyek dan pengaturan berbagi memori tidak disertakan.
-- Menghapus konsol juga menghapus memorinya.
+- Entri di memori ruang kerja dapat ditandai <strong>Hanya perangkat ini</strong> untuk hal yang hanya berlaku di komputer yang menjalankan daemon, program latar belakang {productName}. Ekspor konfigurasi menyertakan memori ruang kerja selain entri yang ditandai tersebut. Memori proyek dan pengaturan berbagi memori tidak disertakan.
+- Menghapus ruang kerja juga menghapus memorinya.
 </Aside>
 
 ## Alasan desain ini
@@ -39,9 +39,9 @@ Dengan memori bersama aktif, sesi baru di proyek yang sama dapat membaca catatan
 <Steps>
 
 1. Buka <strong>Pengaturan › Memori</strong> dan aktifkan <strong>Biarkan sesi berbagi memori aplikasi</strong>. Sesi yang Anda mulai setelahnya dapat membaca dan menyimpan memori.
-2. Buka menu tindakan konsol atau proyek dan pilih <strong>Memori</strong>. Dialog berjudul <strong>Memori konsol</strong> atau <strong>Memori proyek</strong> menampilkan entri yang disimpan sesi dan yang Anda tambahkan. Pilihan ini hanya muncul saat pengaturannya aktif.
+2. Buka menu tindakan ruang kerja atau proyek dan pilih <strong>Memori</strong>. Dialog berjudul <strong>Memori ruang kerja</strong> atau <strong>Memori proyek</strong> menampilkan entri yang disimpan sesi dan yang Anda tambahkan. Pilihan ini hanya muncul saat pengaturannya aktif.
 3. Pilih baris untuk membaca entri secara lengkap. Menu baris menyediakan <strong>Lihat</strong>, <strong>Edit</strong>, dan <strong>Hapus</strong>.
-4. Untuk menambah entri sendiri, pilih <strong>Tambah entri</strong>, lalu isi <strong>Ringkasan</strong> dan <strong>Konten</strong>. Formulir memori konsol juga memiliki kotak centang <strong>Hanya perangkat ini</strong>.
+4. Untuk menambah entri sendiri, pilih <strong>Tambah entri</strong>, lalu isi <strong>Ringkasan</strong> dan <strong>Konten</strong>. Formulir memori ruang kerja juga memiliki kotak centang <strong>Hanya perangkat ini</strong>.
 5. Untuk mengosongkan memori, pilih <strong>Hapus semua</strong>, lalu konfirmasi dengan mengetik kata yang diminta dialog.
 
 </Steps>
@@ -56,6 +56,6 @@ Saat proyek dilepas, memorinya dipertahankan kecuali Anda mencentang <strong>Hap
 
 ## Selanjutnya
 
-- [Koordinasi lintas proyek](../cross-project-work/): lihat sesi konsol dan sesi proyek yang menggunakan memori ini.
+- [Koordinasi lintas proyek](../cross-project-work/): lihat sesi hub dan sesi proyek yang menggunakan memori ini.
 - [Penyerahan ke agen lain](../agent-handoff/): teruskan tugas kepada agen lain yang membaca memori yang sama.
 - [Penggunaan konteks dan sesi baru](../fresh-session/): mulai sesi baru yang membaca memori bersama sejak awal.

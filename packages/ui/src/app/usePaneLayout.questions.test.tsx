@@ -11,7 +11,7 @@ import { collapsedQuestionSetsPreference } from "../questions/collapsedQuestionS
 import type { AsideOwner } from "../layout/asideOwner";
 import type { PanelKind } from "../layout/panelKind";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
-import type { Console, Page, Session } from "../protocol";
+import type { Workspace, Page, Session } from "../protocol";
 import { fakeTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
@@ -38,15 +38,15 @@ function mount({ floats = false, session = asking(), project = "p", ready = fals
   processes.filtered = undefined;
   viewport.floats = floats;
   visibility.aside.set(true);
-  stacksPreference.set({ project: { open: stack, shares: {} }, report: { open: ["report"], shares: {} }, console: { open: [], shares: {} } });
+  stacksPreference.set({ project: { open: stack, shares: {} }, report: { open: ["report"], shares: {} }, workspace: { open: [], shares: {} } });
   let layout!: ReturnType<typeof usePaneLayout>;
-  const currentConsole = { id: "c" } as Console;
+  const currentWorkspace = { id: "c" } as Workspace;
   function Probe({ selected, owner }: { selected: Session | undefined; owner: string | null }) {
-    const asideOwner: AsideOwner | undefined = owner === null ? undefined : owner === "console" ? { kind: "console", console: "c" } : owner.startsWith("report:") ? { kind: "report", consoleSession: owner.slice(7) } : { kind: "project", project: owner };
-    const terminalScope: ShellTerminalScope | undefined = asideOwner?.kind === "project" ? { kind: "project", project: asideOwner.project } : asideOwner?.kind === "console" ? { kind: "console", console: asideOwner.console } : undefined;
+    const asideOwner: AsideOwner | undefined = owner === null ? undefined : owner === "workspace" ? { kind: "workspace", workspace: "c" } : owner.startsWith("report:") ? { kind: "report", hubSession: owner.slice(7) } : { kind: "project", project: owner };
+    const terminalScope: ShellTerminalScope | undefined = asideOwner?.kind === "project" ? { kind: "project", project: asideOwner.project } : asideOwner?.kind === "workspace" ? { kind: "workspace", workspace: asideOwner.workspace } : undefined;
     layout = usePaneLayout({
       asideOwner, terminalScope, hasAside: true, asideProjectId: asideOwner?.kind === "project" ? asideOwner.project : undefined,
-      consoles: new Map([["c", currentConsole]]), currentConsole,
+      workspaces: new Map([["c", currentWorkspace]]), currentWorkspace,
       selectedSession: selected, selectedSessionId: selected?.id, focusTerminal: () => {},
     });
     return null;
@@ -132,10 +132,10 @@ it("leaves the floating panel open when a question set arrives by itself at 768p
   expect(test.layout().floating.kind).toBe("terminal");
 });
 
-it("flashes the panels a pane gets in passing from its console fallback owner to a project, as for any other owner", () => {
+it("flashes the panels a pane gets in passing from its workspace fallback owner to a project, as for any other owner", () => {
   fakeTimers();
   const test = mount({ ready: true, session: null });
-  test.render(undefined, "console");
+  test.render(undefined, "workspace");
   expect(test.layout().openPanels).toEqual([]);
   test.render(undefined, "p");
   expect(Object.keys(test.layout().panelFlashes).sort()).toEqual(["files", "terminal"]);
@@ -149,7 +149,7 @@ it("flashes the Questions card when a pane with nothing open passes to a project
   expect(Object.keys(test.layout().panelFlashes)).toContain("questions");
 });
 
-it("flashes the Report panel when a pane with nothing open passes to a console session", () => {
+it("flashes the Report panel when a pane with nothing open passes to a hub session", () => {
   fakeTimers();
   const test = mount({ ready: true, session: null, project: "other", stack: [] });
   test.render(undefined, "report:cs");

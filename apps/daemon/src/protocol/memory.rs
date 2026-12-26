@@ -1,9 +1,9 @@
 //! Octoboard's memory: the entries sessions keep across sessions, whatever their agent or account.
-//! There are two kinds of memory, told apart by a [`MemoryScope`]: a console's, which its console
+//! There are two kinds of memory, told apart by a [`MemoryScope`]: a workspace's, which its hub
 //! sessions read and write, and a place's, which the project sessions of every project at that
 //! place (a host and a directory) read and write. The daemon stores them (`Store::save_memory`),
 //! sessions reach the memory their kind belongs to with the memory tools, and the index of it is
-//! given to a session at launch: a console session's in its instruction file, a project session's
+//! given to a session at launch: a hub session's in its instruction file, a project session's
 //! in its role description. The rules an entry is held to are in `coordinator::memory`. Clients
 //! list and change entries with the requests of the same names, and hear of every change from
 //! `memory_saved` and `memories_deleted`.
@@ -27,8 +27,8 @@ pub const MEMORY_MAX_SUMMARY_CHARS: usize = 200;
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MemoryScope {
-    /// A console's memory, which its console sessions keep; deleted with the console.
-    Console { console_id: String },
+    /// A workspace's memory, which its hub sessions keep; deleted with the workspace.
+    Workspace { workspace_id: String },
     /// A place's memory, which the project sessions of every project at the place keep: the
     /// project's host and its stored path. It outlives the projects, and is deleted only when the
     /// user asks.
@@ -58,7 +58,7 @@ impl MemoryWriter {
 }
 
 /// The fields of an entry its writer gives; the rest the store keeps. `local` says whether a
-/// console's entry holds only on this machine; `None` is false for a new entry and keeps the
+/// workspace's entry holds only on this machine; `None` is false for a new entry and keeps the
 /// entry's value on an update. Project memory ignores `local` because configuration exports omit it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryDraft {
@@ -86,8 +86,8 @@ pub struct MemoryEntry {
     pub summary: String,
     /// Markdown.
     pub content: String,
-    /// Whether a console entry is local to this machine. Always false for project entries.
-    /// Configuration exports omit local console entries and all project memory.
+    /// Whether a workspace entry is local to this machine. Always false for project entries.
+    /// Configuration exports omit local workspace entries and all project memory.
     pub local: bool,
     /// Milliseconds since the epoch.
     pub created_at: i64,
@@ -135,9 +135,9 @@ mod tests {
     use super::*;
     use crate::protocol::{Event, Request, RequestBody};
 
-    fn console() -> MemoryScope {
-        MemoryScope::Console {
-            console_id: "c-1".to_string(),
+    fn workspace() -> MemoryScope {
+        MemoryScope::Workspace {
+            workspace_id: "c-1".to_string(),
         }
     }
 
@@ -171,15 +171,15 @@ mod tests {
         assert_eq!(MEMORY_MAX_SUMMARY_CHARS, 200);
     }
 
-    /// An entry goes over the wire with its scope tagged by kind, a console's by its id and a
+    /// An entry goes over the wire with its scope tagged by kind, a workspace's by its id and a
     /// place's by host and path, its `local`, and its writer by kind, an agent's with its agent's id
     /// (left out only where no registered provider has it).
     #[test]
     fn an_entry_is_serialized_as_clients_read_it() {
         assert_eq!(
-            serde_json::to_value(entry(console())).unwrap(),
+            serde_json::to_value(entry(workspace())).unwrap(),
             json!({
-                "scope": { "kind": "console", "console_id": "c-1" },
+                "scope": { "kind": "workspace", "workspace_id": "c-1" },
                 "id": "a1b2c3d4",
                 "summary": "Web goes to site",
                 "content": "text",
@@ -221,13 +221,13 @@ mod tests {
         assert_eq!(saved["entry"]["scope"]["kind"], "place");
         assert_eq!(
             serde_json::to_value(Event::MemoriesDeleted {
-                scope: console(),
+                scope: workspace(),
                 memories: vec!["a".to_string(), "b".to_string()],
             })
             .unwrap(),
             json!({
                 "type": "memories_deleted",
-                "scope": { "kind": "console", "console_id": "c-1" },
+                "scope": { "kind": "workspace", "workspace_id": "c-1" },
                 "memories": ["a", "b"],
             })
         );
@@ -270,7 +270,7 @@ mod tests {
         );
     }
 
-    /// The requests are read from the names and fields clients send: a memory by `console` or
+    /// The requests are read from the names and fields clients send: a memory by `workspace` or
     /// `project`, an entry's id as `memory` (a request's own `id` is its correlation), and `local`
     /// and `version` optional.
     #[test]
@@ -278,29 +278,29 @@ mod tests {
         let body = |json: &str| serde_json::from_str::<Request>(json).unwrap().body;
         match body(r#"{"type":"save_memory","project":"p","summary":"d","content":"x"}"#) {
             RequestBody::SaveMemory {
-                console,
+                workspace,
                 project,
                 memory,
                 local,
                 version,
                 ..
             } => {
-                assert_eq!((console, project.as_deref()), (None, Some("p")));
+                assert_eq!((workspace, project.as_deref()), (None, Some("p")));
                 assert_eq!((memory, local, version), (None, None, None));
             }
             other => panic!("{other:?}"),
         }
         match body(
-            r#"{"type":"save_memory","console":"c","memory":"a1b2c3d4","summary":"d","content":"x","local":true,"version":4}"#,
+            r#"{"type":"save_memory","workspace":"c","memory":"a1b2c3d4","summary":"d","content":"x","local":true,"version":4}"#,
         ) {
             RequestBody::SaveMemory {
-                console,
+                workspace,
                 memory,
                 local,
                 version,
                 ..
             } => assert_eq!(
-                (console.as_deref(), memory.as_deref(), local, version),
+                (workspace.as_deref(), memory.as_deref(), local, version),
                 (Some("c"), Some("a1b2c3d4"), Some(true), Some(4))
             ),
             other => panic!("{other:?}"),
@@ -310,7 +310,7 @@ mod tests {
             RequestBody::ListMemories { .. }
         ));
         assert!(matches!(
-            body(r#"{"type":"read_memory","console":"c","memory":"a1b2c3d4"}"#),
+            body(r#"{"type":"read_memory","workspace":"c","memory":"a1b2c3d4"}"#),
             RequestBody::ReadMemory { .. }
         ));
         assert!(matches!(
@@ -318,7 +318,7 @@ mod tests {
             RequestBody::DeleteMemory { .. }
         ));
         assert!(matches!(
-            body(r#"{"type":"delete_memories","console":"c"}"#),
+            body(r#"{"type":"delete_memories","workspace":"c"}"#),
             RequestBody::DeleteMemories { .. }
         ));
         assert!(matches!(

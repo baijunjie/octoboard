@@ -19,7 +19,7 @@ How code produces text the user reads. How copy is worded and translated is the
   worded as a label form (`More: {count}`) in every language.
 - **A language is identified everywhere by its tag in `languages.ts`** (Chinese is `zh-CN` and `zh-TW`); only the macOS
   bundle maps them to Apple's identifiers, in `apps/desktop/scripts/native-localizations.mjs`.
-- **Only what the user reads in Octoboard's own UI is translated.** Text aimed at an agent (a console session's
+- **Only what the user reads in Octoboard's own UI is translated.** Text aimed at an agent (a hub session's
   instructions, tool descriptions and replies, launch prompts) stays English and is not catalog copy, and a report
   page's content is not localized; see `docs/product/language.md`, "What follows the language".
 - **A provider's own copy (`provider.<id>.*`) lives in that provider's presentation module, not in the core catalogs**

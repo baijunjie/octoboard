@@ -16,8 +16,8 @@ use crate::branch_origin::{ref_created, repo_key, RefReport};
 use crate::git::repo_files::repository_of;
 use crate::platform::shell;
 use crate::protocol::{
-    AgentId, Console, GitWorkflowSettingsChanges, Project, ProjectSource, Session, SessionKind,
-    SessionStatus,
+    AgentId, GitWorkflowSettingsChanges, Project, ProjectSource, Session, SessionKind,
+    SessionStatus, Workspace,
 };
 use crate::state::AppState;
 use crate::store::{BranchOrigin, LOCAL_HOST_ID};
@@ -143,7 +143,7 @@ pub(crate) fn test_key_file() -> PathBuf {
 /// A session of `project` that started a minute ago and is still running.
 pub(crate) fn session_record(id: &str, project: &str) -> Session {
     Session {
-        console_id: "console".to_string(),
+        workspace_id: "workspace".to_string(),
         project_id: Some(project.to_string()),
         host_id: LOCAL_HOST_ID.to_string(),
         title: format!("Session {id}"),
@@ -154,11 +154,11 @@ pub(crate) fn session_record(id: &str, project: &str) -> Session {
     }
 }
 
-/// A project of the fixture's console at `path`.
+/// A project of the fixture's workspace at `path`.
 pub(crate) fn project(id: &str, path: &Path) -> Project {
     Project {
         id: id.to_string(),
-        console_id: "console".to_string(),
+        workspace_id: "workspace".to_string(),
         host_id: LOCAL_HOST_ID.to_string(),
         name: id.to_string(),
         path: path.to_string_lossy().into_owned(),
@@ -195,9 +195,9 @@ impl Fixture {
         std::fs::create_dir(&workdir).unwrap();
         state
             .store
-            .insert_console(&Console {
-                id: "console".to_string(),
-                name: "Console".to_string(),
+            .insert_workspace(&Workspace {
+                id: "workspace".to_string(),
+                name: "Workspace".to_string(),
                 workdir: workdir.to_string_lossy().into_owned(),
                 default_agent: AgentId::CLAUDE,
                 project_session_agent: None,
@@ -205,7 +205,7 @@ impl Fixture {
                 launch: Default::default(),
                 project_session_launch: Default::default(),
                 icon: None,
-                console_session_prompt: None,
+                hub_session_prompt: None,
                 created_at: 0,
                 versions: Default::default(),
             })

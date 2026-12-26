@@ -4,7 +4,7 @@ import { avoidUnavailableAccount, settledInitialChoice } from "./openingChoice";
 import { choiceSignedOut, choiceChangingSharing, choiceDisabled, choiceGroups, incompleteAccount, isOnlyUsedUp, isUsable } from "./choiceEntries";
 import { switchEntryBlock, switchEntries } from "./switchEntries";
 import { preferExpiringWeekly, soonestAvailable } from "./accountRanking";
-import { consoleOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, sessionOf } from "../fixtures/builders";
 import type { Translate } from "../i18n/catalog";
 import type { AccountQuota, AccountSharing } from "../protocol";
 import { availability, account, accounts, settle, NOW, HOUR, DAY, windowOf, reading, usedUp, signedOut, t } from "./accountChoicesTestSupport";
@@ -15,7 +15,7 @@ describe("choiceGroups", () => {
     const order = { claude: ["w", null] };
     const groups = choiceGroups(accounts, availability({}), null, BASELINE_PROVIDERS, () => "Default", undefined, undefined, undefined, order);
     expect(groups.find((group) => group.agent === "claude")!.entries.map((entry) => entry.account)).toEqual(["w", null]);
-    const session = sessionOf("s", "console", "project", "Session", "idle", { agent: "claude" });
+    const session = sessionOf("s", "workspace", "project", "Session", "idle", { agent: "claude" });
     expect(switchEntries(session, accounts, ((key: string) => key) as Translate, {}, undefined, undefined, undefined, order).map((entry) => entry.account)).toEqual(["w", null]);
     expect(avoidUnavailableAccount({ agent: "claude", account: null }, groups)).toEqual({ agent: "claude", account: null });
   });
@@ -62,7 +62,7 @@ describe("choiceGroups and a running sharing change", () => {
 describe("an account whose sharing change runs", () => {
   const sharing = new Map<string, AccountSharing>([["w", { account: "w", progress: { share: true, phase: "changing" as const, done: 0, total: 2 } }]]);
   const groups = choiceGroups(accounts, availability({}), null, BASELINE_PROVIDERS, () => "Default", undefined, sharing);
-  const owner = consoleOf("c-1", "Main", { accounts: { claude: "w" } });
+  const owner = workspaceOf("c-1", "Main", { accounts: { claude: "w" } });
 
   it("is avoided like a used-up one: the choice moves to the first other account of the agent", () => {
     expect(avoidUnavailableAccount({ agent: "claude", account: "w" }, groups)).toEqual({ agent: "claude", account: null });
@@ -87,7 +87,7 @@ describe("an account whose sharing change runs", () => {
 describe("a disabled account", () => {
   const stored = [{ ...account("w", "claude", "Work"), disabled: true }, account("v", "claude", "Other")];
   const groups = choiceGroups(stored, availability({}), null, BASELINE_PROVIDERS, () => "Default", undefined, undefined, ["codex"]);
-  const owner = consoleOf("c-1", "Main", { accounts: { claude: "w" } });
+  const owner = workspaceOf("c-1", "Main", { accounts: { claude: "w" } });
 
   it("is marked on its entry, the default account of an agent by that agent", () => {
     const disabled = groups.flatMap((group) => group.entries.filter((entry) => entry.disabled));
@@ -131,7 +131,7 @@ describe("choiceGroups and the added agents", () => {
 });
 
 describe("an account whose last reading found it not logged in", () => {
-  const owner = consoleOf("c-1", "Main", { accounts: { claude: "w" } });
+  const owner = workspaceOf("c-1", "Main", { accounts: { claude: "w" } });
   const stored = [...accounts, account("w2", "claude", "Work 2")];
   const readings = (quotas: AccountQuota[]) => ({ quotas, now: NOW });
 
@@ -176,7 +176,7 @@ describe("an account whose last reading found it not logged in", () => {
 });
 
 describe("an account whose quota is used up", () => {
-  const owner = consoleOf("c-1", "Main", { accounts: { claude: "w" } });
+  const owner = workspaceOf("c-1", "Main", { accounts: { claude: "w" } });
   const stored = [...accounts, account("w2", "claude", "Work 2")];
   const open = (quotas: AccountQuota[]) => settle(owner, undefined, stored, availability({}), null, { quotas, now: NOW });
 

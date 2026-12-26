@@ -97,7 +97,7 @@ private let sharedDeviceKeys = [
   @Test(arguments: languages)
   func sharedInputPromptsAreBundled(language: String) {
     for key in [
-      "composer.placeholder", "dialog.session.prefixPlaceholder", "dialog.console.namePlaceholder",
+      "composer.placeholder", "dialog.session.prefixPlaceholder", "dialog.workspace.namePlaceholder",
       "dialog.project.namePlaceholder",
       "shellTerminal.renameDialog.namePlaceholder",
       "scheduledTasks.form.prompt.placeholder",

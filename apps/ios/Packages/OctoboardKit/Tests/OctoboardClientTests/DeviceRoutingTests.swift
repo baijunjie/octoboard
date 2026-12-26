@@ -15,7 +15,7 @@ private func tasksListed(id: String?, tasks: [F.Fields]) -> String {
 
 private func taskFields(id: String) -> F.Fields {
   [
-    "id": id, "console_id": "c1", "project_id": NSNull(), "launch": ["compatibility": F.Fields()] as F.Fields,
+    "id": id, "workspace_id": "c1", "project_id": NSNull(), "launch": ["compatibility": F.Fields()] as F.Fields,
     "prompt": "Check", "schedule": ["kind": "manual"] as F.Fields, "enabled": true, "created_at": 1, "updated_at": 1,
     "next_run_at": NSNull(), "last_run_at": NSNull(), "run_sessions": [String](),
     "auto_archive": false, "catch_up_hours": 0, "script_running": false,
@@ -24,7 +24,7 @@ private func taskFields(id: String) -> F.Fields {
 
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct DeviceRoutingTests {
-  private let snapshot = F.snapshot(consoles: [F.console(id: "c1", name: "Work")])
+  private let snapshot = F.snapshot(workspaces: [F.workspace(id: "c1", name: "Work")])
 
   @Test func aDeviceKeepsItsScheduledTasksFromTheListingAndTheBroadcasts() async throws {
     let link = ScriptedLink(deviceID: "d") { [snapshot] connection in connection.deliver(snapshot) }

@@ -168,7 +168,7 @@ it("remembers the logins this window started until they end, and forgets those a
   expect(daemon.store.getState().loginsStartedHere).toEqual([]);
   trackAccountLogin(daemon.store, "grok", null, true);
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [{ ...login, account: "b" }], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -180,7 +180,7 @@ it("stores every session as the daemon sent it while this window has it queued f
   setAccountSwitchesQueued(daemon.store, ["s"], true);
   const sent = sessionOf("s", "c", "p", "Queued", "idle");
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [sent], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [sent], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -276,7 +276,7 @@ describe("the order of the sessions of one status", () => {
     const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
     const working = (id: string) => sessionOf(id, "c", "p", id, "working", { status_changed_at: 1 });
     const snapshotOf = (...sessions: Session[]) => ({
-      type: "snapshot", hosts: [], consoles: [], projects: [], sessions, trusted_directories: [], settings: {}, git_statuses: [],
+      type: "snapshot", hosts: [], workspaces: [], projects: [], sessions, trusted_directories: [], settings: {}, git_statuses: [],
       agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
     }) as unknown as Event;
     client.onEvents!([snapshotOf(working("a"), working("b"))]);
@@ -315,7 +315,7 @@ it("keeps each account's sharing state from the snapshot and the account_sharing
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const running = { account: "a", progress: { share: true, phase: "changing" as const, done: 1, total: 4, item: "skills" } };
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [running, { account: "free" }], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -339,7 +339,7 @@ it("keeps each agent's CLI status from the snapshot and the agent_cli_status_upd
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const status = { agent: "claude" as const, installed_version: "2.1.319", install_method: "npm" as const, latest_version: "2.1.320", latest_error: null, latest_detail: null, checked_at: 1, update: null };
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [status], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -360,7 +360,7 @@ it("keeps the daemon's own update from the snapshot and from daemon_update_statu
   expect(daemon.store.getState().daemonUpdate).toBeNull();
   const idle = { phase: "idle" as const, available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
   const snapshotOf = (daemon_update: object | null) => ({
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], daemon_update, home_dir: null, host: { os: "linux", path_style: "unix", file_links: false, trash: "none", settings: "none", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   }) as unknown as Event;
   client.onEvents!([snapshotOf(idle)]);
@@ -388,7 +388,7 @@ it("remembers the CLI updates this window asked for with the update each status 
   expect(daemon.store.getState().cliUpdatesStartedHere).toBe(held);
   const running = { state: "running", started_at: 8, finished_at: null, error: null, detail: null };
   client.onEvents!([{
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [status("claude", null), status("codex", running)], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event]);
   expect([...daemon.store.getState().cliUpdatesStartedHere.keys()]).toEqual(["codex"]);
@@ -398,7 +398,7 @@ it("remembers the CLI updates this window asked for with the update each status 
 
 describe("the connector sign-ins this window started", () => {
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event;
   const run = { action: "sign_in" as const, name: "atlas", daemonRun: 7 as number | undefined, cancelling: false };
@@ -494,7 +494,7 @@ describe("the CLI updates this window asked for, across a snapshot", () => {
   const status = (agent: "claude" | "codex" | "grok", update: object | null) => ({ agent, installed_version: "1.0.0", install_method: "npm", latest_version: "1.0.1", latest_error: null, latest_detail: null, checked_at: 1, update });
   const ended = (started_at: number) => ({ state: "failed", started_at, finished_at: started_at + 1, error: "agent_cli_update_failed", detail: null });
   const snapshotOf = (...statuses: object[]) => ({
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: statuses, home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   }) as unknown as Event;
 
@@ -527,9 +527,9 @@ describe("the CLI updates this window asked for, across a snapshot", () => {
 it("keeps the shell terminals a snapshot lists and the broadcasts change, and drops those of a removed project", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const shell = (id: string, project: string): ShellTerminal => ({ id, project_id: project, worktree: null, cwd: `/${project}`, title: "zsh", renamed: false, state: "running", busy: false, created_at: 1 });
-  const project = (id: string) => ({ id, console_id: "c", name: id }) as Project;
+  const project = (id: string) => ({ id, workspace_id: "c", name: id }) as Project;
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [project("p"), project("q")], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [project("p"), project("q")], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [shell("a", "p"), shell("b", "q")],
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -546,18 +546,18 @@ it("keeps the shell terminals a snapshot lists and the broadcasts change, and dr
   expect(daemon.store.getState().shellTerminals.size).toBe(0);
 });
 
-it("keeps a console's shell terminals through a removed project, and drops them with the console", () => {
+it("keeps a workspace's shell terminals through a removed project, and drops them with the workspace", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const shell = (id: string, extra: Partial<ShellTerminal>): ShellTerminal => ({ id, project_id: null, worktree: null, cwd: "/home/user", title: "zsh", renamed: false, state: "running", busy: false, created_at: 1, ...extra });
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [{ id: "c", name: "c" }, { id: "d", name: "d" }], projects: [{ id: "p", console_id: "c", name: "p" }], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [{ id: "c", name: "c" }, { id: "d", name: "d" }], projects: [{ id: "p", workspace_id: "c", name: "p" }], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false,
-    shell_terminals: [shell("c-shell", { console_id: "c" }), shell("d-shell", { console_id: "d" }), shell("p-shell", { project_id: "p" })],
+    shell_terminals: [shell("c-shell", { workspace_id: "c" }), shell("d-shell", { workspace_id: "d" }), shell("p-shell", { project_id: "p" })],
   } as unknown as Event;
   client.onEvents!([snapshot]);
   client.onEvents!([{ type: "project_deleted", project: "p" }]);
   expect([...daemon.store.getState().shellTerminals.keys()]).toEqual(["c-shell", "d-shell"]);
-  client.onEvents!([{ type: "console_deleted", console: "c" }]);
+  client.onEvents!([{ type: "workspace_deleted", workspace: "c" }]);
   expect([...daemon.store.getState().shellTerminals.keys()]).toEqual(["d-shell"]);
 });
 
@@ -606,7 +606,7 @@ describe("the question sets this window has read", () => {
   const held = (daemon: ReturnType<typeof createDaemon>) => [...daemon.store.getState().questionSets].map(([session, set]) => [session, set.id]);
   const open = () => createDaemon({ origin: "http://localhost:1234", key: "k" });
   const snapshotOf = (sessions: Session[]) => ({
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions, trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions, trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   }) as unknown as Event;
 
@@ -665,7 +665,7 @@ describe("the question sets this window has read", () => {
 it("holds the prompt a snapshot's repeat brings back, until the session stops waiting", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [sessionOf("s", "c", "p", "S", "waiting_user")], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [sessionOf("s", "c", "p", "S", "waiting_user")], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event;
   const prompt: Event = { type: "trust_prompt", session: "s", agent: "claude", project: "p", path: "/work/app", trust_dir: null };
@@ -691,7 +691,7 @@ it("drops a trust prompt when the daemon could not press its session's confirmat
 
 it("keeps what a session request says it does, and drops it when it closes", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
-  const base = { compatibility: {}, type: "session_request" as const, session: "s", kind: "project" as const, console: "c", project: "p", agent: "claude" as const, branches: [], requested_at: 1 };
+  const base = { compatibility: {}, type: "session_request" as const, session: "s", kind: "project" as const, workspace: "c", project: "p", agent: "claude" as const, branches: [], requested_at: 1 };
   const resume: Event = {
     ...base, request_id: "r-1", action: "reopen", target: "t", owner: "o", reopened_owners: ["o"], account: null, conversation: null,
   };
@@ -707,7 +707,7 @@ it("keeps what a session request says it does, and drops it when it closes", () 
 
 it("keeps what a switch and a handoff request carry", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
-  const base = { compatibility: {}, type: "session_request" as const, session: "s", kind: "project" as const, console: "c", project: "p", agent: "codex" as const, branches: [], requested_at: 1, owner: null, reopened_owners: [], conversation: null, target: "t", account: "a" };
+  const base = { compatibility: {}, type: "session_request" as const, session: "s", kind: "project" as const, workspace: "c", project: "p", agent: "codex" as const, branches: [], requested_at: 1, owner: null, reopened_owners: [], conversation: null, target: "t", account: "a" };
   client.onEvents!([
     { ...base, request_id: "r-1", action: "switch" },
     { ...base, request_id: "r-2", action: "handoff", account: null, model: "m", effort: null, requested_at: 2 },
@@ -719,7 +719,7 @@ it("keeps what a switch and a handoff request carry", () => {
 
 it("does not offer a session request that lacks what its action needs or has an action it does not know", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
-  const base = { compatibility: {}, type: "session_request" as const, session: "s", kind: "project" as const, console: "c", project: "p", agent: "claude" as const, branches: [], requested_at: 1, owner: null, reopened_owners: [], target: null, account: null, conversation: null };
+  const base = { compatibility: {}, type: "session_request" as const, session: "s", kind: "project" as const, workspace: "c", project: "p", agent: "claude" as const, branches: [], requested_at: 1, owner: null, reopened_owners: [], target: null, account: null, conversation: null };
   client.onEvents!([
     { ...base, request_id: "r-1", action: "reopen" },
     { ...base, request_id: "r-2", action: "resume" },
@@ -957,7 +957,7 @@ describe("a page's submission heard more than once", () => {
     trackPagesListing(daemon.store, "session-a", true);
     client.onEvents!([heard({ who: "Ada" }, 1)]);
     client.onEvents!([{
-      type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+      type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
       agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
     } as unknown as Event]);
     expect(daemon.store.getState().earlySubmissions.size).toBe(0);
@@ -982,19 +982,19 @@ it("does not bring back a deleted page when a list computed before the deletion 
 
   // A snapshot forgets the deletions along with the pages.
   client.onEvents!([{
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event, stale]);
   expect(ids()).toEqual(["a-1", "a-2"]);
 });
 
-// The daemon announces only the console's or the project's deletion, not each session it takes along.
+// The daemon announces only the workspace's or the project's deletion, not each session it takes along.
 it.each([
-  { type: "console_deleted", console: "c" },
+  { type: "workspace_deleted", workspace: "c" },
   { type: "project_deleted", project: "p" },
 ] as Event[])("drops what is held for the sessions a $type takes with it, and only theirs", (deletion) => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
-  const request = { compatibility: {}, type: "session_request" as const, kind: "project" as const, console: "c", project: "p", agent: "claude" as const, branches: [], requested_at: 1, action: "start" as const, target: null, owner: null, reopened_owners: [], account: null, conversation: null };
+  const request = { compatibility: {}, type: "session_request" as const, kind: "project" as const, workspace: "c", project: "p", agent: "claude" as const, branches: [], requested_at: 1, action: "start" as const, target: null, owner: null, reopened_owners: [], account: null, conversation: null };
   trackPagesListing(daemon.store, "a", true);
   trackPagesListing(daemon.store, "b", true);
   client.onEvents!(["a", "b"].flatMap((id): Event[] => [
@@ -1059,7 +1059,7 @@ it("holds which settings the daemon left out, so their controls are not offered,
 it("takes which settings the daemon left out from each snapshot, a later full one clearing them", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   const snapshot = (settings: Partial<typeof DEFAULT_SETTINGS>) => ({
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings, git_statuses: [], providers: TEST_PROVIDERS,
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings, git_statuses: [], providers: TEST_PROVIDERS,
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event);
   const { notify_session_waiting: _a, notify_scheduled_task_condition_not_met: _b, ...older } = DEFAULT_SETTINGS;
@@ -1073,7 +1073,7 @@ it("holds the providers a snapshot serves, empty before one arrives, and keeps t
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   expect(daemon.store.getState().providers).toEqual([]);
   const snapshot = (providers: ProviderInfo[]) => ({
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [], providers,
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [], providers,
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
   } as unknown as Event);
   client.onEvents!([snapshot(TEST_PROVIDERS)]);
@@ -1087,7 +1087,7 @@ it("holds whether the daemon keeps the computer awake from the snapshot and foll
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   expect(daemon.store.getState().keepAwakeHeld).toBe(false);
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: true }, keep_awake_held: true, shell_terminals: [],
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -1103,7 +1103,7 @@ it("holds where remote access stands from the snapshot and follows remote_access
   expect(daemon.store.getState().remoteAccess).toBeNull();
   const off = { allowed: false, state: "off", address: null, forward_command: null, server_addresses: [] as string[], connection: null, failure: null, browser_failure: null } as const;
   const snapshot = {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [], remote_access: off,
   } as unknown as Event;
   client.onEvents!([snapshot]);
@@ -1120,7 +1120,7 @@ it("holds the limits of an attached file from the snapshot, null where it carrie
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   expect(daemon.store.getState().attachmentLimits).toBeNull();
   const snapshotOf = (attachments?: { max_bytes: number; max_part_bytes: number }) => ({
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    type: "snapshot", hosts: [], workspaces: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [], ...(attachments && { attachments }),
   }) as unknown as Event;
   client.onEvents!([snapshotOf({ max_bytes: 104857600, max_part_bytes: 1048576 })]);

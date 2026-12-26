@@ -1,6 +1,6 @@
 use super::*;
 use crate::protocol::{AgentId, Role, SessionKind, SessionStatus};
-use crate::test_support::{bare_session, console_session, project_session};
+use crate::test_support::{bare_session, hub_session, project_session};
 
 /// Owned sessions are counted as the walks of a team count them: in any status, and none for a
 /// session with the role of a worker, whatever a row says is bound to it.
@@ -16,9 +16,9 @@ fn owned_counts_leave_out_owners_with_the_bound_role() {
         ..project_session(id, AgentId::CLAUDE, status)
     };
     let sessions = [
-        console_session("console", SessionStatus::Idle),
-        owned("coordinator", Some("console"), true, SessionStatus::Idle),
-        owned("bound", Some("console"), false, SessionStatus::Archived),
+        hub_session("workspace", SessionStatus::Idle),
+        owned("coordinator", Some("workspace"), true, SessionStatus::Idle),
+        owned("bound", Some("workspace"), false, SessionStatus::Archived),
         owned(
             "under-coordinator",
             Some("coordinator"),
@@ -30,7 +30,7 @@ fn owned_counts_leave_out_owners_with_the_bound_role() {
 
     let counts = owned_counts(&sessions);
 
-    assert_eq!(counts.get("console"), Some(&2));
+    assert_eq!(counts.get("workspace"), Some(&2));
     assert_eq!(counts.get("coordinator"), Some(&1));
     assert_eq!(counts.get("bound"), None);
     assert_eq!(counts.len(), 2);
@@ -54,13 +54,13 @@ fn the_count_of_one_session_agrees_with_the_count_of_all() {
     };
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     crate::test_support::insert_project(&state, &dir);
     for session in [
-        console_session("console", SessionStatus::Idle),
-        owned("coordinator", Some("console"), true, SessionStatus::Idle),
-        owned("bound", Some("console"), false, SessionStatus::Archived),
+        hub_session("workspace", SessionStatus::Idle),
+        owned("coordinator", Some("workspace"), true, SessionStatus::Idle),
+        owned("bound", Some("workspace"), false, SessionStatus::Archived),
         owned(
             "under-coordinator",
             Some("coordinator"),
@@ -103,7 +103,7 @@ fn a_group_follows_the_bindings_two_levels_and_a_bound_role_owns_none() {
             role: Role::Worker,
             ..bare_session("led", SessionKind::Project)
         },
-        bare_session("hub", SessionKind::Console),
+        bare_session("hub", SessionKind::Hub),
     ];
     let ids = |group: Vec<&Session>| -> Vec<String> {
         group.iter().map(|session| session.id.clone()).collect()

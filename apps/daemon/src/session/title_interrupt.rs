@@ -248,8 +248,8 @@ mod tests {
     use crate::session::LiveSession;
     use crate::state::TurnClose;
     use crate::test_support::{
-        app_state, console, console_session, idle_stand_in, idle_stand_in_of, output_containing,
-        tool_call_ended, tool_call_started, within, ScratchDir, StandIn,
+        app_state, hub_session, idle_stand_in, idle_stand_in_of, output_containing,
+        tool_call_ended, tool_call_started, within, workspace, ScratchDir, StandIn,
     };
     use std::time::Instant;
 
@@ -339,10 +339,13 @@ mod tests {
 
     fn fixture(name: &str, status: SessionStatus) -> Fixture {
         let (state, dir) = app_state(&format!("title-interrupt-{name}"));
-        state.store.insert_console(&console(&dir)).expect("console");
         state
             .store
-            .insert_session(&console_session("s", status))
+            .insert_workspace(&workspace(&dir))
+            .expect("workspace");
+        state
+            .store
+            .insert_session(&hub_session("s", status))
             .expect("session");
         let live = idle_stand_in("s");
         state.register_live(live.clone());
@@ -357,12 +360,15 @@ mod tests {
     /// written into it can be waited for.
     fn grok_fixture(name: &str) -> Fixture {
         let (state, dir) = app_state(&format!("title-interrupt-{name}"));
-        state.store.insert_console(&console(&dir)).expect("console");
+        state
+            .store
+            .insert_workspace(&workspace(&dir))
+            .expect("workspace");
         state
             .store
             .insert_session(&Session {
                 agent: AgentId::GROK,
-                ..console_session("s", SessionStatus::Working)
+                ..hub_session("s", SessionStatus::Working)
             })
             .expect("session");
         let live = idle_stand_in_of("s", AgentId::GROK);

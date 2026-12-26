@@ -92,7 +92,7 @@ to sign in, add or remove accounts, edit account details, or redeem usage-limit 
 
 **Settings** in the same menu, offered whether or not the device is connected, opens the **Device settings** alert
 with one **OK** button. It says, in three sentences, that the device's settings cannot be changed in this app, that
-the user can open a console session on the device and have an agent change them, and that Agent behavior, Agent
+the user can open a hub session on the device and have an agent change them, and that Agent behavior, Agent
 accounts, Trusted folders and Access, named as the desktop app's Settings names them, can be changed only in the
 desktop app (see "Who reads and changes what" in `docs/product/agent-settings-tools.md`). Opening it leaves a
 connection under way alone.
@@ -120,8 +120,8 @@ notification of that device is still waiting to open (see "In the iOS app" in `d
 To disconnect, choose **Disconnect** in **More actions**. If an open workspace loses its connection, **Sessions**
 keeps its content in place. A centred loading toast shows automatic reconnection and the last known reason.
 It takes precedence over terminal progress. When the app can offer **Try again**, the reason and action appear
-in a warning banner and the toast clears. The console switcher stays above the list as you scroll. Switching
-consoles updates the list with that console's sessions and projects.
+in a warning banner and the toast clears. The workspace switcher stays above the list as you scroll. Switching
+workspaces updates the list with that workspace's sessions and projects.
 
 At launch, after App Lock is unlocked, the app connects to the last saved device that was selected and
 successfully loaded its workspace. It uses the usual sign-in and host checks and opens the session list only
@@ -139,7 +139,7 @@ arrives. The same centred toast shows progress and any temporary connection prob
 without a device title or a back arrow. Choose **Devices** to cancel from the progress row. A stopped connection or a refusal
 shows the reason and **Try again** in place of the toast. An incompatible version keeps its version details.
 
-On a device's first visit, the list highlights the first unarchived session in list order across consoles. After
+On a device's first visit, the list highlights the first unarchived session in list order across workspaces. After
 you choose a session, the app remembers it for that device on this iPhone or iPad and highlights it on a later
 visit or app launch. If the remembered session has been removed or archived, the first available session can
 take its place in the list. The list also has controls to start a session.
@@ -217,7 +217,7 @@ session terminal. Shell terminals in the Terminal panel keep their own size.
 
 A primary button in a page's content, such as the lock screen's **Unlock**, is filled with the accent color. Its text
 is white in the light appearance and black in the dark one, where the accents are lighter and **Black** fills with
-white. A disabled button has the system's own look. The initial of a console with no image, and a selected
+white. A disabled button has the system's own look. The initial of a workspace with no image, and a selected
 modifier on the terminal's shortcut bar, are drawn on the accent color by the same rule.
 
 A switch that is on is filled with the accent color, except with **Black** in the dark appearance: the accent is white

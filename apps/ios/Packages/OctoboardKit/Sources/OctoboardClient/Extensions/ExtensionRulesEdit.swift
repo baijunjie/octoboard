@@ -66,27 +66,27 @@ public final class PackageRulesModel {
   }
 }
 
-/// A rule as the Rules dialog edits it. `chosenConsoles` is kept while `consoles` says every console, and `chosen`
+/// A rule as the Rules dialog edits it. `chosenWorkspaces` is kept while `workspaces` says every workspace, and `chosen`
 /// while `agents` says every agent, so switching back and forth does not lose the choice.
 public struct RuleDraft: Identifiable, Equatable, Sendable {
-  /// Every console or agent, or those chosen.
+  /// Every workspace or agent, or those chosen.
   public enum Scope: Hashable, Sendable { case every, chosen }
 
   public var id: Int
-  public var consoles: Scope
-  /// The consoles the rule matches while `consoles` is chosen, any that are gone among them.
-  public var chosenConsoles: [String]
+  public var workspaces: Scope
+  /// The workspaces the rule matches while `workspaces` is chosen, any that are gone among them.
+  public var chosenWorkspaces: [String]
   public var kinds: ControlOutput.ExtensionSessionKinds
   public var agents: Scope
   public var chosen: [String]
 
   public init(
-    id: Int, consoles: Scope = .every, chosenConsoles: [String] = [],
+    id: Int, workspaces: Scope = .every, chosenWorkspaces: [String] = [],
     kinds: ControlOutput.ExtensionSessionKinds = .both, agents: Scope = .every, chosen: [String] = []
   ) {
     self.id = id
-    self.consoles = consoles
-    self.chosenConsoles = chosenConsoles
+    self.workspaces = workspaces
+    self.chosenWorkspaces = chosenWorkspaces
     self.kinds = kinds
     self.agents = agents
     self.chosen = chosen
@@ -95,36 +95,37 @@ public struct RuleDraft: Identifiable, Equatable, Sendable {
   init(_ rule: ControlOutput.ExtensionRule, id: Int) {
     let kinds: ControlOutput.ExtensionSessionKinds =
       switch rule.sessionKinds {
-      case .console: .console
+      case .hub: .hub
       case .project: .project
       default: .both
       }
     self.init(
-      id: id, consoles: rule.consoleIds == nil ? .every : .chosen, chosenConsoles: rule.consoleIds ?? [], kinds: kinds,
+      id: id, workspaces: rule.workspaceIds == nil ? .every : .chosen, chosenWorkspaces: rule.workspaceIds ?? [],
+      kinds: kinds,
       agents: rule.agents == nil ? .every : .chosen, chosen: rule.agents ?? [])
   }
 
   /// The rule as `set_extension_rules` takes it.
   public var rule: ControlInput.ExtensionRule {
     ControlInput.ExtensionRule(
-      consoleIds: consoles == .chosen ? chosenConsoles : nil,
+      workspaceIds: workspaces == .chosen ? chosenWorkspaces : nil,
       sessionKinds: ControlInput.ExtensionSessionKinds(rawValue: kinds.rawValue),
       agents: agents == .chosen ? chosen : nil)
   }
 
-  /// Whether the rule names chosen consoles but none: held at Save with a message under its consoles.
-  public var lacksConsoles: Bool { consoles == .chosen && chosenConsoles.isEmpty }
+  /// Whether the rule names chosen workspaces but none: held at Save with a message under its workspaces.
+  public var lacksWorkspaces: Bool { workspaces == .chosen && chosenWorkspaces.isEmpty }
 
   /// Whether the rule names chosen agents but none: held at Save with a message under its agents.
   public var lacksAgents: Bool { agents == .chosen && chosen.isEmpty }
 
-  /// Ticks the consoles `ids` when none of them is ticked, else unticks them all (the consoles that are gone are one
+  /// Ticks the workspaces `ids` when none of them is ticked, else unticks them all (the workspaces that are gone are one
   /// choice, as they cannot be told apart).
-  public mutating func toggleConsoles(_ ids: [String]) {
-    if ids.contains(where: chosenConsoles.contains) {
-      chosenConsoles.removeAll { ids.contains($0) }
+  public mutating func toggleWorkspaces(_ ids: [String]) {
+    if ids.contains(where: chosenWorkspaces.contains) {
+      chosenWorkspaces.removeAll { ids.contains($0) }
     } else {
-      chosenConsoles += ids
+      chosenWorkspaces += ids
     }
   }
 }
@@ -181,7 +182,7 @@ public struct RulesEdit: Equatable, Sendable {
     edit(drafts(held).filter { $0.id != id }, held: held)
   }
 
-  /// Adds a rule matching console and project sessions of every console and every agent.
+  /// Adds a rule matching hub and project sessions of every workspace and every agent.
   public mutating func add(held: PackageRulesModel.State) {
     guard case .ready(let rules, _, _) = held else { return }
     nextID = max(nextID, rules.count, (edited?.drafts.map(\.id).max() ?? -1) + 1)
@@ -203,11 +204,11 @@ public struct RulesEdit: Equatable, Sendable {
   }
 
   /// The save of the drafts, with the revision the edits started from; nil until the rules are known, while they
-  /// changed elsewhere, or while a rule lacks consoles or agents.
+  /// changed elsewhere, or while a rule lacks workspaces or agents.
   public func save(extension id: String, held: PackageRulesModel.State) -> ControlInput.RequestBody? {
     guard case .ready(_, let revision, _) = held, !changedElsewhere(held, saving: false) else { return nil }
     let drafts = drafts(held)
-    guard !drafts.contains(where: { $0.lacksConsoles || $0.lacksAgents }) else { return nil }
+    guard !drafts.contains(where: { $0.lacksWorkspaces || $0.lacksAgents }) else { return nil }
     return .setExtensionRules(
       .init(extension: id, rules: drafts.map(\.rule), baseRevision: edited?.revision ?? revision))
   }
@@ -218,18 +219,19 @@ public struct RulesEdit: Equatable, Sendable {
     return false
   }
 
-  /// A console a rule's chosen list offers: the ids it ticks and its label, nil for the consoles that are gone.
-  public struct ConsoleChoice: Equatable, Sendable {
+  /// A workspace a rule's chosen list offers: the ids it ticks and its label, nil for the workspaces that are gone.
+  public struct WorkspaceChoice: Equatable, Sendable {
     public var ids: [String]
     public var name: String?
   }
 
-  /// The consoles a rule's chosen list offers: those the daemon holds, in `held`'s order, then, as one choice, every
-  /// console the draft names that is gone.
-  public static func consoleChoices(held: [ControlOutput.Console], draft: RuleDraft) -> [ConsoleChoice] {
+  /// The workspaces a rule's chosen list offers: those the daemon holds, in `held`'s order, then, as one choice, every
+  /// workspace the draft names that is gone.
+  public static func workspaceChoices(held: [ControlOutput.Workspace], draft: RuleDraft) -> [WorkspaceChoice] {
     let known = Set(held.map(\.id))
-    let gone = draft.chosenConsoles.filter { !known.contains($0) }
-    return held.map { ConsoleChoice(ids: [$0.id], name: $0.name) } + (gone.isEmpty ? [] : [ConsoleChoice(ids: gone)])
+    let gone = draft.chosenWorkspaces.filter { !known.contains($0) }
+    return held.map { WorkspaceChoice(ids: [$0.id], name: $0.name) }
+      + (gone.isEmpty ? [] : [WorkspaceChoice(ids: gone)])
   }
 
   /// The agents a rule's chosen list offers: those Settings lists, then any a draft names that it does not.

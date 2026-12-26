@@ -4,9 +4,9 @@ import { sameLaunchSettings, type TaskFields } from "./taskFields";
 
 /** What a save of the form changes. A new task carries every part; a saved one only the parts that changed, so that a
  * change made elsewhere to another part stands. `target.project_id` follows the daemon's tri-state: a project, or
- * `null` for a console task, and left out only where the project did not change. */
+ * `null` for a workspace task, and left out only where the project did not change. */
 export interface TaskSave {
-  target?: { console_id?: string; project_id?: string | null };
+  target?: { workspace_id?: string; project_id?: string | null };
   launch?: ScheduledTaskLaunch;
   prompt?: string;
   schedule?: Schedule;
@@ -20,7 +20,7 @@ export interface TaskSave {
 /** The fields each part of a save is made from; the launch's agent, account and settings are the pickers'
  * (`useTaskLaunch`). */
 const PART_FIELDS: { [Part in keyof TaskSave]-?: (keyof TaskFields)[] } = {
-  target: ["consoleId", "projectId"],
+  target: ["workspaceId", "projectId"],
   launch: ["name", "boundTo"],
   prompt: ["prompt"],
   schedule: ["kind", "runAt", "minute", "month", "day", "time", "days"],
@@ -42,7 +42,7 @@ export function withSave(task: ScheduledTask, save: TaskSave | undefined): Sched
   const { target, launch, prompt, schedule, enabled, autoArchive, catchUpHours, script } = save;
   return {
     ...task,
-    ...(target?.console_id !== undefined && { console_id: target.console_id }),
+    ...(target?.workspace_id !== undefined && { workspace_id: target.workspace_id }),
     ...(target?.project_id !== undefined && { project_id: target.project_id }),
     ...(launch && { launch }),
     ...(prompt !== undefined && { prompt }),

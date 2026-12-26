@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, vi } from "vitest";
 
-import { type ConsoleExtra, consoleOf, projectOf } from "../fixtures/builders";
+import { type WorkspaceExtra, workspaceOf, projectOf } from "../fixtures/builders";
 import type { Account, Agent, AgentAvailability, Event, Project, ClientRequestBody } from "../protocol";
 import { DaemonProvider } from "../store";
 import { buttons, click, inputLabelled, pickerNamed, type, withoutIsolates } from "../test/dom";
@@ -34,14 +34,14 @@ export { work, personal };
 export function render(
   editing?: Project,
   accounts: Account[] = [],
-  consoleOverride: ConsoleExtra = {},
+  workspaceOverride: WorkspaceExtra = {},
   availability: Partial<Record<Agent, AgentAvailability["availability"]>> = {},
   added: Agent[] | null = null,
 ) {
   const pending: Pending[] = [];
   const daemon = testDaemon({
     state: {
-      consoles: new Map([["c-1", consoleOf("c-1", "Main", { accounts: { claude: accounts[0]?.id }, ...consoleOverride })]]),
+      workspaces: new Map([["c-1", workspaceOf("c-1", "Main", { accounts: { claude: accounts[0]?.id }, ...workspaceOverride })]]),
       agentAvailability: new Map(
         (["claude", "codex", "grok"] as Agent[]).map((agent) => [agent, { agent, availability: availability[agent] ?? "not_determined", default_account_dir: null }]),
       ),
@@ -56,7 +56,7 @@ export function render(
   act(() =>
     root.render(
       <DaemonProvider value={daemon}>
-        <ProjectDialog consoleId="c-1" project={editing} onClose={() => {}} />
+        <ProjectDialog workspaceId="c-1" project={editing} onClose={() => {}} />
       </DaemonProvider>,
     ),
   );

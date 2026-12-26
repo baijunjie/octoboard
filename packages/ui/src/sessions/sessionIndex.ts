@@ -6,8 +6,8 @@ import { delegatingSessionIds } from "./sessionStatus";
 export interface SessionIndex {
   /** By `project_id`; a session of no project is in none. */
   byProject: ReadonlyMap<string, Session[]>;
-  /** By `console_id`: every session of the console, console sessions included. */
-  byConsole: ReadonlyMap<string, Session[]>;
+  /** By `workspace_id`: every session of the workspace, hub sessions included. */
+  byWorkspace: ReadonlyMap<string, Session[]>;
   /** The ids of the sessions some session is bound to (`bound_to`), in any status. */
   boundOwnerIds: ReadonlySet<string>;
   /** The ids of the sessions with delegated work in progress (`delegatingSessionIds`). */
@@ -64,7 +64,7 @@ export function indexSessions(sessions: ReadonlyMap<string, Session>): SessionIn
   const previous = latest;
   const index: SessionIndex = {
     byProject: reuseGroups(group(values, (s) => s.project_id), previous?.byProject),
-    byConsole: reuseGroups(group(values, (s) => s.console_id), previous?.byConsole),
+    byWorkspace: reuseGroups(group(values, (s) => s.workspace_id), previous?.byWorkspace),
     boundOwnerIds:
       previous && previous.boundOwnerIds.size === owners.size && [...owners].every((id) => previous.boundOwnerIds.has(id))
         ? previous.boundOwnerIds

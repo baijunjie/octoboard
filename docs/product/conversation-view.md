@@ -15,7 +15,7 @@ An archived session opens its read-only history with Reopen.
 
 The rest of the conversation view is described in its own docs:
 
-- what the conversation view's area shows with no session selected, and what it offers in a console with nothing in it:
+- what the conversation view's area shows with no session selected, and what it offers in a workspace with nothing in it:
   `docs/product/conversation-view-with-no-session-selected.md`;
 - the editing menu, copying, pasting and selecting: `docs/product/terminal-copy-paste-and-selection.md`;
 - dropping files onto the conversation view, which pastes their paths: `docs/product/dropping-files-onto-a-terminal.md`;

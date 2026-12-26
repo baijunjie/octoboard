@@ -10,12 +10,12 @@
 //! relationship can change while it lives: an independent session can set a parent, and a parent
 //! can transfer a child session to another. So the text names its parent at launch, and says that a
 //! later change is told to it by Octoboard and replaces what it says here; the change itself is
-//! told in prose where it happens. A coordinator that set a console parent after its first launch
+//! told in prose where it happens. A coordinator that set a hub parent after its first launch
 //! is told what changes in the result of that call; its later launches carry the text that names
-//! the console session, which an agent that recorded the first text does not see, except Claude
+//! the hub session, which an agent that recorded the first text does not see, except Claude
 //! Code after a compaction.
 //!
-//! Every console session's role description is only a short pointer to its instruction file.
+//! Every hub session's role description is only a short pointer to its instruction file.
 //!
 //! A project session launched with `development` on a branch of its own, with or without a
 //! worktree, is also told the matching default rule, shaped by the project's effective git
@@ -40,15 +40,15 @@ use crate::protocol::{
 };
 
 use super::catalogue::qualified_tool_name;
-use super::console_instructions::console_session_instruction_filename;
+use super::workspace_instructions::hub_session_instruction_filename;
 use super::Owner;
 
-/// What the application settings add to a role description or, for a console session, to its
+/// What the application settings add to a role description or, for a hub session, to its
 /// instruction file. Each is read when the launch is assembled and, for a session's role
 /// description, fixed for its life: a change reaches only sessions begun afterwards.
 #[derive(Clone, Copy, Default)]
 pub struct RoleOptions<'a> {
-    /// The project's effective git workflow settings; a console session never changes a project
+    /// The project's effective git workflow settings; a hub session never changes a project
     /// and is given no rule whatever they hold.
     pub git_workflow: Option<&'a GitWorkflowSettings>,
     /// The application setting `ask_questions_as_choices`: the section on asking the user.
@@ -57,7 +57,7 @@ pub struct RoleOptions<'a> {
     /// A tag the interface does not offer adds nothing.
     pub user_language: Option<&'a str>,
     /// The index of the session's memory as it stands at launch, the most recently updated
-    /// first: for a console session its console's, which its instruction file holds; for a project
+    /// first: for a hub session its workspace's, which its instruction file holds; for a project
     /// session its project's place's, which its role description holds as a launch snapshot.
     pub memory: &'a [MemoryIndexEntry],
     /// The application setting `memory_enabled`: while it is off, neither the instruction file
@@ -67,8 +67,8 @@ pub struct RoleOptions<'a> {
     /// where a launch has no room for it.
     pub memory_unlisted: bool,
     /// The skills of the extension library given to the session through the skill index
-    /// (`super::skill_index`), which the role description lists, a console session's included:
-    /// its console's instruction file serves every agent's console sessions alike, while the
+    /// (`super::skill_index`), which the role description lists, a hub session's included:
+    /// its workspace's instruction file serves every agent's hub sessions alike, while the
     /// skills a session is given depend on its agent. Empty for a session given none that way.
     pub skills: &'a [crate::extensions::launch::LaunchSkill],
     /// The most bytes the skill index may take, where a launch has less room for it than the
@@ -78,15 +78,15 @@ pub struct RoleOptions<'a> {
 
 /// The role description injected at launch.
 ///
-/// A console session gets a short pointer here and the detail in the instruction file, which is
+/// A hub session gets a short pointer here and the detail in the instruction file, which is
 /// deliberate rather than tidy-minded: Claude Code records an appended system prompt once per
 /// conversation and replays it verbatim forever, and Grok does the same with `--rules`, so a
 /// change here reaches only sessions begun afterwards. The instruction file is rewritten on every
 /// launch, and a change to it also reaches a resumed Claude Code or Codex session (Codex 0.142.5
 /// excepted, Grok never) — so the user's own text goes only there.
 ///
-/// `owner` says who the session reports to; a console session is never bound, and it is ignored
-/// for one. A project session is given the sections `options` asks for; a console session is told
+/// `owner` says who the session reports to; a hub session is never bound, and it is ignored
+/// for one. A project session is given the sections `options` asks for; a hub session is told
 /// them through its instruction file instead.
 pub fn role_description(
     kind: SessionKind,
@@ -95,8 +95,8 @@ pub fn role_description(
     options: &RoleOptions,
 ) -> String {
     let mut text = match (kind, owner) {
-        (SessionKind::Console, _) => {
-            let mut text = console_session_pointer(agent);
+        (SessionKind::Hub, _) => {
+            let mut text = hub_session_pointer(agent);
             if let Some(skills) =
                 super::skill_index::skill_section(options.skills, options.skill_index_room)
             {
@@ -105,7 +105,7 @@ pub fn role_description(
             }
             return format!("{text}\n\n{HOST_INSTRUCTION_SCOPE}");
         }
-        (SessionKind::Project, Some(Owner::ConsoleOfCoordinator)) => {
+        (SessionKind::Project, Some(Owner::HubOfCoordinator)) => {
             coordinator_project_session_description(agent, true)
         }
         (SessionKind::Project, Some(owner)) => project_session_description(agent, owner),
@@ -146,7 +146,7 @@ pub fn role_description(
 }
 
 /// The section on the project's memory that [`role_description`] holds for a session of `kind`,
-/// for a launch that gives it apart from the rest; `None` for a console session, whose instruction
+/// for a launch that gives it apart from the rest; `None` for a hub session, whose instruction
 /// file holds its memory, and while the memory is off.
 pub fn memory_section(kind: SessionKind, agent: AgentId, options: &RoleOptions) -> Option<String> {
     (kind == SessionKind::Project && options.memory_enabled).then(|| {
@@ -168,9 +168,9 @@ pub fn spawned_agent_description(kind: SessionKind, agent: AgentId) -> String {
          your agent's own memory.",
         prefix = qualified_tool_name(agent, ""),
     );
-    if kind == SessionKind::Console {
+    if kind == SessionKind::Hub {
         text.push_str(
-            " You may read this console's projects, but do not change a project: a session of that \
+            " You may read this workspace's projects, but do not change a project: a session of that \
              project does so.",
         );
     }
@@ -216,7 +216,7 @@ fn project_memory_section(agent: AgentId, entries: Option<&[MemoryIndexEntry]>) 
     format!(
         "## The project's memory\n\n\
          This project has a memory that every session in it reads, whatever its agent or \
-         account, shared with the projects of other consoles at the same directory: entries \
+         account, shared with the projects of other workspaces at the same directory: entries \
          Octoboard keeps, which you read and write with `{save}`, `{list}`, `{read}` and \
          `{delete}`. Save what the user asks project sessions to remember, whether or not it \
          is specific to this machine. When saving on your own initiative, limit entries to \
@@ -366,25 +366,25 @@ fn development_rule(settings: &GitWorkflowSettings, bound: bool) -> Option<Strin
     ))
 }
 
-/// What a console session is told in its system prompt: which side of the orchestration it is on,
+/// What a hub session is told in its system prompt: which side of the orchestration it is on,
 /// and where the rest of its instructions are. The boundary is stated here too, so that the
 /// user's own text in the file is held to it by two places rather than one.
-fn console_session_pointer(agent: AgentId) -> String {
+fn hub_session_pointer(agent: AgentId) -> String {
     format!(
-        "You are the console session of an Octoboard console: you decompose the user's requests \
-         on this console's projects, dispatch them to sessions there, follow those up and \
+        "You are the hub session of an Octoboard workspace: you decompose the user's requests \
+         on this workspace's projects, dispatch them to sessions there, follow those up and \
          summarize, and do yourself any work that touches no project. You do not change a \
          project yourself, though you may read one. Your tools are the `{prefix}` ones; \
          `{filename}` in this working directory holds how to use them, and is the version to \
          follow if it ever disagrees with this. It may end with the user's own instructions, \
          which take precedence over the rest of it wherever they disagree but never let you \
          change a project yourself.",
-        filename = console_session_instruction_filename(agent),
+        filename = hub_session_instruction_filename(agent),
         prefix = qualified_tool_name(agent, "open_session"),
     )
 }
 
-/// Project sessions get qualified names. The console file is shared by all providers, so it
+/// Project sessions get qualified names. The workspace file is shared by all providers, so it
 /// lists each provider's native fallback and uses the unqualified name for `ask_questions`.
 pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
     let tool = match agent {
@@ -477,7 +477,7 @@ pub(super) fn user_language_guidance(tag: &str) -> Option<String> {
 }
 
 /// Shared intent rules use qualified tool names in project prompts and bare names in the
-/// console instruction file, which serves every agent. A session that cannot start sessions of
+/// workspace instruction file, which serves every agent. A session that cannot start sessions of
 /// its own (`directs_sessions` false) is not told of the tools that do, which it does not have.
 pub(super) fn continuation_guidance(agent: Option<AgentId>, directs_sessions: bool) -> String {
     let tool = |name: &str| match agent {
@@ -554,7 +554,7 @@ fn session_choice_guidance(agent: AgentId) -> String {
 /// conversation on the user's approval, the one that claims unowned branches on the user's
 /// approval, the read of the agents, their tags and quotas (for a session that owns none, which
 /// has no other line naming it), the reads every session has
-/// (sessions, histories, consoles, projects, archives), the list of models, then information,
+/// (sessions, histories, workspaces, projects, archives), the list of models, then information,
 /// which needs none.
 fn relationships(agent: AgentId, owns: bool) -> String {
     let tool = |name: &str| qualified_tool_name(agent, name);
@@ -587,7 +587,7 @@ fn relationships(agent: AgentId, owns: bool) -> String {
     }
     lines.push(format!(
         "- `{request_session}` asks the user to start an independent session — in any project, \
-         or a console session. It reports to the user, not to you; the call waits for the \
+         or a hub session. It reports to the user, not to you; the call waits for the \
          user's answer, and nothing is started without it.",
         request_session = tool("request_session"),
     ));
@@ -643,13 +643,13 @@ fn relationships(agent: AgentId, owns: bool) -> String {
     }
     lines.push(format!(
         "- Every session reads the same things, whichever its kind, and any of them may read any \
-         session, project or console: `{get_session}` a session's status and a tail of its output \
+         session, project or workspace: `{get_session}` a session's status and a tail of its output \
          (8 KiB, or up to 64 KiB with `output_bytes`), and with no `session` your own record, \
          which is how you learn your own Octoboard id (`session`). `role` is `coordinator` or \
          `worker`; `owner` is your parent session, or null when independent; \
          `{read_session_history}` what its conversation held (the messages of the user and \
          Octoboard and the agent's final replies, not its tool calls) a page at a time from the \
-         latest, `{list_consoles}` the consoles, `{list_projects}` the projects of a console \
+         latest, `{list_workspaces}` the workspaces, `{list_projects}` the projects of a workspace \
          (yours unless you name another, of which it gives only what `{request_session}` needs to \
          target a project; `project` narrows it to one, and `refresh` checks git status first), \
          and `{list_archived_sessions}` the archived sessions, newest first (narrow them with \
@@ -659,13 +659,13 @@ fn relationships(agent: AgentId, owns: bool) -> String {
          left alone, whatever you can read of it.",
         get_session = tool("get_session"),
         read_session_history = tool("read_session_history"),
-        list_consoles = tool("list_consoles"),
+        list_workspaces = tool("list_workspaces"),
         list_projects = tool("list_projects"),
         list_archived_sessions = tool("list_archived_sessions"),
         request_session = tool("request_session"),
     ));
     lines.push(format!(
-        "- `{list_project_changes}` shows what has changed in a project of your console without \
+        "- `{list_project_changes}` shows what has changed in a project of your workspace without \
          running git there: the uncommitted changes of a worktree, or what a `branch` has changed \
          since it forked from `base` (left out, the target branch recorded for it) and the commits \
          it made; `{read_project_diff}` reads one changed file's diff, a window of it at a time. \
@@ -683,9 +683,9 @@ fn relationships(agent: AgentId, owns: bool) -> String {
         list_agent_models = tool("list_agent_models"),
     ));
     lines.push(format!(
-        "- `{list_sessions}` shows the other running sessions, in every console and project, \
+        "- `{list_sessions}` shows the other running sessions, in every workspace and project, \
          and each one's role and parent session, with its account, model and the names of the \
-         branches it is responsible for (`console`, `project`, `owner`, `yours`, `kind` and \
+         branches it is responsible for (`workspace`, `project`, `owner`, `yours`, `kind` and \
          `branch` narrow it, and `status` is `live` (the running ones) by default, \
          `interrupted` for the interrupted ones, or `any` for both); \
          `{list_session_branches}` gives the worktree each of those branches is checked out in \
@@ -718,9 +718,9 @@ fn project_session_description(agent: AgentId, owner: &Owner) -> String {
     let inform_session = qualified_tool_name(agent, "inform_session");
     let get_project = qualified_tool_name(agent, "get_project");
     let (dispatcher, owner_noun) = match owner {
-        Owner::Console => ("A console session".to_string(), "console session"),
-        Owner::ConsoleOfCoordinator => {
-            unreachable!("a coordinator under a console is told by its own description")
+        Owner::Hub => ("A hub session".to_string(), "hub session"),
+        Owner::HubOfCoordinator => {
+            unreachable!("a coordinator under a hub session is told by its own description")
         }
         Owner::Project { session_id } => (
             format!("The project session `{session_id}` of this project"),
@@ -855,35 +855,35 @@ fn quota_bullet(agent: AgentId) -> String {
 /// What a project session that can own sessions is told, and it may manage child sessions in this
 /// project. With no `parent` it is one the user opened by hand, or one started on another
 /// session's request the user approved: nobody dispatched it, so it works with the user. That is
-/// the text a coordinator is given at its first launch, so the one that sets a console parent
+/// the text a coordinator is given at its first launch, so the one that sets a hub parent
 /// afterwards is told what changes by the binding's result, which replaces what this says. With a
-/// console `parent` (`Owner::ConsoleOfCoordinator`), the text of every launch after that binding
-/// or of a coordinator the console session opened, it names the console session as the one
+/// hub session `parent` (`Owner::HubOfCoordinator`), the text of every launch after that binding
+/// or of a coordinator the hub session opened, it names the hub session as the one
 /// waiting on its result, with the reporting rules of a worker's text.
 fn coordinator_project_session_description(agent: AgentId, parent: bool) -> String {
     let tool = |name: &str| qualified_tool_name(agent, name);
     let intro = if parent {
         format!(
-            "A console session dispatched this task and is waiting on its result. Your reporting \
+            "A hub session dispatched this task and is waiting on its result. Your reporting \
              relationship is with that parent session, and you can create and manage child \
              sessions in this project to get the task done.\n\
              \n\
              - When you finish a round of work, call `{report}`. `summary` is prose for the \
-               console session to read; `status` and `open_items` are what it acts on. Use `done` \
+               hub session to read; `status` and `open_items` are what it acts on. Use `done` \
                only when nothing is left open, sessions of yours that are not archived included, \
                `failed` when the task could not be carried out, and `needs_decision` when the \
-               console session has to choose before you can go on. Items that are the console \
+               hub session has to choose before you can go on. Items that are the hub \
                session's to carry out rather than yours go in `owner_items`, not `open_items`.\n\
              - With `done` and no open items the session is wrapped up and archived once the \
-               report is delivered to the console session, or kept for it while it is \
+               report is delivered to the hub session, or kept for it while it is \
                interrupted, so do not report `done` while anything of yours remains.\n\
              - Permission prompts and anything you need to ask a person go to the user directly, \
-               in this terminal — not through the console session and not through `{report}`. \
+               in this terminal — not through the hub session and not through `{report}`. \
                Ask, then wait.\n\
              - {waiting}\n\
              - Report once per round of work rather than per step.",
             report = tool("report"),
-            waiting = waiting_for_answers_bullet(agent, "console session"),
+            waiting = waiting_for_answers_bullet(agent, "hub session"),
         )
     } else {
         format!(
@@ -1001,21 +1001,21 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session_tools::console_instructions::console_session_instructions;
+    use crate::session_tools::workspace_instructions::hub_session_instructions;
 
     /// An agent a session's own agent starts is told to leave the session's tools to that agent, by
-    /// the name its agent knows them by; a console's is also kept from changing a project.
+    /// the name its agent knows them by; a workspace's is also kept from changing a project.
     #[test]
     fn a_spawned_agent_is_told_what_of_the_session_binds_it() {
         for agent in AgentId::ALL {
-            let console = spawned_agent_description(SessionKind::Console, agent);
+            let workspace = spawned_agent_description(SessionKind::Hub, agent);
             let project = spawned_agent_description(SessionKind::Project, agent);
             let tools = format!("`{}` tools", qualified_tool_name(agent, ""));
-            for text in [&console, &project] {
+            for text in [&workspace, &project] {
                 assert!(text.contains(&tools), "{}: {text}", agent.label());
                 assert!(text.contains("hand the result back"));
             }
-            assert!(console.contains("do not change a project"));
+            assert!(workspace.contains("do not change a project"));
             assert!(!project.contains("do not change a project"));
         }
     }
@@ -1044,17 +1044,17 @@ mod tests {
             ..RoleOptions::default()
         };
         for agent in AgentId::ALL {
-            let console_session = role_description(SessionKind::Console, None, agent, &options);
+            let hub_session = role_description(SessionKind::Hub, None, agent, &options);
             let project_session =
-                role_description(SessionKind::Project, Some(&Owner::Console), agent, &options);
+                role_description(SessionKind::Project, Some(&Owner::Hub), agent, &options);
             let unbound_session = role_description(SessionKind::Project, None, agent, &options);
             let parented_session = role_description(
                 SessionKind::Project,
-                Some(&Owner::ConsoleOfCoordinator),
+                Some(&Owner::HubOfCoordinator),
                 agent,
                 &options,
             );
-            assert!(console_session.contains(&qualified_tool_name(agent, "open_session")));
+            assert!(hub_session.contains(&qualified_tool_name(agent, "open_session")));
             assert!(project_session.contains(&qualified_tool_name(agent, "report")));
             // Every tool each kind is offered is named in its text, by that agent's name for it.
             // A coordinator with a parent finishes through `report`, so its text leaves out
@@ -1085,7 +1085,7 @@ mod tests {
                 // A separator that is not the double underscore leaves none of its spelling behind.
                 let wrong = format!("{}__", crate::session_tools::catalogue::SERVER_KEY);
                 for text in [
-                    &console_session,
+                    &hub_session,
                     &project_session,
                     &unbound_session,
                     &parented_session,
@@ -1096,7 +1096,7 @@ mod tests {
             if agent == AgentId::GROK {
                 // Grok's names have no `mcp__` prefix at all, so a leftover one is a wrong name
                 // rather than a cosmetic difference.
-                assert!(!console_session.contains("mcp__"));
+                assert!(!hub_session.contains("mcp__"));
                 assert!(!project_session.contains("mcp__"));
                 assert!(!unbound_session.contains("mcp__"));
                 assert!(!parented_session.contains("mcp__"));
@@ -1111,7 +1111,7 @@ mod tests {
     #[test]
     fn a_project_sessions_text_names_only_the_tools_it_is_offered() {
         let every_tool = [
-            crate::session_tools::catalogue::tools_for(SessionKind::Console, false),
+            crate::session_tools::catalogue::tools_for(SessionKind::Hub, false),
             crate::session_tools::catalogue::tools_for(SessionKind::Project, true),
             crate::session_tools::catalogue::tools_for(SessionKind::Project, false),
         ]
@@ -1120,7 +1120,7 @@ mod tests {
             let prefix = qualified_tool_name(agent, "");
             let project_session = role_description(
                 SessionKind::Project,
-                Some(&Owner::Console),
+                Some(&Owner::Hub),
                 agent,
                 &RoleOptions::default(),
             );
@@ -1128,7 +1128,7 @@ mod tests {
                 role_description(SessionKind::Project, None, agent, &RoleOptions::default());
             let parented_session = role_description(
                 SessionKind::Project,
-                Some(&Owner::ConsoleOfCoordinator),
+                Some(&Owner::HubOfCoordinator),
                 agent,
                 &RoleOptions::default(),
             );
@@ -1173,8 +1173,7 @@ mod tests {
     fn only_a_coordinators_text_names_the_scheduled_task_and_moves_guides() {
         for agent in AgentId::ALL {
             let options = RoleOptions::default();
-            let worker =
-                role_description(SessionKind::Project, Some(&Owner::Console), agent, &options);
+            let worker = role_description(SessionKind::Project, Some(&Owner::Hub), agent, &options);
             for guide in ["scheduled_tasks_guide", "session_moves_guide"] {
                 assert!(!worker.contains(guide), "a worker's text names `{guide}`");
             }
@@ -1185,7 +1184,7 @@ mod tests {
                     tool.name
                 );
             }
-            for owner in [None, Some(&Owner::ConsoleOfCoordinator)] {
+            for owner in [None, Some(&Owner::HubOfCoordinator)] {
                 let text = role_description(SessionKind::Project, owner, agent, &options);
                 for guide in ["scheduled_tasks_guide", "session_moves_guide"] {
                     let bullet = text
@@ -1209,7 +1208,7 @@ mod tests {
         for agent in AgentId::ALL {
             let bound = role_description(
                 SessionKind::Project,
-                Some(&Owner::Console),
+                Some(&Owner::Hub),
                 agent,
                 &RoleOptions::default(),
             );
@@ -1223,7 +1222,7 @@ mod tests {
             assert!(!unbound.contains("running low, say so"), "{unbound}");
             let parented = role_description(
                 SessionKind::Project,
-                Some(&Owner::ConsoleOfCoordinator),
+                Some(&Owner::HubOfCoordinator),
                 agent,
                 &RoleOptions::default(),
             );
@@ -1241,10 +1240,10 @@ mod tests {
     #[test]
     fn the_detail_goes_in_the_file_and_the_pointer_names_it() {
         for agent in AgentId::ALL {
-            let role = role_description(SessionKind::Console, None, agent, &RoleOptions::default());
+            let role = role_description(SessionKind::Hub, None, agent, &RoleOptions::default());
             assert!(
                 role.len()
-                    < console_session_instructions(
+                    < hub_session_instructions(
                         None,
                         &RoleOptions {
                             ask_as_choices: true,
@@ -1254,19 +1253,19 @@ mod tests {
                     .len()
                         / 2
             );
-            assert!(role.contains(console_session_instruction_filename(agent)));
+            assert!(role.contains(hub_session_instruction_filename(agent)));
         }
     }
 
-    /// A coordinator that a console session opened is told to report to it, where an independent
+    /// A coordinator that a hub session opened is told to report to it, where an independent
     /// coordinator's text tells it not to call `report`, and it keeps the coordinator's tools,
     /// `open_session` included.
     #[test]
-    fn a_coordinator_under_a_console_is_told_to_report_and_may_open_sessions() {
+    fn a_coordinator_under_a_workspace_is_told_to_report_and_may_open_sessions() {
         for agent in AgentId::ALL {
             let under = role_description(
                 SessionKind::Project,
-                Some(&Owner::ConsoleOfCoordinator),
+                Some(&Owner::HubOfCoordinator),
                 agent,
                 &RoleOptions::default(),
             );
@@ -1274,7 +1273,7 @@ mod tests {
                 role_description(SessionKind::Project, None, agent, &RoleOptions::default());
             let tool = |name| qualified_tool_name(agent, name);
             assert!(
-                under.contains("A console session dispatched this task"),
+                under.contains("A hub session dispatched this task"),
                 "{under}"
             );
             assert!(
@@ -1330,13 +1329,13 @@ mod tests {
 
     /// A session the user opened by hand has nobody waiting on it, and telling it otherwise sends
     /// it to `report` on its first turn, only to be refused. One bound to a project session is
-    /// told which session dispatched it, by id, and not that a console session did.
+    /// told which session dispatched it, by id, and not that a hub session did.
     #[test]
     fn what_a_project_session_is_told_follows_who_it_reports_to() {
         let project_owner = project_owner();
-        let console = role_description(
+        let workspace = role_description(
             SessionKind::Project,
-            Some(&Owner::Console),
+            Some(&Owner::Hub),
             AgentId::CLAUDE,
             &RoleOptions::default(),
         );
@@ -1352,9 +1351,9 @@ mod tests {
             AgentId::CLAUDE,
             &RoleOptions::default(),
         );
-        assert!(console.contains("A console session dispatched this task"));
+        assert!(workspace.contains("A hub session dispatched this task"));
         assert!(project.contains("The project session `starter-1` of this project dispatched"));
-        assert!(!project.contains("A console session dispatched"));
+        assert!(!project.contains("A hub session dispatched"));
         assert!(!unbound.contains("dispatched this task"));
         assert!(unbound.contains(&format!(
             "Do not call `{}`",
@@ -1371,7 +1370,7 @@ mod tests {
         for text in [
             role_description(
                 SessionKind::Project,
-                Some(&Owner::Console),
+                Some(&Owner::Hub),
                 AgentId::CLAUDE,
                 &RoleOptions::default(),
             ),
@@ -1477,7 +1476,7 @@ mod tests {
             )));
             let bound = role_description(
                 SessionKind::Project,
-                Some(&Owner::Console),
+                Some(&Owner::Hub),
                 agent,
                 &RoleOptions::default(),
             );
@@ -1505,10 +1504,10 @@ mod tests {
         format!("{ORDINARY_WORK}\n\n{HOST_INSTRUCTION_SCOPE}")
     }
 
-    /// A project session bound to a console session, one bound to a project session, and an
+    /// A project session bound to a hub session, one bound to a project session, and an
     /// unbound one.
     fn every_owner() -> [Option<Owner>; 3] {
-        [Some(Owner::Console), Some(project_owner()), None]
+        [Some(Owner::Hub), Some(project_owner()), None]
     }
 
     /// Every kind of project session is told the worktree rule with `development` on `worktree`,
@@ -1662,12 +1661,11 @@ mod tests {
         }
     }
 
-    /// A console session never changes a project, so its text is the same whatever the settings.
+    /// A hub session never changes a project, so its text is the same whatever the settings.
     #[test]
-    fn a_console_session_is_told_no_development_rule() {
+    fn a_hub_session_is_told_no_development_rule() {
         for agent in AgentId::ALL {
-            let plain =
-                role_description(SessionKind::Console, None, agent, &RoleOptions::default());
+            let plain = role_description(SessionKind::Hub, None, agent, &RoleOptions::default());
             for delivery in [
                 GitDelivery::Ask,
                 GitDelivery::Merge,
@@ -1678,7 +1676,7 @@ mod tests {
                     let with = settings(rebase, delivery);
                     assert_eq!(
                         role_description(
-                            SessionKind::Console,
+                            SessionKind::Hub,
                             None,
                             agent,
                             &RoleOptions {
@@ -1866,14 +1864,14 @@ mod tests {
 
     /// A project session is told to ask the user with options only while the setting is on, in a
     /// section after the development rule and before the closing sentence; Claude Code's and Grok
-    /// Build's tools are named, and a console session is told through its file rather than here.
+    /// Build's tools are named, and a hub session is told through its file rather than here.
     #[test]
     fn a_project_session_is_told_to_ask_with_options_only_with_the_setting_on() {
         let worktrees = GitWorkflowSettings::default();
         for agent in AgentId::ALL {
             for owner in every_owner()
                 .into_iter()
-                .chain([Some(Owner::ConsoleOfCoordinator)])
+                .chain([Some(Owner::HubOfCoordinator)])
             {
                 let off = role_description(
                     SessionKind::Project,
@@ -1969,7 +1967,7 @@ mod tests {
             }
             assert_eq!(
                 role_description(
-                    SessionKind::Console,
+                    SessionKind::Hub,
                     None,
                     agent,
                     &RoleOptions {
@@ -1977,14 +1975,14 @@ mod tests {
                         ..Default::default()
                     }
                 ),
-                role_description(SessionKind::Console, None, agent, &RoleOptions::default())
+                role_description(SessionKind::Hub, None, agent, &RoleOptions::default())
             );
         }
     }
 
     /// A project session is told the user's language for any stored tag the interface offers,
     /// English included, in its own section just before the closing sentence and after the
-    /// section on asking; with an unknown tag or no tag it is told nothing, and a console
+    /// section on asking; with an unknown tag or no tag it is told nothing, and a hub
     /// session's role description never carries it.
     #[test]
     fn a_project_session_is_told_the_users_language_for_any_offered_one() {
@@ -2064,7 +2062,7 @@ mod tests {
             }
             assert_eq!(
                 role_description(
-                    SessionKind::Console,
+                    SessionKind::Hub,
                     None,
                     agent,
                     &RoleOptions {
@@ -2072,7 +2070,7 @@ mod tests {
                         ..Default::default()
                     }
                 ),
-                role_description(SessionKind::Console, None, agent, &RoleOptions::default())
+                role_description(SessionKind::Hub, None, agent, &RoleOptions::default())
             );
         }
     }
@@ -2092,7 +2090,7 @@ mod tests {
     /// Every project session, coordinator or worker, is told of its project's memory: what goes
     /// there and what goes into the project's documents, how it ranks, and the index as a snapshot
     /// taken at launch, between the `project_memory` tags, with the tools named as its agent shows
-    /// them; a console session's pointer carries none of it.
+    /// them; a hub session's pointer carries none of it.
     #[test]
     fn a_project_session_is_given_its_places_memory_as_a_launch_snapshot() {
         let entries = [
@@ -2108,7 +2106,7 @@ mod tests {
             ),
         ];
         for agent in AgentId::ALL {
-            for owner in [None, Some(Owner::Console), Some(project_owner())] {
+            for owner in [None, Some(Owner::Hub), Some(project_owner())] {
                 let text = role_description(
                     SessionKind::Project,
                     owner.as_ref(),
@@ -2205,8 +2203,8 @@ mod tests {
             ] {
                 assert!(!off.contains(absent), "{absent}");
             }
-            let console = role_description(
-                SessionKind::Console,
+            let workspace = role_description(
+                SessionKind::Hub,
                 None,
                 agent,
                 &RoleOptions {
@@ -2215,12 +2213,12 @@ mod tests {
                     ..RoleOptions::default()
                 },
             );
-            assert!(!console.contains("project_memory"));
-            assert!(!console.contains("a1b2c3d4"));
+            assert!(!workspace.contains("project_memory"));
+            assert!(!workspace.contains("a1b2c3d4"));
         }
     }
 
-    /// The snapshot is held to the same limit as a console's index: past it the newest entries
+    /// The snapshot is held to the same limit as a workspace's index: past it the newest entries
     /// are listed and a line counts the rest.
     #[test]
     fn the_project_memory_snapshot_keeps_the_latest_within_its_limit() {
@@ -2262,21 +2260,17 @@ mod tests {
     }
 
     /// A session given skills through the index has them listed in its role description, a
-    /// console session's and every kind of project session's alike, each with the path of its
+    /// hub session's and every kind of project session's alike, each with the path of its
     /// `SKILL.md`; one given none is told nothing of skills.
     #[test]
     fn the_skills_given_through_the_index_are_in_every_sessions_role_description() {
         let skills = [index_skill("lint"), index_skill("review")];
-        let owners = [
-            None,
-            Some(Owner::Console),
-            Some(Owner::ConsoleOfCoordinator),
-        ];
+        let owners = [None, Some(Owner::Hub), Some(Owner::HubOfCoordinator)];
         for agent in AgentId::ALL {
             let mut texts = vec![(
-                "console".to_string(),
+                "workspace".to_string(),
                 role_description(
-                    SessionKind::Console,
+                    SessionKind::Hub,
                     None,
                     agent,
                     &RoleOptions {
@@ -2284,7 +2278,7 @@ mod tests {
                         ..RoleOptions::default()
                     },
                 ),
-                role_description(SessionKind::Console, None, agent, &RoleOptions::default()),
+                role_description(SessionKind::Hub, None, agent, &RoleOptions::default()),
             )];
             for owner in &owners {
                 texts.push((
@@ -2337,8 +2331,8 @@ mod tests {
             let ask = qualified_tool_name(agent, "ask_questions");
             for (owner, reports) in [
                 (None, false),
-                (Some(Owner::Console), true),
-                (Some(Owner::ConsoleOfCoordinator), true),
+                (Some(Owner::Hub), true),
+                (Some(Owner::HubOfCoordinator), true),
             ] {
                 let text = role_description(SessionKind::Project, owner.as_ref(), agent, &options);
                 assert!(text.contains(&format!("`{ask}`")), "{agent:?} {owner:?}");

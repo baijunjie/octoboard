@@ -25,7 +25,7 @@ import UIKit
     init(_ draft: String) throws {
       session = try JSONDecoder().decode(
         ControlOutput.Session.self,
-        from: JSONSerialization.data(withJSONObject: F.session(id: "s", console: "c", title: "Lists")))
+        from: JSONSerialization.data(withJSONObject: F.session(id: "s", workspace: "c", title: "Lists")))
       view.textContainerInset = .zero
       view.textContainer.lineFragmentPadding = 0
       view.delegate = coordinator

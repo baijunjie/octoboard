@@ -42,7 +42,7 @@ each skill a plugin holds. The **Plugins** tab lists the plugins.
 A row holds, on its first line, the name and its badges, then on one line where it came from (built in, imported, from
 the named marketplace, or from a removed marketplace) and its description, each clipped on its own with its full text as
 a tooltip. Under that, for a standalone skill or a plugin: "Updates automatically" where its automatic updates are on,
-and its rules, one a line (sessions · console · agents), or that it has no rules and so reaches no session. At the row's
+and its rules, one a line (sessions · workspace · agents), or that it has no rules and so reaches no session. At the row's
 end are its switch and its menu. Pressing the row opens its files (see "The Files dialog" below).
 
 - **Badges**: a standalone skill's and a plugin's version; a plugin's number of skills, where it holds any, and of MCP
@@ -237,7 +237,7 @@ compared without regard to case); a refusal, a name another connector has includ
 dialog, which keeps what was typed. Creating shows the connector on the Connectors tab and says so as a notice.
 
 Editing follows changes made elsewhere until the first edit. **A change made elsewhere while editing** (in another
-window, or by a console session's tool) is not overwritten: the dialog keeps the edits, says above the fields, announced, that
+window, or by a hub session's tool) is not overwritten: the dialog keeps the edits, says above the fields, announced, that
 the connector was changed elsewhere, holds Save, and offers **Reload**, which drops the edits for the connector as it is
 now. A save the daemon refuses because the connector changed meanwhile (`connector_changed`) is shown the same way.
 
@@ -425,17 +425,17 @@ Nothing in a package can be changed here.
 
 Edits a package's rules (see "Assignment rules" in `docs/product/skills-and-plugins.md`), titled as a skill's, a
 plugin's or a connector's. It says that the package is given to every session one of the rules matches, and that changes reach new and
-restarted sessions only. Each rule is a card with a **Console** choice (every console, or chosen consoles, ticked in a group like the agents; a chosen rule
-with none ticked is held at Save; a console that is gone is shown as Deleted console, ticked, until it is unticked), a **Sessions** choice (console and project sessions, console sessions,
+restarted sessions only. Each rule is a card with a **Workspace** choice (every workspace, or chosen workspaces, ticked in a group like the agents; a chosen rule
+with none ticked is held at Save; a workspace that is gone is shown as Deleted workspace, ticked, until it is unticked), a **Sessions** choice (hub and project sessions, hub sessions,
 project sessions) and an **Agents** choice (every agent, or chosen agents, with a checkbox for each agent Settings
 lists), and a Remove button. With no rules, the dialog says the package then reaches no session. **Add rule** adds a rule
-matching console and project sessions of every console and every agent, and is unavailable at the most rules a package
+matching hub and project sessions of every workspace and every agent, and is unavailable at the most rules a package
 can have. A rule of chosen agents with none chosen is held at Save with a message under its agents.
 
 - **Save** replaces the package's rules at once and closes the dialog.
 - The rules are read as the dialog opens: it says while they are read, or that they could not be, with **Try again**;
   Save waits until they are known. Until the first edit, the dialog follows changes made elsewhere.
-- **A change made elsewhere while editing** (in another window, by a console session's tool, or by deleting a console a
+- **A change made elsewhere while editing** (in another window, by a hub session's tool, or by deleting a workspace a
   rule names) is not overwritten: the dialog keeps the edits, says the rules were changed elsewhere, holds Save, and
   offers **Reload**, which drops the edits for the current rules.
 
@@ -502,7 +502,7 @@ A failure of any of them is an error alert over the confirmation.
 
 The iOS app has no Extensions section: its Settings tab holds only what the app keeps itself (see "The device list" in
 `docs/product/remote-devices-in-the-ios-app.md`), and no other screen of it manages the library or copies an account's
-MCP server into the connectors. The library is managed in Settings on desktop or web, or by a console session through
+MCP server into the connectors. The library is managed in Settings on desktop or web, or by a hub session through
 its tools (see `docs/product/skill-and-plugin-tools.md`), and the sign-in of a connector or of a plugin's MCP server is
 done from its row in Settings on the daemon's computer. Sessions started from the app are given what the rules match all
 the same.

@@ -34,7 +34,7 @@ struct DeviceScreen: View {
       if case .incompatible(let generation, let version) = client.state {
         IncompatibleView(client: client, generation: generation, version: version, onShowDevices: onShowDevices)
       } else if client.store.hasSnapshot {
-        workspace
+        deviceView
           .transformPreference(LoadingRequest.self) { request in
             guard isActive, !client.state.offersRetry else {
               request = nil
@@ -115,10 +115,10 @@ struct DeviceScreen: View {
       .navigationBarTitleDisplayModeInline()
   }
 
-  private var workspace: some View {
+  private var deviceView: some View {
     ZStack {
       if usesHomeColumns {
-        TabletWorkspace(client: client, navigation: $navigation, beside: beside, questions: inlineQuestions) {
+        TabletDetail(client: client, navigation: $navigation, beside: beside, questions: inlineQuestions) {
           sidebar
         } archive: { target in
           archive(target)
@@ -147,28 +147,28 @@ struct DeviceScreen: View {
       }
       .ignoresSafeArea(.keyboard)
     }
-    .onChange(of: !usesHomeColumns && navigation.showsWorkspace, initial: true) { _, open in
+    .onChange(of: !usesHomeColumns && navigation.showsDetail, initial: true) { _, open in
       detailPresented = open
     }
     .onChange(of: detailPresented) { _, open in
-      guard !open, !usesHomeColumns, navigation.showsWorkspace else { return }
-      if navigation.panelWorkspace, navigation.panel == .terminal {
+      guard !open, !usesHomeColumns, navigation.showsDetail else { return }
+      if navigation.panelDetail, navigation.panel == .terminal {
         terminalPanelClosed(client, owner: client.store.existing(navigation.owner), l: appLocalizer.withDevice(client))
       }
-      navigation.closeWorkspace()
+      navigation.closeDetail()
     }
-    .onChange(of: usesHomeColumns && !navigation.showsWorkspace ? navigation.selectedSession : nil, initial: true) {
+    .onChange(of: usesHomeColumns && !navigation.showsDetail ? navigation.selectedSession : nil, initial: true) {
       _, id in
-      if let session = client.store.workspaceSession(id) { navigation.selectSession(session) }
+      if let session = client.store.visibleSession(id) { navigation.selectSession(session) }
     }
-    .onChange(of: client.store.orderedConsoles.map(\.id)) { _, consoles in
-      // Show a console when none is shown or the one shown was deleted.
-      if navigation.consoleID.map({ !consoles.contains($0) }) ?? true, let first = consoles.first {
-        navigation.showConsole(first, sessions: client.store.sessions)
+    .onChange(of: client.store.orderedWorkspaces.map(\.id)) { _, workspaces in
+      // Show a workspace when none is shown or the one shown was deleted.
+      if navigation.workspaceID.map({ !workspaces.contains($0) }) ?? true, let first = workspaces.first {
+        navigation.showWorkspace(first, sessions: client.store.sessions)
       }
     }
     .onChange(of: navigation.detailSession.flatMap { client.store.sessions[$0]?.id }) { old, new in
-      if old != nil && new == nil && navigation.detailSession != nil { navigation.closeWorkspace() }
+      if old != nil && new == nil && navigation.detailSession != nil { navigation.closeDetail() }
     }
     .onChange(of: navigation.panel != nil && client.store.existing(navigation.owner) == nil) { _, missing in
       if missing { navigation.panel = nil }
@@ -218,7 +218,7 @@ private struct NarrowLayout: View {
 
   var body: some View {
     let panels = availablePanels(client, navigation: navigation)
-    if navigation.panelWorkspace {
+    if navigation.panelDetail {
       // A project menu can open a panel straight from the list, with no session underneath.
       panelPage
     } else {
@@ -259,8 +259,8 @@ private struct NarrowLayout: View {
   private func closePanel() {
     guard let kind = navigation.panel else { return }
     if kind == .terminal { terminalPanelClosed(client, owner: client.store.existing(navigation.owner), l: l) }
-    if navigation.panelWorkspace {
-      navigation.closeWorkspace()
+    if navigation.panelDetail {
+      navigation.closeDetail()
     } else {
       navigation.togglePanel(kind)
       menuFocused = true
@@ -296,7 +296,7 @@ private struct PanelPage: View {
   }
 }
 
-private struct TabletWorkspace<Sidebar: View, Archive: View>: View {
+private struct TabletDetail<Sidebar: View, Archive: View>: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
   let beside: Bool
@@ -318,7 +318,7 @@ private struct TabletWorkspace<Sidebar: View, Archive: View>: View {
   }
 
   var body: some View {
-    let separate = beside && !navigation.panelWorkspace && (questions != nil || panel != nil)
+    let separate = beside && !navigation.panelDetail && (questions != nil || panel != nil)
     HomeSplitView {
       sidebar()
     } detail: {
@@ -394,7 +394,7 @@ private struct TabletWorkspace<Sidebar: View, Archive: View>: View {
       QuestionsPanel(client: client, session: session, questions: questions)
         .id(questions.id)
     } else if let panel, let owner = client.store.existing(navigation.owner) {
-      let separate = beside && !navigation.panelWorkspace
+      let separate = beside && !navigation.panelDetail
       PanelContent(client: client, kind: panel, owner: owner, pageChange: panelSwipe)
         .id(owner)
         .environment(\.panelHasNavigationBar, separate)

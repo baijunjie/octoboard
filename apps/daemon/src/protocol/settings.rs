@@ -18,7 +18,7 @@ pub enum KeepAwakeWhen {
     /// For as long as the setting is on.
     Always,
     /// While a session is working: starting, working or dormant, or idle with work left running in
-    /// the background (any console's, any project's).
+    /// the background (any workspace's, any project's).
     #[default]
     Working,
 }
@@ -46,7 +46,7 @@ impl KeepAwakeWhen {
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct Settings {
-    /// Whether explicitly closing a project's or console's Terminal panel closes its idle shell
+    /// Whether explicitly closing a project's or workspace's Terminal panel closes its idle shell
     /// terminals.
     /// Off unless the user turns it on; running programs are kept.
     pub auto_close_idle_shell_terminals: bool,
@@ -65,7 +65,7 @@ pub struct Settings {
     /// `auto_approve_session_requests` does for `request_session`, independently of the other
     /// approvals. Off unless the user turned it on; only the user's own client changes it.
     pub auto_approve_branch_claims: bool,
-    /// Whether a console session's calls of the extension library tools that write (adding or
+    /// Whether a hub session's calls of the extension library tools that write (adding or
     /// removing a marketplace, installing, importing, updating or deleting a package, turning it,
     /// one of its skills or its automatic updates on or off, setting its rules) run without asking
     /// the user, independently
@@ -88,7 +88,7 @@ pub struct Settings {
     /// Whether the instructions given to every session at launch ask it to put each question that
     /// needs the user's decision or answer as options to pick from. On unless the user turned it
     /// off. Fixed per session when it starts, so a change reaches only sessions begun afterwards
-    /// (a console session's file is rewritten at each launch, so it follows at the next one). Only
+    /// (a hub session's file is rewritten at each launch, so it follows at the next one). Only
     /// the user's own client changes it.
     pub ask_questions_as_choices: bool,
     /// Whether a project session is kept to its own project: its git is refused a ref update in
@@ -98,7 +98,7 @@ pub struct Settings {
     /// launched with, so a change reaches it only in sessions launched afterwards. Only the
     /// user's own client changes it.
     pub keep_sessions_in_own_project: bool,
-    /// Whether Octoboard's memory is on: sessions are offered the memory tools, a console session's
+    /// Whether Octoboard's memory is on: sessions are offered the memory tools, a hub session's
     /// instruction file and a project session's role description carry the memory's index, and
     /// each session's launch turns its agent's own memory off where the agent has a switch for it.
     /// Off unless the user turned it on. The launch-time effects follow it at each launch, so a
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(updated["trusted_directories"][0], "/work");
         let snapshot = serde_json::to_value(Event::Snapshot {
             hosts: vec![],
-            consoles: vec![],
+            workspaces: vec![],
             projects: vec![],
             sessions: vec![],
             trusted_directories: vec!["/work".to_string()],

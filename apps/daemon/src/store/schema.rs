@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 14;
+pub(super) const SCHEMA_VERSION: i64 = 15;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -138,7 +138,7 @@ macro_rules! step_5_to_6 {
 /// It goes with its package.
 /// `extension_versions` is as version 10 had it here (see `extension_versions_table`);
 /// `rules_revision` counts the changes of the package's rules (`extension_rules`): a
-/// replacement, or a console deletion taking a console out of a rule; a replacement names it as its
+/// replacement, or a workspace deletion taking a workspace out of a rule; a replacement names it as its
 /// base. `extension_marketplaces` holds the plugin marketplaces (`format` the id of the provider
 /// whose format the catalogue is read in, `source` as added, `revision` the git commit last read).
 /// `extension_version_uses` records which stored versions each session's launch was given, so
@@ -277,18 +277,8 @@ CREATE TABLE plugin_server_sign_ins (
     };
 }
 
-/// The assignment rules of the extension library's packages (see
-/// `crate::protocol::ExtensionRule`), created alike by `SCHEMA` and by the step from 10 to 11, after
-/// `plugin_server_tables`. A macro, so that `concat!` can take it.
-///
-/// One row per rule, in the package's order (`position`): `session_kinds` is the wire name of
-/// `ExtensionSessionKinds`; `agents` a JSON array of agent ids, NULL for every agent. A rule goes
-/// with its package. `extension_rule_consoles` holds the consoles a rule matches, one row each, in
-/// the order the rule names them (`position`): a rule with no row matches every console, so the
-/// store deletes a rule whose last console row goes (`Store::delete_console`) and never leaves one
-/// with none (a trigger deletes a rule once its last console row goes); a console row goes with its
-/// rule and with its console.
-macro_rules! extension_rule_tables {
+/// The assignment rules as versions 11 to 14 stored them.
+macro_rules! extension_rule_tables_v11 {
     () => {
         "CREATE TABLE extension_rules (
     package_id    TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
@@ -316,6 +306,266 @@ BEGIN
                       WHERE package_id = OLD.package_id AND rule_position = OLD.rule_position);
 END;
 "
+    };
+}
+
+/// The assignment rules of the extension library's packages (see
+/// `crate::protocol::ExtensionRule`), created alike by `SCHEMA` and by the step from 14 to 15, after
+/// `plugin_server_tables`. A macro, so that `concat!` can take it.
+///
+/// One row per rule, in the package's order (`position`): `session_kinds` is the wire name of
+/// `ExtensionSessionKinds`; `agents` a JSON array of agent ids, NULL for every agent. A rule goes
+/// with its package. `extension_rule_workspaces` holds the workspaces a rule matches, one row each, in
+/// the order the rule names them (`position`): a rule with no row matches every workspace, so the
+/// store deletes a rule whose last workspace row goes (`Store::delete_workspace`) and never leaves one
+/// with none (a trigger deletes a rule once its last workspace row goes); a workspace row goes with its
+/// rule and with its workspace.
+macro_rules! extension_rule_tables {
+    () => {
+        "CREATE TABLE extension_rules (
+    package_id    TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL,
+    session_kinds TEXT NOT NULL CHECK (session_kinds IN ('hub', 'project', 'both')),
+    agents        TEXT,
+    PRIMARY KEY (package_id, position)
+);
+CREATE TABLE extension_rule_workspaces (
+    package_id    TEXT NOT NULL,
+    rule_position INTEGER NOT NULL,
+    position      INTEGER NOT NULL,
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    PRIMARY KEY (package_id, rule_position, position),
+    FOREIGN KEY (package_id, rule_position)
+        REFERENCES extension_rules(package_id, position) ON DELETE CASCADE
+);
+CREATE INDEX extension_rule_workspaces_workspace_id ON extension_rule_workspaces (workspace_id);
+CREATE TRIGGER delete_rule_without_workspaces
+AFTER DELETE ON extension_rule_workspaces
+BEGIN
+    DELETE FROM extension_rules
+    WHERE package_id = OLD.package_id AND position = OLD.rule_position
+      AND NOT EXISTS (SELECT 1 FROM extension_rule_workspaces
+                      WHERE package_id = OLD.package_id AND rule_position = OLD.rule_position);
+END;
+"
+    };
+}
+
+/// The tables that refer directly to a workspace, shared by fresh databases and the
+/// migration from version 14. Memory uses an empty workspace id for a project's place.
+macro_rules! workspace_tables {
+    () => {
+        r#"CREATE TABLE workspaces (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    workdir       TEXT NOT NULL,
+    default_agent TEXT NOT NULL,
+    -- The agent a project session here falls back to when its project names none;
+    -- NULL follows `default_agent`.
+    project_session_agent TEXT,
+    icon          TEXT,
+    -- The user's own addition to the hub session's instruction file; NULL means
+    -- none.
+    hub_session_prompt TEXT,
+    -- The ordinal a hub session created in this workspace is given next, one past
+    -- the highest ever used here. Kept on the workspace rather than derived from the
+    -- sessions in it, because a hub session that is later deleted must not free its
+    -- number for reuse (see `Store::insert_hub_session`).
+    next_hub_session_ordinal INTEGER NOT NULL DEFAULT 1,
+    created_at    INTEGER NOT NULL
+);
+CREATE TABLE projects (
+    id            TEXT PRIMARY KEY,
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    host_id       TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    path          TEXT NOT NULL,
+    default_agent TEXT,
+    source        TEXT NOT NULL,
+    remote_url    TEXT,
+    trust_consent INTEGER NOT NULL DEFAULT 0,
+    pinned        INTEGER NOT NULL DEFAULT 0,
+    tags          TEXT NOT NULL DEFAULT '[]',
+    description   TEXT,
+    -- NULL follows the application-wide value; see `Store::git_workflow_settings`.
+    development         TEXT,
+    squash_before_delivery INTEGER,
+    rebase_before_delivery INTEGER,
+    delivery            TEXT,
+    revert_gate         INTEGER
+);
+-- A path is one project of its workspace. `coordinator` checks this before it adds a project,
+-- by what the path is on the file system; the index is the backstop for two requests racing
+-- past that check, and compares the stored text. Its leading column also serves the lookup
+-- of a workspace's projects.
+CREATE UNIQUE INDEX projects_workspace_path_unique
+    ON projects (workspace_id, path);
+-- The account each provider's sessions in a workspace read, by id; a provider with no row
+-- uses its default account. No `REFERENCES` on `account_id`: `Store::delete_account` removes
+-- these rows itself, in the same locked step as the account's removal, rather than relying on
+-- a cascade. A row exists only while it names an account. Rows naming a provider this build
+-- does not register are kept and ignored.
+CREATE TABLE workspace_providers (
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    provider   TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, provider)
+);
+-- The model and reasoning effort sessions in a workspace are launched with, per provider because
+-- each has its own model names; NULL means the provider's own default. `session_kind` says which
+-- sessions the pair launches: `hub` for a hub session of the workspace, `project` for a
+-- project session there when neither it nor its project names one. Read at launch, so nothing
+-- is copied onto the session. `compatibility` is a JSON object of the compatibility switches the
+-- pair holds its own value for (setting id to `true` or `false`), NULL for none. A row exists only
+-- while it names a model or an effort or holds a switch.
+CREATE TABLE workspace_launches (
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    provider      TEXT NOT NULL,
+    session_kind  TEXT NOT NULL CHECK (session_kind IN ('hub', 'project')),
+    model         TEXT,
+    effort        TEXT,
+    compatibility TEXT,
+    PRIMARY KEY (workspace_id, provider, session_kind)
+);
+CREATE TABLE sessions (
+    id               TEXT PRIMARY KEY,
+    agent            TEXT NOT NULL,
+    agent_session_id TEXT,
+    workspace_id     TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id       TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    host_id          TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    origin           TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    terminal_title   TEXT,
+    -- What the agent's own records call the session: a title it was named with, and a
+    -- stand-in from its first prompt.
+    record_title     TEXT,
+    record_prompt    TEXT,
+    context          TEXT,
+    -- The model and reasoning effort the agent's records show the session running with.
+    observed_model   TEXT,
+    observed_effort  TEXT,
+    -- The old-record model boundary of the last restart, private to the collector.
+    observed_boundary TEXT,
+    status           TEXT NOT NULL,
+    has_conversation INTEGER NOT NULL DEFAULT 0,
+    -- 1 while the session's last turn ended abnormally: cancelled, declined, stopped on a
+    -- usage limit, failed, or cut short by its process ending mid-turn. Cleared by a
+    -- status off the prompt and by a turn that ends normally (see `Session::paused`).
+    last_turn_abnormal INTEGER NOT NULL DEFAULT 0,
+    -- The hub session this (project) session reports to, or NULL outside the
+    -- orchestration. Always NULL for a hub session itself. No `REFERENCES`, because
+    -- what follows a hub session is decided by the coordinator, not by the
+    -- database: archiving one archives its interrupted bound sessions, and deleting an
+    -- archived one deletes its archived bound sessions. An `ON DELETE CASCADE` would be
+    -- wrong twice over: it would take a bound session that is not archived, and it
+    -- would remove rows behind the daemon's back, so no `session_deleted` would be
+    -- broadcast and every client would keep a ghost row.
+    bound_to         TEXT,
+    -- `coordinator` or `worker` (see `Session::role`). Written with `bound_to`: a hub session,
+    -- a session with no parent and one opened under a hub session are always coordinators.
+    role             TEXT NOT NULL,
+    -- Above 0 while the session has a change of its owner it was not running to be
+    -- told of (one count per change): its next launch tells it, from the binding as
+    -- it then stands, and clears what it saw.
+    owner_notice_pending INTEGER NOT NULL DEFAULT 0,
+    -- The parting note of the owner that released the session while it was not running,
+    -- told with the notice while the session is still unbound; NULL for none. Written
+    -- with the release, or with the mark a failed write to the running session left,
+    -- and cleared by the next change of owner and by the delivery.
+    owner_notice_note TEXT,
+    -- Set only for a hub session (`kind = 'hub'`); NULL for a project session.
+    colour           TEXT,
+    ordinal          INTEGER,
+    -- The account this session's own agent reads, by id; NULL means the default
+    -- account. Written with `config_dir` below, which is that account's directory at
+    -- the time, when the session is opened and when its account is switched — see
+    -- `Session::account_id`.
+    account_id       TEXT,
+    config_dir       TEXT,
+    -- A clear override flag inherits the project's or workspace's current setting.
+    -- A set flag with a NULL value explicitly leaves the choice to the agent.
+    model            TEXT,
+    effort           TEXT,
+    model_override   INTEGER NOT NULL DEFAULT 0,
+    effort_override  INTEGER NOT NULL DEFAULT 0,
+    pinned           INTEGER NOT NULL DEFAULT 0,
+    locked           INTEGER NOT NULL DEFAULT 0,
+    started_at       INTEGER NOT NULL,
+    ended_at         INTEGER ,
+    owner_notice_former_owner TEXT, compatibility TEXT, record_roots TEXT, send_mode TEXT NOT NULL DEFAULT 'now', status_changed_at INTEGER NOT NULL DEFAULT 0, default_title TEXT);
+-- `owner_notice_former_owner` is the id of the owner that released the session while it was
+-- not running, named in the notice with the parting note; NULL for none. Written and cleared
+-- with `owner_notice_note`. `compatibility` is a JSON object of the compatibility switches the
+-- session holds its own value for, as for a workspace's launch pair; NULL for none.
+-- `record_roots` is a JSON array of the records directories the session's launches selected
+-- through their environment instead of the account's (see `Session::record_roots`); NULL for
+-- none. `send_mode` is the session composer's default send mode for new messages (`now`,
+-- `when_idle` or `manual`). `status_changed_at` is when `status` last changed to another value
+-- (see `Session::status_changed_at`). They are the last columns, spelled as a migration leaves them.
+-- The lookups by the columns that other rows and the daemon's queries hold sessions by.
+CREATE INDEX sessions_workspace_id ON sessions (workspace_id);
+CREATE INDEX sessions_project_id ON sessions (project_id);
+CREATE INDEX sessions_bound_to ON sessions (bound_to);
+CREATE INDEX sessions_agent_session_id ON sessions (agent_session_id);
+CREATE TRIGGER protect_locked_session_delete
+BEFORE DELETE ON sessions WHEN OLD.locked = 1
+BEGIN SELECT RAISE(ABORT, 'locked sessions cannot be deleted'); END;
+CREATE TRIGGER protect_locked_session_archive
+BEFORE UPDATE OF status ON sessions
+WHEN OLD.locked = 1 AND NEW.status = 'archived' AND OLD.status != 'archived'
+BEGIN SELECT RAISE(ABORT, 'locked sessions cannot be archived'); END;
+-- A scheduled task: a session Octoboard starts on a schedule with `prompt` as its opening task
+-- (see `Store::insert_scheduled_task`). `workspace_id` and `project_id` say what it starts: a hub
+-- session of the workspace when `project_id` is NULL, else a project session of that project; deleting
+-- either takes its tasks. The launch settings are as `open_session` takes them: `title` NULL names
+-- the session by default, `agent` NULL resolves the agent at each run, and each `*_set` flag says
+-- whether the value beside it is chosen (a NULL value then choosing the default account or the
+-- agent's own default) or inherited (flag clear). `compatibility` is as in `workspace_launches`.
+-- `bound_to` is the hub session a project task's session reports to, NULL for none; no
+-- `REFERENCES`, as a session that is gone by run time leaves the session independent. No
+-- `REFERENCES` on `account_id` either: `Store::delete_account` clears it from the tasks that name
+-- it (`account_set` back to 0, so the task inherits again, and `agent` set to the account's where
+-- it was NULL, so its runs do not begin to pick one), in the same locked step as the account's
+-- removal, and an insert or edit refuses an account that is no longer there. `schedule`
+-- is the `Schedule` as its wire JSON. `next_run_at` and `last_run_at` are instants in
+-- milliseconds, NULL for none. `auto_archive` says the session a run starts is archived once its
+-- first turn ends. `catch_up_hours` is how old a missed run may be and still be made up, 0 for
+-- none. `script` is the task's `ScheduledTaskScript` as its wire JSON, NULL for a task
+-- without a script step.
+CREATE TABLE scheduled_tasks (
+    id            TEXT PRIMARY KEY,
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id    TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    title         TEXT,
+    agent         TEXT,
+    account_id    TEXT,
+    account_set   INTEGER NOT NULL DEFAULT 0,
+    model         TEXT,
+    model_set     INTEGER NOT NULL DEFAULT 0,
+    effort        TEXT,
+    effort_set    INTEGER NOT NULL DEFAULT 0,
+    compatibility TEXT,
+    bound_to      TEXT,
+    prompt        TEXT NOT NULL,
+    schedule      TEXT NOT NULL,
+    enabled       INTEGER NOT NULL DEFAULT 1,
+    created_at    INTEGER NOT NULL,
+    updated_at    INTEGER NOT NULL,
+    next_run_at   INTEGER,
+    last_run_at   INTEGER
+, auto_archive INTEGER NOT NULL DEFAULT 0, catch_up_hours INTEGER NOT NULL DEFAULT 0, script TEXT);
+CREATE INDEX scheduled_tasks_workspace_id ON scheduled_tasks (workspace_id);
+CREATE INDEX scheduled_tasks_project_id ON scheduled_tasks (project_id);
+-- A place's memory names no workspace, so its rows cannot use a foreign key.
+CREATE TRIGGER delete_workspace_memory
+AFTER DELETE ON workspaces
+BEGIN
+    DELETE FROM memories WHERE workspace_id = OLD.id;
+    DELETE FROM memory_ids WHERE workspace_id = OLD.id;
+END;
+"#
     };
 }
 
@@ -505,7 +755,7 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
         plugin_server_tables!(),
         "DROP INDEX extension_rules_console_id;
      ALTER TABLE extension_rules RENAME TO extension_rules_v10;\n",
-        extension_rule_tables!(),
+        extension_rule_tables_v11!(),
         "INSERT INTO extension_rules (package_id, position, session_kinds, agents)
      SELECT package_id, position, session_kinds, agents FROM extension_rules_v10;
      INSERT INTO extension_rule_consoles (package_id, rule_position, position, console_id)
@@ -529,6 +779,51 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
          submitting INTEGER NOT NULL DEFAULT 0 CHECK (submitting IN (0, 1)),
          created_at INTEGER NOT NULL
      );",
+    // 14 to 15: keep child references pointing at the final table names while moving their
+    // parents aside. Foreign keys are off for the whole migration. Columns are in v14 order
+    // in each replacement, including providers this build does not register.
+    concat!(
+        "PRAGMA legacy_alter_table = ON;
+     DROP TRIGGER delete_console_memory;
+     DROP TRIGGER delete_rule_without_consoles;
+     DROP TRIGGER protect_locked_session_delete;
+     DROP TRIGGER protect_locked_session_archive;
+     DROP INDEX sessions_project_id;
+     DROP INDEX sessions_bound_to;
+     DROP INDEX sessions_agent_session_id;
+     DROP INDEX scheduled_tasks_project_id;
+     ALTER TABLE projects RENAME TO projects_v14;
+     ALTER TABLE sessions RENAME TO sessions_v14;
+     ALTER TABLE scheduled_tasks RENAME TO scheduled_tasks_v14;
+     ALTER TABLE extension_rules RENAME TO extension_rules_v14;
+     PRAGMA legacy_alter_table = OFF;
+     ALTER TABLE memories RENAME COLUMN console_id TO workspace_id;
+     ALTER TABLE memory_ids RENAME COLUMN console_id TO workspace_id;\n",
+        workspace_tables!(),
+        extension_rule_tables!(),
+        "INSERT INTO workspaces SELECT * FROM consoles ORDER BY rowid;
+     INSERT INTO workspace_providers SELECT * FROM console_providers;
+     INSERT INTO workspace_launches
+     SELECT console_id, provider, CASE session_kind WHEN 'console' THEN 'hub' ELSE session_kind END,
+            model, effort, compatibility FROM console_launches;
+     INSERT INTO projects SELECT * FROM projects_v14 ORDER BY rowid;
+     INSERT INTO sessions SELECT * FROM sessions_v14 ORDER BY rowid;
+     UPDATE sessions SET kind = 'hub' WHERE kind = 'console';
+     UPDATE sessions SET origin = 'session' WHERE origin = 'console';
+     INSERT INTO scheduled_tasks SELECT * FROM scheduled_tasks_v14 ORDER BY rowid;
+     INSERT INTO extension_rules
+     SELECT package_id, position, CASE session_kinds WHEN 'console' THEN 'hub' ELSE session_kinds END,
+            agents FROM extension_rules_v14;
+     INSERT INTO extension_rule_workspaces SELECT * FROM extension_rule_consoles;
+     DROP TABLE extension_rule_consoles;
+     DROP TABLE extension_rules_v14;
+     DROP TABLE scheduled_tasks_v14;
+     DROP TABLE sessions_v14;
+     DROP TABLE projects_v14;
+     DROP TABLE console_launches;
+     DROP TABLE console_providers;
+     DROP TABLE consoles;"
+    ),
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -566,86 +861,14 @@ CREATE TABLE accounts (
 -- the protocol's own `account_name_taken` rather than a raw SQLite error.
 CREATE UNIQUE INDEX accounts_agent_name_unique
     ON accounts (agent, LOWER(name));
-CREATE TABLE consoles (
-    id            TEXT PRIMARY KEY,
-    name          TEXT NOT NULL,
-    workdir       TEXT NOT NULL,
-    default_agent TEXT NOT NULL,
-    -- The agent a project session here falls back to when its project names none;
-    -- NULL follows `default_agent`.
-    project_session_agent TEXT,
-    icon          TEXT,
-    -- The user's own addition to the console session's instruction file; NULL means
-    -- none.
-    console_session_prompt TEXT,
-    -- The ordinal a console session created in this console is given next, one past
-    -- the highest ever used here. Kept on the console rather than derived from the
-    -- sessions in it, because a console session that is later deleted must not free its
-    -- number for reuse (see `Store::insert_console_session`).
-    next_console_session_ordinal INTEGER NOT NULL DEFAULT 1,
-    created_at    INTEGER NOT NULL
-);
-CREATE TABLE projects (
-    id            TEXT PRIMARY KEY,
-    console_id    TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
-    host_id       TEXT NOT NULL,
-    name          TEXT NOT NULL,
-    path          TEXT NOT NULL,
-    default_agent TEXT,
-    source        TEXT NOT NULL,
-    remote_url    TEXT,
-    trust_consent INTEGER NOT NULL DEFAULT 0,
-    pinned        INTEGER NOT NULL DEFAULT 0,
-    tags          TEXT NOT NULL DEFAULT '[]',
-    description   TEXT,
-    -- NULL follows the application-wide value; see `Store::git_workflow_settings`.
-    development         TEXT,
-    squash_before_delivery INTEGER,
-    rebase_before_delivery INTEGER,
-    delivery            TEXT,
-    revert_gate         INTEGER
-);
--- A path is one project of its console. `coordinator` checks this before it adds a project,
--- by what the path is on the file system; the index is the backstop for two requests racing
--- past that check, and compares the stored text. Its leading column also serves the lookup
--- of a console's projects.
-CREATE UNIQUE INDEX projects_console_path_unique
-    ON projects (console_id, path);
--- The account each provider's sessions in a console read, by id; a provider with no row
--- uses its default account. No `REFERENCES` on `account_id`: `Store::delete_account` removes
--- these rows itself, in the same locked step as the account's removal, rather than relying on
--- a cascade. A row exists only while it names an account. Rows naming a provider this build
--- does not register are kept and ignored.
-CREATE TABLE console_providers (
-    console_id TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
-    provider   TEXT NOT NULL,
-    account_id TEXT NOT NULL,
-    PRIMARY KEY (console_id, provider)
-);
--- The model and reasoning effort sessions in a console are launched with, per provider because
--- each has its own model names; NULL means the provider's own default. `session_kind` says which
--- sessions the pair launches: `console` for a console session of the console, `project` for a
--- project session there when neither it nor its project names one. Read at launch, so nothing
--- is copied onto the session. `compatibility` is a JSON object of the compatibility switches the
--- pair holds its own value for (setting id to `true` or `false`), NULL for none. A row exists only
--- while it names a model or an effort or holds a switch.
-CREATE TABLE console_launches (
-    console_id    TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
-    provider      TEXT NOT NULL,
-    session_kind  TEXT NOT NULL CHECK (session_kind IN ('console', 'project')),
-    model         TEXT,
-    effort        TEXT,
-    compatibility TEXT,
-    PRIMARY KEY (console_id, provider, session_kind)
-);
 -- What a project sets for each provider; a provider with no row inherits everything from its
--- console. `account_id` is the account the provider's sessions here read, by id; NULL with
--- `account_default` clear inherits the console's reference. The flag, set only where the id is
--- NULL, says the project pins the provider's default account instead, even where the console
+-- workspace. `account_id` is the account the provider's sessions here read, by id; NULL with
+-- `account_default` clear inherits the workspace's reference. The flag, set only where the id is
+-- NULL, says the project pins the provider's default account instead, even where the workspace
 -- names an account: a separate column so that no stored value in the id column can be mistaken
--- for an account id. The id is cleared by `Store::delete_account`, like the console's; the flag
+-- for an account id. The id is cleared by `Store::delete_account`, like the workspace's; the flag
 -- names no account. `model` and `effort` are what a session here is launched with; NULL means
--- the provider's own default. `compatibility` is as in `console_launches`. Read at launch, so
+-- the provider's own default. `compatibility` is as in `workspace_launches`. Read at launch, so
 -- nothing is copied onto the session. A row exists only while it holds a value; rows naming a
 -- provider this build does not register are kept and ignored.
 CREATE TABLE project_providers (
@@ -658,100 +881,11 @@ CREATE TABLE project_providers (
     compatibility   TEXT,
     PRIMARY KEY (project_id, provider)
 );
-CREATE TABLE sessions (
-    id               TEXT PRIMARY KEY,
-    agent            TEXT NOT NULL,
-    agent_session_id TEXT,
-    console_id       TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
-    project_id       TEXT REFERENCES projects(id) ON DELETE CASCADE,
-    host_id          TEXT NOT NULL,
-    kind             TEXT NOT NULL,
-    origin           TEXT NOT NULL,
-    title            TEXT NOT NULL,
-    terminal_title   TEXT,
-    -- What the agent's own records call the session: a title it was named with, and a
-    -- stand-in from its first prompt.
-    record_title     TEXT,
-    record_prompt    TEXT,
-    context          TEXT,
-    -- The model and reasoning effort the agent's records show the session running with.
-    observed_model   TEXT,
-    observed_effort  TEXT,
-    -- The old-record model boundary of the last restart, private to the collector.
-    observed_boundary TEXT,
-    status           TEXT NOT NULL,
-    has_conversation INTEGER NOT NULL DEFAULT 0,
-    -- 1 while the session's last turn ended abnormally: cancelled, declined, stopped on a
-    -- usage limit, failed, or cut short by its process ending mid-turn. Cleared by a
-    -- status off the prompt and by a turn that ends normally (see `Session::paused`).
-    last_turn_abnormal INTEGER NOT NULL DEFAULT 0,
-    -- The console session this (project) session reports to, or NULL outside the
-    -- orchestration. Always NULL for a console session itself. No `REFERENCES`, because
-    -- what follows a console session is decided by the coordinator, not by the
-    -- database: archiving one archives its interrupted bound sessions, and deleting an
-    -- archived one deletes its archived bound sessions. An `ON DELETE CASCADE` would be
-    -- wrong twice over: it would take a bound session that is not archived, and it
-    -- would remove rows behind the daemon's back, so no `session_deleted` would be
-    -- broadcast and every client would keep a ghost row.
-    bound_to         TEXT,
-    -- `coordinator` or `worker` (see `Session::role`). Written with `bound_to`: a console session,
-    -- a session with no parent and one opened under a console session are always coordinators.
-    role             TEXT NOT NULL,
-    -- Above 0 while the session has a change of its owner it was not running to be
-    -- told of (one count per change): its next launch tells it, from the binding as
-    -- it then stands, and clears what it saw.
-    owner_notice_pending INTEGER NOT NULL DEFAULT 0,
-    -- The parting note of the owner that released the session while it was not running,
-    -- told with the notice while the session is still unbound; NULL for none. Written
-    -- with the release, or with the mark a failed write to the running session left,
-    -- and cleared by the next change of owner and by the delivery.
-    owner_notice_note TEXT,
-    -- Set only for a console session (`kind = 'console'`); NULL for a project session.
-    colour           TEXT,
-    ordinal          INTEGER,
-    -- The account this session's own agent reads, by id; NULL means the default
-    -- account. Written with `config_dir` below, which is that account's directory at
-    -- the time, when the session is opened and when its account is switched — see
-    -- `Session::account_id`.
-    account_id       TEXT,
-    config_dir       TEXT,
-    -- A clear override flag inherits the project's or console's current setting.
-    -- A set flag with a NULL value explicitly leaves the choice to the agent.
-    model            TEXT,
-    effort           TEXT,
-    model_override   INTEGER NOT NULL DEFAULT 0,
-    effort_override  INTEGER NOT NULL DEFAULT 0,
-    pinned           INTEGER NOT NULL DEFAULT 0,
-    locked           INTEGER NOT NULL DEFAULT 0,
-    started_at       INTEGER NOT NULL,
-    ended_at         INTEGER ,
-    owner_notice_former_owner TEXT, compatibility TEXT, record_roots TEXT, send_mode TEXT NOT NULL DEFAULT 'now', status_changed_at INTEGER NOT NULL DEFAULT 0, default_title TEXT);
--- `owner_notice_former_owner` is the id of the owner that released the session while it was
--- not running, named in the notice with the parting note; NULL for none. Written and cleared
--- with `owner_notice_note`. `compatibility` is a JSON object of the compatibility switches the
--- session holds its own value for, as for a console's launch pair; NULL for none.
--- `record_roots` is a JSON array of the records directories the session's launches selected
--- through their environment instead of the account's (see `Session::record_roots`); NULL for
--- none. `send_mode` is the session composer's default send mode for new messages (`now`,
--- `when_idle` or `manual`). `status_changed_at` is when `status` last changed to another value
--- (see `Session::status_changed_at`). They are the last columns, spelled as a migration leaves them.
--- The lookups by the columns that other rows and the daemon's queries hold sessions by.
-CREATE INDEX sessions_console_id ON sessions (console_id);
-CREATE INDEX sessions_project_id ON sessions (project_id);
-CREATE INDEX sessions_bound_to ON sessions (bound_to);
-CREATE INDEX sessions_agent_session_id ON sessions (agent_session_id);
-CREATE TRIGGER protect_locked_session_delete
-BEFORE DELETE ON sessions WHEN OLD.locked = 1
-BEGIN SELECT RAISE(ABORT, 'locked sessions cannot be deleted'); END;
-CREATE TRIGGER protect_locked_session_archive
-BEFORE UPDATE OF status ON sessions
-WHEN OLD.locked = 1 AND NEW.status = 'archived' AND OLD.status != 'archived'
-BEGIN SELECT RAISE(ABORT, 'locked sessions cannot be archived'); END;
 CREATE TABLE trusted_directories (
     path TEXT PRIMARY KEY
 );
--- A report page. `session_id` is the session that pushed it, a console session or a project
--- session that faces the user; deleting it takes its pages, and deleting a console or a project
+-- A report page. `session_id` is the session that pushed it, a hub session or a project
+-- session that faces the user; deleting it takes its pages, and deleting a workspace or a project
 -- therefore takes all of theirs. `content` is the page's JSON, an optional title and its tree of
 -- components (`PageContent`). `submission` is what its form was submitted with, a JSON object:
 -- NULL until it is, and again when the delivery of the submission certainly failed.
@@ -903,16 +1037,16 @@ CREATE TABLE held_terminals (
     PRIMARY KEY (kind, owner_id)
 );
 -- Octoboard's memory: the entries sessions keep across sessions, whatever their agent or account
--- (see `Store::save_memory`). A row belongs to one memory: a console's (`console_id` set,
--- `host_id` and `path` empty), which its console sessions keep and which goes with the console,
--- or a place's (`console_id` empty, `host_id` and `path` the host and stored path of the projects
+-- (see `Store::save_memory`). A row belongs to one memory: a workspace's (`workspace_id` set,
+-- `host_id` and `path` empty), which its hub sessions keep and which goes with the workspace,
+-- or a place's (`workspace_id` empty, `host_id` and `path` the host and stored path of the projects
 -- there), which the project sessions of every project at the place keep and which outlives them.
--- `id` is the daemon's, unique within the memory. `local` marks a console's entry that holds only
+-- `id` is the daemon's, unique within the memory. `local` marks a workspace's entry that holds only
 -- on this machine. `updated_by` says who wrote the entry last, the user or an agent, and
 -- `updated_by_agent` the agent's id for an agent (`NULL` for the user). `version` starts at 1 and
 -- is raised by every update, which names the version it read.
 CREATE TABLE memories (
-    console_id         TEXT NOT NULL DEFAULT '',
+    workspace_id       TEXT NOT NULL DEFAULT '',
     host_id            TEXT NOT NULL DEFAULT '',
     path               TEXT NOT NULL DEFAULT '',
     id                 TEXT NOT NULL,
@@ -924,67 +1058,17 @@ CREATE TABLE memories (
     updated_by         TEXT NOT NULL CHECK (updated_by IN ('user', 'agent')),
     updated_by_agent   TEXT,
     version            INTEGER NOT NULL,
-    PRIMARY KEY (console_id, host_id, path, id)
+    PRIMARY KEY (workspace_id, host_id, path, id)
 );
 -- Every id a memory has given an entry, kept after the entry is deleted, so that no later entry of
 -- the memory is given it: a session holding the id of a deleted entry never reaches another.
 CREATE TABLE memory_ids (
-    console_id TEXT NOT NULL DEFAULT '',
+    workspace_id TEXT NOT NULL DEFAULT '',
     host_id    TEXT NOT NULL DEFAULT '',
     path       TEXT NOT NULL DEFAULT '',
     id         TEXT NOT NULL,
-    PRIMARY KEY (console_id, host_id, path, id)
+    PRIMARY KEY (workspace_id, host_id, path, id)
 );
--- A console's memory, and the ids it gave, go with the console. A trigger rather than a
--- `REFERENCES`, since a place's rows name no console.
-CREATE TRIGGER delete_console_memory
-AFTER DELETE ON consoles
-BEGIN
-    DELETE FROM memories WHERE console_id = OLD.id;
-    DELETE FROM memory_ids WHERE console_id = OLD.id;
-END;
--- A scheduled task: a session Octoboard starts on a schedule with `prompt` as its opening task
--- (see `Store::insert_scheduled_task`). `console_id` and `project_id` say what it starts: a console
--- session of the console when `project_id` is NULL, else a project session of that project; deleting
--- either takes its tasks. The launch settings are as `open_session` takes them: `title` NULL names
--- the session by default, `agent` NULL resolves the agent at each run, and each `*_set` flag says
--- whether the value beside it is chosen (a NULL value then choosing the default account or the
--- agent's own default) or inherited (flag clear). `compatibility` is as in `console_launches`.
--- `bound_to` is the console session a project task's session reports to, NULL for none; no
--- `REFERENCES`, as a session that is gone by run time leaves the session independent. No
--- `REFERENCES` on `account_id` either: `Store::delete_account` clears it from the tasks that name
--- it (`account_set` back to 0, so the task inherits again, and `agent` set to the account's where
--- it was NULL, so its runs do not begin to pick one), in the same locked step as the account's
--- removal, and an insert or edit refuses an account that is no longer there. `schedule`
--- is the `Schedule` as its wire JSON. `next_run_at` and `last_run_at` are instants in
--- milliseconds, NULL for none. `auto_archive` says the session a run starts is archived once its
--- first turn ends. `catch_up_hours` is how old a missed run may be and still be made up, 0 for
--- none. `script` is the task's `ScheduledTaskScript` as its wire JSON, NULL for a task
--- without a script step.
-CREATE TABLE scheduled_tasks (
-    id            TEXT PRIMARY KEY,
-    console_id    TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
-    project_id    TEXT REFERENCES projects(id) ON DELETE CASCADE,
-    title         TEXT,
-    agent         TEXT,
-    account_id    TEXT,
-    account_set   INTEGER NOT NULL DEFAULT 0,
-    model         TEXT,
-    model_set     INTEGER NOT NULL DEFAULT 0,
-    effort        TEXT,
-    effort_set    INTEGER NOT NULL DEFAULT 0,
-    compatibility TEXT,
-    bound_to      TEXT,
-    prompt        TEXT NOT NULL,
-    schedule      TEXT NOT NULL,
-    enabled       INTEGER NOT NULL DEFAULT 1,
-    created_at    INTEGER NOT NULL,
-    updated_at    INTEGER NOT NULL,
-    next_run_at   INTEGER,
-    last_run_at   INTEGER
-, auto_archive INTEGER NOT NULL DEFAULT 0, catch_up_hours INTEGER NOT NULL DEFAULT 0, script TEXT);
-CREATE INDEX scheduled_tasks_console_id ON scheduled_tasks (console_id);
-CREATE INDEX scheduled_tasks_project_id ON scheduled_tasks (project_id);
 -- A run of a scheduled task (see `Store::record_scheduled_task_run`), the last
 -- `SCHEDULED_TASK_RUNS_KEPT` of each task kept; deleting the task takes them. `seq` orders the runs
 -- of a task as they were recorded. `trigger` is the `ScheduledRunTrigger` wire name, `due_at` the
@@ -1015,6 +1099,7 @@ CREATE TABLE shell_terminal_titles (
     title TEXT NOT NULL
 );
 "#,
+    workspace_tables!(),
     extension_tables!(),
     extension_versions_table!(),
     plugin_server_tables!(),
@@ -1440,12 +1525,12 @@ mod tests {
             let store = Store::open(&path).expect("store");
             assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
             store
-                .insert_console(&console(None, None, None))
-                .expect("console");
+                .insert_workspace(&workspace(None, None, None))
+                .expect("workspace");
         }
         let store = Store::open(&path).expect("reopened");
         assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
-        assert!(store.get_console("console-1").unwrap().is_some());
+        assert!(store.get_workspace("workspace-1").unwrap().is_some());
         assert!(moved_aside(&path).is_empty());
     }
 
@@ -1470,7 +1555,7 @@ mod tests {
             let store = Store::open(&path).expect("opens a fresh database in its place");
             assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
             assert_eq!(application_id(&store.lock()).unwrap(), APPLICATION_ID);
-            assert!(store.get_console("console-1").unwrap().is_none());
+            assert!(store.get_workspace("console-1").unwrap().is_none());
             assert_eq!(
                 moved_aside(&path).len(),
                 1,
@@ -1614,6 +1699,7 @@ mod tests {
         include_str!("schema/v11.sql"),
         include_str!("schema/v12.sql"),
         include_str!("schema/v13.sql"),
+        include_str!("schema/v14.sql"),
     ];
 
     fn past_database(path: &Path, version: usize) -> Connection {
@@ -1694,6 +1780,107 @@ mod tests {
         }
     }
 
+    #[test]
+    fn migrating_v14_keeps_workspace_data_and_the_order_and_scope_of_rules() {
+        use crate::protocol::{ExtensionSessionKinds, Origin, SessionKind};
+
+        let path = temp_db("migrate-workspaces");
+        past_database(&path, 14)
+            .execute_batch(
+                r#"INSERT INTO consoles
+                       (id, name, workdir, default_agent, created_at, console_session_prompt,
+                        next_console_session_ordinal)
+                   VALUES ('workspace-1', 'Main', '/consoles/workspace-1', 'claude', 1, 'Keep console', 73),
+                          ('w2', 'Other', '/other', 'claude', 2, NULL, 1);
+                   INSERT INTO console_providers VALUES ('workspace-1', 'retired', 'a');
+                   INSERT INTO console_launches VALUES
+                       ('workspace-1', 'retired', 'console', 'model', 'effort', '{}'),
+                       ('workspace-1', 'retired', 'project', 'project-model', NULL, NULL);
+                   INSERT INTO projects (id, console_id, host_id, name, path, source)
+                   VALUES ('p', 'workspace-1', 'local', 'Project', '/project', 'local');
+                   INSERT INTO sessions
+                       (id, agent, console_id, project_id, host_id, kind, origin, title, status,
+                        role, started_at, bound_to, ordinal)
+                   VALUES ('h', 'claude', 'workspace-1', NULL, 'local', 'console', 'user', 'Title',
+                           'idle', 'coordinator', 1, NULL, 4),
+                          ('child', 'claude', 'workspace-1', 'p', 'local', 'project', 'console',
+                           'Child', 'idle', 'worker', 2, 'h', NULL);
+                   INSERT INTO scheduled_tasks
+                       (id, console_id, project_id, prompt, schedule, created_at, updated_at, bound_to)
+                   VALUES ('t', 'workspace-1', 'p', 'task', '{"kind":"manual"}', 1, 1, 'h');
+                   INSERT INTO memories
+                       (console_id, id, summary, content, created_at, updated_at, updated_by, version)
+                   VALUES ('w2', 'entry', 'summary', 'content', 1, 2, 'user', 3);
+                   INSERT INTO memory_ids (console_id, id) VALUES ('w2', 'entry'), ('w2', 'deleted');
+                   INSERT INTO extension_packages
+                       (id, kind, origin, name, current_version, created_at, rules_revision)
+                   VALUES ('lint', 'skill', 'import', 'lint', 'lint-v', 1, 4);
+                   INSERT INTO extension_rules VALUES ('lint', 0, 'console', NULL),
+                       ('lint', 1, 'project', '[]'), ('lint', 2, 'both', NULL);
+                   INSERT INTO extension_rule_consoles VALUES
+                       ('lint', 0, 1, 'workspace-1'), ('lint', 0, 0, 'w2'), ('lint', 1, 0, 'w2');"#,
+            )
+            .unwrap();
+
+        let store = Store::open(&path).unwrap();
+        let copies = backups(&path);
+        assert_eq!(copies.len(), 1);
+        assert_eq!(Store::peek_schema_version(&copies[0]), Some(14));
+        let record = store.require_workspace("workspace-1").unwrap();
+        assert_eq!(record.workdir, "/consoles/workspace-1");
+        assert_eq!(record.hub_session_prompt.as_deref(), Some("Keep console"));
+        assert_eq!(store.require_project("p").unwrap().workspace_id, record.id);
+        let parent = store.require_session("h").unwrap();
+        assert_eq!(parent.kind, SessionKind::Hub);
+        assert_eq!(parent.origin, Origin::User);
+        assert_eq!(parent.ordinal, Some(4));
+        let child = store.require_session("child").unwrap();
+        assert_eq!(child.kind, SessionKind::Project);
+        assert_eq!(child.origin, Origin::Session);
+        assert_eq!(child.bound_to.as_deref(), Some("h"));
+        let next = store.insert_hub_session(hub_session("new"), None).unwrap();
+        assert_eq!(next.ordinal, Some(73));
+        let task = store.get_scheduled_task("t").unwrap().unwrap();
+        assert_eq!(task.workspace_id, record.id);
+        assert_eq!(task.project_id.as_deref(), Some("p"));
+        assert_eq!(task.launch.bound_to.as_deref(), Some("h"));
+        let count = |sql| {
+            store
+                .lock()
+                .query_row::<i64, _, _>(sql, [], |row| row.get(0))
+                .unwrap()
+        };
+        assert_eq!(count("SELECT count(*) FROM workspace_launches JOIN workspace_providers
+                          USING (workspace_id, provider) WHERE provider = 'retired' AND account_id = 'a'
+                          AND ((session_kind = 'hub' AND model = 'model' AND effort = 'effort'
+                                AND compatibility = '{}')
+                            OR (session_kind = 'project' AND model = 'project-model'))"), 2);
+        assert_eq!(
+            count("SELECT count(*) FROM memories WHERE workspace_id = 'w2' AND version = 3"),
+            1
+        );
+        assert_eq!(
+            count("SELECT count(*) FROM memory_ids WHERE workspace_id = 'w2'"),
+            2
+        );
+        let rules = store.extension_rules_at_revision("lint").unwrap();
+        assert_eq!(rules.revision, 4);
+        assert_eq!(rules.rules[0].session_kinds, ExtensionSessionKinds::Hub);
+        assert_eq!(
+            rules.rules[0].workspace_ids,
+            Some(vec!["w2".to_string(), record.id.clone()])
+        );
+        assert_eq!(rules.rules[1].agents, Some(Vec::new()));
+        assert_eq!(rules.rules[2].workspace_ids, None);
+        assert_eq!(store.delete_workspace("w2").unwrap(), ["lint"]);
+        let remaining = store.extension_rules("lint").unwrap();
+        assert_eq!(remaining.len(), 2);
+        assert_eq!(remaining[0].workspace_ids, Some(vec![record.id]));
+        assert_eq!(remaining[1], rules.rules[2]);
+        assert_eq!(count("SELECT count(*) FROM memories"), 0);
+        assert_eq!(count("SELECT count(*) FROM memory_ids"), 0);
+    }
+
     /// Upgrading from version 3, which kept a page as an HTML document, discards every page: there
     /// is no tree to read an HTML page as, and the new table has the shape of a fresh database's.
     #[test]
@@ -1738,8 +1925,8 @@ mod tests {
         );
     }
 
-    /// Migrating a version 5 database keeps its consoles and gives it the scheduled tasks, none
-    /// yet, which a console's task can then be stored in.
+    /// Migrating a version 5 database keeps its workspaces and gives it the scheduled tasks, none
+    /// yet, which a workspace's task can then be stored in.
     #[test]
     fn migrating_a_version_5_database_adds_the_scheduled_tasks() {
         let path = temp_db("migrate-scheduled-v5");
@@ -1749,16 +1936,16 @@ mod tests {
                 "INSERT INTO consoles (id, name, workdir, default_agent, created_at)
                  VALUES ('console-1', 'Console', '/tmp/console-1', 'claude', 1);",
             )
-            .expect("a console");
+            .expect("a workspace");
         }
 
         let store = Store::open(&path).expect("migrated");
         assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
-        assert!(store.get_console("console-1").unwrap().is_some());
+        assert!(store.get_workspace("console-1").unwrap().is_some());
         assert!(store.list_scheduled_tasks().unwrap().is_empty());
         let task = crate::protocol::ScheduledTask {
             id: "task-1".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "console-1".to_string(),
             project_id: None,
             launch: Default::default(),
             prompt: "Run".to_string(),
@@ -1917,13 +2104,13 @@ mod tests {
         assert_eq!(at("ended"), 500);
     }
 
-    /// Migrating a version 10 database makes a rule's one console the set of that console alone, and
-    /// leaves a rule that named none naming every console; the rows' other columns and their order
+    /// Migrating a version 10 database makes a rule's one workspace the set of that workspace alone, and
+    /// leaves a rule that named none naming every workspace; the rows' other columns and their order
     /// stay.
     #[test]
-    fn migrating_a_version_10_database_turns_a_rules_console_into_a_set_of_one() {
+    fn migrating_a_version_10_database_turns_a_rules_workspace_into_a_set_of_one() {
         use crate::protocol::{AgentId, ExtensionRule, ExtensionSessionKinds};
-        let path = temp_db("migrate-rule-consoles-v10");
+        let path = temp_db("migrate-rule-workspaces-v10");
         {
             let conn = past_database(&path, 10);
             conn.execute_batch(
@@ -1950,24 +2137,24 @@ mod tests {
             rules.rules,
             [
                 ExtensionRule {
-                    console_ids: Some(vec!["console-2".to_string()]),
+                    workspace_ids: Some(vec!["console-2".to_string()]),
                     session_kinds: ExtensionSessionKinds::Project,
                     agents: Some(vec![AgentId::CLAUDE]),
                 },
                 ExtensionRule {
-                    console_ids: None,
+                    workspace_ids: None,
                     session_kinds: ExtensionSessionKinds::Both,
                     agents: None,
                 },
                 ExtensionRule {
-                    console_ids: Some(vec!["console-1".to_string()]),
-                    session_kinds: ExtensionSessionKinds::Console,
+                    workspace_ids: Some(vec!["console-1".to_string()]),
+                    session_kinds: ExtensionSessionKinds::Hub,
                     agents: None,
                 },
             ]
         );
-        // The migrated rows behave as stored ones: a console's deletion takes its rule.
-        assert_eq!(store.delete_console("console-2").unwrap(), ["lint"]);
+        // The migrated rows behave as stored ones: a workspace's deletion takes its rule.
+        assert_eq!(store.delete_workspace("console-2").unwrap(), ["lint"]);
         let kinds: Vec<_> = store
             .extension_rules("lint")
             .unwrap()
@@ -1976,7 +2163,7 @@ mod tests {
             .collect();
         assert_eq!(
             kinds,
-            [ExtensionSessionKinds::Both, ExtensionSessionKinds::Console]
+            [ExtensionSessionKinds::Both, ExtensionSessionKinds::Hub]
         );
     }
 
@@ -2070,7 +2257,7 @@ mod tests {
     }
 
     /// Migrating a version 5 database leaves Octoboard's memory off and keeps the values the settings
-    /// row holds; the migrated database holds memory, which goes with its console, and the switch
+    /// row holds; the migrated database holds memory, which goes with its workspace, and the switch
     /// survives reopening the store.
     #[test]
     fn migrating_a_version_5_database_adds_a_working_memory_switched_off() {
@@ -2088,10 +2275,10 @@ mod tests {
         assert!(!store.memory_enabled().unwrap());
         assert!(store.get_settings().unwrap().auto_pull_repositories);
         store.set_memory_enabled(true).unwrap();
-        let console = crate::store::test_support::console(None, None, None);
-        store.insert_console(&console).unwrap();
-        let scope = MemoryScope::Console {
-            console_id: console.id.clone(),
+        let workspace = crate::store::test_support::workspace(None, None, None);
+        store.insert_workspace(&workspace).unwrap();
+        let scope = MemoryScope::Workspace {
+            workspace_id: workspace.id.clone(),
         };
         let draft = MemoryDraft {
             summary: "s".to_string(),
@@ -2109,7 +2296,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(store.memory_index(&scope).unwrap().len(), 1);
-        store.delete_console(&console.id).unwrap();
+        store.delete_workspace(&workspace.id).unwrap();
         assert!(store.memory_index(&scope).unwrap().is_empty());
         drop(store);
         let reopened = Store::open(&path).expect("reopened");
@@ -2341,14 +2528,14 @@ mod tests {
         );
     }
 
-    /// A second project at a path its console already has is refused by the store, not applied.
+    /// A second project at a path its workspace already has is refused by the store, not applied.
     #[test]
-    fn a_second_project_at_one_path_of_a_console_is_refused() {
+    fn a_second_project_at_one_path_of_a_workspace_is_refused() {
         let path = temp_db("project-path-unique");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_project(&project(false)).expect("project");
         let mut twin = project(false);
         twin.id = "project-2".to_string();
@@ -2361,7 +2548,7 @@ mod tests {
     /// touches, so the machinery is exercised through it on a database whose rows it can check.
     const TEST_STEPS: &[&str] = &["ALTER TABLE consoles ADD COLUMN extra TEXT;"];
 
-    /// A database at version 1 holding a console, built from the schema kept for that version.
+    /// A database at version 1 holding a workspace, built from the schema kept for that version.
     fn write_version_1_database(path: &Path) {
         let conn = past_database(path, 1);
         conn.execute(
@@ -2369,7 +2556,7 @@ mod tests {
              VALUES ('console-1', 'Console', '/tmp/console-1', 'claude', 0)",
             [],
         )
-        .expect("console");
+        .expect("workspace");
     }
 
     /// A migration of a version 1 database holding sessions keeps every row as it was, with the
@@ -2777,18 +2964,18 @@ mod tests {
         let path = temp_db("peek-open");
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         let modified = path.metadata().unwrap().modified().unwrap();
         assert_eq!(Store::peek_schema_version(&path), Some(SCHEMA_VERSION));
         assert_eq!(path.metadata().unwrap().modified().unwrap(), modified);
         // The store goes on working.
         store
-            .insert_console(&crate::protocol::Console {
-                id: "console-2".to_string(),
-                ..console(None, None, None)
+            .insert_workspace(&crate::protocol::Workspace {
+                id: "workspace-2".to_string(),
+                ..workspace(None, None, None)
             })
-            .expect("another console");
+            .expect("another workspace");
     }
 
     #[test]

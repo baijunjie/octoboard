@@ -1,4 +1,4 @@
-//! The version of each field of the records a form edits (the settings, a console, a project, an
+//! The version of each field of the records a form edits (the settings, a workspace, a project, an
 //! account), which lets a write say which version of a field it was based on and be refused when
 //! another client changed the field since (`write_conflict`).
 //!
@@ -13,7 +13,7 @@
 //! writer holding its old versions cannot recreate it unnoticed.
 //!
 //! Versions advance where a record is published. The form-edited records are published only
-//! through [`AppState::publish_settings`], [`AppState::publish_console`] and
+//! through [`AppState::publish_settings`], [`AppState::publish_workspace`] and
 //! [`AppState::publish_project`] (`broadcast_settings` included), which read the record under the
 //! publication lock: each field whose value differs from the one last published moves to a fresh
 //! version, so every writer advances them, single-action changes (a rename, a pin) included,
@@ -31,17 +31,17 @@ use std::sync::Mutex;
 use anyhow::Result;
 
 use super::AppState;
-use crate::protocol::{error_code, CodedError, Console, Event, Project, Settings};
+use crate::protocol::{error_code, CodedError, Event, Project, Settings, Workspace};
 use crate::time::now_micros;
 
 pub(crate) use self::paths::SETTINGS_FIELDS;
-use self::paths::{account_paths, console_paths, project_paths, settings_paths, Paths};
+use self::paths::{account_paths, project_paths, settings_paths, workspace_paths, Paths};
 
 /// The record a version belongs to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RecordKey {
     Settings,
-    Console(String),
+    Workspace(String),
     Project(String),
     Account(String),
 }
@@ -158,10 +158,10 @@ impl FieldVersions {
         }
     }
 
-    pub fn stamp_console(&self, console: &mut Console, stamp: Stamp) {
-        console.versions = self.stamp(
-            RecordKey::Console(console.id.clone()),
-            console_paths(console),
+    pub fn stamp_workspace(&self, workspace: &mut Workspace, stamp: Stamp) {
+        workspace.versions = self.stamp(
+            RecordKey::Workspace(workspace.id.clone()),
+            workspace_paths(workspace),
             stamp,
         );
     }
@@ -178,7 +178,9 @@ impl FieldVersions {
     pub fn publish(&self, event: &mut Event) {
         match event {
             Event::SettingsUpdated { settings } => self.stamp_settings(settings, Stamp::Publish),
-            Event::ConsoleUpserted { console } => self.stamp_console(console, Stamp::Publish),
+            Event::WorkspaceUpserted { workspace } => {
+                self.stamp_workspace(workspace, Stamp::Publish)
+            }
             Event::ProjectUpserted { project } => self.stamp_project(project, Stamp::Publish),
             _ => {}
         }
@@ -225,7 +227,7 @@ impl AppState {
     pub fn check_versions(&self, key: &RecordKey, base: &BTreeMap<String, u64>) -> Result<()> {
         let record = match key {
             RecordKey::Settings => settings_paths(&Settings::default()),
-            RecordKey::Console(id) => console_paths(&self.store.require_console(id)?),
+            RecordKey::Workspace(id) => workspace_paths(&self.store.require_workspace(id)?),
             RecordKey::Project(id) => project_paths(&self.store.require_project(id)?),
             RecordKey::Account(id) => account_paths(&self.store.require_account(id)?),
         };
@@ -263,16 +265,16 @@ impl AppState {
         Ok(())
     }
 
-    /// Publishes the console `id` as the store holds it now, as [`Self::publish_settings`] does;
+    /// Publishes the workspace `id` as the store holds it now, as [`Self::publish_settings`] does;
     /// one deleted in the meantime is not published.
-    pub fn publish_console(&self, id: &str) -> Result<()> {
+    pub fn publish_workspace(&self, id: &str) -> Result<()> {
         let _publication = self
             .session_publication
             .lock()
             .expect("session publication lock poisoned");
-        if let Some(console) = self.store.get_console(id)? {
-            self.publish_locked(Event::ConsoleUpserted {
-                console: Box::new(console),
+        if let Some(workspace) = self.store.get_workspace(id)? {
+            self.publish_locked(Event::WorkspaceUpserted {
+                workspace: Box::new(workspace),
             });
         }
         Ok(())

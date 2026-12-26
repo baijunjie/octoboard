@@ -65,18 +65,12 @@ struct IncompatibleView: View {
   @Environment(\.localizer) private var l
 
   var body: some View {
+    let failure = l.mismatch(
+      name: l.isolated(client.name), daemonVersion: version, daemonGeneration: generation,
+      appGeneration: ProtocolGeneration.current)
     NavigationStack {
-      EmptyStateView(lucide: .circleAlert, title: Text(verbatim: l.shared("connection.incompatible.title"))) {
-        VStack(spacing: 8) {
-          Text(verbatim: l.app("connection.incompatible.body"))
-          Text(
-            verbatim: l.app(
-              "connection.incompatible.versions", l.number(ProtocolGeneration.current), l.number(generation),
-              l.isolated(version))
-          )
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-        }
+      EmptyStateView(lucide: .circleAlert, title: Text(verbatim: failure.title)) {
+        Text(verbatim: failure.text)
       } actions: {
         EmptyView()
       }
@@ -87,7 +81,7 @@ struct IncompatibleView: View {
   }
 }
 
-/// Only failures with an immediate recovery action take space above the workspace.
+/// Only failures with an immediate recovery action take space above the device view.
 struct ConnectionBanner: View {
   let client: DeviceClient
   @Environment(\.localizer) private var l

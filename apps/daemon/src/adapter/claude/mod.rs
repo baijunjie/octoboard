@@ -25,7 +25,7 @@
 //! from appearing without writing anything into the account's configuration files. Whatever the
 //! mode, the `--settings` JSON also allows the injected MCP server's own tools, and nothing else.
 //!
-//! A console can pin its sessions to another Claude Code configuration directory
+//! A workspace can pin its sessions to another Claude Code configuration directory
 //! (`CLAUDE_CONFIG_DIR`). That directory holds the conversation transcripts as well as the global
 //! config file, so everything here that reads or relaunches follows it: the variable is set for the
 //! launch, and the trust state is read from the file inside it.
@@ -1360,7 +1360,7 @@ mod tests {
         }
     }
 
-    /// A console's setting reaches Claude Code only as an environment entry in the plan; with none
+    /// A workspace's setting reaches Claude Code only as an environment entry in the plan; with none
     /// set the plan adds nothing, so the shell snapshot's own value stays in force. Layering the
     /// entry over the snapshot is `term::launch`'s job, not the adapter's.
     #[test]

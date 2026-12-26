@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from "zustand";
 
 import type { ConnectionState } from "../daemon-client";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Workspace, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
 import type { ShownHeldMessage, ShownQueuedMessage } from "./boxWaits";
 import { NO_RANK_ENTRIES, type RankEntries } from "../sessions/order";
 import type { SessionRequest } from "./sessionRequests";
@@ -76,10 +76,10 @@ export interface State {
   daemon: { version: string; generation: number } | null;
   /** `undefined` until the first `snapshot` arrives — the tree has nothing to render before that. */
   hosts?: Map<string, Host>;
-  consoles: Map<string, Console>;
+  workspaces: Map<string, Workspace>;
   projects: Map<string, Project>;
   sessions: Map<string, Session>;
-  /** Keyed by the id of the session that pushed them (a console session, or a project session),
+  /** Keyed by the id of the session that pushed them (a hub session, or a project session),
    * oldest first, as `page_list` delivers them. Absent for a session whose pages have not been
    * (re-)listed yet — distinct from an empty array, which means they have and there genuinely are
    * none. Pages are deliberately left out of `snapshot` (see `page_list` in apps/daemon/PROTOCOL.md), so this map starts
@@ -119,7 +119,7 @@ export interface State {
    * `undefined` until this window has listed them. They are left out of `snapshot` (see `list_scheduled_tasks` in
    * apps/daemon/PROTOCOL.md), so a window lists them once connected and again after every snapshot
    * (`scheduledTasks/useScheduledTasksSync.ts`), and follows `scheduled_task_upserted` and `scheduled_task_deleted`
-   * in between. A deleted console or project takes its tasks with it, which the daemon does not announce. */
+   * in between. A deleted workspace or project takes its tasks with it, which the daemon does not announce. */
   scheduledTasks?: Map<string, ScheduledTask>;
   /** A change during a listing makes its reply unsafe, even before the first list can hold the change. */
   scheduledTasksListing?: "pending" | "stale";
@@ -287,7 +287,7 @@ const initialState: State = {
   connectionState: "connecting",
   retryPending: false,
   daemon: null,
-  consoles: new Map(),
+  workspaces: new Map(),
   projects: new Map(),
   sessions: new Map(),
   pages: new Map(),

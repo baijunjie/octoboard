@@ -1,5 +1,5 @@
 //! An owner and the sessions bound to it on record, for the tests of what is written into an
-//! owner — reports, notices, kept messages: a console session `hub` with a stand-in process, or
+//! owner — reports, notices, kept messages: a hub session `hub` with a stand-in process, or
 //! one that is interrupted, with project sessions bound to it, and reads of what reached it.
 
 use std::sync::Arc;
@@ -10,35 +10,35 @@ use crate::test_support::bare_session;
 
 pub(crate) fn project_session(title: &str) -> Session {
     Session {
-        origin: Origin::Console,
+        origin: Origin::Session,
         title: title.to_string(),
         role: Role::Worker,
         has_conversation: true,
-        bound_to: Some("console-session-1".to_string()),
+        bound_to: Some("hub-session-1".to_string()),
         ..bare_session("session-7", SessionKind::Project)
     }
 }
 
-/// A session's `console_id` is a foreign key, so a test needs this on record before any
+/// A session's `workspace_id` is a foreign key, so a test needs this on record before any
 /// session.
-pub(crate) fn console() -> crate::protocol::Console {
-    crate::protocol::Console {
-        id: "console-1".to_string(),
-        name: "Console".to_string(),
-        workdir: "/tmp/console-1".to_string(),
+pub(crate) fn workspace() -> crate::protocol::Workspace {
+    crate::protocol::Workspace {
+        id: "workspace-1".to_string(),
+        name: "Workspace".to_string(),
+        workdir: "/tmp/workspace-1".to_string(),
         default_agent: AgentId::CLAUDE,
         project_session_agent: None,
         accounts: Default::default(),
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 0,
         versions: Default::default(),
     }
 }
 
-/// A console session `hub` with a stand-in process, and the sessions given, each `(id, owner,
+/// A hub session `hub` with a stand-in process, and the sessions given, each `(id, owner,
 /// coordinator, status)`, on record. The stand-in's output is pumped into its ring buffer, so what
 /// reaches it can be read back.
 pub(crate) fn team_state(
@@ -50,10 +50,10 @@ pub(crate) fn team_state(
     crate::test_support::StandIn,
 ) {
     let (state, dir) = crate::test_support::app_state(label);
-    state.store.insert_console(&console()).unwrap();
+    state.store.insert_workspace(&workspace()).unwrap();
     let hub = Session {
         id: "hub".to_string(),
-        kind: SessionKind::Console,
+        kind: SessionKind::Hub,
         bound_to: None,
         ..project_session("hub")
     };
@@ -104,7 +104,7 @@ pub(crate) fn interrupted_hub_state(
     label: &str,
 ) -> (Arc<AppState>, crate::test_support::ScratchDir) {
     let (state, dir) = crate::test_support::app_state(label);
-    state.store.insert_console(&console()).unwrap();
+    state.store.insert_workspace(&workspace()).unwrap();
     for (id, owner, status) in [
         ("hub", None, SessionStatus::Interrupted),
         ("worker", Some("hub"), SessionStatus::WaitingUser),
@@ -112,7 +112,7 @@ pub(crate) fn interrupted_hub_state(
         let session = Session {
             id: id.to_string(),
             kind: if id == "hub" {
-                SessionKind::Console
+                SessionKind::Hub
             } else {
                 SessionKind::Project
             },

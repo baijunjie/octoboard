@@ -106,15 +106,15 @@ public enum Mentions {
   }
 
   /// The sessions `@` offers in `current`'s composer, in the picker's order: every unarchived session but `current`
-  /// whose title as shown (`title`) contains `query`, those of `current`'s project first, then those of its console,
-  /// then those of other consoles, the most recently started first within each.
+  /// whose title as shown (`title`) contains `query`, those of `current`'s project first, then those of its workspace,
+  /// then those of other workspaces, the most recently started first within each.
   public static func sessions(
     _ sessions: some Sequence<ControlOutput.Session>, current: ControlOutput.Session, query: String,
     title: (ControlOutput.Session) -> String
   ) -> [ControlOutput.Session] {
     func nearness(_ session: ControlOutput.Session) -> Int {
       if let project = current.projectId, session.projectId == project { return 0 }
-      return session.consoleId == current.consoleId ? 1 : 2
+      return session.workspaceId == current.workspaceId ? 1 : 2
     }
     return sessions.filter { session in
       session.id != current.id && session.status != .archived && matches(title(session), query)

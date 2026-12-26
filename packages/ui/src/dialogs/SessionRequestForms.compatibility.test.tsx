@@ -5,7 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 
 import { fakeTimers } from "../test/clock";
 import { providerLabel, settingMessageKey } from "../agents/providers";
-import { accountOf, consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { translatorFor, type MessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { ClientRequestBody, Event } from "../protocol";
@@ -26,10 +26,10 @@ const field = () => pickerNamed(label);
 async function mount(action: "handoff" | "switch") {
   fakeTimers();
   const target = sessionOf("target", "c", "p", "Target", "idle", { agent: action === "handoff" ? other.id : provider.id, compatibility: { [descriptor.id]: true } });
-  const request: SessionRequest = sessionRequestOf({ type: "session_request", request_id: "r", session: "asker", action, kind: "project", console: "c", project: "p", agent: provider.id, target: target.id, owner: null, reopened_owners: [], account: action === "switch" ? "receiving" : null, conversation: null, branches: [], compatibility: { [descriptor.id]: false }, requested_at: 1 })!;
-  const owner = consoleOf("c", "Console"); const project = projectOf("p", "c", "Project", { launch: { [provider.id]: { compatibility: { [descriptor.id]: true } } } });
+  const request: SessionRequest = sessionRequestOf({ type: "session_request", request_id: "r", session: "asker", action, kind: "project", workspace: "c", project: "p", agent: provider.id, target: target.id, owner: null, reopened_owners: [], account: action === "switch" ? "receiving" : null, conversation: null, branches: [], compatibility: { [descriptor.id]: false }, requested_at: 1 })!;
+  const owner = workspaceOf("c", "Workspace"); const project = projectOf("p", "c", "Project", { launch: { [provider.id]: { compatibility: { [descriptor.id]: true } } } });
   const sent: ClientRequestBody[] = [];
-  const daemon = testDaemon({ state: { consoles: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]), sessions: new Map([[target.id, target]]), sessionRequests: [request] }, request: async (body): Promise<Event> => {
+  const daemon = testDaemon({ state: { workspaces: new Map([[owner.id, owner]]), projects: new Map([[project.id, project]]), sessions: new Map([[target.id, target]]), sessionRequests: [request] }, request: async (body): Promise<Event> => {
     sent.push(body);
     if (body.type === "list_agent_models") return { type: "agent_models", id: null, agent: body.agent, account: body.account ?? null, models: [], unavailable: null };
     if (body.type === "answer_session_request") return { type: "ack", id: null };

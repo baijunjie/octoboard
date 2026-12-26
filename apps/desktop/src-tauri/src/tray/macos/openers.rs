@@ -1,6 +1,6 @@
 //! The quota openers: the lines of the menu bar icon's menu that open a quota submenu. They keep
 //! AppKit's native interactive row. A capsule embedded in their attributed title shows the current
-//! console's account quota without replacing submenu tracking, highlight or keyboard handling; the
+//! workspace's account quota without replacing submenu tracking, highlight or keyboard handling; the
 //! menu item's accessible label gives its complete quota phrase.
 
 use objc2::rc::Retained;

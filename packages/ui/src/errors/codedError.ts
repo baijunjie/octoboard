@@ -5,7 +5,7 @@ import type { Event } from "../protocol";
  * the same way (a quota reading, a models list, a login). */
 export type CodedMessage = Pick<Extract<Event, { type: "error" }>, "code" | "params" | "message">;
 
-/** The named values a daemon message is filled with. `console`, `project` and `session` are record ids, which
+/** The named values a daemon message is filled with. `workspace`, `project` and `session` are record ids, which
  * `daemonMessage` shows as the record's name; the rest is text to show as is. */
 export type MessageParams = CodedMessage["params"];
 

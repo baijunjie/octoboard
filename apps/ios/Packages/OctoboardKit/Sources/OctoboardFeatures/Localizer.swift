@@ -295,14 +295,14 @@ enum NamedArguments {
 
 extension Localizer {
   /// Where a session is, worded, for a toast's title and a notification's line: a project's name as it is, or the
-  /// phrase for a project or console the store does not hold, or for a console's console session. `inSentence`
-  /// isolates the name for a sentence it is substituted into; the phrases isolate the console's name themselves.
+  /// phrase for a project or workspace the store does not hold, or for a workspace's hub session. `inSentence`
+  /// isolates the name for a sentence it is substituted into; the phrases isolate the workspace's name themselves.
   func sessionLocation(_ location: SessionLocation, inSentence: Bool = false) -> String {
     switch location {
     case .name(let name): inSentence ? isolated(name) : name
     case .unknownProject: shared("session.location.project")
-    case .consoleSession(let console): shared("session.location.consoleSession", isolated(console))
-    case .ownConsoleSession: shared("session.location.ownConsoleSession")
+    case .hubSession(let workspace): shared("session.location.hubSession", isolated(workspace))
+    case .ownHubSession: shared("session.location.ownHubSession")
     }
   }
 }

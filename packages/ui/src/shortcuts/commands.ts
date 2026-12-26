@@ -48,7 +48,7 @@ export interface ShortcutCommand {
 
 const primary = (code: string, modifiers: Omit<Binding, "code" | "primary"> = {}): Binding => ({ code, primary: true, ...modifiers });
 
-/** The commands the user can rebind, in the order they are listed in, with their defaults. The console-session
+/** The commands the user can rebind, in the order they are listed in, with their defaults. The hub-session
  * switch's are Control with Tab on every keyboard (`ctrl`): ⌃Tab on an Apple one, Ctrl+Tab elsewhere, where the
  * platform's other modifier, the Windows key, has Tab for the system's Task View.
  *
@@ -63,8 +63,8 @@ const primary = (code: string, modifiers: Omit<Binding, "code" | "primary"> = {}
 const REBINDABLE = [
   { id: "back", label: "settings.shortcuts.command.back", group: "navigation", binding: primary("BracketLeft"), availability: "macApp" },
   { id: "forward", label: "settings.shortcuts.command.forward", group: "navigation", binding: primary("BracketRight"), availability: "macApp" },
-  { id: "nextConsoleSession", label: "settings.shortcuts.command.nextConsoleSession", group: "navigation", binding: { code: "Tab", ctrl: true }, availability: "app" },
-  { id: "previousConsoleSession", label: "settings.shortcuts.command.previousConsoleSession", group: "navigation", binding: { code: "Tab", ctrl: true, shift: true }, availability: "app" },
+  { id: "nextHubSession", label: "settings.shortcuts.command.nextHubSession", group: "navigation", binding: { code: "Tab", ctrl: true }, availability: "app" },
+  { id: "previousHubSession", label: "settings.shortcuts.command.previousHubSession", group: "navigation", binding: { code: "Tab", ctrl: true, shift: true }, availability: "app" },
   { id: "enterFocusMode", label: "settings.shortcuts.command.enterFocusMode", group: "focus", binding: primary("ArrowRight", { alt: true }), availability: "always" },
   { id: "exitFocusMode", label: "settings.shortcuts.command.exitFocusMode", group: "focus", binding: primary("ArrowLeft", { alt: true }), availability: "always" },
   { id: "increaseTerminalFontSize", label: "settings.shortcuts.command.increaseTerminalFontSize", group: "terminal", binding: primary("Equal"), availability: "always" },

@@ -21,7 +21,7 @@ const request: SessionRequest = {
   requestId: "r-1",
   session: "s-1",
   kind: "project",
-  console: "c-1",
+  workspace: "c-1",
   project: "p-1",
   agent: "codex",
   branches: [],

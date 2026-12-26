@@ -69,7 +69,7 @@ separator character. It looks the same in every one of these places, for live an
 
 - It is a compact, localized number without a unit label (for example "190.1K"), drawn as the same small grey badge an
   agent picker uses to mark an agent as not installed (see "Which agents the agent pickers list" in
-  `docs/product/consoles.md`).
+  `docs/product/workspaces.md`).
 - When a context window is known (for Claude Code, see "Claude Code's context window" above), a small ring sits inside
   the badge before the number, its arc showing the share of the window in use. The arc is in the accent color up to
   and including 50% used, the warning color above 50%, and the danger color above 80%. Without a window the badge

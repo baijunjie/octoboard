@@ -9,7 +9,7 @@ import { AFTER_FOCUS_MOVE_DELAY_MS } from "./components/announce/StatusAnnouncer
 import { windowAttention } from "./components/announce/windowTestSupport";
 import { PanelHeader } from "./components/panel/PanelHeader";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import { PlatformProvider } from "./platform/react";
 import type { Project } from "./protocol";
@@ -54,11 +54,11 @@ vi.mock("./terminal/TerminalController", () => ({
 
 function mountApp() {
   stubWindow();
-  const console_ = consoleOf("c-max", "Main");
-  const project = projectOf("p-site", console_.id, "Website");
-  const sessions = [sessionOf("s-site", console_.id, project.id, "Fix header", "idle"), sessionOf("s-console", console_.id, undefined, "Plan release", "idle"), sessionOf("s-old", console_.id, project.id, "Old work", "archived")];
+  const workspace_ = workspaceOf("c-max", "Main");
+  const project = projectOf("p-site", workspace_.id, "Website");
+  const sessions = [sessionOf("s-site", workspace_.id, project.id, "Fix header", "idle"), sessionOf("s-workspace", workspace_.id, undefined, "Plan release", "idle"), sessionOf("s-old", workspace_.id, project.id, "Old work", "archived")];
   const daemon = testDaemon({
-    state: snapshotState({ consoles: [console_], projects: [project], sessions }),
+    state: snapshotState({ workspaces: [workspace_], projects: [project], sessions }),
     request: vi.fn(async (body: Parameters<typeof defaultDaemonReply>[0]) => defaultDaemonReply(body)) as Daemon["request"],
   });
   mountForTooltip(
@@ -145,7 +145,7 @@ it("keeps Files and the sidebar as they are while the Terminal panel is maximize
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(true);
 });
 
-it("restores the stack when the pane passes to a console session, so the project's comes back as it was", async () => {
+it("restores the stack when the pane passes to a hub session, so the project's comes back as it was", async () => {
   mountApp();
   await maximizeTerminal();
   await pressElement(row("Plan release"));

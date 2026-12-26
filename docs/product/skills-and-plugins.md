@@ -15,7 +15,7 @@ rules allow. Octoboard fetches and installs packages itself; it never runs an ag
 command. The library lives under `~/.octoboard/extensions/` (see `docs/product/files-octoboard-owns.md`).
 
 The user manages the library in Settings' **Extensions** section (see
-`docs/product/skills-and-plugins-settings.md`); a console session can too, through its tools and with the user's
+`docs/product/skills-and-plugins-settings.md`); a hub session can too, through its tools and with the user's
 approval (see `docs/product/skill-and-plugin-tools.md`). Marketplaces, versions and updates are in
 `docs/product/plugin-marketplaces-and-updates.md`.
 
@@ -91,16 +91,16 @@ sessions" below).
 
 A package reaches the sessions its **rules** match. Each rule matches sessions on three counts:
 
-- **Console**: every console, or any set of consoles. A package whose only rules name some consoles is invisible to the others.
-- **Sessions**: console sessions, project sessions, or both.
+- **Workspace**: every workspace, or any set of workspaces. A package whose only rules name some workspaces is invisible to the others.
+- **Sessions**: hub sessions, project sessions, or both.
 - **Agents**: every agent, or a chosen set of agents.
 
 A session is given a package when **any** of its rules matches it. A package with no rule reaches no session. A package
 has at most **32** rules.
 
 **The default rule.** A package that is imported or installed from a marketplace, and a connector that is created, is
-given one rule matching console and project sessions of every console and every agent, so it reaches every session
-until its rules are changed. A console session's tool call that installs, imports or creates may give rules of its own
+given one rule matching hub and project sessions of every workspace and every agent, so it reaches every session
+until its rules are changed. A hub session's tool call that installs, imports or creates may give rules of its own
 instead, in the same approval (see `docs/product/skill-and-plugin-tools.md`); a connector a configuration import
 creates has the document's rules (see "Importing connectors" in `docs/product/configuration-export-and-import.md`). An update keeps the package's rules. A built-in package has default rules of
 its own (see "The built-in orchestration plugin" below).
@@ -110,9 +110,9 @@ each change. A save that was based on rules since changed elsewhere is refused, 
 dialog keeps the user's edits and offers to reload the current rules (see "The Rules dialog" in
 `docs/product/skills-and-plugins-settings.md`).
 
-**Deleting a console takes it out of the rules that name it**, and moves the revision of each package that had one on, as a
-change of its rules does. A rule that named only that console is deleted, so a package whose every rule did is then left with none, reaching no session.
-A rule naming a console that is gone (one held in an open rules dialog) is shown as a deleted console.
+**Deleting a workspace takes it out of the rules that name it**, and moves the revision of each package that had one on, as a
+change of its rules does. A rule that named only that workspace is deleted, so a package whose every rule did is then left with none, reaching no session.
+A rule naming a workspace that is gone (one held in an open rules dialog) is shown as a deleted workspace.
 
 ## When a change reaches sessions
 
@@ -333,7 +333,7 @@ given, and not told of.
 ### The skill index
 
 A session whose agent takes skills through the fallback, or that takes them natively and could not be given them (Codex,
-OpenCode 2), has the **skill index** in its role description, a console
+OpenCode 2), has the **skill index** in its role description, a hub
 session's included (see "What is injected on every launch" in `docs/product/launching-agents.md`). It lists each skill
 by name, description (at most 300 characters) and the path of its `SKILL.md`, and tells the agent to read a skill's
 `SKILL.md` and follow it when the skill fits the task, and to read no skill that does not; the agent reads nothing else
@@ -379,7 +379,7 @@ server:
 
 It is created by hand in Settings, from an MCP JSON (see "The Import MCP JSON dialog" in
 `docs/product/skills-and-plugins-settings.md`), as a copy of an MCP server an agent account has (see "Copying a server
-into the library" in `docs/product/account-mcp-servers-and-connectors.md`), by a console session's tool (see
+into the library" in `docs/product/account-mcp-servers-and-connectors.md`), by a hub session's tool (see
 `docs/product/skill-and-plugin-tools.md`), or by a configuration import (see "Importing connectors" in
 `docs/product/configuration-export-and-import.md`). A connector has no files, no versions and no updates. Its name,
 description and server can be changed; a change carries the revision it was based on, and one based on a connector
@@ -393,7 +393,7 @@ server in the MCP configuration the launch injects, whatever its agent.
   **secret**. A connector with a value naming a variable the environment lacks, with no default, is left out of the
   launch with a warning in the daemon's log; a plugin server of its name, if any, takes its place.
 - **Settings marks a connector that names such a variable**, by name, as it marks a plugin's server, and the mark follows
-  the environment as a plugin's server's does (see "Configuring a plugin's MCP server" below); the console session's
+  the environment as a plugin's server's does (see "Configuring a plugin's MCP server" below); the hub session's
   tools read the same names (see `docs/product/skill-and-plugin-tools.md`).
 - **A header's value holds no control character** other than a tab (a line break, say, or U+007F), whether plain,
   a reference or a secret, and Settings and the tools refuse one when saving, naming the header: an agent drops a
@@ -406,7 +406,7 @@ server in the MCP configuration the launch injects, whatever its agent.
   plain text in Octoboard's secrets file, readable by the user alone; never in `octoboard.db` (see "In the system's
   credential store, the daemon's own items" and "In the secrets file, the daemon's items the store does not keep" in
   `docs/product/files-octoboard-owns.md`, which also give the errors met when it cannot be kept, read or removed); the
-  protocol, the console session's tools and a configuration export say only whether it is set, never its value. A
+  protocol, the hub session's tools and a configuration export say only whether it is set, never its value. A
   launch reads it when it gives the connector. A connector with a secret that is not set, or that cannot be read (a
   locked keychain, a damaged secrets file, say), is left out of the launch with a warning in the daemon's log, and a
   plugin server of its name, if any, takes its place. Replacing or clearing a secret, removing its entry, or deleting
@@ -434,7 +434,7 @@ every session the connector is given to, whatever its agent and account, and wha
   (including a copy from an account or an import from MCP JSON) or a plugin is imported or installed from a
   marketplace. Each enabled Streamable HTTP server is eligible if it has no custom headers or OAuth settings and
   uses a fixed HTTPS or loopback HTTP URL without variables, user information or a query. Changing the OAuth switch
-  in the new connector editor, even turning it on and back off, skips detection. Connectors created by a console
+  in the new connector editor, even turning it on and back off, skips detection. Connectors created by a hub
   session's tool or restored from a configuration document keep the supplied settings.
   The first connection test must receive a 401 Bearer challenge to an anonymous `initialize`, and the authorization
   server must publish both authorization and token endpoints. If confirmed, Octoboard turns on OAuth with the client
@@ -478,7 +478,7 @@ version declares, and change only with the plugin. The user gives it its switch 
 off" above), values, and, for a remote server, whether **Octoboard signs in to it**, each kept by plugin and server
 name. It has no rules and no deletion of its own: it reaches the sessions its plugin reaches, and goes with its plugin.
 Settings lists it beside the connectors (see "The Connectors tab" in `docs/product/skills-and-plugins-settings.md`), and
-a console session's tool configures it too (see `docs/product/skill-and-plugin-tools.md`).
+a hub session's tool configures it too (see `docs/product/skill-and-plugin-tools.md`).
 
 Values are given to two different things:
 
@@ -562,7 +562,7 @@ header the plugin leaves to the environment without declaring it.
 
 ### Testing a connection
 
-**Test connection** (the `test_connector` request, and the tool of the same name for a console session) connects to a
+**Test connection** (the `test_connector` request, and the tool of the same name for a hub session) connects to a
 connector's or a plugin's MCP server as a launch would give it to an agent, and keeps what came of it, with the time,
 for the listing. The server is settled first as a launch settles it: values, `env` references and secrets filled in.
 A server a launch would leave out (a variable with no value, a secret not set) is **left out** and not tried.
@@ -643,7 +643,7 @@ on branches take precedence. The role description keeps how one session branches
 `docs/product/git-workflow-settings.md`); the skill holds only how several children's work is gathered.
 
 - **Installed at start.** Each daemon start installs the plugin where the library has no record of it, with its default
-  rule: **project sessions of every console and every agent** (console sessions never branch a project themselves).
+  rule: **project sessions of every workspace and every agent** (hub sessions never branch a project themselves).
   Where its current version is not the application's, the application's version is installed beside the stored ones
   and made current, as an update is. The default rule is given once, when the package is first recorded: rules the user
   changed, or removed to stop it reaching sessions, survive upgrades.

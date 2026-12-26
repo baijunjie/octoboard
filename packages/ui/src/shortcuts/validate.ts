@@ -28,7 +28,7 @@ const OS_RESERVED_CODES = new Set(["Space", "Backquote"]);
  * Whether `stored` can be anyone's binding on `host`, whatever the others are. It is judged as the keys it is there
  * (`onHost`), so a binding carried from another platform is refused where those keys cannot be a shortcut.
  *
- * Tab takes Control, the browsers' tab key on every system and the console-session switch's: ⌃Tab with any of ⌥ and
+ * Tab takes Control, the browsers' tab key on every system and the hub-session switch's: ⌃Tab with any of ⌥ and
  * ⇧ on an Apple keyboard, whose ⌘Tab is the system's application switcher; Ctrl+Tab and Ctrl+Shift+Tab elsewhere,
  * where the system keeps every Tab with the Windows key (Task View) or with Alt (Ctrl+Alt+Tab is its switcher).
  */

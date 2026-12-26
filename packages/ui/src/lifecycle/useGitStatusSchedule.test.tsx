@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import type { ClientRequestBody, Console, Project } from "../protocol";
+import type { ClientRequestBody, Workspace, Project } from "../protocol";
 import type { Daemon } from "../store";
 import { TestHost } from "../test/TestHost";
 import { testDaemon } from "../test/testDaemon";
@@ -37,8 +37,8 @@ describe("hasNewProjectId", () => {
 const request = vi.fn((_body: ClientRequestBody) => Promise.resolve({ type: "ack", id: null }) as Promise<never>);
 
 let daemon: Daemon;
-const consolesOf = (...ids: string[]) => new Map(ids.map((id) => [id, { id } as Console]));
-const projectsOf = (...ids: string[]) => new Map(ids.map((id) => [id, { id, console_id: "c1" } as Project]));
+const workspacesOf = (...ids: string[]) => new Map(ids.map((id) => [id, { id } as Workspace]));
+const projectsOf = (...ids: string[]) => new Map(ids.map((id) => [id, { id, workspace_id: "c1" } as Project]));
 
 function Host() {
   useGitStatusSchedule();
@@ -70,7 +70,7 @@ describe("useGitStatusSchedule", () => {
   beforeEach(() => {
     request.mockClear();
     fakeTimers();
-    daemon = testDaemon({ state: { connectionState: "open", snapshotEpoch: 0, consoles: consolesOf("c1"), projects: projectsOf("p1") }, request });
+    daemon = testDaemon({ state: { connectionState: "open", snapshotEpoch: 0, workspaces: workspacesOf("c1"), projects: projectsOf("p1") }, request });
   });
 
   it("sends one request on mount and none again on a re-render with unchanged inputs", () => {
@@ -109,7 +109,7 @@ describe("useGitStatusSchedule", () => {
     host.unmount();
   });
 
-  it("refreshes once more when a project appears in a console, without resetting the interval", () => {
+  it("refreshes once more when a project appears in a workspace, without resetting the interval", () => {
     const host = mount();
     expect(request).toHaveBeenCalledTimes(1);
 
@@ -132,7 +132,7 @@ describe("useGitStatusSchedule", () => {
     host.unmount();
   });
 
-  it("sends nothing for a console with no project list change and no elapsed interval", () => {
+  it("sends nothing for a workspace with no project list change and no elapsed interval", () => {
     const host = mount();
     request.mockClear();
 
@@ -145,27 +145,27 @@ describe("useGitStatusSchedule", () => {
 });
 
 
-describe("all-console scheduling", () => {
+describe("all-workspace scheduling", () => {
   beforeEach(() => {
     request.mockClear();
     fakeTimers();
     daemon = testDaemon({ state: {
-      connectionState: "open", snapshotEpoch: 0, consoles: consolesOf("c1", "c2"),
+      connectionState: "open", snapshotEpoch: 0, workspaces: workspacesOf("c1", "c2"),
       projects: new Map([
-        ["p1", { id: "p1", console_id: "c1" } as Project],
-        ["p2", { id: "p2", console_id: "c2" } as Project],
+        ["p1", { id: "p1", workspace_id: "c1" } as Project],
+        ["p2", { id: "p2", workspace_id: "c2" } as Project],
       ]),
     }, request });
   });
 
-  const requestedConsoles = () => request.mock.calls.map(([body]) => (body as { console: string }).console);
+  const requestedWorkspaces = () => request.mock.calls.map(([body]) => (body as { workspace: string }).workspace);
 
-  it("refreshes every console on mount and every five minutes, and stops on unmount", () => {
+  it("refreshes every workspace on mount and every five minutes, and stops on unmount", () => {
     const host = mount();
-    expect(requestedConsoles()).toEqual(["c1", "c2"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c2"]);
     request.mockClear();
     act(() => vi.advanceTimersByTime(REFRESH_INTERVAL_MS));
-    expect(requestedConsoles()).toEqual(["c1", "c2"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c2"]);
     host.unmount();
     request.mockClear();
     act(() => vi.advanceTimersByTime(REFRESH_INTERVAL_MS));
@@ -173,54 +173,54 @@ describe("all-console scheduling", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("refreshes a new or moved project in its destination console without shifting the clock", () => {
+  it("refreshes a new or moved project in its destination workspace without shifting the clock", () => {
     mount();
     act(() => vi.advanceTimersByTime(2 * 60_000));
     request.mockClear();
     act(() => daemon.store.setState({ projects: new Map([
       ...daemon.store.getState().projects,
-      ["p3", { id: "p3", console_id: "c2" } as Project],
+      ["p3", { id: "p3", workspace_id: "c2" } as Project],
     ]) }));
-    expect(requestedConsoles()).toEqual(["c2"]);
+    expect(requestedWorkspaces()).toEqual(["c2"]);
     request.mockClear();
     act(() => daemon.store.setState({ projects: new Map([
       ...daemon.store.getState().projects,
-      ["p1", { id: "p1", console_id: "c2" } as Project],
+      ["p1", { id: "p1", workspace_id: "c2" } as Project],
     ]) }));
-    expect(requestedConsoles()).toEqual(["c2"]);
+    expect(requestedWorkspaces()).toEqual(["c2"]);
     request.mockClear();
     act(() => vi.advanceTimersByTime(REFRESH_INTERVAL_MS - 2 * 60_000));
-    expect(requestedConsoles()).toEqual(["c1", "c2"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c2"]);
   });
 
-  it("checks a newly added console immediately and drops a removed console from later rounds", () => {
+  it("checks a newly added workspace immediately and drops a removed workspace from later rounds", () => {
     mount();
     request.mockClear();
-    act(() => daemon.store.setState({ consoles: consolesOf("c1", "c3") }));
-    expect(requestedConsoles()).toEqual(["c3"]);
+    act(() => daemon.store.setState({ workspaces: workspacesOf("c1", "c3") }));
+    expect(requestedWorkspaces()).toEqual(["c3"]);
     request.mockClear();
     act(() => vi.advanceTimersByTime(REFRESH_INTERVAL_MS));
-    expect(requestedConsoles()).toEqual(["c1", "c3"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c3"]);
   });
 
-  it("pauses while disconnected and refreshes all consoles once on reconnect or a new snapshot", () => {
+  it("pauses while disconnected and refreshes all workspaces once on reconnect or a new snapshot", () => {
     act(() => daemon.store.setState({ connectionState: "connecting" }));
     mount();
     act(() => vi.advanceTimersByTime(REFRESH_INTERVAL_MS));
     expect(request).not.toHaveBeenCalled();
     act(() => daemon.store.setState({ connectionState: "open", snapshotEpoch: 1 }));
-    expect(requestedConsoles()).toEqual(["c1", "c2"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c2"]);
     request.mockClear();
     act(() => daemon.store.setState({ snapshotEpoch: 2, projects: new Map([
       ...daemon.store.getState().projects,
-      ["p3", { id: "p3", console_id: "c2" } as Project],
+      ["p3", { id: "p3", workspace_id: "c2" } as Project],
     ]) }));
-    expect(requestedConsoles()).toEqual(["c1", "c2"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c2"]);
     request.mockClear();
     act(() => daemon.store.setState({ connectionState: "connecting" }));
     act(() => vi.advanceTimersByTime(REFRESH_INTERVAL_MS));
     expect(request).not.toHaveBeenCalled();
     act(() => daemon.store.setState({ connectionState: "open" }));
-    expect(requestedConsoles()).toEqual(["c1", "c2"]);
+    expect(requestedWorkspaces()).toEqual(["c1", "c2"]);
   });
 });

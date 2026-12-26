@@ -2,7 +2,7 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// The content of a session's Report panel (a console session's, or a project's selected session's): the pages it
+/// The content of a session's Report panel (a hub session's, or a project's selected session's): the pages it
 /// pushed, all read-only, opening at the newest page (`docs/product/report-panel.md`).
 struct ReportPanel: View {
   let client: DeviceClient

@@ -118,12 +118,12 @@ pub(in crate::mcp) async fn transfer_branches(
     Ok(answer)
 }
 
-/// The project of `session`, whose repository the branches are in. A console session is in no
+/// The project of `session`, whose repository the branches are in. A hub session is in no
 /// project and is responsible for no branch, so it can neither give nor take one.
 fn project_of(state: &Arc<AppState>, session: &Session) -> Result<Project> {
-    if session.kind == SessionKind::Console {
+    if session.kind == SessionKind::Hub {
         bail!(
-            "{} is a console session, which is responsible for no branch: name a project session \
+            "{} is a hub session, which is responsible for no branch: name a project session \
              as `from` and `to`",
             named_session(session)
         );
@@ -271,7 +271,7 @@ fn messages(
 mod tests {
     use super::*;
     use crate::branch_origin::repo_key;
-    use crate::mcp::test_support::{arguments, project_session, shared_console_state};
+    use crate::mcp::test_support::{arguments, project_session, shared_workspace_state};
     use crate::protocol::AgentId;
     use crate::test_support::{
         branch_made_by, git, heard_after_marker, output_containing, repo_with, running, ScratchDir,
@@ -298,9 +298,9 @@ mod tests {
     #[test]
     fn the_parties_are_told_it_was_their_parent_session_that_moved_the_branch() {
         let (caller, from, to) = (
-            project_session("hub", "console-1", None),
-            project_session("kid", "console-1", Some("hub")),
-            project_session("other-kid", "console-1", Some("hub")),
+            project_session("hub", "workspace-1", None),
+            project_session("kid", "workspace-1", Some("hub")),
+            project_session("other-kid", "workspace-1", Some("hub")),
         );
         let standing = [(
             "feature".to_string(),
@@ -327,8 +327,8 @@ mod tests {
         );
     }
 
-    /// `shared_console_state` plus a project, `repo`, in a real repository, and sessions in it:
-    /// `kid` and `other-kid` and an archived `old-kid` of the console session `a`, `busy-kid` of
+    /// `shared_workspace_state` plus a project, `repo`, in a real repository, and sessions in it:
+    /// `kid` and `other-kid` and an archived `old-kid` of the hub session `a`, `busy-kid` of
     /// `a` in the middle of a turn, `waiting-kid` waiting for the user, `codex-kid` of `a`, a Codex
     /// session that is idle, `kid-of-b` of `b`, and `coordinator`, unbound, with `coordinator-kid`
     /// bound to it.
@@ -339,7 +339,7 @@ mod tests {
     }
 
     fn fixture(name: &str) -> Fixture {
-        let (state, dir) = shared_console_state(name);
+        let (state, dir) = shared_workspace_state(name);
         let repo = repo_with(&format!("transfer-{name}-repo"), &[(b"a", b"a")]);
         state
             .store
@@ -371,7 +371,7 @@ mod tests {
                     } else {
                         AgentId::CLAUDE
                     },
-                    ..project_session(id, "console-1", owner)
+                    ..project_session(id, "workspace-1", owner)
                 })
                 .unwrap();
         }
@@ -518,7 +518,7 @@ mod tests {
             .insert_session(&Session {
                 project_id: Some("repo".to_string()),
                 status: SessionStatus::Archived,
-                ..project_session("old-coordinator-kid", "console-1", Some("coordinator"))
+                ..project_session("old-coordinator-kid", "workspace-1", Some("coordinator"))
             })
             .unwrap();
         fixture.branch("left-of-coordinator", "old-coordinator-kid");
@@ -609,7 +609,7 @@ mod tests {
             (
                 "a",
                 json!({ "branches": ["theirs"], "from": "kid-of-b", "to": "kid" }),
-                "bound to another console session, `b`",
+                "bound to another hub session, `b`",
             ),
             (
                 "a",
@@ -635,7 +635,7 @@ mod tests {
             (
                 "a",
                 json!({ "branches": ["kids"], "to": "kid" }),
-                "is a console session",
+                "is a hub session",
             ),
             (
                 "a",
@@ -693,7 +693,7 @@ mod tests {
             .insert_session(&Session {
                 project_id: Some("repo".to_string()),
                 status: SessionStatus::Working,
-                ..project_session("busy-coordinator", "console-1", None)
+                ..project_session("busy-coordinator", "workspace-1", None)
             })
             .unwrap();
         fixture
@@ -703,7 +703,7 @@ mod tests {
                 project_id: Some("repo".to_string()),
                 ..project_session(
                     "busy-coordinator-kid",
-                    "console-1",
+                    "workspace-1",
                     Some("busy-coordinator"),
                 )
             })

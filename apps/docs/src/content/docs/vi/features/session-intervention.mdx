@@ -17,9 +17,9 @@ Khi nhiều phiên đang chạy, hãy xem thanh bên để biết phiên nào đ
 
 - <strong>Trạng thái lấy từ báo cáo của chính tác tử.</strong> {productName} theo dõi hook và sự kiện của tác tử trong phiên để biết khi nào một lượt bắt đầu, chờ nhập hoặc kết thúc. Trong một số tình huống tác tử không báo, {productName} đọc terminal, chẳng hạn tiêu đề mà Codex hiển thị khi cần bạn.
 - <strong>Màu sắc cho biết phiên đang cần gì.</strong> Màu cam nghĩa là phiên cần bạn (<strong>Đang chờ trả lời</strong>, <strong>Ngủ</strong>). Màu xanh lá nghĩa là phiên đang ở dấu nhắc và có thể nhận tin nhắn (<strong>Tạm dừng</strong>, <strong>Hoàn tất</strong>, <strong>Đang chờ chỉ dẫn</strong>, <strong>Các phiên con đang làm việc</strong>, <strong>Đang làm việc nền</strong>). Màu xanh dương nghĩa là phiên đang bận (<strong>Đang làm việc</strong>). Màu xám nghĩa là hiện chưa thể tương tác (<strong>Đang khởi động</strong>, <strong>Đang chuyển tài khoản</strong>, <strong>Đang kết nối lại</strong>, <strong>Đã ngắt</strong>). <strong>Không rõ trạng thái</strong> là vòng trống nét đứt, dùng khi cửa sổ này không nhận ra trạng thái.
-- <strong>Dễ tìm phiên đang chờ.</strong> Hàng của phiên có biểu tượng bàn tay giơ lên. Dự án cũng hiện biểu tượng này khi thu gọn, và ảnh đại diện bảng điều khiển có biểu tượng tương tự trên thanh biểu tượng. Khi một phiên bắt đầu chờ, {productName} gửi một thông báo hệ thống, trừ khi bạn đã tắt <strong>Thông báo khi phiên đang chờ bạn</strong>.
-- <strong>Gõ trực tiếp để can thiệp.</strong> Terminal của phiên đang hoạt động. Các phím bạn gõ được gửi thẳng đến tác tử như trong mọi terminal. Trả lời câu hỏi hay yêu cầu cấp quyền ngay nơi nó xuất hiện. Để chỉnh chỉ dẫn của phiên đang chạy, gõ tin nhắn cho phiên, dù phiên do bạn hay phiên bảng điều khiển mở.
-- <strong>Dùng phím ngắt của tác tử để ngắt một lượt.</strong> Cửa sổ không có nút dừng. Nhấn phím đó trong terminal của phiên. Phiên giữ tiến trình và cuộc trò chuyện, chuyển sang <strong>Tạm dừng</strong> và sẵn sàng nhận tin nhắn tiếp theo. Phiên bảng điều khiển hoặc phiên đã mở các phiên khác cũng có thể ngắt lượt của các phiên trực thuộc theo cách đó. Với <strong>Đã ngắt</strong>, tiến trình của phiên đã kết thúc. Chọn hàng của phiên đó để tiếp tục.
+- <strong>Dễ tìm phiên đang chờ.</strong> Hàng của phiên có biểu tượng bàn tay giơ lên. Dự án cũng hiện biểu tượng này khi thu gọn, và ảnh đại diện không gian làm việc có biểu tượng tương tự trên thanh biểu tượng. Khi một phiên bắt đầu chờ, {productName} gửi một thông báo hệ thống, trừ khi bạn đã tắt <strong>Thông báo khi phiên đang chờ bạn</strong>.
+- <strong>Gõ trực tiếp để can thiệp.</strong> Terminal của phiên đang hoạt động. Các phím bạn gõ được gửi thẳng đến tác tử như trong mọi terminal. Trả lời câu hỏi hay yêu cầu cấp quyền ngay nơi nó xuất hiện. Để chỉnh chỉ dẫn của phiên đang chạy, gõ tin nhắn cho phiên, dù phiên do bạn hay phiên trung tâm mở.
+- <strong>Dùng phím ngắt của tác tử để ngắt một lượt.</strong> Cửa sổ không có nút dừng. Nhấn phím đó trong terminal của phiên. Phiên giữ tiến trình và cuộc trò chuyện, chuyển sang <strong>Tạm dừng</strong> và sẵn sàng nhận tin nhắn tiếp theo. Phiên trung tâm hoặc phiên đã mở các phiên khác cũng có thể ngắt lượt của các phiên trực thuộc theo cách đó. Với <strong>Đã ngắt</strong>, tiến trình của phiên đã kết thúc. Chọn hàng của phiên đó để tiếp tục.
 
 <Aside type="caution" title="Giới hạn">
 - Nếu tác tử kết thúc lượt bằng một câu hỏi trong văn bản thường, ứng dụng xem lượt đó đã xong. Phiên hiển thị <strong>Hoàn tất</strong> thay vì <strong>Đang chờ trả lời</strong>.
@@ -34,10 +34,10 @@ Khi nhiều phiên đang chạy, hãy xem thanh bên để biết phiên nào đ
 <Steps>
 
 1. Xem biểu tượng trạng thái trên hàng của phiên ở thanh bên. Dự án thu gọn hiển thị biểu tượng của phiên cần chú ý nhất, nên bạn có thể để dự án thu gọn. Di chuột qua biểu tượng để đọc tên trạng thái.
-2. Tìm phiên đang chờ bạn. Bàn tay giơ lên ở cuối thanh biểu tượng hiển thị số phiên đang chờ. Nhấn để chọn phiên tiếp theo rồi nhấn lại để chuyển tiếp. Bạn cũng có thể chọn ảnh đại diện bảng điều khiển trên thanh này, nơi có chỉ báo của phiên cần chú ý nhất.
+2. Tìm phiên đang chờ bạn. Bàn tay giơ lên ở cuối thanh biểu tượng hiển thị số phiên đang chờ. Nhấn để chọn phiên tiếp theo rồi nhấn lại để chuyển tiếp. Bạn cũng có thể chọn ảnh đại diện không gian làm việc trên thanh này, nơi có chỉ báo của phiên cần chú ý nhất.
 3. Khi [khung câu hỏi](../questions/) xuất hiện, hãy trả lời trong khung. Xử lý lời nhắc và yêu cầu cấp quyền của chính tác nhân trong terminal.
 4. Để dừng một lượt, nhấn phím ngắt của tác tử trong terminal. Hàng của phiên chuyển sang <strong>Tạm dừng</strong>.
-5. Để xem các phiên của một dự án hoặc một phiên bảng điều khiển dưới dạng thẻ, chọn <strong>Chế độ tập trung</strong> trong menu của dự án hoặc phiên. Chọn <strong>Thoát chế độ tập trung</strong> để quay lại.
+5. Để xem các phiên của một dự án hoặc một phiên trung tâm dưới dạng thẻ, chọn <strong>Chế độ tập trung</strong> trong menu của dự án hoặc phiên. Chọn <strong>Thoát chế độ tập trung</strong> để quay lại.
 
 </Steps>
 
@@ -55,6 +55,6 @@ Khi bạn trả lời, phiên chuyển từ <strong>Đang chờ trả lời</str
 ## Bước tiếp theo
 
 - [Trình soạn tin nhắn](../message-composer/) để soạn chỉ dẫn tiếp theo, đính kèm tệp và chọn lúc gửi.
-- [Điều phối giữa các dự án](../cross-project-work/) giải thích cách các phiên được phiên bảng điều khiển mở báo cáo lại cho phiên đó.
+- [Điều phối giữa các dự án](../cross-project-work/) giải thích cách các phiên được phiên trung tâm mở báo cáo lại cho phiên đó.
 - [Theo dõi tiến trình](../process-monitoring/) cho biết tiến trình nào vẫn chạy sau khi phiên dừng.
 - [Ngăn chế độ ngủ](../keep-awake/) để giữ máy tính thức khi tác tử đang làm việc và bạn vắng mặt.

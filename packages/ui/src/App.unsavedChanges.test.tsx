@@ -6,9 +6,9 @@
 import { act } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { fakeDaemon, mountApp, pressElement, railConsole, regionOfFocus, row, stubWindow } from "./appTestSupport";
+import { fakeDaemon, mountApp, pressElement, railWorkspace, regionOfFocus, row, stubWindow } from "./appTestSupport";
 import { framesAsTimers, settleFrames } from "./components/dialog/dialogTestSupport";
-import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import type { PlatformAdapter, RemoteDaemonEntry, StatusItemCapability } from "./platform";
 import { pressWithMouse } from "./primitives/testSupport";
 import type { ScheduledTask, ScheduledTaskRun } from "./protocol";
@@ -30,8 +30,8 @@ vi.mock("./terminal/TerminalController", () => import("./terminalControllerTestS
 
 beforeEach(() => acknowledgeAllAlerts());
 
-const main = consoleOf("c-main", "Main");
-const second = consoleOf("c-second", "Second");
+const main = workspaceOf("c-main", "Main");
+const second = workspaceOf("c-second", "Second");
 const site = projectOf("p-site", main.id, "Website");
 const fix = sessionOf("s-fix", main.id, site.id, "Fix header", "idle");
 const waiting = sessionOf("s-wait", main.id, site.id, "Needs an answer", "waiting_user");
@@ -41,7 +41,7 @@ const started = sessionOf("s-started", main.id, site.id, "Morning session", "idl
 function taskOf(id: string, title: string): ScheduledTask {
   return {
     id,
-    console_id: main.id,
+    workspace_id: main.id,
     project_id: null,
     launch: { title, compatibility: {} },
     prompt: "Summarise yesterday's commits",
@@ -112,12 +112,12 @@ const platformWithOutsideChoices = (): PlatformAdapter => {
   };
 };
 
-/** The window over two consoles, Main current with a session selected, holding `tasks` as the daemon listed them. */
+/** The window over two workspaces, Main current with a session selected, holding `tasks` as the daemon listed them. */
 async function mountWindow({ width = 1400, platform }: { width?: number; platform?: PlatformAdapter } = {}): Promise<Daemon> {
   stubWindow(width);
   const tasks = [REPORT, CLEANUP];
   const daemon = fakeDaemon({
-    ...snapshotState({ consoles: [main, second], projects: [site], sessions: [fix, waiting, triage, started] }),
+    ...snapshotState({ workspaces: [main, second], projects: [site], sessions: [fix, waiting, triage, started] }),
     scheduledTasks: new Map(tasks.map((task) => [task.id, task])),
     scheduledTaskRuns: new Map(tasks.map((task) => [task.id, task.id === REPORT.id ? [RUN] : []])),
   });
@@ -148,8 +148,8 @@ async function openDirtyPage(): Promise<void> {
 
 /** The window's own ways of leaving the page, each taking the window to what `arrived` says. */
 const WAYS: [string, () => Promise<void> | void, () => boolean][] = [
-  ["another console's avatar", () => pressElement(railConsole(second.name)), () => isCurrent(railConsole(second.name))],
-  ["the current console's own avatar", () => pressElement(railConsole(main.name)), () => isCurrent(railConsole(main.name)) && topBar().textContent!.includes(fix.title)],
+  ["another workspace's avatar", () => pressElement(railWorkspace(second.name)), () => isCurrent(railWorkspace(second.name))],
+  ["the current workspace's own avatar", () => pressElement(railWorkspace(main.name)), () => isCurrent(railWorkspace(main.name)) && topBar().textContent!.includes(fix.title)],
   ["the rail's count of waiting sessions", () => pressElement(document.querySelector<HTMLElement>("[data-region=rail] button[aria-label*='waiting for you']")), () => topBar().textContent!.includes(waiting.title)],
 ];
 
@@ -183,7 +183,7 @@ it("asks before the menu bar icon's choice of a session leaves the page, and sho
   await act(async () => outside.session!(triage.id));
   await answer("Discard");
   expect(page()).toBeNull();
-  expect(isCurrent(railConsole(second.name))).toBe(true);
+  expect(isCurrent(railWorkspace(second.name))).toBe(true);
   expect(topBar().textContent).toContain(triage.title);
 });
 
@@ -282,7 +282,7 @@ it("asks nothing for the page's own rail button, the Settings and Run history ta
   expect(asking()).toBeNull();
   expect(prompt().value).toBe(REPORT.prompt);
   // With nothing left changed, leaving asks nothing.
-  await pressElement(railConsole(second.name));
+  await pressElement(railWorkspace(second.name));
   expect(asking()).toBeNull();
   expect(page()).toBeNull();
 });
@@ -294,7 +294,7 @@ it("keeps the page and the form when the session it was opened over is deleted, 
   expect(page()).not.toBeNull();
   expect(prompt().value).toBe("Not saved");
   expect(asking()).toBeNull();
-  await pressElement(railConsole(second.name));
+  await pressElement(railWorkspace(second.name));
   expect(asking()).not.toBeNull();
   await answer("Discard");
   expect(page()).toBeNull();

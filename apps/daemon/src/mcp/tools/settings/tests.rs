@@ -1,6 +1,6 @@
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{
-    arguments, refused, settings_state, shared_console_state, RepoState,
+    arguments, refused, settings_state, shared_workspace_state, RepoState,
 };
 use crate::protocol::AgentId;
 use serde_json::{json, Map, Value};
@@ -47,7 +47,7 @@ async fn update_project_sets_leaves_and_clears_the_description() {
 /// `update_project` leaves what it is not given alone, adds and removes tags without caring
 /// about case, resolves an account by name within the agent, and refuses what the shared
 /// function refuses (a model the agent does not offer, another agent's account, a blank name)
-/// without writing any of it; another console's project is out of reach.
+/// without writing any of it; another workspace's project is out of reach.
 #[tokio::test]
 async fn update_project_changes_only_what_it_is_given() {
     let (state, _dir) = settings_state("update-project");
@@ -176,7 +176,7 @@ async fn project_settings_are_listed_without_credentials_and_get_project_stays_i
         .await
         .unwrap();
     assert_eq!(other["project"], "project-2");
-    // A console session reads projects through `list_projects`.
+    // A hub session reads projects through `list_projects`.
     assert!(refused(&state, "a", "get_project", json!({}))
         .await
         .contains("not a tool"));
@@ -312,17 +312,17 @@ async fn the_git_workflow_settings_are_read_and_changed_through_the_tools() {
         .contains("not a tool"));
 }
 
-/// `get_project` resolves what a project leaves unset against its console, since a project
-/// session cannot read the console: the project's own value wins, the console's project
+/// `get_project` resolves what a project leaves unset against its workspace, since a project
+/// session cannot read the workspace: the project's own value wins, the workspace's project
 /// session value fills in the rest, and the raw settings stay as stored.
 #[tokio::test]
-async fn get_project_gives_the_settings_resolved_against_the_console() {
-    let (state, _dir) = shared_console_state("get-project-effective");
-    let mut console = state.store.get_console("console-1").unwrap().unwrap();
-    console.project_session_agent = Some(AgentId::CODEX);
-    console.project_session_launch[AgentId::CLAUDE].model = Some("console-model".to_string());
-    console.project_session_launch[AgentId::CLAUDE].effort = Some("console-effort".to_string());
-    state.store.update_console(&console).unwrap();
+async fn get_project_gives_the_settings_resolved_against_the_workspace() {
+    let (state, _dir) = shared_workspace_state("get-project-effective");
+    let mut workspace = state.store.get_workspace("workspace-1").unwrap().unwrap();
+    workspace.project_session_agent = Some(AgentId::CODEX);
+    workspace.project_session_launch[AgentId::CLAUDE].model = Some("workspace-model".to_string());
+    workspace.project_session_launch[AgentId::CLAUDE].effort = Some("workspace-effort".to_string());
+    state.store.update_workspace(&workspace).unwrap();
     let mut project = state.store.get_project("project-1").unwrap().unwrap();
     project.default_agent = None;
     project.launch.get_mut(AgentId::CLAUDE).model = Some("project-model".to_string());
@@ -341,22 +341,24 @@ async fn get_project_gives_the_settings_resolved_against_the_console() {
     );
     assert_eq!(
         own["effective"]["launch"]["claude"]["effort"],
-        "console-effort"
+        "workspace-effort"
     );
     assert!(own["effective"]["launch"]["codex"]["model"].is_null());
 }
 
-/// The console session reads and changes its own console only, never sees the avatar, and an
+/// The hub session reads and changes its own workspace only, never sees the avatar, and an
 /// account that does not belong to the agent is refused.
 #[tokio::test]
-async fn the_console_session_reads_and_changes_its_own_console() {
-    let (state, _dir) = settings_state("console-settings");
-    let mut with_icon = state.store.get_console("console-1").unwrap().unwrap();
+async fn the_hub_session_reads_and_changes_its_own_workspace() {
+    let (state, _dir) = settings_state("workspace-settings");
+    let mut with_icon = state.store.get_workspace("workspace-1").unwrap().unwrap();
     with_icon.icon = Some("data:image/png;base64,AAAA".to_string());
-    state.store.update_console(&with_icon).unwrap();
+    state.store.update_workspace(&with_icon).unwrap();
 
-    let read = call(&state, "a", "get_console", &Map::new()).await.unwrap();
-    assert_eq!(read["console"], "console-1");
+    let read = call(&state, "a", "get_workspace", &Map::new())
+        .await
+        .unwrap();
+    assert_eq!(read["workspace"], "workspace-1");
     assert_eq!(read["has_icon"], true);
     assert_eq!(read["accounts"]["claude"], "default");
     assert!(read["project_session_agent"].is_null());
@@ -365,7 +367,7 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let updated = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({
             "name": "Renamed",
             "default_agent": "codex",
@@ -386,14 +388,14 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let pair = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "project_session_launch": { "claude": { "model": "sonnet" } } })),
     )
     .await
     .unwrap();
     assert_eq!(pair["project_session_launch"]["claude"]["model"], "sonnet");
     assert_eq!(pair["launch"]["claude"]["model"], "sonnet");
-    let stored = state.store.get_console("console-1").unwrap().unwrap();
+    let stored = state.store.get_workspace("workspace-1").unwrap().unwrap();
     assert_eq!(
         stored.project_session_launch[AgentId::CLAUDE]
             .model
@@ -403,7 +405,7 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let cleared_pair = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "project_session_launch": { "claude": { "model": null } } })),
     )
     .await
@@ -415,7 +417,7 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let set = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "project_session_agent": "grok" })),
     )
     .await
@@ -425,7 +427,7 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let kept = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "name": "Renamed" })),
     )
     .await
@@ -434,20 +436,20 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let cleared = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "project_session_agent": null })),
     )
     .await
     .unwrap();
     assert!(cleared["project_session_agent"].is_null());
-    let stored = state.store.get_console("console-1").unwrap().unwrap();
+    let stored = state.store.get_workspace("workspace-1").unwrap().unwrap();
     assert_eq!(stored.icon, with_icon.icon);
 
     // The avatar is set as an image `data:` URL and removed with `null`, never read back.
     let avatar = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "icon": "data:image/png;base64,BBBB" })),
     )
     .await
@@ -457,7 +459,7 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     assert_eq!(
         state
             .store
-            .get_console("console-1")
+            .get_workspace("workspace-1")
             .unwrap()
             .unwrap()
             .icon
@@ -467,15 +469,20 @@ async fn the_console_session_reads_and_changes_its_own_console() {
     let removed = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({ "icon": null })),
     )
     .await
     .unwrap();
     assert_eq!(removed["has_icon"], false);
     assert_eq!(
-        state.store.get_console("console-2").unwrap().unwrap().name,
-        "Console"
+        state
+            .store
+            .get_workspace("workspace-2")
+            .unwrap()
+            .unwrap()
+            .name,
+        "Workspace"
     );
 
     for (args, expected) in [
@@ -498,7 +505,7 @@ async fn the_console_session_reads_and_changes_its_own_console() {
             "is not a model",
         ),
     ] {
-        let message = refused(&state, "a", "update_console", args).await;
+        let message = refused(&state, "a", "update_workspace", args).await;
         assert!(message.contains(expected), "{message}");
     }
 }
@@ -876,7 +883,7 @@ async fn the_quota_window_setting_is_out_of_the_agents_reach() {
 }
 
 /// The settings listing names every agent's default account, never an account's directory, and
-/// a console session changes the switches that are not the user's alone.
+/// a hub session changes the switches that are not the user's alone.
 #[tokio::test]
 async fn settings_are_listed_without_directories_and_the_general_switches_are_writable() {
     let (state, _dir) = settings_state("app-settings");
@@ -1322,13 +1329,13 @@ async fn idle_terminal_cleanup_is_read_and_changed_through_the_tools() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn compatibility_console_views_report_their_two_held_launch_sets() {
+async fn compatibility_workspace_views_report_their_two_held_launch_sets() {
     let (state, _dir) = settings_state("mcp-compatibility-views");
     let initial = state.store.provider_settings().unwrap();
     let hub = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({
             "launch":{"codex":{"compatibility":{"claude_compatibility":false}}},
             "project_session_launch":{"codex":{"compatibility":{"claude_compatibility":true}}}
@@ -1344,7 +1351,9 @@ async fn compatibility_console_views_report_their_two_held_launch_sets() {
         hub["project_session_launch"]["codex"]["compatibility"],
         json!({"claude_compatibility":true})
     );
-    let read = call(&state, "a", "get_console", &Map::new()).await.unwrap();
+    let read = call(&state, "a", "get_workspace", &Map::new())
+        .await
+        .unwrap();
     assert_eq!(read["launch"], hub["launch"]);
     assert_eq!(
         read["project_session_launch"],
@@ -1354,13 +1363,13 @@ async fn compatibility_console_views_report_their_two_held_launch_sets() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn compatibility_project_view_resolves_console_and_agent_switches() {
+async fn compatibility_project_view_resolves_workspace_and_agent_switches() {
     let (state, _dir) = settings_state("mcp-compatibility-views");
     let initial = state.store.provider_settings().unwrap();
     let _hub = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({
             "launch":{"codex":{"compatibility":{"claude_compatibility":false}}},
             "project_session_launch":{"codex":{"compatibility":{"claude_compatibility":true}}}
@@ -1390,7 +1399,7 @@ async fn compatibility_updated_project_views_report_held_and_effective_switches(
     let _hub = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({
             "launch":{"codex":{"compatibility":{"claude_compatibility":false}}},
             "project_session_launch":{"codex":{"compatibility":{"claude_compatibility":true}}}
@@ -1427,7 +1436,7 @@ async fn compatibility_project_view_returns_to_inherited_switches_when_cleared()
     let _hub = call(
         &state,
         "a",
-        "update_console",
+        "update_workspace",
         &arguments(json!({
             "launch":{"codex":{"compatibility":{"claude_compatibility":false}}},
             "project_session_launch":{"codex":{"compatibility":{"claude_compatibility":true}}}
@@ -1477,18 +1486,18 @@ async fn compatibility_mcp_rejects_unknown_choice_and_non_boolean_without_partia
                 json!({"project":"project-1","name":"Must not apply","launch":{"codex":{"compatibility":entries}}}),
             ),
             (
-                "update_console",
+                "update_workspace",
                 json!({"name":"Must not apply","launch":{"codex":{"compatibility":entries}}}),
             ),
             (
-                "update_console",
+                "update_workspace",
                 json!({"name":"Must not apply","project_session_launch":{"codex":{"compatibility":entries}}}),
             ),
         ] {
             let before =
                 serde_json::to_value(state.store.require_project("project-1").unwrap()).unwrap();
-            let hub =
-                serde_json::to_value(state.store.require_console("console-1").unwrap()).unwrap();
+            let hub = serde_json::to_value(state.store.require_workspace("workspace-1").unwrap())
+                .unwrap();
             call(&state, "a", tool, &arguments(args))
                 .await
                 .expect_err("invalid switch refused");
@@ -1497,7 +1506,8 @@ async fn compatibility_mcp_rejects_unknown_choice_and_non_boolean_without_partia
                 before
             );
             assert_eq!(
-                serde_json::to_value(state.store.require_console("console-1").unwrap()).unwrap(),
+                serde_json::to_value(state.store.require_workspace("workspace-1").unwrap())
+                    .unwrap(),
                 hub
             );
         }

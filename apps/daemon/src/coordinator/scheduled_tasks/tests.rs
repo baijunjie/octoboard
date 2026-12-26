@@ -1,11 +1,11 @@
 use super::*;
 use crate::protocol::{error_code, AgentId, Code, SessionKind, SessionStatus, TimeOfDay, Weekday};
-use crate::test_support::{bare_session, code_of, console_with_project_and_accounts};
+use crate::test_support::{bare_session, code_of, workspace_with_project_and_accounts};
 use std::sync::Arc;
 
 fn new_task(prompt: &str, schedule: Schedule) -> NewScheduledTask {
     NewScheduledTask {
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         launch: None,
         prompt: prompt.to_string(),
@@ -25,7 +25,7 @@ fn daily() -> Schedule {
 
 fn no_changes() -> ScheduledTaskChanges {
     ScheduledTaskChanges {
-        console_id: None,
+        workspace_id: None,
         project_id: None,
         launch: None,
         prompt: None,
@@ -74,14 +74,14 @@ fn assert_refused(err: &anyhow::Error, code: Code, message: &str) {
 /// every client is told of it; listing returns it.
 #[tokio::test]
 async fn a_created_task_is_stored_enabled_and_announced() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-create");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-create");
     let mut events = state.subscribe();
     let task = create(
         &state,
         NewScheduledTask {
             launch: Some(ScheduledTaskLaunch {
                 title: Some("  Nightly  ".to_string()),
-                bound_to: Some("ignored-for-a-console-task".to_string()),
+                bound_to: Some("ignored-for-a-workspace-task".to_string()),
                 ..Default::default()
             }),
             ..new_task("  Check the build  ", daily())
@@ -127,7 +127,7 @@ async fn a_created_task_is_stored_enabled_and_announced() {
 /// A manual-only task has no next run, and a weekly one keeps its days sorted, each once.
 #[tokio::test]
 async fn a_task_is_stored_with_its_schedule_normalised() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-normalised");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-normalised");
     let manual = create(&state, new_task("Run", Schedule::Manual))
         .await
         .unwrap();
@@ -156,7 +156,7 @@ async fn a_task_is_stored_with_its_schedule_normalised() {
 /// A monthly schedule is stored as given, with a next run on its day of the month.
 #[tokio::test]
 async fn a_monthly_task_is_stored_with_its_next_run() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-monthly");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-monthly");
     let schedule = Schedule::Monthly {
         day: 31,
         time: TimeOfDay { hour: 9, minute: 0 },
@@ -173,13 +173,13 @@ async fn a_monthly_task_is_stored_with_its_next_run() {
     );
 }
 
-/// A project task is checked against its project, and keeps the console session it reports to.
+/// A project task is checked against its project, and keeps the hub session it reports to.
 #[tokio::test]
-async fn a_project_task_reports_to_a_console_session() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-project");
+async fn a_project_task_reports_to_a_hub_session() {
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-project");
     state
         .store
-        .insert_session(&bare_session("hub", SessionKind::Console))
+        .insert_session(&bare_session("hub", SessionKind::Hub))
         .unwrap();
     let task = create(
         &state,
@@ -204,21 +204,21 @@ async fn a_project_task_reports_to_a_console_session() {
 /// Each refusal of a create, with its code and message, leaving nothing stored.
 #[tokio::test]
 async fn a_create_is_refused_for_each_ill_formed_or_unopenable_task() {
-    let (state, dir) = console_with_project_and_accounts("scheduled-refusals");
+    let (state, dir) = workspace_with_project_and_accounts("scheduled-refusals");
     state
         .store
-        .insert_console(&crate::protocol::Console {
-            id: "console-2".to_string(),
+        .insert_workspace(&crate::protocol::Workspace {
+            id: "workspace-2".to_string(),
             workdir: dir.join("other").to_string_lossy().into_owned(),
-            ..crate::test_support::console(&dir)
+            ..crate::test_support::workspace(&dir)
         })
         .unwrap();
     let mut project_session = bare_session("worker", SessionKind::Project);
     project_session.project_id = Some("project-1".to_string());
     state.store.insert_session(&project_session).unwrap();
-    let mut other_console_session = bare_session("elsewhere", SessionKind::Console);
-    other_console_session.console_id = "console-2".to_string();
-    state.store.insert_session(&other_console_session).unwrap();
+    let mut other_hub_session = bare_session("elsewhere", SessionKind::Hub);
+    other_hub_session.workspace_id = "workspace-2".to_string();
+    state.store.insert_session(&other_hub_session).unwrap();
     let launch = |launch: ScheduledTaskLaunch| Some(launch);
     let past = now_millis() - 1;
     let cases: Vec<(NewScheduledTask, Code, &str)> = vec![
@@ -305,11 +305,11 @@ async fn a_create_is_refused_for_each_ill_formed_or_unopenable_task() {
         ),
         (
             NewScheduledTask {
-                console_id: "nope".to_string(),
+                workspace_id: "nope".to_string(),
                 ..new_task("Run", daily())
             },
-            error_code::UNKNOWN_CONSOLE,
-            "unknown console nope",
+            error_code::UNKNOWN_WORKSPACE,
+            "unknown workspace nope",
         ),
         (
             NewScheduledTask {
@@ -321,7 +321,7 @@ async fn a_create_is_refused_for_each_ill_formed_or_unopenable_task() {
         ),
         (
             NewScheduledTask {
-                console_id: "console-2".to_string(),
+                workspace_id: "workspace-2".to_string(),
                 project_id: Some("project-1".to_string()),
                 ..new_task("Run", daily())
             },
@@ -399,7 +399,7 @@ async fn a_create_is_refused_for_each_ill_formed_or_unopenable_task() {
 /// A turned-off account is refused as `open_session` refuses it.
 #[tokio::test]
 async fn a_create_naming_a_turned_off_account_is_refused() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-disabled-account");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-disabled-account");
     assert!(state.store.set_account_disabled("claude-a", true).unwrap());
     let new = NewScheduledTask {
         launch: Some(ScheduledTaskLaunch {
@@ -420,7 +420,7 @@ async fn a_create_naming_a_turned_off_account_is_refused() {
 /// account alone is checked as that account's agent, and stored without naming one.
 #[tokio::test]
 async fn a_task_without_an_agent_is_saved_by_the_agent_it_would_run_on() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-automatic-save");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-automatic-save");
     state
         .store
         .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::CODEX])
@@ -465,7 +465,7 @@ async fn a_task_without_an_agent_is_saved_by_the_agent_it_would_run_on() {
 async fn a_task_without_an_account_is_saved_whatever_state_the_accounts_are_in() {
     use crate::coordinator::test_support::hold_used_up;
 
-    let (state, _dir) = console_with_project_and_accounts("scheduled-no-account-save");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-no-account-save");
     state
         .store
         .set_added_agents_if_undecided(&[AgentId::CLAUDE])
@@ -520,7 +520,7 @@ async fn a_task_without_an_account_is_saved_whatever_state_the_accounts_are_in()
 /// An update changes what it names and keeps the rest; the result is announced.
 #[tokio::test]
 async fn an_update_changes_only_what_it_names() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-update");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-update");
     let task = create(&state, new_task("Run", daily())).await.unwrap();
     let mut events = state.subscribe();
     let updated = saved_task(
@@ -540,7 +540,7 @@ async fn an_update_changes_only_what_it_names() {
     assert_eq!(updated.prompt, "Another");
     assert_eq!(updated.schedule, Schedule::Manual);
     assert_eq!(updated.next_run_at, None);
-    assert_eq!(updated.console_id, task.console_id);
+    assert_eq!(updated.workspace_id, task.workspace_id);
     assert_eq!(updated.launch, task.launch);
     assert_eq!(updated.created_at, task.created_at);
     assert_eq!(
@@ -552,14 +552,14 @@ async fn an_update_changes_only_what_it_names() {
         [Event::ScheduledTaskUpserted { task: announced }] if *announced == updated
     ));
 
-    // Moved to the project, with `project_id` read beside `console_id`.
+    // Moved to the project, with `project_id` read beside `workspace_id`.
     let moved = saved_task(
         update_scheduled_task(
             &state,
             None,
             &task.id,
             ScheduledTaskChanges {
-                console_id: Some("console-1".to_string()),
+                workspace_id: Some("workspace-1".to_string()),
                 project_id: Some(Some("project-1".to_string())),
                 ..no_changes()
             },
@@ -571,16 +571,16 @@ async fn an_update_changes_only_what_it_names() {
 }
 
 /// A one-off whose time has passed may be edited without changing its schedule, but a schedule
-/// changed to a passed time is refused; so is a project without its console, and an unknown task.
+/// changed to a passed time is refused; so is a project without its workspace, and an unknown task.
 #[tokio::test]
 async fn an_update_is_refused_for_a_changed_passed_time_and_unknown_tasks() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-update-refusals");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-update-refusals");
     let past = now_millis() - 1;
     state
         .store
         .insert_scheduled_task(&ScheduledTask {
             id: "ran".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             project_id: None,
             launch: ScheduledTaskLaunch::default(),
             prompt: "Run".to_string(),
@@ -662,7 +662,7 @@ async fn an_update_is_refused_for_a_changed_passed_time_and_unknown_tasks() {
 /// it again from now. Each change is announced.
 #[tokio::test]
 async fn turning_a_task_off_and_on_clears_and_recomputes_its_next_run() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-enabled");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-enabled");
     let task = create(&state, new_task("Run", daily())).await.unwrap();
     let mut events = state.subscribe();
 
@@ -705,7 +705,7 @@ async fn turning_a_task_off_and_on_clears_and_recomputes_its_next_run() {
 /// Deleting a task announces it gone; a second delete is refused.
 #[tokio::test]
 async fn deleting_a_task_announces_it_and_refuses_it_twice() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-delete");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-delete");
     let task = create(&state, new_task("Run", daily())).await.unwrap();
     let mut events = state.subscribe();
     delete_scheduled_task(&state, &task.id).expect("deleted");
@@ -726,7 +726,7 @@ async fn deleting_a_task_announces_it_and_refuses_it_twice() {
 /// A one-off in the future is stored with its own time as the next run.
 #[tokio::test]
 async fn a_one_off_in_the_future_is_due_at_its_time() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-once-future");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-once-future");
     let run_at = now_millis() + 60 * 60 * 1000;
     let task = create(&state, new_task("Run", Schedule::Once { run_at }))
         .await
@@ -743,7 +743,7 @@ async fn a_used_up_or_signed_out_account_is_not_refused_at_save_time() {
         quota_unavailable_code, AccountQuota, QuotaUnavailable, QuotaWindow, QuotaWindowKind,
     };
 
-    let (state, _dir) = console_with_project_and_accounts("scheduled-unusable-account");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-unusable-account");
     let config_dir = state
         .store
         .list_accounts()
@@ -802,7 +802,7 @@ async fn a_used_up_or_signed_out_account_is_not_refused_at_save_time() {
 /// apply to an update too (a blank prompt, launch settings `open_session` would refuse).
 #[tokio::test]
 async fn an_update_recomputes_the_next_run_and_is_refused_as_a_create_is() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-update-checks");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-update-checks");
     let task = create(&state, new_task("Run", daily())).await.unwrap();
 
     let hourly = Schedule::Hourly { minute: 30 };
@@ -860,14 +860,14 @@ async fn an_update_recomputes_the_next_run_and_is_refused_as_a_create_is() {
     assert_eq!(stored, updated);
 }
 
-/// Moving a project task to a console drops the console session it reported to, which only a
+/// Moving a project task to a workspace drops the hub session it reported to, which only a
 /// project task has.
 #[tokio::test]
-async fn moving_a_task_to_a_console_drops_its_report_to() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-move-to-console");
+async fn moving_a_task_to_a_workspace_drops_its_report_to() {
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-move-to-workspace");
     state
         .store
-        .insert_session(&bare_session("hub", SessionKind::Console))
+        .insert_session(&bare_session("hub", SessionKind::Hub))
         .unwrap();
     let task = create(
         &state,
@@ -890,7 +890,7 @@ async fn moving_a_task_to_a_console_drops_its_report_to() {
             None,
             &task.id,
             ScheduledTaskChanges {
-                console_id: Some("console-1".to_string()),
+                workspace_id: Some("workspace-1".to_string()),
                 project_id: Some(None),
                 ..no_changes()
             },
@@ -907,7 +907,7 @@ async fn moving_a_task_to_a_console_drops_its_report_to() {
 /// test above).
 #[tokio::test]
 async fn a_task_created_disabled_has_no_next_run_until_it_is_turned_on() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-create-disabled");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-create-disabled");
     let mut events = state.subscribe();
     let task = create(
         &state,
@@ -936,23 +936,23 @@ async fn a_task_created_disabled_has_no_next_run_until_it_is_turned_on() {
     assert!(on.next_run_at.is_some());
 }
 
-/// `project_id` of an update is tri-state: absent keeps the project, `null` makes a console task
-/// (dropping the console session it reported to), a project id makes a project task, and each
-/// result is checked against the console it ends up in.
+/// `project_id` of an update is tri-state: absent keeps the project, `null` makes a workspace task
+/// (dropping the hub session it reported to), a project id makes a project task, and each
+/// result is checked against the workspace it ends up in.
 #[tokio::test]
 async fn an_updates_project_id_keeps_clears_or_sets_the_project() {
-    let (state, dir) = console_with_project_and_accounts("scheduled-update-project");
+    let (state, dir) = workspace_with_project_and_accounts("scheduled-update-project");
     state
         .store
-        .insert_console(&crate::protocol::Console {
-            id: "console-2".to_string(),
+        .insert_workspace(&crate::protocol::Workspace {
+            id: "workspace-2".to_string(),
             workdir: dir.join("other").to_string_lossy().into_owned(),
-            ..crate::test_support::console(&dir)
+            ..crate::test_support::workspace(&dir)
         })
         .unwrap();
     state
         .store
-        .insert_session(&bare_session("hub", SessionKind::Console))
+        .insert_session(&bare_session("hub", SessionKind::Hub))
         .unwrap();
     let task = create(
         &state,
@@ -986,34 +986,34 @@ async fn an_updates_project_id_keeps_clears_or_sets_the_project() {
     assert_eq!(kept.project_id.as_deref(), Some("project-1"));
     assert_eq!(kept.launch.bound_to.as_deref(), Some("hub"));
 
-    // Another console alone cannot keep a project that is not its own.
+    // Another workspace alone cannot keep a project that is not its own.
     let err = update(ScheduledTaskChanges {
-        console_id: Some("console-2".to_string()),
+        workspace_id: Some("workspace-2".to_string()),
         ..no_changes()
     })
     .await
-    .expect_err("the project belongs to console-1");
+    .expect_err("the project belongs to workspace-1");
     assert_refused(
         &err,
         error_code::UNKNOWN_PROJECT,
         "unknown project project-1",
     );
     let stored = state.store.require_scheduled_task(&task.id).unwrap();
-    assert_eq!(stored.console_id, "console-1");
+    assert_eq!(stored.workspace_id, "workspace-1");
     assert_eq!(stored.project_id.as_deref(), Some("project-1"));
 
-    // `null` makes a console task of the same console, with no console session to report to.
-    let console_task = update(ScheduledTaskChanges {
+    // `null` makes a workspace task of the same workspace, with no hub session to report to.
+    let workspace_task = update(ScheduledTaskChanges {
         project_id: Some(None),
         ..no_changes()
     })
     .await
     .unwrap();
-    assert_eq!(console_task.project_id, None);
-    assert_eq!(console_task.launch.bound_to, None);
-    assert_eq!(console_task.console_id, "console-1");
+    assert_eq!(workspace_task.project_id, None);
+    assert_eq!(workspace_task.launch.bound_to, None);
+    assert_eq!(workspace_task.workspace_id, "workspace-1");
 
-    // A project id turns the console task back into a project task, `console_id` left out.
+    // A project id turns the workspace task back into a project task, `workspace_id` left out.
     let project_task = update(ScheduledTaskChanges {
         project_id: Some(Some("project-1".to_string())),
         ..no_changes()
@@ -1021,9 +1021,9 @@ async fn an_updates_project_id_keeps_clears_or_sets_the_project() {
     .await
     .unwrap();
     assert_eq!(project_task.project_id.as_deref(), Some("project-1"));
-    assert_eq!(project_task.console_id, "console-1");
+    assert_eq!(project_task.workspace_id, "workspace-1");
 
-    // An unknown project is refused, and a project of another console than the result's.
+    // An unknown project is refused, and a project of another workspace than the result's.
     let err = update(ScheduledTaskChanges {
         project_id: Some(Some("missing".to_string())),
         ..no_changes()
@@ -1032,12 +1032,12 @@ async fn an_updates_project_id_keeps_clears_or_sets_the_project() {
     .expect_err("an unknown project");
     assert_refused(&err, error_code::UNKNOWN_PROJECT, "unknown project missing");
     let err = update(ScheduledTaskChanges {
-        console_id: Some("console-2".to_string()),
+        workspace_id: Some("workspace-2".to_string()),
         project_id: Some(Some("project-1".to_string())),
         ..no_changes()
     })
     .await
-    .expect_err("the project belongs to console-1");
+    .expect_err("the project belongs to workspace-1");
     assert_refused(
         &err,
         error_code::UNKNOWN_PROJECT,
@@ -1102,7 +1102,7 @@ fn edit_attempts() -> usize {
 /// checks the launch settings, and the edit leaves the next run the scheduler moved on to.
 #[tokio::test]
 async fn an_edit_keeps_the_next_run_a_scheduler_take_moved_on_to() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-edit-take");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-edit-take");
     let (task, edit, resume) = task_with_a_held_edit(&state).await;
     let due = task.next_run_at.expect("a next run");
     let next = due + 24 * 60 * 60 * 1000;
@@ -1132,7 +1132,7 @@ async fn an_edit_keeps_the_next_run_a_scheduler_take_moved_on_to() {
 /// launch settings stays off, with no next run, once the edit lands.
 #[tokio::test]
 async fn an_edit_leaves_a_task_turned_off_meanwhile_off() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-edit-disable");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-edit-disable");
     let (task, edit, resume) = task_with_a_held_edit(&state).await;
     let off = saved_task(set_scheduled_task_enabled(&state, None, &task.id, false).unwrap());
     assert!(!off.enabled);
@@ -1155,7 +1155,7 @@ async fn an_edit_leaves_a_task_turned_off_meanwhile_off() {
 /// schedule.
 #[tokio::test]
 async fn overlapping_edits_of_different_fields_both_land() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-edit-overlap");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-edit-overlap");
     let (task, edit, resume) = task_with_a_held_edit(&state).await;
     let mut events = state.subscribe();
     let hourly = Schedule::Hourly { minute: 30 };
@@ -1203,17 +1203,17 @@ async fn overlapping_edits_of_different_fields_both_land() {
     ));
 }
 
-/// The console session a task reports to only has to be one of its console that the daemon holds:
+/// The hub session a task reports to only has to be one of its workspace that the daemon holds:
 /// a task naming one that is archived or still starting is saved, and its other fields stay
 /// editable, since whether it can take a session is decided when the task runs.
 #[tokio::test]
 async fn a_report_to_session_may_be_archived_or_starting_when_saved() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-report-to-status");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-report-to-status");
     for (id, status) in [
         ("archived-hub", SessionStatus::Archived),
         ("starting-hub", SessionStatus::Starting),
     ] {
-        let mut hub = bare_session(id, SessionKind::Console);
+        let mut hub = bare_session(id, SessionKind::Hub);
         hub.status = status;
         state.store.insert_session(&hub).unwrap();
         let task = create(
@@ -1252,7 +1252,7 @@ async fn a_report_to_session_may_be_archived_or_starting_when_saved() {
 /// is saved; one a create would take passes, and neither stores nor announces anything.
 #[tokio::test]
 async fn the_create_check_refuses_what_a_create_refuses_and_saves_nothing() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-check-new");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-check-new");
     let mut events = state.subscribe();
     let past = now_millis() - 1;
     let cases: Vec<(NewScheduledTask, Code, &str)> = vec![
@@ -1284,11 +1284,11 @@ async fn the_create_check_refuses_what_a_create_refuses_and_saves_nothing() {
         ),
         (
             NewScheduledTask {
-                console_id: "nope".to_string(),
+                workspace_id: "nope".to_string(),
                 ..new_task("Run", daily())
             },
-            error_code::UNKNOWN_CONSOLE,
-            "unknown console nope",
+            error_code::UNKNOWN_WORKSPACE,
+            "unknown workspace nope",
         ),
         (
             NewScheduledTask {
@@ -1354,14 +1354,14 @@ async fn the_create_check_refuses_what_a_create_refuses_and_saves_nothing() {
 /// it.
 #[tokio::test]
 async fn the_update_check_refuses_what_an_update_refuses_and_changes_nothing() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-check-update");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-check-update");
     let past = now_millis() - 1;
     let task = create(&state, new_task("Run", daily())).await.unwrap();
     state
         .store
         .insert_scheduled_task(&ScheduledTask {
             id: "ran".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             project_id: None,
             launch: ScheduledTaskLaunch::default(),
             prompt: "Once".to_string(),
@@ -1487,7 +1487,7 @@ async fn the_update_check_refuses_what_an_update_refuses_and_changes_nothing() {
 /// runs nothing: no run is recorded for a task it passes.
 #[tokio::test]
 async fn the_run_check_refuses_an_unknown_task_and_a_stopping_daemon_and_runs_nothing() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-check-run");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-check-run");
     let task = create(&state, new_task("Run", daily())).await.unwrap();
     let mut events = state.subscribe();
 
@@ -1533,7 +1533,7 @@ fn inline_script(text: &str, condition: ScriptCondition) -> ScheduledTaskScript 
 /// task; a task created without one has none.
 #[tokio::test]
 async fn a_script_step_is_stored_with_the_task() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-script-stored");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-script-stored");
     let file = script(
         ScriptSource::File {
             path: "  /usr/bin/check  ".to_string(),
@@ -1575,7 +1575,7 @@ async fn a_script_step_is_stored_with_the_task() {
 /// and the timeout's bounds themselves are accepted.
 #[tokio::test]
 async fn a_blank_script_or_a_timeout_out_of_range_is_refused() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-script-refused");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-script-refused");
     let create_with = |script: ScheduledTaskScript| {
         let state = state.clone();
         async move {
@@ -1641,7 +1641,7 @@ async fn a_blank_script_or_a_timeout_out_of_range_is_refused() {
 /// with any other condition, or no script, it is still required.
 #[tokio::test]
 async fn the_prompt_may_be_blank_only_for_a_script_that_never_starts_a_session() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-script-prompt");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-script-prompt");
     let never = create(
         &state,
         NewScheduledTask {
@@ -1708,7 +1708,7 @@ async fn the_prompt_may_be_blank_only_for_a_script_that_never_starts_a_session()
 /// and removes it with `Some(None)`, which makes the task one whose runs start the session at once.
 #[tokio::test]
 async fn an_update_leaves_replaces_or_clears_the_script_step() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-script-update");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-script-update");
     let first = inline_script("echo one", ScriptCondition::ExitCodeZero);
     let task = create(
         &state,
@@ -1803,7 +1803,7 @@ async fn an_update_leaves_replaces_or_clears_the_script_step() {
 /// never starts a session, is saved.
 #[tokio::test]
 async fn an_update_blanking_the_prompt_is_refused_unless_the_script_never_starts_a_session() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-script-blank-update");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-script-blank-update");
     let starting = create(
         &state,
         NewScheduledTask {
@@ -1877,7 +1877,7 @@ async fn an_update_blanking_the_prompt_is_refused_unless_the_script_never_starts
 /// (no catch-up) when the create leaves it at the default.
 #[tokio::test]
 async fn a_task_is_stored_with_its_catch_up_window() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-catch-up-stored");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-catch-up-stored");
     let default = create(&state, new_task("Run", daily())).await.unwrap();
     assert_eq!(default.catch_up_hours, 0);
     for hours in [1, 6, 12, 24, 72, 168] {
@@ -1906,7 +1906,7 @@ async fn a_task_is_stored_with_its_catch_up_window() {
 /// a create and by an update alike, and nothing is stored or changed.
 #[tokio::test]
 async fn a_catch_up_window_that_is_not_allowed_is_refused() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-catch-up-refused");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-catch-up-refused");
     let task = create(
         &state,
         NewScheduledTask {
@@ -1946,7 +1946,7 @@ async fn a_catch_up_window_that_is_not_allowed_is_refused() {
 /// An update changes the catch-up window only when it names one; any other change leaves it.
 #[tokio::test]
 async fn an_update_leaves_the_catch_up_window_unless_it_names_one() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-catch-up-update");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-catch-up-update");
     let task = create(
         &state,
         NewScheduledTask {
@@ -2011,7 +2011,7 @@ async fn an_update_leaves_the_catch_up_window_unless_it_names_one() {
 /// refused as an unreadable request by a create and an update alike.
 #[tokio::test]
 async fn a_yearly_schedule_is_stored_when_well_formed_and_refused_otherwise() {
-    let (state, _dir) = console_with_project_and_accounts("scheduled-yearly");
+    let (state, _dir) = workspace_with_project_and_accounts("scheduled-yearly");
     let yearly = |month, day| Schedule::Yearly {
         month,
         day,

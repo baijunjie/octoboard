@@ -13,7 +13,7 @@ import { createConfigurationReplies } from "./fixtureConfiguration";
 import { createGitReplies, GIT_REQUESTS } from "./fixtureGit";
 import { createAgentCliReplies } from "./fixtureAgentClis";
 import { createAccountGuards, createAccountReplies } from "./fixtureAccounts";
-import { createConsoleReplies } from "./fixtureConsoles";
+import { createWorkspaceReplies } from "./fixtureWorkspaces";
 import { createFixtureContext, mergeHandlers, neverReplied } from "./fixtureContext";
 import { createFileReplies, FILE_REQUESTS } from "./fixtureFiles";
 import { createLifecycleReplies } from "./fixtureLifecycle";
@@ -52,7 +52,7 @@ export const BROWSE_REQUESTS: ReadonlySet<string> = new Set<string>([...GIT_REQU
 /**
  * A `Daemon` with no connection behind it, for the gallery: the store holds the scenario's state as
  * it is, requests are answered from the scenario (`list_dir`, `list_pages`, the browse requests) or
- * accepted and ignored (settings and trusted folders are updated, a console is added or saved, and
+ * accepted and ignored (settings and trusted folders are updated, a workspace is added or saved, and
  * session-file inspections are answered explicitly and deleting sessions removes them), and the scenario's
  * notifications are raised once the app is listening.
  *
@@ -125,7 +125,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
   const replies = mergeHandlers(
     sessionReplies,
     questions.replies,
-    createConsoleReplies(context),
+    createWorkspaceReplies(context),
     createAccountReplies(context),
     createAgentCliReplies(context),
     createSettingsReplies(context),

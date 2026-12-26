@@ -11,18 +11,18 @@ archived descendants and bulk deletion. A locked session blocks the whole operat
 ## Deleting archived sessions
 
 An archived session can be deleted: one at a time, or at once every archived session of a project, every
-archived session under a console session, or every archived console session of a console. Deleting all at once always
+archived session under a hub session, or every archived hub session of a workspace. Deleting all at once always
 asks for confirmation. Deleting one also asks, except for an unused session (see "Deleting an unused session"
 below); a used session still asks even when its agent records are absent.
 
 **Deleting an archived owner deletes the archived sessions bound to it, at both levels**: an archived coordinator among
-them takes its own archived sessions along, so deleting an archived console session or an archived coordinator leaves no
+them takes its own archived sessions along, so deleting an archived hub session or an archived coordinator leaves no
 archived session under it. Left behind, reopening one of them would have no owner to come back with, and its binding
 would point at nothing. The confirmation says how many that is, counting both levels, before anything is deleted.
-Deleting every archived console session of a console, and deleting every archived session under a console session, take
+Deleting every archived hub session of a workspace, and deleting every archived session under a hub session, take
 the archived sessions under them in the same way, and the confirmation says how many. A coordinator that is not archived
 keeps its own sessions. Deleting an archived reporting session on its own leaves its owner alone, and neither deleting a
-project's archived sessions nor deleting the archived sessions under a console session touches a console session.
+project's archived sessions nor deleting the archived sessions under a hub session touches a hub session.
 
 - **Deleting removes Octoboard's record of the session**, for good, the last output Octoboard kept for it, the
   report panel pages it pushed (see `docs/product/report-panel.md`), and, for a session that received a handoff, its
@@ -41,8 +41,8 @@ project's archived sessions nor deleting the archived sessions under a console s
   refuses, and locked worktrees, with the choice of taking them along; the rules are in
   `docs/product/branch-and-worktree-cleanup.md`.
 
-Removing a project or deleting a console also deletes its archived sessions along with every other session record
-(see `docs/product/removing-projects.md` and "Deleting a console" in `docs/product/consoles.md`).
+Removing a project or deleting a workspace also deletes its archived sessions along with every other session record
+(see `docs/product/removing-projects.md` and "Deleting a workspace" in `docs/product/workspaces.md`).
 
 ## Deleting archived sessions whose conversation is gone
 
@@ -82,7 +82,7 @@ daemon, as after an update that moved them, or soon after the daemon starts, the
 ## Deleting an unused session
 
 A session that has **never been used** is deleted rather than archived: its action menu offers **Delete** in place of
-**Archive** — on its sidebar row and on its card in a focus mode, a console session's own card in its focus mode
+**Archive** — on its sidebar row and on its card in a focus mode, a hub session's own card in its focus mode
 included. Delete is disabled while locked.
 Its row and card offer a Delete shortcut under the same conditions (see "Session rows" in
 `docs/product/sidebar-session-rows.md`); this also applies to archived preview rows in focus mode.
@@ -94,9 +94,9 @@ A session is unused, whatever its status, while all of these hold:
   opened (see `docs/product/resuming-a-conversation-by-its-session-id.md`). When a session has a conversation is set in
   "Done, awaiting instructions and child sessions working" in `docs/product/session-statuses.md`.
 - **It is bound to no owner, or the user opened it.** A session the user opened bound to an owner — choosing a
-  console session under "Report to" in the session dialog, or opening it from a console session's focus mode (see
-  "A console session's focus mode" in `docs/product/focus-mode.md`) — can be unused. A session an agent started with
-  `open_session`, a console session's or a project session's, keeps Archive even before its first prompt lands: its
+  hub session under "Report to" in the session dialog, or opening it from a hub session's focus mode (see
+  "A hub session's focus mode" in `docs/product/focus-mode.md`) — can be unused. A session an agent started with
+  `open_session`, a hub session's or a project session's, keeps Archive even before its first prompt lands: its
   owner handed it work and expects it to exist.
 - **No session is bound to it.** A live owner with any session under it, in any status, keeps Archive.
 
@@ -219,7 +219,7 @@ when the option is ticked; the option cannot be changed meanwhile.
   ran under and every account of that agent known to Octoboard, since a session switched to another account leaves its
   original copy in the account it came from (see "Carrying the conversation" in
   `docs/product/switching-session-accounts.md`). The agent's default account (see "Agent config directories" in
-  `docs/product/consoles.md`) is looked in only for a session on the default account, or on an account that shares the
+  `docs/product/workspaces.md`) is looked in only for a session on the default account, or on an account that shares the
   default configuration with its last change of it complete, whose conversations are kept there (see
   `docs/product/sharing-the-default-configuration.md`). A session on any other account never has anything removed from
   the default account's directory, however that directory is spelled or reached through links — a copy an earlier

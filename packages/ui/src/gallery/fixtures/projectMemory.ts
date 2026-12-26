@@ -1,14 +1,14 @@
-import { consoleOf, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { Ui } from "../../fixtures/interact";
 import { byAgent, entryOf, PROJECT, PROJECT_SCOPE } from "../../fixtures/memoryBuilders";
 import type { MemoryEntry } from "../../protocol";
 import type { Scenario } from "../scenario";
 
-const console_ = consoleOf("c-1", "Main");
-const worker = sessionOf("s-app", console_.id, PROJECT.id, "Speed up the build", "idle");
+const workspace_ = workspaceOf("c-1", "Main");
+const worker = sessionOf("s-app", workspace_.id, PROJECT.id, "Speed up the build", "idle");
 // Memory is shown only while its setting is on.
-const state = snapshotState({ consoles: [console_], projects: [PROJECT], sessions: [worker], settings: { ...DEFAULT_SETTINGS, memory_enabled: true } });
+const state = snapshotState({ workspaces: [workspace_], projects: [PROJECT], sessions: [worker], settings: { ...DEFAULT_SETTINGS, memory_enabled: true } });
 
 /** An entry of the memory of the project's place, updated `minutes` minutes before the page loaded, by the user unless
  * `extra` says otherwise. Project entries have no local flag. */
@@ -33,7 +33,7 @@ export const projectMemoryScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project memory with entries",
-    description: "The project's own memory, opened from the project row's menu: the introduction says all project sessions share this memory. Rows have no tag and show when and by whom each was updated: by the agent whose session saved it, named (Codex, Claude Code), or by you. Console memory has the same list with its \"This machine only\" tag on marked entries.",
+    description: "The project's own memory, opened from the project row's menu: the introduction says all project sessions share this memory. Rows have no tag and show when and by whom each was updated: by the agent whose session saved it, named (Codex, Claude Code), or by you. Workspace memory has the same list with its \"This machine only\" tag on marked entries.",
     state,
     memory: { entries },
     steps: openProjectMemory,

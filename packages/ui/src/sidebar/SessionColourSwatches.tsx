@@ -1,14 +1,14 @@
 import React from "react";
 
-import { type ConsoleSessionColour } from "../protocol";
-import { sessionColourHex, CONSOLE_SESSION_COLOURS } from "../sessions/sessionColours";
+import { type HubSessionColour } from "../protocol";
+import { sessionColourHex, HUB_SESSION_COLOURS } from "../sessions/sessionColours";
 import { useOctoboardTheme } from "../preferences/theme";
 import { ColorSwatch, ColorSwatchPicker } from "../primitives";
 
 /** How many swatches a row holds; `grid-cols-8` below. */
 const COLUMNS = 8;
 
-/** The palette as a grid of swatches (the order of `CONSOLE_SESSION_COLOURS`), the content of the
+/** The palette as a grid of swatches (the order of `HUB_SESSION_COLOURS`), the content of the
  * action menu's Colour submenu. Choosing a swatch applies it at once and closes the menu; the arrow
  * keys only move focus, Enter or Space on the focused swatch chooses it.
  *
@@ -24,7 +24,7 @@ export function SessionColourSwatches({
 }: {
   /** The session's colour now. */
   colour: string | null | undefined;
-  onChoose: (colour: ConsoleSessionColour) => void;
+  onChoose: (colour: HubSessionColour) => void;
   onClose: () => void;
   /** The submenu's item, which names the list of swatches. */
   labelledBy: string | undefined;
@@ -33,7 +33,7 @@ export function SessionColourSwatches({
   autoFocus: boolean;
 }): React.ReactElement {
   const { resolved } = useOctoboardTheme();
-  const swatches = CONSOLE_SESSION_COLOURS.flatMap((entry) => {
+  const swatches = HUB_SESSION_COLOURS.flatMap((entry) => {
     const value = sessionColourHex(entry, resolved);
     return value ? [{ entry, value }] : [];
   });

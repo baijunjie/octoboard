@@ -4,28 +4,28 @@ import SwiftUI
 
 /// The dialogs that open a session.
 enum SessionDialogs {
-  /// The session dialog for a new session in `console`: a console session when `project` is nil, a project session
-  /// otherwise, bound to `owner` when given. A project session with no `owner` offers the choice of a console session
+  /// The session dialog for a new session in `workspace`: a hub session when `project` is nil, a project session
+  /// otherwise, bound to `owner` when given. A project session with no `owner` offers the choice of a hub session
   /// to report to.
   @MainActor
   static func newSession(
-    client: DeviceClient, navigation: Binding<NavigationState>, console: String, project: String?, owner: String?
+    client: DeviceClient, navigation: Binding<NavigationState>, workspace: String, project: String?, owner: String?
   ) -> SheetRoute {
     SheetRoute(id: "new-session") {
       SessionDialogView(
-        client: client, navigation: navigation, consoleID: console, projectID: project, ownerID: owner)
+        client: client, navigation: navigation, workspaceID: workspace, projectID: project, ownerID: owner)
     }
   }
 }
 
-/// Opens a console session, or a session under a project (see `docs/product/opening-sessions.md`). A project session
+/// Opens a hub session, or a session under a project (see `docs/product/opening-sessions.md`). A project session
 /// not fixed to its owner has two tabs: a new conversation, and resuming one started outside Octoboard by its session
 /// ID (`docs/product/resuming-a-conversation-by-its-session-id.md`), whose fields follow once the daemon has said where
 /// the conversation is held. The agent, account, model, effort and switches are settled by `LaunchChoices`.
 struct SessionDialogView: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
-  let consoleID: String
+  let workspaceID: String
   let projectID: String?
   let ownerID: String?
 
@@ -54,14 +54,14 @@ struct SessionDialogView: View {
   var body: some View {
     NavigationStack {
       Group {
-        if let console = store.consoles[consoleID] {
-          form(console: console, project: projectID.flatMap { store.projects[$0] })
+        if let workspace = store.workspaces[workspaceID] {
+          form(workspace: workspace, project: projectID.flatMap { store.projects[$0] })
         } else {
           LoadingIndicator()
         }
       }
       .navigationTitle(
-        Text(verbatim: l.shared(projectID == nil ? "dialog.consoleSession.title" : "dialog.session.title"))
+        Text(verbatim: l.shared(projectID == nil ? "dialog.hubSession.title" : "dialog.session.title"))
       )
       .navigationBarTitleDisplayModeInline()
     }
@@ -72,20 +72,20 @@ struct SessionDialogView: View {
   // MARK: - The form
 
   @ViewBuilder
-  private func form(console: ControlOutput.Console, project: ControlOutput.Project?) -> some View {
+  private func form(workspace: ControlOutput.Workspace, project: ControlOutput.Project?) -> some View {
     let context = store.launchContext(now: clock)
     // The user's own open, which the daemon lets onto an account last read as logged out, telling the session.
     let input = LaunchChoiceInput(
-      console: console, project: project, allowSignedOut: true, context: context,
+      workspace: workspace, project: project, allowSignedOut: true, context: context,
       defaultName: l.shared("settings.accounts.defaultName"))
     let resolved = LaunchChoices.resolve(picks, input)
-    let owners = OwnerChoices.offered(store.sessions, console: consoleID)
+    let owners = OwnerChoices.offered(store.sessions, workspace: workspaceID)
     let fixedOwner = ownerID.flatMap { store.sessions[$0] }
     let ownerGone = ownerID != nil && project != nil && !owners.contains { $0.id == ownerID }
     let resumable = project != nil && ownerID == nil
     let subject =
       project.map { l.app("session.context.project", l.isolated($0.name)) }
-      ?? l.app("session.context.console", l.isolated(console.name))
+      ?? l.app("session.context.workspace", l.isolated(workspace.name))
     let resuming = resumable && conversation == .resume
     let resolution = resuming ? resolution(project: project, context: context) : nil
     let record = recordTarget(resolution)
@@ -116,11 +116,11 @@ struct SessionDialogView: View {
         }
         if resuming {
           resumeFields(
-            console: console, project: project, resolution: resolution, record: record, settled: settled,
+            workspace: workspace, project: project, resolution: resolution, record: record, settled: settled,
             context: context)
         } else {
           newFields(
-            console: console, project: project, settled: settled, context: context, owners: owners,
+            workspace: workspace, project: project, settled: settled, context: context, owners: owners,
             fixedOwner: fixedOwner, subject: resumable ? nil : subject)
         }
       }
@@ -132,7 +132,7 @@ struct SessionDialogView: View {
         }
         ToolbarItem(placement: .confirmationAction) {
           Button {
-            submit(console: console, project: project, settled: settled, resolution: resolution, owners: owners)
+            submit(workspace: workspace, project: project, settled: settled, resolution: resolution, owners: owners)
           } label: {
             Text(verbatim: submitLabel(resolution))
           }
@@ -165,7 +165,7 @@ struct SessionDialogView: View {
 
   @ViewBuilder
   private func newFields(
-    console: ControlOutput.Console, project: ControlOutput.Project?, settled: LaunchChoice, context: LaunchContext,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, settled: LaunchChoice, context: LaunchContext,
     owners: [ControlOutput.Session], fixedOwner: ControlOutput.Session?, subject: String?
   ) -> some View {
     Section {
@@ -174,7 +174,8 @@ struct SessionDialogView: View {
       if let subject { contextHeader(subject) }
     }
     launchSections(
-      console: console, project: project, settled: settled, context: context, owners: owners, fixedOwner: fixedOwner)
+      workspace: workspace, project: project, settled: settled, context: context, owners: owners, fixedOwner: fixedOwner
+    )
   }
 
   private func contextHeader(_ subject: String) -> some View {
@@ -201,7 +202,7 @@ struct SessionDialogView: View {
 
   @ViewBuilder
   private func launchSections(
-    console: ControlOutput.Console, project: ControlOutput.Project?, settled: LaunchChoice, context: LaunchContext,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, settled: LaunchChoice, context: LaunchContext,
     owners: [ControlOutput.Session], fixedOwner: ControlOutput.Session?, fixed: Bool = false
   ) -> some View {
     AgentAccountSection(
@@ -230,9 +231,9 @@ struct SessionDialogView: View {
       display: settled.display, inherited: settled.inherited, model: settled.effective.model,
       effort: settled.effective.effort,
       heldSwitches: settled.overrides.compatibility.compactMapValues { $0 },
-      followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+      followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsWorkspace",
       note: l.shared(
-        project != nil ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote"),
+        project != nil ? "dialog.session.launchInheritanceNote" : "dialog.hubSession.launchInheritanceNote"),
       expanded: $advanced,
       onModel: { picks.setModel($0, agent: settled.choice.agent) },
       onEffort: { picks.setEffort($0, agent: settled.choice.agent) },
@@ -309,7 +310,7 @@ struct SessionDialogView: View {
 
   @ViewBuilder
   private func resumeFields(
-    console: ControlOutput.Console, project: ControlOutput.Project?, resolution: ResumeConversation.Resolution?,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, resolution: ResumeConversation.Resolution?,
     record: (agent: String, account: String?, name: String)?, settled: LaunchChoice, context: LaunchContext
   ) -> some View {
     let idProblem = ResumeConversation.idProblem(resumeID)
@@ -353,7 +354,8 @@ struct SessionDialogView: View {
         nameField($title)
       }
       launchSections(
-        console: console, project: project, settled: settled, context: context, owners: [], fixedOwner: nil, fixed: true
+        workspace: workspace, project: project, settled: settled, context: context, owners: [], fixedOwner: nil,
+        fixed: true
       )
     case nil where resolution?.notFound == true:
       // An ID no account holds still opens a session, on the agent and account the user picks.
@@ -361,7 +363,7 @@ struct SessionDialogView: View {
         nameField($title)
       }
       launchSections(
-        console: console, project: project, settled: settled, context: context, owners: [], fixedOwner: nil)
+        workspace: workspace, project: project, settled: settled, context: context, owners: [], fixedOwner: nil)
     default: EmptyView()
     }
   }
@@ -415,8 +417,8 @@ struct SessionDialogView: View {
     switch problem {
     case .heldInProject(let session, let project):
       l.shared("dialog.session.resumeHeldInProject", l.isolated(session), l.isolated(project))
-    case .heldInConsole(let session, let console):
-      l.shared("dialog.session.resumeHeldInConsole", l.isolated(session), l.isolated(console))
+    case .heldInWorkspace(let session, let workspace):
+      l.shared("dialog.session.resumeHeldInWorkspace", l.isolated(session), l.isolated(workspace))
     case .outsideProject: l.shared("daemon.conversation_outside_project")
     case .unavailable: l.shared("dialog.session.resumeUnavailable")
     case .lookupFailed(let error): l.failureSentence(error)
@@ -439,12 +441,12 @@ struct SessionDialogView: View {
   // MARK: - Submitting
 
   /// Sent as the session's title when the field is left empty, so it is data and carries no isolates.
-  private func defaultTitle(console: ControlOutput.Console, project: ControlOutput.Project?) -> String {
-    l.shared("session.defaultName", project?.name ?? console.name)
+  private func defaultTitle(workspace: ControlOutput.Workspace, project: ControlOutput.Project?) -> String {
+    l.shared("session.defaultName", project?.name ?? workspace.name)
   }
 
   private func submit(
-    console: ControlOutput.Console, project: ControlOutput.Project?, settled: LaunchChoice,
+    workspace: ControlOutput.Workspace, project: ControlOutput.Project?, settled: LaunchChoice,
     resolution: ResumeConversation.Resolution?, owners: [ControlOutput.Session]
   ) {
     // Pending while its request is out: a second press does nothing.
@@ -457,7 +459,7 @@ struct SessionDialogView: View {
     }
     let appearance = colorScheme.terminalAppearance
     let owner = ownerID ?? (conversation == .new ? owners.first { $0.id == pickedOwner }?.id : nil)
-    let title = defaultTitle(console: console, project: project)
+    let title = defaultTitle(workspace: workspace, project: project)
     // A running session is only gone to; any other launch starts on the session's own account or the chosen one.
     var account: String? = settled.choice.account
     var launch: () async -> Void
@@ -484,7 +486,7 @@ struct SessionDialogView: View {
       }
     default:
       let body = SessionRequests.openSession(
-        console: console.id, project: project?.id, owner: owner,
+        workspace: workspace.id, project: project?.id, owner: owner,
         resumeAgentSessionID: resuming ? resumeID : nil, choice: settled.choice, title: self.title,
         defaultTitle: title, overrides: settled.overrides, appearance: appearance)
       launch = {
@@ -519,9 +521,9 @@ struct SessionDialogView: View {
     }
   }
 
-  /// Selects the session, unless the sidebar has switched to another console meanwhile.
+  /// Selects the session, unless the sidebar has switched to another workspace meanwhile.
   private func select(_ session: ControlOutput.Session) {
-    if navigation.consoleID == nil || navigation.consoleID == session.consoleId {
+    if navigation.workspaceID == nil || navigation.workspaceID == session.workspaceId {
       navigation.selectSession(session)
     }
   }

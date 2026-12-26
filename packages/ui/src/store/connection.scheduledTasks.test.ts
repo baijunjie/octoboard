@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { expect, it, vi } from "vitest";
 
 import type { ConnectionState } from "../daemon-client";
-import { consoleOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
+import { workspaceOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
 import { scheduledTaskOf } from "../fixtures/scheduledTaskBuilders";
 import type { ClientRequestBody, Event, ScheduledTask, ScheduledTaskRun } from "../protocol";
 import { useScheduledTaskRuns } from "../scheduledTasks/useScheduledTaskRuns";
@@ -65,16 +65,16 @@ it("has a subscription on the inert daemon that hears nothing and unsubscribes",
   expect(unsubscribe()).toBeUndefined();
 });
 
-const owner = consoleOf("c", "Main");
+const owner = workspaceOf("c", "Main");
 const project = projectOf("p", owner.id, "Website");
 const task = scheduledTaskOf("t", owner.id, { project_id: project.id, schedule: { kind: "manual" }, next_run_at: null, created_at: 1, updated_at: 1 });
 const edited = { ...task, prompt: "Changed elsewhere" };
 const snapshot: Event = {
-  type: "snapshot", hosts: [], consoles: [owner], projects: [project], sessions: [], trusted_directories: [], settings: DEFAULT_SETTINGS,
+  type: "snapshot", hosts: [], workspaces: [owner], projects: [project], sessions: [], trusted_directories: [], settings: DEFAULT_SETTINGS,
   providers: [], git_statuses: [], agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [],
   home_dir: MACOS_MACHINE.homeDir, host: MACOS_MACHINE.host, keep_awake_held: false, shell_terminals: [], daemon_update: null, remote_access: null,
 };
-const create = { type: "create_scheduled_task", console_id: owner.id, project_id: project.id, prompt: task.prompt, schedule: task.schedule } as const;
+const create = { type: "create_scheduled_task", workspace_id: owner.id, project_id: project.id, prompt: task.prompt, schedule: task.schedule } as const;
 const upsert: Event = { type: "scheduled_task_upserted", task: edited };
 const deletion: Event = { type: "scheduled_task_deleted", task: task.id };
 const list = (tasks: ScheduledTask[], zone: string | null = null): Extract<Event, { type: "scheduled_tasks_listed" }> => ({ type: "scheduled_tasks_listed", id: null, tasks, time_zone: zone });
@@ -187,7 +187,7 @@ it.each(["reply first", "broadcast first"] as const)("keeps a created task's lat
 it.each([
   ["a task", deletion],
   ["its project", { type: "project_deleted", project: project.id }],
-  ["its console", { type: "console_deleted", console: owner.id }],
+  ["its workspace", { type: "workspace_deleted", workspace: owner.id }],
 ] as const)("does not restore a task from a late save after deleting %s", async (_label, event) => {
   const { daemon, answer, tasks } = await listed([task]);
   const update = daemon.request({ type: "update_scheduled_task", task: task.id, prompt: edited.prompt });

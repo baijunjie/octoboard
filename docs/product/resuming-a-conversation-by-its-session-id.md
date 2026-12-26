@@ -6,8 +6,8 @@ resume command takes — instead of starting a new one: a conversation the user 
 reopened, resumed or gone to rather than continued a second time, since one conversation is never shared by two
 sessions. The session dialog's **Resume conversation** tab, beside the default **New conversation** tab at the head of
 the dialog, does this. The tabs are offered for a project session only, from the project list, the conversation view's **New
-session** offer and a project's focus mode alike: the dialog for a console session has none, and neither has the dialog
-opened from a console session's focus mode, whose session always reports to that console session. A session started with
+session** offer and a project's focus mode alike: the dialog for a hub session has none, and neither has the dialog
+opened from a hub session's focus mode, whose session always reports to that hub session. A session started with
 the `open_session` tool never resumes one. A session can ask the user to do what the tab does, with the same limits,
 through `request_resume_session` (see `docs/product/requests-to-resume-a-conversation.md`).
 
@@ -45,7 +45,7 @@ An empty **Name prefix** field uses the same placeholder as in "The session dial
 | An archived session of this project | **Name prefix**, editable and showing only the current prefix; its agent and account, locked | **Reopen** — reopens that session (see "Reopening an archived session from the tab" below) |
 | An interrupted session of this project | **Name prefix**, showing only the current prefix, and its agent and account, all locked | **Resume** — resumes that session (see "Resuming or going to a session of this project from the tab" below) |
 | A session of this project that is starting or whose process is running | **Name prefix**, showing only the current prefix, and its agent and account, all locked | **Go to session** — selects that session (see "Resuming or going to a session of this project from the tab" below) |
-| A session of another project, or a console session, in any state | none; an alert directly under the field names that session and where it is (see "Naming a session outside the project" in this section) | disabled |
+| A session of another project, or a hub session, in any state | none; an alert directly under the field names that session and where it is (see "Naming a session outside the project" in this section) | disabled |
 | Nowhere | a warning directly under the field; then **Name prefix**, the **Agent** field with its agent and account pickers, and the Advanced section, as on the **New conversation** tab | **Open** — opens a new session resuming it on the agent and account picked (see "Opening a new session on a found conversation" below) |
 
 A conversation found nowhere is no verdict on the ID: an agent release may keep its records where Octoboard does not
@@ -65,7 +65,7 @@ holds the conversation whenever it has a name to show, including when it is the 
 **Which records are searched.** Every agent that is available and added, in its default account and in every stored
 account of it, each in the config directory a launch of that account would use: the account's own directory, or for the
 default account the directory the agent defaults to under the user's login shell environment (see "Agent config
-directories" in `docs/product/consoles.md`). When several accounts hold a record of the conversation, the one whose
+directories" in `docs/product/workspaces.md`). When several accounts hold a record of the conversation, the one whose
 record was written to last wins; for Grok Build that is judged by when its session directory last changed, so only
 approximately. When the login shell environment cannot be captured, the default accounts are searched in the
 directories the agents default to under the fallback environment a launch would use (see "The launch environment" in
@@ -83,8 +83,8 @@ warning under the locked field.
 
 **Naming a session outside the project.** The error for a conversation held outside the project names the session that
 holds it by its displayed name (see "Displayed names" in `docs/product/session-titles.md`), and where it is: the project
-it belongs to for another project's session, or the console for a console session. When the window does not know that
-session, or its project or console, the error says only that the conversation belongs to a session outside this project.
+it belongs to for another project's session, or the workspace for a hub session. When the window does not know that
+session, or its project or workspace, the error says only that the conversation belongs to a session outside this project.
 
 ## Reopening an archived session from the tab
 
@@ -126,7 +126,7 @@ the default account.
 - **A conversation already in Octoboard is refused.** No two sessions share one conversation: an ID that a session
   already records as its agent's conversation, live or archived, is refused. A session of the same project is named, and
   the user is told to resume or reopen that session instead (`conversation_in_session`); a session outside the project —
-  of another project, or a console session — is refused with that session's id (`conversation_outside_project`, with
+  of another project, or a hub session — is refused with that session's id (`conversation_outside_project`, with
   `session`); the error alert says only that the conversation belongs to a session outside the project, and the lookup
   the dialog then asks again names that session (see "Finding the conversation" above). The check is made again once the
   new session is recorded, so two requests for the same conversation cannot both succeed.
@@ -141,8 +141,8 @@ the default account.
   `conversation_to_resume_not_found`, which refused such an open, is no longer sent; a window still words it for an
   older daemon.
 - Every refusal comes before anything is recorded or launched: no session appears, and the reason is shown in an error
-  alert, the dialog staying open with what was entered. `open_session` also refuses an ID for a console session
-  (`resume_for_console_session`).
+  alert, the dialog staying open with what was entered. `open_session` also refuses an ID for a hub session
+  (`resume_for_hub_session`).
 - **The refusals about the conversation** — an ID that is not a conversation ID (`resume_id_invalid`) and a
   conversation already in a session (`conversation_in_session`, `conversation_outside_project`) — are shown in an error
   alert like any other failure of the open; once it is acknowledged, keyboard focus is back on the Session ID field.
@@ -168,7 +168,7 @@ description takes effect in it is in "What is injected on every launch" in `docs
 |---|---|---|
 | `archived_session` | `session` | An archived session of `project` records the conversation. |
 | `live_session` | `session` | A session of `project` that is not archived records it. |
-| `outside_project` | `session` | A session of another project, or a console session, records it, in any state; `session` is its id. |
+| `outside_project` | `session` | A session of another project, or a hub session, records it, in any state; `session` is its id. |
 | `record` | `agent`, `account` | No session records it; that agent's own records hold it in that account (an account id, or `null` for the agent's default account). |
 | `not_found` | — | No session records it and no searched account holds it. |
 

@@ -1,7 +1,7 @@
 //! Grok Build's trust store. For a project session it is carried from the session's own home to
 //! the user's: the entry Grok writes when its confirmation is accepted is put into the user's
 //! `trusted_folders.toml` unchanged, under the store's lock file and by replacing the file, as Grok
-//! itself writes it. For a console session nothing is carried: the console's directory is trusted
+//! itself writes it. For a hub session nothing is carried: the workspace's directory is trusted
 //! in the session's own copy of the store, for that launch alone ([`trust_for_this_launch`]).
 
 use std::ops::Range;
@@ -336,7 +336,7 @@ fn write_replacing(target: &Path, text: &str) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// A console's directory is trusted in the session's copy of the store alone: the entry reads
+    /// A workspace's directory is trusted in the session's copy of the store alone: the entry reads
     /// as Grok's own, the entries the copy carried stay byte for byte, a folder already trusted
     /// there is not written again, and a copy that does not read is left as it is.
     #[test]

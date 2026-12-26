@@ -6,28 +6,28 @@ import type { ArchiveViewState } from "../archive/ArchiveView";
 import { useLatest, useStableHandler } from "../components/hooks/useLatest";
 import { ringForAutomaticFocus } from "../input/lastInput";
 import { archiveKey } from "../navigation/history";
-import type { Console, Project } from "../protocol";
+import type { Workspace, Project } from "../protocol";
 import { indexSessions, NO_SESSIONS, sessionsOf } from "../sessions/sessionIndex";
 import { useSession } from "../store";
 import type { ArchiveScope } from "../sidebar/types";
 import { useDaemonStore } from "../store";
 
 /**
- * The archive view over the agent terminal's area: what it lists (`archiveScope`, the console, project or console
+ * The archive view over the agent terminal's area: what it lists (`archiveScope`, the workspace, project or hub
  * session it is for, and their archived sessions), whether it is open, and how far each scope's list was loaded and
  * scrolled for Back and Forward to put it back. `openArchive` opens it afresh and `closeArchive` closes it. Whichever way
  * it closes, focus it held goes on to the terminal (`handOffToTerminal`, which must also land from `<body>` and from the
  * closing view).
  */
 export function useArchiveView({
-  consoles,
+  workspaces,
   projects,
   revealArchive,
   sidebarOpen,
   closeSidebar,
   handOffToTerminal,
 }: {
-  consoles: ReadonlyMap<string, Console>;
+  workspaces: ReadonlyMap<string, Workspace>;
   projects: ReadonlyMap<string, Project>;
   /** Clears what covers the agent terminal's area, where the archive view is. */
   revealArchive: () => void;
@@ -40,25 +40,25 @@ export function useArchiveView({
   // Forward to put it back. A visit opened fresh (`openArchive`) forgets it and starts at the top.
   const archiveViewStates = useRef(new Map<string, ArchiveViewState>());
   const [archiveRestore, setArchiveRestore] = useState<ArchiveViewState>();
-  const archiveConsole = archiveScope ? consoles.get(archiveScope.console) : undefined;
+  const archiveWorkspace = archiveScope ? workspaces.get(archiveScope.workspace) : undefined;
   const archiveProjectId = archiveScope && "project" in archiveScope ? archiveScope.project : undefined;
   const archiveProject = archiveProjectId ? projects.get(archiveProjectId) : undefined;
-  const archiveConsoleSessionId = archiveScope && "consoleSession" in archiveScope ? archiveScope.consoleSession : undefined;
-  const archiveBoundTo = useSession(archiveConsoleSessionId);
+  const archiveHubSessionId = archiveScope && "hubSession" in archiveScope ? archiveScope.hubSession : undefined;
+  const archiveBoundTo = useSession(archiveHubSessionId);
   // The archive view closes by itself once what it lists is gone.
   const archiveOpen =
-    archiveConsole !== undefined &&
+    archiveWorkspace !== undefined &&
     (archiveProjectId === undefined || archiveProject !== undefined) &&
-    (archiveConsoleSessionId === undefined || archiveBoundTo !== undefined);
+    (archiveHubSessionId === undefined || archiveBoundTo !== undefined);
   // What the archive view lists, read here only while it is open, and the same array until one of
   // those sessions changes.
   const archiveSessions = useDaemonStore(
     useShallow((s) => {
-      if (!archiveOpen || !archiveConsole) return NO_SESSIONS;
+      if (!archiveOpen || !archiveWorkspace) return NO_SESSIONS;
       const index = indexSessions(s.sessions);
       if (archiveProject) return sessionsOf(index.byProject, archiveProject.id);
-      const inConsole = sessionsOf(index.byConsole, archiveConsole.id);
-      return archiveBoundTo ? inConsole : inConsole.filter((session) => session.kind === "console");
+      const inWorkspace = sessionsOf(index.byWorkspace, archiveWorkspace.id);
+      return archiveBoundTo ? inWorkspace : inWorkspace.filter((session) => session.kind === "hub");
     }),
   );
 
@@ -96,7 +96,7 @@ export function useArchiveView({
     handOffToTerminal();
   });
   const latestOpen = useLatest({ archiveOpen, archiveScope });
-  // A change of the scope that the user made: Back and Forward, a console switch, a session opened or selected from
+  // A change of the scope that the user made: Back and Forward, a workspace switch, a session opened or selected from
   // this window. Read from the latest render, as a session opened by a reply arrives after an await. The scope already
   // set commits nothing, which would leave the flag standing for a later close nobody made.
   const setArchiveScopeByUser = useStableHandler((scope: ArchiveScope | undefined) => {
@@ -114,7 +114,7 @@ export function useArchiveView({
   return {
     archiveScope,
     setArchiveScopeByUser,
-    archiveConsole,
+    archiveWorkspace,
     archiveProject,
     archiveBoundTo,
     archiveOpen,

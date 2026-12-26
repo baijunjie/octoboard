@@ -7,14 +7,14 @@ use crate::coordinator::launch::relaunch_session_with;
 use crate::coordinator::launch::LaunchEdit;
 use crate::coordinator::open::OpenRequest;
 use crate::protocol::{
-    error_code, Account, AgentId, Availability, Console, Origin, Project, ProjectAccount,
-    ProjectSource, RequestBody, Role, Session, SessionKind, SessionStatus,
+    error_code, Account, AgentId, Availability, Origin, Project, ProjectAccount, ProjectSource,
+    RequestBody, Role, Session, SessionKind, SessionStatus, Workspace,
 };
 use crate::session::term;
 use crate::state::AppState;
 use crate::store::LOCAL_HOST_ID;
 use crate::test_support::{
-    code_of, console_session, console_with_project_and_accounts, idle_stand_in, project_session,
+    code_of, hub_session, idle_stand_in, project_session, workspace_with_project_and_accounts,
     ScratchDir,
 };
 use anyhow::Result;
@@ -23,10 +23,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub(super) fn console(default_agent: AgentId, workdir: &Path) -> Console {
-    Console {
-        id: "console-1".to_string(),
-        name: "Console".to_string(),
+pub(super) fn workspace(default_agent: AgentId, workdir: &Path) -> Workspace {
+    Workspace {
+        id: "workspace-1".to_string(),
+        name: "Workspace".to_string(),
         workdir: workdir.to_string_lossy().into_owned(),
         default_agent,
         project_session_agent: None,
@@ -34,15 +34,15 @@ pub(super) fn console(default_agent: AgentId, workdir: &Path) -> Console {
         launch: Default::default(),
         project_session_launch: Default::default(),
         icon: None,
-        console_session_prompt: None,
+        hub_session_prompt: None,
         created_at: 0,
         versions: Default::default(),
     }
 }
 
-/// A console workdir inside a store's scratch directory, kept apart from the database, which
-/// deleting the console would otherwise wipe.
-pub(super) fn console_workdir_in(dir: &Path) -> PathBuf {
+/// A workspace workdir inside a store's scratch directory, kept apart from the database, which
+/// deleting the workspace would otherwise wipe.
+pub(super) fn workspace_workdir_in(dir: &Path) -> PathBuf {
     let workdir = dir.join("workdir");
     std::fs::create_dir(&workdir).expect("workdir");
     workdir
@@ -54,10 +54,10 @@ pub(super) fn temp_dir(name: &str) -> ScratchDir {
 
 /// A project with nothing of its own set for the session's agent, scratch-built for the tests
 /// that read its settings.
-pub(super) fn project_of(console_id: &str, id: &str) -> Project {
+pub(super) fn project_of(workspace_id: &str, id: &str) -> Project {
     Project {
         id: id.to_string(),
-        console_id: console_id.to_string(),
+        workspace_id: workspace_id.to_string(),
         host_id: LOCAL_HOST_ID.to_string(),
         name: id.to_string(),
         path: format!("/tmp/{id}"),
@@ -116,11 +116,11 @@ pub(super) fn shell_env(
 /// owner. Both a late process and a late refusal must leave that archive intact.
 pub(super) async fn archive_during_relaunch(switching: bool, succeeds: bool) {
     use SessionStatus::{Archived, Idle, Interrupted};
-    let (state, dir) = console_with_project_and_accounts("coordinator-archive-during-relaunch");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-archive-during-relaunch");
     std::fs::create_dir_all(dir.join("claude-a")).unwrap();
     state
         .store
-        .insert_session(&console_session("hub", Idle))
+        .insert_session(&hub_session("hub", Idle))
         .unwrap();
     state
         .store
@@ -242,7 +242,7 @@ pub(super) fn stub_shell(
     move || Ok(env)
 }
 
-/// A project session bound to the console session `owner`, titled by its id so a refusal that
+/// A project session bound to the hub session `owner`, titled by its id so a refusal that
 /// names it can be read back.
 pub(super) fn bound_session(id: &str, status: SessionStatus, owner: &str) -> Session {
     Session {
@@ -257,7 +257,7 @@ pub(super) fn status_of(state: &Arc<AppState>, id: &str) -> Option<SessionStatus
     state.store.get_session(id).unwrap().map(|s| s.status)
 }
 
-/// A coordinator in `status` under the console session `owner`: bound to it after it was
+/// A coordinator in `status` under the hub session `owner`: bound to it after it was
 /// opened.
 pub(super) fn bound_coordinator(id: &str, status: SessionStatus, owner: &str) -> Session {
     Session {
@@ -266,19 +266,19 @@ pub(super) fn bound_coordinator(id: &str, status: SessionStatus, owner: &str) ->
     }
 }
 
-/// `console_with_project_and_accounts` plus a second console and a second project of the
+/// `workspace_with_project_and_accounts` plus a second workspace and a second project of the
 /// first, with `sessions` recorded and the ones in `live` given a stand-in process.
 pub(super) fn binding_fixture(
     name: &str,
     sessions: Vec<Session>,
     live: &[&str],
 ) -> (Arc<AppState>, ScratchDir, Vec<crate::test_support::StandIn>) {
-    let (state, dir) = console_with_project_and_accounts(&format!("coordinator-{name}"));
+    let (state, dir) = workspace_with_project_and_accounts(&format!("coordinator-{name}"));
     state
         .store
-        .insert_console(&Console {
-            id: "console-2".to_string(),
-            ..console(AgentId::CLAUDE, &dir.join("no-such-workdir-2"))
+        .insert_workspace(&Workspace {
+            id: "workspace-2".to_string(),
+            ..workspace(AgentId::CLAUDE, &dir.join("no-such-workdir-2"))
         })
         .unwrap();
     let project_1 = state.store.get_project("project-1").unwrap().unwrap();
@@ -356,12 +356,12 @@ pub(super) fn no_process_with_conversation(id: &str, agent: AgentId, owner: &str
     }
 }
 
-/// What opens a console session of the console `state_for_opening` sets up.
+/// What opens a hub session of the workspace `state_for_opening` sets up.
 pub(super) fn open_request() -> OpenRequest {
     OpenRequest {
         default_title: None,
         compatibility: Default::default(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         agent: None,
         account: None,
@@ -379,10 +379,10 @@ pub(super) fn open_request() -> OpenRequest {
 
 pub(super) fn state_for_opening(name: &str) -> (Arc<AppState>, ScratchDir) {
     let (state, dir) = crate::test_support::app_state(name);
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     (state, dir)
 }
@@ -398,12 +398,12 @@ pub(super) async fn wait_until(mut done: impl FnMut() -> bool) {
 /// The id [`resolve_owner`] resolves a request for an owner to, for the tests of its rules.
 pub(super) fn resolve_bound_to(
     state: &Arc<AppState>,
-    console_id: &str,
+    workspace_id: &str,
     project_id: Option<&str>,
     kind: SessionKind,
     requested: Option<String>,
 ) -> Result<Option<String>> {
-    Ok(resolve_owner(state, console_id, project_id, kind, requested)?.map(|owner| owner.id))
+    Ok(resolve_owner(state, workspace_id, project_id, kind, requested)?.map(|owner| owner.id))
 }
 
 /// Starts the terminal `id` in a holder of `dir`, running `script` in bash at `size`, and leaves

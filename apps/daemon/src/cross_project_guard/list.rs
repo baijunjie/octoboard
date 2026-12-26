@@ -36,7 +36,7 @@ pub struct GuardList {
     /// launch and the other projects of a monorepo included.
     #[serde(default)]
     pub repository: Option<String>,
-    /// The roots of the other registered projects, whatever console they are in.
+    /// The roots of the other registered projects, whatever workspace they are in.
     pub projects: Vec<GuardedProject>,
     /// Directories that pass whatever project holds them: the agents' configuration and data
     /// directories, Octoboard's data directory (the session scratch directories included) and the
@@ -61,7 +61,7 @@ struct Inputs {
     shared: Vec<String>,
 }
 
-/// The list for `session`'s launch, or `None` where no guard is injected: a console session, and
+/// The list for `session`'s launch, or `None` where no guard is injected: a hub session, and
 /// any session while the setting is off, which is read here and so applies to sessions launched
 /// afterwards. The session's own project and the projects in its repository are never listed
 /// among the others: a session works in the whole repository, its linked worktrees included.

@@ -11,10 +11,10 @@ import { production, staging } from "./remoteDaemons";
 
 const GROUP = "Scheduled tasks";
 
-const { console: console_, web, api, consoleSession, sessions } = SAMPLE;
+const { workspace: workspace_, web, api, hubSession, sessions } = SAMPLE;
 
-/** A console with two projects and its console session, which a project task reports to. */
-const state = snapshotState({ consoles: [console_], projects: [web, api], sessions });
+/** A workspace with two projects and its hub session, which a project task reports to. */
+const state = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions });
 
 /** The same window where Claude Code has two accounts beside its default one, for a task's account picker: Work, whose
  * session window is used up, and Personal, each with a reading as the default account has. */
@@ -31,8 +31,8 @@ const claudeAccountsState: typeof state = {
   ],
 };
 
-/** A window with no console at all, which a task could not start a session in. */
-const noConsoleState = snapshotState({ consoles: [], projects: [], sessions: [] });
+/** A window with no workspace at all, which a task could not start a session in. */
+const noWorkspaceState = snapshotState({ workspaces: [], projects: [], sessions: [] });
 
 const LONG_NAME = "Quarterly cross-team dependency, licence and security audit for every service in the monorepo and its mirrors";
 const LONG_PROMPT = [
@@ -44,44 +44,44 @@ const LONG_PROMPT = [
 const LATEST_DEPS_RUN = minutesAgo(50);
 
 /** The tasks the page lists, oldest first, one of every schedule kind: the first, which the page shows, is a project
- * task that reports to the console session; one is off and one has a name and prompt too long for a row. Their next runs
+ * task that reports to the hub session; one is off and one has a name and prompt too long for a row. Their next runs
  * are the daemon's own for their schedules, in `zone` (the window's own where `undefined`). */
 function tasksIn(zone?: string): ScheduledTask[] {
   return [
-    scheduledTaskOf("t-deps", console_.id, {
+    scheduledTaskOf("t-deps", workspace_.id, {
       project_id: web.id,
-      launch: { title: "Weekly dependency review", agent: "claude", compatibility: {}, bound_to: consoleSession.id },
+      launch: { title: "Weekly dependency review", agent: "claude", compatibility: {}, bound_to: hubSession.id },
       prompt: "Review the open dependency updates and open a pull request for the safe ones.\nList the ones that need a decision.",
       schedule: { kind: "weekly", time: { hour: 9, minute: 30 }, days: ["monday", "wednesday", "friday"] },
       last_run_at: LATEST_DEPS_RUN,
       catch_up_hours: 12,
     }, zone),
-    scheduledTaskOf("t-report", console_.id, {
+    scheduledTaskOf("t-report", workspace_.id, {
       launch: { title: "Morning report", compatibility: {} },
       prompt: "Summarise yesterday's commits across every project and post the summary as a page.",
       schedule: { kind: "daily", time: { hour: 8, minute: 0 } },
       last_run_at: minutesAgo(60 * 9),
     }, zone),
-    scheduledTaskOf("t-index", console_.id, {
+    scheduledTaskOf("t-index", workspace_.id, {
       project_id: api.id,
       prompt: "Check the search index health and report anything that looks stale.",
       schedule: { kind: "hourly", minute: 15 },
       last_run_at: minutesAgo(40),
     }, zone),
-    scheduledTaskOf("t-wrap", console_.id, {
+    scheduledTaskOf("t-wrap", workspace_.id, {
       launch: { title: "Wrap-up notes", compatibility: {} },
       prompt: "Write today's wrap-up notes from the sessions that ran.",
       schedule: { kind: "weekdays", time: { hour: 17, minute: 30 } },
       last_run_at: minutesAgo(60 * 22),
     }, zone),
-    scheduledTaskOf("t-ledger", console_.id, {
+    scheduledTaskOf("t-ledger", workspace_.id, {
       project_id: api.id,
       launch: { title: "Month-end ledger close", compatibility: {} },
       prompt: "Reconcile the month's invoices against the ledger and list the ones that do not match.",
       schedule: { kind: "monthly", day: 31, time: { hour: 9, minute: 0 } },
       last_run_at: minutesAgo(60 * 24 * 12),
     }, zone),
-    scheduledTaskOf("t-annual", console_.id, {
+    scheduledTaskOf("t-annual", workspace_.id, {
       launch: { title: "Annual licence renewal check", compatibility: {} },
       prompt: "List the licences that expire in the next quarter and who owns each.",
       // 29 February, the longest a day of a year can be, so the form shows its note about a year without it.
@@ -89,26 +89,26 @@ function tasksIn(zone?: string): ScheduledTask[] {
       last_run_at: minutesAgo(60 * 24 * 300),
       catch_up_hours: 168,
     }, zone),
-    scheduledTaskOf("t-release", console_.id, {
+    scheduledTaskOf("t-release", workspace_.id, {
       project_id: web.id,
       launch: { title: "Release announcement draft", compatibility: {} },
       prompt: "Draft the announcement for the release that goes out tomorrow.",
       // To the minute, as the form holds it: a task with seconds in its time would show the form as already changed.
       schedule: { kind: "once", run_at: Math.ceil((Date.now() + 30 * 3_600_000) / 60_000) * 60_000 },
     }, zone),
-    scheduledTaskOf("t-branches", console_.id, {
+    scheduledTaskOf("t-branches", workspace_.id, {
       launch: { title: "Clean up stale branches", compatibility: {} },
       prompt: "List the branches that were merged more than a month ago.",
       schedule: { kind: "manual" },
     }, zone),
-    scheduledTaskOf("t-backup", console_.id, {
+    scheduledTaskOf("t-backup", workspace_.id, {
       launch: { title: "Nightly backup check", compatibility: {} },
       prompt: "Confirm last night's backup finished and report its size.",
       schedule: { kind: "daily", time: { hour: 6, minute: 0 } },
       enabled: false,
       last_run_at: minutesAgo(60 * 80),
     }, zone),
-    scheduledTaskOf("t-long", console_.id, {
+    scheduledTaskOf("t-long", workspace_.id, {
       project_id: api.id,
       launch: { title: LONG_NAME, compatibility: {} },
       prompt: LONG_PROMPT,
@@ -122,7 +122,7 @@ const TASKS = tasksIn();
 /** A task whose schedule is of a kind a newer daemon sends that this client has no words for. It is the only task of its
  * scenario, since it is a state of the task's own, not of the list. The tag is outside the contract the types hold, so it
  * is written through `unknown`; a newer daemon would send a next run for it. */
-const NEWER_KIND_TASK = scheduledTaskOf("t-newer", console_.id, {
+const NEWER_KIND_TASK = scheduledTaskOf("t-newer", workspace_.id, {
   project_id: web.id,
   launch: { title: "Quarterly licence review", compatibility: {} },
   prompt: "Review the licences of every dependency added this quarter.",
@@ -134,7 +134,7 @@ const NEWER_KIND_TASK = scheduledTaskOf("t-newer", console_.id, {
 /** What the daemon refuses a listing with, as a database that cannot be read is told. */
 const LISTING_FAILURE = { code: "internal_error", params: { detail: "database is locked" }, message: "database is locked" };
 
-/** What the first task's runs hold: a session it started, one it started independent because the console session it was
+/** What the first task's runs hold: a session it started, one it started independent because the hub session it was
  * to report to was gone, one whose session is gone since, an account that was not signed in, and a launch that failed unforeseen. */
 const RUNS: ScheduledTaskRun[] = [
   scheduledRunOf("r-started", "t-deps", 50, { kind: "started", session: "s-web-1", started_independent: false }, { trigger: "scheduled", ran_at: LATEST_DEPS_RUN, due_at: LATEST_DEPS_RUN }),
@@ -240,14 +240,14 @@ const EARLIER_PLAIN_RUN = lastOccurrence(Date.now(), 9, 30, onPlainDay, 1);
 /** A Run now on the day of the earlier occurrence, in the afternoon, so it falls between the two scheduled runs. */
 const MANUAL_PLAIN_RUN = EARLIER_PLAIN_RUN + 5 * 3_600_000;
 
-/** The window the plain scenarios open on: the same console and projects, with the two sessions the plain task's runs
+/** The window the plain scenarios open on: the same workspace and projects, with the two sessions the plain task's runs
  * started (idle). */
 const plainSessions = [
-  consoleSession,
-  sessionOf("s-deps-1", console_.id, web.id, "Dependency review", "idle", { bound_to: consoleSession.id, started_at: LATEST_PLAIN_RUN }),
-  sessionOf("s-deps-2", console_.id, web.id, "Bump the Astro and Vite versions", "idle", { bound_to: consoleSession.id, started_at: MANUAL_PLAIN_RUN }),
+  hubSession,
+  sessionOf("s-deps-1", workspace_.id, web.id, "Dependency review", "idle", { bound_to: hubSession.id, started_at: LATEST_PLAIN_RUN }),
+  sessionOf("s-deps-2", workspace_.id, web.id, "Bump the Astro and Vite versions", "idle", { bound_to: hubSession.id, started_at: MANUAL_PLAIN_RUN }),
 ];
-const plainState = snapshotState({ consoles: [console_], projects: [web, api], sessions: plainSessions });
+const plainState = snapshotState({ workspaces: [workspace_], projects: [web, api], sessions: plainSessions });
 
 /** Tomorrow at `hour`:00 in the window's zone, to the minute as the form holds it. */
 function tomorrowAt(hour: number): number {
@@ -257,43 +257,43 @@ function tomorrowAt(hour: number): number {
   return day.getTime();
 }
 
-/** Six tasks with names and second lines that fit a row whole: a project task that reports to the console session (the
- * first, which the page shows), console tasks, a weekdays, a daily, an hourly and a one-off schedule, and one that is
+/** Six tasks with names and second lines that fit a row whole: a project task that reports to the hub session (the
+ * first, which the page shows), workspace tasks, a weekdays, a daily, an hourly and a one-off schedule, and one that is
  * off. */
 const PLAIN_TASKS: ScheduledTask[] = [
-  scheduledTaskOf("t-plain-deps", console_.id, {
+  scheduledTaskOf("t-plain-deps", workspace_.id, {
     project_id: web.id,
-    launch: { title: "Dependency review", agent: "claude", compatibility: {}, bound_to: consoleSession.id },
+    launch: { title: "Dependency review", agent: "claude", compatibility: {}, bound_to: hubSession.id },
     prompt: "Review the open dependency updates and open a pull request for the safe ones.\nList the ones that need a decision.",
     schedule: { kind: "weekly", time: { hour: 9, minute: 30 }, days: ["monday", "wednesday", "friday"] },
     last_run_at: LATEST_PLAIN_RUN,
   }),
-  scheduledTaskOf("t-plain-morning", console_.id, {
+  scheduledTaskOf("t-plain-morning", workspace_.id, {
     launch: { title: "Morning summary", compatibility: {} },
     prompt: "Summarise yesterday's commits across every project and post the summary as a page.",
     schedule: { kind: "daily", time: { hour: 8, minute: 0 } },
     last_run_at: minutesAgo(60 * 9),
   }),
-  scheduledTaskOf("t-plain-index", console_.id, {
+  scheduledTaskOf("t-plain-index", workspace_.id, {
     project_id: api.id,
     launch: { title: "Index health check", compatibility: {} },
     prompt: "Check the search index health and report anything that looks stale.",
     schedule: { kind: "hourly", minute: 15 },
     last_run_at: minutesAgo(40),
   }),
-  scheduledTaskOf("t-plain-wrap", console_.id, {
+  scheduledTaskOf("t-plain-wrap", workspace_.id, {
     launch: { title: "Wrap-up notes", compatibility: {} },
     prompt: "Write today's wrap-up notes from the sessions that ran.",
     schedule: { kind: "weekdays", time: { hour: 17, minute: 30 } },
     last_run_at: minutesAgo(60 * 22),
   }),
-  scheduledTaskOf("t-plain-release", console_.id, {
+  scheduledTaskOf("t-plain-release", workspace_.id, {
     project_id: web.id,
     launch: { title: "Release notes draft", compatibility: {} },
     prompt: "Draft the release notes for the version that goes out tomorrow.",
     schedule: { kind: "once", run_at: tomorrowAt(10) },
   }),
-  scheduledTaskOf("t-plain-backup", console_.id, {
+  scheduledTaskOf("t-plain-backup", workspace_.id, {
     launch: { title: "Nightly backup check", compatibility: {} },
     prompt: "Confirm last night's backup finished and report its size.",
     schedule: { kind: "daily", time: { hour: 6, minute: 0 } },
@@ -331,7 +331,7 @@ function exitedScript(code: number, held: boolean, stdout: string, stderr = "", 
 
 /** A task that checks the disk before it starts a session, and is running: its script is executing at the moment. It
  * archives its sessions as they finish, and its prompt is the session's opening task. */
-const DISK_TASK = scheduledTaskOf("t-disk", console_.id, {
+const DISK_TASK = scheduledTaskOf("t-disk", workspace_.id, {
   project_id: api.id,
   launch: { title: "Disk space check", agent: "claude", compatibility: {} },
   prompt: "Find what filled the disk and list what is safe to delete.",
@@ -344,7 +344,7 @@ const DISK_TASK = scheduledTaskOf("t-disk", console_.id, {
 
 /** A task with no name and no prompt, which only runs its script (a file with arguments) and starts no session, so the
  * script's file names it. */
-const NIGHTLY_TASK = scheduledTaskOf("t-nightly", console_.id, {
+const NIGHTLY_TASK = scheduledTaskOf("t-nightly", workspace_.id, {
   project_id: web.id,
   prompt: "",
   schedule: { kind: "daily", time: { hour: 3, minute: 0 } },
@@ -352,7 +352,7 @@ const NIGHTLY_TASK = scheduledTaskOf("t-nightly", console_.id, {
 });
 
 /** A task whose script decides whether the session starts, with runs of each kind its script can come to. */
-const WATCH_TASK = scheduledTaskOf("t-watch", console_.id, {
+const WATCH_TASK = scheduledTaskOf("t-watch", workspace_.id, {
   project_id: web.id,
   launch: { title: "Failing services watch", compatibility: {} },
   prompt: "Look into the services the script named and report what is failing.",
@@ -403,11 +403,11 @@ const WATCH_RUNS: ScheduledTaskRun[] = [
   ),
 ];
 
-/** The window the script scenarios open on: the console and projects, with the session the started run opened. */
+/** The window the script scenarios open on: the workspace and projects, with the session the started run opened. */
 const scriptState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [web, api],
-  sessions: [consoleSession, sessionOf("s-watch-1", console_.id, web.id, "Failing services watch", "idle", { bound_to: consoleSession.id, started_at: minutesAgo(72) })],
+  sessions: [hubSession, sessionOf("s-watch-1", workspace_.id, web.id, "Failing services watch", "idle", { bound_to: hubSession.id, started_at: minutesAgo(72) })],
 });
 
 /** Closes the sidebar's drawer that pressing the rail button leaves up in a narrow window, which would hide the page the
@@ -419,12 +419,12 @@ const runOf = (id: string): ScheduledTaskRun => RUNS.find((run) => run.id === id
 
 /** One task for each state a row can show, and two with a name too long for the row, one of them off. */
 const STATE_TASKS: ScheduledTask[] = [
-  scheduledTaskOf("t-state-on", console_.id, { launch: { title: "Morning report", compatibility: {} }, schedule: { kind: "daily", time: { hour: 8, minute: 0 } } }),
-  scheduledTaskOf("t-state-running", console_.id, { launch: { title: "Disk space check", compatibility: {} }, schedule: { kind: "hourly", minute: 15 }, script_running: true }),
-  scheduledTaskOf("t-state-off", console_.id, { launch: { title: "Nightly backup check", compatibility: {} }, schedule: { kind: "daily", time: { hour: 6, minute: 0 } }, enabled: false }),
-  scheduledTaskOf("t-state-off-running", console_.id, { launch: { title: "Clean up stale branches", compatibility: {} }, schedule: { kind: "manual" }, enabled: false, script_running: true }),
-  scheduledTaskOf("t-state-long", console_.id, { launch: { title: LONG_NAME, compatibility: {} }, schedule: { kind: "weekly", time: { hour: 10, minute: 0 }, days: ["tuesday", "thursday"] } }),
-  scheduledTaskOf("t-state-long-off", console_.id, { launch: { title: `Retired: ${LONG_NAME}`, compatibility: {} }, schedule: { kind: "monthly", day: 1, time: { hour: 9, minute: 0 } }, enabled: false }),
+  scheduledTaskOf("t-state-on", workspace_.id, { launch: { title: "Morning report", compatibility: {} }, schedule: { kind: "daily", time: { hour: 8, minute: 0 } } }),
+  scheduledTaskOf("t-state-running", workspace_.id, { launch: { title: "Disk space check", compatibility: {} }, schedule: { kind: "hourly", minute: 15 }, script_running: true }),
+  scheduledTaskOf("t-state-off", workspace_.id, { launch: { title: "Nightly backup check", compatibility: {} }, schedule: { kind: "daily", time: { hour: 6, minute: 0 } }, enabled: false }),
+  scheduledTaskOf("t-state-off-running", workspace_.id, { launch: { title: "Clean up stale branches", compatibility: {} }, schedule: { kind: "manual" }, enabled: false, script_running: true }),
+  scheduledTaskOf("t-state-long", workspace_.id, { launch: { title: LONG_NAME, compatibility: {} }, schedule: { kind: "weekly", time: { hour: 10, minute: 0 }, days: ["tuesday", "thursday"] } }),
+  scheduledTaskOf("t-state-long-off", workspace_.id, { launch: { title: `Retired: ${LONG_NAME}`, compatibility: {} }, schedule: { kind: "monthly", day: 1, time: { hour: 9, minute: 0 } }, enabled: false }),
 ];
 
 /** A zone the daemon reads schedules in that is not the window's own, so the page names it. */
@@ -461,7 +461,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled tasks page with several tasks",
     description:
-      "The rail's Scheduled tasks button, directly above Remote devices, is drawn as the current item while the page shows, and no console avatar button is drawn as the current one (no filled circle behind an avatar); it carries a green badge reading 9, the tasks that are enabled (ten are listed and Nightly backup check is off). The sidebar lists the tasks, oldest first, one row of two lines each, led by a glyph of the task's state (an alarm clock, crossed out and grey for the one that is off), with both lines starting in one column after it: the name (the first line of the prompt for the one with no name), then the schedule in short form and the name of what the task starts (\"Mon, Wed, Fri 9:30 AM · Web app\", \"Daily 8:00 AM\", \"Hourly :15\", \"Monthly, day 31 9:00 AM\", \"Yearly, Feb 29 9:00 AM\", a date for the one-off, \"Manual\"), fading at its end, and at the line's end a one-unit countdown to the next run (\"in 2 hr\", whose tooltip is the exact next run time) or Off for the one that is off. The long name is cut at the row's end. The first, a project task that reports to the console session, is selected: the header is its name and Run now, which stays beside a long name, then a quiet line of the target's icon and name and the schedule in words; below it one card holds two figures, Next run (the countdown over its time) and Last run (the time ago with an outcome mark, over its time); then two tabs, Settings (selected) and Run history: the Session card (Console and Project side by side, Name, Agent and account, Report to, Prompt, whose placeholder asks what the agent should do, the switch Archive sessions automatically, off, and Advanced settings), the Script card (only Source, set to None, as this task has no script), the Schedule card (the kind and the fields it needs in one row where the area is wide, and stacked where it is narrow; then the Catch up missed runs select, set to 12 hours, with its description under it; Enabled below) and the Delete card, with Save and Revert (disabled until something changes) pinned in a bar at the bottom of the area that stays in view while the form scrolls. Choose a narrow width to see the sidebar become a drawer.",
+      "The rail's Scheduled tasks button, directly above Remote devices, is drawn as the current item while the page shows, and no workspace avatar button is drawn as the current one (no filled circle behind an avatar); it carries a green badge reading 9, the tasks that are enabled (ten are listed and Nightly backup check is off). The sidebar lists the tasks, oldest first, one row of two lines each, led by a glyph of the task's state (an alarm clock, crossed out and grey for the one that is off), with both lines starting in one column after it: the name (the first line of the prompt for the one with no name), then the schedule in short form and the name of what the task starts (\"Mon, Wed, Fri 9:30 AM · Web app\", \"Daily 8:00 AM\", \"Hourly :15\", \"Monthly, day 31 9:00 AM\", \"Yearly, Feb 29 9:00 AM\", a date for the one-off, \"Manual\"), fading at its end, and at the line's end a one-unit countdown to the next run (\"in 2 hr\", whose tooltip is the exact next run time) or Off for the one that is off. The long name is cut at the row's end. The first, a project task that reports to the hub session, is selected: the header is its name and Run now, which stays beside a long name, then a quiet line of the target's icon and name and the schedule in words; below it one card holds two figures, Next run (the countdown over its time) and Last run (the time ago with an outcome mark, over its time); then two tabs, Settings (selected) and Run history: the Session card (Workspace and Project side by side, Name, Agent and account, Report to, Prompt, whose placeholder asks what the agent should do, the switch Archive sessions automatically, off, and Advanced settings), the Script card (only Source, set to None, as this task has no script), the Schedule card (the kind and the fields it needs in one row where the area is wide, and stacked where it is narrow; then the Catch up missed runs select, set to 12 hours, with its description under it; Enabled below) and the Delete card, with Save and Revert (disabled until something changes) pinned in a bar at the bottom of the area that stays in view while the form scrolls. Choose a narrow width to see the sidebar become a drawer.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, production] },
@@ -475,7 +475,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled tasks page, six tasks that fit their rows",
     description:
-      "The page with six tasks whose names and second lines each fit their row whole: a weekly, a daily, an hourly, a weekdays and a one-off schedule, one task that is off, and both kinds of target (the project's name, or the console's own). The first, Dependency review, is selected on its Settings tab: its header shows Next run and a Last run with a success mark. Unlike Scheduled tasks page with several tasks, no name is cut and no task has a long prompt.",
+      "The page with six tasks whose names and second lines each fit their row whole: a weekly, a daily, an hourly, a weekdays and a one-off schedule, one task that is off, and both kinds of target (the project's name, or the workspace's own). The first, Dependency review, is selected on its Settings tab: its header shows Next run and a Last run with a success mark. Unlike Scheduled tasks page with several tasks, no name is cut and no task has a long prompt.",
     state: plainState,
     scheduledTasks: { tasks: PLAIN_TASKS, runs: { "t-plain-deps": PLAIN_RUNS } },
     steps: [showPage, closeDrawer],
@@ -559,7 +559,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled task with its run history",
     description:
-      "The Run history view of the selected task (the second tab under the header, after Settings; the pinned Save and Revert bar is not there), most recent first, each run leading with a check or an alert mark and separated from the next by a hairline, with when it ran and what started it (its schedule, a catch-up or Run now): a session it started, as a link that shows that session; one it started independent, with a line saying it started without reporting to a console session, because the one it was to report to could not take it; one whose session no longer exists, which says so and has no link; and two launches that failed, each showing only Could not start a session and a Details button, whose popover holds the reason (see the scenario with it open).",
+      "The Run history view of the selected task (the second tab under the header, after Settings; the pinned Save and Revert bar is not there), most recent first, each run leading with a check or an alert mark and separated from the next by a hairline, with when it ran and what started it (its schedule, a catch-up or Run now): a session it started, as a link that shows that session; one it started independent, with a line saying it started without reporting to a hub session, because the one it was to report to could not take it; one whose session no longer exists, which says so and has no link; and two launches that failed, each showing only Could not start a session and a Details button, whose popover holds the reason (see the scenario with it open).",
     state,
     scheduledTasks: { tasks: TASKS, runs: { "t-deps": RUNS } },
     steps: [showPage, closeDrawer, (ui) => ui.press(ui.t("scheduledTasks.view.runs"))],
@@ -663,7 +663,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "New scheduled task form",
     description:
-      "New scheduled task in the sidebar's header opens the blank form under its own title, with no task selected in the sidebar: the Name field has focus, Console is the current console and Project is None (console session), Agent reads Automatic, led by a robot glyph, with one line under it saying which agent a run uses and no account picker beside it, there is no Advanced disclosure, the schedule is every day at 9:00 (the Time field is the application's own segmented field), the Catch up missed runs select below it reads Off and Enabled is on. Choosing Manual only for the schedule removes the Catch up select. Changing the schedule to a one-off shows the application's date and time field, whose calendar opens in a popover. Save and Cancel are pinned in a bar at the bottom, with no tabs, no run history and no Delete card; the Script card below Session holds Source set to None alone. Choosing a project in Project adds Report to; choosing another console puts Project back to None.",
+      "New scheduled task in the sidebar's header opens the blank form under its own title, with no task selected in the sidebar: the Name field has focus, Workspace is the current workspace and Project is None (hub session), Agent reads Automatic, led by a robot glyph, with one line under it saying which agent a run uses and no account picker beside it, there is no Advanced disclosure, the schedule is every day at 9:00 (the Time field is the application's own segmented field), the Catch up missed runs select below it reads Off and Enabled is on. Choosing Manual only for the schedule removes the Catch up select. Changing the schedule to a one-off shows the application's date and time field, whose calendar opens in a popover. Save and Cancel are pinned in a bar at the bottom, with no tabs, no run history and no Delete card; the Script card below Session holds Source set to None alone. Choosing a project in Project adds Report to; choosing another workspace puts Project back to None.",
     state,
     scheduledTasks: { tasks: TASKS },
     steps: [showPage, (ui) => ui.press(ui.t("scheduledTasks.new"))],
@@ -765,13 +765,13 @@ export const scheduledTasksScenarios: Scenario[] = [
   },
 
   {
-    id: "scheduled-tasks-no-console",
+    id: "scheduled-tasks-no-workspace",
     group: GROUP,
     category: "normal",
-    title: "Scheduled tasks page with no console",
+    title: "Scheduled tasks page with no workspace",
     description:
-      "A task starts a session in a console, so where none exists the content area shows the empty state alone, centred: the glyph, No consoles yet, a line saying a scheduled task starts its session in a console, and New console as its action. The sidebar lists nothing but the empty row (which is no button), and its New scheduled task button is unavailable, with the reason in its tooltip.",
-    state: noConsoleState,
+      "A task starts a session in a workspace, so where none exists the content area shows the empty state alone, centred: the glyph, No workspaces yet, a line saying a scheduled task starts its session in a workspace, and New workspace as its action. The sidebar lists nothing but the empty row (which is no button), and its New scheduled task button is unavailable, with the reason in its tooltip.",
+    state: noWorkspaceState,
     scheduledTasks: { tasks: [] },
     steps: [showPage],
   },

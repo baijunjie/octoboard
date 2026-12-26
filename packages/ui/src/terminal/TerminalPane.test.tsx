@@ -644,7 +644,7 @@ describe("handing focus on through the handle, as the closing archive view does"
   });
 });
 
-it("offers Add project in place of the select-a-session line while the console is bare", () => {
+it("offers Add project in place of the select-a-session line while the workspace is bare", () => {
   const onAddProject = vi.fn();
   const { container, handle, topBarButton, elsewhere, show } = mountEmpty({ onAddProject });
   const button = container.querySelector<HTMLButtonElement>("button:not([hidden])")!;

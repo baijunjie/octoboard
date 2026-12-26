@@ -192,7 +192,7 @@ extension Localizer {
   private var recoveryValues: [String: any CVarArg] {
     let values = [
       "git": "Git", "pathVar": "PATH", "enter": "Enter", "terminal": shared("common.terminal"),
-      "reopen": shared("sidebar.session.reopen"), "viewArchive": shared("sidebar.archive.consoleSessions"),
+      "reopen": shared("sidebar.session.reopen"), "viewArchive": shared("sidebar.archive.hubSessions"),
       "newSession": shared("sidebar.focus.newSession"), "retry": shared("connection.retry"),
       "browse": shared("common.browse"), "unlock": shared("sidebar.session.unlock"),
       "changeModel": shared("sidebar.session.changeModel"),

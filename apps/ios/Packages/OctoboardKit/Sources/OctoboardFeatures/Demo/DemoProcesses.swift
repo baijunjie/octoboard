@@ -5,7 +5,7 @@
   import Synchronization
 
   /// The demo daemon's answers for the Processes panel: a few trees of `p-octoboard`'s sessions, one kept project
-  /// process and one left behind, and one of the console session `s-coord`. Stop and Keep act on them.
+  /// process and one left behind, and one of the hub session `s-coord`. Stop and Keep act on them.
   enum DemoProcesses {
     private typealias F = ProtocolFixtures
 
@@ -91,8 +91,8 @@
       return true
     }
 
-    /// The trees a Processes panel lists for `target`: a console session's own, or, for the project, every tree but
-    /// the console session `s-coord`'s.
+    /// The trees a Processes panel lists for `target`: a hub session's own, or, for the project, every tree but
+    /// the hub session `s-coord`'s.
     private static func trees(ownedBy target: ControlInput.RequestBody.ListProcesses) -> [Tree] {
       if UserDefaults.standard.bool(forKey: "demoEmptyProcesses") { return [] }
       return trees.withLock { trees in

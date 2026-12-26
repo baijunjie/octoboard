@@ -63,7 +63,7 @@ it("names the agent of the account where the launch names an account alone", () 
   expect(mount({ account: "a-1", compatibility: {} }, true, { settings }).rows).toEqual([["Agent", "Codex"], ["Account", "Work"]]);
 });
 
-it("leaves out the session a console task reports to", () => {
+it("leaves out the session a workspace task reports to", () => {
   expect(mount({ agent: "codex", bound_to: "s-1", compatibility: {} }, false).rows).toEqual([["Agent", "Codex"], ["Account", "Automatic"]]);
 });
 

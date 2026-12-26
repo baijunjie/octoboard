@@ -1,0 +1,55 @@
+---
+title: "Erweiterungen"
+description: "Richte Konnektoren, Skills und Plugins an einer Stelle ein. Unterstützte Agenten können dieselbe Konfiguration nutzen und ihre Benutzereinstellungen beibehalten. Auf dem Marktplatz findest und installierst du Plugins."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Füge unter <strong>Einstellungen › Erweiterungen</strong> Konnektoren, Skills oder Plug-ins hinzu. Agenten, die sie unterstützen, können sie in neuen Sitzungen nutzen.
+
+[Erweiterung hinzufügen](#eine-erweiterung-hinzufügen) · [Erweiterung auf einen Arbeitsbereich beschränken](#eine-erweiterung-auf-einen-arbeitsbereich-beschränken)
+
+<Screenshot id="extension-settings" alt="Die Erweiterungseinstellungen mit den Tabs für Konnektoren, Skills, Plugins und den Marktplatz." />
+
+## Funktionen
+
+Du kannst drei Arten von Erweiterungen an einer Stelle hinzufügen und verwalten.
+
+- <strong>Konnektoren</strong> geben Agenten Zugriff auf Werkzeuge lokaler oder entfernter MCP-Server.
+- <strong>Skills</strong> liefern Anleitungen für wiederkehrende Aufgaben wie die Prüfung eines Pull Requests.
+- <strong>Plugins</strong> können Skills und MCP-Server bündeln, damit du sie gemeinsam hinzufügen kannst.
+
+<strong>Einschränkungen.</strong> Manche Agenten laden Skills und MCP-Server eines Plugins einzeln. Ob auch Subagenten, Befehle und Hooks funktionieren, hängt ebenfalls vom Agenten ab. Details stehen unter <strong>Unterstützung je Agent</strong>. Auch die unterstützten Verbindungsarten und Optionen für Konnektoren können je nach Agent variieren.
+
+## Warum es so funktioniert
+
+Wenn zwei Agenten denselben Konnektor für Code-Reviews jeweils in ihren Benutzereinstellungen eintragen, musst du bei einer neuen Serveradresse beide Konfigurationen ändern. {productName} speichert die Konnektorkonfiguration an einer Stelle und stellt sie geeigneten Agenten beim Sitzungsstart bereit. Eine Änderung genügt, damit neue und neu gestartete Sitzungen die neue Adresse verwenden.
+
+## Eine Erweiterung hinzufügen
+
+Öffne <strong>Einstellungen › Erweiterungen</strong>. Wähle unter <strong>Konnektoren</strong> die Aktion <strong>Hinzufügen</strong>, um einen lokalen oder entfernten MCP-Konnektor zu erstellen oder MCP-JSON zu importieren. Unter <strong>Skills</strong> oder <strong>Plugins</strong> kannst du Ordner oder ZIP-Archive importieren. Unter <strong>Marktplatz</strong> kannst du Plugins installieren.
+
+In der Plugin‑Liste des Marktplatzes siehst du die Version neben dem Namen und kannst bei installierten Plugins <strong>Deinstallieren</strong> wählen. Beim Entfernen eines Marktplatzes bleiben seine Plugins erhalten, außer du wählst die gemeinsame Deinstallation. Diese löscht sofort alle gespeicherten Versionen und Regeln.
+
+Fehlt ein Skill? Im Hinweis über dem Gespräch siehst du, was übersprungen wurde und welche Quelle bei gleichen Namen Vorrang hatte.
+
+<span id="eine-erweiterung-auf-eine-konsole-beschränken"></span>
+
+## Eine Erweiterung auf einen Arbeitsbereich beschränken
+
+Jede Regel legt Arbeitsbereiche, Sitzungstypen und Agenten fest. Eine passende Regel genügt, damit eine Sitzung die Erweiterung erhält. Neue Erweiterungen gelten in der Regel für alle Sitzungen. Änderungen greifen in neuen und neu gestarteten Sitzungen.
+
+Skills und MCP-Server eines Plugins folgen den Regeln des Plugins. Öffne zum Ändern in <strong>Plugins</strong> das Menü des zugehörigen Plugins und wähle <strong>Regeln</strong>.
+
+<Steps>
+
+1. Öffne im Menü der Erweiterung <strong>Regeln</strong>. Wähle unter <strong>Arbeitsbereiche</strong> die Option <strong>Ausgewählte Arbeitsbereiche</strong> und markiere nur den gewünschten Arbeitsbereich. Wähle <strong>Hub- und Projektsitzungen</strong> und <strong>Jeder Agent</strong>, um alle Agentensitzungen darin einzuschließen.
+2. Bearbeite oder entferne Regeln, die weitere Arbeitsbereiche erfassen, und wähle <strong>Sichern</strong>. Starte eine neue Sitzung oder starte eine vorhandene neu.
+
+</Steps>
+
+## Als Nächstes
+
+[Zur Dokumentationsübersicht](../../)

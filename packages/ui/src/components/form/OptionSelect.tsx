@@ -37,7 +37,7 @@ export type Option<T extends string> = {
   /** A status badge after the label ("Not added"), which never shrinks: the label gives way first (unless `badgeInLabel`). */
   badge?: string;
   /** Draws `badge` inside the label's fade, so the two give way together: for a badge that completes
-   * the label ("Same as console" and the value that resolves to) rather than qualifying it. */
+   * the label ("Same as workspace" and the value that resolves to) rather than qualifying it. */
   badgeInLabel?: boolean;
   isDisabled?: boolean;
 } & (

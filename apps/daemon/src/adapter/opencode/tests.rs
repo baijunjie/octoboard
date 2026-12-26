@@ -1332,8 +1332,8 @@ fn a_message_written_into_a_dialog_not_recognised_is_told_not_delivered() {
     use crate::protocol::{Event, Session, SessionStatus};
 
     let (state, dir) = crate::test_support::app_state("opencode-unrecognised-dialog");
-    let console = crate::test_support::console(&dir);
-    state.store.insert_console(&console).unwrap();
+    let workspace = crate::test_support::workspace(&dir);
+    state.store.insert_workspace(&workspace).unwrap();
     state
         .store
         .insert_session(&Session {

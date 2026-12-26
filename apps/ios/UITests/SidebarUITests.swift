@@ -1,12 +1,12 @@
 import XCTest
 
-/// The sidebar's navigation and the forms that create, rename and delete consoles, projects and sessions, with their
+/// The sidebar's navigation and the forms that create, rename and delete workspaces, projects and sessions, with their
 /// confirmations. The demo daemon applies each change and broadcasts it (`DemoRecords`), so the sidebar shows what the
 /// form did.
 final class SidebarUITests: UITestCase {
-  /// Choosing a session shows it; switching consoles shows that console's projects and sessions.
+  /// Choosing a session shows it; switching workspaces shows that workspace's projects and sessions.
   @MainActor
-  func testNavigatesSessionsAndConsoles() {
+  func testNavigatesSessionsAndWorkspaces() {
     launch(["-demoDevice", "0"])
     expectSessionList()
     let row = button(startingWith: "Update the features page,")
@@ -20,7 +20,7 @@ final class SidebarUITests: UITestCase {
     XCTAssertTrue(row.isSelected)
     XCTAssertTrue(row.isHittable)
     XCTAssertEqual(row.frame.minY, rowPosition, accuracy: 2)
-    tap("Switch console")
+    tap("Switch workspace")
     let octoboard = button(startingWith: "Octoboard").waitOrFail()
     let personal = button(startingWith: "Personal").waitOrFail()
     XCTAssertTrue(octoboard.isSelected)
@@ -29,35 +29,35 @@ final class SidebarUITests: UITestCase {
     XCTAssertTrue(octoboard.label.contains("Waiting for you"))
     XCTAssertTrue(personal.label.contains("1"))
     XCTAssertLessThan(octoboard.frame.minY, personal.frame.minY)
-    XCTAssertLessThan(personal.frame.minY, button("New console").waitOrFail().frame.minY)
-    selectConsoleMenuOption("Personal")
-    eventually("The console did not switch") { self.shownConsole() == "Personal" }
+    XCTAssertLessThan(personal.frame.minY, button("New workspace").waitOrFail().frame.minY)
+    selectWorkspaceMenuOption("Personal")
+    eventually("The workspace did not switch") { self.shownWorkspace() == "Personal" }
     button(startingWith: "Tidy the reading list,").waitOrFail()
     button(startingWith: "Review the iOS sidebar,").waitGone()
     expectSessionList()
-    tap("Switch console")
+    tap("Switch workspace")
     XCTAssertTrue(button(startingWith: "Personal").waitOrFail().isSelected)
     XCTAssertFalse(button(startingWith: "Octoboard").waitOrFail().isSelected)
     XCTAssertTrue(octoboard.label.contains("Waiting for you"))
-    selectConsoleMenuOption("Octoboard")
-    eventually("The Octoboard console was not selected again") { self.shownConsole() == "Octoboard" }
+    selectWorkspaceMenuOption("Octoboard")
+    eventually("The Octoboard workspace was not selected again") { self.shownWorkspace() == "Octoboard" }
     expectSessionList()
   }
 
   @MainActor
-  func testEmptyConsoleMenuExposesTheFullNameAndZero() {
+  func testEmptyWorkspaceMenuExposesTheFullNameAndZero() {
     launch(["-demoDevice", "0", "-demoLanguage", "ar", "-AppleTextDirection", "YES"] + largeTextArguments)
-    let switcher = "تبديل وحدة التحكم"
+    let switcher = "تبديل مساحة العمل"
     tap(switcher)
-    tap("وحدة تحكم جديدة")
-    let name = "A long console name for accessibility"
-    replaceText(in: field("أدخل اسمًا لوحدة التحكم"), with: name)
+    tap("مساحة عمل جديدة")
+    let name = "A long workspace name for accessibility"
+    replaceText(in: field("أدخل اسمًا لمساحة العمل"), with: name)
     tap("إنشاء")
-    eventually("The switcher does not announce the full console name") {
+    eventually("The switcher does not announce the full workspace name") {
       (self.button(switcher).value as? String)?.contains(name) == true
     }
     XCTAssertTrue(
-      (button(switcher).value as? String)?.contains("توجد جلسات في وحدات تحكم أخرى تنتظرك") == true)
+      (button(switcher).value as? String)?.contains("توجد جلسات في مساحات عمل أخرى تنتظرك") == true)
     tap(switcher)
     let empty = app.buttons.matching(
       NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", name, isolated(name))
@@ -84,7 +84,7 @@ final class SidebarUITests: UITestCase {
       let towardSidebar = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.42))
       inside.press(forDuration: 0.05, thenDragTo: towardSidebar)
       XCTAssertFalse(button("Hide sessions").exists)
-      XCTAssertFalse(button("Switch console").exists)
+      XCTAssertFalse(button("Switch workspace").exists)
       XCTAssertFalse(app.tabBars.firstMatch.exists)
 
       let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.45))
@@ -119,47 +119,47 @@ final class SidebarUITests: UITestCase {
     app.images["Waiting for you"].waitOrFail()
   }
 
-  /// A console is created from the console switcher, renamed in its settings and deleted after typing the word.
+  /// A workspace is created from the workspace switcher, renamed in its settings and deleted after typing the word.
   @MainActor
-  func testCreatesRenamesAndDeletesAConsole() {
+  func testCreatesRenamesAndDeletesAWorkspace() {
     launch(["-demoDevice", "0"])
     expectSessionList()
-    tap("Switch console")
-    tap("New console")
-    app.navigationBars["New console"].waitOrFail()
-    replaceText(in: field("Name this console"), with: "Research")
+    tap("Switch workspace")
+    tap("New workspace")
+    app.navigationBars["New workspace"].waitOrFail()
+    replaceText(in: field("Name this workspace"), with: "Research")
     tap("Create")
-    app.navigationBars["New console"].waitGone()
-    eventually("The new console is not shown") { self.shownConsole() == "Research" }
+    app.navigationBars["New workspace"].waitGone()
+    eventually("The new workspace is not shown") { self.shownWorkspace() == "Research" }
 
-    tap("Actions for console \(isolated("Research"))")
-    tap("Console settings")
-    let name = field("Name this console")
+    tap("Actions for workspace \(isolated("Research"))")
+    tap("Workspace settings")
+    let name = field("Name this workspace")
     name.waitOrFail()
     XCTAssertEqual(name.value as? String, "Research")
     replaceText(in: name, with: "Research lab")
     tap("Save")
-    eventually("The console was not renamed") { self.shownConsole() == "Research lab" }
+    eventually("The workspace was not renamed") { self.shownWorkspace() == "Research lab" }
 
-    tap("Actions for console \(isolated("Research lab"))")
-    tap("Delete console")
-    let question = app.alerts["Delete console"].waitOrFail()
-    text(containing: "The console \(isolated("Research lab")) will be deleted.").waitOrFail()
+    tap("Actions for workspace \(isolated("Research lab"))")
+    tap("Delete workspace")
+    let question = app.alerts["Delete workspace"].waitOrFail()
+    text(containing: "The workspace \(isolated("Research lab")) will be deleted.").waitOrFail()
     let delete = question.buttons["Delete"].waitOrFail()
     XCTAssertFalse(delete.isEnabled, "Delete works before the word is typed")
     replaceText(in: question.textFields.firstMatch, with: "DELETE")
     delete.tap()
     question.waitGone()
-    tap("Switch console")
+    tap("Switch workspace")
     XCTAssertFalse(button(startingWith: "Research lab").exists)
   }
 
-  /// A project is added from the console's actions, renamed and removed from its own menu.
+  /// A project is added from the workspace's actions, renamed and removed from its own menu.
   @MainActor
   func testAddsRenamesAndRemovesAProject() {
     launch(["-demoDevice", "0"])
     expectSessionList()
-    tap("Actions for console \(isolated("Octoboard"))")
+    tap("Actions for workspace \(isolated("Octoboard"))")
     tap("Add project")
     app.navigationBars["Add project"].waitOrFail()
     let name = field("Name").waitOrFail()
@@ -189,17 +189,17 @@ final class SidebarUITests: UITestCase {
     button(startingWith: "lab-notes").waitGone()
   }
 
-  /// A console session is opened from the sidebar, renamed and deleted from its menu; a used session is archived
+  /// A hub session is opened from the sidebar, renamed and deleted from its menu; a used session is archived
   /// through its confirmation.
   @MainActor
   func testOpensRenamesDeletesAndArchivesSessions() {
     launch(["-demoDevice", "0"])
     expectSessionList()
-    tap("New console session")
-    app.navigationBars["Open console session"].waitOrFail()
+    tap("New hub session")
+    app.navigationBars["Open hub session"].waitOrFail()
     replaceText(in: field("Name prefix"), with: "Plan the release")
     tap("Open")
-    app.navigationBars["Open console session"].waitGone()
+    app.navigationBars["Open hub session"].waitGone()
     text("Plan the release").waitOrFail()
     expectDetailTabs()
     backToSessions()

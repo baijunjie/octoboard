@@ -1,6 +1,6 @@
 import XCTest
 
-/// Sessions, projects, consoles, scheduled tasks and memory against a real daemon, each result compared with what a
+/// Sessions, projects, workspaces, scheduled tasks and memory against a real daemon, each result compared with what a
 /// second client reads from it.
 final class AcceptanceSessionsUITests: AcceptanceTestCase {
   // MARK: Following another client
@@ -12,9 +12,9 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     waitUntilIdle(session)
     try open()
     button("project-actions-\(project)").waitOrFail()
-    // A console session's row names its console after the title.
+    // A hub session's row names its workspace after the title.
     let row = { (title: String) in
-      self.button(startingWith: "\(self.isolated(title))｜\(self.isolated(self.console)), ")
+      self.button(startingWith: "\(self.isolated(title))｜\(self.isolated(self.workspace)), ")
     }
     XCTAssertTrue(row("Watched session").waitOrFail().label.contains(", Codex, Awaiting instructions"))
 
@@ -33,18 +33,18 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
   func testEachDeviceShowsItsOwnStateAndADroppedLinkComesBackAfresh() throws {
     let second = try Self.scratchHost(Self.secondHostVariable)
     let other = try DaemonPeer(port: second.daemonPort, key: second.daemonKey)
-    let otherConsole = "Second \(UUID().uuidString.prefix(8))"
-    let otherID = try makeConsole(otherConsole, on: other)
-    addTeardownBlock { try other.ask("delete_console", ["console": otherID]) }
+    let otherWorkspace = "Second \(UUID().uuidString.prefix(8))"
+    let otherID = try makeWorkspace(otherWorkspace, on: other)
+    addTeardownBlock { try other.ask("delete_workspace", ["workspace": otherID]) }
     let project = try addProject("library", name: "On the first")
     try open([host, second])
     button("project-actions-\(project)").waitOrFail()
 
     show(second)
-    choose(console: otherConsole)
+    choose(workspace: otherWorkspace)
     button("project-actions-\(project)").waitGone()
     show(host)
-    eventually("The first device's console is not the one shown") { self.shownConsole() == self.console }
+    eventually("The first device's workspace is not the one shown") { self.shownWorkspace() == self.workspace }
     button("project-actions-\(project)").waitOrFail()
 
     // What changes while the link is down can only reach the app in the snapshot of its next connection.
@@ -61,7 +61,7 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     homeTab("Devices").waitOrFail().tap()
     button(startingWith: device.name).waitOrFail().tap()
     homeTab("Sessions").waitOrFail().tap()
-    button("Switch console").waitOrFail()
+    button("Switch workspace").waitOrFail()
   }
 
   // MARK: Projects
@@ -69,7 +69,7 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
   @MainActor
   func testAddsEditsTagsAndRemovesAProject() throws {
     try open()
-    tap("Actions for console \(isolated(console))")
+    tap("Actions for workspace \(isolated(workspace))")
     tap("Add project")
     app.navigationBars["Add project"].waitOrFail()
     replaceText(in: field("Ex. ~/code"), with: host.fixture("added-later"))
@@ -164,23 +164,23 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     try String(contentsOf: URL(fileURLWithPath: host.fixture(path)), encoding: .utf8)
   }
 
-  // MARK: Consoles
+  // MARK: Workspaces
 
   @MainActor
-  func testCreatesEditsAndDeletesAConsole() throws {
+  func testCreatesEditsAndDeletesAWorkspace() throws {
     let name = "Made in the app \(UUID().uuidString.prefix(6))"
     try open()
-    tap("Switch console")
-    tap("New console")
-    app.navigationBars["New console"].waitOrFail()
-    replaceText(in: field("Name this console"), with: name)
-    tapSheetAction("Create", in: "New console")
-    app.navigationBars["New console"].waitGone()
-    eventually("The new console is not shown") { self.shownConsole() == name }
-    let made = try id("consoles", where: "name", is: name, on: peer)
+    tap("Switch workspace")
+    tap("New workspace")
+    app.navigationBars["New workspace"].waitOrFail()
+    replaceText(in: field("Name this workspace"), with: name)
+    tapSheetAction("Create", in: "New workspace")
+    app.navigationBars["New workspace"].waitGone()
+    eventually("The new workspace is not shown") { self.shownWorkspace() == name }
+    let made = try id("workspaces", where: "name", is: name, on: peer)
 
-    consoleAction("Console settings", name)
-    app.navigationBars["Console settings"].waitOrFail()
+    workspaceAction("Workspace settings", name)
+    app.navigationBars["Workspace settings"].waitOrFail()
     tap("Choose image")
     let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
     tapCentre(of: photo.waitOrFail(20))
@@ -188,66 +188,66 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     let advanced = button("Advanced")
     for _ in 0..<4 where !(advanced.exists && advanced.isHittable) { app.swipeUp(velocity: .slow) }
     advanced.tap()
-    let instructions = field("Write instructions for console sessions")
+    let instructions = field("Write instructions for hub sessions")
     for _ in 0..<6 where !(instructions.exists && instructions.isHittable) { app.swipeUp(velocity: .slow) }
     replaceText(in: instructions, with: "Answer briefly.")
-    tapSheetAction("Save", in: "Console settings")
-    app.navigationBars["Console settings"].waitGone(20)
-    let saved = try XCTUnwrap(peer.record("consoles", made))
-    XCTAssertEqual(saved["console_session_prompt"] as? String, "Answer briefly.")
+    tapSheetAction("Save", in: "Workspace settings")
+    app.navigationBars["Workspace settings"].waitGone(20)
+    let saved = try XCTUnwrap(peer.record("workspaces", made))
+    XCTAssertEqual(saved["hub_session_prompt"] as? String, "Answer briefly.")
     XCTAssertFalse((saved["icon"] as? String ?? "").isEmpty, "The daemon has no avatar")
     XCTAssertEqual(saved["default_agent"] as? String, "codex")
     XCTAssertNil(saved["project_session_agent"] as? String)
 
-    pickAgents(name, [("Console sessions", "Qwen Code"), ("Project sessions", "Codex")])
+    pickAgents(name, [("Hub sessions", "Qwen Code"), ("Project sessions", "Codex")])
     eventually("The daemon does not have the agents picked") {
-      let agents = self.peer.record("consoles", made)
+      let agents = self.peer.record("workspaces", made)
       return agents?["default_agent"] as? String == "qwen" && agents?["project_session_agent"] as? String == "codex"
     }
-    pickAgents(name, [("Console sessions", "Codex"), ("Project sessions", "Same as console sessions")])
+    pickAgents(name, [("Hub sessions", "Codex"), ("Project sessions", "Same as hub sessions")])
     eventually("The daemon does not have the agents picked back") {
-      let agents = self.peer.record("consoles", made)
+      let agents = self.peer.record("workspaces", made)
       return agents?["default_agent"] as? String == "codex" && agents?["project_session_agent"] as? String == nil
     }
 
-    consoleAction("View archive", name)
+    workspaceAction("View archive", name)
     text("No archived sessions").waitOrFail()
     backToSessions()
 
-    consoleAction("Delete console", name)
-    let question = app.alerts["Delete console"].waitOrFail()
+    workspaceAction("Delete workspace", name)
+    let question = app.alerts["Delete workspace"].waitOrFail()
     replaceText(in: question.textFields["Type \(isolated("DELETE")) to confirm"], with: "DELETE")
     question.buttons["Delete"].tap()
-    eventually("The daemon still has the console") { self.peer.record("consoles", made) == nil }
+    eventually("The daemon still has the workspace") { self.peer.record("workspaces", made) == nil }
   }
 
   @MainActor
-  private func consoleAction(_ action: String, _ name: String) {
-    tap("Actions for console \(isolated(name))")
+  private func workspaceAction(_ action: String, _ name: String) {
+    tap("Actions for workspace \(isolated(name))")
     tapMenuItem(action)
   }
 
-  /// Picks an agent for each kind of session in the settings of the console `name`, and saves them.
+  /// Picks an agent for each kind of session in the settings of the workspace `name`, and saves them.
   @MainActor
   private func pickAgents(_ name: String, _ picks: [(kind: String, agent: String)]) {
-    consoleAction("Console settings", name)
-    app.navigationBars["Console settings"].waitOrFail()
+    workspaceAction("Workspace settings", name)
+    app.navigationBars["Workspace settings"].waitOrFail()
     for (kind, agent) in picks {
       let picker = button(startingWith: kind).waitOrFail()
       picker.tap()
-      // The option to follow the console's sessions also names their agent.
+      // The option to follow the workspace's sessions also names their agent.
       let option = button(startingWith: agent).waitOrFail()
       eventually("\(agent) cannot be picked") { option.isHittable }
       option.tap()
       eventually("\(kind) do not use \(agent)") { picker.label.contains(agent) }
     }
-    attach("Console agents")
-    tapSheetAction("Save", in: "Console settings")
-    app.navigationBars["Console settings"].waitGone(20)
+    attach("Workspace agents")
+    tapSheetAction("Save", in: "Workspace settings")
+    app.navigationBars["Workspace settings"].waitGone(20)
   }
 
   @MainActor
-  func testReopensAndDeletesFromAConsolesArchive() throws {
+  func testReopensAndDeletesFromAWorkspacesArchive() throws {
     let reopened = try openSession("To reopen")
     let deleted = try openSession("To delete")
     for session in [reopened, deleted] {
@@ -255,8 +255,8 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
       try archive(session)
     }
     try open()
-    consoleAction("View archive", console)
-    app.navigationBars["Archived console sessions"].waitOrFail()
+    workspaceAction("View archive", workspace)
+    app.navigationBars["Archived hub sessions"].waitOrFail()
     deleteAndReopenFromTheArchive(deleted: deleted, reopened: reopened)
   }
 
@@ -266,14 +266,14 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     let project = try addProject("library", name: "Archived library")
     let reopened = try openSession("To reopen", project: project)
     let deleted = try openSession("To delete", project: project)
-    let elsewhere = try openSession("Of the console")
+    let elsewhere = try openSession("Of the workspace")
     for session in [reopened, deleted, elsewhere] { waitUntilIdle(session) }
     try open()
     for session in [reopened, deleted, elsewhere] { try archive(session) }
     projectAction("View archive", project)
     app.navigationBars["Archived sessions"].waitOrFail()
     for title in ["To reopen", "To delete"] { button(containing: title).waitOrFail() }
-    XCTAssertFalse(button(containing: "Of the console").exists, "The archive lists a console session")
+    XCTAssertFalse(button(containing: "Of the workspace").exists, "The archive lists a hub session")
     attach("A project's archive")
     deleteAndReopenFromTheArchive(deleted: deleted, reopened: reopened)
     XCTAssertEqual(peer.record("sessions", reopened)?["project_id"] as? String, project)
@@ -308,14 +308,15 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     replaceText(in: app.textFields["Name"].firstMatch, with: name)
     let prompt = app.textFields["Prompt"].exists ? app.textFields["Prompt"] : app.textViews["Prompt"]
     replaceText(in: prompt.firstMatch, with: "Review the build")
-    XCTAssertTrue(button(startingWith: "Console, ").label.contains(console), "The task is not for the console shown")
+    XCTAssertTrue(
+      button(startingWith: "Workspace, ").label.contains(workspace), "The task is not for the workspace shown")
     // A task only run by hand never starts a session while the test runs.
     choose("Runs", "Manual only")
     form.buttons["Save"].waitOrFail().tap()
     app.navigationBars[name].waitOrFail()
 
     let made = try XCTUnwrap(try task(name))
-    XCTAssertEqual(made["console_id"] as? String, consoleID)
+    XCTAssertEqual(made["workspace_id"] as? String, workspaceID)
     XCTAssertEqual(made["prompt"] as? String, "Review the build")
     XCTAssertEqual((made["schedule"] as? DaemonPeer.Record)?["kind"] as? String, "manual")
 
@@ -358,13 +359,13 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
   }
 
   @MainActor
-  func testKeepsConsoleAndProjectMemory() throws {
+  func testKeepsWorkspaceAndProjectMemory() throws {
     // The menus offer the memory while its setting is on, which it is not at first.
     try peer.ask("update_settings", ["memory_enabled": true])
     let project = try addProject("library", name: "Remembered")
     try open()
-    consoleAction("Memory", console)
-    try keepMemory("Console memory", scope: ["console": consoleID])
+    workspaceAction("Memory", workspace)
+    try keepMemory("Workspace memory", scope: ["workspace": workspaceID])
     let actions = button("project-actions-\(project)")
     scrollSidebar(to: actions)
     actions.tap()
@@ -422,19 +423,19 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     let directory = "\(host.home)/.codex-signed-out"
     try peer.ask("create_account", ["agent": "codex", "name": name, "config_dir": directory])
     try open()
-    tap("New console session")
-    app.navigationBars["Open console session"].waitOrFail()
+    tap("New hub session")
+    app.navigationBars["Open hub session"].waitOrFail()
     replaceText(in: field("Name prefix"), with: "Not logged in")
     button(startingWith: "\(isolated("Codex")) account").waitOrFail().tap()
     button(containing: name).waitOrFail().tap()
     // The warning waits for the daemon's reading of the new account.
     text(containing: "was last read as logged out").waitOrFail(60)
     text("The session opens all the same, and its agent may ask you to log in.").waitOrFail()
-    tapSheetAction("Open", in: "Open console session")
-    app.navigationBars["Open console session"].waitGone(30)
+    tapSheetAction("Open", in: "Open hub session")
+    app.navigationBars["Open hub session"].waitGone(30)
     terminal.waitOrFail(30)
     let opened = try peer.first("sessions") {
-      $0["console_id"] as? String == consoleID && ($0["title"] as? String)?.hasPrefix("Not logged in") == true
+      $0["workspace_id"] as? String == workspaceID && ($0["title"] as? String)?.hasPrefix("Not logged in") == true
     }
     XCTAssertNotNil(opened["account_id"] as? String)
     let session = try XCTUnwrap(opened["id"] as? String)

@@ -16,12 +16,12 @@ Use this index to find the engineering docs. For installation and how-to guides,
 ## Product
 
 - [Sessions](#sessions) · [Orchestration and agent tools](#orchestration-and-agent-tools) · [Agents, accounts and quotas](#agents-accounts-and-quotas)
-- [Projects, consoles and git](#projects-consoles-and-git) · [Window and interface](#window-and-interface) · [Terminals, files and the project pane](#terminals-files-and-the-project-pane)
+- [Projects, workspaces and git](#projects-workspaces-and-git) · [Window and interface](#window-and-interface) · [Terminals, files and the project pane](#terminals-files-and-the-project-pane)
 - [Desktop app, daemon and website](#desktop-app-daemon-and-website)
 
 ### Sessions
 
-- [Sessions](product/sessions.md) — console versus project sessions, coordinator and worker roles, reporting
+- [Sessions](product/sessions.md) — workspace versus project sessions, coordinator and worker roles, reporting
   relationships, where sessions are listed, locking and renaming.
 - [Opening a session](product/opening-sessions.md) — the session dialog and how the agent, account, model and effort of
   a new session are chosen.
@@ -122,7 +122,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Information between sessions](product/information-between-sessions.md) — what a session can see of the other running
   sessions, how it tells them something, and what is kept for an interrupted session.
 - [What every session reads](product/what-every-session-reads.md) — the read-only MCP tools open to all sessions.
-- [Settings tools for agents](product/agent-settings-tools.md) — the MCP tools that read and change projects, consoles
+- [Settings tools for agents](product/agent-settings-tools.md) — the MCP tools that read and change projects, workspaces
   and application settings.
 - [Skill and plugin tools](product/skill-and-plugin-tools.md) — the extension library's MCP tools: which sessions get
   them, `extensions_guide`, the reads and writes, approval and auto-approval, and the refusals.
@@ -133,7 +133,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 
 - [Supported agents](product/supported-agents.md) — the agents Octoboard supports, their ids and order, how an agent
   the window has no presentation for is shown, and what happens to stored data of an agent the build does not support.
-- [Octoboard's memory](product/memory.md) — the console and project memory every agent shares: the switch that turns it
+- [Octoboard's memory](product/memory.md) — the workspace and project memory every agent shares: the switch that turns it
   on (and turns off switchable native memory), entries and their limits, the session tools, the index a session starts with,
   memory left behind by removed projects, and the memory dialog and Settings section.
 - [Launching agents](product/launching-agents.md) — what every agent launch injects, what is never modified, and the
@@ -145,7 +145,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Compatibility between agents](product/compatibility-between-agents.md) — what a launch is given while a
   compatibility switch is on, what native configuration discovery does without a switch, and which resources each agent loads.
 - [Compatibility switches in launch settings](product/compatibility-switches-in-launch-settings.md) — the
-  compatibility switches a console, a project or a session holds beside its model and effort: the follow / On / Off
+  compatibility switches a workspace, a project or a session holds beside its model and effort: the follow / On / Off
   states, which value a launch uses, the pickers in each dialog, and what sessions may change.
 - [Model and reasoning effort](product/model-and-reasoning-effort.md) — the Advanced section's model and effort pickers
   and what a session shows running.
@@ -177,7 +177,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   the agents a session could be opened on, their tags and accounts, its fields and refresh rules.
 - [The account quota panel](product/account-quota-panel.md) — the rail's Account usage panel.
 - [Processes on the rail](product/processes-on-the-rail.md) — the rail's Processes button and its popover: the
-  running processes counted per project and console session with their memory, and the jump to each one's Processes
+  running processes counted per project and hub session with their memory, and the jump to each one's Processes
   panel.
 - [Starting a usage window](product/starting-usage-windows.md) — kicking a usage window that has not begun counting.
 - [Codex usage limit resets](product/usage-limit-resets.md) — how a Codex account's usage limit resets are read and
@@ -186,11 +186,11 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [macOS privacy permissions](product/macos-privacy-permissions.md) — the Screen Recording and Accessibility
   permissions agents in terminals can need, and the other macOS consents programs in Octoboard's terminals can ask for.
 
-### Projects, consoles and git
+### Projects, workspaces and git
 
-- [Consoles](product/consoles.md) — what a console owns: agents, avatar, instructions, config directories, editing and
+- [Workspaces](product/workspaces.md) — what a workspace owns: agents, avatar, instructions, config directories, editing and
   deleting.
-- [The console switcher](product/console-switcher.md) — picking the console the sidebar shows.
+- [The workspace switcher](product/workspace-switcher.md) — picking the workspace the sidebar shows.
 - [Projects](product/projects.md) — what a project carries, how it is associated, named and edited, and hosts.
 - [Project tags](product/project-tags.md) — free-form tags on projects and how they are picked and normalised.
 - [Removing a project](product/removing-projects.md) — what a removal takes with it and its confirmation.
@@ -206,7 +206,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Branch and worktree cleanup](product/branch-and-worktree-cleanup.md) — removing a session's branches and worktrees
   when it is archived or deleted.
 - [Configuration export and import](product/configuration-export-and-import.md) — the configuration document and its
-  regions (consoles and projects, application settings, the account structure) and what an import does with each.
+  regions (workspaces and projects, application settings, the account structure) and what an import does with each.
 - [Settings in a configuration](product/settings-in-a-configuration.md) — which settings a configuration document
   carries in which region, the ones only a client holds, and how an import applies each.
 - [The configuration export and import dialogs](product/configuration-export-and-import-dialogs.md) — the export
@@ -223,17 +223,17 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Touch swipes](product/touch-swipes.md) — at 768 px and below, finger swipes that open, close and switch the floating sidebar
   and right-pane panels.
 - [Window size and position](product/window-size-and-position.md) — where the window opens across launches.
-- [Sidebar](product/sidebar.md) — the console header, session and project lists, and how selection works.
+- [Sidebar](product/sidebar.md) — the workspace header, session and project lists, and how selection works.
 - [Project rows](product/sidebar-project-rows.md) — a project row's actions in the sidebar.
 - [Session rows](product/sidebar-session-rows.md) — a session row's shortcuts, binding badge and lock controls.
 - [Order of projects and sessions](product/order-of-projects-and-sessions.md) — how the sidebar orders rows and how
   pinning works.
-- [Focus mode](product/focus-mode.md) — the sidebar replacement showing one project's or console session's view.
-- [The welcome screen](product/welcome-screen.md) — what the window shows with no console.
+- [Focus mode](product/focus-mode.md) — the sidebar replacement showing one project's or hub session's view.
+- [The welcome screen](product/welcome-screen.md) — what the window shows with no workspace.
 - [Right pane panels](product/right-pane-panels.md) — the stack of panels in the right pane: cards, floating,
   resizing and maximizing, the frame a card flashes as it comes forward, and what clears a panel covering the
   terminal's area.
-- [The archive view](product/archive-view.md) — the full archive of a project, console session or console.
+- [The archive view](product/archive-view.md) — the full archive of a project, hub session or workspace.
 - [Navigation history](product/navigation-history.md) — the Back and Forward buttons and what counts as a place.
 - [Moving focus between regions](product/moving-focus-between-regions.md) — F6 navigation between the window's
   regions.
@@ -269,7 +269,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Multi-line text fields](product/multi-line-text-fields.md) — how tall a multi-line plain text field is: its starting
   lines, growing with its text up to 12 lines, then scrolling.
 - [Error alerts](product/error-alerts.md) — where a failure, warning or note is shown, by how it arises.
-- [Concurrent edits](product/concurrent-edits.md) — the same setting, console, project or account changed from several
+- [Concurrent edits](product/concurrent-edits.md) — the same setting, workspace, project or account changed from several
   places at once: which writes are checked against field versions, which are not, and how an open form follows a
   change made elsewhere.
 - [Issue reports](product/issue-reports.md) — what Report issue prefills into a new Issue and what is removed from
@@ -291,7 +291,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   and the macOS editing keys, typing waiting while the session's messages are held, and links; points to the docs
   below.
 - [The conversation view with no session selected](product/conversation-view-with-no-session-selected.md) — what the
-  terminal's area shows with no session selected, where focus goes, and the creation action in an empty console.
+  terminal's area shows with no session selected, where focus goes, and the creation action in an empty workspace.
 - [Copy, paste and selection in the conversation view](product/terminal-copy-paste-and-selection.md) — the terminal's
   editing menu (Copy, Paste, Quote, Select all, Open in on a path link), what Quote writes into a session's input,
   selecting with the mouse under mouse reporting, and text a program copies with OSC 52.
@@ -315,7 +315,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [A terminal shown on several clients](product/terminals-on-several-clients.md) — which client counts as most
   recently active, how a terminal's size is decided while several clients show it, how clients are told the size, a
   client that only watches without sizing it, and where its colours come from.
-- [Terminal panel](product/terminal-panel.md) — the right pane's Terminal panel of a project or a console: tabs,
+- [Terminal panel](product/terminal-panel.md) — the right pane's Terminal panel of a project or a workspace: tabs,
   actions and the shell terminal.
 - [Conversation view font size](product/terminal-font-size.md) — the conversation view's font size: the Appearance row,
   the shortcuts, how every open conversation view follows it and where it is kept (Terminal panel shells keep the code
@@ -323,7 +323,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Terminal scroll speed](product/terminal-scroll-speed.md) — the Appearance setting for wheel and trackpad scroll
   speed in every terminal: range, default, scrollback versus programs that take the wheel (line conversion), where it
   is kept.
-- [Shell terminals](product/shell-terminals.md) — plain shells the daemon runs for a project or a console: ownership,
+- [Shell terminals](product/shell-terminals.md) — plain shells the daemon runs for a project or a workspace: ownership,
   where they start, title and closing.
 - [Opening a project terminal](product/project-terminal.md) — which system terminal Open in › System terminal opens for a
   project and when it refuses.
@@ -350,7 +350,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   rich-text written field, submitting, the answers message, and keyboard focus.
 - [Question fields](product/question-fields.md) — the fields a question can hold: their kinds and properties, the
   choice field, conditional display of fields and questions, and the checks when a set is asked, answered and received.
-- [Report panel](product/report-panel.md) — the panel where a console session, or a project session that faces the
+- [Report panel](product/report-panel.md) — the panel where a hub session, or a project session that faces the
   user, pushes, withdraws and pages through its read-only pages; no page takes input.
 - [Report page components](product/report-page-components.md) — what a report page is built from: the component
   catalogue, the daemon's checks on a pushed page (input refused), pages stored with a form, tables and charts.
@@ -416,7 +416,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   taking it back, changes a disconnect interrupts) and the app's own clean-up before uninstalling.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
   the schedule kinds and the daemon machine's time zone, due runs, the per-task window within which one missed run is caught up, Run now, the
-  account fallback, automatic archiving of the sessions a run starts, run records, the notification of a run's outcome (each replacing the task's earlier one), what saving checks, and what deleting a console, project
+  account fallback, automatic archiving of the sessions a run starts, run records, the notification of a run's outcome (each replacing the task's earlier one), what saving checks, and what deleting a workspace, project
   or account does to tasks.
 - [The Scheduled tasks page](product/scheduled-tasks-page.md) — the page for listing, adding, editing, running and
   deleting scheduled tasks: the rail button and its count of enabled tasks, the task list in the sidebar, the header, the

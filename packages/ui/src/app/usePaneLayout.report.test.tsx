@@ -9,7 +9,7 @@ import { restoreStack } from "../panels/stackState";
 import { closedReportsPreference, stacksPreference } from "../panels/usePanelStacks";
 import { collapsedQuestionSetsPreference } from "../questions/collapsedQuestionSets";
 import type { AsideOwner } from "../layout/asideOwner";
-import type { Console, Page, Session } from "../protocol";
+import type { Workspace, Page, Session } from "../protocol";
 import { applyDaemonEvent } from "../store";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { mountHost } from "../test/mountHost";
@@ -41,15 +41,15 @@ function mount({ session = plain(), owner = "p", floats = false, project = ["fil
   viewport.floats = floats;
   screen.cardOnScreen = true;
   visibility.aside.set(true);
-  stacksPreference.set({ project: { open: project, shares: {} }, report: { open: [], shares: {} }, console: { open: [], shares: {} } });
+  stacksPreference.set({ project: { open: project, shares: {} }, report: { open: [], shares: {} }, workspace: { open: [], shares: {} } });
   let layout!: ReturnType<typeof usePaneLayout>;
-  const currentConsole = { id: "c" } as Console;
+  const currentWorkspace = { id: "c" } as Workspace;
   function Probe({ selected, owner }: { selected: Session | undefined; owner: string }) {
-    const asideOwner: AsideOwner = owner.startsWith("report:") ? { kind: "report", consoleSession: owner.slice(7) } : { kind: "project", project: owner };
+    const asideOwner: AsideOwner = owner.startsWith("report:") ? { kind: "report", hubSession: owner.slice(7) } : { kind: "project", project: owner };
     const terminalScope: ShellTerminalScope = { kind: "project", project: "p" };
     layout = usePaneLayout({
       asideOwner, terminalScope, hasAside: true, asideProjectId: asideOwner.kind === "project" ? asideOwner.project : undefined,
-      consoles: new Map([["c", currentConsole]]), currentConsole,
+      workspaces: new Map([["c", currentWorkspace]]), currentWorkspace,
       selectedSession: selected, selectedSessionId: selected?.id, focusTerminal: () => {},
     });
     useMaximizedPanelTakeover({
@@ -108,7 +108,7 @@ it("maximizes the first page of a session whose pages were listed empty", () => 
   expect(test.layout().covered).toBe(true);
 });
 
-it("opens and maximizes the closed Report panel of a console session for a first page, with no listing answered", () => {
+it("opens and maximizes the closed Report panel of a hub session for a first page, with no listing answered", () => {
   const test = mount({ session: null, owner: "report:cs" });
   expect(test.layout().openPanels).toEqual([]);
   test.push(page("cs", "pg"));

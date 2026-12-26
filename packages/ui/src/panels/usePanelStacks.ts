@@ -26,7 +26,7 @@ export const stacksPreference = createPersistedPreference<PanelStacks>(
 const MAX_CLOSED_REPORTS = 200;
 
 /** The project sessions whose Report panel the user closed, as ids, oldest first. A session not in
- * it has the panel open (the default, as it is for a console session). */
+ * it has the panel open (the default, as it is for a hub session). */
 export const closedReportsPreference = createPersistedPreference<readonly string[]>(
   PREFERENCE_KEYS.closedReportPanels,
   (raw) => {

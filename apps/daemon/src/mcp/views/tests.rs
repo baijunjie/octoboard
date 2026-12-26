@@ -1,5 +1,5 @@
 use super::*;
-use crate::mcp::test_support::{console, console_session, peer_state, project_session};
+use crate::mcp::test_support::{hub_session, peer_state, project_session, workspace};
 use crate::protocol::{AgentId, Session, SessionStatus};
 use serde_json::json;
 use std::collections::HashMap;
@@ -9,8 +9,8 @@ use std::collections::HashMap;
 #[test]
 fn a_description_lists_the_background_tasks_of_an_idle_session_only() {
     let (state, _dir) = crate::test_support::app_state("mcp-exec-describe-background");
-    state.store.insert_console(&console()).unwrap();
-    let caller = console_session("hub");
+    state.store.insert_workspace(&workspace()).unwrap();
+    let caller = hub_session("hub");
     let session = crate::test_support::project_session("s", AgentId::CLAUDE, SessionStatus::Idle);
     let describe = |session: &Session| {
         describe_session(&state, session, &caller, &HashMap::new(), &HashMap::new()).unwrap()
@@ -43,8 +43,8 @@ fn a_description_lists_the_background_tasks_of_an_idle_session_only() {
 #[test]
 fn a_description_carries_the_sessions_context() {
     let (state, _dir) = crate::test_support::app_state("mcp-exec-describe-context");
-    state.store.insert_console(&console()).unwrap();
-    let caller = console_session("hub");
+    state.store.insert_workspace(&workspace()).unwrap();
+    let caller = hub_session("hub");
     let session = crate::test_support::project_session("s", AgentId::CLAUDE, SessionStatus::Idle);
     assert!(
         describe_session(&state, &session, &caller, &HashMap::new(), &HashMap::new()).unwrap()
@@ -76,21 +76,21 @@ fn the_stored_role_is_what_the_record_and_the_wire_carry() {
     let (state, _dir) = peer_state("stored-session-role");
     let caller = state.session_record("a").unwrap();
     for (session, expected, name) in [
-        (console_session("a"), Coordinator, "console"),
+        (hub_session("a"), Coordinator, "hub"),
         (
-            project_session("loose", "console-1", None),
+            project_session("loose", "workspace-1", None),
             Coordinator,
             "independent",
         ),
         (
-            project_session("of-a", "console-1", Some("a")),
+            project_session("of-a", "workspace-1", Some("a")),
             Worker,
             "worker",
         ),
         (
             Session {
                 role: Coordinator,
-                ..project_session("empty-coordinator", "console-1", Some("a"))
+                ..project_session("empty-coordinator", "workspace-1", Some("a"))
             },
             Coordinator,
             "reporting coordinator without children",
@@ -131,7 +131,7 @@ fn a_hold_for_a_view_the_person_opened_is_explained_as_the_view() {
 #[test]
 fn a_description_says_whether_questions_are_pending() {
     let (state, _dir) = peer_state("mcp-exec-describe-questions");
-    let caller = console_session("a");
+    let caller = hub_session("a");
     let session = state.session_record("starter").unwrap();
     let pending = || {
         describe_session(&state, &session, &caller, &HashMap::new(), &HashMap::new()).unwrap()

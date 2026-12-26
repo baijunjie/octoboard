@@ -13,7 +13,7 @@ private func request(
     F.merged(
       [
         "type": "session_request", "request_id": "r1", "session": "s9", "action": action, "kind": "project",
-        "console": "c1", "project": "p1", "agent": agent, "target": "s1", "owner": NSNull(),
+        "workspace": "c1", "project": "p1", "agent": agent, "target": "s1", "owner": NSNull(),
         "reopened_owners": [String](), "account": account.map { $0 as any Sendable } ?? NSNull(),
         "conversation": NSNull(), "branches": [String](), "compatibility": F.Fields(), "requested_at": 0,
       ], fields))
@@ -180,7 +180,7 @@ private func sent(_ body: ControlInput.RequestBody) throws -> [String: Any] {
     let resolved = LaunchChoices.resolve(
       RequestForms.handoffPicks(try request(action: "handoff", agent: "codex")),
       LaunchChoiceInput(
-        console: try console(), project: try project(), exclude: "claude", context: context,
+        workspace: try workspace(), project: try project(), exclude: "claude", context: context,
         defaultName: "Default"))
     let edits = RequestForms.handoffEdits(resolved)
     #expect(edits.agent == "codex" && edits.account == .null)

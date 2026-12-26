@@ -50,7 +50,7 @@ export function AgentLaunchSection({
             <Tabs selectedKey={agent} onSelectionChange={(key) => setPicked(key as Agent)} className="gap-4">
               <TabListContainer fit="content">
                 {/* Positioned, so a departing tab's visual stays in the strip's scroll. */}
-                <TabList ref={tabsRef} label={t("dialog.console.launchAgent")} fit="content" className="relative">
+                <TabList ref={tabsRef} label={t("dialog.workspace.launchAgent")} fit="content" className="relative">
                   {listed.map((option) => {
                     const badge = agentChoiceBadge(t, agentAvailability, addedAgents, option);
                     return (

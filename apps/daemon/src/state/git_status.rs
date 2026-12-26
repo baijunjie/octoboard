@@ -339,7 +339,7 @@ impl AppState {
 
     /// Records a project's current git status and broadcasts it — unless the project is no longer
     /// in the store, in which case the entry is dropped instead of reinserted. This is what covers
-    /// both a project removed while its check was in flight and a whole console deleted out from
+    /// both a project removed while its check was in flight and a whole workspace deleted out from
     /// under one: either way nothing resurrects a status for a project that no longer exists, and
     /// `PROTOCOL.md` promises no `project_git_status` for one either.
     pub fn publish_git_status(&self, status: GitStatus) {
@@ -488,7 +488,7 @@ impl AppState {
     }
 
     /// Drops a project's git status. Called when the project itself is removed, and when a whole
-    /// console is — nothing else ever cleans up these entries, since the daemon keeps no timer of
+    /// workspace is — nothing else ever cleans up these entries, since the daemon keeps no timer of
     /// its own that would otherwise notice a project is gone.
     pub fn remove_git_status(&self, project_id: &str) {
         let mut statuses = self
@@ -1154,7 +1154,7 @@ mod tests {
 
     /// A status published for a project no longer in the store must be dropped rather than
     /// reinserted — the race `DeleteProject` leaves open when its check is already in flight, and
-    /// the gap `DeleteConsole` leaves for every project of a deleted console.
+    /// the gap `DeleteWorkspace` leaves for every project of a deleted workspace.
     #[test]
     fn publishing_a_status_for_a_project_no_longer_in_the_store_drops_it() {
         let (state, _dir) = app_state("state-git-status-missing-project");

@@ -25,8 +25,8 @@ a daemon going down on an internal failure is in "Crashes and forced termination
 in `docs/product/questions-card.md`); an interrupted session keeps them until it is resumed or archived.
 
 Archiving is available for a session that is not already archived, including an interrupted one, subject to "Locking a
-session" in `docs/product/sessions.md`. A console session is archived from its own row's menu, like any other (see
-"Console sessions and project sessions" in `docs/product/sessions.md`). The user archives a session from its row's menu.
+session" in `docs/product/sessions.md`. A hub session is archived from its own row's menu, like any other (see
+"Hub sessions and project sessions" in `docs/product/sessions.md`). The user archives a session from its row's menu.
 Only a session at its prompt or interrupted can be archived without confirmation. The window asks first if the
 session has queued messages, background tasks (even standing ones, see "Standing background tasks" in
 `docs/product/background-tasks.md`) or an unarchived session under it, or if it is being resumed or switching
@@ -56,7 +56,7 @@ choice of taking them along (see `docs/product/branch-and-worktree-cleanup.md`).
 keeps its pin, if it had one (see "Order of projects and sessions" in `docs/product/order-of-projects-and-sessions.md`).
 
 Besides the user, five things archive a session: its owner, explicitly; a project session's own report saying the work
-is finished with nothing left open (see "Automatic archiving" in `docs/product/reporting-to-owners.md`); a console
+is finished with nothing left open (see "Automatic archiving" in `docs/product/reporting-to-owners.md`); a hub
 session or independent project session archiving itself, which it can do only once every session under it is archived
 (see "A session archiving itself" in `docs/product/hub-orchestration.md`); a handoff to another agent, which
 archives the original once its place has moved (see `docs/product/handing-off-sessions.md`); and a scheduled task with
@@ -65,8 +65,8 @@ the sessions a run starts" in `docs/product/scheduled-tasks.md`). Each archives 
 session and nothing else, except that an owner archiving a coordinator archives it as an owner, under the
 rules below.
 
-**Archiving an owner — a console session, or a project session that has started sessions — follows its bindings.** It
-reaches every session **under** it: the sessions bound directly to it and, for a console session, those under a
+**Archiving an owner — a hub session, or a project session that has started sessions — follows its bindings.** It
+reaches every session **under** it: the sessions bound directly to it and, for a hub session, those under a
 coordinator reporting to it, including descendants of an already archived coordinator (see "Coordinators with a parent
 session" in `docs/product/hub-orchestration.md`). This includes sessions the user opened and later bound to the owner,
 as well as sessions started by the owner.
@@ -98,7 +98,7 @@ project session, by giving its conversation's session ID in the session dialog's
 "Reopening an archived session from the tab" in `docs/product/resuming-a-conversation-by-its-session-id.md`). Each
 relaunches the same agent in the same directory and reassembles everything Octoboard injects. An owner session resumes
 or reopens a session of its own with `resume_session`, optionally with another model, reasoning effort or compatibility
-switches (see "The console session's tools" in `docs/product/hub-orchestration.md`), finding its interrupted sessions
+switches (see "The hub session's tools" in `docs/product/hub-orchestration.md`), finding its interrupted sessions
 with `list_sessions` and its archived ones with `list_archived_sessions` (see
 `docs/product/what-every-session-reads.md`); any other session can ask the user to resume or reopen a project session,
 by its conversation's session ID, with `request_resume_session` (see
@@ -114,10 +114,10 @@ by its conversation's session ID, with `request_resume_session` (see
   the user first, and nothing is relaunched when that is cancelled (see "Starting a session on an account whose last
   change is incomplete" in `docs/product/sharing-the-default-configuration.md`).
 - A session relaunches with the account and the config directory it last recorded for its agent — the one it was opened
-  with until it is switched to another account (see `docs/product/switching-session-accounts.md`), not the console's
+  with until it is switched to another account (see `docs/product/switching-session-accounts.md`), not the workspace's
   current reference — and is refused if that directory no longer exists, but only when the session has a conversation to
   resume; one with none yet, opened and never typed into without resuming a conversation, launches into the missing
-  directory instead (see "Agent config directories" in `docs/product/consoles.md`).
+  directory instead (see "Agent config directories" in `docs/product/workspaces.md`).
 - **A session whose conversation its agent no longer has is not reopened.** Before anything is relaunched, the session
   is looked up in its agent's own records (see "When a conversation can no longer be resumed" below). When its
   conversation is proven gone, the resume or reopen is refused with `conversation_unresumable` and nothing is
@@ -155,7 +155,7 @@ by its conversation's session ID, with `request_resume_session` (see
   involved. A launch that resumes no conversation runs none of this.
 - **Reopening a session whose owner is archived reopens its archived owners first, level by level from the topmost
   down**, then the session itself, so what the session reports reaches a running owner: a session bound to an archived
-  coordinator whose console session is archived too brings back the console session, then the coordinator
+  coordinator whose hub session is archived too brings back the hub session, then the coordinator
   with a parent, then itself. The walk goes up through the owners that are archived and stops at the first that is not;
   an owner that is only interrupted is not relaunched by this. If an owner cannot be reopened, the whole reopen fails
   with its reason: the owners already brought back stay reopened, and the rest, the session included, stay as they were.
@@ -279,13 +279,13 @@ archive archives it, with the sessions under it, but with no branch or worktree 
 
 ### Archived sessions
 
-A project's archived sessions, and a console's archived console sessions, stay until the user deletes them (see
-"Deleting archived sessions" in `docs/product/deleting-sessions.md`), the project is removed or the console is deleted,
+A project's archived sessions, and a workspace's archived hub sessions, stay until the user deletes them (see
+"Deleting archived sessions" in `docs/product/deleting-sessions.md`), the project is removed or the workspace is deleted,
 or until Octoboard deletes them once their agent's conversation is proven gone (see "Deleting archived sessions whose
 conversation is gone" in `docs/product/deleting-sessions.md`). They are listed most recently archived first, and
 reached:
 
-- from the project's or console's "View archive" submenu, as the archive preview described in "The archive view" in
+- from the project's or workspace's "View archive" submenu, as the archive preview described in "The archive view" in
   `docs/product/archive-view.md`;
 - from either focus mode, as that same preview, within that focus mode's scope;
 - from the archive view, with all of them;

@@ -10,8 +10,8 @@ switch:
 - **the git check**, which refuses a session's git an update of a branch in a repository that belongs to another project
   (see "The git check" below).
 
-Both apply to project sessions only; a console session is never checked. "Another project" is any project registered
-with Octoboard other than the session's own, whatever console it is in. Both checks fail open: whenever a check cannot
+Both apply to project sessions only; a hub session is never checked. "Another project" is any project registered
+with Octoboard other than the session's own, whatever workspace it is in. Both checks fail open: whenever a check cannot
 decide, the edit or the update goes through, saying nothing.
 
 ## The edit check
@@ -137,7 +137,7 @@ repository belongs to.
 
 ## What neither check covers
 
-- A console session, and the user's own terminal, IDE or git client.
+- A hub session, and the user's own terminal, IDE or git client.
 - A git that does not reach the session's hook dispatchers (see "Where a branch has no responsible session" in
   `docs/product/branch-responsible-session.md` for a git run without the session's environment or told to look
   elsewhere for hooks).

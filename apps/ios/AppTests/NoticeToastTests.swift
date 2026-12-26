@@ -12,13 +12,13 @@ import Testing
   private func store() throws -> DeviceStore {
     let store = DeviceStore()
     let snapshot = ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "c1", name: "Work")],
-      projects: [ProtocolFixtures.project(id: "p1", console: "c1", name: "api")],
+      workspaces: [ProtocolFixtures.workspace(id: "c1", name: "Work")],
+      projects: [ProtocolFixtures.project(id: "p1", workspace: "c1", name: "api")],
       sessions: [
-        ProtocolFixtures.session(id: "s1", console: "c1", project: "p1", title: "api"),
-        ProtocolFixtures.session(id: "s2", console: "c1", title: "Notes"),
-        ProtocolFixtures.session(id: "s3", console: "gone", title: "Orphan"),
-        ProtocolFixtures.session(id: "s4", console: "c1", project: "missing", title: "Lost"),
+        ProtocolFixtures.session(id: "s1", workspace: "c1", project: "p1", title: "api"),
+        ProtocolFixtures.session(id: "s2", workspace: "c1", title: "Notes"),
+        ProtocolFixtures.session(id: "s3", workspace: "gone", title: "Orphan"),
+        ProtocolFixtures.session(id: "s4", workspace: "c1", project: "missing", title: "Lost"),
       ])
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     return store
@@ -36,10 +36,10 @@ import Testing
     #expect(toast.session == "s1")
     #expect(
       NoticeToast.make(notice, session: "s2", store: store, l: l).title
-        == l.shared("session.location.consoleSession", l.isolated("Work")))
+        == l.shared("session.location.hubSession", l.isolated("Work")))
     #expect(
       NoticeToast.make(notice, session: "s3", store: store, l: l).title
-        == l.shared("session.location.ownConsoleSession"))
+        == l.shared("session.location.ownHubSession"))
     #expect(
       NoticeToast.make(notice, session: "s4", store: store, l: l).title == l.shared("session.location.project"))
     // A session the device no longer holds leaves the toast untitled.
@@ -51,8 +51,8 @@ import Testing
     model.clientSettings.settings.language = "ja"
     let client = model.devices.add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
     let snapshot = ProtocolFixtures.snapshot(
-      consoles: [ProtocolFixtures.console(id: "c1", name: "Work")],
-      sessions: [ProtocolFixtures.session(id: "s1", console: "c1", title: "Notes")],
+      workspaces: [ProtocolFixtures.workspace(id: "c1", name: "Work")],
+      sessions: [ProtocolFixtures.session(id: "s1", workspace: "c1", title: "Notes")],
       settings: ["interface_language": "en"])
     client.store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     let notice = DaemonError(code: "message_held", message: "Held.")
@@ -62,7 +62,7 @@ import Testing
     #expect(model.devices.toasts.toasts.map(\.message) == [ja.message(notice)])
     #expect(model.devices.toasts.toasts.first?.session == "s1")
     #expect(
-      model.devices.toasts.toasts.first?.title == ja.shared("session.location.consoleSession", ja.isolated("Work")))
+      model.devices.toasts.toasts.first?.title == ja.shared("session.location.hubSession", ja.isolated("Work")))
     // The same notice again replaces it rather than stacking a copy.
     client.showNotice(notice, session: "s1")
     #expect(model.devices.toasts.toasts.count == 1)

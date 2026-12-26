@@ -1,4 +1,4 @@
-//! The records the tools describe to an agent: a session, a project and a console as JSON. Every
+//! The records the tools describe to an agent: a session, a project and a workspace as JSON. Every
 //! tool that reports one gives this same view, so a field means the same wherever it is read.
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use crate::coordinator;
 use crate::git_workflow;
 use crate::messaging::idle_children;
 use crate::project_git::remote_url;
-use crate::protocol::{AgentId, Console, Project, ProjectAccount, Session, SessionStatus};
+use crate::protocol::{AgentId, Project, ProjectAccount, Session, SessionStatus, Workspace};
 use crate::state::{bindings, AppState, WriteHold};
 
 /// How many sessions are bound to each session, by id, for the sessions of a listing to be
@@ -47,7 +47,7 @@ pub(super) fn account_fields(
 }
 
 /// Puts the `model`, `effort` and `compatibility` switches the session has of its own into
-/// `result`; a session that follows its project's (else console's) setting has none of the fields,
+/// `result`; a session that follows its project's (else workspace's) setting has none of the fields,
 /// which is different from a `null`, an explicit unset.
 pub(super) fn insert_own_launch(result: &mut Value, session: &Session) {
     if let Some(model) = &session.model {
@@ -62,7 +62,7 @@ pub(super) fn insert_own_launch(result: &mut Value, session: &Session) {
 }
 
 /// `caller` is the session asking. Everything here is the same whoever asks except `yours`, which
-/// is relative to `caller`: a console may hold several console sessions, and each reads a
+/// is relative to `caller`: a workspace may hold several hub sessions, and each reads a
 /// session's owner alike but is told only of its own that they are its to act on.
 ///
 /// `branches` is the names of the branches the sessions described are responsible for, by session
@@ -140,7 +140,7 @@ pub(super) fn describe_session_shown(
         "branches": branches.get(&session.id).cloned().unwrap_or_default(),
         "kind": session.kind,
         "role": session.role,
-        "console": session.console_id,
+        "workspace": session.workspace_id,
         "project": session.project_id,
         // Whether the session is idle after its last report, its own or synthesised, reached its
         // owner: at its prompt with nothing running, nothing queued for it, and no turn of its own
@@ -153,10 +153,10 @@ pub(super) fn describe_session_shown(
         "questions_pending": state.pending_question_set_id(&session.id).is_some(),
         // The session this one reports to. Null for a project session means unbound: the user
         // opened it themselves and kept it outside the orchestration. It is also null for a
-        // console session, which is never bound, so `kind` is what tells the two apart. Only a
+        // hub session, which is never bound, so `kind` is what tells the two apart. Only a
         // session whose owner is the caller is the caller's to act on.
         "owner": session.bound_to,
-        // Whether that owner is a console session or a project session; null with no owner.
+        // Whether that owner is a hub session or a project session; null with no owner.
         "owner_kind": owner_kind,
         // The sessions bound to this one in any status, archived ones included, as the rules on
         // who can own a session and on transferring one count them.
@@ -264,7 +264,7 @@ fn per_agent_object(entry: impl Fn(AgentId) -> Value) -> Value {
 }
 
 /// A project's git state as the daemon holds it, read from memory without going to the remote:
-/// `null` while it holds none (no check has run since it started, e.g. a project of a console never
+/// `null` while it holds none (no check has run since it started, e.g. a project of a workspace never
 /// shown), else the `GitStatus` fields except `project` and `checked_seconds_ago`, how long ago
 /// the last check completed (`null` when none has since it started, so the counts then come from
 /// the local repository alone). A credential in the error `git` reported is removed, as the
@@ -306,12 +306,12 @@ fn without_credentials_in(text: &str) -> String {
 /// carries, and its git workflow settings as the project's own choices (`null` follows the
 /// application-wide value) beside the values in force, and its git state as last read (see
 /// [`describe_git_status`]). The agent, account and launch settings are given as stored, with what
-/// they resolve to under the console in `effective`: a project session cannot read the console.
+/// they resolve to under the workspace in `effective`: a project session cannot read the workspace.
 pub(super) fn describe_project(state: &Arc<AppState>, project: &Project) -> Result<Value> {
-    let console = state.store.require_console(&project.console_id)?;
+    let workspace = state.store.require_workspace(&project.workspace_id)?;
     let mut effective_compatibility = HashMap::new();
     for agent in AgentId::ALL {
-        let held = coordinator::launch::project_launch_settings(project, &console, agent);
+        let held = coordinator::launch::project_launch_settings(project, &workspace, agent);
         let settings = coordinator::launch::provider_settings_with_compatibility(
             state,
             agent,
@@ -340,18 +340,18 @@ pub(super) fn describe_project(state: &Arc<AppState>, project: &Project) -> Resu
         // The same resolution a launch makes, so that what an agent reads is what a session
         // started in this project gets when nothing names otherwise.
         "effective": {
-            "default_agent": choice::session_agent(None, Some(project), &console),
+            "default_agent": choice::session_agent(None, Some(project), &workspace),
             "accounts": per_agent_object(|agent| {
-                json!(console
+                json!(workspace
                     .resolve_project_account(agent, project.accounts.get(agent))
                     .as_deref()
                     .unwrap_or("default"))
             }),
             "launch": per_agent_object(|agent| {
                 let mut launch =
-                    coordinator::launch::project_launch_settings(project, &console, agent);
+                    coordinator::launch::project_launch_settings(project, &workspace, agent);
                 // Every compatibility switch with the value a session launches with, the agent's
-                // own where neither the project nor its console holds one.
+                // own where neither the project nor its workspace holds one.
                 launch.compatibility = effective_compatibility
                     .get(&agent)
                     .cloned()
@@ -367,23 +367,23 @@ pub(super) fn describe_project(state: &Arc<AppState>, project: &Project) -> Resu
     }))
 }
 
-/// A console's settings as `get_console` and `update_console` give them. The avatar is a large
+/// A workspace's settings as `get_workspace` and `update_workspace` give them. The avatar is a large
 /// `data:` URL of no use to the caller, so only whether there is one is said.
-pub(super) fn describe_console(console: &Console) -> Value {
+pub(super) fn describe_workspace(workspace: &Workspace) -> Value {
     json!({
-        "console": console.id,
-        "name": console.name,
-        "default_agent": console.default_agent,
-        "project_session_agent": console.project_session_agent,
+        "workspace": workspace.id,
+        "name": workspace.name,
+        "default_agent": workspace.default_agent,
+        "project_session_agent": workspace.project_session_agent,
         "accounts": per_agent_object(|agent| {
-            json!(console.accounts.get(agent).as_deref().unwrap_or("default"))
+            json!(workspace.accounts.get(agent).as_deref().unwrap_or("default"))
         }),
-        "launch": per_agent_object(|agent| json!(console.launch.get(agent))),
+        "launch": per_agent_object(|agent| json!(workspace.launch.get(agent))),
         "project_session_launch": per_agent_object(|agent| {
-            json!(console.project_session_launch.get(agent))
+            json!(workspace.project_session_launch.get(agent))
         }),
-        "has_icon": console.icon.is_some(),
-        "workdir": console.workdir,
+        "has_icon": workspace.icon.is_some(),
+        "workdir": workspace.workdir,
     })
 }
 

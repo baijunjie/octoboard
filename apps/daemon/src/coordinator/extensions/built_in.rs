@@ -23,13 +23,13 @@ use crate::protocol::{
 use crate::state::AppState;
 use crate::time::now_millis;
 
-/// The rule the orchestration plugin is first given: project sessions of every console and agent.
+/// The rule the orchestration plugin is first given: project sessions of every workspace and agent.
 /// A rule cannot tell a coordinator from a worker, so the skill says it applies only while the
-/// session coordinates child sessions; console sessions are left out, as they never branch a
+/// session coordinates child sessions; hub sessions are left out, as they never branch a
 /// project themselves.
 fn orchestration_default_rules() -> Vec<ExtensionRule> {
     vec![ExtensionRule {
-        console_ids: None,
+        workspace_ids: None,
         session_kinds: ExtensionSessionKinds::Project,
         agents: None,
     }]

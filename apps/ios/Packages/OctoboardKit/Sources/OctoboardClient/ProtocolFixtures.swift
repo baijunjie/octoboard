@@ -8,13 +8,13 @@ public enum ProtocolFixtures {
   public typealias Fields = [String: any Sendable]
 
   public static func snapshot(
-    consoles: [Fields] = [], projects: [Fields] = [], sessions: [Fields] = [], shellTerminals: [Fields] = [],
+    workspaces: [Fields] = [], projects: [Fields] = [], sessions: [Fields] = [], shellTerminals: [Fields] = [],
     providers: [Fields] = [], settings: Fields = [:], attachments: Fields? = nil, messageQueues: [Fields]? = nil,
     heldMessages: [Fields]? = nil,
     gitStatuses: [Fields] = [], pushService: Fields? = nil
   ) -> String {
     var fields: Fields = [
-      "type": "snapshot", "hosts": [Fields](), "consoles": consoles, "projects": projects, "sessions": sessions,
+      "type": "snapshot", "hosts": [Fields](), "workspaces": workspaces, "projects": projects, "sessions": sessions,
       "trusted_directories": [String](), "settings": merged(baseSettings, settings), "providers": providers,
       "git_statuses": gitStatuses, "agent_availability": [Fields](), "account_quotas": [Fields](),
       "account_logins": [Fields](), "account_sharing": [Fields](), "agent_cli_statuses": [Fields](),
@@ -28,19 +28,19 @@ public enum ProtocolFixtures {
     return frame(fields)
   }
 
-  public static func console(id: String, name: String, createdAt: Int = 0, _ fields: Fields = [:]) -> Fields {
+  public static func workspace(id: String, name: String, createdAt: Int = 0, _ fields: Fields = [:]) -> Fields {
     merged(
       [
         "id": id, "name": name, "workdir": "/home/dev/.octoboard/\(id)", "default_agent": "claude",
         "project_session_agent": NSNull(), "accounts": Fields(), "launch": Fields(), "project_session_launch": Fields(),
-        "icon": NSNull(), "console_session_prompt": NSNull(), "created_at": createdAt, "versions": Fields(),
+        "icon": NSNull(), "hub_session_prompt": NSNull(), "created_at": createdAt, "versions": Fields(),
       ], fields)
   }
 
-  public static func project(id: String, console: String, name: String, _ fields: Fields = [:]) -> Fields {
+  public static func project(id: String, workspace: String, name: String, _ fields: Fields = [:]) -> Fields {
     merged(
       [
-        "id": id, "console_id": console, "host_id": "local", "name": name, "path": "/home/dev/\(name)",
+        "id": id, "workspace_id": workspace, "host_id": "local", "name": name, "path": "/home/dev/\(name)",
         "default_agent": NSNull(), "source": "local", "remote_url": NSNull(), "accounts": Fields(), "launch": Fields(),
         "trust_consent": false, "pinned": false, "tags": [String](), "description": NSNull(),
         "git_workflow": [
@@ -50,16 +50,16 @@ public enum ProtocolFixtures {
       ], fields)
   }
 
-  /// A session; `project` nil makes it a console session.
+  /// A session; `project` nil makes it a hub session.
   public static func session(
-    id: String, console: String, project: String? = nil, title: String, status: String = "idle",
+    id: String, workspace: String, project: String? = nil, title: String, status: String = "idle",
     startedAt: Int = 0, _ fields: Fields = [:]
   ) -> Fields {
     merged(
       [
-        "id": id, "agent": "claude", "agent_session_id": NSNull(), "console_id": console,
+        "id": id, "agent": "claude", "agent_session_id": NSNull(), "workspace_id": workspace,
         "project_id": project.map { $0 as any Sendable } ?? NSNull(), "host_id": "local",
-        "kind": project == nil ? "console" : "project", "role": "coordinator", "origin": "user", "title": title,
+        "kind": project == nil ? "hub" : "project", "role": "coordinator", "origin": "user", "title": title,
         "status": status, "has_conversation": false, "bound_to": NSNull(), "colour": NSNull(), "ordinal": NSNull(),
         "account_id": NSNull(), "config_dir": NSNull(), "compatibility": Fields(), "pinned": false, "locked": false,
         "started_at": startedAt, "status_changed_at": 0, "ended_at": NSNull(), "send_mode": "now",
@@ -90,7 +90,8 @@ public enum ProtocolFixtures {
         "interactions": ["permission": false, "question": false] as Fields,
         "message_images": false, "slash_commands": false, "skill_mention": NSNull(),
         "extensions": [
-          "skills": "unsupported", "plugin_mcp_servers": "unsupported", "plugins": "unsupported",
+          "skills": "unsupported", "plugin_mcp_servers": "unsupported", "plugin_agents": "unsupported",
+          "plugin_commands": "unsupported", "plugins": "unsupported",
         ] as Fields,
         "overrides_account_mcp_servers": false, "connector_cwd": false,
       ] as Fields,
@@ -109,12 +110,12 @@ public enum ProtocolFixtures {
     merged(baseSettings, fields)
   }
 
-  public static func consoleUpserted(_ console: Fields) -> String {
-    frame(["type": "console_upserted", "console": console])
+  public static func workspaceUpserted(_ workspace: Fields) -> String {
+    frame(["type": "workspace_upserted", "workspace": workspace])
   }
 
-  public static func consoleDeleted(_ id: String) -> String {
-    frame(["type": "console_deleted", "console": id])
+  public static func workspaceDeleted(_ id: String) -> String {
+    frame(["type": "workspace_deleted", "workspace": id])
   }
 
   public static func projectUpserted(_ project: Fields) -> String {

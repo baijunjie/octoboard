@@ -5,7 +5,7 @@ use super::*;
 use crate::branch_origin::session_branches::{self, Worktree};
 use crate::protocol::{Role, SessionStatus};
 use crate::test_support::{
-    app_state, branch_made_by, console, git, insert_project, repo_with, ScratchDir,
+    app_state, branch_made_by, git, insert_project, repo_with, workspace, ScratchDir,
 };
 
 const AGENT_ID: &str = "11111111-2222-3333-4444-555555555555";
@@ -18,7 +18,7 @@ fn testdata(name: &str) -> PathBuf {
 
 fn session(id: &str, agent: AgentId, config_dir: Option<&Path>) -> Session {
     let mut session: Session = serde_json::from_value(serde_json::json!({
-        "id": id, "agent": "claude", "agent_session_id": AGENT_ID, "console_id": "console-1",
+        "id": id, "agent": "claude", "agent_session_id": AGENT_ID, "workspace_id": "workspace-1",
         "project_id": "p1", "host_id": crate::store::LOCAL_HOST_ID, "kind":"project",
         "origin": "user", "title": format!("Session {id}"), "status": "idle",
         "role": "coordinator", "has_conversation": true, "pinned": false,
@@ -67,7 +67,7 @@ fn place_record(agent: AgentId, account: &Path, name: &str) {
 #[test]
 fn a_compressed_codex_rollout_is_read_for_the_package() {
     let (state, dir) = app_state("handoff-compressed");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-compressed-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let account = dir.join("account");
@@ -99,7 +99,7 @@ fn a_compressed_codex_rollout_is_read_for_the_package() {
 fn a_reverted_codex_threads_whole_branch_is_read_for_the_package() {
     for compressed in [false, true] {
         let (state, dir) = app_state("handoff-chain");
-        state.store.insert_console(&console(&dir)).unwrap();
+        state.store.insert_workspace(&workspace(&dir)).unwrap();
         let repo = repo_with("handoff-chain-repo", &[(b"a.txt", b"one\n")]);
         insert_project(&state, &repo);
         let account = dir.join("account");
@@ -130,7 +130,7 @@ fn a_reverted_codex_threads_whole_branch_is_read_for_the_package() {
 #[test]
 fn the_package_of_each_agent_holds_the_conversation() {
     let (state, dir) = app_state("handoff-agents");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-agents-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     for (agent, name) in [
@@ -201,7 +201,7 @@ fn the_package_of_a_conversation_kept_as_rows_holds_it_and_says_where_it_is_kept
     use crate::records::fixtures::{row_database, ROW_FORK, ROW_ID, ROW_TURNS};
     let _declared = crate::providers::test_provider::with_row_records();
     let (state, dir) = app_state("handoff-rows");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-rows-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let account = dir.join("account");
@@ -236,7 +236,7 @@ fn the_package_of_a_conversation_kept_as_rows_holds_it_and_says_where_it_is_kept
 #[test]
 fn the_package_names_the_session_its_owner_and_the_sessions_it_owns() {
     let (state, dir) = app_state("handoff-identity");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-identity-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let mut owner = session("owner", AgentId::CODEX, None);
@@ -273,7 +273,7 @@ fn the_package_names_the_session_its_owner_and_the_sessions_it_owns() {
 #[test]
 fn the_package_lists_the_background_tasks_an_idle_session_left_running() {
     let (state, dir) = app_state("handoff-background");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-background-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let mut original = session("original", AgentId::CLAUDE, Some(&dir.join("account")));
@@ -319,7 +319,7 @@ fn the_package_lists_the_background_tasks_an_idle_session_left_running() {
 #[test]
 fn the_package_lists_a_standing_background_task_too() {
     let (state, dir) = app_state("handoff-background-standing");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-background-standing-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let mut original = session("original", AgentId::CLAUDE, Some(&dir.join("account")));
@@ -351,7 +351,7 @@ fn the_package_lists_a_standing_background_task_too() {
 #[test]
 fn the_package_lists_the_background_tasks_of_a_session_stopped_at_its_usage_limit() {
     let (state, dir) = app_state("handoff-background-limit");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-background-limit-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let mut original = session("stopped", AgentId::CODEX, Some(&dir.join("account")));
@@ -383,7 +383,7 @@ fn the_package_lists_the_background_tasks_of_a_session_stopped_at_its_usage_limi
 #[test]
 fn a_package_points_at_the_package_its_session_once_took_over_from() {
     let (state, dir) = app_state("handoff-chain");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-chain-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let chained = session("chained", AgentId::CLAUDE, Some(&dir.join("account")));
@@ -418,7 +418,7 @@ fn a_package_points_at_the_package_its_session_once_took_over_from() {
 #[test]
 fn each_branch_a_session_is_responsible_for_shows_its_worktree_head_and_changes_against_its_base() {
     let (state, dir) = app_state("handoff-branches");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-branches-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let original = session("original", AgentId::CLAUDE, Some(&dir.join("account")));
@@ -505,7 +505,7 @@ fn each_branch_a_session_is_responsible_for_shows_its_worktree_head_and_changes_
 #[test]
 fn the_main_working_copys_branch_is_compared_with_its_remote_branch_as_the_git_mode_finds_it() {
     let (state, dir) = app_state("handoff-main-branch");
-    state.store.insert_console(&console(&dir)).unwrap();
+    state.store.insert_workspace(&workspace(&dir)).unwrap();
     let repo = repo_with("handoff-main-branch-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     let original = session("original", AgentId::CLAUDE, Some(&dir.join("account")));
@@ -631,7 +631,7 @@ fn text_cannot_forge_the_structure_of_the_package() {
 #[test]
 fn the_sweep_removes_packages_of_no_session_and_half_written_files() {
     let (state, _dir) = app_state("handoff-sweep");
-    state.store.insert_console(&console(&_dir)).unwrap();
+    state.store.insert_workspace(&workspace(&_dir)).unwrap();
     let repo = repo_with("handoff-sweep-repo", &[(b"a.txt", b"one\n")]);
     insert_project(&state, &repo);
     state

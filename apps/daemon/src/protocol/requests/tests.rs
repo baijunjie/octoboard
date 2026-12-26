@@ -13,10 +13,12 @@ fn an_absent_include_paths_means_true() {
 }
 
 #[test]
-fn an_absent_apply_consoles_means_true() {
+fn an_absent_apply_workspaces_means_true() {
     let json = r#"{"type":"import_configuration","document":{}}"#;
     match serde_json::from_str::<Request>(json).unwrap().body {
-        RequestBody::ImportConfiguration { apply_consoles, .. } => assert!(apply_consoles),
+        RequestBody::ImportConfiguration {
+            apply_workspaces, ..
+        } => assert!(apply_workspaces),
         _ => panic!("not import_configuration"),
     }
 }
@@ -34,7 +36,7 @@ fn an_absent_apply_clone_dir_means_true() {
 
 #[test]
 fn an_absent_detect_default_agent_means_true() {
-    let json = r#"{"type":"add_project","console_id":"c","source":"local"}"#;
+    let json = r#"{"type":"add_project","workspace_id":"c","source":"local"}"#;
     match serde_json::from_str::<Request>(json).unwrap().body {
         RequestBody::AddProject {
             detect_default_agent,
@@ -98,7 +100,7 @@ fn forced_and_kept_items_are_read_with_their_state_and_default_to_none() {
     }
     for json in [
         r#"{"type":"delete_session","session":"s"}"#,
-        r#"{"type":"delete_archived_sessions","console":"c"}"#,
+        r#"{"type":"delete_archived_sessions","workspace":"c"}"#,
         r#"{"type":"delete_project","project":"p"}"#,
     ] {
         let empty = match serde_json::from_str::<Request>(json).unwrap().body {
@@ -144,7 +146,7 @@ fn an_open_in_app_reads_the_trees_to_keep_and_defaults_to_none() {
 /// A `git` request may leave out `path`, and the source is emitted as `git`.
 #[test]
 fn a_git_request_may_omit_its_path_and_the_source_is_written_as_git() {
-    let json = r#"{"type":"add_project","console_id":"c","source":"git"}"#;
+    let json = r#"{"type":"add_project","workspace_id":"c","source":"git"}"#;
     match serde_json::from_str::<Request>(json).unwrap().body {
         RequestBody::AddProject { source, path, .. } => {
             assert_eq!(source, ProjectSource::Git);
@@ -167,9 +169,9 @@ fn an_envelope_id_never_shadows_what_a_request_acts_on() {
     type Target = fn(RequestBody) -> Option<String>;
     let cases: &[(&str, Target)] = &[
         (
-            r#"{"type":"delete_console","id":"request-1","console":"console-7"}"#,
+            r#"{"type":"delete_workspace","id":"request-1","workspace":"workspace-7"}"#,
             |body| match body {
-                RequestBody::DeleteConsole { console } => Some(console),
+                RequestBody::DeleteWorkspace { workspace } => Some(workspace),
                 _ => None,
             },
         ),
@@ -300,9 +302,9 @@ fn an_envelope_id_never_shadows_what_a_request_acts_on() {
             },
         ),
         (
-            r#"{"type":"refresh_git_status","id":"request-1","console":"console-7"}"#,
+            r#"{"type":"refresh_git_status","id":"request-1","workspace":"workspace-7"}"#,
             |body| match body {
-                RequestBody::RefreshGitStatus { console } => Some(console),
+                RequestBody::RefreshGitStatus { workspace } => Some(workspace),
                 _ => None,
             },
         ),
@@ -533,7 +535,7 @@ fn a_switch_names_the_default_account_with_an_explicit_null() {
 }
 
 /// An absent optional field is "leave it alone" and an explicit null is "clear it", which is
-/// the only way a project can go back to following its console's project session agent (else
+/// the only way a project can go back to following its workspace's project session agent (else
 /// its `default_agent`).
 #[test]
 fn clearing_a_projects_default_agent_is_distinguishable_from_leaving_it() {
@@ -598,7 +600,7 @@ fn updating_a_projects_description_is_distinguishable_from_leaving_it() {
     );
 }
 
-/// A project's accounts, models and efforts are cleared the same way as a console's: an agent
+/// A project's accounts, models and efforts are cleared the same way as a workspace's: an agent
 /// left out is left alone, `null` clears an account (back to inheriting) or a launch field,
 /// and each agent's is independent; a create request carries a model as a plain optional
 /// string and an account as a [`ProjectAccount`], an agent left out or `null` being
@@ -644,7 +646,7 @@ fn clearing_a_projects_settings_is_distinguishable_from_leaving_them() {
     let RequestBody::AddProject {
         accounts, launch, ..
     } = serde_json::from_str::<Request>(
-        r#"{"type":"add_project","console_id":"c","source":"local","path":"/p",
+        r#"{"type":"add_project","workspace_id":"c","source":"local","path":"/p",
             "accounts":{"codex":{"kind":"account","id":"acct-2"},"grok":{"kind":"default"}},
             "launch":{"grok":{"model":"grok-4"}}}"#,
     )
@@ -672,7 +674,7 @@ fn add_project_parses_its_own_git_workflow_values() {
     use crate::protocol::{GitDelivery, GitDevelopment, GitWorkflowOverride};
     let parse = |tail: &str| {
         serde_json::from_str::<Request>(&format!(
-            r#"{{"type":"add_project","console_id":"c","source":"local","path":"/p"{tail}}}"#
+            r#"{{"type":"add_project","workspace_id":"c","source":"local","path":"/p"{tail}}}"#
         ))
     };
     let git_workflow = |tail: &str| match parse(tail).unwrap().body {
@@ -739,21 +741,21 @@ fn a_projects_account_is_inherit_default_or_named_on_an_update() {
     assert!(serde_json::from_str::<Request>(&update(r#","accounts":{"claude":"a"}"#)).is_err());
 }
 
-/// A key left out versus `null` is the only way a console's account can be cleared as well as
+/// A key left out versus `null` is the only way a workspace's account can be cleared as well as
 /// set, and each agent's is independent of the others.
 #[test]
-fn clearing_a_consoles_account_is_distinguishable_from_leaving_it() {
+fn clearing_a_workspaces_account_is_distinguishable_from_leaving_it() {
     let parse = |json: &str| match serde_json::from_str::<Request>(json).unwrap().body {
-        RequestBody::UpdateConsole { accounts, .. } => accounts,
-        _ => panic!("parses as update_console"),
+        RequestBody::UpdateWorkspace { accounts, .. } => accounts,
+        _ => panic!("parses as update_workspace"),
     };
     assert_eq!(
-        parse(r#"{"type":"update_console","console":"c"}"#),
+        parse(r#"{"type":"update_workspace","workspace":"c"}"#),
         PerAgent::default()
     );
     assert_eq!(
         parse(
-            r#"{"type":"update_console","console":"c","accounts":{"claude":null,
+            r#"{"type":"update_workspace","workspace":"c","accounts":{"claude":null,
                 "codex":"acct-1"}}"#
         ),
         PerAgent::default()
@@ -762,12 +764,12 @@ fn clearing_a_consoles_account_is_distinguishable_from_leaving_it() {
             .with(AgentId::GROK, Change::Keep)
     );
     assert_eq!(
-        parse(r#"{"type":"update_console","console":"c","accounts":{"grok":"acct-2"}}"#),
+        parse(r#"{"type":"update_workspace","workspace":"c","accounts":{"grok":"acct-2"}}"#),
         PerAgent::default().with(AgentId::GROK, Change::Set("acct-2".to_string()))
     );
 }
 
-/// A session's own account is chosen, or deliberately the default one, or left to the console,
+/// A session's own account is chosen, or deliberately the default one, or left to the workspace,
 /// by the same absent-versus-null distinction.
 #[test]
 fn choosing_the_default_account_for_a_session_is_distinguishable_from_choosing_none() {
@@ -775,13 +777,13 @@ fn choosing_the_default_account_for_a_session_is_distinguishable_from_choosing_n
         RequestBody::OpenSession { account, .. } => account,
         _ => panic!("parses as open_session"),
     };
-    assert_eq!(parse(r#"{"type":"open_session","console_id":"c"}"#), None);
+    assert_eq!(parse(r#"{"type":"open_session","workspace_id":"c"}"#), None);
     assert_eq!(
-        parse(r#"{"type":"open_session","console_id":"c","account":null}"#),
+        parse(r#"{"type":"open_session","workspace_id":"c","account":null}"#),
         Some(None)
     );
     assert_eq!(
-        parse(r#"{"type":"open_session","console_id":"c","account":"acct-1"}"#),
+        parse(r#"{"type":"open_session","workspace_id":"c","account":"acct-1"}"#),
         Some(Some("acct-1".to_string()))
     );
 }
@@ -796,9 +798,9 @@ fn the_conversation_to_resume_is_optional() {
         } => resume_agent_session_id,
         _ => panic!("parses as open_session"),
     };
-    assert_eq!(parse(r#"{"type":"open_session","console_id":"c"}"#), None);
+    assert_eq!(parse(r#"{"type":"open_session","workspace_id":"c"}"#), None);
     assert_eq!(
-        parse(r#"{"type":"open_session","console_id":"c","resume_agent_session_id":"u"}"#),
+        parse(r#"{"type":"open_session","workspace_id":"c","resume_agent_session_id":"u"}"#),
         Some("u".to_string())
     );
 }
@@ -818,7 +820,7 @@ fn session_launch_settings_preserve_absent_null_and_values() {
             (Some(Some("opus".to_string())), Some(None)),
         ),
     ] {
-        let json = format!(r#"{{"type":"open_session","console_id":"c"{fields}}}"#);
+        let json = format!(r#"{{"type":"open_session","workspace_id":"c"{fields}}}"#);
         let RequestBody::OpenSession { model, effort, .. } =
             serde_json::from_str::<Request>(&json).unwrap().body
         else {
@@ -828,7 +830,7 @@ fn session_launch_settings_preserve_absent_null_and_values() {
 
         let json = format!(
             r#"{{"id":"s","agent":"claude","agent_session_id":null,
-            "console_id":"c","project_id":null,"host_id":"local","kind":"console",
+            "workspace_id":"c","project_id":null,"host_id":"local","kind":"hub",
             "origin":"user","title":"Hub","status":"idle","role":"coordinator",
             "has_conversation":false,
             "bound_to":null,"colour":null,"ordinal":null,"account_id":null,"config_dir":null,
@@ -848,36 +850,39 @@ fn session_launch_settings_preserve_absent_null_and_values() {
 
 /// The avatar is cleared the same way as an account: an explicit `null`.
 #[test]
-fn clearing_a_consoles_icon_is_distinguishable_from_leaving_it() {
+fn clearing_a_workspaces_icon_is_distinguishable_from_leaving_it() {
     let parse = |json: &str| match serde_json::from_str::<Request>(json).unwrap().body {
-        RequestBody::UpdateConsole { icon, .. } => icon,
-        _ => panic!("parses as update_console"),
+        RequestBody::UpdateWorkspace { icon, .. } => icon,
+        _ => panic!("parses as update_workspace"),
     };
-    assert_eq!(parse(r#"{"type":"update_console","console":"c"}"#), None);
     assert_eq!(
-        parse(r#"{"type":"update_console","console":"c","icon":null}"#),
+        parse(r#"{"type":"update_workspace","workspace":"c"}"#),
+        None
+    );
+    assert_eq!(
+        parse(r#"{"type":"update_workspace","workspace":"c","icon":null}"#),
         Some(None)
     );
     assert_eq!(
-        parse(r#"{"type":"update_console","console":"c","icon":"data:image/png;base64,AA"}"#),
+        parse(r#"{"type":"update_workspace","workspace":"c","icon":"data:image/png;base64,AA"}"#),
         Some(Some("data:image/png;base64,AA".to_string()))
     );
 }
 
-/// A console's console session and project session launch settings are cleared the same way:
+/// A workspace's hub session and project session launch settings are cleared the same way:
 /// within one agent's pair, a field left out is left alone, `null` clears it and a string
 /// sets it, and each agent's is independent.
 #[test]
-fn clearing_a_consoles_launch_setting_is_distinguishable_from_leaving_it() {
+fn clearing_a_workspaces_launch_setting_is_distinguishable_from_leaving_it() {
     let parse = |json: &str| match serde_json::from_str::<Request>(json).unwrap().body {
-        RequestBody::UpdateConsole {
+        RequestBody::UpdateWorkspace {
             launch,
             project_session_launch,
             ..
         } => (launch, project_session_launch),
-        _ => panic!("parses as update_console"),
+        _ => panic!("parses as update_workspace"),
     };
-    let (launch, project_session_launch) = parse(r#"{"type":"update_console","console":"c"}"#);
+    let (launch, project_session_launch) = parse(r#"{"type":"update_workspace","workspace":"c"}"#);
     assert!(
         launch[AgentId::CLAUDE].is_keep()
             && launch[AgentId::CODEX].is_keep()
@@ -886,7 +891,7 @@ fn clearing_a_consoles_launch_setting_is_distinguishable_from_leaving_it() {
     assert!(project_session_launch[AgentId::CLAUDE].is_keep());
 
     let (launch, project_session_launch) = parse(
-        r#"{"type":"update_console","console":"c",
+        r#"{"type":"update_workspace","workspace":"c",
             "launch":{"claude":{"model":null},"codex":{"model":"gpt-5"}},
             "project_session_launch":{"grok":{"effort":"low"}}}"#,
     );
@@ -926,34 +931,37 @@ fn a_session_model_change_tells_an_absent_value_from_null() {
     );
 }
 
-/// Absent versus null is how a console's project session agent can be cleared as well as set.
+/// Absent versus null is how a workspace's project session agent can be cleared as well as set.
 #[test]
-fn clearing_a_consoles_project_session_agent_is_distinguishable_from_leaving_it() {
+fn clearing_a_workspaces_project_session_agent_is_distinguishable_from_leaving_it() {
     let parse = |json: &str| match serde_json::from_str::<Request>(json).unwrap().body {
-        RequestBody::UpdateConsole {
+        RequestBody::UpdateWorkspace {
             project_session_agent,
             ..
         } => project_session_agent,
-        _ => panic!("parses as update_console"),
+        _ => panic!("parses as update_workspace"),
     };
-    assert_eq!(parse(r#"{"type":"update_console","console":"c"}"#), None);
     assert_eq!(
-        parse(r#"{"type":"update_console","console":"c","project_session_agent":null}"#),
+        parse(r#"{"type":"update_workspace","workspace":"c"}"#),
+        None
+    );
+    assert_eq!(
+        parse(r#"{"type":"update_workspace","workspace":"c","project_session_agent":null}"#),
         Some(None)
     );
     assert_eq!(
-        parse(r#"{"type":"update_console","console":"c","project_session_agent":"grok"}"#),
+        parse(r#"{"type":"update_workspace","workspace":"c","project_session_agent":"grok"}"#),
         Some(Some(crate::protocol::AgentId::GROK))
     );
 }
 
 #[test]
-fn creating_a_console_needs_no_account_or_launch_setting() {
+fn creating_a_workspace_needs_no_account_or_launch_setting() {
     let request: Request =
-        serde_json::from_str(r#"{"type":"create_console","name":"n","default_agent":"codex"}"#)
+        serde_json::from_str(r#"{"type":"create_workspace","name":"n","default_agent":"codex"}"#)
             .unwrap();
     match request.body {
-        RequestBody::CreateConsole {
+        RequestBody::CreateWorkspace {
             accounts,
             launch,
             project_session_launch,
@@ -963,29 +971,29 @@ fn creating_a_console_needs_no_account_or_launch_setting() {
             assert_eq!(launch, PerAgent::default());
             assert_eq!(project_session_launch, PerAgent::default());
         }
-        _ => panic!("parses as create_console"),
+        _ => panic!("parses as create_workspace"),
     }
 }
 
 /// A create request names only the agents it sets: a key left out, or `null`, is unset, and
 /// a value is kept for that agent alone.
 #[test]
-fn creating_a_console_reads_each_agents_account_and_launch_pair() {
+fn creating_a_workspace_reads_each_agents_account_and_launch_pair() {
     let request: Request = serde_json::from_str(
-        r#"{"type":"create_console","name":"n","default_agent":"codex",
+        r#"{"type":"create_workspace","name":"n","default_agent":"codex",
             "accounts":{"claude":"acct-1","codex":null},
             "launch":{"claude":{"model":"opus","effort":"high"}},
             "project_session_launch":{"codex":{"model":"gpt-5"}}}"#,
     )
     .unwrap();
-    let RequestBody::CreateConsole {
+    let RequestBody::CreateWorkspace {
         accounts,
         launch,
         project_session_launch,
         ..
     } = request.body
     else {
-        panic!("parses as create_console");
+        panic!("parses as create_workspace");
     };
     assert_eq!(accounts[AgentId::CLAUDE].as_deref(), Some("acct-1"));
     assert_eq!(accounts[AgentId::CODEX], None);
@@ -1272,7 +1280,7 @@ fn compatibility_launch_changes_keep_clear_and_hold_and_reject_non_booleans() {
 #[test]
 fn compatibility_control_session_requests_parse_switches_and_reject_other_value_types() {
     for base in [
-        serde_json::json!({"type":"open_session","console_id":"c"}),
+        serde_json::json!({"type":"open_session","workspace_id":"c"}),
         serde_json::json!({"type":"set_session_model","session":"s"}),
         serde_json::json!({"type":"handoff_session","session":"s","agent":"codex"}),
         serde_json::json!({"type":"answer_session_request","request_id":"r","approve":true}),

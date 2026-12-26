@@ -24,7 +24,7 @@ const QUESTIONS = {
 } as const;
 
 /** What a request for a scheduled task says: the sentence (the requesting session as the `start` dialog names it, the
- * action, the task, and the project and console, or the console alone, it starts its sessions in), under it, for a
+ * action, the task, and the project and workspace, or the workspace alone, it starts its sessions in), under it, for a
  * delete, what is not affected, for an update, which parts change, and, for a create and for an update for what it
  * changes, the new values as a list: the schedule in the page's own words (in the daemon's time zone), the automatic-archiving
  * switch where the request carries it, the catch-up window where the request carries it and the task's schedule (requested,
@@ -38,22 +38,22 @@ const QUESTIONS = {
  * the window holds, from its list, else its id; of a task to create, from its launch settings, prompt and script. The task's
  * name (a create's, an update's Name row) is the one thing here the requesting session wrote, a short title or the first
  * line of its prompt, shown as the page shows a name; the prompt itself is the dialog's disclosure (`RequestPrompt`). The
- * task's own target is the request's console and project, and the request's agent means nothing. */
+ * task's own target is the request's workspace and project, and the request's agent means nothing. */
 export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTaskRequest }): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
   const zone = useTaskZone();
   const requesting = useDaemonStore((s) => s.sessions.get(request.session));
-  const consoles = useDaemonStore((s) => s.consoles);
+  const workspaces = useDaemonStore((s) => s.workspaces);
   const hostPaths = hostPathsOf(useDaemonStore(useShallow((s) => ({ homeDir: s.homeDir, host: s.host }))));
   const projects = useDaemonStore((s) => s.projects);
   const existing = useDaemonStore((s) => ("task" in request ? s.scheduledTasks?.get(request.task) : undefined));
   const launch = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.launch : undefined;
-  const requester = requesterOf(t, request, requesting, consoles, projects);
-  const console_ = recordReference(consoles.get(request.console)?.name, request.console);
+  const requester = requesterOf(t, request, requesting, workspaces, projects);
+  const workspace_ = recordReference(workspaces.get(request.workspace)?.name, request.workspace);
   const target = request.project
-    ? <Message id="dialog.sessionRequest.task.target.project" params={{ project: recordReference(projects.get(request.project)?.name, request.project), console: console_ }} />
-    : <Message id="dialog.sessionRequest.task.target.console" params={{ console: console_ }} />;
+    ? <Message id="dialog.sessionRequest.task.target.project" params={{ project: recordReference(projects.get(request.project)?.name, request.project), workspace: workspace_ }} />
+    : <Message id="dialog.sessionRequest.task.target.hub" params={{ workspace: workspace_ }} />;
   const name = request.action === "create_scheduled_task"
     ? taskName({ launch: request.launch, prompt: request.prompt, script: request.script }, hostPaths.style)
     : existing && taskName(existing, hostPaths.style);
@@ -81,7 +81,7 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
       request.autoArchive !== undefined && t("dialog.sessionRequest.task.change.autoArchive"),
       request.catchUpHours !== undefined && catchUpApplies && t("dialog.sessionRequest.task.change.catchUp"),
       request.script !== undefined && t("dialog.sessionRequest.task.change.script"),
-      existing !== undefined && (existing.console_id !== request.console || existing.project_id !== request.project) && t("dialog.sessionRequest.task.change.target"),
+      existing !== undefined && (existing.workspace_id !== request.workspace || existing.project_id !== request.project) && t("dialog.sessionRequest.task.change.target"),
     ].filter((part) => part !== false);
     if (parts.length > 0) changes = t("dialog.sessionRequest.task.changes", { changes: joinValues(language, parts) });
   }

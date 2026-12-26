@@ -25,7 +25,7 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
       return
     }
     #expect(hello.generation == ProtocolGeneration.current)
-    #expect(hello.daemonVersion == "0.2.5")
+    #expect(hello.daemonVersion == "1.0.0")
   }
 
   @Test func aSessionRecordDecodesIgnoringAFieldItDoesNotKnow() throws {
@@ -50,12 +50,14 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
     #expect(session.effort == .absent)
   }
 
-  @Test func aFirstReleaseOfTheGenerationsSnapshotDecodesWithTheFieldsItSends() throws {
-    guard case .snapshot(let snapshot) = try decode(ControlOutput.Event.self, "control-output/released-snapshot") else {
+  @Test func aSnapshotDecodesItsSessionOriginAndProviderCapabilities() throws {
+    guard case .snapshot(let snapshot) = try decode(ControlOutput.Event.self, "control-output/snapshot") else {
       Issue.record("not a snapshot")
       return
     }
     #expect(snapshot.sessions.first?.sendMode == .now)
+    #expect(snapshot.sessions.first?.origin == .session)
+    #expect(snapshot.sessions.first?.workspaceId == "c-1")
     #expect(snapshot.sessions.first?.statusChangedAt == 1_763_596_800_000)
     let provider = try #require(snapshot.providers.first)
     #expect(provider.capabilities.ownedAccounts && provider.capabilities.loginFlow)
@@ -64,8 +66,8 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
     #expect(provider.capabilities.skillMention == nil)
     #expect(!provider.capabilities.overridesAccountMcpServers && !provider.capabilities.connectorCwd)
     #expect(provider.capabilities.extensions.skills == .unsupported)
-    #expect(provider.capabilities.extensions.pluginAgents == nil)
-    #expect(provider.capabilities.extensions.pluginCommands == nil)
+    #expect(provider.capabilities.extensions.pluginAgents == .unsupported)
+    #expect(provider.capabilities.extensions.pluginCommands == .unsupported)
     #expect(!provider.marketplaceFormat)
     #expect(!snapshot.host.application && snapshot.host.exportProjects)
     #expect(!snapshot.settings.memoryEnabled && !snapshot.settings.autoApproveExtensionChanges)
@@ -97,7 +99,7 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
 
   @Test func theFieldsAndValuesGenerationSixAddedAreReadWithTheirMeaning() throws {
     var fields = try #require(
-      JSONSerialization.jsonObject(with: fixture("control-output/released-snapshot")) as? [String: Any])
+      JSONSerialization.jsonObject(with: fixture("control-output/snapshot")) as? [String: Any])
     var providers = try #require(fields["providers"] as? [[String: Any]])
     var capabilities = try #require(providers[0]["capabilities"] as? [String: Any])
     capabilities["skill_mention"] = ["prefix": "$", "anywhere": true]
@@ -146,8 +148,8 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
         ControlOutput.Event.self,
         from: Data(
           """
-          {"type": "session_request", "request_id": "r", "session": "s1", "action": "\(action)", "kind": "console",
-           "console": "c1", "project": null, "agent": "claude", "target": null, "owner": null,
+          {"type": "session_request", "request_id": "r", "session": "s1", "action": "\(action)", "kind": "hub",
+           "workspace": "c1", "project": null, "agent": "claude", "target": null, "owner": null,
            "reopened_owners": [], "account": null, "conversation": null, "branches": [], "compatibility": {},
            "requested_at": 0, "extension": {"name": "tools", "kind": "plugin", "enabled": false, "server": "db"}}
           """.utf8))
@@ -204,15 +206,15 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
 
 @Suite struct ControlInputTests {
   @Test func anUpdateTellsAbsentNullAndAValueApart() throws {
-    let request = try decode(ControlInput.Request.self, "control-input/update-console")
+    let request = try decode(ControlInput.Request.self, "control-input/update-workspace")
     #expect(request.id == "r-13")
-    guard case .updateConsole(let update) = request.body else {
-      Issue.record("not an update_console")
+    guard case .updateWorkspace(let update) = request.body else {
+      Issue.record("not an update_workspace")
       return
     }
     #expect(update.projectSessionAgent == .null)
     #expect(update.icon == .value("🐙"))
-    #expect(update.consoleSessionPrompt == .absent)
+    #expect(update.hubSessionPrompt == .absent)
     // In a map, `null` clears that key.
     let accounts: [String: String?] = ["claude": "a-1", "codex": nil]
     #expect(update.accounts == accounts)
@@ -220,19 +222,19 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
 
   @Test func anUpdateWritesNullForNullAndLeavesAnAbsentFieldOut() throws {
     let request = ControlInput.Request(
-      body: .updateConsole(.init(console: "c-1", projectSessionAgent: .null, icon: .value("🐙"))), id: "r-14")
+      body: .updateWorkspace(.init(workspace: "c-1", projectSessionAgent: .null, icon: .value("🐙"))), id: "r-14")
     let object = try encodedObject(request)
-    #expect(object["type"] as? String == "update_console")
+    #expect(object["type"] as? String == "update_workspace")
     #expect(object["id"] as? String == "r-14")
-    #expect(object["console"] as? String == "c-1")
+    #expect(object["workspace"] as? String == "c-1")
     #expect(object["project_session_agent"] is NSNull)
     #expect(object["icon"] as? String == "🐙")
-    #expect(object.keys.contains("console_session_prompt") == false)
+    #expect(object.keys.contains("hub_session_prompt") == false)
     #expect(object.keys.contains("name") == false)
   }
 
   @Test func aRequestRoundTrips() throws {
-    let request = try decode(ControlInput.Request.self, "control-input/update-console")
+    let request = try decode(ControlInput.Request.self, "control-input/update-workspace")
     #expect(try JSONDecoder().decode(ControlInput.Request.self, from: JSONEncoder().encode(request)) == request)
   }
 }

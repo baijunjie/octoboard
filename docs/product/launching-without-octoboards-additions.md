@@ -29,7 +29,7 @@ adds, refuses a launch, the session's other refusals (a turned-off account, a da
 - the agent's CLI is not found on the launch environment's `PATH` (`binary_not_found`; see "The launch environment"
   in `docs/product/launching-agents.md` for one not found on a fallback environment);
 - a pinned config directory that is gone, on a resume, or one the agent's variable cannot name (see "Agent config
-  directories" in `docs/product/consoles.md`);
+  directories" in `docs/product/workspaces.md`);
 - what the agent's provider refuses for every launch of the session: an account with a directory of its own for
   Antigravity CLI and OpenCode, whose CLIs have one sign-in whatever directory they are given
   (`provider_unsupported`), a Codex account directory that does not exist and cannot be created, and on OpenCode 2

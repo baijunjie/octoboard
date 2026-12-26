@@ -61,7 +61,7 @@ const TOOL_LISTING_WAIT: Duration = Duration::from_secs(15);
 /// The option that names the file of a launch's settings.
 const SETTINGS_OPTION: &str = "--settings";
 
-/// The settings every launch gives the CLI ([`AntigravityProvider::launch_settings`]); a console
+/// The settings every launch gives the CLI ([`AntigravityProvider::launch_settings`]); a hub
 /// session's launch adds [`TRUSTED_WORKSPACES`].
 const PERMISSIONS: &str = "permissions";
 const FEEDBACK_SURVEY: &str = "showFeedbackSurvey";
@@ -87,7 +87,7 @@ impl AntigravityProvider {
     fn launch_settings(
         user_allow: &[Value],
         title: Value,
-        trusted_console: Option<&std::path::Path>,
+        trusted_workspace: Option<&std::path::Path>,
         left_out: Option<&str>,
     ) -> Option<String> {
         let ours = Value::String(format!("mcp({}/*)", session_tools::catalogue::SERVER_KEY));
@@ -101,7 +101,7 @@ impl AntigravityProvider {
         settings.insert(PERMISSIONS.to_string(), json!({ "allow": allow }));
         settings.insert(FEEDBACK_SURVEY.to_string(), Value::Bool(false));
         settings.insert(title::SETTING.to_string(), title);
-        if let Some(folder) = trusted_console {
+        if let Some(folder) = trusted_workspace {
             settings.insert(TRUSTED_WORKSPACES.to_string(), json!([folder]));
         }
         if let Some(key) = left_out {
@@ -122,7 +122,7 @@ impl AntigravityProvider {
         let settings = Self::launch_settings(
             &launch.user_allow,
             title,
-            (spec.kind == crate::protocol::SessionKind::Console).then_some(spec.cwd),
+            (spec.kind == crate::protocol::SessionKind::Hub).then_some(spec.cwd),
             left_out,
         )
         .ok_or_else(|| anyhow::anyhow!("no launch setting {left_out:?} to leave out"))?;

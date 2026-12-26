@@ -1,65 +1,65 @@
 # What every session reads
 
-The read-only tools of Octoboard's MCP server (see `docs/product/hub-orchestration.md`). Every session — a console
+The read-only tools of Octoboard's MCP server (see `docs/product/hub-orchestration.md`). Every session — a hub
 session or project coordinator or worker — is offered the same ones, and each reads the same for every caller: any
-session, of any project or console, and the projects and archives of any console — except the reads of a project's
-repository, its changes and its branches, which reach only the caller's own console's projects (see "Reading a project's
+session, of any project or workspace, and the projects and archives of any workspace — except the reads of a project's
+repository, its changes and its branches, which reach only the caller's own workspace's projects (see "Reading a project's
 changes" and "Listing a project's branches" below).
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `get_session` | `session?`, `output_bytes?` | The record of any session, of any console, or with `session` left out of the caller itself, which is how a session learns its own id — status, title, agent, whether it is a console session, its console and project, which session owns it and whether that owner is a console session or a project session (or that it is independent), whether it is the caller's, timestamps, its account, the model and effort it is seen running with, whether it is pinned or locked, the names of the branches it is responsible for, and the rest of "Session records" below — plus a tail of what it has printed, and, for an interrupted or archived session, whether its conversation can still be resumed. |
-| `list_sessions` | `console?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `status?` | The running sessions other than the caller — or with `status` the interrupted ones, or both — in every console and project, optionally narrowed. See `docs/product/information-between-sessions.md`. |
+| `get_session` | `session?`, `output_bytes?` | The record of any session, of any workspace, or with `session` left out of the caller itself, which is how a session learns its own id — status, title, agent, whether it is a hub session, its workspace and project, which session owns it and whether that owner is a hub session or a project session (or that it is independent), whether it is the caller's, timestamps, its account, the model and effort it is seen running with, whether it is pinned or locked, the names of the branches it is responsible for, and the rest of "Session records" below — plus a tail of what it has printed, and, for an interrupted or archived session, whether its conversation can still be resumed. |
+| `list_sessions` | `workspace?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `status?` | The running sessions other than the caller — or with `status` the interrupted ones, or both — in every workspace and project, optionally narrowed. See `docs/product/information-between-sessions.md`. |
 | `read_session_history` | `session?`, `limit?`, `before?` | What any session's conversation held, or with `session` left out the caller's own, a page at a time from the latest. See "Reading a session's history" below. |
 | `list_session_branches` | `session?` | The git branches any session is responsible for, each with its project, worktree, target branch and fork point, since when the session is responsible for it, and what archiving the session would do with it. See "Reading the branches a session is responsible for" in `docs/product/branch-responsible-session.md`. |
-| `list_project_changes` | `project?`, `worktree?`, `branch?`, `base?`, `base_remote?`, `commit?`, `limit?`, `offset?` | What has changed in a project of the caller's own console, without running `git` there: the uncommitted changes of one of its worktrees, what a branch has changed since it forked from a base together with its commits, or one of those commits; a page at a time. See "Reading a project's changes" below. |
-| `list_project_branches` | `project?`, `limit?`, `offset?` | The local branches of a project of the caller's own console, without running `git` there, each with its tip, its worktree and the session responsible for it; a page at a time. See "Listing a project's branches" below. |
+| `list_project_changes` | `project?`, `worktree?`, `branch?`, `base?`, `base_remote?`, `commit?`, `limit?`, `offset?` | What has changed in a project of the caller's own workspace, without running `git` there: the uncommitted changes of one of its worktrees, what a branch has changed since it forked from a base together with its commits, or one of those commits; a page at a time. See "Reading a project's changes" below. |
+| `list_project_branches` | `project?`, `limit?`, `offset?` | The local branches of a project of the caller's own workspace, without running `git` there, each with its tip, its worktree and the session responsible for it; a page at a time. See "Listing a project's branches" below. |
 | `read_project_diff` | `project?`, `path`, `old_path?`, `group?`, `worktree?`, `commit?`, `parent?`, `offset?`, `max_bytes?` | The diff of one change `list_project_changes` lists, a window of it at a time. See "Reading a project's changes" below. |
 | `list_agent_models` | `agent`, `account?`, `project?` | The models an agent offers and the reasoning-effort levels of each. See "Reading the models an agent offers" below. |
-| `list_consoles` | — | Every console, each as `console` (its id), `name` and `yours` (whether it is the caller's own console). The id, or a name that names one console, is what a `console` argument takes. |
-| `list_projects` | `console?`, `project?`, `refresh?` | The projects of a console: the caller's own in full, another's only as far as needed to target one of its projects; optionally one project, and optionally with their git status checked first. See "Listing a console's projects" below. |
-| `list_archived_sessions` | `console?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `check_resumable?`, `limit?`, `before?` | The archived sessions of every console, console sessions included, whoever owns them, each with its owner, newest archived first, optionally narrowed, a page at a time. See "Listing archived sessions" below. |
+| `list_workspaces` | — | Every workspace, each as `workspace` (its id), `name` and `yours` (whether it is the caller's own workspace). The id, or a name that names one workspace, is what a `workspace` argument takes. |
+| `list_projects` | `workspace?`, `project?`, `refresh?` | The projects of a workspace: the caller's own in full, another's only as far as needed to target one of its projects; optionally one project, and optionally with their git status checked first. See "Listing a workspace's projects" below. |
+| `list_archived_sessions` | `workspace?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `check_resumable?`, `limit?`, `before?` | The archived sessions of every workspace, hub sessions included, whoever owns them, each with its owner, newest archived first, optionally narrowed, a page at a time. See "Listing archived sessions" below. |
 | `list_agents` | `agent?`, `refresh?` | The agents a session could be opened on, each with its tags and its accounts' plan quota, optionally read again first. See `docs/product/listing-agents-from-a-session.md`. |
-| `extensions_guide`, `list_extensions`, `list_extension_files`, `read_extension_file`, `list_extension_marketplaces`, `list_marketplace_plugins` | see `docs/product/skill-and-plugin-tools.md` | Octoboard's library of skills, plugins and connectors, the same for every caller: its packages with their rules, a package's files, and the marketplaces with the plugins each offers. Changing it is the console session's, with the user's approval. See "Reading the library" in `docs/product/skill-and-plugin-tools.md`. |
+| `extensions_guide`, `list_extensions`, `list_extension_files`, `read_extension_file`, `list_extension_marketplaces`, `list_marketplace_plugins` | see `docs/product/skill-and-plugin-tools.md` | Octoboard's library of skills, plugins and connectors, the same for every caller: its packages with their rules, a package's files, and the marketplaces with the plugins each offers. Changing it is the hub session's, with the user's approval. See "Reading the library" in `docs/product/skill-and-plugin-tools.md`. |
 
 The reads are not narrowed by role because sessions of any kind can work in the same project, and so the same working
-directory, at once — two console sessions can dispatch into it, say — and one that could not see the others' sessions
+directory, at once — two hub sessions can dispatch into it, say — and one that could not see the others' sessions
 would collide with them. That holds for a worker as much as for a coordinator, so a worker is offered every read too, at
 the cost of a few more tool descriptions in its context. What stays narrower is the reach of the reads of a project's
-repository, held to the caller's own console (see "Reading a project's changes" below), a read of settings —
+repository, held to the caller's own workspace (see "Reading a project's changes" below), a read of settings —
 `get_project` is a project session's read of its own project (see `docs/product/agent-settings-tools.md`), and
-`get_console` and `get_settings` are the console session's (see "The console session's tools" in
+`get_workspace` and `get_settings` are the hub session's (see "The hub session's tools" in
 `docs/product/hub-orchestration.md`) — and `list_pages`, the read of the report panel pages the caller pushed itself,
-offered with the other report panel tools to a console session and to a project coordinator (see "Reading back the pages
+offered with the other report panel tools to a hub session and to a project coordinator (see "Reading back the pages
 pushed" in `docs/product/report-panel.md`), and the reads of scheduled tasks, `list_scheduled_tasks` and
-`list_scheduled_task_runs`, offered with the tools that change them to a console session, for its console's tasks, and to
+`list_scheduled_task_runs`, offered with the tools that change them to a hub session, for its workspace's tasks, and to
 a project coordinator, for its own project's (see "The scheduled task tools" in `docs/product/scheduled-tasks.md`). What
 a session may do to another is narrower too (see "Which sessions an
-owner drives" in `docs/product/hub-orchestration.md`). The tool descriptions, the console session's instructions and
+owner drives" in `docs/product/hub-orchestration.md`). The tool descriptions, the hub session's instructions and
 every project session's role description tell it that a session it does not own is somebody else's and is to be left
 alone, whatever it can read of it.
 
-## Listing a console's projects
+## Listing a workspace's projects
 
-`list_projects` takes an optional `console`, by id or by a name that names one console (`list_consoles` lists them);
-a name that names none, or more than one, is refused. Left out, it is the caller's own console — for a project session,
-the console its project is in. Both answers carry `console`, the id of the console listed, and `projects`:
+`list_projects` takes an optional `workspace`, by id or by a name that names one workspace (`list_workspaces` lists them);
+a name that names none, or more than one, is refused. Left out, it is the caller's own workspace — for a project session,
+the workspace its project is in. Both answers carry `workspace`, the id of the workspace listed, and `projects`:
 
-- **The caller's own console**: each project with its settings (see "A project's settings" in
-  `docs/product/agent-settings-tools.md`) and the sessions currently running in it — every session of the console,
+- **The caller's own workspace**: each project with its settings (see "A project's settings" in
+  `docs/product/agent-settings-tools.md`) and the sessions currently running in it — every session of the workspace,
   whichever session owns it — each a session record as in "Session records" below.
-- **Another console**: each project only as `project` (its id), `name`, `description` and `tags` — what
+- **Another workspace**: each project only as `project` (its id), `name`, `description` and `tags` — what
   `request_session` and `request_resume_session` need to target one of its projects — with no sessions and no
   settings.
 
-`project` narrows either answer to one project of the console listed, named by its id or by a name that names one
-project in that console; anything else is refused. It is how a console session reads a single project, `get_project`
+`project` narrows either answer to one project of the workspace listed, named by its id or by a name that names one
+project in that workspace; anything else is refused. It is how a hub session reads a single project, `get_project`
 being the project sessions' own.
 
 `refresh` (`true` or `false`, `false` when left out) checks the git status of the projects listed against their
 remotes before answering, as the application's own check does, so that a session need not run `git` to learn where a
 repository stands (see "Reading the status from a session" in `docs/product/project-git-status.md`). It is refused
-with another console, whose projects are listed without a git status. The answer then carries `git_refresh` at its top
+with another workspace, whose projects are listed without a git status. The answer then carries `git_refresh` at its top
 level. The tool's description tells the agent to ask for it only when a status is too old to decide on.
 
 ## Reading a project's changes
@@ -72,10 +72,10 @@ is a subdirectory of its repository, only the changes that touch the project's f
 never write to the repository (see "Reading only" in `docs/product/project-pane-git-mode.md`).
 
 **Which project.** `project` names it by id, or by a name that names one project (looked for among the caller's own
-console's projects first). Left out, it is a project session's own project; a console session has to give it. Only a
-project of the caller's own console can be read: one of another console is refused, as `list_projects` lists another
-console's projects without their git status — even when the worktree or branch asked about came from a session of
-that other console. A project that is not in a git repository, or one whose repository `git` cannot read, is refused
+workspace's projects first). Left out, it is a project session's own project; a hub session has to give it. Only a
+project of the caller's own workspace can be read: one of another workspace is refused, as `list_projects` lists another
+workspace's projects without their git status — even when the worktree or branch asked about came from a session of
+that other workspace. A project that is not in a git repository, or one whose repository `git` cannot read, is refused
 with the reason.
 
 ### Listing the changes: `list_project_changes`
@@ -190,7 +190,7 @@ many sessions are reading, and a call can wait while others are read. A call tha
 `list_project_branches` lists the local branches of a project's git repository — every one of them, whichever session,
 if any, is responsible for it — without the caller running `git` there. It reads the branch list the project pane's
 Git mode reads for its branch selector (see "The branch selector" in `docs/product/project-pane-git-mode.md`), and
-like the Git mode it never writes to the repository. The project is named, and held to the caller's own console, as in
+like the Git mode it never writes to the repository. The project is named, and held to the caller's own workspace, as in
 "Reading a project's changes" above, and a project that is not in a git repository, or whose repository `git` cannot
 read, is refused with the reason. It is how a session finds who holds a branch, or that the session that held it is
 gone, without reading every session.
@@ -237,21 +237,21 @@ session can instead claim it with the user's approval, as it can a branch with n
 
 ## Listing archived sessions
 
-`list_archived_sessions` lists archived sessions of every console, project sessions and console sessions alike,
+`list_archived_sessions` lists archived sessions of every workspace, project sessions and hub sessions alike,
 whichever session owns them; an interrupted session is not archived, and is listed by `list_sessions` with `status` (see
 "Narrowing the list of sessions" in `docs/product/information-between-sessions.md`). It answers with `sessions`, each a
 session record as in "Session records" below, `total`, `older` and `next`. Its optional arguments narrow the list, and a
 session is listed only when it matches every one given:
 
-- `console`: only the sessions of that console, named by its id or by a name that names one console.
-- `project`: only the sessions of that project, named by its id, in any console, or by its name — looked for among the
-  caller's own console's projects first, else among every console's. Given with `console`, the project is looked for
-  among that console's projects only, by id or by name, and one that is not among them is refused.
+- `workspace`: only the sessions of that workspace, named by its id or by a name that names one workspace.
+- `project`: only the sessions of that project, named by its id, in any workspace, or by its name — looked for among the
+  caller's own workspace's projects first, else among every workspace's. Given with `workspace`, the project is looked for
+  among that workspace's projects only, by id or by name, and one that is not among them is refused.
 - `owner`: only the sessions that were bound to that session when they were archived, named by its id.
 - `yours`: `true` lists only the sessions that were bound to the caller when they were archived, `false` only those
   that were not.
-- `kind`: `console` for console sessions only, `project` for project sessions only. `kind: console` together with a
-  `project` is refused, a console session being in no project.
+- `kind`: `hub` for hub sessions only, `project` for project sessions only. `kind: hub` together with a
+  `project` is refused, a hub session being in no project.
 - `branch`: only the sessions responsible for the local branch of that name, as their `branches` name it (see "Session
   records" below).
 - `limit`: how many sessions to return, a whole number from 1 to 200, 50 when left out.
@@ -263,8 +263,8 @@ counts every session that matches, and `older` how many of them come after the p
 the page after this one, to pass as `before`, and `null` when `older` is 0, so pages follow until `older` is 0. A
 cursor is a position in that order, not a session: it stays good when the session it was taken from is reopened,
 archived again or deleted between two calls. The tool's description tells the agent to narrow the filters — `yours`,
-`owner` or `project` — where it can, an unfiltered list being long. A `console`, `project` or `owner` that names
-nothing, a name that names more than one console or project, a `kind` of any other value, a `limit` out of range and a
+`owner` or `project` — where it can, an unfiltered list being long. A `workspace`, `project` or `owner` that names
+nothing, a name that names more than one workspace or project, a `kind` of any other value, a `limit` out of range and a
 `before` that is not a cursor the daemon made, a session id say, are refused, with the reason in prose, and nothing is
 listed.
 
@@ -310,15 +310,15 @@ a final reply.
 `account` is an account of that agent by id or by name, or `default`; an account that does not exist, or belongs to
 another agent, is refused. Accounts of one agent can offer different models (a plan can offer fewer), so with
 `account` left out the account listed is the one a session of `agent` would run on if the caller opened it, or
-requested it in its own console, now without naming an account — chosen exactly as for such a session (see "The agent
+requested it in its own workspace, now without naming an account — chosen exactly as for such a session (see "The agent
 and account of a session a session starts" in `docs/product/hub-orchestration.md`, `agent` counting as named), so
 automatic account selection where it is on, the caller's own account for a session of its own agent, the project's or
-console's account for the agent, and another account of the agent where that one cannot be used, all take part as they
+workspace's account for the agent, and another account of the agent where that one cannot be used, all take part as they
 would there. The account listed can therefore change from one call to the next as quotas move. `project` (an id or a
 name) says where that session would open, and is not read when `account` is given:
 
-- from a console session, a project of the caller's own console, any other being refused; left out, a console session
-  of that console;
+- from a hub session, a project of the caller's own workspace, any other being refused; left out, a hub session
+  of that workspace;
 - from a project session, only its own project, any other being refused; left out, its own project too.
 
 It lists what the model pickers list for that account (see "The models offered" and "The reasoning effort offered" in
@@ -340,7 +340,7 @@ display name), `models`, `default_model`, `default_model_source` and `unavailabl
 
 The description of every `model` and `effort` a tool takes — `open_session`, `request_session`,
 `request_resume_session`, `handoff_session`, `resume_session`, `set_session_model`, and the `launch` settings of
-`add_project`, `update_project` and `update_console` — points to it: a value given there must be one it lists, under the
+`add_project`, `update_project` and `update_workspace` — points to it: a value given there must be one it lists, under the
 rules in "The Advanced section" in `docs/product/model-and-reasoning-effort.md`.
 
 ## Session records
@@ -360,11 +360,11 @@ it be.
 
 Every session record the session tools give — `list_projects`' sessions, `get_session`, `list_sessions`,
 `list_archived_sessions`, and the record `rename_session` and `set_session_pinned` answer with — carries `owner` (the id
-of the session it is bound to, or null when it is independent — always null for a console session, which is never
-bound), `owner_kind` (`console` or `project`, the kind of session that parent is; null when independent) and `yours`
-(whether that parent is the caller). `kind` is `console` or `project`, the kind of session the record is. `role` is
+of the session it is bound to, or null when it is independent — always null for a hub session, which is never
+bound), `owner_kind` (`hub` or `project`, the kind of session that parent is; null when independent) and `yours`
+(whether that parent is the caller). `kind` is `hub` or `project`, the kind of session the record is. `role` is
 `coordinator` or `worker`: it describes the ability to create and manage child sessions, separately from the parent
-relationship. Console sessions read `coordinator`; project sessions use the roles described in
+relationship. Hub sessions read `coordinator`; project sessions use the roles described in
 `docs/product/hub-orchestration.md`. A coordinator can have a parent and no children.
 
 Session records sent to windows carry `role` too, always, and name the parent `bound_to`. A project session's role
@@ -448,7 +448,7 @@ Each record also carries the facts the tools that act on a session depend on, so
   refuses a locked session.
 - `branches`, the names of the git branches the session is responsible for (see "The responsible session" in
   `docs/product/branch-responsible-session.md`): an empty list when it is responsible for none, and always for a
-  console session. These are the branches `transfer_branches`, and the `branches` of `open_session` and
+  hub session. These are the branches `transfer_branches`, and the `branches` of `open_session` and
   `request_session`, need the caller to be responsible for; where each is checked out is `list_session_branches`'
   answer. Reading a record runs no `git`.
 
@@ -459,7 +459,7 @@ And each record carries what tells sessions apart and what an owner decides on:
 - `agent_session_id`, the agent's own id of the conversation, `null` until the agent has reported one. It is what
   `request_resume_session` takes as its `conversation` (see `docs/product/requests-to-resume-a-conversation.md`), which
   the tool's description still says to use only when the user asked for that conversation.
-- `origin`: `console` for a session started with `open_session`; `user` for one the user opened and for one opened
+- `origin`: `session` for a session started with `open_session`; `user` for one the user opened and for one opened
   through `request_session` or `request_resume_session`. A session that takes another's place in a handoff carries the
   original's.
 - `has_conversation`: whether a turn was ever taken in the session — as the agent reports it, or as the agent's own
@@ -485,13 +485,13 @@ And each record carries what tells sessions apart and what an owner decides on:
   list for any other session. These are the trees `transfer_processes` names by `id`, and those stopped when the
   session's process ends.
 - `model` and `effort`, the session's own launch choices (see `docs/product/model-and-reasoning-effort.md`): a key is
-  absent when the session follows its project's, else its console's, setting, and `null` when the session leaves the
+  absent when the session follows its project's, else its workspace's, setting, and `null` when the session leaves the
   value to the agent's own default. They differ from `observed_model` and `observed_effort`, which say what the agent's
   records show.
 - `compatibility`, the compatibility switches the session holds its own value for, each `true` or `false` (see
   `docs/product/compatibility-switches-in-launch-settings.md`); absent while the session holds none, every switch then
-  following its project's, else its console's, else the agent-level value.
+  following its project's, else its workspace's, else the agent-level value.
 - `owned_sessions`, how many sessions are bound to it in any status, archived ones included — the count that decides
   whom it can be bound to (see "Who can own a session" in `docs/product/changing-session-owners.md`). A project
-  coordinator with a console parent reads `coordinator` in `role` with `owner_kind` `console` (see
+  coordinator with a hub parent reads `coordinator` in `role` with `owner_kind` `hub` (see
   "Coordinators with a parent session" in `docs/product/hub-orchestration.md`).

@@ -1,9 +1,9 @@
 import type React from "react";
 
-import type { ConsoleSessionColour } from "../protocol";
+import type { HubSessionColour } from "../protocol";
 
 /**
- * The console session colour palette: what each `ConsoleSessionColour` looks like, the one table
+ * The hub session colour palette: what each `HubSessionColour` looks like, the one table
  * every drawing of it reads, so a colour is never kept in two places. A badge paints
  * `sessionColourVars`; the colour picker's swatches hold `sessionColourHex` for the appearance in
  * force, which is a real colour value, so react-aria names each swatch in the user's language
@@ -14,7 +14,7 @@ import type { ConsoleSessionColour } from "../protocol";
  * appearances, so its lightness and chroma are its own rather than shared: yellow is bright, blue
  * and violet are deeper, in the spirit of Tailwind's 500 steps in the light appearance (yellow its
  * 400) and 400 steps in the dark one. That puts entries near HeroUI's own status colours (danger,
- * warning, success); accepted, since the colour is the user's to choose and a console session's
+ * warning, success); accepted, since the colour is the user's to choose and a hub session's
  * badge carries no status, which the row's own status glyph says.
  *
  * react-aria names a swatch from its value and typeahead goes by that name, so the names should differ
@@ -39,9 +39,9 @@ import type { ConsoleSessionColour } from "../protocol";
 export type ColourTheme = "light" | "dark";
 
 /** What each colour is, in OKLCH: the hue angle, and the lightness and the most chroma it is given
- * in each appearance; the gamut may allow less. Its order is the palette's (`CONSOLE_SESSION_COLOURS`), which the
+ * in each appearance; the gamut may allow less. Its order is the palette's (`HUB_SESSION_COLOURS`), which the
  * colour picker lists. */
-const COLOURS: Record<ConsoleSessionColour, { hue: number; light: [number, number]; dark: [number, number] }> = {
+const COLOURS: Record<HubSessionColour, { hue: number; light: [number, number]; dark: [number, number] }> = {
   red: { hue: 25, light: [0.637, 0.237], dark: [0.704, 0.191] },
   orange: { hue: 50, light: [0.705, 0.213], dark: [0.75, 0.183] },
   amber: { hue: 75, light: [0.769, 0.188], dark: [0.828, 0.189] },
@@ -60,12 +60,12 @@ const COLOURS: Record<ConsoleSessionColour, { hue: number; light: [number, numbe
   gray: { hue: 262, light: [0.6, 0.02], dark: [0.7, 0.02] },
 };
 
-/** Every console session colour (`Session.colour`), in the palette's order: the hues around the colour wheel, then the
+/** Every hub session colour (`Session.colour`), in the palette's order: the hues around the colour wheel, then the
  * muted ones. Assigned on creation and changed afterwards only by the user; the ids are never shown, the user sees the
  * colour, not a name. */
-export const CONSOLE_SESSION_COLOURS: readonly ConsoleSessionColour[] = Object.keys(COLOURS) as ConsoleSessionColour[];
+export const HUB_SESSION_COLOURS: readonly HubSessionColour[] = Object.keys(COLOURS) as HubSessionColour[];
 
-function isSessionColour(colour: string): colour is ConsoleSessionColour {
+function isSessionColour(colour: string): colour is HubSessionColour {
   return Object.hasOwn(COLOURS, colour);
 }
 

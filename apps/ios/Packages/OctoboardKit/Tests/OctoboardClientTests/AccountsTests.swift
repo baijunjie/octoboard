@@ -407,19 +407,19 @@ private func cliStatus(
           [
             "sessions": [
               F.session(
-                id: "s1", console: "c1", project: nil, title: "by id", status: "working", startedAt: 2,
+                id: "s1", workspace: "c1", project: nil, title: "by id", status: "working", startedAt: 2,
                 ["account_id": "a"]),
               F.session(
-                id: "s2", console: "c1", project: nil, title: "by dir", status: "idle", startedAt: 1,
+                id: "s2", workspace: "c1", project: nil, title: "by dir", status: "idle", startedAt: 1,
                 ["config_dir": "/home/dev/.a"]),
               F.session(
-                id: "s3", console: "c1", project: nil, title: "archived", status: "archived", startedAt: 3,
+                id: "s3", workspace: "c1", project: nil, title: "archived", status: "archived", startedAt: 3,
                 ["account_id": "a"]),
               F.session(
-                id: "s4", console: "c1", project: nil, title: "other agent", status: "idle", startedAt: 4,
+                id: "s4", workspace: "c1", project: nil, title: "other agent", status: "idle", startedAt: 4,
                 ["account_id": "a", "agent": "codex"]),
               F.session(
-                id: "s5", console: "c1", project: nil, title: "other account", status: "idle", startedAt: 5,
+                id: "s5", workspace: "c1", project: nil, title: "other account", status: "idle", startedAt: 5,
                 ["account_id": "b"]),
             ]
           ])))
@@ -538,7 +538,7 @@ private func cliStatus(
 }
 
 private func rawSnapshot() throws -> F.Fields {
-  let data = Data(F.snapshot(consoles: [F.console(id: "c1", name: "Work")]).utf8)
+  let data = Data(F.snapshot(workspaces: [F.workspace(id: "c1", name: "Work")]).utf8)
   return try #require(try JSONSerialization.jsonObject(with: data) as? F.Fields)
 }
 

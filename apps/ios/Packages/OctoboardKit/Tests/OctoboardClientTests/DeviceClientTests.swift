@@ -33,7 +33,7 @@ private func link(answersPings: Bool = true, snapshot: @escaping @Sendable () ->
 }
 
 private let oneSession = F.snapshot(
-  consoles: [F.console(id: "c1", name: "Work")], sessions: [F.session(id: "s1", console: "c1", title: "One")])
+  workspaces: [F.workspace(id: "c1", name: "Work")], sessions: [F.session(id: "s1", workspace: "c1", title: "One")])
 
 private let pin = ControlInput.RequestBody.setSessionPinned(.init(session: "s1", pinned: true))
 
@@ -128,7 +128,7 @@ private func daemon(_ version: String) -> DaemonVersion {
     #expect(client.store.sessions.keys.sorted() == ["s1"])
     #expect(client.daemon?.daemonVersion == "0.1.0")
 
-    link.current?.deliver(F.sessionUpserted(F.session(id: "s2", console: "c1", title: "Two", status: "working")))
+    link.current?.deliver(F.sessionUpserted(F.session(id: "s2", workspace: "c1", title: "Two", status: "working")))
     await eventually { client.store.sessions["s2"] != nil }
     client.stop()
     await eventually { client.state == .idle }
@@ -209,7 +209,8 @@ private func daemon(_ version: String) -> DaemonVersion {
 
   @Test func reconnectingReplacesTheStateWithTheFreshSnapshot() async throws {
     let replaced = F.snapshot(
-      consoles: [F.console(id: "c2", name: "Other")], sessions: [F.session(id: "s9", console: "c2", title: "Nine")])
+      workspaces: [F.workspace(id: "c2", name: "Other")],
+      sessions: [F.session(id: "s9", workspace: "c2", title: "Nine")])
     let count = Mutex(0)
     let link = link {
       count.withLock { value in
@@ -232,7 +233,7 @@ private func daemon(_ version: String) -> DaemonVersion {
     let newConnection = try #require(client.snapshotConnection)
     #expect(oldConnection != newConnection)
     #expect(client.store.sessions["s1"] == nil)
-    #expect(client.store.consoles.keys.sorted() == ["c2"])
+    #expect(client.store.workspaces.keys.sorted() == ["c2"])
     client.stop()
     #expect(client.snapshotConnection == nil)
   }
@@ -268,7 +269,7 @@ private func daemon(_ version: String) -> DaemonVersion {
           return value
         }
         connection.deliver(F.ack(id: nil))
-        connection.deliver(F.sessionUpserted(F.session(id: "tick-\(tick)", console: "c1", title: "Tick")))
+        connection.deliver(F.sessionUpserted(F.session(id: "tick-\(tick)", workspace: "c1", title: "Tick")))
       }
     }
     let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: heartbeat(time))
@@ -301,14 +302,15 @@ private func daemon(_ version: String) -> DaemonVersion {
     client.stop()
   }
 
-  @Test func aDaemonOfAnotherGenerationIsIncompatible() async throws {
+  @Test(arguments: [ProtocolGeneration.current - 1, ProtocolGeneration.current + 1])
+  func aDaemonOfAnotherGenerationIsIncompatible(generation: Int) async throws {
     let link = link { oneSession }
-    let daemon = DaemonVersion(daemonVersion: "9.0.0", generation: ProtocolGeneration.current + 1)
+    let daemon = DaemonVersion(daemonVersion: "9.0.0", generation: generation)
     link.failNextAttempts([.generationMismatch(daemon: daemon, appGeneration: ProtocolGeneration.current)])
     let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
     client.start()
     await eventually {
-      client.state == .incompatible(daemonGeneration: ProtocolGeneration.current + 1, daemonVersion: "9.0.0")
+      client.state == .incompatible(daemonGeneration: generation, daemonVersion: "9.0.0")
     }
     // The link stopped on the refusal, and the client asked it for nothing more when it learned so.
     #expect(link.attempts == 1)
@@ -319,10 +321,10 @@ private func daemon(_ version: String) -> DaemonVersion {
     let devices = ConnectedDevices()
     let a = devices.add(id: "a", name: "A", link: link { oneSession }, heartbeat: .idle)
     let b = devices.add(
-      id: "b", name: "B", link: link { F.snapshot(consoles: [F.console(id: "cb", name: "B's")]) }, heartbeat: .idle)
+      id: "b", name: "B", link: link { F.snapshot(workspaces: [F.workspace(id: "cb", name: "B's")]) }, heartbeat: .idle)
     await eventually { a.state == .connected && b.state == .connected }
-    #expect(a.store.consoles.keys.sorted() == ["c1"])
-    #expect(b.store.consoles.keys.sorted() == ["cb"])
+    #expect(a.store.workspaces.keys.sorted() == ["c1"])
+    #expect(b.store.workspaces.keys.sorted() == ["cb"])
     devices.selectedID = "b"
     #expect(devices.selected === b)
     devices.remove(id: "b")
@@ -344,15 +346,17 @@ private func daemon(_ version: String) -> DaemonVersion {
     a.stop()
   }
 
-  @Test func aDeletedConsoleOrProjectTakesWhatIsHeldForItsSessions() async throws {
+  @Test func aDeletedWorkspaceOrProjectTakesWhatIsHeldForItsSessions() async throws {
     let link = link {
       F.snapshot(
-        consoles: [F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home")],
-        projects: [F.project(id: "p1", console: "c1", name: "api"), F.project(id: "p2", console: "c2", name: "web")],
+        workspaces: [F.workspace(id: "c1", name: "Work"), F.workspace(id: "c2", name: "Home")],
+        projects: [
+          F.project(id: "p1", workspace: "c1", name: "api"), F.project(id: "p2", workspace: "c2", name: "web"),
+        ],
         sessions: [
-          F.session(id: "s1", console: "c1", project: "p1", title: "", status: "waiting_user"),
-          F.session(id: "s2", console: "c1", title: ""),
-          F.session(id: "s3", console: "c2", project: "p2", title: "", status: "waiting_user"),
+          F.session(id: "s1", workspace: "c1", project: "p1", title: "", status: "waiting_user"),
+          F.session(id: "s2", workspace: "c1", title: ""),
+          F.session(id: "s3", workspace: "c2", project: "p2", title: "", status: "waiting_user"),
         ])
     }
     let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
@@ -377,7 +381,7 @@ private func daemon(_ version: String) -> DaemonVersion {
     }
     await eventually { client.prompts.trustPrompts.count == 2 && client.reports.offers("s3") }
 
-    link.current?.deliver(F.consoleDeleted("c1"))
+    link.current?.deliver(F.workspaceDeleted("c1"))
     await eventually { deleted.withLock { $0 } == ["s1", "s2"] }
     #expect(client.prompts.trustPrompts.map(\.session) == ["s3"])
     #expect(!client.reports.offers("s1"))

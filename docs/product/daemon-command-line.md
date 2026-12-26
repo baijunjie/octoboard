@@ -474,7 +474,7 @@ cannot be done:
    - **the files**, `octoboardd.previous` and the hidden files first and the executable last. A unit file or a file that
      cannot be removed stops it there, saying so, with status 1; one that is already gone, as another `uninstall` run
      at the same time leaves it, counts as removed.
-9. **`~/.octoboard`**, the daemon's own data (consoles, session records, settings and logs), is left as it is, and named
+9. **`~/.octoboard`**, the daemon's own data (workspaces, session records, settings and logs), is left as it is, and named
    with `rm -rf ~/.octoboard` as the way to remove it too. Where `secrets.json` is in it, that file is named next, as
    holding connector secrets in plain text, readable by the user alone (see "In the secrets file, the daemon's items
    the store does not keep" in `docs/product/files-octoboard-owns.md`).

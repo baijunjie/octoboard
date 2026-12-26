@@ -54,7 +54,7 @@ struct ScheduledTaskDetail: View {
     let draft =
       editor.draft
       ?? TaskDraft(
-        task: task, console: task.consoleId, zone: zone.zone, paths: client.store.hostPaths, store: client.store)
+        task: task, workspace: task.workspaceId, zone: zone.zone, paths: client.store.hostPaths, store: client.store)
     let settled = draft.settled(
       store: client.store, now: clock, defaultName: l.shared("settings.accounts.defaultName"))
     let dirty = draft.dirty(settled.choice)
@@ -129,7 +129,7 @@ struct ScheduledTaskDetail: View {
 
   @ViewBuilder
   private func header(_ task: ControlOutput.ScheduledTask, zone: TaskZone) -> some View {
-    let target = client.store.taskTarget(console: task.consoleId, project: task.projectId, l)
+    let target = client.store.taskTarget(workspace: task.workspaceId, project: task.projectId, l)
     let when = ScheduleText.words(task.schedule, locale: l.locale, zone: zone, l.words)
     let name = client.store.name(of: task)
     Section {
@@ -304,7 +304,7 @@ extension TaskFieldProblem {
 /// A new task's form, titled New scheduled task, with Save and Cancel; once created, the page shows the new task.
 struct NewTaskScreen: View {
   let client: DeviceClient
-  let consoleID: String?
+  let workspaceID: String?
   @Binding var draft: TaskDraft?
   let onCancel: () -> Void
   var onCreated: (String) -> Void
@@ -317,8 +317,8 @@ struct NewTaskScreen: View {
   var body: some View {
     let store = client.store
     let zone = TaskZone(daemon: client.scheduledTasks.timeZone)
-    let start = consoleID.flatMap { store.consoles[$0]?.id } ?? store.orderedConsoles.first?.id ?? ""
-    let draft = draft ?? TaskDraft(task: nil, console: start, zone: zone.zone, paths: store.hostPaths, store: store)
+    let start = workspaceID.flatMap { store.workspaces[$0]?.id } ?? store.orderedWorkspaces.first?.id ?? ""
+    let draft = draft ?? TaskDraft(task: nil, workspace: start, zone: zone.zone, paths: store.hostPaths, store: store)
     let settled = draft.settled(store: store, now: clock, defaultName: l.shared("settings.accounts.defaultName"))
     ScrollViewReader { proxy in
       // Not a `Form`, for the reason given in `ScheduledTaskDetail`: the same sections.
@@ -333,7 +333,7 @@ struct NewTaskScreen: View {
             // Automatic names no agent or account, so it needs none that can be picked.
             .disabled(
               draft.busy
-                || (settled.choice == nil && !(draft.automatic && store.consoles[draft.fields.consoleID] != nil)))
+                || (settled.choice == nil && !(draft.automatic && store.workspaces[draft.fields.workspaceID] != nil)))
         }
       }
     }

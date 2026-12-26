@@ -45,7 +45,7 @@ struct SessionMenu: View {
   private func liveItems(_ model: SessionMenuModel) -> some View {
     markButton(.lock(!model.locked))
     if model.offersPin { markButton(.pin(!model.pinned)) }
-    if ConsoleSessionPalette.offersColour(session) {
+    if HubSessionPalette.offersColour(session) {
       Divider()
       SessionColourMenu(client: client, session: session)
     }
@@ -93,7 +93,7 @@ struct SessionMenu: View {
     removal(model)
   }
 
-  /// Bind to: the sessions this one can be bound to, the console sessions and the project coordinators under their own
+  /// Bind to: the sessions this one can be bound to, the hub sessions and the project coordinators under their own
   /// headings. The submenu explains an empty list, and the action is disabled while a session is busy.
   @ViewBuilder
   private func bindMenu(_ bind: SessionMenuModel.BindItem) -> some View {
@@ -102,9 +102,9 @@ struct SessionMenu: View {
         Button(l.shared("sidebar.session.bindNone")) {}
           .disabled(true)
       }
-      if !bind.owners.console.isEmpty {
-        Section(l.shared("sidebar.session.bindConsoleSessions")) {
-          ForEach(bind.owners.console, id: \.id) { ownerButton($0) }
+      if !bind.owners.hub.isEmpty {
+        Section(l.shared("sidebar.session.bindHubSessions")) {
+          ForEach(bind.owners.hub, id: \.id) { ownerButton($0) }
         }
       }
       if !bind.owners.project.isEmpty {

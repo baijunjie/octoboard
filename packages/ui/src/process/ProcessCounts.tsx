@@ -22,11 +22,11 @@ import { Button } from "../primitives";
 /** The attribute that marks the panel's root, for finding what holds focus. */
 export const PANEL_ATTRIBUTE = "data-rail-processes-panel";
 
-/** One line of the panel: a project or a console session with running trees, and where its Processes panel is. */
+/** One line of the panel: a project or a hub session with running trees, and where its Processes panel is. */
 export interface ProcessRow {
   key: string;
   title: string;
-  /** What the title sits in: the console of the project or console session. */
+  /** What the title sits in: the workspace of the project or hub session. */
   context?: string;
   count: number;
   /** The memory footprint of the row's processes, summed; absent from a daemon that does not send it. */
@@ -52,7 +52,7 @@ export function ProcessCounts({ rows, error, focusFirst, onPress }: {
     : undefined;
   const listRef = useListMotion<HTMLDivElement>({ descendants: true, fitHeight: true });
   const groups = [
-    { key: "consoleSessions", title: "processes.global.consoleSessionsWithCount", rows: rows.filter((row) => "consoleSession" in row.target) },
+    { key: "hubSessions", title: "processes.global.hubSessionsWithCount", rows: rows.filter((row) => "hubSession" in row.target) },
     { key: "projects", title: "processes.global.projectsWithCount", rows: rows.filter((row) => "project" in row.target) },
   ] as const;
   // A failure already there as the popover opens is part of what it opened with; one that arrives while it is open is
@@ -95,10 +95,10 @@ function rowLabel(t: Translate, row: ProcessRow, size: string | undefined): stri
       ? t("processes.global.show", { name, count: row.count })
       : t("processes.global.showWithMemory", { name, count: row.count, size });
   }
-  const console = isolate(row.context);
+  const workspace = isolate(row.context);
   return size === undefined
-    ? t("processes.global.showIn", { name, console, count: row.count })
-    : t("processes.global.showInWithMemory", { name, console, count: row.count, size });
+    ? t("processes.global.showIn", { name, workspace, count: row.count })
+    : t("processes.global.showInWithMemory", { name, workspace, count: row.count, size });
 }
 
 function ProcessGroup({ groupKey, title, rows, onPress }: {

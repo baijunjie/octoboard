@@ -3,7 +3,7 @@ import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import type { Ui } from "../../fixtures/interact";
 import type { Session } from "../../protocol";
 import type { Scenario } from "../scenario";
-import { archiveProject as project, archivedCoordinator, boundArchived, boundConsoleSession, console_, otherConsoleSession, otherOwnerArchived, unboundArchived, underArchivedCoordinator } from "../../fixtures/archiveSessions";
+import { archiveProject as project, archivedCoordinator, boundArchived, boundHubSession, workspace_, otherHubSession, otherOwnerArchived, unboundArchived, underArchivedCoordinator } from "../../fixtures/archiveSessions";
 import { accountOf, branchItemOf, contextOf, minutesAgo, projectOf, sessionOf, snapshotState, worktreeItemOf } from "../../fixtures/builders";
 
 const GROUP = "Archive view";
@@ -24,7 +24,7 @@ const observedModel = (i: number) => {
 };
 
 const archived = Array.from({ length: 70 }, (_, i) =>
-  sessionOf(`s-a${i}`, console_.id, project.id, i % 7 === 3 ? `Audit the retry path ${i}` : i % 11 === 5 ? `A very long archived session title that does not fit one row ${i}` : `Archived session ${i}`, "archived", {
+  sessionOf(`s-a${i}`, workspace_.id, project.id, i % 7 === 3 ? `Audit the retry path ${i}` : i % 11 === 5 ? `A very long archived session title that does not fit one row ${i}` : `Archived session ${i}`, "archived", {
     agent: FIXTURE_AGENTS[i % FIXTURE_AGENTS.length],
     observed_model: observedModel(i),
     ...(i === 0 ? { terminal_title: "Explain the differences between the three galleries" } : i === 1 ? { terminal_title: "Review a very long archived agent task title and preserve its original session name" } : {}),
@@ -33,8 +33,8 @@ const archived = Array.from({ length: 70 }, (_, i) =>
     ...(i === 0 ? { context: contextOf(43, 1_000_000) } : i === 1 ? { context: { tokens: 0 } } : {}),
   }),
 );
-const consoleSessions = Array.from({ length: 8 }, (_, i) =>
-  sessionOf(`s-c${i}`, console_.id, undefined, i === 0 ? "Hub" : `Hub ${i + 1}`, "archived", {
+const hubSessions = Array.from({ length: 8 }, (_, i) =>
+  sessionOf(`s-c${i}`, workspace_.id, undefined, i === 0 ? "Hub" : `Hub ${i + 1}`, "archived", {
     ...(i === 0 ? { terminal_title: "Coordinate the search service release" } : i === 1 ? { terminal_title: "Review release readiness across projects" } : {}),
     started_at: minutesAgo(60 * (i + 2)),
     ended_at: minutesAgo(60 * (i + 1)),
@@ -43,21 +43,21 @@ const consoleSessions = Array.from({ length: 8 }, (_, i) =>
 );
 
 const state = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
-  sessions: [sessionOf("s-live", console_.id, project.id, "Live session", "idle"), ...archived, ...consoleSessions],
+  sessions: [sessionOf("s-live", workspace_.id, project.id, "Live session", "idle"), ...archived, ...hubSessions],
 });
 
 // Archived sessions of the three agents in a project, for the row's Open in the agent's app button: Codex's and Claude
 // Code's conversations are on record, Grok Build has no desktop application, and Claude Code's second has no
 // conversation yet.
-const appLive = sessionOf("s-app-live", console_.id, project.id, "Live session", "idle");
-const appCodex = sessionOf("s-app-codex", console_.id, project.id, "Tune the ranking weights", "archived", { agent: "codex", agent_session_id: "019a2c5e-7b43-7d10-9c1e-4f6a8d2b0e31", started_at: minutesAgo(180), ended_at: minutesAgo(20) });
-const appClaude = sessionOf("s-app-claude", console_.id, project.id, "Review the release checklist", "archived", { agent_session_id: "0b1f6c7e-5d1a-4c52-9a77-3f0d2f9a1c10", started_at: minutesAgo(240), ended_at: minutesAgo(60) });
-const appGrok = sessionOf("s-app-grok", console_.id, project.id, "Probe the cache layer", "archived", { agent: "grok", agent_session_id: "grok-session-17", started_at: minutesAgo(300), ended_at: minutesAgo(100) });
-const appEmpty = sessionOf("s-app-empty", console_.id, project.id, "Plan the search rollout", "archived", { has_conversation: false, started_at: minutesAgo(30), ended_at: minutesAgo(10) });
-const appState = snapshotState({ consoles: [console_], projects: [project], sessions: [appLive, appCodex, appClaude, appGrok] });
-const appEmptyState = snapshotState({ consoles: [console_], projects: [project], sessions: [appLive, appEmpty, appGrok] });
+const appLive = sessionOf("s-app-live", workspace_.id, project.id, "Live session", "idle");
+const appCodex = sessionOf("s-app-codex", workspace_.id, project.id, "Tune the ranking weights", "archived", { agent: "codex", agent_session_id: "019a2c5e-7b43-7d10-9c1e-4f6a8d2b0e31", started_at: minutesAgo(180), ended_at: minutesAgo(20) });
+const appClaude = sessionOf("s-app-claude", workspace_.id, project.id, "Review the release checklist", "archived", { agent_session_id: "0b1f6c7e-5d1a-4c52-9a77-3f0d2f9a1c10", started_at: minutesAgo(240), ended_at: minutesAgo(60) });
+const appGrok = sessionOf("s-app-grok", workspace_.id, project.id, "Probe the cache layer", "archived", { agent: "grok", agent_session_id: "grok-session-17", started_at: minutesAgo(300), ended_at: minutesAgo(100) });
+const appEmpty = sessionOf("s-app-empty", workspace_.id, project.id, "Plan the search rollout", "archived", { has_conversation: false, started_at: minutesAgo(30), ended_at: minutesAgo(10) });
+const appState = snapshotState({ workspaces: [workspace_], projects: [project], sessions: [appLive, appCodex, appClaude, appGrok] });
+const appEmptyState = snapshotState({ workspaces: [workspace_], projects: [project], sessions: [appLive, appEmpty, appGrok] });
 /** The names of an archived row's icon buttons, which carry the session's title. */
 const deleteButton = (ui: Ui, session: { title: string }) => ui.t("sidebar.session.deleteItem", { title: session.title });
 const openInAppButton = (ui: Ui, agent: "claude" | "codex", session: { title: string }) => ui.t("sidebar.session.openInAppItem", { label: ui.t(`provider.${agent}.openInApp`), title: session.title });
@@ -68,14 +68,14 @@ const openProjectArchive = (name: string) => [
   (ui: Ui) => ui.press(ui.t("sidebar.archive.viewAll")),
 ];
 
-const liveCoordinator = sessionOf("s-live-coordinator", console_.id, project.id, "Active bound coordinator", "idle", { bound_to: boundConsoleSession.id });
-const underLiveCoordinator = sessionOf("s-under-live-coordinator", console_.id, project.id, "Archived child of active coordinator", "archived", { bound_to: liveCoordinator.id, ended_at: minutesAgo(1) });
+const liveCoordinator = sessionOf("s-live-coordinator", workspace_.id, project.id, "Active bound coordinator", "idle", { bound_to: boundHubSession.id });
+const underLiveCoordinator = sessionOf("s-under-live-coordinator", workspace_.id, project.id, "Archived child of active coordinator", "archived", { bound_to: liveCoordinator.id, ended_at: minutesAgo(1) });
 
 const boundSessions = [
   liveCoordinator,
   underLiveCoordinator,
-  boundConsoleSession,
-  otherConsoleSession,
+  boundHubSession,
+  otherHubSession,
   otherOwnerArchived,
   unboundArchived,
   ...boundArchived,
@@ -87,7 +87,7 @@ const boundSessions = [
 // account that has since been removed and recorded no directory: its agent icon falls back to the
 // agent's own name.
 const deleteState = snapshotState({
-  consoles: [console_],
+  workspaces: [workspace_],
   projects: [project],
   sessions: boundSessions.map((session) =>
     session.id === underArchivedCoordinator[1].id ? { ...session, agent: "codex" as const, account_id: "a-removed" } : session,
@@ -95,7 +95,7 @@ const deleteState = snapshotState({
 });
 
 // A second project keeps the bound archive separate from the seventy-entry project archive.
-const boundProject = projectOf("p-bound", console_.id, "Bound archive for release coordination across all production services");
+const boundProject = projectOf("p-bound", workspace_.id, "Bound archive for release coordination across all production services");
 const preservedTaskTitles: Record<string, string> = {
   [otherOwnerArchived.id]: "Review deployment retry handling across production environments and regional release pipelines before the next search service rollout",
   [unboundArchived.id]: "Review regional search releases and retry policies, and verify archived task titles remain readable after account migration",
@@ -128,7 +128,7 @@ const longArchiveState = {
   sessions: new Map([
     ...archiveState.sessions,
     ...Array.from({ length: 6 }, (_, i) => {
-      const session = sessionOf(`s-older${i}`, console_.id, boundProject.id, `Older archived session ${i + 1}`, "archived", {
+      const session = sessionOf(`s-older${i}`, workspace_.id, boundProject.id, `Older archived session ${i + 1}`, "archived", {
         agent: FIXTURE_AGENTS[i % FIXTURE_AGENTS.length],
         ended_at: minutesAgo(200 + i * 30),
         ...(i === 0 ? { context: contextOf(91) } : i % 2 === 0 ? { context: { tokens: 12_345 + i * 98_000 } } : {}),
@@ -138,7 +138,7 @@ const longArchiveState = {
   ]),
 };
 
-// The console archive with an archived session bound to one of its archived console sessions, which
+// The workspace archive with an archived session bound to one of its archived hub sessions, which
 // "Delete all" takes along.
 const deleteAllState = {
   ...archiveState,
@@ -146,16 +146,16 @@ const deleteAllState = {
     ...archiveState.sessions,
     [
       "s-under-hub",
-      sessionOf("s-under-hub", console_.id, project.id, "Session under the archived hub", "archived", { bound_to: consoleSessions[0].id, ended_at: minutesAgo(70) }),
+      sessionOf("s-under-hub", workspace_.id, project.id, "Session under the archived hub", "archived", { bound_to: hubSessions[0].id, ended_at: minutesAgo(70) }),
     ] as const,
   ]),
 };
 
-// The console's menu with nothing archived under it.
-const emptyConsoleArchiveState = snapshotState({
-  consoles: [console_],
+// The workspace's menu with nothing archived under it.
+const emptyWorkspaceArchiveState = snapshotState({
+  workspaces: [workspace_],
   projects: [project],
-  sessions: [sessionOf("s-live", console_.id, project.id, "Live session", "idle")],
+  sessions: [sessionOf("s-live", workspace_.id, project.id, "Live session", "idle")],
 });
 
 const deleteBoundSessions: Scenario = {
@@ -165,7 +165,7 @@ const deleteBoundSessions: Scenario = {
   title: "Delete an archived bound coordinator",
   state: archiveState,
   sessionRecords: Object.fromEntries([...archiveState.sessions.keys()].map((id) => [id, id === underArchivedCoordinator[0].id ? "present" as const : "absent" as const])),
-  preferences: { sidebarConsole: console_.id, sidebarFocus: `consoleSession:${boundConsoleSession.id}` },
+  preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `hubSession:${boundHubSession.id}` },
   description: "A warning modal (warning icon in the header, the plain title Delete session) whose body opens with the sentence naming the session, then says the project's files are kept. Native files exist for a child, so the agent-records Trash option stays, unchecked, with a short note, under two plain options with closed Details: \"Also force-remove the worktrees and branches Git keeps (2)\" for an uncommitted worktree and an unmerged branch, and \"Also delete the locked worktrees (4)\", each unchecked. Under the options the plain line \"2 archived sessions under it are deleted with it\" heads the list of both archived children, with no consequence line yet. The confirming button reads \"Delete\" until an option is ticked.",
   sessionBranches: [
     worktreeItemOf(boundProject, underArchivedCoordinator[0], "feat/pagination", "/Users/dev/worktrees/search-api-pagination"),
@@ -185,8 +185,8 @@ const deleteAll: Scenario = {
   id: "archive-delete-all",
   group: GROUP,
   category: "normal",
-  title: "Delete all archived console sessions",
-  description: "A warning modal whose plain title is Delete archived sessions and whose body opens with the count of archived sessions deleted permanently. Plain options come first: the force-remove option counting the worktree with uncommitted changes and the unmerged branch left by the sessions deleted (Details closed, unchecked), then the unchecked option to also move the agents' own session records to the Trash with its short note. Under them stands the plain line \"1 archived session under a console session in the view is deleted too\", with nothing else under it yet. The confirming button reads \"Delete all\". Ticking the agent-records Trash option alone adds only its consequence line under the options.",
+  title: "Delete all archived hub sessions",
+  description: "A warning modal whose plain title is Delete archived sessions and whose body opens with the count of archived sessions deleted permanently. Plain options come first: the force-remove option counting the worktree with uncommitted changes and the unmerged branch left by the sessions deleted (Details closed, unchecked), then the unchecked option to also move the agents' own session records to the Trash with its short note. Under them stands the plain line \"1 archived session under a hub session in the view is deleted too\", with nothing else under it yet. The confirming button reads \"Delete all\". Ticking the agent-records Trash option alone adds only its consequence line under the options.",
   sessionBranches: [
     worktreeItemOf(project, deleteAllState.sessions.get("s-under-hub")!, "feat/hub-handoff", "/Users/dev/worktrees/search-api-hub-handoff"),
     branchItemOf(project, deleteAllState.sessions.get("s-under-hub")!, "fix/stale-cache"),
@@ -194,8 +194,8 @@ const deleteAll: Scenario = {
   state: deleteAllState,
   sessionRecords: { "s-under-hub": "present" },
   steps: [
-    (ui) => ui.press(ui.t("sidebar.console.actions", { name: console_.name })),
-    (ui) => ui.press(ui.t("sidebar.archive.consoleSessions")),
+    (ui) => ui.press(ui.t("sidebar.workspace.actions", { name: workspace_.name })),
+    (ui) => ui.press(ui.t("sidebar.archive.hubSessions")),
     (ui) => ui.press(ui.t("sidebar.archive.viewAll")),
     (ui) => ui.press(ui.t("archive.deleteAll")),
   ],
@@ -276,38 +276,38 @@ export const archiveScenarios: Scenario[] = [
     steps: [...openProjectArchive(project.name), (ui) => ui.focusControl(openInAppButton(ui, "claude", appEmpty))],
   },
   {
-    id: "archive-console-menu",
+    id: "archive-workspace-menu",
     group: GROUP,
     category: "normal",
-    title: "Console menu, grouped actions",
-    description: "The console's menu (the same one opens from its avatar in the rail) groups Add project and View archive first, then Console settings, then Delete console, with separators between the groups. Open View archive to see eight archived console sessions, newest first, with their last active task titles and a localized relative archive time at the end of each row, then View all.",
+    title: "Workspace menu, grouped actions",
+    description: "The workspace's menu (the same one opens from its avatar in the rail) groups Add project and View archive first, then Workspace settings, then Delete workspace, with separators between the groups. Open View archive to see eight archived hub sessions, newest first, with their last active task titles and a localized relative archive time at the end of each row, then View all.",
     state: archiveState,
     steps: [
-      (ui) => ui.press(ui.t("sidebar.console.actions", { name: console_.name })),
+      (ui) => ui.press(ui.t("sidebar.workspace.actions", { name: workspace_.name })),
     ],
   },
   {
-    id: "archive-console-menu-empty",
+    id: "archive-workspace-menu-empty",
     group: GROUP,
     category: "normal",
-    title: "Console menu, no archived console sessions",
+    title: "Workspace menu, no archived hub sessions",
     description: "The View archive submenu holds one greyed-out item, No archived sessions, with the empty-data (inbox) icon in place of the archive icon, and no View all.",
-    state: emptyConsoleArchiveState,
+    state: emptyWorkspaceArchiveState,
     steps: [
-      (ui) => ui.press(ui.t("sidebar.console.actions", { name: console_.name })),
-      (ui) => ui.press(ui.t("sidebar.archive.consoleSessions")),
+      (ui) => ui.press(ui.t("sidebar.workspace.actions", { name: workspace_.name })),
+      (ui) => ui.press(ui.t("sidebar.archive.hubSessions")),
     ],
   },
   {
-    id: "archive-console-sessions",
+    id: "archive-hub-sessions",
     group: GROUP,
     category: "normal",
-    title: "Archived console sessions",
-    description: "Console sessions (2) counts the live sidebar rows; the eight archived console sessions appear in the archive view, retaining their last active task titles beside their original names.",
+    title: "Archived hub sessions",
+    description: "Hub sessions (2) counts the live sidebar rows; the eight archived hub sessions appear in the archive view, retaining their last active task titles beside their original names.",
     state: archiveState,
     steps: [
-      (ui) => ui.press(ui.t("sidebar.console.actions", { name: console_.name })),
-      (ui) => ui.press(ui.t("sidebar.archive.consoleSessions")),
+      (ui) => ui.press(ui.t("sidebar.workspace.actions", { name: workspace_.name })),
+      (ui) => ui.press(ui.t("sidebar.archive.hubSessions")),
       (ui) => ui.press(ui.t("sidebar.archive.viewAll")),
     ],
   },
@@ -316,9 +316,9 @@ export const archiveScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Bound archive with nested bound coordinators",
-    description: "The full console-session archive retains the archived coordinator and its nested children. The archived child of the active project coordinator belongs to that project's archive.",
+    description: "The full hub-session archive retains the archived coordinator and its nested children. The archived child of the active project coordinator belongs to that project's archive.",
     state: archiveState,
-    preferences: { sidebarConsole: console_.id, sidebarFocus: `consoleSession:${boundConsoleSession.id}` },
+    preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `hubSession:${boundHubSession.id}` },
     steps: [
       (ui) => ui.press(ui.t("sidebar.archive.viewAll")),
     ],
@@ -344,7 +344,7 @@ export const archiveScenarios: Scenario[] = [
     title: "Delete used archived sessions without native files",
     state: archiveState,
     sessionRecords: Object.fromEntries([...archiveState.sessions.keys()].map((id) => [id, "absent" as const])),
-    preferences: { sidebarConsole: console_.id, sidebarFocus: `consoleSession:${boundConsoleSession.id}` },
+    preferences: { sidebarWorkspace: workspace_.id, sidebarFocus: `hubSession:${boundHubSession.id}` },
     description: "The used archived coordinator still requires confirmation: under the sentence naming it, the plain line \"2 archived sessions under it are deleted with it\" heads the list of its two archived children. No native files exist for any of them, so the Trash checkbox and hint are absent.",
     steps: [
       (ui) => ui.press(ui.t("sidebar.archive.viewAll")),

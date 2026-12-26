@@ -1,6 +1,6 @@
 //! The tools with which a session looks at what changed in a project's repository,
 //! `list_project_changes` and `read_project_diff`, so that nobody has to run `git status` or
-//! `git diff` there: both rewrite the repository's index, and a console session is not to run git
+//! `git diff` there: both rewrite the repository's index, and a hub session is not to run git
 //! in a project at all. The reads, their reach and their gate are `project_browse`'s; what is added
 //! here is a bound on what one answer carries into an agent's context: a page of the change list,
 //! a window of a diff.
@@ -675,7 +675,7 @@ mod tests {
     }
 
     /// The uncommitted changes of a project, by group, and the diff of each kind of change, read
-    /// by a console session and by project sessions.
+    /// by a hub session and by project sessions.
     #[tokio::test]
     async fn uncommitted_changes_are_listed_and_their_diffs_read() {
         let fixture = RepoState::new("project-changes-uncommitted");
@@ -1114,16 +1114,16 @@ mod tests {
         }
     }
 
-    /// Another console's project is not read, as `list_projects` lists it without its git status;
-    /// neither can a session of another console read this console's.
+    /// Another workspace's project is not read, as `list_projects` lists it without its git status;
+    /// neither can a session of another workspace read this workspace's.
     #[tokio::test]
-    async fn only_the_callers_own_consoles_projects_are_read() {
-        let fixture = RepoState::new("project-changes-consoles");
+    async fn only_the_callers_own_workspaces_projects_are_read() {
+        let fixture = RepoState::new("project-changes-workspaces");
         let err = list(&fixture, "a", json!({ "project": "project-2" }))
             .await
             .unwrap_err();
         assert!(
-            err.to_string().contains("project of another console"),
+            err.to_string().contains("project of another workspace"),
             "{err}"
         );
         let err = read(
@@ -1134,19 +1134,19 @@ mod tests {
         .await
         .unwrap_err();
         assert!(
-            err.to_string().contains("project of another console"),
+            err.to_string().contains("project of another workspace"),
             "{err}"
         );
         let err = list(&fixture, "foreign", json!({ "project": "repo" }))
             .await
             .unwrap_err();
         assert!(
-            err.to_string().contains("project of another console"),
+            err.to_string().contains("project of another workspace"),
             "{err}"
         );
-        // A project session of the other console reads its own console's project.
+        // A project session of the other workspace reads its own workspace's project.
         let err = list(&fixture, "foreign", json!({})).await.unwrap_err();
-        assert!(!err.to_string().contains("another console"), "{err}");
+        assert!(!err.to_string().contains("another workspace"), "{err}");
     }
 
     /// A branch compared with no `base` is compared with the branch it was recorded as created

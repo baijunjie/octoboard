@@ -3,21 +3,21 @@ use crate::accounts::dirs::normalize_account_dir;
 use crate::accounts::login;
 use crate::coordinator::handle;
 use crate::coordinator::test_support::{
-    console, create_account_request, only_account, pins, project_of, set_availability, temp_dir,
+    create_account_request, only_account, pins, project_of, set_availability, temp_dir, workspace,
 };
 use crate::paths;
 use crate::protocol::{
     error_code, error_parts, AgentId, Availability, CodedError, Event, ProjectAccount, RequestBody,
 };
 use crate::state::AppState;
-use crate::test_support::console_with_project_and_accounts;
+use crate::test_support::workspace_with_project_and_accounts;
 use crate::test_support::{code_of, host_path};
 use anyhow::Result;
 use std::path::Path;
 use std::sync::Arc;
 
 /// An account directory is stored absolute and lexically normalised or not at all; unlike a
-/// console's pinned path before accounts existed, it is accepted even when it does not exist,
+/// workspace's pinned path before accounts existed, it is accepted even when it does not exist,
 /// since it is created on first launch (Grok Build excepted, checked at launch instead).
 #[test]
 fn an_account_dir_is_stored_absolute_or_not_at_all_and_existence_is_not_checked() {
@@ -32,7 +32,7 @@ fn an_account_dir_is_stored_absolute_or_not_at_all_and_existence_is_not_checked(
         text.clone()
     );
 
-    // Now intentionally accepted, where a console's pinned path used to refuse it.
+    // Now intentionally accepted, where a workspace's pinned path used to refuse it.
     let missing = dir.join("missing").to_string_lossy().into_owned();
     assert_eq!(normalize(&missing).unwrap(), missing);
 
@@ -53,7 +53,7 @@ fn an_account_directory_may_not_be_blank() {
 /// an id that is no account of the agent is refused.
 #[tokio::test]
 async fn turning_an_account_off_broadcasts_only_a_real_change() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-disabled-broadcast");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-disabled-broadcast");
     let mut events = state.subscribe();
     let toggle = |agent, account: Option<&str>, disabled| RequestBody::SetAccountDisabled {
         agent,
@@ -117,7 +117,7 @@ async fn turning_an_account_off_broadcasts_only_a_real_change() {
 async fn turning_an_account_off_drops_its_held_reading_unless_a_session_runs_on_it() {
     use crate::protocol::{AccountQuota, SessionStatus};
 
-    let (state, _dir) = console_with_project_and_accounts("coordinator-disabled-reading");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-disabled-reading");
     set_availability(&state, AgentId::CLAUDE, Availability::Available);
     let quotas = &state.account_quotas;
     let reading = |account: Option<&str>| AccountQuota {
@@ -1271,16 +1271,16 @@ async fn removing_an_account_publishes_only_the_projects_it_cleared() {
     .expect("created");
     let account_id = only_account(&state).id;
 
-    let mut referring = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
-    referring.id = "console-referring".to_string();
-    state.store.insert_console(&referring).unwrap();
-    let mut referring_project = project_of("console-referring", "project-referring");
+    let mut referring = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    referring.id = "workspace-referring".to_string();
+    state.store.insert_workspace(&referring).unwrap();
+    let mut referring_project = project_of("workspace-referring", "project-referring");
     referring_project.accounts[AgentId::CLAUDE] = pins(&account_id);
     state.store.insert_project(&referring_project).unwrap();
-    let mut defaulting_project = project_of("console-referring", "project-defaulting");
+    let mut defaulting_project = project_of("workspace-referring", "project-defaulting");
     defaulting_project.accounts[AgentId::CLAUDE] = ProjectAccount::Default;
     state.store.insert_project(&defaulting_project).unwrap();
-    let inheriting_project = project_of("console-referring", "project-inheriting");
+    let inheriting_project = project_of("workspace-referring", "project-inheriting");
     state.store.insert_project(&inheriting_project).unwrap();
     let mut events = state.subscribe();
 

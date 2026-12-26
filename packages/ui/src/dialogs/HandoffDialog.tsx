@@ -8,7 +8,7 @@ import { RetryStatusMark } from "../components/status/RetryStatusMark";
 import { useHasPainted } from "../components/motion/useHasPainted";
 import { isHandoffAfterMove } from "../errors/errorRecovery";
 import { Message, useT } from "../i18n/react";
-import type { Console, Project, Session } from "../protocol";
+import type { Workspace, Project, Session } from "../protocol";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { useDaemon, useDaemonStore } from "../store";
 import { useOctoboardTheme } from "../preferences/theme";
@@ -28,7 +28,7 @@ import { useResponsibleBranches } from "./useBranchInspections";
  * session dialog's: the agent, which is never the session's own (moving to another account of the
  * same agent is Switch account), joined with its account, and the model and reasoning effort,
  * which follow what a new session of that agent and account would take from its project or
- * console until changed. Above them it says what moves with the session. `handoff_session` is
+ * workspace until changed. Above them it says what moves with the session. `handoff_session` is
  * answered with `session_opened` for the receiving session, which `onHandedOff` selects; a
  * refusal or a late failure is an error alert, and the dialog stays for another try. A failure after the work
  * has moved (`handoff_archive_failed`, `handoff_move_failed`) is not a failed try: the dialog closes and
@@ -39,15 +39,15 @@ export function HandoffDialog({ session, onClose, onHandedOff }: {
   onClose: () => void;
   onHandedOff: (sessionId: string) => void;
 }): React.ReactElement | null {
-  const parentConsole = useDaemonStore((s) => s.consoles.get(session.console_id));
+  const parentWorkspace = useDaemonStore((s) => s.workspaces.get(session.workspace_id));
   const project = useDaemonStore((s) => session.project_id ? s.projects.get(session.project_id) : undefined);
-  if (!parentConsole) return null;
-  return <HandoffForm session={session} console={parentConsole} project={project} onClose={onClose} onHandedOff={onHandedOff} />;
+  if (!parentWorkspace) return null;
+  return <HandoffForm session={session} workspace={parentWorkspace} project={project} onClose={onClose} onHandedOff={onHandedOff} />;
 }
 
-function HandoffForm({ session, console: parentConsole, project, onClose, onHandedOff }: {
+function HandoffForm({ session, workspace: parentWorkspace, project, onClose, onHandedOff }: {
   session: Session;
-  console: Console;
+  workspace: Workspace;
   project?: Project;
   onClose: () => void;
   onHandedOff: (sessionId: string) => void;
@@ -57,7 +57,7 @@ function HandoffForm({ session, console: parentConsole, project, onClose, onHand
   const { request } = useDaemon();
   const { busy, run } = useDialogAction(undefined, t("dialog.handoff.failedTitle"));
   const { confirmLaunch, confirmation } = useConfirmIncompleteLaunch(onClose);
-  const { choice, blocked, unavailable, overrides, agentOptions, setPickedAgent, account, launch } = useLaunchChoice(parentConsole, project, session.agent, undefined, undefined, session.kind === "project");
+  const { choice, blocked, unavailable, overrides, agentOptions, setPickedAgent, account, launch } = useLaunchChoice(parentWorkspace, project, session.agent, undefined, undefined, session.kind === "project");
 
   // No other agent could take the session over (one was removed or uninstalled while this was open).
   const failure = useFailureWhenBlocked(blocked, t("dialog.handoff.noOtherAgent"), t("dialog.handoff.blockedTitle"));
@@ -115,7 +115,7 @@ function HandoffForm({ session, console: parentConsole, project, onClose, onHand
       />
       <LaunchSettingsFields
         {...launch}
-        note={t(project ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.consoleLaunchInheritanceNote")}
+        note={t(project ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.workspaceLaunchInheritanceNote")}
       />
       {/* Inside this dialog's tree, though it shows in its own layer: a focus scope that is not
           nested in the one beneath it is bounced back to it. */}
@@ -149,7 +149,7 @@ function useHeldWhile<T>(busy: boolean, live: T): T {
 /** What moves to the receiving session along with the original's place, from what the window
  * already knows: the sessions it owns (archived ones included) and its owner, and for a project
  * session the branches it is responsible for, which the daemon's inspection of the branches bound
- * to a session finds. A console session has no branches, so it asks for none. While the handoff
+ * to a session finds. A hub session has no branches, so it asks for none. While the handoff
  * runs the list is kept as it was, since the daemon's rebinding would otherwise empty it. The check
  * failing leaves the dialog doing its job (the handoff does not depend on it), so the failure is a
  * mark after the heading, its popover holding the reason and Try again, and the list says nothing of
@@ -161,7 +161,7 @@ function HandoffMoves({ session, busy }: { session: Session; busy: boolean }): R
   const headingId = useId();
   const owned = useDaemonStore((s) => Array.from(s.sessions.values()).filter((candidate) => candidate.bound_to === session.id).length);
   const owner = useDaemonStore((s) => session.bound_to ? s.sessions.get(session.bound_to) : undefined);
-  const inspected = useResponsibleBranches(session.id, session.kind !== "console");
+  const inspected = useResponsibleBranches(session.id, session.kind !== "hub");
   const rootRef = useRef<HTMLDivElement>(null);
   const markId = useId();
   const handoffFrom = useHandoffAfterRemoval(() => dialogAround(rootRef));

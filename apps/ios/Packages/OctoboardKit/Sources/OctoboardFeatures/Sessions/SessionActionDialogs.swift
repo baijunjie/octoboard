@@ -253,7 +253,7 @@ private struct ArchiveSessionSheet: View {
     _cleanup = State(initialValue: BranchCleanup(items: inspection?.items ?? []))
     _stopping = State(
       initialValue: ProcessStopping(
-        trees: inspection?.processes ?? [], isConsoleSession: { store.sessions[$0]?.kind == .console }))
+        trees: inspection?.processes ?? [], isHubSession: { store.sessions[$0]?.kind == .hub }))
     _answeredFor = State(initialValue: inspection == nil ? nil : [requested.id])
   }
 
@@ -314,7 +314,7 @@ private struct ArchiveSessionSheet: View {
       return
     }
     cleanup.update(items: found.items)
-    stopping.update(trees: found.processes ?? [], isConsoleSession: { store.sessions[$0]?.kind == .console })
+    stopping.update(trees: found.processes ?? [], isHubSession: { store.sessions[$0]?.kind == .hub })
     answeredFor = ids
   }
 }
@@ -360,7 +360,7 @@ private struct BranchItems: View {
 }
 
 /// The processes an archive stops, each a switch that is on while it is stopped; one the daemon says cannot be kept,
-/// and a console session's, stay on and say why.
+/// and a hub session's, stay on and say why.
 private struct ProcessChoices: View {
   @Binding var stopping: ProcessStopping
   @Environment(\.localizer) private var l
@@ -383,7 +383,7 @@ private struct ProcessChoices: View {
       }
     }
     if !stopping.always.isEmpty {
-      Text(verbatim: l.shared("dialog.archiveSession.processesConsoleLead")).font(.footnote).foregroundStyle(.secondary)
+      Text(verbatim: l.shared("dialog.archiveSession.processesHubLead")).font(.footnote).foregroundStyle(.secondary)
       ForEach(stopping.always, id: \.id) { tree in ProcessLabel(tree: tree) }
     }
   }

@@ -16,7 +16,7 @@ Want another agent to take over? The new session receives the conversation and a
 ## What it does
 
 - <strong>The new session reads a handoff package.</strong> It is a Markdown file {productName} builds from the original's records, with no model involved. It holds the original session's details, the branches it is responsible for and their state, the sessions it owns, its latest to-do list, the files its edits changed, and the conversation (your messages and the agent's replies, without tool output, file contents or reasoning). The new session is told to read it whole before it does anything else.
-- <strong>The new session takes over the whole place.</strong> It has the same project (or console), the same name, the same owner and role, the sessions the original owned, the branches the original was responsible for, and the same pin. Processes the original started keep running and belong to the new session, except those that end when the agent's process ends, such as Claude Code's background shells. Messages that were waiting for the original follow it.
+- <strong>The new session takes over the whole place.</strong> It has the same project (or workspace), the same name, the same owner and role, the sessions the original owned, the branches the original was responsible for, and the same pin. Processes the original started keep running and belong to the new session, except those that end when the agent's process ends, such as Claude Code's background shells. Messages that were waiting for the original follow it.
 - <strong>It only happens when you or an owner asks.</strong> {productName} never hands a session off by itself, not even when an account's usage is used up. It can switch a session to another account of the same agent, if you turn that on (see [Account continuity](../account-continuity/)); a handoff is for changing the agent.
 - <strong>Its limits:</strong> The new agent only reads a record, so it can miss what was never written down. The original's branches and worktrees are not cleaned up, since they moved. If no other agent is available, <strong>Hand off</strong> is greyed out.
 
@@ -41,7 +41,7 @@ After the handoff, check the new session’s branches and running processes befo
 
 You know it worked when the dialog closes, the new session is selected and the original is archived. If something fails after the work has moved, the alert titled <strong>Could not finish the handoff</strong> tells you which session to archive or check.
 
-A session that owns other sessions, such as a console session or a coordinator, can also hand off its own sessions. You're asked first, in a dialog titled <strong>Hand off a session?</strong>, where you can change the agent, account and settings or press <strong>Refuse</strong>. To skip the question, turn on <strong>Automatically approve handoffs</strong> in <strong>Settings › Agent behavior</strong>.
+A session that owns other sessions, such as a hub session or a coordinator, can also hand off its own sessions. You're asked first, in a dialog titled <strong>Hand off a session?</strong>, where you can change the agent, account and settings or press <strong>Refuse</strong>. To skip the question, turn on <strong>Automatically approve handoffs</strong> in <strong>Settings › Agent behavior</strong>.
 
 ## Using the other agent's setup
 
@@ -53,7 +53,7 @@ Some agents can also load another agent's configuration, so a session after a ha
 - Skills, subagents and commands that couldn't be loaded are listed in a notice in the session. A server {productName} can't pass safely is left out, and nothing in the window says which. Codex's project configuration counts only in folders Codex trusts.
 - Grok Build has Claude Code support of its own, which is on unless its configuration turns it off, so with the switch off it may still load Claude Code's configuration. It loads Claude Code's subagents even if that configuration turns them off.
 
-To set a switch for all of an agent's accounts, open <strong>Settings › Agent accounts</strong>, choose <strong>Settings</strong> in the agent's menu, and find the switch in the <strong>Agent settings</strong> dialog. A console, a project or a single session can hold its own value: in <strong>Advanced</strong>, the choices read <strong>Same as project</strong> and the like.
+To set a switch for all of an agent's accounts, open <strong>Settings › Agent accounts</strong>, choose <strong>Settings</strong> in the agent's menu, and find the switch in the <strong>Agent settings</strong> dialog. A workspace, a project or a single session can hold its own value: in <strong>Advanced</strong>, the choices read <strong>Same as project</strong> and the like.
 
 ## Next
 

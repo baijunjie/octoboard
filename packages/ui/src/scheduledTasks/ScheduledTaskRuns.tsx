@@ -44,7 +44,7 @@ const TRIGGER_LABELS: Record<ScheduledRunTrigger, PlainMessageKey> = {
  * and no session was started (not a failure), or the failure, whose reason, remedy and further
  * details are behind a Details button; a run of a task with a script also says what the script came to
  * (`RunScriptResult`). A run whose session this window no longer holds says so, without a link; one
- * that started its session without the console session it was to report to says that too. Until the runs have been
+ * that started its session without the hub session it was to report to says that too. Until the runs have been
  * listed nothing is drawn, and a failure to list them takes the history's place as the failure of a whole subject, with
  * Try again; with none, it says there are none yet. Each run leads with a small mark of what came of it, which its
  * words say too.

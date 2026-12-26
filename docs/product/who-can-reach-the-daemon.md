@@ -10,7 +10,7 @@ and by its MCP route for that launch's own MCP token alone, so it reaches the da
 other. Where holders cannot be set up (see "When holders cannot be set up" in `docs/product/process-holders.md`), they
 carry the daemon's own key instead, kept in the same places. Either way, in the desktop form (the macOS or Windows
 application, see `docs/product/application-lifecycle.md`) **any program running on this machine as the same user can do
-everything the application can**: create consoles and sessions, start agents, type into their terminals, and open a
+everything the application can**: create workspaces and sessions, start agents, type into their terminals, and open a
 shell terminal and run any command in it (see `docs/product/shell-terminals.md`). It is safe there only because the
 daemon listens on loopback, so whoever can reach it already has the machine.
 
@@ -87,7 +87,7 @@ where the daemon's user alone can read it:
   outlives the session; the key in it is revoked when the session's launch is released, except where holders cannot be
   set up and it is the daemon's own key.
 
-No agent's environment holds a key, a project session's or a console session's: an agent may copy its whole
+No agent's environment holds a key, a project session's or a hub session's: an agent may copy its whole
 environment into files of its own, which other users can read (Codex writes every exported variable into its shell
 snapshot files), so an environment is not a place a key can be kept. Nor does any variable Octoboard gives a session's
 git hooks have `KEY`, `SECRET` or `TOKEN` in its name: an agent that strips such variables from the commands it runs

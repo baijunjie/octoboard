@@ -12,7 +12,7 @@
 //! `CODEX_HOME` must not be used to *inject* anything: it makes Codex ignore the user's entire
 //! global setup (`~/.codex/AGENTS.md`, model choice, approval policy, skills, plugins), not just add
 //! to it, which is the same objection as modifying their configuration. The one time it is set is
-//! when the user has pointed a console at a Codex home of their own: that directory then *is* their
+//! when the user has pointed a workspace at a Codex home of their own: that directory then *is* their
 //! global setup, login and transcripts included, and a resume has to find it in the same place.
 //!
 //! The role description goes in `developer_instructions`, which adds a developer message and
@@ -403,8 +403,8 @@ impl AgentProvider for CodexProvider {
     /// Codex's title is a list of items joined by ` | `: a spinner, a status such as `[ ! ] Action
     /// Required`, the conversation's title once it has one, and the project last. An unnamed
     /// conversation is left with the project alone, which says nothing. Codex cuts a project name
-    /// longer than 24 graphemes to its first 21 and `...`, as it does a console's directory,
-    /// named by the console's id.
+    /// longer than 24 graphemes to its first 21 and `...`, as it does a workspace's directory,
+    /// named by the workspace's id.
     ///
     /// The terminal title reaches here without the spinner it starts with, which leaves the
     /// separator after it at the front.
@@ -614,7 +614,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
             .join(",")
     ));
     // Octoboard's own tools are not a decision to put to the user: every one of them is
-    // something the console session was told to do, and a modal for each would make
+    // something the hub session was told to do, and a modal for each would make
     // orchestration unusable. `approve` is the one value that runs them unasked. `auto` leaves
     // the decision to Codex, which asks for a tool carrying no annotations, as Octoboard's own
     // do — and under an approval policy of `never` it does not even ask, it refuses the call

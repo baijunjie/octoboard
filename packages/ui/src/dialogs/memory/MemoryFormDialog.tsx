@@ -26,13 +26,13 @@ import {
 
 type Field = "summary" | "local" | "content";
 
-/** The form that adds an entry to a memory (a console's or a project place's), or edits one (`editing` is its id). A
- * console's entry also has the machine-only flag; project memory is always excluded from configuration exports.
+/** The form that adds an entry to a memory (a workspace's or a project place's), or edits one (`editing` is its id). A
+ * workspace's entry also has the machine-only flag; project memory is always excluded from configuration exports.
  *
- * An edit is checked against the version of the entry the form read: the daemon refuses it when a console session or
+ * An edit is checked against the version of the entry the form read: the daemon refuses it when a hub session or
  * another window saved the entry since, so nothing is overwritten unseen. The entry is read from `memory` as it stands,
  * so a change arriving while the form is open (the same case before the refusal) puts each field it changed back to the
- * current value and announces it where the user had edited it, as the console dialog does; an entry deleted meanwhile
+ * current value and announces it where the user had edited it, as the workspace dialog does; an entry deleted meanwhile
  * says so and cannot be saved. */
 export function MemoryFormDialog({ target, editing, memory, reread, onClose }: {
   target: MemoryTarget;
@@ -46,7 +46,7 @@ export function MemoryFormDialog({ target, editing, memory, reread, onClose }: {
   const t = useT();
   const { request } = useDaemon();
   const live = editing === undefined ? undefined : memory.contents.get(editing);
-  const flagged = target.kind === "console";
+  const flagged = target.kind === "workspace";
   // What the form read of the entry, which an edit is judged against.
   const [read, setRead] = useState(() => ({ summary: live?.summary ?? "", local: live?.local ?? false, content: live?.content ?? "" }));
   const [summary, setSummary] = useState(read.summary);

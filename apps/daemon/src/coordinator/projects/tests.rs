@@ -1,7 +1,7 @@
 use super::*;
 use crate::coordinator::handle;
 use crate::coordinator::test_support::{
-    bound_coordinator, bound_session, console, console_workdir_in, pins, project_of, status_of,
+    bound_coordinator, bound_session, pins, project_of, status_of, workspace, workspace_workdir_in,
 };
 use crate::hostfs;
 use crate::protocol::{
@@ -11,7 +11,7 @@ use crate::protocol::{
 use crate::store::LOCAL_HOST_ID;
 use crate::test_support::bare_session;
 use crate::test_support::{
-    console_session, console_with_project_and_accounts, idle_stand_in, session_ids,
+    hub_session, idle_stand_in, session_ids, workspace_with_project_and_accounts,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,16 +22,16 @@ use std::time::Duration;
 #[tokio::test]
 async fn deleting_a_project_with_stop_sessions_refuses_a_launch_in_flight() {
     let (state, dir) = crate::test_support::app_state("coordinator-delete-project-stop");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
         .insert_project(&Project {
             id: "project-1".to_string(),
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: "Project".to_string(),
             path: "/tmp/project-1".to_string(),
@@ -83,13 +83,13 @@ async fn deleting_a_project_with_stop_sessions_refuses_a_launch_in_flight() {
 #[tokio::test]
 async fn remote_urls_are_read_for_unassociated_directories_of_the_directory_sources_only() {
     let (state, dir) = crate::test_support::app_state("coordinator-directory-remote-urls");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     let (taken, fresh, bare) = (dir.join("taken"), dir.join("fresh"), dir.join("bare"));
-    let mut associated = project_of("console-1", "taken");
+    let mut associated = project_of("workspace-1", "taken");
     associated.path = taken.to_string_lossy().into_owned();
     state.store.insert_project(&associated).unwrap();
     let directories: Vec<_> = [&taken, &fresh, &bare]
@@ -107,7 +107,7 @@ async fn remote_urls_are_read_for_unassociated_directories_of_the_directory_sour
         }
     };
 
-    let associated = associated_directories(&state, "console-1").await.unwrap();
+    let associated = associated_directories(&state, "workspace-1").await.unwrap();
     let urls = directory_remote_urls(
         &associated,
         ProjectSource::Git,
@@ -139,10 +139,10 @@ async fn remote_urls_are_read_for_unassociated_directories_of_the_directory_sour
 #[tokio::test]
 async fn add_project_detects_the_agent_only_when_none_is_given() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-detect");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     let add = |name: &str, default_agent: Option<AgentId>, detect_default_agent: bool| {
         let repo = dir.join(name);
@@ -151,7 +151,7 @@ async fn add_project_detects_the_agent_only_when_none_is_given() {
         add_project(
             &state,
             AddProjectRequest {
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 source: ProjectSource::Local,
                 path: Some(repo.to_string_lossy().into_owned()),
                 remote_url: None,
@@ -197,16 +197,16 @@ async fn add_project_detects_the_agent_only_when_none_is_given() {
 #[tokio::test]
 async fn add_project_applies_a_description_to_a_single_project_only() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-description");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     let add = |source: ProjectSource, path: &Path| {
         add_project(
             &state,
             AddProjectRequest {
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 source,
                 path: Some(path.to_string_lossy().into_owned()),
                 remote_url: None,
@@ -238,24 +238,24 @@ async fn add_project_applies_a_description_to_a_single_project_only() {
 }
 
 /// A directory already associated is refused when written through a link or, where the file
-/// system folds case, in another case; another console's project does not count.
+/// system folds case, in another case; another workspace's project does not count.
 #[tokio::test]
 async fn add_project_refuses_a_directory_spelled_another_way() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-spellings");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let mut other = console(AgentId::CLAUDE, &workdir);
-    other.id = "console-2".to_string();
+    let mut other = workspace(AgentId::CLAUDE, &workdir);
+    other.id = "workspace-2".to_string();
     other.name = "Other".to_string();
-    state.store.insert_console(&other).unwrap();
-    let add = |console_id: &str, path: &Path| {
+    state.store.insert_workspace(&other).unwrap();
+    let add = |workspace_id: &str, path: &Path| {
         add_project(
             &state,
             AddProjectRequest {
-                console_id: console_id.to_string(),
+                workspace_id: workspace_id.to_string(),
                 source: ProjectSource::Local,
                 path: Some(path.to_string_lossy().into_owned()),
                 remote_url: None,
@@ -280,14 +280,16 @@ async fn add_project_refuses_a_directory_spelled_another_way() {
     std::fs::create_dir(&real).unwrap();
     let link = dir.join("link");
     crate::test_support::symlink(&real, &link).unwrap();
-    add("console-1", &link).await.unwrap();
-    assert!(is_already_added(add("console-1", &real).await.unwrap_err()));
+    add("workspace-1", &link).await.unwrap();
+    assert!(is_already_added(
+        add("workspace-1", &real).await.unwrap_err()
+    ));
     // The path is stored as it was given.
     assert_eq!(
-        state.store.project_paths("console-1").unwrap(),
+        state.store.project_paths("workspace-1").unwrap(),
         vec![link.to_string_lossy().into_owned()]
     );
-    assert_eq!(add("console-2", &real).await.unwrap().len(), 1);
+    assert_eq!(add("workspace-2", &real).await.unwrap().len(), 1);
 }
 
 /// Two directories of one parent that are the same directory become one project.
@@ -296,7 +298,7 @@ async fn add_project_associates_a_linked_repository_of_a_parent_once() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-parent-link");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     let parent = dir.join("parent");
     std::fs::create_dir_all(parent.join("repo").join(".git")).unwrap();
@@ -305,7 +307,7 @@ async fn add_project_associates_a_linked_repository_of_a_parent_once() {
     let added = add_project(
         &state,
         AddProjectRequest {
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             source: ProjectSource::Parent,
             path: Some(parent.to_string_lossy().into_owned()),
             remote_url: None,
@@ -327,7 +329,7 @@ async fn add_project_associates_a_linked_repository_of_a_parent_once() {
 }
 
 /// Paths whose look at the file system outlasts the deadline are compared by their text, and
-/// while that look is stuck no second thread is started for the console.
+/// while that look is stuck no second thread is started for the workspace.
 #[tokio::test]
 async fn a_stalled_look_at_the_file_system_falls_back_to_the_paths_text() {
     let (state, _dir) = crate::test_support::app_state("coordinator-stalled-identities");
@@ -335,7 +337,7 @@ async fn a_stalled_look_at_the_file_system_falls_back_to_the_paths_text() {
     let paths = vec!["/work/project".to_string()];
     let identities = identities_within(
         &state,
-        "console-1",
+        "workspace-1",
         paths.clone(),
         Duration::from_millis(50),
         move |_| {
@@ -347,21 +349,25 @@ async fn a_stalled_look_at_the_file_system_falls_back_to_the_paths_text() {
     .unwrap();
     assert!(identities.contains(Path::new("/work/./project/")));
     assert!(!identities.contains(Path::new("/work/other")));
-    assert!(state.stalled_directory_passes.is_stuck("console-1"));
-    assert!(!state.stalled_directory_passes.is_stuck("console-2"));
+    assert!(state.stalled_directory_passes.is_stuck("workspace-1"));
+    assert!(!state.stalled_directory_passes.is_stuck("workspace-2"));
 
     // A second call neither starts its build nor waits out a deadline.
-    let identities = identities_within(&state, "console-1", paths, Duration::from_secs(60), |_| {
-        panic!("a second look was started while one is stuck")
-    })
+    let identities = identities_within(
+        &state,
+        "workspace-1",
+        paths,
+        Duration::from_secs(60),
+        |_| panic!("a second look was started while one is stuck"),
+    )
     .await
     .unwrap();
     assert!(identities.contains(Path::new("/work/project")));
 
-    // Once the stuck thread ends the console is looked at again.
+    // Once the stuck thread ends the workspace is looked at again.
     release.send(()).unwrap();
     let ended = tokio::time::timeout(crate::test_support::PATIENCE, async {
-        while state.stalled_directory_passes.is_stuck("console-1") {
+        while state.stalled_directory_passes.is_stuck("workspace-1") {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
@@ -374,11 +380,11 @@ async fn adding_project_text_checks_trimmed_character_limits_before_storing_or_c
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-text-limits");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     let repo = dir.join("repo");
     let request = |name, description| AddProjectRequest {
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         source: ProjectSource::Local,
         path: Some(repo.to_string_lossy().into_owned()),
         remote_url: None,
@@ -426,13 +432,13 @@ async fn derived_names_and_ignored_parent_text_do_not_block_association() {
     let (state, dir) = crate::test_support::app_state("coordinator-derived-project-text");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     let long_name = "a".repeat(101);
     let repo = dir.join(&long_name);
     std::fs::create_dir(&repo).unwrap();
     let request = AddProjectRequest {
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         source: ProjectSource::Local,
         path: Some(repo.to_string_lossy().into_owned()),
         remote_url: None,
@@ -453,7 +459,7 @@ async fn derived_names_and_ignored_parent_text_do_not_block_association() {
     let parent = dir.join("parent");
     std::fs::create_dir_all(parent.join("one").join(".git")).unwrap();
     let request = || AddProjectRequest {
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         source: ProjectSource::Parent,
         path: Some(parent.to_string_lossy().into_owned()),
         remote_url: None,
@@ -485,9 +491,9 @@ async fn project_text_updates_preserve_legacy_values_and_reject_new_overlong_tex
     let (state, dir) = crate::test_support::app_state("coordinator-update-project-text-limits");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
-    let mut legacy = project_of("console-1", "project-1");
+    let mut legacy = project_of("workspace-1", "project-1");
     legacy.name = format!("  {}  ", "n".repeat(101));
     legacy.description = Some(format!("\n{}\n", "d".repeat(2_001)));
     state.store.insert_project(&legacy).unwrap();
@@ -571,10 +577,10 @@ async fn project_text_updates_preserve_legacy_values_and_reject_new_overlong_tex
 async fn add_project_stores_its_own_git_workflow_values_for_every_project_added() {
     use crate::protocol::{GitDelivery, GitDevelopment, GitWorkflowOverride};
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-git-workflow");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     let own = GitWorkflowOverride {
         development: Some(GitDevelopment::InPlace),
@@ -584,7 +590,7 @@ async fn add_project_stores_its_own_git_workflow_values_for_every_project_added(
     let add = |source: &str, path: &Path| {
         let path = serde_json::to_string(&path.to_string_lossy()).unwrap();
         let request = serde_json::from_str::<crate::protocol::Request>(&format!(
-            r#"{{"type":"add_project","console_id":"console-1","source":"{source}","path":{path},
+            r#"{{"type":"add_project","workspace_id":"workspace-1","source":"{source}","path":{path},
                     "git_workflow":{{"development":"in_place","delivery":"pull_request"}}}}"#
         ))
         .unwrap();
@@ -616,14 +622,14 @@ async fn add_project_stores_its_own_git_workflow_values_for_every_project_added(
 async fn a_project_git_workflow_override_is_left_set_or_cleared_by_an_update() {
     use crate::protocol::{GitDelivery, GitDevelopment, GitWorkflowOverride};
     let (state, dir) = crate::test_support::app_state("coordinator-update-project-git-workflow");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
-        .insert_project(&project_of("console-1", "project-1"))
+        .insert_project(&project_of("workspace-1", "project-1"))
         .unwrap();
     let stored = || {
         state
@@ -710,14 +716,14 @@ async fn a_project_git_workflow_override_is_left_set_or_cleared_by_an_update() {
 #[tokio::test]
 async fn a_project_description_is_left_set_or_cleared_by_an_update() {
     let (state, dir) = crate::test_support::app_state("coordinator-update-project-description");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
-        .insert_project(&project_of("console-1", "project-1"))
+        .insert_project(&project_of("workspace-1", "project-1"))
         .unwrap();
     let stored = || {
         state
@@ -782,12 +788,12 @@ fn update_project_request(project: &str, edit: impl FnOnce(&mut RequestBody)) ->
 #[tokio::test]
 async fn a_project_launch_setting_is_left_set_or_cleared_by_an_update() {
     let (state, dir) = crate::test_support::app_state("coordinator-update-project-launch");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let mut seeded = project_of("console-1", "project-1");
+    let mut seeded = project_of("workspace-1", "project-1");
     seeded.launch[AgentId::CLAUDE].model = Some("opus".to_string());
     seeded.launch[AgentId::GROK].effort = Some("high".to_string());
     seeded.launch[AgentId::CODEX].model = Some("gpt-5".to_string());
@@ -835,14 +841,14 @@ async fn a_project_launch_setting_is_left_set_or_cleared_by_an_update() {
 #[tokio::test]
 async fn a_project_account_reference_is_checked_set_and_cleared_by_an_update() {
     let (state, dir) = crate::test_support::app_state("coordinator-update-project-account");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
-        .insert_project(&project_of("console-1", "project-1"))
+        .insert_project(&project_of("workspace-1", "project-1"))
         .unwrap();
     for (id, agent) in [
         ("claude-acct", AgentId::CLAUDE),
@@ -975,10 +981,10 @@ async fn a_project_account_reference_is_checked_set_and_cleared_by_an_update() {
 #[tokio::test]
 async fn adding_a_project_stores_its_settings_and_refuses_a_mismatched_account() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-settings");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
@@ -995,7 +1001,7 @@ async fn adding_a_project_stores_its_settings_and_refuses_a_mismatched_account()
         .unwrap();
     let repo = dir.join("repo");
     let request = |settings: NewProjectSettings| AddProjectRequest {
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         source: ProjectSource::Local,
         path: Some(repo.to_string_lossy().into_owned()),
         remote_url: None,
@@ -1069,13 +1075,14 @@ async fn adding_a_project_stores_its_settings_and_refuses_a_mismatched_account()
 }
 
 /// Removing a project that holds a running bound coordinator and its running sessions stops them
-/// all, the bound coordinator's own first, and leaves the console session it is bound to running.
+/// all, the bound coordinator's own first, and leaves the hub session it is bound to running.
 #[tokio::test]
-async fn removing_a_project_with_a_bound_coordinator_leaves_its_console_session_alone() {
+async fn removing_a_project_with_a_bound_coordinator_leaves_its_hub_session_alone() {
     use SessionStatus::{Idle, Working};
-    let (state, _dir) = console_with_project_and_accounts("coordinator-delete-project-coordinator");
+    let (state, _dir) =
+        workspace_with_project_and_accounts("coordinator-delete-project-coordinator");
     for session in [
-        console_session("hub", Idle),
+        hub_session("hub", Idle),
         bound_coordinator("coordinator", Idle, "hub"),
         bound_session("worker", Working, "coordinator"),
     ] {
@@ -1107,28 +1114,28 @@ async fn removing_a_project_with_a_bound_coordinator_leaves_its_console_session_
 
     assert_eq!(session_ids(&state), ["hub"]);
     assert_eq!(status_of(&state, "hub"), Some(Idle));
-    assert!(!live[0].poll_exit(), "the console session keeps running");
+    assert!(!live[0].poll_exit(), "the hub session keeps running");
 }
 
-/// A project at a path its console already has is refused by the store as
+/// A project at a path its workspace already has is refused by the store as
 /// `all_projects_already_added` rather than as an internal error, and `insert_unless_associated`
-/// turns that into a skip, while another console's project at the path does not count.
+/// turns that into a skip, while another workspace's project at the path does not count.
 #[tokio::test]
 async fn a_project_at_an_associated_path_is_refused_by_the_store_and_skipped() {
     let (state, dir) = crate::test_support::app_state("coordinator-insert-unless-associated");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let mut other = console(AgentId::CLAUDE, &workdir);
-    other.id = "console-2".to_string();
+    let mut other = workspace(AgentId::CLAUDE, &workdir);
+    other.id = "workspace-2".to_string();
     other.name = "Other".to_string();
-    state.store.insert_console(&other).unwrap();
-    let first = project_of("console-1", "first");
+    state.store.insert_workspace(&other).unwrap();
+    let first = project_of("workspace-1", "first");
     assert!(insert_unless_associated(&state, &first).unwrap());
 
-    let mut again = project_of("console-1", "again");
+    let mut again = project_of("workspace-1", "again");
     again.path = first.path.clone();
     let refused = anyhow::Error::from(state.store.insert_project(&again).unwrap_err());
     assert_eq!(
@@ -1136,29 +1143,29 @@ async fn a_project_at_an_associated_path_is_refused_by_the_store_and_skipped() {
         Some(error_code::ALL_PROJECTS_ALREADY_ADDED)
     );
     assert!(!insert_unless_associated(&state, &again).unwrap());
-    assert_eq!(state.store.project_paths("console-1").unwrap().len(), 1);
+    assert_eq!(state.store.project_paths("workspace-1").unwrap().len(), 1);
 
-    let mut elsewhere = project_of("console-2", "elsewhere");
+    let mut elsewhere = project_of("workspace-2", "elsewhere");
     elsewhere.path = first.path.clone();
     assert!(insert_unless_associated(&state, &elsewhere).unwrap());
 }
 
-/// A second association for a console waits for the first one's claim to drop, while another
-/// console's goes ahead.
+/// A second association for a workspace waits for the first one's claim to drop, while another
+/// workspace's goes ahead.
 #[tokio::test(start_paused = true)]
-async fn associating_projects_with_one_console_is_serialised() {
+async fn associating_projects_with_one_workspace_is_serialised() {
     let (state, _dir) = crate::test_support::app_state("coordinator-project-association-claim");
-    let first = state.claim_project_association("console-1").await;
+    let first = state.claim_project_association("workspace-1").await;
 
     let waiting = {
         let state = state.clone();
-        tokio::spawn(async move { drop(state.claim_project_association("console-1").await) })
+        tokio::spawn(async move { drop(state.claim_project_association("workspace-1").await) })
     };
-    drop(state.claim_project_association("console-2").await);
+    drop(state.claim_project_association("workspace-2").await);
     crate::test_support::tasks_idle().await;
     assert!(
         !waiting.is_finished(),
-        "the second claim for the console waits"
+        "the second claim for the workspace waits"
     );
 
     drop(first);
@@ -1172,7 +1179,7 @@ async fn add_local(state: Arc<AppState>, path: PathBuf) -> Result<Vec<Project>> 
     add_project(
         &state,
         AddProjectRequest {
-            console_id: "console-1".to_string(),
+            workspace_id: "workspace-1".to_string(),
             source: ProjectSource::Local,
             path: Some(path.to_string_lossy().into_owned()),
             remote_url: None,
@@ -1190,26 +1197,26 @@ async fn add_local(state: Arc<AppState>, path: PathBuf) -> Result<Vec<Project>> 
     .await
 }
 
-/// An association does not store anything while another holds the console's claim, and goes
+/// An association does not store anything while another holds the workspace's claim, and goes
 /// ahead once it is released.
 #[tokio::test(start_paused = true)]
-async fn add_project_waits_for_the_consoles_claim_before_storing() {
+async fn add_project_waits_for_the_workspaces_claim_before_storing() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-claim-wait");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     let target = dir.join("target");
     std::fs::create_dir(&target).unwrap();
 
-    let claim = state.claim_project_association("console-1").await;
+    let claim = state.claim_project_association("workspace-1").await;
     let adding = tokio::spawn(add_local(state.clone(), target));
     // The blocking reads before the claim hold the paused clock, so this returns once the
     // association waits on the claim.
     crate::test_support::tasks_idle().await;
     assert!(!adding.is_finished(), "the association waits for the claim");
-    assert!(state.store.project_paths("console-1").unwrap().is_empty());
+    assert!(state.store.project_paths("workspace-1").unwrap().is_empty());
 
     drop(claim);
     let added = tokio::time::timeout(crate::test_support::PATIENCE, adding)
@@ -1225,10 +1232,10 @@ async fn add_project_waits_for_the_consoles_claim_before_storing() {
 #[tokio::test]
 async fn two_concurrent_add_projects_for_one_directory_store_one_project() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-concurrent");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     let target = dir.join("target");
 
@@ -1247,7 +1254,7 @@ async fn two_concurrent_add_projects_for_one_directory_store_one_project() {
         refused.downcast_ref::<CodedError>().map(|coded| coded.code),
         Some(error_code::ALL_PROJECTS_ALREADY_ADDED)
     );
-    assert_eq!(state.store.project_paths("console-1").unwrap().len(), 1);
+    assert_eq!(state.store.project_paths("workspace-1").unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -1255,7 +1262,7 @@ async fn adding_a_missing_local_directory_creates_an_empty_repository_only_on_su
     let (state, dir) = crate::test_support::app_state("coordinator-create-local-project");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     let target = dir.join("nested/project");
     let detected = handle(
@@ -1402,7 +1409,7 @@ async fn invalid_launch_or_missing_import_directory_creates_nothing() {
     let (state, dir) = crate::test_support::app_state("coordinator-create-local-validation");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     let target = dir.join("nested/project");
     crate::test_support::offer_models(&state, AgentId::CLAUDE, &[("sonnet", &["low"])]);
@@ -1410,7 +1417,7 @@ async fn invalid_launch_or_missing_import_directory_creates_nothing() {
         let err = add_project(
             &state,
             AddProjectRequest {
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 source: ProjectSource::Local,
                 path: Some(target.to_string_lossy().into_owned()),
                 remote_url: None,
@@ -1455,7 +1462,7 @@ async fn project_detection_and_creation_reject_a_file_ancestor() {
     let (state, dir) = crate::test_support::app_state("coordinator-create-file-ancestor");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     std::fs::write(dir.join("file"), "keep").unwrap();
     let target = dir.join("file/project");
@@ -1479,11 +1486,11 @@ async fn project_detection_and_creation_reject_a_file_ancestor() {
     assert!(state.store.list_projects().unwrap().is_empty());
 }
 
-/// Once a planned stop has raised its handover barrier, neither a project nor a console is
+/// Once a planned stop has raised its handover barrier, neither a project nor a workspace is
 /// removed: the request is refused before anything is changed, the folder and the records alike.
 #[tokio::test]
-async fn no_project_or_console_is_removed_once_the_handover_barrier_is_raised() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-delete-project-barrier");
+async fn no_project_or_workspace_is_removed_once_the_handover_barrier_is_raised() {
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-delete-project-barrier");
     state.settle_for_planned_stop().await;
     let requests = [
         RequestBody::DeleteProject {
@@ -1494,8 +1501,8 @@ async fn no_project_or_console_is_removed_once_the_handover_barrier_is_raised() 
             force_remove: Vec::new(),
             inspection: None,
         },
-        RequestBody::DeleteConsole {
-            console: "console-1".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-1".to_string(),
         },
     ];
     for request in requests {
@@ -1506,7 +1513,7 @@ async fn no_project_or_console_is_removed_once_the_handover_barrier_is_raised() 
         );
     }
     assert!(state.store.require_project("project-1").is_ok());
-    assert!(state.store.require_console("console-1").is_ok());
+    assert!(state.store.require_workspace("workspace-1").is_ok());
 }
 
 #[tokio::test]
@@ -1534,7 +1541,7 @@ async fn a_recheck_is_answered_with_the_status_its_check_ended_with() {
     let repo = crate::test_support::repo_with("coordinator-recheck-answer-repo", &[(b"f", b"1")]);
     state
         .store
-        .insert_console(&crate::test_support::console(&dir))
+        .insert_workspace(&crate::test_support::workspace(&dir))
         .unwrap();
     crate::test_support::insert_project(&state, &repo);
     let reply = handle(
@@ -1628,14 +1635,14 @@ async fn a_pull_is_answered_with_its_outcome_or_refused_with_its_code() {
 #[tokio::test]
 async fn skipping_import_model_checks_still_checks_compatibility_switches() {
     let (state, dir) = crate::test_support::app_state("import-project-launch-check");
-    let console = console(AgentId::CODEX, &dir);
+    let workspace = workspace(AgentId::CODEX, &dir);
     crate::test_support::offer_models(&state, AgentId::CODEX, &[("offered", &["low"])]);
     let mut settings = NewProjectSettings::default();
     settings.launch[AgentId::CODEX].model = Some("not-offered".into());
     for (switch, accepted) in [("claude_compatibility", true), ("approval_reviewer", false)] {
         settings.launch[AgentId::CODEX].compatibility = [(switch.into(), true)].into();
         let result =
-            check_new_project_launch(&state, &console, &settings, &PerAgent::default(), false)
+            check_new_project_launch(&state, &workspace, &settings, &PerAgent::default(), false)
                 .await;
         if accepted {
             result.unwrap();
@@ -1649,7 +1656,7 @@ async fn skipping_import_model_checks_still_checks_compatibility_switches() {
 }
 
 /// Removing a project keeps its place's memory unless asked, which leaves it listed as left
-/// behind; asked to delete it while another project, of another console, is at the same place, the
+/// behind; asked to delete it while another project, of another workspace, is at the same place, the
 /// removal is refused with nothing changed; once that project is gone too, its removal deletes the
 /// memory and tells every client.
 #[tokio::test]
@@ -1658,16 +1665,16 @@ async fn removing_a_project_deletes_its_places_memory_only_when_asked_and_unshar
     use crate::protocol::{MemoryDraft, MemoryTarget, MemoryWriter};
 
     let (state, dir) = crate::test_support::app_state("coordinator-delete-project-memory");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let mut second_console = console(AgentId::CLAUDE, &workdir);
-    second_console.id = "console-2".to_string();
-    state.store.insert_console(&second_console).unwrap();
-    let first = project_of("console-1", "repo");
-    let mut second = project_of("console-2", "repo");
+    let mut second_workspace = workspace(AgentId::CLAUDE, &workdir);
+    second_workspace.id = "workspace-2".to_string();
+    state.store.insert_workspace(&second_workspace).unwrap();
+    let first = project_of("workspace-1", "repo");
+    let mut second = project_of("workspace-2", "repo");
     second.id = "project-2".to_string();
     second.path = first.path.clone();
     state.store.insert_project(&first).unwrap();
@@ -1734,12 +1741,12 @@ async fn a_project_removed_without_its_memory_leaves_it_behind() {
     use crate::protocol::{MemoryDraft, MemoryTarget, MemoryWriter};
 
     let (state, dir) = crate::test_support::app_state("coordinator-delete-project-orphan");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let project = project_of("console-1", "repo");
+    let project = project_of("workspace-1", "repo");
     state.store.insert_project(&project).unwrap();
     save_memory(
         &state.store,
@@ -1787,13 +1794,13 @@ async fn a_project_stored_where_memory_was_left_behind_announces_it_taken_up() {
     use crate::protocol::{MemoryDraft, MemoryTarget, MemoryWriter};
 
     let (state, dir) = crate::test_support::app_state("coordinator-insert-takes-up-memory");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let remembered = project_of("console-1", "remembered");
-    let plain = project_of("console-1", "plain");
+    let remembered = project_of("workspace-1", "remembered");
+    let plain = project_of("workspace-1", "plain");
     save_memory(
         &state.store,
         &place_of(&remembered),
@@ -1828,20 +1835,20 @@ async fn a_project_stored_where_memory_was_left_behind_announces_it_taken_up() {
     assert!(state.store.orphaned_memories().unwrap().is_empty());
 }
 
-/// Deleting a console takes its projects with it, so their places' memory is left behind, and
+/// Deleting a workspace takes its projects with it, so their places' memory is left behind, and
 /// every client is told.
 #[tokio::test]
-async fn a_deleted_consoles_projects_leave_their_memory_behind() {
+async fn a_deleted_workspaces_projects_leave_their_memory_behind() {
     use crate::coordinator::memory::{place_of, save_memory};
     use crate::protocol::{MemoryDraft, MemoryTarget, MemoryWriter};
 
-    let (state, dir) = crate::test_support::app_state("coordinator-delete-console-orphan");
-    let workdir = console_workdir_in(&dir);
+    let (state, dir) = crate::test_support::app_state("coordinator-delete-workspace-orphan");
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
-    let project = project_of("console-1", "repo");
+    let project = project_of("workspace-1", "repo");
     state.store.insert_project(&project).unwrap();
     save_memory(
         &state.store,
@@ -1860,8 +1867,8 @@ async fn a_deleted_consoles_projects_leave_their_memory_behind() {
     handle(
         &state,
         None,
-        RequestBody::DeleteConsole {
-            console: "console-1".to_string(),
+        RequestBody::DeleteWorkspace {
+            workspace: "workspace-1".to_string(),
         },
     )
     .await
@@ -1881,9 +1888,9 @@ async fn a_removal_stands_when_its_memory_cannot_be_deleted() {
     let (state, dir) = crate::test_support::app_state("coordinator-delete-project-memory-fails");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
-    let project = project_of("console-1", "repo");
+    let project = project_of("workspace-1", "repo");
     state.store.insert_project(&project).unwrap();
     state.store.drop_memories().unwrap();
     let mut events = state.subscribe();
@@ -1914,7 +1921,7 @@ async fn an_added_project_is_kept_when_its_places_memory_cannot_be_read() {
     let (state, dir) = crate::test_support::app_state("coordinator-add-project-memory-fails");
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &console_workdir_in(&dir)))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workspace_workdir_in(&dir)))
         .unwrap();
     std::fs::create_dir_all(dir.join("repo")).unwrap();
     state.store.drop_memories().unwrap();

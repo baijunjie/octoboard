@@ -421,7 +421,7 @@ mod tests {
     use std::io::Write;
 
     use super::*;
-    use crate::protocol::{AgentId, Console, Session, SessionKind};
+    use crate::protocol::{AgentId, Session, SessionKind, Workspace};
     use crate::test_support::{bare_session, idle_stand_in, ScratchDir, ScratchFile, StandIn};
 
     const LINE: &str = "{\"type\":\"summary\"}\n";
@@ -532,9 +532,9 @@ mod tests {
             let (state, dir) = crate::test_support::app_state(&format!("record-watch-{name}"));
             state
                 .store
-                .insert_console(&Console {
-                    id: "console-1".to_string(),
-                    name: "Console".to_string(),
+                .insert_workspace(&Workspace {
+                    id: "workspace-1".to_string(),
+                    name: "Workspace".to_string(),
                     workdir: dir.to_string_lossy().into_owned(),
                     default_agent: AgentId::TEST,
                     project_session_agent: None,
@@ -542,11 +542,11 @@ mod tests {
                     launch: Default::default(),
                     project_session_launch: Default::default(),
                     icon: None,
-                    console_session_prompt: None,
+                    hub_session_prompt: None,
                     created_at: 0,
                     versions: Default::default(),
                 })
-                .expect("console");
+                .expect("workspace");
             state
                 .store
                 .insert_session(&Session {

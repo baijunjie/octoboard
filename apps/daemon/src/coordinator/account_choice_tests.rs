@@ -8,8 +8,8 @@ use crate::coordinator::open::{
     resolve_open_trying, resolve_open_with, OpenRequest,
 };
 use crate::coordinator::test_support::{
-    console, console_workdir_in, hold_used_up, hold_used_up_at, open_request, pins, project_of,
-    shell_env, state_for_opening,
+    hold_used_up, hold_used_up_at, open_request, pins, project_of, shell_env, state_for_opening,
+    workspace, workspace_workdir_in,
 };
 use crate::protocol::{
     error_code, Account, AgentId, Availability, CodedError, Origin, Project, ProjectAccount,
@@ -17,7 +17,7 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 use crate::test_support::code_of;
-use crate::test_support::{console_with_project_and_accounts, project_session};
+use crate::test_support::{project_session, workspace_with_project_and_accounts};
 use crate::time::now_millis;
 use std::path::Path;
 use std::sync::Arc;
@@ -27,11 +27,11 @@ use std::sync::Arc;
 #[tokio::test]
 async fn opening_a_session_is_refused_when_its_resolved_agent_is_unavailable() {
     let (state, dir) = crate::test_support::app_state("coordinator-open-session-agent-unavailable");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     let default_agent = AgentId::ALL[0];
     state
         .store
-        .insert_console(&console(default_agent, &workdir))
+        .insert_workspace(&workspace(default_agent, &workdir))
         .unwrap();
     state.set_agent_availability(
         AgentId::ALL
@@ -51,7 +51,7 @@ async fn opening_a_session_is_refused_when_its_resolved_agent_is_unavailable() {
             OpenRequest {
                 default_title: None,
                 compatibility: Default::default(),
-                console_id: "console-1".to_string(),
+                workspace_id: "workspace-1".to_string(),
                 project_id: None,
                 agent: chosen,
                 account: None,
@@ -83,10 +83,10 @@ fn the_full_gate_refuses_an_account_whose_quota_is_used_up() {
     use crate::protocol::{AccountQuota, Params, QuotaWindow, QuotaWindowKind};
 
     let (state, dir) = crate::test_support::app_state("coordinator-open-quota-exhausted");
-    let workdir = console_workdir_in(&dir);
+    let workdir = workspace_workdir_in(&dir);
     state
         .store
-        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .insert_workspace(&workspace(AgentId::CLAUDE, &workdir))
         .unwrap();
     state
         .store
@@ -121,7 +121,7 @@ fn the_full_gate_refuses_an_account_whose_quota_is_used_up() {
     let request = |account: Option<String>| OpenRequest {
         default_title: None,
         compatibility: Default::default(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         agent: None,
         account: Some(account),
@@ -208,12 +208,12 @@ fn the_full_gate_refuses_an_account_whose_quota_is_used_up() {
 }
 
 /// A disabled account, the default one included, is refused for a new session whether the
-/// request names it or the console inherits it, is passed over by automatic selection and by
+/// request names it or the workspace inherits it, is passed over by automatic selection and by
 /// `account_can_open`, and turning it back on undoes all of that. A session already on the
 /// account keeps it.
 #[tokio::test]
 async fn a_disabled_account_is_skipped_and_refused_for_new_sessions_but_not_for_running_ones() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-account-disabled");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-account-disabled");
     let alt_dir = state
         .store
         .account_dir(&Some("claude-a".to_string()))
@@ -234,7 +234,7 @@ async fn a_disabled_account_is_skipped_and_refused_for_new_sessions_but_not_for_
     let request = |account: Option<Option<String>>| OpenRequest {
         default_title: None,
         compatibility: Default::default(),
-        console_id: "console-1".to_string(),
+        workspace_id: "workspace-1".to_string(),
         project_id: None,
         agent: None,
         account,
@@ -344,7 +344,7 @@ async fn an_account_found_not_logged_in_is_refused_and_a_failed_reading_is_not()
         QuotaWindowKind,
     };
 
-    let (state, dir) = console_with_project_and_accounts("coordinator-switch-signed-out");
+    let (state, dir) = workspace_with_project_and_accounts("coordinator-switch-signed-out");
     state
         .store
         .insert_session(&project_session(
@@ -442,7 +442,7 @@ async fn an_account_not_read_yet_opens_and_is_refused_once_read_as_not_logged_in
         QuotaWindowKind,
     };
 
-    let (state, _dir) = console_with_project_and_accounts("coordinator-open-before-first-read");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-open-before-first-read");
     let alt_dir = state
         .store
         .account_dir(&Some("claude-a".to_string()))
@@ -706,8 +706,8 @@ fn an_opening_takes_the_account_the_shared_cases_expect() {
             .store
             .reorder_accounts(AgentId::CLAUDE, &order)
             .unwrap();
-        let mut console = state.store.require_console("console-1").unwrap();
-        console.accounts[AgentId::CLAUDE] = case.inherited.clone();
+        let mut workspace = state.store.require_workspace("workspace-1").unwrap();
+        workspace.accounts[AgentId::CLAUDE] = case.inherited.clone();
 
         let _changing: Vec<_> = case
             .accounts
@@ -721,8 +721,8 @@ fn an_opening_takes_the_account_the_shared_cases_expect() {
             .collect();
 
         let (agent, chosen) =
-            opening_choice(&state, AgentId::CLAUDE, &console, None, None, false).unwrap();
-        let (account, _) = session_account(&state, agent, &console, None, chosen).unwrap();
+            opening_choice(&state, AgentId::CLAUDE, &workspace, None, None, false).unwrap();
+        let (account, _) = session_account(&state, agent, &workspace, None, chosen).unwrap();
         assert_eq!(account, case.expected, "{}", case.name);
     }
 }
@@ -1001,7 +1001,7 @@ fn automatic_open_without_a_usable_account_opens_on_the_soonest_one() {
 }
 
 /// A new session opens on an account whose quota is used up, whether the request names it, names
-/// the default account or inherits it from the console.
+/// the default account or inherits it from the workspace.
 #[test]
 fn a_new_session_opens_on_an_account_whose_quota_is_used_up() {
     let (state, _dir) = state_for_opening("open-on-used-up");
@@ -1122,7 +1122,7 @@ async fn request_checks_accept_a_used_up_account_and_refuse_a_turned_off_one() {
 }
 
 /// A session is opened only on an added agent, wherever the agent comes from: the request's
-/// own choice or the console's default. An undecided list refuses nothing.
+/// own choice or the workspace's default. An undecided list refuses nothing.
 #[tokio::test]
 async fn opening_a_session_is_refused_when_its_resolved_agent_is_not_added() {
     let (state, _dir) = state_for_opening("coordinator-open-session-agent-not-added");
@@ -1139,7 +1139,7 @@ async fn opening_a_session_is_refused_when_its_resolved_agent_is_not_added() {
         .set_added_agents_if_undecided(&[AgentId::CODEX])
         .unwrap();
 
-    // The console's default agent, Claude, is not added.
+    // The workspace's default agent, Claude, is not added.
     refused(
         check_open(&state, &open_request()).await.unwrap_err(),
         AgentId::CLAUDE,
@@ -1187,10 +1187,10 @@ async fn an_empty_added_list_refuses_every_agent() {
 }
 
 /// A session's account is its own pick, else the project's reference for its agent, else the
-/// console's, else the default account: a project's reference overrides the console's, and one
+/// workspace's, else the default account: a project's reference overrides the workspace's, and one
 /// left unset falls back to it, agent by agent. Another agent's account is never borrowed.
 #[test]
-fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
+fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_workspaces() {
     let (state, _dir) = crate::test_support::app_state("coordinator-session-account");
     for (id, agent, name, dir) in [
         (
@@ -1238,15 +1238,15 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
             })
             .unwrap();
     }
-    let mut console = console(AgentId::CLAUDE, Path::new("/tmp/unused"));
-    console.accounts[AgentId::CLAUDE] = Some("claude-acct".to_string());
-    console.accounts[AgentId::CODEX] = Some("codex-acct".to_string());
+    let mut workspace = workspace(AgentId::CLAUDE, Path::new("/tmp/unused"));
+    workspace.accounts[AgentId::CLAUDE] = Some("claude-acct".to_string());
+    workspace.accounts[AgentId::CODEX] = Some("codex-acct".to_string());
 
     let resolved = |agent: AgentId, project: Option<&Project>, chosen: Option<Option<&str>>| {
         session_account(
             &state,
             agent,
-            &console,
+            &workspace,
             project,
             chosen.map(|choice| choice.map(str::to_string)),
         )
@@ -1254,7 +1254,7 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
     };
     let account = |id: &str, dir: &str| (Some(id.to_string()), Some(dir.to_string()));
     let project = |claude: ProjectAccount, grok: ProjectAccount| {
-        let mut project = project_of("console-1", "project-1");
+        let mut project = project_of("workspace-1", "project-1");
         project.accounts[AgentId::CLAUDE] = claude;
         project.accounts[AgentId::GROK] = grok;
         Some(project)
@@ -1266,13 +1266,13 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
 
     // (agent, the session's project, the choice made for the session, what it launches under)
     let cases = [
-        // No project and no choice: the console's account for the session's own agent.
+        // No project and no choice: the workspace's account for the session's own agent.
         (AgentId::CLAUDE, None, None, claude_acct()),
         (AgentId::CODEX, None, None, codex_acct()),
         // Nothing referenced for Grok, and another agent's account is never borrowed for it:
         // the default account, which pins nothing.
         (AgentId::GROK, None, None, (None, None)),
-        // A choice wins over the console's reference...
+        // A choice wins over the workspace's reference...
         (
             AgentId::CLAUDE,
             None,
@@ -1281,21 +1281,21 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
         ),
         // ...and a choice of the default account wins over it too.
         (AgentId::CLAUDE, None, Some(None), (None, None)),
-        // The project's reference wins over the console's...
+        // The project's reference wins over the workspace's...
         (
             AgentId::CLAUDE,
             project(pins("claude-project"), pins("grok-project")),
             None,
             claude_project(),
         ),
-        // ...a project that sets nothing for the agent falls back to the console's...
+        // ...a project that sets nothing for the agent falls back to the workspace's...
         (
             AgentId::CODEX,
             project(pins("claude-project"), pins("grok-project")),
             None,
             codex_acct(),
         ),
-        // ...and to the default account when the console sets nothing either; the project's
+        // ...and to the default account when the workspace sets nothing either; the project's
         // reference for another agent is never borrowed.
         (
             AgentId::GROK,
@@ -1309,7 +1309,7 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
             None,
             (None, None),
         ),
-        // A project that says the default account ends the chain there, where the console would
+        // A project that says the default account ends the chain there, where the workspace would
         // have named an account; the agents it says nothing for still inherit.
         (
             AgentId::CLAUDE,
@@ -1357,7 +1357,7 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
         let err = session_account(
             &state,
             AgentId::CLAUDE,
-            &console,
+            &workspace,
             None,
             Some(Some(chosen.to_string())),
         )
@@ -1367,30 +1367,33 @@ fn a_sessions_account_is_its_own_pick_else_its_projects_else_its_consoles() {
     }
 }
 
-/// A project session falls back to the project's own default, then the console's project
-/// session agent, then (for a console that names none) `default_agent`; a console session
+/// A project session falls back to the project's own default, then the workspace's project
+/// session agent, then (for a workspace that names none) `default_agent`; a hub session
 /// always takes `default_agent`.
 #[test]
 fn a_session_agent_falls_back_through_the_project_to_the_project_session_default() {
-    let workdir = Path::new("/tmp/console-1");
-    let mut console = console(AgentId::CLAUDE, workdir);
-    let mut project = project_of("console-1", "p1");
+    let workdir = Path::new("/tmp/workspace-1");
+    let mut workspace = workspace(AgentId::CLAUDE, workdir);
+    let mut project = project_of("workspace-1", "p1");
     assert_eq!(
-        session_agent(None, Some(&project), &console),
+        session_agent(None, Some(&project), &workspace),
         AgentId::CLAUDE
     );
 
-    console.project_session_agent = Some(AgentId::CODEX);
+    workspace.project_session_agent = Some(AgentId::CODEX);
     assert_eq!(
-        session_agent(None, Some(&project), &console),
+        session_agent(None, Some(&project), &workspace),
         AgentId::CODEX
     );
-    assert_eq!(session_agent(None, None, &console), AgentId::CLAUDE);
+    assert_eq!(session_agent(None, None, &workspace), AgentId::CLAUDE);
 
     project.default_agent = Some(AgentId::GROK);
-    assert_eq!(session_agent(None, Some(&project), &console), AgentId::GROK);
     assert_eq!(
-        session_agent(Some(AgentId::CLAUDE), Some(&project), &console),
+        session_agent(None, Some(&project), &workspace),
+        AgentId::GROK
+    );
+    assert_eq!(
+        session_agent(Some(AgentId::CLAUDE), Some(&project), &workspace),
         AgentId::CLAUDE
     );
 }
@@ -1400,7 +1403,7 @@ fn a_session_agent_falls_back_through_the_project_to_the_project_session_default
 /// for a quota it also happens to have used up.
 #[test]
 fn why_an_account_cannot_open_is_judged_in_a_fixed_order() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-cannot-open");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-cannot-open");
     let why = |account: Option<&str>| cannot_open(&state, AgentId::CLAUDE, account).unwrap();
     assert!(why(None).is_none());
 
@@ -1428,7 +1431,7 @@ fn why_an_account_cannot_open_is_judged_in_a_fixed_order() {
 /// user gave it, then the stored ones, each with its directory and whether it is turned off.
 #[test]
 fn the_candidate_accounts_are_listed_with_their_names_and_directories() {
-    let (state, _dir) = console_with_project_and_accounts("coordinator-candidate-accounts");
+    let (state, _dir) = workspace_with_project_and_accounts("coordinator-candidate-accounts");
     insert_claude_account(&state, "off", true);
     state
         .store

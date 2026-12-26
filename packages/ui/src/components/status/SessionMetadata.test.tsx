@@ -112,7 +112,7 @@ it("omits an unknown or zero context size until a positive one arrives", () => {
 });
 
 it("shows both absolute timestamps and never invents a missing archive timestamp", () => {
-  const session = sessionOf("old", "console", "project", "A session", "archived", { started_at: 1700000000000, ended_at: 1700000600000 });
+  const session = sessionOf("old", "workspace", "project", "A session", "archived", { started_at: 1700000000000, ended_at: 1700000600000 });
   const { container, render } = mount(<ArchivedSessionMetadata session={session} />);
   expect(Array.from(container.querySelectorAll("time")).map((time) => time.dateTime)).toEqual(["2023-11-14T22:23:20.000Z", "2023-11-14T22:13:20.000Z"]);
   expect(container.textContent).toContain("Created");

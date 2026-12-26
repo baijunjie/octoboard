@@ -48,9 +48,9 @@ export function DeleteArchivedDialog({ dialog, onClose }: {
         // Built outside the `try`: the React Compiler leaves a component with optional chaining inside one uncompiled.
         const body = {
           type: "delete_archived_sessions",
-          console: dialog.console.id,
+          workspace: dialog.workspace.id,
           project: dialog.project?.id,
-          console_session: dialog.consoleSession?.id,
+          hub_session: dialog.hubSession?.id,
           trash_agent_records: moveRecords,
           ...cleanup.choices,
         } as const;

@@ -39,21 +39,21 @@ struct EditedFieldLabels {
       })
   }
 
-  /// The labels of the console dialog's fields at `paths`, each once; a launch setting is named as its picker is, the
+  /// The labels of the workspace dialog's fields at `paths`, each once; a launch setting is named as its picker is, the
   /// kind of session first.
-  func console(_ paths: [String]) -> [String] {
+  func workspace(_ paths: [String]) -> [String] {
     unique(
       paths.map { path in
         let parsed = FieldPath(path)
         switch parsed.field {
         case "name": return l.shared("common.name")
-        case "default_agent", "project_session_agent": return l.shared("dialog.console.defaultAgent")
-        case "icon": return l.shared("dialog.console.avatar")
-        case "console_session_prompt": return l.shared("dialog.console.sessionInstructions")
-        case "accounts": return l.shared("dialog.console.accounts")
+        case "default_agent", "project_session_agent": return l.shared("dialog.workspace.defaultAgent")
+        case "icon": return l.shared("dialog.workspace.avatar")
+        case "hub_session_prompt": return l.shared("dialog.workspace.sessionInstructions")
+        case "accounts": return l.shared("dialog.workspace.accounts")
         default:
           let kind = l.shared(
-            parsed.field == "launch" ? "dialog.console.launchConsole" : "dialog.console.launchProject")
+            parsed.field == "launch" ? "dialog.workspace.launchHub" : "dialog.workspace.launchProject")
           switch parsed.key {
           case "effort": return "\(kind) \(l.shared("dialog.agentSettings.effort"))"
           case "compatibility": return "\(kind) \(switchHeading(parsed.member ?? "", parsed.setting ?? ""))"
@@ -238,16 +238,16 @@ struct AgentBadgeLabel: View {
   }
 }
 
-/// One agent's account picker in a console or project dialog: `inherit` is the project's first entry, "Same as
-/// console".
+/// One agent's account picker in a workspace or project dialog: `inherit` is the project's first entry, "Same as
+/// workspace".
 struct AccountPickerRow: View {
   let agent: String
   let providers: [ControlOutput.ProviderInfo]
   let offers: [AccountPickers.Offer]
-  /// The first entry that inherits, with its words; nil for a console, whose account is always one of `offers`.
+  /// The first entry that inherits, with its words; nil for a workspace, whose account is always one of `offers`.
   let inherit: String?
   @Binding var selection: String
-  /// A console lists its agents one row each, so the row is named by the agent (with its badge) rather than "account".
+  /// A workspace lists its agents one row each, so the row is named by the agent (with its badge) rather than "account".
   var agentRow = false
   var badge: DialogAgents.Badge?
   @Environment(\.localizer) private var l

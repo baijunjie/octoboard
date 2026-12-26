@@ -333,7 +333,7 @@ deleted by hand), and that `--yes`, `--force` and `--keep-changes` have no effec
    update, a rollback or an interrupted install leaves beside the executable (see "Beside the server form's executable"
    in `docs/product/files-octoboard-owns.md`). A file that cannot be deleted is an error. The directory itself stays,
    and so does any line the user added to put it on the `PATH`.
-8. **`~/.octoboard`**, the daemon's own data (its consoles, session records, settings and logs), is left as it is,
+8. **`~/.octoboard`**, the daemon's own data (its workspaces, session records, settings and logs), is left as it is,
    where it exists; it says so, with `rm -rf ~/.octoboard` as the way to remove it too. This is said in case 1 as well.
 
 A browser on the daemon offers no clean-up of its own: Settings' Cleanup section says that it is part of uninstalling on

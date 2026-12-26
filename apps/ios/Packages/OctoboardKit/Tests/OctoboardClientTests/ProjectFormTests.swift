@@ -11,7 +11,7 @@ private func decoded<T: Decodable>(_ fields: ProtocolFixtures.Fields, as type: T
 }
 
 private func formProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Project {
-  try decoded(F.project(id: "p1", console: "c1", name: "api", fields))
+  try decoded(F.project(id: "p1", workspace: "c1", name: "api", fields))
 }
 
 @Suite struct ProjectFormTests {
@@ -65,11 +65,11 @@ private func formProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Proje
   @Test func theAddRequestLeavesOutWhatTheFormLeavesDefault() throws {
     var draft = ProjectDraft(directory: "~/code/api", tags: ["web"])
     draft.agent = .agent("claude")
-    guard case .addProject(let add) = ProjectForm.addRequest(draft, console: "c1") else {
+    guard case .addProject(let add) = ProjectForm.addRequest(draft, workspace: "c1") else {
       Issue.record("not add")
       return
     }
-    #expect(add.consoleId == "c1")
+    #expect(add.workspaceId == "c1")
     #expect(add.source == .local)
     #expect(add.path == "~/code/api")
     #expect(add.name == nil)
@@ -84,7 +84,7 @@ private func formProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Proje
     var draft = ProjectDraft(source: .parent, directory: "~/code")
     draft.changeSource(.parent)
     #expect(draft.agent == .detect)
-    guard case .addProject(let add) = ProjectForm.addRequest(draft, console: "c1") else {
+    guard case .addProject(let add) = ProjectForm.addRequest(draft, workspace: "c1") else {
       Issue.record("not add")
       return
     }
@@ -92,7 +92,7 @@ private func formProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Proje
     #expect(add.defaultAgent == nil)
     #expect(add.name == nil)
     draft.changeSource(.local)
-    #expect(draft.agent == .sameAsConsole)
+    #expect(draft.agent == .sameAsWorkspace)
   }
 
   @Test func aRepositoryAddsItsRemoteAndCloneDirectoryAndKeepsBothDirectoriesApart() {
@@ -100,7 +100,7 @@ private func formProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Proje
     draft.changeSource(.git)
     draft.remoteURL = "git@example.com:o/repo.git"
     #expect(draft.path == "/clones")
-    guard case .addProject(let add) = ProjectForm.addRequest(draft, console: "c1") else {
+    guard case .addProject(let add) = ProjectForm.addRequest(draft, workspace: "c1") else {
       Issue.record("not add")
       return
     }
@@ -136,7 +136,7 @@ private func formProject(_ fields: F.Fields = [:]) throws -> ControlOutput.Proje
     let read = ProjectDraft(editing: stored)
     #expect(ProjectForm.updateRequest(read, read: read, project: "p1", versions: stored.versions) == nil)
     var draft = read
-    draft.agent = .sameAsConsole
+    draft.agent = .sameAsWorkspace
     guard
       case .updateProject(let update)? = ProjectForm.updateRequest(
         draft, read: read, project: "p1", versions: stored.versions)

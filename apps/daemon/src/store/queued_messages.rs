@@ -229,7 +229,7 @@ fn write_queue(
 mod tests {
     use super::*;
     use crate::protocol::QueuedMessageFailureKind;
-    use crate::store::test_support::{console, session, temp_db};
+    use crate::store::test_support::{session, temp_db, workspace};
 
     const SESSION: &str = "session-1";
 
@@ -237,8 +237,8 @@ mod tests {
         let path = temp_db(name);
         let store = Store::open(&path).expect("store");
         store
-            .insert_console(&console(None, None, None))
-            .expect("console");
+            .insert_workspace(&workspace(None, None, None))
+            .expect("workspace");
         store.insert_session(&session(None)).expect("session");
         (store, path)
     }

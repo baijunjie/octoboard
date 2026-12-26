@@ -20,7 +20,7 @@ nothing, for this request it claimed nothing. What follows is what differs.
 
 ## Who is offered the tool
 
-Every project session, a coordinator or a worker, whoever owns it. A console session is responsible for no branch and
+Every project session, a coordinator or a worker, whoever owns it. A hub session is responsible for no branch and
 is not offered it; a call from one is refused as a tool it cannot call.
 
 Every project session's role description describes it: it asks the user to make the session responsible for branches

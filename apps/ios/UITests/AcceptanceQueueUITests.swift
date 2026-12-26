@@ -4,10 +4,9 @@ import XCTest
 /// messages. No message reaches a model: a session whose When idle messages have to wait has its CLI ended first, and
 /// every other message is Manual.
 ///
-/// The host runs either the current daemon or a released one that ignores the content an edit began from (0.2.5,
-/// 0.2.6); `host.mjs start --octoboardd` takes it. Tests of a refusal only the current one gives are skipped on the
-/// others. That a mode is not put back where the queue already shows other content by the time a save is answered
-/// depends on which of two messages milliseconds apart comes first, so `ComposerQueueTests` checks it, not these.
+/// Only a daemon of the app's generation can accept queue operations. Restoring an edit's original mode when
+/// the queue already shows different content depends on which of two messages arrives first. The deterministic
+/// case is covered in `ComposerQueueTests`.
 final class AcceptanceQueueUITests: AcceptanceTestCase {
   /// How long the slowed link holds each message, each way: time to act in the app before it hears of a change.
   private static let latency = 5_000
@@ -314,9 +313,9 @@ final class AcceptanceQueueUITests: AcceptanceTestCase {
     try requirePhone()
     let project = try addProject("library", name: "Own project")
     let sibling = try addProject("library/docs", name: "Sibling project")
-    let elsewhere = try makeConsole("Elsewhere \(UUID().uuidString.prefix(8))", on: peer)
-    addTeardownBlock { try self.removeConsole(elsewhere) }
-    // The same directory, as a project of another console.
+    let elsewhere = try makeWorkspace("Elsewhere \(UUID().uuidString.prefix(8))", on: peer)
+    addTeardownBlock { try self.removeWorkspace(elsewhere) }
+    // The same directory, as a project of another workspace.
     let twin = try addProject("library", name: "Twin project", in: elsewhere)
 
     let source = try openSession("Source", project: project)
@@ -326,9 +325,9 @@ final class AcceptanceQueueUITests: AcceptanceTestCase {
     try archive(try openSession("Archived target", project: project))
     let newer = try openSession("Newer target", project: project)
     _ = try openSession("In the sibling project", project: sibling)
-    _ = try openSession("At the console")
+    _ = try openSession("At the workspace")
     _ = try openSession("In the twin project", project: twin, in: elsewhere)
-    _ = try openSession("At the other console", in: elsewhere)
+    _ = try openSession("At the other workspace", in: elsewhere)
     try enqueue("Already there", in: interrupted)
     try enqueue("Moved", in: source)
     try enqueue("Staying", in: source)
@@ -341,8 +340,8 @@ final class AcceptanceQueueUITests: AcceptanceTestCase {
     let newerItem = offered("Newer target").waitOrFail()
     XCTAssertLessThan(newerItem.frame.minY, interruptedItem.frame.minY, "The newest session is not first")
     let others = [
-      "Source", "Archived target", "In the sibling project", "At the console", "In the twin project",
-      "At the other console",
+      "Source", "Archived target", "In the sibling project", "At the workspace", "In the twin project",
+      "At the other workspace",
     ]
     for title in others { XCTAssertFalse(offered(title).exists, "\(title) is offered") }
     attach("Transfer to in a project")
@@ -364,7 +363,7 @@ final class AcceptanceQueueUITests: AcceptanceTestCase {
     openActions(row: 0, of: 1)
     tapMenuItem("Transfer to")
     XCTAssertFalse(button("No sessions to transfer to").waitOrFail().isEnabled)
-    XCTAssertFalse(offered("In a project").exists, "A project's session is offered to a console session")
+    XCTAssertFalse(offered("In a project").exists, "A project's session is offered to a hub session")
     closeMenu()
 
     let older = try openSession("Older target")

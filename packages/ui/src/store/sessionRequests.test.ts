@@ -5,10 +5,10 @@ import { SCHEDULE_KINDS } from "../values/scheduleKind";
 import { isExtensionRequest, isScheduledTaskRequest, sessionRequestOf, withRequest } from "./sessionRequests";
 
 const event: Extract<Event, { type: "session_request" }> = {
-  type: "session_request", request_id: "r", session: "requester", action: "handoff", kind: "project", console: "c", project: "p", agent: "receiving", target: "original", owner: null, reopened_owners: [], account: null, conversation: null, branches: ["feat/a"], model: "model", effort: "high", compatibility: { first: false, second: true }, requested_at: 2,
+  type: "session_request", request_id: "r", session: "requester", action: "handoff", kind: "project", workspace: "c", project: "p", agent: "receiving", target: "original", owner: null, reopened_owners: [], account: null, conversation: null, branches: ["feat/a"], model: "model", effort: "high", compatibility: { first: false, second: true }, requested_at: 2,
 };
 it("carries the handoff event's compatibility, including false, into the form request", () => {
-  expect(sessionRequestOf(event)).toEqual({ requestId: "r", session: "requester", action: "handoff", kind: "project", console: "c", project: "p", agent: "receiving", target: "original", account: null, branches: ["feat/a"], model: "model", effort: "high", compatibility: { first: false, second: true }, requestedAt: 2 });
+  expect(sessionRequestOf(event)).toEqual({ requestId: "r", session: "requester", action: "handoff", kind: "project", workspace: "c", project: "p", agent: "receiving", target: "original", account: null, branches: ["feat/a"], model: "model", effort: "high", compatibility: { first: false, second: true }, requestedAt: 2 });
 });
 it.each(["handoff", "switch", "resume", "reopen"] as const)("does not offer a %s without its target", (action) => {
   expect(sessionRequestOf({ ...event, action, target: null })).toBeUndefined();
@@ -19,7 +19,7 @@ it("requires a record's conversation and rejects unknown actions", () => {
 });
 it("does not offer a request for a session kind this client does not know", () => {
   expect(sessionRequestOf({ ...event, kind: "from_a_newer_daemon" })).toBeUndefined();
-  expect(sessionRequestOf({ ...event, kind: "console" })).toMatchObject({ kind: "console" });
+  expect(sessionRequestOf({ ...event, kind: "hub" })).toMatchObject({ kind: "hub" });
 });
 it.each(["resume", "reopen", "resume_record", "switch", "start", "claim_branches"] as const)("retains the fields needed to approve %s", (action) => {
   const request = sessionRequestOf({ ...event, action, conversation: "conversation", owner: "owner", reopened_owners: ["ancestor"] });
@@ -31,7 +31,7 @@ it.each(["resume", "reopen", "resume_record", "switch", "start", "claim_branches
 // A claim is for branches nobody holds, so it names no target session, account or conversation.
 it("offers a branch claim with the branches and no target", () => {
   expect(sessionRequestOf({ ...event, action: "claim_branches", target: null, conversation: null })).toEqual({
-    requestId: "r", session: "requester", action: "claim_branches", kind: "project", console: "c", project: "p", agent: "receiving", branches: ["feat/a"], requestedAt: 2,
+    requestId: "r", session: "requester", action: "claim_branches", kind: "project", workspace: "c", project: "p", agent: "receiving", branches: ["feat/a"], requestedAt: 2,
   });
 });
 it("orders requests by when they were made without modifying the original list", () => {
@@ -82,8 +82,8 @@ it.each([true, false])("offers a request to turn a task on or off: enabled %s", 
   expect(sessionRequestOf(taskEvent({ action: "set_scheduled_task_enabled", scheduled_task: { task: "t", enabled } }))).toMatchObject({ action: "set_scheduled_task_enabled", task: "t", enabled });
 });
 it("offers a delete of a task, carrying the target the event names", () => {
-  expect(sessionRequestOf(taskEvent({ action: "delete_scheduled_task", kind: "console", console: "c-9", project: null, scheduled_task: { task: "t" } })))
-    .toMatchObject({ action: "delete_scheduled_task", task: "t", kind: "console", console: "c-9", project: null });
+  expect(sessionRequestOf(taskEvent({ action: "delete_scheduled_task", kind: "hub", workspace: "c-9", project: null, scheduled_task: { task: "t" } })))
+    .toMatchObject({ action: "delete_scheduled_task", task: "t", kind: "hub", workspace: "c-9", project: null });
 });
 it("tells the requests that act on a scheduled task from the others", () => {
   for (const action of TASK_ACTIONS) {
@@ -150,7 +150,10 @@ it("offers a create or an update of a yearly schedule", () => {
 const localServer = { type: "local", command: "npx", args: ["-y", "@acme/mcp"], env: { ACME_TOKEN: { kind: "env", text: "${ACME_TOKEN}" }, ACME_KEY: { kind: "secret", set: false } } };
 const remoteServer = { type: "remote", url: "https://mcp.acme.dev/mcp", transport: "streamable_http", headers: { Authorization: { kind: "secret", set: true } } };
 const extensionEvent = (action: string, extension: object | undefined): typeof event => ({ ...event, action: action as never, target: null, branches: [], compatibility: {}, ...(extension && { extension }) });
-const rules = [{ session_kinds: "project" as const, agents: ["claude"] }];
+const rules = [
+  { session_kinds: "project" as const, agents: ["claude"] },
+  { session_kinds: "hub" as const, agents: ["codex"] },
+];
 it.each([
   { action: "add_extension_marketplace", asked: { source: "acme/plugins", format: "codex" }, expected: { source: "acme/plugins", format: "codex" } },
   { action: "remove_extension_marketplace", asked: { marketplace: "m-1", marketplace_name: "acme", source: "acme/plugins" }, expected: { marketplace: "m-1", marketplaceName: "acme", source: "acme/plugins" } },
@@ -162,6 +165,7 @@ it.each([
   { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", skill: "doc-check", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", skill: "doc-check", enabled: false } },
   { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", server: "github", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", server: "github", enabled: false } },
   { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", enabled: false } },
+  { action: "set_extension_rules", asked: { extension: "e-1", rules }, expected: { extension: "e-1", rules } },
   { action: "set_extension_rules", asked: { extension: "e-1", rules: [] }, expected: { extension: "e-1", rules: [] } },
   { action: "delete_extension", asked: { extension: "e-1", kind: "connector" }, expected: { extension: "e-1", packageKind: "connector" } },
   { action: "create_connector", asked: { name: "acme", kind: "connector", connector: localServer, rules }, expected: { name: "acme", server: localServer, rules } },

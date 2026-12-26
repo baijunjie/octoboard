@@ -17,7 +17,7 @@ export interface CheckedForm {
 }
 
 /**
- * The checked-write side of a form that edits a record the daemon versions (a console, a project, an account): the
+ * The checked-write side of a form that edits a record the daemon versions (a workspace, a project, an account): the
  * versions the form is based on, and what happens when the record moves past them.
  *
  * `opened` is the record's `versions` when the form read it, and `base(paths)` the `base_versions` of a write that

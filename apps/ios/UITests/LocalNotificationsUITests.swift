@@ -12,12 +12,12 @@ final class LocalNotificationsUITests: UITestCase {
   @MainActor
   func testMenusLeaveNotificationControlsInSettings() {
     launch(["-demoDevice", "0"])
-    checkConsoleMenu()
+    checkWorkspaceMenu()
 
     app.terminate()
     launchDetail(["-demoDevice", "0"])
     backToSessions()
-    checkConsoleMenu()
+    checkWorkspaceMenu()
   }
 
   @MainActor
@@ -114,9 +114,9 @@ final class LocalNotificationsUITests: UITestCase {
   }
 
   @MainActor
-  private func checkConsoleMenu() {
-    button("Actions for console \(isolated("Octoboard"))").waitOrFail().tap()
-    button("Console settings").waitOrFail()
+  private func checkWorkspaceMenu() {
+    button("Actions for workspace \(isolated("Octoboard"))").waitOrFail().tap()
+    button("Workspace settings").waitOrFail()
     XCTAssertFalse(button("Turn on notifications").exists)
     XCTAssertFalse(permissionAlert.exists)
   }

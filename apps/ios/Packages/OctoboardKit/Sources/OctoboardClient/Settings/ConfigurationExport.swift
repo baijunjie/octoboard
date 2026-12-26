@@ -2,22 +2,22 @@ import Foundation
 import OctoboardProtocol
 
 /// What the export dialog chooses, region by region ("The export dialog" in
-/// `docs/product/configuration-export-and-import-dialogs.md`): the consoles and projects (for one console, which of its
+/// `docs/product/configuration-export-and-import-dialogs.md`): the workspaces and projects (for one workspace, which of its
 /// projects), whether their full paths are written, the sections of Settings and the agent accounts. Nothing is chosen
-/// to begin with but the consoles, with every project of one.
+/// to begin with but the workspaces, with every project of one.
 public struct ConfigurationExportChoices: Equatable, Sendable {
   /// The sections an export offers: those whose settings a document can carry, but Keyboard shortcuts, which the phone
   /// holds none of (writing an empty set would reset the shortcuts of a desktop window that imports the file).
   public static let sections = ConfigurationSections.all
 
-  /// The console in hand, offered as the first choice; nil where there is none.
-  public var console: ControlOutput.Console?
-  public var consoles: ControlInput.ExportedConsoles
-  /// The projects of the console exported that the user left out rather than the ones chosen, so a project added while
+  /// The workspace in hand, offered as the first choice; nil where there is none.
+  public var workspace: ControlOutput.Workspace?
+  public var workspaces: ControlInput.ExportedWorkspaces
+  /// The projects of the workspace exported that the user left out rather than the ones chosen, so a project added while
   /// the choice is open is chosen too.
   public var excludedProjects: Set<String> = []
-  /// The keyword the choice of projects is narrowed by, kept so that leaving the console scope and coming back shows it
-  /// as it was; a different console starts with none.
+  /// The keyword the choice of projects is narrowed by, kept so that leaving the workspace scope and coming back shows it
+  /// as it was; a different workspace starts with none.
   public var projectFilter = ""
   public var includePaths = false
   public var included: Set<ControlInput.SettingsSection> = []
@@ -25,29 +25,29 @@ public struct ConfigurationExportChoices: Equatable, Sendable {
   /// The extension library's connectors, which travel without their secrets and sign-ins.
   public var includeConnectors = false
 
-  public init(console: ControlOutput.Console? = nil) {
-    self.console = console
-    consoles = console == nil ? .all : .one
+  public init(workspace: ControlOutput.Workspace? = nil) {
+    self.workspace = workspace
+    workspaces = workspace == nil ? .all : .one
   }
 
   /// The sections chosen, in Settings order.
   public var sections: [ControlInput.SettingsSection] { Self.sections.filter { included.contains($0) } }
 
   /// Whether nothing at all is chosen, which leaves Export unavailable.
-  public var nothing: Bool { consoles == .none && included.isEmpty && !includeAccounts && !includeConnectors }
+  public var nothing: Bool { workspaces == .none && included.isEmpty && !includeAccounts && !includeConnectors }
 
-  /// A project's path is the only one the choice is about: with no console exported there is none to record.
-  public var pathsApply: Bool { consoles != .none }
+  /// A project's path is the only one the choice is about: with no workspace exported there is none to record.
+  public var pathsApply: Bool { workspaces != .none }
 
-  /// The console exported, when exactly one is.
-  public var exportedConsole: ControlOutput.Console? { consoles == .one ? console : nil }
+  /// The workspace exported, when exactly one is.
+  public var exportedWorkspace: ControlOutput.Workspace? { workspaces == .one ? workspace : nil }
 
-  /// The projects of the console exported, by name, for the choice of them; nil where the daemon does not read the
-  /// choice (`host.export_projects` is false) or no console is exported, which exports every project.
+  /// The projects of the workspace exported, by name, for the choice of them; nil where the daemon does not read the
+  /// choice (`host.export_projects` is false) or no workspace is exported, which exports every project.
   @MainActor
-  public func consoleProjects(in store: DeviceStore) -> [ControlOutput.Project]? {
-    guard store.host?.exportProjects == true, let console = exportedConsole else { return nil }
-    return store.projects.values.filter { $0.consoleId == console.id }.sorted { $0.isNamedBefore($1) }
+  public func workspaceProjects(in store: DeviceStore) -> [ControlOutput.Project]? {
+    guard store.host?.exportProjects == true, let workspace = exportedWorkspace else { return nil }
+    return store.projects.values.filter { $0.workspaceId == workspace.id }.sorted { $0.isNamedBefore($1) }
   }
 
   public func isChosen(_ project: String) -> Bool { !excludedProjects.contains(project) }
@@ -69,13 +69,13 @@ public struct ConfigurationExportChoices: Equatable, Sendable {
     }
   }
 
-  /// The request for the document. `consoleProjects` are the exported console's projects, which the request lists the
+  /// The request for the document. `workspaceProjects` are the exported workspace's projects, which the request lists the
   /// chosen ones of; nil where the daemon does not read the list (`host.export_projects` is false), which exports
-  /// every project of the console.
-  public func request(consoleProjects: [ControlOutput.Project]?) -> ControlInput.RequestBody.ExportConfiguration {
+  /// every project of the workspace.
+  public func request(workspaceProjects: [ControlOutput.Project]?) -> ControlInput.RequestBody.ExportConfiguration {
     ControlInput.RequestBody.ExportConfiguration(
-      console: exportedConsole?.id, consoles: consoles,
-      projects: exportedConsole == nil ? nil : consoleProjects?.filter { isChosen($0.id) }.map(\.id),
+      workspace: exportedWorkspace?.id, workspaces: workspaces,
+      projects: exportedWorkspace == nil ? nil : workspaceProjects?.filter { isChosen($0.id) }.map(\.id),
       settingsSections: sections, includeAccounts: includeAccounts,
       includeConnectors: includeConnectors ? true : nil, includePaths: pathsApply ? includePaths : nil)
   }
@@ -91,12 +91,12 @@ public struct ConfigurationExportChoices: Equatable, Sendable {
     }
   }
 
-  /// The name offered for saving: the application's, and for one console that console's, with what a file name cannot
+  /// The name offered for saving: the application's, and for one workspace that workspace's, with what a file name cannot
   /// hold (a control character, `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|`) taken out as a space and runs of spaces
   /// made one.
-  public static func fileName(console: String?, application: String = "octoboard") -> String {
+  public static func fileName(workspace: String?, application: String = "octoboard") -> String {
     let forbidden = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/\\:*?\"<>|"))
-    let safe = (console ?? "").unicodeScalars.map { forbidden.contains($0) ? " " : String($0) }.joined()
+    let safe = (workspace ?? "").unicodeScalars.map { forbidden.contains($0) ? " " : String($0) }.joined()
       .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     return safe.isEmpty ? "\(application)-configuration.json" : "\(application)-\(safe).json"
   }

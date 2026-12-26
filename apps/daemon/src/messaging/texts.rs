@@ -94,10 +94,10 @@ pub(crate) fn unanswered_questions_note(
     )
 }
 
-/// What a session is handed as its opening prompt, rendered from the console session's `brief`.
+/// What a session is handed as its opening prompt, rendered from the hub session's `brief`.
 ///
-/// A fixed template rather than something the console session composes, so what a session is
-/// handed does not vary with the console session's mood; a field the console session left out is
+/// A fixed template rather than something the hub session composes, so what a session is
+/// handed does not vary with the hub session's mood; a field the hub session left out is
 /// omitted entirely rather than sent as an empty heading, which would tell the session there was
 /// something to say and then say nothing.
 pub fn render_brief(
@@ -838,7 +838,7 @@ mod tests {
         assert!(restart_ended_notice(&ended).starts_with(NOTICE_PREFIX));
     }
 
-    /// A field the console session left out is omitted entirely: an empty heading tells the
+    /// A field the hub session left out is omitted entirely: an empty heading tells the
     /// session there was something to say and then says nothing.
     #[test]
     fn a_brief_omits_the_sections_it_was_given_nothing_for() {

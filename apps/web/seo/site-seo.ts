@@ -82,7 +82,7 @@ export const unindexedSitemapExcludes: readonly string[] = pagePaths
 
 // The catalog keys of each content page's SEO title and description.
 export const pageSeoKeys: Record<ContentPageKind, { title: string; description: string }> = {
-  home: { title: "codingAgentsSeoTitle", description: "workspaceSeoSummary" },
+  home: { title: "codingAgentsSeoTitle", description: "appSeoSummary" },
   privacy: { title: "privacySeoTitle", description: "privacySeoDescription" },
   download: { title: "downloadSeoTitle", description: "downloadSeoDescription" },
 };

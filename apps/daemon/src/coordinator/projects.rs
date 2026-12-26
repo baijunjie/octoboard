@@ -15,9 +15,9 @@ use crate::branch_cleanup;
 use crate::hostfs;
 use crate::project_git;
 use crate::protocol::{
-    error_code, AgentId, CodedError, Console, Event, GitWorkflowOverride,
-    GitWorkflowOverrideChanges, Launch, LaunchChange, PerAgent, Present, Project, ProjectAccount,
-    ProjectSource, Session, SessionBranchTarget,
+    error_code, AgentId, CodedError, Event, GitWorkflowOverride, GitWorkflowOverrideChanges,
+    Launch, LaunchChange, PerAgent, Present, Project, ProjectAccount, ProjectSource, Session,
+    SessionBranchTarget, Workspace,
 };
 use crate::removal_safety::project;
 use crate::state::refusals::ensure_unlocked;
@@ -34,11 +34,11 @@ use super::validate::{
 use crate::accounts::choice::{agent_is_available, checked_project_account};
 
 /// One association request. A struct rather than a parameter list because the callers differ in
-/// more than one field — the user's control-socket request, the console session's tool call, and a
+/// more than one field — the user's control-socket request, the hub session's tool call, and a
 /// configuration import — and most of the fields are optional strings that would otherwise be
 /// positional.
 pub struct AddProjectRequest {
-    pub console_id: String,
+    pub workspace_id: String,
     pub source: ProjectSource,
     pub path: Option<String>,
     pub remote_url: Option<String>,
@@ -62,7 +62,7 @@ pub struct AddProjectRequest {
 
 /// What a project is associated with beyond where it is, as the request carries it: an account
 /// reference is checked, and a model or effort trimmed with blank read as unset, before anything
-/// is stored. Every field absent is the default, and what the console session's tool call sends.
+/// is stored. Every field absent is the default, and what the hub session's tool call sends.
 #[derive(Default)]
 pub struct NewProjectSettings {
     pub pinned: bool,
@@ -77,7 +77,7 @@ pub struct NewProjectSettings {
 /// asking an agent can take a while and a refusal must leave nothing behind.
 async fn check_new_project_launch(
     state: &Arc<AppState>,
-    console: &Console,
+    workspace: &Workspace,
     settings: &NewProjectSettings,
     accounts: &PerAgent<ProjectAccount>,
     check: bool,
@@ -92,11 +92,11 @@ async fn check_new_project_launch(
         let launch = settings.launch.get(agent);
         LaunchCheck::given(
             agent,
-            console.resolve_project_account(agent, account),
+            workspace.resolve_project_account(agent, account),
             launch.model.as_deref(),
             launch.effort.as_deref(),
         )
-        .behind(&console.project_session_launch.get(agent).model)
+        .behind(&workspace.project_session_launch.get(agent).model)
         .run(state)
         .await?;
     }
@@ -108,7 +108,7 @@ pub async fn add_project(
     request: AddProjectRequest,
 ) -> Result<Vec<Project>> {
     let AddProjectRequest {
-        console_id,
+        workspace_id,
         source,
         path,
         remote_url,
@@ -122,7 +122,7 @@ pub async fn add_project(
         check_text_limits,
         create_directory,
     } = request;
-    let console = state.store.require_console(&console_id)?;
+    let workspace = state.store.require_workspace(&workspace_id)?;
     // Blank is no name: it is ignored for a parent directory, and a single project takes its
     // directory's own.
     let name = trimmed_or_none(name.as_deref());
@@ -160,10 +160,10 @@ pub async fn add_project(
                 }
             })
             .await??;
-            check_new_project_launch(state, &console, &settings, &accounts, check_launch).await?;
+            check_new_project_launch(state, &workspace, &settings, &accounts, check_launch).await?;
             if create_directory {
                 // A second creation must wait until the first has installed its git directory.
-                let _preparation = state.claim_project_association(&console_id).await;
+                let _preparation = state.claim_project_association(&workspace_id).await;
                 let preparing = state.clone();
                 let creating = path.clone();
                 tokio::task::spawn_blocking(move || {
@@ -192,7 +192,7 @@ pub async fn add_project(
             if repos.len() == 1 {
                 check_text()?;
             }
-            check_new_project_launch(state, &console, &settings, &accounts, check_launch).await?;
+            check_new_project_launch(state, &workspace, &settings, &accounts, check_launch).await?;
             repos
         }
         ProjectSource::Git => {
@@ -203,7 +203,7 @@ pub async fn add_project(
                 Some(path) => absolute_path(&path)?,
                 None => PathBuf::from(state.store.default_clone_dir()?),
             };
-            check_new_project_launch(state, &console, &settings, &accounts, check_launch).await?;
+            check_new_project_launch(state, &workspace, &settings, &accounts, check_launch).await?;
             let tools = state.host_tools.get();
             let cloned = tokio::task::spawn_blocking(move || {
                 project_git::clone::clone_repo(&tools, &url, &parent)
@@ -235,7 +235,7 @@ pub async fn add_project(
             .collect::<Vec<_>>()
     })
     .await?;
-    let first_look = associated_directories(state, &console_id).await?;
+    let first_look = associated_directories(state, &workspace_id).await?;
     let reading = state.clone();
     let remote_urls = directory_remote_urls(&first_look, source, &directories, move |path| {
         project_git::remote::read_remote_url(&reading, path)
@@ -249,10 +249,10 @@ pub async fn add_project(
     drop(first_look);
 
     // Held from the confirming read of what is associated through the inserts, so that a second
-    // request for the console waits and then finds this one's projects, instead of both passing
+    // request for the workspace waits and then finds this one's projects, instead of both passing
     // the check below.
-    let _association = state.claim_project_association(&console_id).await;
-    let mut associated = associated_directories(state, &console_id).await?;
+    let _association = state.claim_project_association(&workspace_id).await;
+    let mut associated = associated_directories(state, &workspace_id).await?;
 
     let mut added = Vec::new();
     for resolved in directories {
@@ -274,7 +274,7 @@ pub async fn add_project(
         });
         let project = Project {
             id: Uuid::new_v4().to_string(),
-            console_id: console_id.clone(),
+            workspace_id: workspace_id.clone(),
             host_id: LOCAL_HOST_ID.to_string(),
             name: project_name,
             path: path_text,
@@ -305,7 +305,7 @@ pub async fn add_project(
     if added.is_empty() {
         return Err(CodedError::raised(
             error_code::ALL_PROJECTS_ALREADY_ADDED,
-            "every directory found is already associated with this console",
+            "every directory found is already associated with this workspace",
             &[],
         ));
     }
@@ -316,7 +316,7 @@ pub async fn add_project(
 #[derive(Default)]
 pub struct ProjectChanges {
     pub name: Option<String>,
-    /// `Some(None)` is back to following the console's project session agent (else its
+    /// `Some(None)` is back to following the workspace's project session agent (else its
     /// `default_agent`).
     pub default_agent: Present<AgentId>,
     pub accounts: HashMap<AgentId, ProjectAccount>,
@@ -343,7 +343,7 @@ pub async fn update_project(
 
 /// Applies `changes` to the project `id`, broadcasts it and returns it as stored. Every reference
 /// and setting is checked first, with nothing written yet; an absent one is not checked at all,
-/// as for a console. The agent's models are asked for before the record is read for the write, so an
+/// as for a workspace. The agent's models are asked for before the record is read for the write, so an
 /// edit made in the meantime is not lost.
 ///
 /// With `base`, the versions the write was based on (see [`AppState::checked_write`]), it is
@@ -391,7 +391,7 @@ pub async fn update_project_checked(
     let mut checked = None;
     loop {
         let mut project = state.store.require_project(id)?;
-        let console = state.store.require_console(&project.console_id)?;
+        let workspace = state.store.require_workspace(&project.workspace_id)?;
         // Compare against the latest record on every pass: unchanged legacy text must not block
         // unrelated settings, including after a launch check has yielded.
         if let Some(name) = &name {
@@ -409,7 +409,7 @@ pub async fn update_project_checked(
             }
         }
         // Absent means "leave it alone", an explicit null means "go back to inheriting the
-        // console's project session agent" — the two have to stay distinguishable, or a project's
+        // workspace's project session agent" — the two have to stay distinguishable, or a project's
         // own default could be set but never cleared.
         if let Some(default_agent) = changes.default_agent {
             project.default_agent = default_agent;
@@ -422,10 +422,11 @@ pub async fn update_project_checked(
         }
         let mut pending = Vec::new();
         for (agent, change) in &changes.launch {
-            let account_id = console.resolve_project_account(*agent, project.accounts.get(*agent));
+            let account_id =
+                workspace.resolve_project_account(*agent, project.accounts.get(*agent));
             let launch = project.launch.get_mut(*agent);
             let check = launch_settings::apply_change(*agent, account_id, launch, change)
-                .behind(&console.project_session_launch.get(*agent).model);
+                .behind(&workspace.project_session_launch.get(*agent).model);
             if !check.is_empty() && !verified.contains(&check) {
                 pending.push(check);
             }
@@ -711,19 +712,19 @@ pub(super) async fn inspect_project_removal(
     }))
 }
 
-/// The directories this console already has a project at, told apart by what they are on the file
+/// The directories this workspace already has a project at, told apart by what they are on the file
 /// system rather than by their paths' spelling: a project added through a link, or in another
 /// case on a case-insensitive file system, is the same project as one added by the real path.
 /// The stored paths are read under the store's lock and looked at on the file system after it is
 /// released, on a blocking thread, so a directory on a stalled mount never holds the store.
 async fn associated_directories(
     state: &AppState,
-    console_id: &str,
+    workspace_id: &str,
 ) -> Result<hostfs::identity::DirectoryIdentities> {
-    let paths = state.store.project_paths(console_id)?;
+    let paths = state.store.project_paths(workspace_id)?;
     Ok(identities_within(
         state,
-        console_id,
+        workspace_id,
         paths,
         ASSOCIATED_STAT_DEADLINE,
         |paths| hostfs::identity::DirectoryIdentities::from_paths(paths.iter().map(String::as_str)),
@@ -732,17 +733,17 @@ async fn associated_directories(
 }
 
 /// How long looking at the stored project paths on the file system may take. Past it a project on
-/// a mount that does not answer would hold every association to the console, so the set falls
+/// a mount that does not answer would hold every association to the workspace, so the set falls
 /// back to the paths' text.
 const ASSOCIATED_STAT_DEADLINE: Duration = Duration::from_secs(10);
 
 /// The set `build` makes from `paths` on a blocking thread, or, once `deadline` passes, one made
 /// from their text alone. The thread is left to finish on its own, and is recorded on the state
-/// until it does: while it runs, later calls for the console take the text alone at once instead
+/// until it does: while it runs, later calls for the workspace take the text alone at once instead
 /// of starting another thread that would be stuck the same way.
 async fn identities_within(
     state: &AppState,
-    console_id: &str,
+    workspace_id: &str,
     paths: Vec<String>,
     deadline: Duration,
     build: impl FnOnce(&[String]) -> hostfs::identity::DirectoryIdentities + Send + 'static,
@@ -750,7 +751,7 @@ async fn identities_within(
     let from_text = |paths: &[String]| {
         hostfs::identity::DirectoryIdentities::from_text(paths.iter().map(String::as_str))
     };
-    if state.stalled_directory_passes.is_stuck(console_id) {
+    if state.stalled_directory_passes.is_stuck(workspace_id) {
         return Ok(from_text(&paths));
     }
     let text_only = paths.clone();
@@ -764,10 +765,10 @@ async fn identities_within(
     match tokio::time::timeout(deadline, built).await {
         Ok(joined) => joined,
         Err(_) => {
-            tracing::warn!(console = %console_id, "looking at the project directories timed out, comparing their paths as text");
+            tracing::warn!(workspace = %workspace_id, "looking at the project directories timed out, comparing their paths as text");
             state
                 .stalled_directory_passes
-                .record(console_id.to_string(), weak);
+                .record(workspace_id.to_string(), weak);
             Ok(from_text(&text_only))
         }
     }
@@ -853,7 +854,7 @@ fn delete_memory_of_removed(state: &Arc<AppState>, deleted: &Project) {
 }
 
 /// Stores `project`, answering whether it was: `false` when the store's unique index on a
-/// console's project paths refuses it. The claim and the identity check keep that from happening
+/// workspace's project paths refuses it. The claim and the identity check keep that from happening
 /// for one directory twice; the index is the backstop for what they cannot tell apart, such as two
 /// non-UTF-8 names that collide once converted to text. Any other failure is the caller's.
 ///
@@ -905,8 +906,8 @@ fn stop_project_sessions(
     // A process still exiting when its rows are gone is tolerated by `watch_exit` and the hook paths.
     // The deepest level goes first: archiving an owner is refused while a session
     // bound to it still has a process, and all of them are in this project. So the
-    // sessions bound to a coordinator go before it, and it, bound to a console
-    // session, before the unbound ones. A console session belongs to no project and
+    // sessions bound to a coordinator go before it, and it, bound to a hub
+    // session, before the unbound ones. A hub session belongs to no project and
     // is not in this loop; a bound coordinator's binding to one is left as any bound
     // session's is, and goes with its record.
     let mut in_this_project = Vec::new();
@@ -928,16 +929,16 @@ fn stop_project_sessions(
     Ok(())
 }
 
-/// Starts a git-status check of every project of `console_id`, concurrently; a project already
+/// Starts a git-status check of every project of `workspace_id`, concurrently; a project already
 /// being checked is left alone. The statuses follow as `project_git_status` broadcasts, so this
 /// returns as soon as the checks are started rather than waiting for them.
-pub(super) fn refresh_git_status(state: &Arc<AppState>, console_id: &str) -> Result<()> {
-    state.store.require_console(console_id)?;
+pub(super) fn refresh_git_status(state: &Arc<AppState>, workspace_id: &str) -> Result<()> {
+    state.store.require_workspace(workspace_id)?;
     let projects: Vec<Project> = state
         .store
         .list_projects()?
         .into_iter()
-        .filter(|project| project.console_id == console_id)
+        .filter(|project| project.workspace_id == workspace_id)
         .collect();
     project_git::status::refresh(state, projects);
     Ok(())

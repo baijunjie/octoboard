@@ -97,7 +97,7 @@ async function whileListening<T>(subscribe: () => () => void, work: () => Promis
  * before anything is created; and applying sends the document as it was read with the choice made for each project and
  * account, and shows what came of it: while the daemon works, the body lists every item being imported with the state
  * the daemon's progress reports give it (`ImportProgressView`), and the result takes its place when the reply comes.
- * The parts of the file are imported as the user checks them (the consoles and projects, the accounts and the
+ * The parts of the file are imported as the user checks them (the workspaces and projects, the accounts and the
  * connectors by default, the Settings not, nor accounts that bring nothing for any agent, only the three global
  * switches; once the Settings
  * are checked, each section the file carries is imported unless unchecked in the Settings tab), and only a checked part
@@ -213,7 +213,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
         return;
       }
       const inspection = await request({ type: "inspect_configuration", document });
-      setReview(initialReview(inspection.consoles));
+      setReview(initialReview(inspection.workspaces));
       setAccountReview(initialAccountReview(inspection.accounts));
       choices.reset(inspection);
       setTab(undefined);
@@ -259,7 +259,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
     const basis = latestBasis.current;
     setRefreshFailure(undefined);
     setReview((prior) =>
-      reviewForOffers(prior, withCloneDirOffers(inspection.consoles, takesDocumentCloneDir(inspection, basis.checked, basis.sectionsChecked, basis.useCloneDir))),
+      reviewForOffers(prior, withCloneDirOffers(inspection.workspaces, takesDocumentCloneDir(inspection, basis.checked, basis.sectionsChecked, basis.useCloneDir))),
     );
     setAccountReview((prior) => accountReviewForInspection(prior, inspection.accounts));
     setStage({ ...now, inspection });
@@ -289,12 +289,12 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
     const accounts = stage.inspection.accounts;
     const { parts, sections } = choices;
     if (nothingToImport(parts, sections)) return;
-    const importingConsoles = parts.includes("consoles");
+    const importingWorkspaces = parts.includes("workspaces");
     const creatingAccounts = parts.includes("accounts") && !!accounts;
-    const consolesProblem = importingConsoles && hasDirectoryProblem(review, style);
+    const workspacesProblem = importingWorkspaces && hasDirectoryProblem(review, style);
     const accountsProblem = creatingAccounts && hasAccountDirectoryProblem(accounts, accountReview, style);
-    if (!attempt(consolesProblem || accountsProblem ? "directory" : undefined)) {
-      setTab(consolesProblem ? "consoles" : "accounts");
+    if (!attempt(workspacesProblem || accountsProblem ? "directory" : undefined)) {
+      setTab(workspacesProblem ? "workspaces" : "accounts");
       setStopped((count) => count + 1);
       return;
     }
@@ -306,12 +306,12 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
         type: "import_configuration",
         import_id: importId,
         document: reviewing.document,
-        resolutions: importingConsoles ? resolutionsOf(review) : [],
+        resolutions: importingWorkspaces ? resolutionsOf(review) : [],
         apply_settings: sections,
         // The versions the preview read: a setting changed elsewhere since refuses the import as a conflict.
         settings_versions: reviewing.inspection.settings_versions,
         // Absent means true, so only a refusal is spelled out.
-        ...(carriedParts(stage.inspection).includes("consoles") && !importingConsoles && { apply_consoles: false }),
+        ...(carriedParts(stage.inspection).includes("workspaces") && !importingWorkspaces && { apply_workspaces: false }),
         ...(sections.includes("git") && !choices.useCloneDir && { apply_clone_dir: false }),
         ...(parts.includes("connectors") && { apply_connectors: true }),
         ...(creatingAccounts && { apply_accounts: true, apply_agents: importedAgents(providers, accounts, accountReview), account_resolutions: accountResolutionsOf(accounts, accountReview) }),
@@ -432,7 +432,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
         {stage.kind === "review" && (
           <ImportReview
             fileName={stage.fileName}
-            inspection={{ ...stage.inspection, consoles: choices.offered }}
+            inspection={{ ...stage.inspection, workspaces: choices.offered }}
             review={review}
             onReview={setReview}
             accountReview={accountReview}

@@ -137,8 +137,8 @@ mod tests {
     /// A coded error raised inside a store method is still found once it leaves the store.
     #[test]
     fn a_coded_error_passes_through() {
-        let coded = crate::protocol::CodedError::unknown_console("c1");
+        let coded = crate::protocol::CodedError::unknown_workspace("c1");
         let (wire, ..) = error_parts(&StoreError::from(coded).into());
-        assert_eq!(wire.as_str(), "unknown_console");
+        assert_eq!(wire.as_str(), "unknown_workspace");
     }
 }

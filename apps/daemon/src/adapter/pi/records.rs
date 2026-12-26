@@ -469,19 +469,19 @@ mod tests {
             history_branch, presence, removable_record_paths, resumability, Hints, Locator,
             Resumability,
         };
-        use crate::test_support::{app_state, console};
+        use crate::test_support::{app_state, workspace};
 
         let (state, dir) = app_state("pi-alternate-record-root");
         let root = crate::hostfs::canonical(&*dir).unwrap();
-        let mut console = console(&dir);
-        console.workdir = root.to_str().unwrap().to_owned();
-        state.store.insert_console(&console).unwrap();
+        let mut workspace = workspace(&dir);
+        workspace.workdir = root.to_str().unwrap().to_owned();
+        state.store.insert_workspace(&workspace).unwrap();
         let account = root.join("account");
         std::fs::create_dir(&account).unwrap();
         let header: Value = serde_json::from_str(RECORD.lines().next().unwrap()).unwrap();
         let id = header["id"].as_str().unwrap();
         let mut session = crate::records::fixtures::session(AgentId::PI, id, Some(&account));
-        session.console_id = console.id;
+        session.workspace_id = workspace.id;
         let alternate = root.join("custom records");
         std::fs::create_dir(&alternate).unwrap();
         let record = alternate.join(format!("2026-11-24T04-00-00-000Z_{id}.jsonl"));

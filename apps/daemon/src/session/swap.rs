@@ -1295,7 +1295,7 @@ mod tests {
     fn insert_session_record(state: &crate::state::AppState, dir: &std::path::Path, id: &str) {
         state
             .store
-            .insert_console(&crate::test_support::console(dir))
+            .insert_workspace(&crate::test_support::workspace(dir))
             .unwrap();
         state
             .store

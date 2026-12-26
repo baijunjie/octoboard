@@ -15,7 +15,7 @@ final class DaemonPeer: @unchecked Sendable {
   /// The lists of the snapshot this client follows, with the field that identifies an entry and the messages that
   /// replace or remove one.
   private static let lists: [(list: String, id: String, upsert: String, field: String, deletion: String?)] = [
-    ("consoles", "id", "console_upserted", "console", "console_deleted"),
+    ("workspaces", "id", "workspace_upserted", "workspace", "workspace_deleted"),
     ("projects", "id", "project_upserted", "project", "project_deleted"),
     ("sessions", "id", "session_upserted", "session", "session_deleted"),
     ("shell_terminals", "id", "shell_terminal_upserted", "shell_terminal", "shell_terminal_deleted"),

@@ -208,7 +208,7 @@ struct TaskRequestSections: View {
     case .null: rows.append((l.shared("dialog.agentSettings.effort"), unknown))
     case .value(let effort): rows.append((l.shared("dialog.agentSettings.effort"), effort))
     }
-    // A console task has no session to report to.
+    // A workspace task has no session to report to.
     if let owner = launch.boundTo, projectTask {
       rows.append(
         (l.shared("scheduledTasks.form.reportTo"), store.sessions[owner].map(sessionDisplayTitle) ?? owner))

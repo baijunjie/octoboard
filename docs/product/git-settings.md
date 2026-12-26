@@ -56,7 +56,7 @@ The Development and Protection rows are the application-wide git workflow settin
 its default are in `docs/product/git-workflow-settings.md`, and a project can hold its own value for any of them (see
 "A project's own git workflow settings" there). A change applies that one item alone. The daemon keeps the values, so
 every window shows the same. As with the other switches here, while a switch is off its row's description says what
-turning it on will do, and while it is on it says what is happening now. A console session may read and change all
+turning it on will do, and while it is on it says what is happening now. A hub session may read and change all
 five git workflow settings, and a configuration export that includes the Git section carries them (see "Application
 settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md` and "The application
 settings an export carries" in `docs/product/settings-in-a-configuration.md`).
@@ -72,7 +72,7 @@ settings an export carries" in `docs/product/settings-in-a-configuration.md`).
   own before it changes files, that a change reaches only sessions begun after it, and that a project's own rules for
   worktrees and branches come first. While it is on the current branch the other three rows of the group are not shown:
   their values are kept, and the rows come back with them when a branch or a worktree of its own is chosen again. When a
-  row that goes had keyboard focus — another window or a console session can change the choice — focus moves to this
+  row that goes had keyboard focus — another window or a hub session can change the choice — focus moves to this
   row's picker.
 - **Squash commits before delivery**, a switch, off to begin with. Its description says that a branch's commits are
   squashed into one commit for its feature before delivering finished work by merging, pushing or opening a pull

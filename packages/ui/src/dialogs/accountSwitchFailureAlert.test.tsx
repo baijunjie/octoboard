@@ -16,7 +16,7 @@ const refused = (params: Record<string, string>) => new CodedError("Work is not 
 /** Reports a batch whose sessions were all refused with `errors`, and shows the alert's content. */
 function shown(...errors: CodedError[]): string {
   onTestFinished(acknowledgeAllAlerts);
-  reportSwitchFailures(errors.map((error, index) => ({ session: sessionOf(`s-${index}`, "console", undefined, `Session ${index}`, "idle"), error })), "Work");
+  reportSwitchFailures(errors.map((error, index) => ({ session: sessionOf(`s-${index}`, "workspace", undefined, `Session ${index}`, "idle"), error })), "Work");
   const content = errorAlerts.getSnapshot()[0]!.content;
   return mountHost(<LanguageProvider>{content}</LanguageProvider>).textContent!;
 }

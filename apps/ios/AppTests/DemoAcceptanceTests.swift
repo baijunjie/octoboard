@@ -28,7 +28,7 @@ import UIKit
 
   @Test func aNarrowWindowPushesTheSessionAndItsPanel() async throws {
     let model = AppModel(storage: MemoryStorage())
-    let snapshot = F.snapshot(consoles: [F.console(id: "c", name: "Work")], sessions: [Self.sessionFields])
+    let snapshot = F.snapshot(workspaces: [F.workspace(id: "c", name: "Work")], sessions: [Self.sessionFields])
     let link = ScriptedLink(deviceID: "narrow") { $0.deliver(snapshot) }
     let client = model.devices.add(id: "narrow", name: "Mac", link: link)
     defer { model.devices.remove(id: client.id) }
@@ -531,7 +531,7 @@ import UIKit
 
   // MARK: Support
 
-  private static var sessionFields: F.Fields { F.session(id: "s", console: "c", title: "Check the layout") }
+  private static var sessionFields: F.Fields { F.session(id: "s", workspace: "c", title: "Check the layout") }
 
   private func session() throws -> ControlOutput.Session { try decoded(Self.sessionFields) }
 

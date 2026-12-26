@@ -22,7 +22,7 @@ session's turn stops on its account's usage limit, so that it carries on there. 
 description says that, once it is on, a session that stops at its account's usage limit is switched to another account
 with usage left and carries on; while it is on, it says that this is what happens. The daemon stores it as
 `auto_switch_on_usage_limit` and keeps it, so every window shows the same; how it saves is in "How switches save" in
-`docs/product/settings.md`. A console session can neither read nor change it, since it ends sessions' processes and
+`docs/product/settings.md`. A hub session can neither read nor change it, since it ends sessions' processes and
 spends another account's quota without asking (see "Who reads and changes what" in
 `docs/product/agent-settings-tools.md`); a configuration export that includes the accounts carries it (see "The agent
 account settings an export carries" in `docs/product/settings-in-a-configuration.md`). Turning it on does not act on

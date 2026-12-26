@@ -190,7 +190,7 @@ fn move_failed(receiving: &str, err: &anyhow::Error) -> anyhow::Error {
 }
 
 /// What opening the receiving session of `request` asks for, `session_id` being the id to record it
-/// under (`None` for a request only checked, before the user is asked): the original's console,
+/// under (`None` for a request only checked, before the user is asked): the original's workspace,
 /// project and origin, the agent, account, model and effort asked for, and the name the original is
 /// shown under, task title included, unless the owner asking names it anew, so the work is
 /// recognised in the list: the receiving agent starts a new conversation and has no task title of
@@ -207,7 +207,7 @@ pub(crate) fn receiving_request(
         .unwrap_or_else(|| original.title.clone());
     OpenRequest {
         default_title: Some(default_title),
-        console_id: original.console_id.clone(),
+        workspace_id: original.workspace_id.clone(),
         project_id: original.project_id.clone(),
         agent: Some(request.agent),
         account: request.account.clone(),
@@ -220,7 +220,7 @@ pub(crate) fn receiving_request(
             .clone()
             .or_else(|| state.title_prefix(original)),
         origin: original.origin,
-        // A worker's owner is reported to from the first launch. A coordinator under a console
+        // A worker's owner is reported to from the first launch. A coordinator under a hub
         // session is bound after the launch instead, by `transfer_binding`, which binds it and
         // moves the sessions the original owns to it in one transaction once the handoff has gone
         // through, and it is told its parent with the handoff package.

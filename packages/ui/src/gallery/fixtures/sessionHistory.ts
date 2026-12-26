@@ -1,29 +1,29 @@
 import type { HistoryMessage, Session, SessionContext } from "../../protocol";
 import type { Scenario } from "../scenario";
-import { consoleOf, contextOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
+import { workspaceOf, contextOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 
 const GROUP = "Terminal";
 
-const console_ = consoleOf("c-1", "Main");
-const project = projectOf("p-1", console_.id, "Website");
+const workspace_ = workspaceOf("c-1", "Main");
+const project = projectOf("p-1", workspace_.id, "Website");
 
 /** The archived session with the context its agent last reported, which the history header shows as the context badge beside its heading. */
 function archivedWith(context?: SessionContext, extra: Partial<Session> = {}): Session {
-  return sessionOf("s-history", console_.id, project.id, "Speed up the pricing page", "archived", { started_at: minutesAgo(60 * 24), ended_at: minutesAgo(60 * 19), ...(context && { context }), ...extra });
+  return sessionOf("s-history", workspace_.id, project.id, "Speed up the pricing page", "archived", { started_at: minutesAgo(60 * 24), ended_at: minutesAgo(60 * 19), ...(context && { context }), ...extra });
 }
 const archived = archivedWith();
 function stateWith(context?: SessionContext, ...others: Session[]) {
   return snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [project],
-    sessions: [sessionOf("s-console", console_.id, undefined, "Hub", "idle"), archivedWith(context), ...others],
+    sessions: [sessionOf("s-workspace", workspace_.id, undefined, "Hub", "idle"), archivedWith(context), ...others],
   });
 }
 
-/** An archived console session that owns the archived session, with a history of its own, so that
+/** An archived hub session that owns the archived session, with a history of its own, so that
  * pressing the owner link in the header lands on a history that is visibly another one. */
 function archivedOwnerOf(title: string): Session {
-  return sessionOf("s-owner", console_.id, undefined, title, "archived", { started_at: minutesAgo(60 * 30), ended_at: minutesAgo(60 * 18) });
+  return sessionOf("s-owner", workspace_.id, undefined, title, "archived", { started_at: minutesAgo(60 * 30), ended_at: minutesAgo(60 * 18) });
 }
 const OWNER_MESSAGES: HistoryMessage[] = [
   { speaker: "user", turn: 1, at: minutesAgo(60 * 29), text: "Hand the pricing page performance work to a project session and report back when it is done." },
@@ -33,9 +33,9 @@ const OWNER_MESSAGES: HistoryMessage[] = [
 function boundStateWith(ownerTitle: string) {
   const owner = archivedOwnerOf(ownerTitle);
   return snapshotState({
-    consoles: [console_],
+    workspaces: [workspace_],
     projects: [project],
-    sessions: [sessionOf("s-console", console_.id, undefined, "Hub", "idle"), owner, archivedWith(warningContext, { bound_to: owner.id })],
+    sessions: [sessionOf("s-workspace", workspace_.id, undefined, "Hub", "idle"), owner, archivedWith(warningContext, { bound_to: owner.id })],
   });
 }
 
@@ -193,7 +193,7 @@ const MESSAGES: HistoryMessage[] = [
     turn: 7,
     at: minutesAgo(60 * 20 - 53),
     text: [
-      'Instruction from your parent session, the console session `s-console` ("Hub"). It directs your work: carry it out.',
+      'Instruction from your parent session, the hub session `s-workspace` ("Hub"). It directs your work: carry it out.',
       "",
       "Also update the changelog.",
     ].join("\n"),
@@ -233,7 +233,7 @@ const LEGACY_OCTOBOARD_MESSAGES: HistoryMessage[] = [
 
 /** The sidebar in the project's focus mode, which lists the project's archived sessions, and the one
  * press that selects the archived session from there, leaving its history in the pane. */
-const preferences = { panelStacks: { project: { open: [], shares: {} } }, sidebarConsole: console_.id, sidebarFocus: `project:${project.id}` } satisfies Scenario["preferences"];
+const preferences = { panelStacks: { project: { open: [], shares: {} } }, sidebarWorkspace: workspace_.id, sidebarFocus: `project:${project.id}` } satisfies Scenario["preferences"];
 const openHistory: NonNullable<Scenario["steps"]> = [(ui) => ui.press(ui.session(archived.title))];
 
 const base = { group: GROUP, category: "normal", state: stateWith(warningContext), preferences } satisfies Partial<Scenario>;
@@ -247,7 +247,7 @@ export const sessionHistoryScenarios: Scenario[] = [
       "The pane shows user messages and agent replies together in place of a terminal. Octoboard briefs, notices and reports are hidden, while the agent's replies to them remain. User messages have a softly accent-tinted bubble and agent replies have a neutral gray bubble; both have no shadow and use the same body font. Reply headings stay at the body size in semibold; lists, inline code and tables keep the conversation scale, while fenced code keeps its monospace font and code palette. Scroll for the code blocks and table. The GitHub document preference does not change the reply styling. User messages are labelled You, with a Chinese message at the end. The long message wraps and the long path breaks inside the column. The third message names a session by its id, which the window knows: it shows as a chip with the session's title, Update the pricing docs, where the id stood. The header holds the context badge, 130K with a warning ring for 65% used, followed by the labelled archive and creation times on two lines; no reply switch is present. Hover the badge for the Context window card. The floating bar says the session is archived and offers Reopen; the last message scrolls clear of it.",
     preferences: { ...preferences, markdownStyle: "github" },
     // The third message names the project session `s-71ab` by its id alone, as a session mention sends it; the window knows it.
-    state: stateWith(warningContext, sessionOf("s-71ab", console_.id, project.id, "Update the pricing docs", "idle", { started_at: minutesAgo(60 * 3) })),
+    state: stateWith(warningContext, sessionOf("s-71ab", workspace_.id, project.id, "Update the pricing docs", "idle", { started_at: minutesAgo(60 * 3) })),
     sessionHistory: { [archived.id]: MESSAGES },
     steps: openHistory,
   },

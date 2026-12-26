@@ -1122,8 +1122,8 @@ pub struct ExtensionAsked {
     pub enabled: Option<bool>,
     /// For `set_extension_rules`, the rules that would replace the package's, in order; empty
     /// leaves the package reaching no session. For an install or an import, the rules the new
-    /// package will be given: those the call named, else the default ones (every console's
-    /// console and project sessions, of every agent).
+    /// package will be given: those the call named, else the default ones (every workspace's
+    /// hub and project sessions, of every agent).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub rules: Option<Vec<super::ExtensionRule>>,

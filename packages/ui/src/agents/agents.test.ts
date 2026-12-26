@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { consoleOf, projectOf } from "../fixtures/builders";
+import { workspaceOf, projectOf } from "../fixtures/builders";
 import { detectionMarkers, nativeAppLabel, providerModelDisplay } from "./providers";
 import { BASELINE_AGENTS, BASELINE_PROVIDERS, TEST_PROVIDERS } from "../test/testProviders";
 import { agentChoiceBadge, agentPickerOptions, defaultAccountName, inheritedSessionLaunch, listedPickerAgents, noAgentState, projectSessionAgent, projectSessionLaunch, selectableAgent } from "./agents";
@@ -130,7 +130,7 @@ describe("agentChoiceBadge", () => {
 });
 
 describe("projectSessionAgent", () => {
-  it("follows the console session agent unless the console names one of its own", () => {
+  it("follows the hub session agent unless the workspace names one of its own", () => {
     expect(projectSessionAgent({ default_agent: "claude", project_session_agent: null })).toBe("claude");
     expect(projectSessionAgent({ default_agent: "claude", project_session_agent: null })).toBe("claude");
     expect(projectSessionAgent({ default_agent: "claude", project_session_agent: "grok" })).toBe("grok");
@@ -169,8 +169,8 @@ describe("defaultAccountName", () => {
 describe("the launch settings a session inherits", () => {
   const display = (agent: "claude" | "codex") => providerModelDisplay(BASELINE_PROVIDERS, agent);
 
-  it("falls through a project's stored retired `best` model to the console's, as the daemon reads it", () => {
-    const owner = consoleOf("c", "Console", { project_session_launch: { claude: { model: "sonnet" }, codex: { model: "best" } } });
+  it("falls through a project's stored retired `best` model to the workspace's, as the daemon reads it", () => {
+    const owner = workspaceOf("c", "Workspace", { project_session_launch: { claude: { model: "sonnet" }, codex: { model: "best" } } });
     const project = projectOf("p", "c", "Project", { launch: { claude: { model: "best", effort: "low" }, codex: { model: "best" } } });
     expect(projectSessionLaunch(owner, project, "claude", display("claude"))).toEqual({ model: "sonnet", effort: "low", compatibility: {} });
     expect(inheritedSessionLaunch(owner, project, "claude", display("claude"))).toEqual({ model: "sonnet", effort: "low", compatibility: {} });
@@ -178,8 +178,8 @@ describe("the launch settings a session inherits", () => {
     expect(projectSessionLaunch(owner, project, "codex", display("codex")).model).toBe("best");
   });
 
-  it("reads a console's stored `best` as unset for a console session", () => {
-    const owner = consoleOf("c", "Console", { launch: { claude: { model: "best", effort: "high" }, codex: { model: "best" } } });
+  it("reads a workspace's stored `best` as unset for a hub session", () => {
+    const owner = workspaceOf("c", "Workspace", { launch: { claude: { model: "best", effort: "high" }, codex: { model: "best" } } });
     expect(inheritedSessionLaunch(owner, undefined, "claude", display("claude"))).toEqual({ model: null, effort: "high", compatibility: {} });
     expect(inheritedSessionLaunch(owner, undefined, "codex", display("codex")).model).toBe("best");
   });

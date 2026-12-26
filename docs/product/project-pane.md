@@ -7,7 +7,7 @@ stacked is in `docs/product/right-pane-panels.md`. The Files panel shows a proje
 in two **modes**: **Files**, a tree of the project's directory, read live from disk with whatever an agent has written
 and not committed, and **Git**, the changes of one local branch of the project's repository, uncommitted and committed
 since it forked (see `docs/product/project-pane-git-mode.md`). Either one opens what it lists in a read-only **file
-viewer** (see `docs/product/file-viewer.md`). The pane is shown in the window's right pane, in the place a console
+viewer** (see `docs/product/file-viewer.md`). The pane is shown in the window's right pane, in the place a hub
 session's report panel takes (see "What the right pane shows" in `docs/product/window-layout.md`, which also says what
 puts it there and what takes it away), and it needs no session: the project is all it reads from. How wide the right
 pane is and how it floats in is in `docs/product/pane-docking.md`, how the Files panel is opened, closed and drawn in

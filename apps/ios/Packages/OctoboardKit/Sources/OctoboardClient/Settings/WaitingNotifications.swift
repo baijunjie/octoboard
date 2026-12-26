@@ -1,26 +1,26 @@
 import Foundation
 import OctoboardProtocol
 
-/// Where a waiting session is, for the line naming it: its project's name, or the console whose console session it is
+/// Where a waiting session is, for the line naming it: its project's name, or the workspace whose hub session it is
 /// (the desktop window's `sessionLocationPhrase`).
 public enum SessionLocation: Equatable, Sendable {
   case name(String)
   /// A project the store does not hold.
   case unknownProject
-  case consoleSession(console: String)
-  /// A console session whose console the store does not hold.
-  case ownConsoleSession
+  case hubSession(workspace: String)
+  /// A hub session whose workspace the store does not hold.
+  case ownHubSession
 
-  /// Where `session` is (the desktop window's `sessionLocationPhrase`): its project's name, or the console whose
-  /// console session it is.
+  /// Where `session` is (the desktop window's `sessionLocationPhrase`): its project's name, or the workspace whose
+  /// hub session it is.
   public static func of(
-    _ session: ControlOutput.Session, consoles: [String: ControlOutput.Console],
+    _ session: ControlOutput.Session, workspaces: [String: ControlOutput.Workspace],
     projects: [String: ControlOutput.Project]
   ) -> SessionLocation {
     if let projectID = session.projectId {
       return projects[projectID].map { .name($0.name) } ?? .unknownProject
     }
-    return consoles[session.consoleId].map { .consoleSession(console: $0.name) } ?? .ownConsoleSession
+    return workspaces[session.workspaceId].map { .hubSession(workspace: $0.name) } ?? .ownHubSession
   }
 }
 
@@ -62,10 +62,10 @@ public enum WaitingRule {
 
   /// Where `session` is, or nil when its title is its project's name.
   public static func location(
-    _ session: ControlOutput.Session, consoles: [String: ControlOutput.Console],
+    _ session: ControlOutput.Session, workspaces: [String: ControlOutput.Workspace],
     projects: [String: ControlOutput.Project]
   ) -> SessionLocation? {
-    let location = SessionLocation.of(session, consoles: consoles, projects: projects)
+    let location = SessionLocation.of(session, workspaces: workspaces, projects: projects)
     if case .name(let name) = location, name == session.title { return nil }
     return location
   }
@@ -108,7 +108,7 @@ public final class WaitingWatcher {
       let token = client.addObserver { [weak self, weak client] event in
         guard let self, let client else { return }
         switch event {
-        case .snapshot, .sessionUpserted, .sessionOpened, .sessionDeleted, .consoleDeleted, .projectDeleted:
+        case .snapshot, .sessionUpserted, .sessionOpened, .sessionDeleted, .workspaceDeleted, .projectDeleted:
           self.update(client)
         default: break
         }
@@ -130,7 +130,7 @@ public final class WaitingWatcher {
       sink.notify(
         WaitingNotice(
           deviceID: client.id, deviceName: client.name, sessionID: id, title: sessionDisplayTitle(session),
-          location: WaitingRule.location(session, consoles: store.consoles, projects: store.projects)))
+          location: WaitingRule.location(session, workspaces: store.workspaces, projects: store.projects)))
     }
     publishBadge()
   }

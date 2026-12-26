@@ -27,7 +27,7 @@ import Testing
     ("session_changing", "wait"), ("session_owner_changing", "ownerChanging"),
     ("session_binding_changed", "ownerMoved"),
     ("session_not_bound", "session"), ("quick_create_owner_gone", "ownerGone"), ("icon_not_an_image", "avatarImage"),
-    ("icon_too_large", "avatarSize"), ("console_session_never_bound", "none"), ("session_not_bound_to_owner", "none"),
+    ("icon_too_large", "avatarSize"), ("hub_session_never_bound", "none"), ("session_not_bound_to_owner", "none"),
     ("handoff_messages_dropped", "lostMessages"), ("sharing_messages_dropped", "sharingLostMessages"),
     ("message_not_sent", "unsentMessage"), ("process_shares_agent_console", "none"),
     ("process_in_agent_command_group", "none"), ("agent_not_installed", "tool"),

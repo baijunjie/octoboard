@@ -150,7 +150,7 @@ impl AppState {
     }
 
     /// Whether the session has a process right now, or its claim is held. This is the line
-    /// archiving a console session draws, and it is not the session's status: an interrupted
+    /// archiving a hub session draws, and it is not the session's status: an interrupted
     /// session has none and an archived one may still be exiting (its record says archived, so
     /// callers ask about the ones that are not).
     pub fn has_process(&self, id: &str) -> bool {
@@ -159,7 +159,7 @@ impl AppState {
     }
 
     /// Whether any session matching is running or still being launched or resumed. Deleting a
-    /// console or a project in that state is refused rather than silently killing them.
+    /// workspace or a project in that state is refused rather than silently killing them.
     pub fn has_live_sessions_where(&self, matches: impl Fn(&Session) -> bool) -> Result<bool> {
         for live in self.live_sessions() {
             if let Some(record) = self.store.get_session(&live.id)? {

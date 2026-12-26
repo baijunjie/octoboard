@@ -1,7 +1,7 @@
 //! Checking a project's git status against its remote, on request — the daemon keeps no timer of
 //! its own for that; the client drives the schedule and asks with `refresh_git_status` (see
 //! `apps/daemon/PROTOCOL.md`'s "Daemon behaviour, per project"). Each project is checked at most
-//! once at a time, at most `SWEEP_WIDTH` projects at once across every console and client, and at
+//! once at a time, at most `SWEEP_WIDTH` projects at once across every workspace and client, and at
 //! most once every `GIT_CHECK_MIN_INTERVAL`. What a check does not go to the remote for, the local
 //! branch header, is also re-read on its own when the project's refs change
 //! (`crate::project_git::watch`) and around a push or a switch (`publish_reread`).
@@ -45,12 +45,12 @@ const GIT_CHECK_MIN_INTERVAL: Duration = Duration::from_secs(60);
 
 /// How long a check runs before its project's badge swaps to the in-flight icon. A check that
 /// needs no network answers well inside it, so the badge goes from the last status to the new one
-/// in a single event instead of two, which across a console of projects is two events each per
+/// in a single event instead of two, which across a workspace of projects is two events each per
 /// sweep.
 const CHECKING_PUBLISH_DELAY: Duration = Duration::from_millis(400);
 
 /// How many projects the sweeps work on at once, across every sweep of every client. Each check
-/// starts several `git` and `ssh` processes, so a console of dozens of projects all checked at
+/// starts several `git` and `ssh` processes, so a workspace of dozens of projects all checked at
 /// once starts hundreds of them together and holds the blocking pool, which every user-visible path
 /// shares, for as long as the slowest remote takes.
 const SWEEP_WIDTH: usize = crate::blocking_pass::BLOCKING_WIDTH;

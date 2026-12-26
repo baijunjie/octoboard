@@ -25,7 +25,7 @@ import { ReportShownContext } from "./reportShown";
 
 /**
  * A session's report panel: the Report panel of the right pane (`panels/panelRegistry.tsx`) while
- * a console session owns the pane (see `layout/asideOwner.ts`) or a project session with pages is
+ * a hub session owns the pane (see `layout/asideOwner.ts`) or a project session with pages is
  * selected, which is what makes its pages visible at all. Lists pages (`listPages.ts`) on mount and on
  * every snapshot — the daemon never replays a missed `page_created` on its own (see the `page_list`
  * row under "Daemon to client" in `apps/daemon/PROTOCOL.md`), so re-listing is the only way to recover

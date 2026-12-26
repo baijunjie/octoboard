@@ -44,13 +44,13 @@ function failureSubject(request: SessionRequest, err: unknown): string {
 }
 
 /** What the dialog says: which session asks, and where it is, for a session of which agent where — a
- * project and its console, or a console — that would report to the user, and the branches it would
+ * project and its workspace, or a workspace — that would report to the user, and the branches it would
  * be handed where the request names any. A request to resume a conversation names instead the
  * session it would bring back (its name, agent and account, and where it is), whom that session
  * reports to — the user, or its owner, who stays — and the archived owners that come back with it;
  * for a conversation held only by an agent's record, the conversation's id and the account that
  * holds the record, and that the session it opens reports to the user. Only project sessions arrive
- * here: the daemon refuses a request to resume a console session's conversation, so every resuming
+ * here: the daemon refuses a request to resume a hub session's conversation, so every resuming
  * sentence is the project one. A request to claim branches names the project the branches are in, which
  * no session is working on (the daemon checked that when the call was made), lists them, and says that
  * archiving the requester later cleans them up like branches it created. A request to switch a
@@ -59,15 +59,15 @@ function failureSubject(request: SessionRequest, err: unknown): string {
  * disclosure of its own beneath (`RequestPrompt`) — the name an archived session would be given is
  * not shown either: the confirmation is the one place the user's approval is enforced, so the
  * sentence says only what Octoboard knows. The requester's place is named because it may belong to
- * another project or console than the one it asks in, which the user has no other way to see; its
- * project and console are named only where they are not the ones the new session would be in, which
+ * another project or workspace than the one it asks in, which the user has no other way to see; its
+ * project and workspace are named only where they are not the ones the new session would be in, which
  * the sentence names anyway. A session is named by its display title, its current task beside its
  * name, since the name alone is often just its project's. The names are the user's own, and a long
  * one may have no break opportunity, so the sentence wraps anywhere. Names the store does not know
  * stand in as their ids. Where the account the session would run on has a sharing change that did
  * not finish (`incompleteAccount`), a warning mark in the sentence follows the account; a switch or
  * a handoff has it in its form instead, unless the form is not drawn (the window does not know the
- * session, or the console), when the sentence has it. */
+ * session, or the workspace), when the sentence has it. */
 function SessionRequestMessage({ request }: { request: Exclude<SessionRequest, ScheduledTaskRequest | ExtensionRequest> }): React.ReactElement {
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const sharing = useDaemonStore((s) => s.accountSharing);
@@ -83,7 +83,7 @@ function SessionRequestMessage({ request }: { request: Exclude<SessionRequest, S
       case "switch":
         return s.sessions.has(request.target) ? undefined : request.account;
       case "handoff":
-        return s.consoles.has(request.console) ? undefined : request.account;
+        return s.workspaces.has(request.workspace) ? undefined : request.account;
       default:
         return undefined;
     }
@@ -107,7 +107,7 @@ function SessionRequestSentence({ request, incomplete }: { request: SessionReque
   const [requesting, target, owner, ...reopening] = useDaemonStore(useShallow((s) => (
     [request.session, actsOn?.target, bringsBack?.owner, ...(bringsBack?.reopenedOwners ?? [])].map((id) => (id === undefined ? undefined : s.sessions.get(id)))
   )));
-  const consoles = useDaemonStore((s) => s.consoles);
+  const workspaces = useDaemonStore((s) => s.workspaces);
   const projects = useDaemonStore((s) => s.projects);
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const defaultNames = useDaemonStore((s) => s.settings.default_account_names);
@@ -122,13 +122,13 @@ function SessionRequestSentence({ request, incomplete }: { request: SessionReque
       <IncompleteSharingMark inline account={incomplete} markId={markId} />
     </span>
   );
-  // Named rather than "this console": the window may be showing another one, and the session can
-  // be asked for in any console.
-  const console_ = recordReference(consoles.get(request.console)?.name, request.console);
+  // Named rather than "this workspace": the window may be showing another one, and the session can
+  // be asked for in any workspace.
+  const workspace_ = recordReference(workspaces.get(request.workspace)?.name, request.workspace);
   const project = request.project ? recordReference(projects.get(request.project)?.name, request.project) : null;
-  const requester = requesterOf(t, request, requesting, consoles, projects);
+  const requester = requesterOf(t, request, requesting, workspaces, projects);
   const agent = <ProviderName agent={request.agent} />;
-  const params = { requester, console: console_, agent };
+  const params = { requester, workspace: workspace_, agent };
   if (request.action === "resume_record") {
     const account = <>{recordAccount(t, accounts, defaultNames, request.agent, request.account)}{incompleteMark}</>;
     return (
@@ -180,8 +180,8 @@ function SessionRequestSentence({ request, incomplete }: { request: SessionReque
       </p>
     );
   }
-  const question = request.kind === "console"
-    ? <Message id="dialog.sessionRequest.question.console" params={params} />
+  const question = request.kind === "hub"
+    ? <Message id="dialog.sessionRequest.question.hub" params={params} />
     : <Message id="dialog.sessionRequest.question.project" params={{ ...params, project }} />;
   return (
     <p ref={sentence} className="[overflow-wrap:anywhere]">

@@ -81,16 +81,16 @@ export function mentionSkills(skills: readonly SessionSkill[], query: string): S
   return [...starting, ...containing];
 }
 
-/** How near `session` is to `current` for the picker: 0 in the same project, 1 in the same console, 2 elsewhere. */
+/** How near `session` is to `current` for the picker: 0 in the same project, 1 in the same workspace, 2 elsewhere. */
 function nearness(session: Session, current: Session): number {
   if (current.project_id !== null && session.project_id === current.project_id) return 0;
-  return session.console_id === current.console_id ? 1 : 2;
+  return session.workspace_id === current.workspace_id ? 1 : 2;
 }
 
 /**
  * The sessions `@` offers in `current`'s composer, in the picker's order: every unarchived session but `current` whose
- * title (`title`, as shown) contains `query`, those of `current`'s project first, then those of its console, then
- * those of other consoles, the most recently started first within each.
+ * title (`title`, as shown) contains `query`, those of `current`'s project first, then those of its workspace, then
+ * those of other workspaces, the most recently started first within each.
  */
 export function mentionSessions(sessions: Iterable<Session>, current: Session, query: string, title: (session: Session) => string): Session[] {
   const offered: Session[] = [];

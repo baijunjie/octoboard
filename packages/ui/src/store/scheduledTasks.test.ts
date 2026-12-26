@@ -1,18 +1,18 @@
 import { expect, it } from "vitest";
 
-import { consoleOf, projectOf } from "../fixtures/builders";
+import { workspaceOf, projectOf } from "../fixtures/builders";
 import type { ScheduledTask, ScheduledTaskRun } from "../protocol";
 import { applyDaemonEvent } from "./actions";
 import { createStateStore } from "./state";
 
-const main = consoleOf("c-main", "Main");
-const other = consoleOf("c-other", "Other");
+const main = workspaceOf("c-main", "Main");
+const other = workspaceOf("c-other", "Other");
 const site = projectOf("p-site", main.id, "Website");
 
-function taskOf(id: string, consoleId = main.id, projectId: string | null = null): ScheduledTask {
+function taskOf(id: string, workspaceId = main.id, projectId: string | null = null): ScheduledTask {
   return {
     id,
-    console_id: consoleId,
+    workspace_id: workspaceId,
     project_id: projectId,
     launch: { compatibility: {} },
     prompt: "Do the thing",
@@ -32,7 +32,7 @@ function taskOf(id: string, consoleId = main.id, projectId: string | null = null
 
 const storeWith = (tasks?: ScheduledTask[]) =>
   createStateStore({
-    consoles: new Map([[main.id, main], [other.id, other]]),
+    workspaces: new Map([[main.id, main], [other.id, other]]),
     projects: new Map([[site.id, site]]),
     scheduledTasks: tasks && new Map(tasks.map((task) => [task.id, task])),
   });
@@ -82,13 +82,13 @@ it("leaves the tasks unread, and holds no run, for a run recorded before the win
   expect(runIds(store)).toBeUndefined();
 });
 
-it("drops a deleted task, and the tasks of a deleted console or project, which the daemon does not announce", () => {
+it("drops a deleted task, and the tasks of a deleted workspace or project, which the daemon does not announce", () => {
   const store = storeWith([taskOf("t-a"), taskOf("t-site", main.id, site.id), taskOf("t-other", other.id)]);
   applyDaemonEvent(store, { type: "scheduled_task_deleted", task: "t-a" });
   expect(ids(store)).toEqual(["t-site", "t-other"]);
   applyDaemonEvent(store, { type: "project_deleted", project: site.id });
   expect(ids(store)).toEqual(["t-other"]);
-  applyDaemonEvent(store, { type: "console_deleted", console: other.id });
+  applyDaemonEvent(store, { type: "workspace_deleted", workspace: other.id });
   expect(ids(store)).toEqual([]);
 });
 
@@ -122,13 +122,13 @@ it("holds a task's runs once listed, adds a recorded run first, once, and only t
   expect(runIds(store)).not.toContain("r-1");
 });
 
-it("drops a task's runs with the task, its console or its project", () => {
+it("drops a task's runs with the task, its workspace or its project", () => {
   const store = storeWith([taskOf("t-a"), taskOf("t-site", main.id, site.id), taskOf("t-other", other.id)]);
   for (const task of ["t-a", "t-site", "t-other"]) applyDaemonEvent(store, { type: "scheduled_task_runs_listed", id: null, task, runs: [runOf(`r-${task}`, task)] });
   applyDaemonEvent(store, { type: "scheduled_task_deleted", task: "t-a" });
   applyDaemonEvent(store, { type: "project_deleted", project: site.id });
   expect([...store.getState().scheduledTaskRuns.keys()]).toEqual(["t-other"]);
-  applyDaemonEvent(store, { type: "console_deleted", console: other.id });
+  applyDaemonEvent(store, { type: "workspace_deleted", workspace: other.id });
   expect(store.getState().scheduledTaskRuns.size).toBe(0);
   // A listing that answers for a task already gone is not held.
   applyDaemonEvent(store, { type: "scheduled_task_runs_listed", id: null, task: "t-a", runs: [runOf("r-late")] });

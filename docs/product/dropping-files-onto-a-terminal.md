@@ -38,7 +38,7 @@ share no file system with the daemon, so a dropped file is uploaded to the daemo
 
 ### Which terminals take a drop
 
-- **Only the conversation view**: that of the selected project or console session, while it can take input. A shell terminal of the Terminal panel refuses the drag (the drag shows that nothing can be dropped there), and
+- **Only the conversation view**: that of the selected project or hub session, while it can take input. A shell terminal of the Terminal panel refuses the drag (the drag shows that nothing can be dropped there), and
   so does a terminal under a cover.
 
 ### How each file is sent

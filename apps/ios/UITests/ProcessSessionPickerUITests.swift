@@ -26,7 +26,7 @@ final class ProcessSessionPickerUITests: UITestCase {
   }
 
   @MainActor
-  func testConsoleHasNoSessionFilter() {
+  func testWorkspaceHasNoSessionFilter() {
     launchDetail(panel + ["-demoSession", "s-coord"])
     text("tail -f /var/log/octoboard/daemon.log").waitOrFail()
     XCTAssertFalse(button("Filter by session").exists)

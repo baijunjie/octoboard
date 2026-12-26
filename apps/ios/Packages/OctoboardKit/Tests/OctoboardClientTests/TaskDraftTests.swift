@@ -17,7 +17,8 @@ private typealias F = ProtocolFixtures
     enabled: Bool = true, updatedAt: Int = 1
   ) throws -> ControlOutput.ScheduledTask {
     let fields: F.Fields = [
-      "id": "t-1", "console_id": "c-1", "project_id": project.map { $0 as any Sendable } ?? NSNull(), "launch": launch,
+      "id": "t-1", "workspace_id": "c-1", "project_id": project.map { $0 as any Sendable } ?? NSNull(),
+      "launch": launch,
       "prompt": prompt, "schedule": schedule, "enabled": enabled, "created_at": 1, "updated_at": updatedAt,
       "next_run_at": NSNull(),
       "last_run_at": NSNull(), "run_sessions": [String](),
@@ -38,7 +39,7 @@ private typealias F = ProtocolFixtures
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(
-            consoles: [F.console(id: "c-1", name: "Ops")],
+            workspaces: [F.workspace(id: "c-1", name: "Ops")],
             providers: agents.map { F.provider(id: $0.id, label: $0.label) }
           ).utf8)))
     return store
@@ -50,7 +51,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func anUneditedFormFollowsAChangeMadeElsewhere() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     #expect(!draft.dirty(nil))
     let newer = try task(prompt: "new", schedule: ["kind": "hourly", "minute": 30])
     draft.follow(newer, zone: zone, settled: nil)
@@ -61,7 +62,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func anEditedFormKeepsItsEditsAndSavesOnlyThem() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     #expect(draft.dirty(nil))
     let newer = try task(prompt: "old", schedule: ["kind": "hourly", "minute": 30])
@@ -75,7 +76,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func eachPartNotEditedFollowsWhileAnotherIsEdited() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     let newer = try task(prompt: "old", schedule: ["kind": "hourly", "minute": 30], enabled: false, updatedAt: 2)
     draft.follow(newer, zone: zone, settled: nil)
@@ -87,7 +88,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func anEditedPartTheTaskComesToMatchFollowsItFromThenOn() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.fields.enabled = false
     draft.follow(try task(prompt: "mine", updatedAt: 2), zone: zone, settled: nil)
@@ -99,7 +100,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func anEditedPartKeepsTheUsersValueOverAChangeElsewhere() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.follow(try task(prompt: "theirs", updatedAt: 2), zone: zone, settled: nil)
     #expect(draft.fields.prompt == "mine")
@@ -107,7 +108,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func aNewTaskHasNoEditUntilAFieldOrPickerChanges() throws {
-    let draft = TaskDraft(task: nil, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: nil, workspace: "c-1", zone: zone)
     #expect(!draft.edited)
     draft.fields.name = "Nightly"
     #expect(draft.edited)
@@ -120,7 +121,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func aNewTaskStartsOnAutomaticAndSavesNoAgentUntilOneIsPicked() throws {
-    let draft = TaskDraft(task: nil, console: "c-1", zone: zone, store: try store())
+    let draft = TaskDraft(task: nil, workspace: "c-1", zone: zone, store: try store())
     #expect(draft.automatic)
     let settled = draft.settled(store: try store(), now: 0, defaultName: "Default").choice
     #expect(draft.launch(settled) == TaskLaunch())
@@ -132,7 +133,7 @@ private typealias F = ProtocolFixtures
 
   @Test func automaticAndBackRestoresWhatThePickersHeld() throws {
     let store = try store()
-    let draft = TaskDraft(task: nil, console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: nil, workspace: "c-1", zone: zone, store: store)
     draft.pickAgent("claude")
     draft.picks.setModel("opus", agent: "claude")
     draft.adjustedSettings = true
@@ -145,7 +146,7 @@ private typealias F = ProtocolFixtures
   @Test func aSavedAutomaticLaunchKeepsItsSettingsUntilAnAgentIsPicked() throws {
     let store = try store()
     let saved = try task(launch: ["model": "m", "compatibility": ["x": true]])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone, store: store)
     #expect(draft.automatic)
     #expect(!draft.dirty(nil))
     #expect(draft.launch(nil) == TaskLaunch(model: .value("m"), compatibility: ["x": true]))
@@ -157,7 +158,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func pickingAutomaticSavesALaunchWithoutTheTasksAgent() throws {
-    let draft = TaskDraft(task: try task(), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(), workspace: "c-1", zone: zone)
     #expect(!draft.automatic)
     draft.pickAutomatic()
     #expect(try changes(draft).launch == TaskLaunch())
@@ -166,7 +167,7 @@ private typealias F = ProtocolFixtures
   @Test func anotherAgentTakesNoneOfTheFormerAgentsSettings() throws {
     let store = try store(agents: [("claude", "Claude"), ("codex", "Codex")])
     let saved = try task(launch: ["agent": "codex", "model": "gpt", "effort": "high", "compatibility": ["x": true]])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone, store: store)
     func launch() -> TaskLaunch {
       draft.launch(draft.settled(store: store, now: 0, defaultName: "Default").choice)
     }
@@ -181,7 +182,7 @@ private typealias F = ProtocolFixtures
   @Test func anAgentPickedAfterAutomaticTakesNoneOfTheFormerAgentsSettings() throws {
     let store = try store(agents: [("claude", "Claude"), ("codex", "Codex")])
     let saved = try task(launch: ["agent": "codex", "model": "gpt", "compatibility": ["x": true]])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone, store: store)
     draft.pickAutomatic()
     draft.pickAgent("claude")
     let launch = draft.launch(draft.settled(store: store, now: 0, defaultName: "Default").choice)
@@ -190,7 +191,7 @@ private typealias F = ProtocolFixtures
 
   @Test func automaticAfterASaveWritesNoSettingOfTheLaunchTheFormOpenedWith() throws {
     let automatic = try task(launch: ["model": "m", "compatibility": F.Fields()])
-    let draft = TaskDraft(task: automatic, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: automatic, workspace: "c-1", zone: zone)
     draft.pickAgent("codex")
     // The form reads the task afresh once its save is answered.
     draft.revert(to: try task(updatedAt: 2), zone: zone)
@@ -201,13 +202,13 @@ private typealias F = ProtocolFixtures
   /// The form's draft over a saved task of `launch`, with the launch it would save now.
   private func accountDraft(_ launch: F.Fields) throws -> (draft: TaskDraft, launch: () throws -> TaskLaunch) {
     let store = try store(agents: [("claude", "Claude"), ("codex", "Codex")])
-    let draft = TaskDraft(task: try task(launch: launch), console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: try task(launch: launch), workspace: "c-1", zone: zone, store: store)
     return (draft, { draft.launch(draft.settled(store: store, now: 0, defaultName: "Default").choice) })
   }
 
   @Test func aNewlyPickedAgentStartsOnTheAutomaticAccountAndANamedOneIsSaved() throws {
     let store = try store()
-    let draft = TaskDraft(task: nil, console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: nil, workspace: "c-1", zone: zone, store: store)
     func launch() -> TaskLaunch {
       draft.launch(draft.settled(store: store, now: 0, defaultName: "Default").choice)
     }
@@ -276,7 +277,7 @@ private typealias F = ProtocolFixtures
     }
     try setAccounts(["a", "b"])
     let saved = try task(launch: ["agent": "claude", "account": "a", "compatibility": F.Fields()])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone, store: store)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone, store: store)
     func launch() -> TaskLaunch {
       draft.launch(draft.settled(store: store, now: 0, defaultName: "Default").choice)
     }
@@ -293,7 +294,7 @@ private typealias F = ProtocolFixtures
   @Test func pickersThatBuiltTheSavedLaunchFollowAModelStoredElsewhere() throws {
     let store = try store()
     let draft = TaskDraft(
-      task: try task(launch: ["agent": "claude", "compatibility": F.Fields()]), console: "c-1", zone: zone,
+      task: try task(launch: ["agent": "claude", "compatibility": F.Fields()]), workspace: "c-1", zone: zone,
       store: store)
     func settled() -> LaunchChoice? { draft.settled(store: store, now: 0, defaultName: "Default").choice }
     draft.fields.prompt = "mine"
@@ -312,7 +313,7 @@ private typealias F = ProtocolFixtures
   @Test func pickersTheTaskComesToMatchFollowItFromThenOn() throws {
     let store = try store()
     let draft = TaskDraft(
-      task: try task(launch: ["agent": "claude", "compatibility": F.Fields()]), console: "c-1", zone: zone,
+      task: try task(launch: ["agent": "claude", "compatibility": F.Fields()]), workspace: "c-1", zone: zone,
       store: store)
     func settled() -> LaunchChoice? { draft.settled(store: store, now: 0, defaultName: "Default").choice }
     draft.fields.prompt = "mine"
@@ -347,7 +348,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func untouchedPickersFollowATaskThatBecomesAutomatic() throws {
-    let draft = TaskDraft(task: try task(), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.follow(try task(launch: ["compatibility": F.Fields()], updatedAt: 2), zone: zone, settled: nil)
     #expect(draft.automatic)
@@ -355,7 +356,7 @@ private typealias F = ProtocolFixtures
 
   @Test func aChangeIsNotFollowedWhileSavingOrWhenThereIsNone() throws {
     let saved = try task(prompt: "old")
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone)
     draft.follow(nil, zone: zone, settled: nil)
     draft.follow(saved, zone: zone, settled: nil)
     #expect(draft.saved == saved && draft.fields.prompt == "old")
@@ -365,7 +366,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func revertingDropsEveryEditAndReadsTheTaskAfresh() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.pickedIdentity = true
     draft.adjustedSettings = true
@@ -378,7 +379,7 @@ private typealias F = ProtocolFixtures
 
   @Test func aSavedLaunchIsKeptAsSavedUntilAPickerIsUsed() throws {
     let saved = try task(launch: ["agent": "codex", "model": "gpt", "effort": NSNull(), "compatibility": ["x": true]])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone)
     // With no picker used the agent, the account left to the target, the model, the effort left to the agent and the
     // switches are what the task holds.
     let kept = draft.launch(nil)
@@ -391,17 +392,17 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func aNewTaskIsAlwaysSavedAndNamesNoLaunchOfItsOwn() throws {
-    let draft = TaskDraft(task: nil, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: nil, workspace: "c-1", zone: zone)
     #expect(draft.dirty(nil))
     #expect(draft.saved == nil)
-    #expect(draft.fields.consoleID == "c-1" && draft.fields.projectID == nil)
+    #expect(draft.fields.workspaceID == "c-1" && draft.fields.projectID == nil)
     // With no settled picker there is nothing to save as the agent: the target's resolves at each run.
     #expect(draft.launch(nil).agent == nil)
   }
 
   @Test func aOneOffThatHasRunIsNotRefusedAsPastUnlessItsTimeIsChanged() throws {
     let saved = try task(schedule: ["kind": "once", "run_at": 1_000])
-    let draft = TaskDraft(task: saved, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: saved, workspace: "c-1", zone: zone)
     #expect(!draft.problems(now: 5_000).contains(.runAtPast))
     draft.fields.runAt = 2_000
     #expect(draft.problems(now: 5_000).contains(.runAtPast))
@@ -411,7 +412,7 @@ private typealias F = ProtocolFixtures
 
   @Test func aRenameMadeElsewhereIsNotUndoneByAnEditOfAnotherPart() throws {
     let draft = TaskDraft(
-      task: try task(launch: ["title": "Old", "agent": "codex", "compatibility": F.Fields()]), console: "c-1",
+      task: try task(launch: ["title": "Old", "agent": "codex", "compatibility": F.Fields()]), workspace: "c-1",
       zone: zone)
     draft.fields.prompt = "mine"
     draft.follow(
@@ -427,7 +428,7 @@ private typealias F = ProtocolFixtures
     let draft = TaskDraft(
       task: try task(
         launch: ["title": "Old", "agent": "codex", "bound_to": "s-1", "compatibility": F.Fields()], project: "p-1"),
-      console: "c-1", zone: zone)
+      workspace: "c-1", zone: zone)
     draft.fields.name = "Mine"
     draft.follow(
       try task(
@@ -439,7 +440,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func untouchedPickersShowTheLaunchNowSavedWhileTheFormHasEdits() throws {
-    let draft = TaskDraft(task: try task(), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.follow(
       try task(launch: ["agent": "claude", "compatibility": F.Fields()], updatedAt: 2), zone: zone, settled: nil)
@@ -452,7 +453,7 @@ private typealias F = ProtocolFixtures
   }
 
   @Test func aPartlyRefusedSaveKeepsTheEditsOverTheTaskAsItNowIs() throws {
-    let draft = TaskDraft(task: try task(prompt: "old"), console: "c-1", zone: zone)
+    let draft = TaskDraft(task: try task(prompt: "old"), workspace: "c-1", zone: zone)
     draft.fields.prompt = "mine"
     draft.fields.enabled = false
     // The update was stored, turning it off was refused: the form takes the stored task and keeps both edits.
@@ -475,13 +476,13 @@ private typealias F = ProtocolFixtures
         ControlOutput.Event.self,
         from: Data(
           F.snapshot(
-            consoles: [F.console(id: "c-1", name: "Ops")], providers: [F.provider(id: "claude", label: "Claude")]
+            workspaces: [F.workspace(id: "c-1", name: "Ops")], providers: [F.provider(id: "claude", label: "Claude")]
           ).utf8)))
-    let draft = TaskDraft(task: nil, console: "c-1", zone: zone)
+    let draft = TaskDraft(task: nil, workspace: "c-1", zone: zone)
     let settled = draft.settled(store: store, now: 0, defaultName: "Default")
     #expect(settled.choice?.choice.agent == "claude")
     #expect(!settled.blocked)
-    draft.fields.setConsole("gone")
+    draft.fields.setWorkspace("gone")
     #expect(draft.settled(store: store, now: 0, defaultName: "Default").choice == nil)
   }
 }

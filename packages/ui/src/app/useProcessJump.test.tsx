@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
+import { workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { ProcessJump } from "../process/processJump";
 import { DaemonProvider } from "../store";
 import { testDaemon } from "../test/testDaemon";
@@ -11,18 +11,18 @@ import { useProcessJump } from "./useProcessJump";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const first = consoleOf("c1", "First");
-const second = consoleOf("c2", "Second");
+const first = workspaceOf("c1", "First");
+const second = workspaceOf("c2", "Second");
 const project = projectOf("p", second.id, "App");
-const hub = sessionOf("hub", first.id, undefined, "Hub", "idle", { kind: "console" });
+const hub = sessionOf("hub", first.id, undefined, "Hub", "idle", { kind: "hub" });
 
 async function mount(asideFloats = false) {
-  const switchConsole = vi.fn();
+  const switchWorkspace = vi.fn();
   const openProjectPanel = vi.fn();
   const showPanel = vi.fn();
-  const daemon = testDaemon({ state: { consoles: new Map([[first.id, first], [second.id, second]]), projects: new Map([[project.id, project]]), sessions: new Map([[hub.id, hub]]) } });
+  const daemon = testDaemon({ state: { workspaces: new Map([[first.id, first], [second.id, second]]), projects: new Map([[project.id, project]]), sessions: new Map([[hub.id, hub]]) } });
   let jump!: (target: ProcessJump) => boolean;
-  function Probe() { jump = useProcessJump({ asideFloats, switchConsole, openProjectPanel, showPanel }); return null; }
+  function Probe() { jump = useProcessJump({ asideFloats, switchWorkspace, openProjectPanel, showPanel }); return null; }
   const element = document.body.appendChild(document.createElement("div"));
   const root = createRoot(element);
   await act(async () => root.render(<DaemonProvider value={daemon}><Probe /></DaemonProvider>));
@@ -32,30 +32,30 @@ async function mount(asideFloats = false) {
     let landed = false;
     await act(async () => { landed = jump(target); await Promise.resolve(); });
     return landed;
-  }, unmount, switchConsole, openProjectPanel, showPanel };
+  }, unmount, switchWorkspace, openProjectPanel, showPanel };
 }
 
-it("makes a project's console current and opens its Processes panel", async () => {
+it("makes a project's workspace current and opens its Processes panel", async () => {
   const jump = await mount();
   await jump.jump({ project: project.id });
-  expect(jump.switchConsole).toHaveBeenCalledWith(second.id);
+  expect(jump.switchWorkspace).toHaveBeenCalledWith(second.id);
   expect(jump.openProjectPanel).toHaveBeenCalledWith(project, "processes");
   expect(jump.showPanel).not.toHaveBeenCalled();
 });
 
-it("makes a console session's console current and opens that console session's Processes panel", async () => {
+it("makes a hub session's workspace current and opens that hub session's Processes panel", async () => {
   const jump = await mount();
-  await jump.jump({ consoleSession: hub.id });
-  expect(jump.switchConsole).toHaveBeenCalledWith(first.id);
-  expect(jump.showPanel).toHaveBeenCalledWith({ kind: "report", consoleSession: hub.id }, "processes");
+  await jump.jump({ hubSession: hub.id });
+  expect(jump.switchWorkspace).toHaveBeenCalledWith(first.id);
+  expect(jump.showPanel).toHaveBeenCalledWith({ kind: "report", hubSession: hub.id }, "processes");
   expect(jump.openProjectPanel).not.toHaveBeenCalled();
 });
 
-it("does nothing, and says so, for a project or console session that is gone", async () => {
+it("does nothing, and says so, for a project or hub session that is gone", async () => {
   const jump = await mount();
   expect(await jump.jump({ project: "gone" })).toBe(false);
-  expect(await jump.jump({ consoleSession: "gone" })).toBe(false);
-  expect(jump.switchConsole).not.toHaveBeenCalled();
+  expect(await jump.jump({ hubSession: "gone" })).toBe(false);
+  expect(jump.switchWorkspace).not.toHaveBeenCalled();
   expect(await jump.jump({ project: project.id })).toBe(true);
 });
 
@@ -74,9 +74,9 @@ it("sends focus into the Processes panel that is already shown", async () => {
   expect(document.activeElement).toBe(control);
 });
 
-it("sends focus into the Processes panel once it has rendered after the console switch", async () => {
+it("sends focus into the Processes panel once it has rendered after the workspace switch", async () => {
   const jump = await mount();
-  await jump.jump({ consoleSession: hub.id });
+  await jump.jump({ hubSession: hub.id });
   expect(document.activeElement).toBe(document.body);
   let control!: HTMLButtonElement;
   await act(async () => { control = addPanel().control; await Promise.resolve(); });
@@ -106,7 +106,7 @@ it("waits for no panel after the unmount, and ends the wait of an earlier jump w
   onTestFinished(() => { waits.mockRestore(); ends.mockRestore(); });
   const jump = await mount();
   await jump.jump({ project: project.id });
-  await jump.jump({ consoleSession: hub.id });
+  await jump.jump({ hubSession: hub.id });
   expect(waits).toHaveBeenCalledTimes(2);
   expect(ends).toHaveBeenCalledTimes(1);
   await jump.unmount();
