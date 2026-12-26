@@ -199,8 +199,8 @@ used for the footer copyright and the privacy policy's operator. These are the d
 not verified claims about AI performance or promises of fully autonomous development or guaranteed software quality.
 
 Section 06 combines local data handling, the source repository and MIT License, and platform availability.
-Its data-handling summary describes local application storage, no upload of code or conversations to Octoboard's
-own servers, and configured agents and tools connecting to their providers. The open-source panel states that
+Its summary says the app does not upload code or conversations to the operator’s servers. Optional iOS notifications
+use the operator’s push service. Configured agents and tools connect to their providers. The open-source panel states that
 Octoboard is free and open source under the MIT License.
 
 The nine questions in section 07 cover setup, data handling, independent project sessions and subagents, providers,
@@ -214,7 +214,8 @@ receive a hover background; an expanded question and its answer share a uniform 
   and the agent continues loading project instructions, Skills, hooks and MCP servers. Additional accounts use
   separate configurations and can optionally share supported parts of the default configuration. An agent with
   the appropriate MCP tools configured can use them to control a browser or an iOS simulator.
-- Data: application data stays local, and code and conversations are not uploaded to Octoboard's own servers.
+- Data: the app does not upload code or conversations to the operator’s servers. Optional iOS notifications use
+  the operator’s push service.
   Visitors use their own accounts and subscriptions or configured services for their chosen agents.
   Those tools manage credentials and native conversation records and send prompts, code and related context to the
   configured providers under those providers' policies. Collaboration also passes task descriptions, progress and
@@ -325,19 +326,15 @@ application behavior is described in `docs/product/remote-daemons.md`.
 
 Platform availability appears within the local-data and open-source section, before the questions. Its five entries have
 equal visual weight in a desktop row and become a compact list of icons and text on small screens, in the order macOS,
-Windows, Linux, iOS, Android. The macOS, Windows and Linux entries use brighter text: macOS and Windows identify those
-apps as beta, and Linux identifies a server in beta. The section introduction describes the macOS and Windows apps and
-the Linux server as betas, describes reaching the Linux server over SSH from a desktop app or browser, and
-identifies the iOS and Android apps as planned.
-Linux is the server form (see `docs/product/server-form.md`), not a Linux desktop app. The site does not give an
-availability date.
+Windows, Linux, iOS, Android. The macOS, Windows, Linux and iOS entries use brighter text. The first three
+identify the desktop apps and Linux server as betas. The introduction describes reaching the Linux server over SSH
+from a desktop app or browser. Linux is the server form (see `docs/product/server-form.md`).
 
-After the list, a note in the visitor's language says that each system's requirements, and a link to its installation
-guide, are on the download page, followed by a Download link to the localized download page.
-
-Status: not implemented — the iOS and Android apps. Each appears with a platform icon, the shared planned badge, and no
-download or availability date. The homepage Markdown includes the same introduction, the same status for each row, the
-note and its link.
+The iOS entry says TestFlight. The introduction explains that testing starts with version 0.3.0. Android alone
+carries the planned badge. Neither mobile entry has a download link. The download page link below covers requirements
+and installation guides for macOS, Windows and Linux. The homepage Markdown carries the same introduction, statuses
+and link. The local data section and the FAQ distinguish optional iOS push notifications from code and conversations,
+which the application does not upload to the operator’s servers.
 
 ## Motion and accessibility
 

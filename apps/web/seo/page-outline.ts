@@ -79,10 +79,10 @@ export const availablePlatforms = [
   { name: "macOS", icon: "apple-logo", status: "platformsBetaStatus" },
   { name: "Windows", icon: "windows-logo", status: "platformsBetaStatus" },
   { name: "Linux", icon: "linux-logo", status: "platformsServerStatus" },
+  { name: "iOS", icon: "apple-logo", status: "platformsIosStatus" },
 ] as const;
 
 export const plannedPlatforms = [
-  { name: "iOS", icon: "apple-logo", status: "remoteBadge" },
   { name: "Android", icon: "android-logo", status: "remoteBadge" },
 ] as const;
 
@@ -135,12 +135,26 @@ export const workflowNodes = workflowProjects.map((project) => ({
 
 export const privacySections = [
   "Local",
+  "RemoteHosts",
+  "Mobile",
+  "Push",
+  "Retention",
   "Agents",
   "Sharing",
   "Website",
   "Contact",
-  "RemoteHosts",
 ] as const;
+
+export function privacyValues(language: string) {
+  const numbers = new Intl.NumberFormat(language);
+  return {
+    host: "push.octoboard.dev",
+    days: numbers.format(30),
+    recoveryDays: numbers.format(30),
+    hours: numbers.format(24),
+    minutes: numbers.format(10),
+  };
+}
 
 export const githubPrivacyUrl =
   "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement";

@@ -98,6 +98,7 @@ export const PROTOCOL_SCHEMA = ["contracts/"];
 
 // The signing vectors of the push contract, which a test of the push service holds its own signatures to.
 export const PUSH_READS_CONTRACT = ["contracts/push/v1-vectors.json"];
+export const WEB_READS_PUSH = ["apps/push-worker/src/limits.mjs"];
 
 // Markdown the daemon reads with `include_str!`, which the daemon rule's Markdown exclusion would otherwise leave
 // unchecked: the agent instructions compiled into the compatibility sources, the built-in orchestration plugin's skill,
@@ -334,6 +335,7 @@ export const RULES = [
   { match: DAEMON_READS_NATIVE, consumers: ["verify", "daemon", "native"], why: "read by the daemon (include_str!/include_bytes! or a test)" },
   { match: NATIVE_READS_DAEMON, consumers: ["verify", "daemon", "native"], why: "desktop shell tests read the bodies a daemon test writes and the values daemon tests pin for the shell" },
   { match: WEB_READS_NATIVE, consumers: ["verify", "web", "native"], why: "a website test holds the install script's key to the updater's" },
+  { match: WEB_READS_PUSH, consumers: ["verify", "web", "push"], why: "the website checks its privacy disclosures against the push service retention periods" },
   { match: WEB_READS_DAEMON, consumers: ["verify", "web", "daemon"], why: "a website test holds the example unit's port to the install script's and verifies the daemon's signed update fixtures" },
   { match: WEB_READS_DOCS, consumers: ["verify", "web", "docs"], why: "a website test checks that every docs page the website links to exists in every language" },
   { match: WEB_IMPORTS_DESKTOP, consumers: ["verify", "web", "desktop"], why: "a website test imports the release manifest builder" },

@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { LANGUAGES } from "@octoboard/ui/languages";
+import { BINDING_LIFETIME, ENDED_BINDING_KEPT, GRANT_LIFETIME, IP_PAIRS, OCCURRENCE_KEPT, PHONE_SENDS, DAEMON_SENDS, PURGE_INTERVAL } from "../../push-worker/src/limits.mjs";
 import { formatPrivacyDate } from "../seo/privacy-date.ts";
-import { featureGroups, homeFeatures, homeSections, previewScenarios, remoteGuidePage } from "../seo/page-outline.ts";
+import { featureGroups, homeFeatures, homeSections, previewScenarios, privacyValues, remoteGuidePage } from "../seo/page-outline.ts";
 import { renderRemoteRedirectPages, renderRetiredLocalePages } from "../seo/redirect-pages.ts";
 import { readLocaleMessages, renderAgentFiles } from "../seo/agent-documents.ts";
 import { downloadTabs, fallbackDownloads, type Downloads } from "../seo/downloads.ts";
@@ -438,14 +439,26 @@ test("agent documents follow the pages and carry the download and install inform
       const guide = `[${catalog.downloadGuideLink}](${docsPath(siteUrl, locale.code, tab.docsPage)})`;
       assert.ok(download.includes(guide), `${locale.code}: ${tab.id} installation guide`);
     }
-    for (const key of ["faqProjectIsolationAnswer", "faqAgentChoiceAnswer"]) {
-      const answer = catalog[key].replaceAll("{appName}", "Octoboard");
-      assert.ok(body.includes(answer), `${locale.code}: current FAQ answer`);
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!/^faq.+(Question|Answer)$/.test(key)) continue;
+      assert.ok(body.includes(value.replaceAll("{appName}", "Octoboard")), `${locale.code}: missing ${key}`);
     }
+    assert.ok(body.includes(catalog.platformsIntroduction));
+    assert.ok(body.includes("- iOS: TestFlight"));
+    assert.ok(body.includes(`- Android: ${catalog.remoteBadge}`));
     const privacy = files[markdownFile(locale.code === "en" ? "/privacy/" : `/${locale.code}/privacy/`)];
     assert.ok(privacy.includes(formatPrivacyDate(locale.language)));
     assert.ok(privacy.includes(catalog.privacyWebsiteConsentBody));
     assert.ok(privacy.includes(catalog.privacyRemoteHostsBody));
+    assert.ok(privacy.includes(catalog.privacyMobileBody));
+    assert.ok(privacy.includes("push.octoboard.dev"));
+    const values: Record<string, string> = privacyValues(locale.language);
+    for (const key of ["privacyPushBody", "privacyRetentionBody"]) {
+      const paragraphs = catalog[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+      assert.doesNotMatch(paragraphs, /[{}]/);
+      assert.ok(privacy.includes(paragraphs), `${locale.code}: missing ${key}`);
+    }
+    assert.ok(privacy.includes(catalog.privacyRetentionTitle));
     const guide = docsPath(siteUrl, locale.code, remoteGuidePage);
     assert.ok(body.includes(`[${catalog.remoteGuideLink}](${guide})`), locale.code);
     assert.ok(download.includes(`[${catalog.downloadSshGuideLink}](${guide})`), locale.code);
@@ -500,7 +513,7 @@ test("agent documents follow the pages and carry the download and install inform
   assert.match(llms, /macOS on Apple silicon and Intel · Windows on x64 and arm64 · Linux server on x86_64 and aarch64 · Beta/);
   assert.match(llms, /macOS: Beta/);
   assert.match(llms, /Windows: Beta/);
-  assert.match(llms, /Requirements for each system, and a link to its installation guide, are on the download page\./);
+  assert.match(llms, /See the download page for macOS, Windows and Linux requirements and installation guides\./);
   assert.equal(llms.includes("installation steps for each system are on the download page"), false);
   assert.match(llms, /Linux: Server · Beta/);
   assert.ok(llms.includes("curl --proto '=https' --tlsv1.2 -fsSL https://octoboard.dev/install.sh | sh"));
@@ -522,7 +535,7 @@ test("agent documents follow the pages and carry the download and install inform
   );
   assert.ok(llms.includes("[Docs](https://octoboard.dev/docs/)"));
   assert.equal(llms.includes("Windows: Planned"), false);
-  assert.match(llms, /iOS: Planned/);
+  assert.match(llms, /iOS: TestFlight/);
   assert.match(llms, /Android: Planned/);
   assert.match(llms, /\[All releases\]\(https:\/\/github\.com\/baijunjie\/octoboard\/releases\)/);
   assert.match(llms, /\[all languages\]\(https:\/\/octoboard\.dev\/llms-full\.txt\)/);
@@ -607,13 +620,25 @@ test("agent entry links resolve and language bundles contain only their own page
   }
 });
 
-test("the policy revision date stays on November 24 across time zones", () => {
+test("privacy retention periods match the push service", () => {
+  const { days, hours, minutes } = privacyValues("en");
+  assert.equal(Number(days) * 86400, BINDING_LIFETIME);
+  assert.equal(Number(days) * 86400, ENDED_BINDING_KEPT);
+  assert.equal(Number(minutes) * 60, GRANT_LIFETIME);
+  assert.equal(Number(hours) * 3600, OCCURRENCE_KEPT);
+  for (const limit of [IP_PAIRS, PHONE_SENDS, DAEMON_SENDS]) {
+    assert.equal(Number(hours) * 3600, limit.window);
+  }
+  assert.equal(PURGE_INTERVAL, 3600);
+});
+
+test("the policy revision date stays on December 27 across time zones", () => {
   const previous = process.env.TZ;
   try {
     for (const zone of ["Pacific/Honolulu", "Asia/Tokyo", "UTC"]) {
       process.env.TZ = zone;
-      assert.equal(formatPrivacyDate("en"), "November 24, 2026");
-      assert.equal(formatPrivacyDate("zh-CN"), "2026年11月24日");
+      assert.equal(formatPrivacyDate("en"), "December 27, 2026");
+      assert.equal(formatPrivacyDate("zh-CN"), "2026年12月27日");
     }
   } finally {
     if (previous === undefined) delete process.env.TZ;

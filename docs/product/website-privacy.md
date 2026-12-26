@@ -5,11 +5,11 @@
 The privacy page identifies the project's shared author as the operator, using the same name as the developer's
 statement and footer copyright in every language without translating it, and gives `support@octoboard.dev` for
 privacy questions.
-Its last-updated date is the policy revision date, November 24, 2026, displayed in the page's language; it does not
+Its last-updated date is the policy revision date, December 27, 2026, displayed in the page's language; it does not
 change with the build time, visit time or visitor's time zone. Its disclosures distinguish:
 
-- application configuration and session data stored locally, with no upload of code, conversations, or usage data
-  to servers operated by that operator;
+- settings stored locally and session data on the computer running the agents. The app does not upload code or conversations
+  to servers operated by the project;
 - third-party agents and tools, which can send data to their configured providers under those providers' policies;
 - repository operations, including remote status checks, which can contact configured Git remotes;
 - task information passed between agent sessions, which can consequently reach more than one provider;
@@ -21,10 +21,34 @@ change with the build time, visit time or visitor's time zone. Its disclosures d
   its Google Analytics cookies (see "Analytics consent"); GitHub Pages also logs visitor IP
   addresses for security, with a link to GitHub's privacy statement;
 - information voluntarily supplied through email or GitHub Issues, including the visibility of public issues;
-- SSH connections and the data they leave on the host and the client, described under "Remote connections and data".
+- desktop SSH connections and the data they leave on the host and the client, described under "Remote connections and data";
+- the iPhone and iPad app and its optional push service, including how to request deletion.
 
 The local-data explanation is not a promise that all workflow data remains on one device. There is no separate
 website terms page; the software's license is linked separately from the privacy policy.
+
+## iPhone and iPad
+
+The page explains what can enter device backups, which keys stay in the device keychain, how entered credentials
+stay in memory and why the app uses the camera, Face ID and local network. Attachments can reach the selected
+computer before the message is sent. Its administrator handles remote deletion. Apple processes TestFlight
+diagnostics and feedback and shares them with the developer. With permission the app adds a public key to the
+computer’s `authorized_keys`. Removal can fail, leaving the key there.
+
+Allowing notifications automatically registers compatible connected computers. The page identifies the operator’s
+Cloudflare-hosted service and Apple’s delivery role, the identifiers, encrypted device tokens, event metadata,
+delivery outcomes and usage counters involved, and how token and IP hashes enforce limits. It distinguishes generic
+push notifications from previews generated on the device that can show device, session, project or task names
+and reasons for failure. These data support delivery, deduplication, abuse prevention and revocation, with no advertising or tracking.
+
+The page gives the service’s retention periods for device tokens, ended registrations, unused pairing requests,
+delivery records, counters and IP hashes, including hourly cleanup (see [Retention](../../apps/push-worker/README.md#retention)).
+It explains how to request cancellation by removing a saved computer or disabling notifications and reopening the
+app online. Failed requests retry on opening the app or reconnecting. Disconnecting leaves notifications active.
+The page advises removing devices before uninstalling to revoke each device’s push registration and delete its SSH
+key. The separate push signing key can remain in the keychain after uninstallation. The page gives a deletion
+contact. Cloudflare recovery copies can persist for up to 30 more days under
+[point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/). See [Notification settings](notification-settings.md).
 
 ## Analytics consent
 

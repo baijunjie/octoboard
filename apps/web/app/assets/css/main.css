@@ -452,6 +452,7 @@ select:focus-visible {
 }
 .privacy-section > div {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .privacy-section h2 {
   font-size: 24px;

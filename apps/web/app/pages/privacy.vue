@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { githubPrivacyUrl, privacySections } from "../../seo/page-outline";
+import { githubPrivacyUrl, privacySections, privacyValues } from "../../seo/page-outline";
 import { formatPrivacyDate } from "../../seo/privacy-date";
 import { localeByCode } from "../../seo/site-seo";
 
 const { t } = useSiteCopy();
 const { locale } = useI18n();
-const updatedDate = computed(() => formatPrivacyDate(localeByCode(locale.value).language));
+const language = computed(() => localeByCode(locale.value).language);
+const updatedDate = computed(() => formatPrivacyDate(language.value));
+const values = computed(() => privacyValues(language.value));
 const config = useRuntimeConfig();
 const localePath = useLocalePath();
 useSeoMeta({
@@ -36,8 +38,8 @@ useSeoMeta({
         <span class="privacy-number">0{{ index + 1 }}</span>
         <div>
           <h2>{{ t(`privacy${section}Title`) }}</h2>
-          <p>
-            {{ t(section === "Website" ? "privacyWebsiteConsentBody" : `privacy${section}Body`) }}
+          <p class="preserve-lines">
+            {{ t(section === "Website" ? "privacyWebsiteConsentBody" : `privacy${section}Body`, values) }}
           </p>
           <a
             v-if="section === 'Website'"

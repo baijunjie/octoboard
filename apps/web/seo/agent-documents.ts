@@ -27,6 +27,7 @@ import {
   homeSteps,
   plannedPlatforms,
   privacySections,
+  privacyValues,
   remoteGuidePage,
   workflowNodes,
 } from "./page-outline.ts";
@@ -303,7 +304,7 @@ function homeMarkdown(copy: AgentCopy, locale: SiteLocale): string {
 
 function privacyMarkdown(copy: AgentCopy, locale: SiteLocale): string {
   const messages = catalog(copy, locale.code);
-  const params = valuesFor(copy);
+  const params = { ...valuesFor(copy), ...privacyValues(locale.language) };
   const text = (key: string) => message(messages, key, params);
   const canonical = copy.siteUrl + localizedPath(locale.code, "privacy/");
   const home = markdownUrl(copy.siteUrl, `/${localizedPath(locale.code, "")}`);
