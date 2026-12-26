@@ -7,8 +7,8 @@
 
 ## Status
 
-No gate has passed. On 2026-12-24 only public documentation was read and a local stand-in for APNs was run.
-Outbound HTTP/2 is the largest risk, so it is probed first. Work done locally before E1 passes may have to be dropped.
+E1 passed on Workers Free on 2026-12-26. All six probes received the expected APNs refusal.
+E2–E4 remain untested. Signing, cost and delivery are still open and remote delivery remains disabled.
 
 ## Verification stages
 
@@ -34,7 +34,7 @@ service address built in, so that a build of it contacts nothing.
   with an error on Free is billed on Paid. Before E3, verify push capability, provisioning, the signed APS
   environment, topic and matching Apple team. Account for any Apple membership requirement separately from Worker
   usage. Stop if new spending would be required.
-- [ ] **E1.** From a temporary deployed Worker with fixed destinations and no secrets, send an alert request with no
+- [x] **E1.** From a temporary deployed Worker with fixed destinations and no secrets, send an alert request with no
   `authorization` header and an all-zero device token to the APNs sandbox and production hosts. Send it from every
   kind of handler the design would use: request, scheduled and Durable Object alarm. Expect APNs' own answer, a 403
   `MissingProviderToken` with an `apns-id`. Send at most 20 requests per host, because APNs may block a provider that
@@ -81,11 +81,37 @@ an external stage.
 
 Leave out device tokens, JWTs, key and team IDs, account names, Worker URLs and device identifiers.
 
+### E1 transport on 2026-12-26 (UTC)
+
+The operator confirmed Workers Free and deployed one private probe at about 13:41 with compatibility date
+`2026-10-01`. The Cron Trigger was configured at 13:41:18 and first fired about five minutes later. It invoked
+the request handler through a loopback service binding, then ran its own pair and set a Durable Object alarm.
+Each handler sent an unsigned alert to the all-zero device token on each host. Persistent claims limited each
+pair to one run. Each host received three requests, with no reset or retry.
+
+| Gate and stage | When and with what | Expected and observed | Correlation | Result |
+|---|---|---|---|---|
+| E1 transport | 13:46:37 · request · api.sandbox.push.apple.com | 403 `MissingProviderToken` as expected | `B434CB63` | Pass (n=1) |
+| E1 transport | 13:46:38 · request · api.push.apple.com | 403 `MissingProviderToken` as expected | `229B7DFF` | Pass (n=1) |
+| E1 transport | 13:46:38 · scheduled · api.sandbox.push.apple.com | 403 `MissingProviderToken` as expected | `C29065EB` | Pass (n=1) |
+| E1 transport | 13:46:39 · scheduled · api.push.apple.com | 403 `MissingProviderToken` as expected | `45545DB0` | Pass (n=1) |
+| E1 transport | 13:46:44 · alarm · api.sandbox.push.apple.com | 403 `MissingProviderToken` as expected | `D743EFFF` | Pass (n=1) |
+| E1 transport | 13:46:45 · alarm · api.push.apple.com | 403 `MissingProviderToken` as expected | `09C63E5C` | Pass (n=1) |
+
+All six APNs responses included an `apns-id` (first eight characters above). This supports HTTP/2 reachability
+under Apple's connection requirements. The Worker could not directly observe protocol negotiation or connection
+reuse. Public ingress, concurrency and a cold versus warm comparison were outside this single run. All seven
+platform invocations reported `ok`. Integer `cpuTime` readings of 0–2 ms give no E2 CPU evidence.
+
+At 13:47 the retirement deployment cleared the trigger and reported `Deleted: ProbeGate`. The operator then
+deleted the Worker. The API returned 10007 (missing Worker) and the dashboard listed neither Worker nor
+Durable Object namespace.
+
 ## Notes for the developer
 
 Documentation read on 2026-12-24; check it again at each stage.
 
-- **HTTP/2 is unsettled.** Apple requires it. Cloudflare's [Fetch API](https://developers.cloudflare.com/workers/runtime-apis/fetch/)
+- **HTTP/2 evidence is deployment-specific.** Apple requires it. Cloudflare's [Fetch API](https://developers.cloudflare.com/workers/runtime-apis/fetch/)
   does not say what a Worker negotiates. In [workerd issue 4841](https://github.com/cloudflare/workerd/issues/4841) a
   maintainer says that workerd has no HTTP/2 and that production “apparently” upgrades in Cloudflare's proxy. The
   issue's author reports that a deployed Worker reached APNs, while another user reported on 2026-12-01 that fetch
