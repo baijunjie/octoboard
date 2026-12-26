@@ -738,6 +738,56 @@
       ],
       "description": "One piece of work a session's agent left running in the background when its turn ended: a\nshell command, a monitor, an MCP call or an agent, as the agent itself lists it."
     },
+    "BoxWait": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/BoxWaitReason"
+        },
+        "place": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "The message's place, from 0, in the order the messages waiting on the box are written in,\nthe composer queue's and the held ones ([`HeldMessage`]) together."
+        },
+        "within_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How long from now, at the latest, the message is written into the box as it stands, in\nmilliseconds: a length and not a time, as the client's clock may differ. Only for `text`\nand `unreadable`."
+        }
+      },
+      "required": [
+        "reason",
+        "place"
+      ],
+      "description": "A message's wait on the session's input box."
+    },
+    "BoxWaitReason": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "text",
+          "description": "The box holds text that is not the message's."
+        },
+        {
+          "type": "string",
+          "const": "unreadable",
+          "description": "The box cannot be read; a list or another view may cover it."
+        },
+        {
+          "type": "string",
+          "const": "sending",
+          "description": "On its way in: the user ended the wait (`send_queued_message`, `send_waiting_message`) of it\nor of one behind it, or it has gone in and its outcome is not known yet."
+        },
+        {
+          "type": "string",
+          "const": "behind",
+          "description": "A message written before this one waits on the box."
+        }
+      ],
+      "description": "What a message that delivery holds for the session's input box waits for."
+    },
     "BranchInfo": {
       "type": "object",
       "properties": {
@@ -4980,6 +5030,17 @@
               },
               "description": "The composer queue of every session that has queued messages, sent by every daemon\nthat keeps one; absent from one that predates it, and a client then offers no queue."
             },
+            "held_messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionHeldMessages"
+              },
+              "description": "The messages on no composer queue that wait on their session's input box, of every\nsession that has any, sent by every daemon that tells of them; absent from one that\npredates them, whose `message_waits_on_input` a client then shows instead."
+            },
+            "push_service": {
+              "description": "The push service the daemon sends alerts to phones through; absent from a daemon that\nhas none configured or predates them, and a client then offers no remote notifications\nand sends none of their requests.",
+              "$ref": "#/$defs/PushService"
+            },
             "type": {
               "type": "string",
               "const": "snapshot"
@@ -7306,6 +7367,30 @@
         {
           "type": "object",
           "properties": {
+            "session": {
+              "type": "string"
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HeldMessage"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "session_held_messages"
+            }
+          },
+          "required": [
+            "type",
+            "session",
+            "messages"
+          ],
+          "description": "The messages on no composer queue that wait on the session's input box changed: all of\nthem, in the order they are written in, empty once none waits."
+        },
+        {
+          "type": "object",
+          "properties": {
             "id": {
               "type": [
                 "string",
@@ -8383,6 +8468,113 @@
                 "null"
               ]
             },
+            "binding": {
+              "type": "string"
+            },
+            "grant_expires_at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "type": {
+              "type": "string",
+              "const": "push_binding_created"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "binding",
+            "grant_expires_at"
+          ],
+          "description": "The reply to `create_push_binding`: the binding the push service made, which the app enrolls\nwith it before `grant_expires_at`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "binding": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/PushBindingState"
+            },
+            "sending": {
+              "$ref": "#/$defs/PushSending"
+            },
+            "type": {
+              "type": "string",
+              "const": "push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "binding",
+            "state",
+            "sending"
+          ],
+          "description": "The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with\nthe daemon, and whether the daemon can send at the moment."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "binding": {
+              "type": "string"
+            },
+            "occurrence": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/PushOccurrenceState"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "task": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "push_occurrence"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "binding",
+            "occurrence",
+            "state",
+            "session",
+            "task"
+          ],
+          "description": "The reply to `get_push_occurrence`: what the alert is about now. While `state` is `current`\nor `over`, one of `session` and `task` names it and the other is null; both are null\notherwise."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "code": {
               "type": "string"
             },
@@ -9258,6 +9450,92 @@
         "revert_gate"
       ],
       "description": "The values the git workflow settings take, application-wide or resolved for a project."
+    },
+    "HeldMessage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/HeldSource"
+        },
+        "text": {
+          "type": "string",
+          "description": "Its whole text, without the header that names a sending session to the agent."
+        },
+        "wait": {
+          "$ref": "#/$defs/BoxWait"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "text",
+        "wait"
+      ],
+      "description": "A message on no composer queue that delivery holds for the session's input box, for clients to\nshow among the session's waiting messages. It cannot be edited, moved, transferred or withdrawn;\n`send_waiting_message` ends its wait."
+    },
+    "HeldSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "session"
+            }
+          },
+          "required": [
+            "kind",
+            "session"
+          ],
+          "description": "Another session: an instruction, a report or information."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "octoboard"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "Octoboard itself: a notice, the answers to a question set."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "user"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "The user, by a way other than the composer queue, or in a message the queue wrote already\nand delivery writes again."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "Another session, which the daemon can no longer name."
+        }
+      ],
+      "description": "Who wrote a held message."
     },
     "HistoryMessage": {
       "type": "object",
@@ -10574,6 +10852,46 @@
         }
       ],
       "description": "What the prompt asks, by its `kind`. A client shows the terminal for a `kind` it does not\nknow: later daemons of the same generation may add kinds."
+    },
+    "ItemPlace": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "library",
+          "description": "Octoboard's extension library."
+        },
+        {
+          "type": "string",
+          "const": "user",
+          "description": "The user's own configuration of an agent, the plugins enabled there included."
+        },
+        {
+          "type": "string",
+          "const": "project",
+          "description": "The project's configuration of an agent."
+        }
+      ],
+      "description": "Whose configuration an item comes from. More may be added within a generation: a client says\nnothing of a place it does not know."
+    },
+    "ItemSource": {
+      "type": "object",
+      "properties": {
+        "place": {
+          "$ref": "#/$defs/ItemPlace"
+        },
+        "agent": {
+          "type": "string",
+          "description": "The name of the agent whose configuration it is; absent for the library."
+        },
+        "plugin": {
+          "type": "string",
+          "description": "The plugin that holds it, where one does."
+        }
+      },
+      "required": [
+        "place"
+      ],
+      "description": "Where an item a launch had for its session comes from."
     },
     "KeepAwakeWhen": {
       "oneOf": [
@@ -12519,6 +12837,123 @@
       ],
       "description": "What a `pull_project_branch` did to the project's current branch (`Event::ProjectBranchPulled`)."
     },
+    "PushBindingState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "pending",
+          "description": "Created, and not reported as enrolled yet (`update_push_binding`): nothing is sent to it."
+        },
+        {
+          "type": "string",
+          "const": "active",
+          "description": "Alerts are sent to it."
+        },
+        {
+          "type": "string",
+          "const": "needs_token",
+          "description": "The service refused the phone's token: nothing is sent until a higher generation is\nreported."
+        },
+        {
+          "type": "string",
+          "const": "revoking",
+          "description": "Its revocation was asked for and the service has not confirmed it. Nothing is sent to it."
+        },
+        {
+          "type": "string",
+          "const": "revoked",
+          "description": "The service confirmed its revocation, which is final."
+        },
+        {
+          "type": "string",
+          "const": "expired",
+          "description": "The end the daemon was last told of has passed. A report of a later refresh makes it active\nagain."
+        },
+        {
+          "type": "string",
+          "const": "unknown",
+          "description": "The daemon holds no such binding: never created here, or forgotten since."
+        }
+      ],
+      "description": "Where a binding stands with the daemon. A client takes a state it does not know as a binding\nthat may not deliver, and revokes nothing because of it."
+    },
+    "PushEnvironment": {
+      "type": "string",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "description": "The APNs environment a push service sends to."
+    },
+    "PushOccurrenceState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "current",
+          "description": "Its session or task exists, and a wait is still the same wait."
+        },
+        {
+          "type": "string",
+          "const": "over",
+          "description": "Its session exists, and the wait it announced has ended."
+        },
+        {
+          "type": "string",
+          "const": "gone",
+          "description": "Its session was archived or deleted, or its task deleted."
+        },
+        {
+          "type": "string",
+          "const": "unknown",
+          "description": "The daemon sent no such occurrence to that binding, or no longer keeps it."
+        }
+      ],
+      "description": "What an alert's occurrence is about now."
+    },
+    "PushSending": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ready"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "degraded",
+          "description": "The service has failed repeatedly, so alerts may be late or missing for now."
+        },
+        {
+          "type": "string",
+          "const": "halted",
+          "description": "Nothing is sent until the daemon is configured again: none is configured, or the service\nrefuses this daemon."
+        }
+      ],
+      "description": "Whether the daemon can send alerts at the moment, whichever the binding."
+    },
+    "PushService": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "description": "The service's `https` origin: scheme, host and any port that is not the default, in\nlowercase with no trailing slash."
+        },
+        "topic": {
+          "type": "string",
+          "description": "The bundle ID of the app the service sends to. An app with another one cannot be enrolled."
+        },
+        "environment": {
+          "$ref": "#/$defs/PushEnvironment",
+          "description": "The APNs environment the service sends to, which has to be the app's own."
+        }
+      },
+      "required": [
+        "origin",
+        "topic",
+        "environment"
+      ],
+      "description": "The push service this daemon sends alerts through, as its own configuration names it\n(`snapshot.push_service`). A daemon with none, an older one included, sends no `push_service`,\nand a client then offers no remote notifications and sends none of their requests."
+    },
     "Question": {
       "type": "object",
       "properties": {
@@ -12674,6 +13109,10 @@
         "created_at": {
           "type": "integer",
           "format": "int64"
+        },
+        "wait": {
+          "description": "The message's wait on the session's input box, while delivery holds it for one: absent on\na message that is not being sent, one waiting on something else, and one whose wait is\nstill too short to tell.",
+          "$ref": "#/$defs/BoxWait"
         }
       },
       "required": [
@@ -13625,7 +14064,7 @@
           "description": "The started session's title; absent or blank names it as `open_session` does by default."
         },
         "agent": {
-          "description": "Absent takes the project's default agent, else the console's, at each run.",
+          "description": "Absent, with no `account` either, leaves it to each run: the project's default agent, else\nthe console's, or the next added agent when none of its accounts can be used. Absent beside\nan account, it is that account's agent.",
           "$ref": "#/$defs/Agent"
         },
         "account": {
@@ -13633,7 +14072,7 @@
             "string",
             "null"
           ],
-          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run; an explicit `null` chooses the default account."
+          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run, or another account of the agent when that one cannot be used; an\nexplicit `null` chooses the default account. A run keeps to the account named here."
         },
         "model": {
           "type": [
@@ -14354,6 +14793,25 @@
       ],
       "description": "How much the main conversation's latest request carried, as the agent's own session record\nshows it: a gauge of whether continuing the session is getting expensive, not a running total."
     },
+    "SessionHeldMessages": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HeldMessage"
+          }
+        }
+      },
+      "required": [
+        "session",
+        "messages"
+      ],
+      "description": "The messages of a session held for its input box, in the order they are written in."
+    },
     "SessionKind": {
       "type": "string",
       "enum": [
@@ -14800,7 +15258,7 @@
         },
         "auto_select_account": {
           "type": "boolean",
-          "description": "Whether a new session whose account was left out runs on the account of its agent whose\nweekly quota resets soonest and still has some left. Off unless the user turned it on.\nWithout a weekly pick, try the inherited account, then the first usable in saved order.\nA new session with no named agent or account also tries other installed, added agents in\nadded order when the preferred agent has no usable account. A resume, switch or handoff\nkeeps its target agent."
+          "description": "Whether a new session whose account was left out runs on the account of its agent whose\nweekly quota resets soonest and still has some left. Off unless the user turned it on.\nOff, and without a weekly pick, the choice starts from the inherited account; when that one\ncannot be used, the first usable one in saved order is taken either way. It never moves a\nsession to another agent."
         },
         "auto_switch_on_usage_limit": {
           "type": "boolean",
@@ -15443,6 +15901,14 @@
         "other": {
           "type": "string",
           "description": "The name of the other item the reason is about (`holds_name_taken`)."
+        },
+        "source": {
+          "description": "Where it comes from, absent where that is not known.",
+          "$ref": "#/$defs/ItemSource"
+        },
+        "kept": {
+          "description": "Where the item that has the name in the session comes from (`name_repeated`), absent where that\nis not known.",
+          "$ref": "#/$defs/ItemSource"
         }
       },
       "required": [

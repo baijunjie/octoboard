@@ -3135,7 +3135,28 @@
             "session",
             "message"
           ],
-          "description": "Sends a waiting queued message now, whatever its mode and the session's status, through the\nsession's message delivery under its own holds. A session with no process is resumed as\n`resume_session` resumes it, and the message handed over once it can take one. Answered\nwith `ack` once delivery has taken the message (written or queued) or the resume has\nstarted; a refusal is answered with its error and also set as the message's `failure`.\nRefused with `queued_message_not_found` and `queued_message_sending`."
+          "description": "Sends a waiting queued message now, whatever its mode and the session's status, through the\nsession's message delivery under its own holds. A session with no process is resumed as\n`resume_session` resumes it, and the message handed over once it can take one. Answered\nwith `ack` once delivery has taken the message (written or queued) or the resume has\nstarted; a refusal is answered with its error and also set as the message's `failure`.\nFor a message waiting on the session's input box (`QueuedMessage::wait`), ends its wait and\nthose of the messages before it, as `send_waiting_message` does. Refused with\n`queued_message_not_found` and `queued_message_sending`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "send_waiting_message"
+            }
+          },
+          "required": [
+            "type",
+            "session",
+            "message"
+          ],
+          "description": "Ends the wait on the session's input box of the held message `message` (`HeldMessage`) and of\nevery message that waits before it, as if their time had run out, and writes them out in\ntheir order; every other hold on them stands, and a frame not yet drawn whole still holds\none for about two seconds. Those after it wait as they did. Answered with `ack` once the\nattempt is over, also where the message waits no longer (written or withdrawn since), with\nnothing done. Where another write has the session's queue, `ack` comes before the attempt,\nwhich that write or the queue's next retry, within about two seconds, makes."
         },
         {
           "type": "object",
@@ -3892,6 +3913,30 @@
             "marketplace"
           ],
           "description": "Removes the marketplace `marketplace`. The packages installed from it stay in the library,\nno longer updatable. Answered with `ack`; refused with `unknown_extension_marketplace`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "extensions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "remove_extension_marketplace_with_plugins"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace",
+            "extensions"
+          ],
+          "description": "Removes the marketplace `marketplace` together with every package installed from it, each as\n`delete_extension` deletes it. `extensions` names the packages the user confirmed, in any\norder: exactly those whose `marketplace` is this one. A failure leaves every record as it was\nand moves the files back, though not across the daemon ending abruptly meanwhile.\nAnswered with `ack`; refused with `unknown_extension_marketplace`, or with\n`extension_marketplace_plugins_changed` where `extensions` is not the packages the\nmarketplace has now, for the user to confirm again. Every client hears of the marketplaces\nfrom `extension_marketplace_list` and of the library from `extension_list`."
         },
         {
           "type": "object",
@@ -5366,6 +5411,92 @@
         {
           "type": "object",
           "properties": {
+            "installation": {
+              "type": "string",
+              "description": "The installation's Ed25519 public key, 32 bytes as base64url without padding: the\nbinding can be enrolled with that key alone."
+            },
+            "type": {
+              "type": "string",
+              "const": "create_push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "installation"
+          ],
+          "description": "Asks the push service the daemon is configured with (`snapshot.push_service`) for a binding\nthat lets it send alerts to one app installation, once the user has agreed to it on that\nphone. The service's address is never the client's to name. Answered with\n`push_binding_created`; the binding sends nothing until the app has enrolled its push token\nwith the service itself and reported it (`update_push_binding`). Refused with\n`push_binding_unavailable`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "type": "string"
+            },
+            "generation": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0,
+              "description": "The generation the service gave: how often the phone's token has changed."
+            },
+            "expires_at": {
+              "type": "integer",
+              "format": "int64",
+              "description": "When the binding ends unless it is refreshed."
+            },
+            "type": {
+              "type": "string",
+              "const": "update_push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "binding",
+            "generation",
+            "expires_at"
+          ],
+          "description": "Reports what the push service answered the app's enrollment or refresh of a binding with,\nwhich the first time lets the daemon send to it. Sent again on every connection, it changes\nnothing the daemon already has. A `generation` below the one the daemon holds changes\nnothing, and no report brings back a binding that is being revoked or was. Answered\nwith `push_binding`, whose `state` is `unknown` for a binding the daemon does not hold."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "revoke_push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "binding"
+          ],
+          "description": "Stops sending to a binding at once and has the daemon ask the push service to revoke it, for\nas long as it takes. Answered with `push_binding` without waiting for the service: `state` is\n`revoking` until it has confirmed, and asking again says where it stands. A connection\nclosing revokes nothing."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "type": "string"
+            },
+            "occurrence": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "get_push_occurrence"
+            }
+          },
+          "required": [
+            "type",
+            "binding",
+            "occurrence"
+          ],
+          "description": "Asks what an alert was about, by the two identifiers it carried. Answered with\n`push_occurrence`, whose `state` is `unknown` unless the daemon sent that occurrence to that\nbinding."
+        },
+        {
+          "type": "object",
+          "properties": {
             "console": {
               "type": "string"
             },
@@ -6175,7 +6306,7 @@
           "description": "The started session's title; absent or blank names it as `open_session` does by default."
         },
         "agent": {
-          "description": "Absent takes the project's default agent, else the console's, at each run.",
+          "description": "Absent, with no `account` either, leaves it to each run: the project's default agent, else\nthe console's, or the next added agent when none of its accounts can be used. Absent beside\nan account, it is that account's agent.",
           "$ref": "#/$defs/Agent"
         },
         "account": {
@@ -6183,7 +6314,7 @@
             "string",
             "null"
           ],
-          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run; an explicit `null` chooses the default account."
+          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run, or another account of the agent when that one cannot be used; an\nexplicit `null` chooses the default account. A run keeps to the account named here."
         },
         "model": {
           "type": [
