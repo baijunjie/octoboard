@@ -29,7 +29,7 @@ pub(super) fn assemble(
         .into_iter()
         .map(NativeSkill::from)
         .chain(commands)
-        .chain(library.map(NativeSkill::from))
+        .chain(library.map(|skill| NativeSkill::library(skill, &spec.extensions.command_plugins)))
         .chain(library_commands)
         .collect()
 }

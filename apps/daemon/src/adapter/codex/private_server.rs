@@ -19,7 +19,7 @@ use super::commands::callable;
 use super::context_hook::ContextFile;
 use super::transport::CodexTransport;
 use crate::adapter::{is_user_only, AdoptedLaunch, FoundSkill};
-use crate::extensions::launch::LaunchSkill;
+use crate::extensions::launch::{LaunchSkill, PluginDir};
 use crate::platform::shell::ResolvedBinary;
 use crate::protocol::{AgentId, ItemSource, SkipReason, SkippedItemKind};
 use crate::session::term::{MessageTransport, PrivateServer, StartedServer};
@@ -81,35 +81,65 @@ pub struct NativeSkill {
 }
 
 impl NativeSkill {
-    /// This one, under a name the user can call it by where only the user is to invoke it: Codex reads
-    /// no other after `$` ([`callable`]).
-    fn named_to_be_called(mut self) -> Self {
-        if !self.user_only || self.unusable.is_some() {
-            return self;
-        }
-        match callable(&self.skill.name) {
-            Some(name) => {
-                self.renamed = name != self.skill.name;
-                self.skill.name = name;
+    fn named_to_be_called(mut self, plugin: Option<&str>) -> Self {
+        if let Some(name) = plugin.and_then(|plugin| qualified(plugin, &self.skill.name)) {
+            self.skill.name = name;
+            self.renamed = true;
+        } else if self.user_only && self.unusable.is_none() {
+            match callable(&self.skill.name) {
+                Some(name) => {
+                    self.renamed = name != self.skill.name;
+                    self.skill.name = name;
+                }
+                None => self.unusable = Some((SkipReason::NameUnusable, None)),
             }
-            None => self.unusable = Some((SkipReason::NameUnusable, None)),
         }
         self
     }
-}
 
-/// A skill of the extension library, which its file may leave to the user alone.
-impl From<LaunchSkill> for NativeSkill {
-    fn from(skill: LaunchSkill) -> Self {
+    pub(super) fn library(skill: LaunchSkill, plugins: &[PluginDir]) -> Self {
+        let source = ItemSource::library(skill.plugin.clone());
+        let plugin = library_plugin(&skill, plugins).map(str::to_owned);
         Self {
             user_only: is_user_only(&skill),
-            source: ItemSource::library(skill.plugin.clone()),
+            source,
             skill,
             kind: SkippedItemKind::Skill,
             unusable: None,
             renamed: false,
         }
-        .named_to_be_called()
+        .named_to_be_called(plugin.as_deref())
+    }
+}
+
+// The manifest supplies the command prefix too. The notice still names the library package.
+fn library_plugin<'a>(skill: &'a LaunchSkill, plugins: &'a [PluginDir]) -> Option<&'a str> {
+    let package = skill.plugin.as_deref()?;
+    Some(
+        plugins
+            .iter()
+            .find(|p| p.package == package && skill.dir.starts_with(&p.dir))
+            .map_or(package, |p| p.name.as_str()),
+    )
+}
+
+// A prefix must never make an existing skill unavailable. Codex rejects names over 64
+// characters and its mention parser stops at punctuation other than '_', '-' and ':'.
+fn qualified(plugin: &str, name: &str) -> Option<String> {
+    callable(&format!("{plugin}:{name}")).filter(|name| name.len() <= 64)
+}
+
+pub(super) fn indexed(mut skill: LaunchSkill, plugins: &[PluginDir]) -> LaunchSkill {
+    if let Some(name) = library_plugin(&skill, plugins).and_then(|p| qualified(p, &skill.name)) {
+        skill.name = name;
+    }
+    skill
+}
+
+#[cfg(test)]
+impl From<LaunchSkill> for NativeSkill {
+    fn from(skill: LaunchSkill) -> Self {
+        Self::library(skill, &[])
     }
 }
 
@@ -124,7 +154,10 @@ impl From<FoundSkill> for NativeSkill {
             source: found.level.source(AgentId::CLAUDE),
             renamed: false,
         }
-        .named_to_be_called()
+        .named_to_be_called(match &found.level {
+            crate::adapter::ConfigLevel::Plugin(name) => Some(name),
+            _ => None,
+        })
     }
 }
 

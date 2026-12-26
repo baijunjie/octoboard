@@ -79,9 +79,10 @@ launch, in the order in which one wins over another:
    Code loads the plugins: as the user's settings name them, then those the project's settings add.
 
 As in Claude Code, a user's or a project's skill hides one further down the list with the same directory name, without
-a word, and one that `skillOverrides` in the settings turns `off` is not given. Of two that Codex would call by one name
-the first is given and the other is reported, plugins' among them: Codex has no `<plugin>:<name>`. One of these skills
-wins over one of the extension library's, and Codex's own skills win over both.
+a word, and one that `skillOverrides` in the settings turns `off` is not given. Plugin skills go by `$<plugin>:<skill>`
+under the naming rules in "Codex's skills" in `docs/product/skills-and-plugins.md`. Where names still match, Codex's
+own skills come first, then the first accepted Claude Code skill, then the library's. Identical copies with the
+same invocation policy count as one under the comparison limits in that section.
 
 What of a skill Codex cannot carry out is judged from its `SKILL.md` alone, and only what would break it keeps it out:
 
@@ -98,8 +99,7 @@ A skill of a project's `.claude`, the working directory's or one above it, whose
 repository to is left out and reported, unread: the project does not decide what is read elsewhere on the machine.
 Outside a repository the directory holding that `.claude` is the boundary. Where the whole `skills` directory leads
 out, it is reported once, by its name. The user's own links are followed. A skill whose `SKILL.md` is too large, is no
-text or cannot be read is reported too. A skill that is the very file Codex already has, linked into both agents'
-directories, is not given twice and not reported; a copy of it is reported as a name Codex already has.
+text or cannot be read is reported too.
 
 ### Claude Code's agents
 
@@ -137,10 +137,9 @@ plugins do and by the same way in (see "Codex's commands" in `docs/product/skill
 command is named, how it gets its arguments and when one is left out). They are found afresh at every launch in the
 `commands` of the places the skills come from, in the same order, at any depth: `commands/web/check.md` runs as
 `$web:check`, a plugin's as `$<plugin>:<command>`. A directory below `commands` that holds a `SKILL.md` is one command,
-of the directory's name. Of two of one name the first is given and the other is reported, and as in Claude Code a skill
-wins over a command of its name, whether each is the user's or the project's. In a plugin that holds both, Claude Code
-runs the command, as both have the plugin's name before theirs; Codex is given both, the skill as `$<skill>` and the
-command as `$<plugin>:<command>`. One of these commands wins over one of the extension library's.
+of the directory's name. A skill wins over a command of the same name, whether each is the user's or the project's.
+When a plugin gives both the same full name, Codex takes the skill and Claude Code runs the command. The first
+accepted command of a name wins, with Claude Code's configuration ahead of the extension library.
 
 | In the command's file | What becomes of the command |
 |---|---|

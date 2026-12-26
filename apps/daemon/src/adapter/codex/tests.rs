@@ -2012,6 +2012,30 @@ fn the_librarys_skills_are_given_through_the_server_or_the_index_and_never_both(
     assert!(private_plan(&plan).skills.is_none());
 }
 
+#[test]
+fn plugin_skills_use_the_command_prefix_in_the_server_and_both_indexes() {
+    use crate::extensions::launch::{LaunchSkill, PluginDir};
+    let mut fixture = spec_fixture();
+    fixture.extensions.command_plugins.push(PluginDir {
+        name: "the.kit".into(),
+        package: "market".into(),
+        dir: "/library/kit".into(),
+    });
+    fixture.extensions.skills.push(LaunchSkill {
+        plugin: Some("market".into()),
+        name: "probe.skill".into(),
+        description: Some("Probes.".into()),
+        dir: "/library/kit/skills/probe".into(),
+    });
+    let plan = CodexProvider.plan(&fixture.spec()).unwrap();
+    let private = private_plan(&plan);
+    let skills = private.skills.as_ref().unwrap();
+    assert_eq!(skills.skills[0].skill.name, "the-kit:probe-skill");
+    for args in [&plan.args, &skills.fallback_args(&private.args)] {
+        assert!(args.iter().any(|arg| arg.contains("the-kit:probe-skill")));
+    }
+}
+
 /// With Claude compatibility on, the skills of Claude Code's configuration go through the server
 /// ahead of the library's, whose instructions then do not send Codex to look for them; the ordinary
 /// arguments and those for a server that refused them do. Off, or with none there, nothing changes.

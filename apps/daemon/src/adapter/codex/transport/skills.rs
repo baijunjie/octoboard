@@ -18,6 +18,8 @@
 //! The root is replaced as a whole by each request, is kept in the server's memory only, and is gone
 //! with it.
 
+mod identical;
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -172,6 +174,7 @@ struct Unread {
 /// given then, and the server is not to be kept. **Blocks.**
 pub(super) fn give(rpc: &mut Rpc, cwd: &Path, wanted: &NativeSkills) -> Result<GivenExtensions> {
     let limit = Instant::now() + GIVE_LIMIT;
+    let mut comparisons = identical::Budget::new();
     let mut own: HashMap<String, Vec<PathBuf>> = HashMap::new();
     let listing = list(rpc, cwd, limit)?;
     for skill in listing.skills.into_iter().filter(|own| own.enabled) {
@@ -184,7 +187,12 @@ pub(super) fn give(rpc: &mut Rpc, cwd: &Path, wanted: &NativeSkills) -> Result<G
     for (place, wanted) in wanted.skills.iter().enumerate() {
         let skill = &wanted.skill;
         if let Some(files) = own.get(&skill.name) {
-            if !files.contains(&resolved(skill.skill_file())) {
+            let identical = wanted.unusable.is_none()
+                && files.iter().any(|file| {
+                    file.parent()
+                        .is_some_and(|dir| comparisons.same(&skill.dir, dir, wanted.user_only))
+                });
+            if !identical {
                 left_out.push((place, skipped(wanted, SkipReason::NameTaken, None)));
             }
         } else if let Some((reason, said)) = &wanted.unusable {
@@ -268,8 +276,16 @@ pub(super) fn give(rpc: &mut Rpc, cwd: &Path, wanted: &NativeSkills) -> Result<G
         let kept = offered
             .iter()
             .find(|(_, other)| other.skill.name == wanted.skill.name)
-            .map(|(_, other)| other.source.clone());
-        let item = skipped(wanted, SkipReason::NameRepeated, None).beside(kept);
+            .map(|(_, other)| *other);
+        if kept.is_some_and(|other| {
+            other.user_only == wanted.user_only
+                && other.kind == wanted.kind
+                && comparisons.same(&wanted.skill.dir, &other.skill.dir, false)
+        }) {
+            continue;
+        }
+        let item = skipped(wanted, SkipReason::NameRepeated, None)
+            .beside(kept.map(|other| other.source.clone()));
         left_out.push((place, item));
     }
     left_out.sort_by_key(|(place, _)| *place);

@@ -67,6 +67,16 @@ impl<'a> Instructions<'a> {
             AgentId::CODEX,
             &options,
         );
+        if given.skills
+            || self
+                .spec
+                .extensions
+                .skills
+                .iter()
+                .any(|skill| skill.plugin.is_some())
+        {
+            text.push_str("\n\nPlugin skills are listed as `plugin:skill` where possible. When a plugin skill refers to another skill by its short name, look for it under the same plugin prefix first. Use the name and path in the available skills list.");
+        }
         let beside = match parts {
             Parts::Whole => self.compatibility(given),
             Parts::InContext => None,

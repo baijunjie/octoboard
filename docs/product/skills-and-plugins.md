@@ -184,7 +184,21 @@ as links in the session's scratch directory, before the conversation is opened o
 skills in it: in its `$` picker, and loaded when named. With Claude compatibility on, the skills of the user's Claude
 Code configuration go the same way, ahead of the library's (see "Claude compatibility for Codex" in
 `docs/product/compatibility-between-agents.md`). Nothing is written in the project, the Codex home, Claude Code's
-configuration or the library. Some are **left out**:
+configuration or the library.
+
+**Plugin skills** go by `$<plugin>:<skill>` even when the skill name is unique. For example, `$create:project-init`
+and `$toolkit:project-init` can both be used in one session. The prefix is the same as for a plugin command.
+For a library plugin it comes from the manifest, falling back to the package name. For a plugin enabled in Claude
+Code it is the plugin key before `@`. Standalone skills keep their own names.
+
+Codex reads ASCII letters and digits, `_`, `-` and `:` after `$`. In a plugin skill's full name, each other character
+becomes `-`. If the result exceeds 64 characters or any part separated by `:` contains no ASCII letter or digit, the
+skill follows the standalone naming rules instead. The fallback skill index uses the same names for library skills.
+The model sees the full names of skills it can choose itself. References inside a skill's text stay as written.
+When a plugin skill refers to another by its short name, the instructions tell the model to look under the same
+plugin prefix first. The short name alone is no alias in a `$` mention.
+
+Names are case-sensitive. Some skills are **left out**:
 
 - one whose name Codex already has in this session, from the project or the account, since Codex loads neither of two
   skills of one name when a message names it. One turned off in Codex's configuration by its file does not hold its
@@ -207,14 +221,25 @@ an `agents/openai.yaml` that says so, with the rest of the skill's own file of t
 letters and digits, `_`, `-` and `:` in a name the user types, such a skill's name has `-` for every other character,
 and one whose name leaves nothing to type is left out.
 
-Names that differ only in case are different names. The session then carries the standing notice `items_skipped`, which
-lists each skill left out and why (see "The banner" in `docs/product/standing-session-notices.md`); it depends on the
-project and the account, so it is worked out at every launch. A server that refuses the skills is started again with the
-skill index in its instructions and goes on carrying the session's messages; a launch without the server, one started
-with less included, has the index as well, and its Claude compatibility section, where the launch has room for it
-whole (see "When Codex's instructions do not fit the command line" in `docs/product/per-agent-launch-specifics.md`),
-sends Codex to find Claude Code's skills itself. A session never has both. A conversation resumed keeps the instructions
-it was begun with, so one begun with an index keeps it, and one begun without does not get it when a resume falls back.
+**Identical copies** of a skill under the same name count as one. A copy that gives way to Codex's own skill or to
+another accepted skill adds nothing to the notice when the invocation policy and the entire skill directory match.
+A skill only the user may invoke differs from one the model can choose. If the launch would add a user-only policy,
+a match with Codex's own skill requires its `agents/openai.yaml` to match the policy file the launch would write.
+Sharing a `SKILL.md` alone is insufficient. The comparison covers relative paths, empty directories and every file's
+bytes, ignoring `.DS_Store` and `Thumbs.db` files. Both sides of all comparisons in one launch share a budget of
+512 entries (including ignored files), 8 MiB and 250 ms of comparison time. A link inside a directory, a special file,
+a read failure or an exceeded limit leaves the conflict in the notice. A nested skill whose name is in use still
+causes its enclosing skill to be left out and reported.
+
+The standing notice `items_skipped` lists the remaining omissions by name and reason (see "The banner" in
+`docs/product/standing-session-notices.md`). It is worked out at each launch for that project and account.
+
+A server that refuses the skills starts again with the skill index in its instructions and continues to carry the
+session's messages. A launch without the server also has the index. In both cases the Claude compatibility section
+sends Codex to find Claude Code's skills itself when the whole section fits (see "When Codex's instructions do not
+fit the command line" in `docs/product/per-agent-launch-specifics.md`). A launch gives library skills only one way.
+A resumed conversation keeps its original instructions. One begun with an index keeps it, and one begun without
+does not get it when a resume falls back.
 
 ### Grok Build's agents
 
@@ -297,9 +322,10 @@ to is not read. It is written afresh at every launch as a skill in the session's
 - **`allowed-tools`, `model` and the like** are ignored: it runs in the conversation, with its model and permissions.
 
 Names are settled over skills and commands together, by the rules under "Codex's skills" above: Codex's own come first,
-then the Claude Code configuration's skills, its commands, the library's skills and the library's commands. A command is
-**left out**, and listed in the notice `items_skipped`, where its name is taken by one of these or turned off, where it
-runs shell commands as it loads or sets hooks (see the table under "Claude Code's commands" in
+then the Claude Code configuration's skills, its commands, the library's skills and the library's commands. If a plugin
+has a skill and a command with the same full name, the skill takes precedence. A command is **left out**, and listed
+in the notice `items_skipped`, where its name is taken by one of these or turned off, where it runs shell commands
+as it loads or sets hooks (see the table under "Claude Code's commands" in
 `docs/product/compatibility-between-agents.md`), and where Codex cannot be told its name: one longer than 64 characters,
 or a part of it without any ASCII letter or digit. One that the file keeps from the user (`user-invocable: false`) is not
 given, and not told of.

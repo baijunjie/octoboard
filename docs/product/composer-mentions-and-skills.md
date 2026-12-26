@@ -75,8 +75,9 @@ the `@` picker:
 
 Other agents have no skill prefix, and typing `/` or `$` in their sessions opens nothing. The text after the prefix up
 to the caret, which holds no whitespace, filters the list, ignoring case: the skills whose name starts with it first,
-then those whose name contains it, each group in name order. What is listed for each agent is in
-`docs/product/session-skills.md`.
+then those whose name contains it, each group in name order. For example, typing `$project-init` in a Codex session
+can find both `$create:project-init` and `$toolkit:project-init`. Picking either inserts its full name.
+What is listed for each agent is in `docs/product/session-skills.md`.
 
 The picker shows the skills under one heading, **Skills**. Each row holds an icon, the prefix and the skill's name, and
 its description, where it has one, faded at the right. The skills are asked of the daemon once each time the picker

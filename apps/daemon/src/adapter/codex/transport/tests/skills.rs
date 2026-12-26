@@ -230,7 +230,12 @@ fn the_skills_are_given_but_those_whose_name_is_taken_or_repeated() {
         named(&library, "lint/v-1", "lint"),
         named(&library, "taken/v-1", "taken"),
         named(&library, "off/v-1", "off"),
-        named(&library, "again/v-1", "lint"),
+        skill(
+            &library,
+            "again/v-1",
+            "lint",
+            "name: lint\ndescription: Other.",
+        ),
         named(&library, "upper/v-1", "Lint"),
         nameless,
     ];
@@ -531,9 +536,12 @@ fn the_next_skill_of_a_name_is_given_when_codex_refuses_the_first() {
         ..skill
     };
     let skills = vec![
-        of("a", skill(&scratch, "bad", "lint", "name: lint")),
-        of("b", named(&scratch, "good", "lint")),
-        of("c", named(&scratch, "last", "lint")),
+        of("---", skill(&scratch, "bad", "lint", "name: lint")),
+        of("...", named(&scratch, "good", "lint")),
+        of(
+            "!!!",
+            skill(&scratch, "last", "lint", "name: lint\ndescription: Other."),
+        ),
     ];
     let run = Run::of(Catalog::default(), skills, &scratch, false);
     assert_eq!(run.given(), ["lint"]);
@@ -546,7 +554,10 @@ fn the_next_skill_of_a_name_is_given_when_codex_refuses_the_first() {
     );
     // The one in use is the one that took the turn, not the first of the name.
     let from = |plugin: &str| Some(ItemSource::library(Some(plugin.to_string())));
-    assert_eq!(run.sources(), [(from("a"), None), (from("c"), from("b"))]);
+    assert_eq!(
+        run.sources(),
+        [(from("---"), None), (from("!!!"), from("..."))]
+    );
     assert!(crate::hostfs::is_same_path(
         &run.links.join("1"),
         &scratch.join("good")
@@ -640,7 +651,7 @@ fn the_terminal_is_given_the_instructions_that_match_what_the_server_took() {
 fn a_skill_codex_reads_the_name_of_another_out_of_is_told_of_without_that_one() {
     let scratch = ScratchDir::new("codex-read-name-repeated");
     let first = LaunchSkill {
-        plugin: Some("a".to_string()),
+        plugin: Some("...".to_string()),
         ..named(&scratch, "first", "lint")
     };
     let renamed = skill(
@@ -653,4 +664,88 @@ fn a_skill_codex_reads_the_name_of_another_out_of_is_told_of_without_that_one() 
     assert_eq!(run.given(), ["lint"]);
     assert_eq!(run.skipped(), [("review", SkipReason::NameRepeated)]);
     assert_eq!(run.sources(), [(Some(ItemSource::library(None)), None)]);
+}
+
+#[test]
+fn plugin_skill_names_distinguish_sources_and_keep_a_callable_fallback() {
+    let root = ScratchDir::new("codex-plugin-names");
+    let plugin = |p: &str| LaunchSkill {
+        plugin: Some(p.into()),
+        ..named(&root, p, "project-init")
+    };
+    let first = plugin("create");
+    let second = crate::adapter::FoundSkill {
+        level: crate::adapter::ConfigLevel::Plugin("bjj-batch-setup".into()),
+        skill: named(&root, "compatible", "project-init"),
+        hindrance: None,
+        user_only: false,
+    };
+    let run = Run::giving(
+        Catalog::default(),
+        vec![first.into(), second.into(), plugin(&"x".repeat(52)).into()],
+        &root,
+        false,
+    );
+    assert_eq!(
+        run.given(),
+        [
+            "create:project-init",
+            "bjj-batch-setup:project-init",
+            "project-init"
+        ]
+    );
+    assert!(run.skipped().is_empty());
+}
+
+#[test]
+fn identical_skill_directories_are_quiet_only_with_the_same_policy() {
+    let root = ScratchDir::new("codex-same-directory");
+    let own = named(&root, "own", "lint");
+    let copy = named(&root, "copy", "lint");
+    let another = named(&root, "another", "lint");
+    for s in [&own, &copy, &another] {
+        std::fs::create_dir(s.dir.join("bin")).unwrap();
+        std::fs::write(s.dir.join("bin/check"), [0, 255]).unwrap();
+    }
+    std::fs::write(copy.dir.join(".DS_Store"), "ignored").unwrap();
+    let catalog = || Catalog {
+        own: vec![("lint", true)],
+        own_file: Some(own.skill_file()),
+        ..Default::default()
+    };
+    assert!(Run::of(catalog(), vec![copy.clone()], &root, false)
+        .skipped()
+        .is_empty());
+    let repeated = || {
+        Run::of(
+            Catalog::default(),
+            vec![copy.clone(), another.clone()],
+            &root,
+            false,
+        )
+    };
+    assert!(repeated().skipped().is_empty());
+    let mut restricted = NativeSkill::from(copy.clone());
+    restricted.user_only = true;
+    assert_eq!(
+        Run::giving(catalog(), vec![restricted.clone()], &root, false).skipped(),
+        [("lint", SkipReason::NameTaken)]
+    );
+    for s in [&own, &copy, &another] {
+        std::fs::create_dir(s.dir.join("agents")).unwrap();
+        std::fs::write(
+            s.dir.join("agents/openai.yaml"),
+            "policy:\n  allow_implicit_invocation: false\n",
+        )
+        .unwrap();
+    }
+    assert!(Run::giving(catalog(), vec![restricted], &root, false)
+        .skipped()
+        .is_empty());
+    std::fs::write(copy.dir.join("bin/check"), [0, 254]).unwrap();
+    assert_eq!(
+        Run::of(catalog(), vec![copy.clone()], &root, false).skipped(),
+        [("lint", SkipReason::NameTaken)]
+    );
+    assert_eq!(repeated().skipped(), [("lint", SkipReason::NameRepeated)]);
 }

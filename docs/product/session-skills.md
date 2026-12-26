@@ -86,9 +86,10 @@ Codex trusts the project, as Codex itself loads them; then the `skills` of the C
   `SKILL.md`) is left out, and a farther skill of the same name is listed in its place. While that file cannot be read,
   no skill is listed. The `[[skills.config]]` entries of a project's own `config.toml` are not read.
 - **Skills and commands the session's running launch gave Codex**, those of Octoboard's library and, with Claude
-  compatibility on, of the user's Claude Code configuration, are listed under the names Codex took them by; one it left
-  out is not, nor is any while the session has no process or its launch gave them as instructions only (see "Codex's
-  skills" and "Codex's commands" in `docs/product/skills-and-plugins.md`).
+  compatibility on, of the user's Claude Code configuration, are listed under the names Codex accepted, including
+  the plugin prefix in names such as `kit:review`. A skill left out adds no entry. None of these additions appear
+  while the session has no process or its launch gave them as instructions only (see "Codex's skills" and
+  "Codex's commands" in `docs/product/skills-and-plugins.md`).
 - **Codex 0.166 differs** in finding a `SKILL.md` at any depth under a root and in listing two skills of one name both.
 
 ## Limits

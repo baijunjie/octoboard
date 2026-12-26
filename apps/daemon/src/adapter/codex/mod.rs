@@ -767,11 +767,18 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     let instructions = Instructions::new(spec);
     // The ordinary arguments, for a launch without the private server, hold the index of the
     // library's skills and send Codex to look for the source's.
-    let library = &spec.extensions.skills;
     let mut options_with_index = spec.role_options();
-    if !library.is_empty() {
-        options_with_index.skills = library;
-    }
+    let library = if spec.extensions.skills.is_empty() {
+        options_with_index.skills
+    } else {
+        &spec.extensions.skills
+    };
+    let index: Vec<_> = library
+        .iter()
+        .cloned()
+        .map(|skill| private_server::indexed(skill, &spec.extensions.command_plugins))
+        .collect();
+    options_with_index.skills = &index;
     // Taken for given until it is known whether one of them is.
     let mut ordinary = super::GivenNatively {
         agents: of_source > 0 && !without_agents,
