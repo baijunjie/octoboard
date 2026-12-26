@@ -6,9 +6,8 @@ a generic alert for it to Apple's push service (APNs), so that a phone hears of 
 **It is switched off in code.** `RELEASED` in `src/index.mjs` is `false`, and until it changes the Worker answers every
 request with 503 `disabled`, whatever its configuration says: it reads no setting, calls no storage and sends nothing.
 The isolated signing and simulator probes used separate code. They did not release this Worker.
-TODO(gates 01 and 04 of `docs/plans/20261222-ios-remote-notifications` pass and the owner approves): describe setup here.
 
-It has no dependencies, no `package.json` and no deployment configuration. `contracts/push/v1-vectors.json` holds the
+The Worker itself has no dependencies or package manifest. The operator kit includes a disabled deployment template. `contracts/push/v1-vectors.json` holds the
 signing vectors shared with the daemon and the iOS app.
 TODO(the plan `docs/plans/20261222-ios-remote-notifications` closes): name the lasting home of the wire contract, which
 is the plan's `contract.md` until then.
@@ -74,6 +73,66 @@ and body logging off. Changing the token secret also changes the keyed token and
   Cloudflare and Apple can see the event type, timing and destination device identifier. The Worker receives
   the device token and submits a generic alert to Apple through APNs. Neither the request nor the alert
   contains device, project, session or task names, prompts, output or other session or task content.
+
+## Production deployment kit
+
+This is a runbook for an authorized operator. No step runs from CI. The checked-in Worker still
+refuses every request. Enabling it requires a separately reviewed change to `RELEASED` after approval.
+The deployment package consists of `src/`, `deployment/` and this README. Use the repository's
+Node version (Node 26), Bash and a trusted, pinned Wrangler 4 installation on PATH. Use a clean
+terminal with tracing, session recording, debug logging and automatic environment loading disabled.
+Keep the account, domain, private configuration, credentials and release backups outside the checkout.
+
+1. Copy the package from the approved revision to a new operator-only directory outside Git. Work
+   from there. Copy `deployment/wrangler.json.example` to `wrangler.json`. Keep the configuration
+   strict JSON. Inspect `wrangler whoami` and select the intended account in the operator's environment.
+   Use a dedicated production Worker name and an unused rate limiter namespace ID. Keep them stable.
+   The binding allows 60 requests per key per minute at each location. Keep the SQLite migration
+   history and object class intact. Never share this namespace with development or a probe.
+2. Fill in the lowercase HTTPS `PUSH_ORIGIN` without a path, port or trailing slash. Set `routes` to
+   one custom domain entry with `pattern` equal to the hostname alone and `custom_domain` set to
+   `true`. Confirm ownership and check that the domain is unused. Set `APNS_TOPIC` to the signed iOS
+   bundle ID, `APNS_TEAM_ID` and `APNS_KEY_ID` to the ten-character production identifiers.
+   Compare the origin, topic and production environment with both release builds.
+3. Keep `PUSH_MODE=off` and `REGISTRATION=off`. Inspect a local bundle with
+   `wrangler deploy --dry-run --config wrangler.json`. Only with separate deployment approval,
+   run `wrangler deploy --config wrangler.json`. Check the resulting version and bindings, disable
+   request logs and traces, then run `node deployment/check.mjs off`. Keep a private copy of the
+   approved code, config and version ID for each change.
+4. Generate a random 32-byte storage key once in a secret manager and retain its unpadded base64url
+   encoding. Keep a recoverable backup separate from the APNs signing key. Run
+   `bash deployment/input-secrets.sh` personally. Check the account, type the Worker name and enter
+   the local signing key path and storage key at the hidden prompts. The script checks the local
+   off setting, P-256 key and token encoding, then supplies both secrets to Wrangler over stdin.
+   This operation can publish a new version. Verify the **live** service is off first. On failure,
+   check the account and secret names before retrying. Never paste secrets into commands or logs.
+5. After release approval, set `PUSH_MODE=drain`, deploy the approved build using the command above
+   and run `node deployment/check.mjs drain`. For official service set `PUSH_MODE=on`,
+   `DAEMON_ADMISSION=open`, `REGISTRATION=on`, `APNS_ENVIRONMENT=production`, both daily send
+   settings to the string `100` and `BLOCKED_KEYS` to the current block list. Omit `DAEMON_KEYS`.
+   Deploy and run `node deployment/check.mjs on`. Confirm the serving version and review CPU, storage,
+   request budgets and rejection rates before releasing the clients.
+
+The checks sign with ephemeral keys and refuse redirects. Off expects both pair and status disabled.
+Drain expects pair disabled and an unknown binding on status. On consumes one pairing grant and
+queries and revokes it while pending. An interrupted grant expires after ten minutes. These checks
+never enroll, supply a token or send. They cannot validate APNs credentials, token encryption or
+delivery. A disabled reply alone cannot distinguish intentional shutdown from bad configuration.
+Inspect deployment settings separately. Repeat the CPU and storage measurements in **Limits** on
+the final candidate before rollout.
+
+### Stop and roll back
+
+- To freeze new registrations only, set `REGISTRATION=off` and deploy. Existing sends and
+  revocations continue. To stop sending, deploy `PUSH_MODE=drain` and run the drain check.
+  For a full stop deploy `PUSH_MODE=off` and run the off check. Revocations cannot progress
+  while off. Requests already submitted to Apple cannot be recalled.
+- Keep sending disabled during recovery. Compare the previous approved code and settings with the
+  live database schema, migration tags, secrets, block list and binding names. If compatible,
+  redeploy that code with the current restrictions and `PUSH_MODE=drain`, check it, then re-enable
+  only after approval. If incompatible, stay stopped and roll forward with a compatible fix.
+  Never delete the object, rewind its data, reuse a compromised secret or undo a revocation.
+  Verify the final mode, record the recovered version and monitor counters.
 
 ## Rotation and emergency removal
 
