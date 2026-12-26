@@ -83,6 +83,21 @@ import UserNotifications
     await until { center.sessions == ["two"] }
   }
 
+  @Test func aDelayedObservationUsesThePathChosenBeforeActivation() async {
+    let center = AllowedCenter()
+    let notifications = SystemNotifications(center: center)
+    await notifications.refresh()
+    notifications.suppressesLocal = { _ in true }
+    notifications.presentsObservation = { _, observation in observation.tags.isEmpty }
+    for id in ["remote", "local"] {
+      let observation = ControlOutput.PushObservation(occurrence: id, tags: id == "remote" ? ["assigned"] : [])
+      notifications.notify(
+        WaitingNotice(
+          deviceID: "mac", deviceName: "Mac", sessionID: id, observation: observation, title: id, location: nil))
+    }
+    await until { center.sessions == ["local"] }
+  }
+
   @Test func aForegroundAlertNeedsPermissionAndAReadablePayload() async {
     let notifications = SystemNotifications(center: AllowedCenter())
     notifications.showsRemoteAlert = { _ in true }

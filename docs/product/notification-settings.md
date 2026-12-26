@@ -81,6 +81,10 @@ are off, push is unconfigured or delivery is working normally.
   topic and environment exactly. A daemon cannot add an address. Push grants no access to a computer.
 - Registration failures retry quietly with increasing delays. Local notifications continue until the daemon
   confirms activation. Addresses for the same login and pinned SSH host key share remote delivery.
+  Each event keeps the delivery path it had when the computer announced it. A delayed event can still
+  raise a local alert after enrollment. A remotely assigned wait does not raise another local alert when
+  the app reconnects after removal. The phone remembers recent presentations and taps across launches
+  using opaque identifiers and a digest of the verified login and host key.
 - Disconnecting preserves enrollment. Removing a device, moving it or changing the service revokes its binding.
   Turning off notifications in iOS revokes all bindings on this installation. Unconfirmed removals are retried
   when reachable. Already submitted alerts may still arrive. After permission returns, each device enrolls on

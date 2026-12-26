@@ -516,6 +516,7 @@ async fn the_last_runs_of_a_task_are_kept_and_go_with_it() {
         let recorded = state
             .store
             .record_scheduled_task_run(&ScheduledTaskRun {
+                push_observation: None,
                 id: format!("run-{n}"),
                 task_id: "t".to_string(),
                 ran_at: 1000,

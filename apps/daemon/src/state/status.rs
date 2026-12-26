@@ -131,6 +131,12 @@ impl AppState {
         // The last step, after every field derived from the status shown: the hand is only what a
         // client is shown, over the status beneath, which stays what the daemon decides by.
         self.raise_hand_for_questions(&mut session);
+        if session.status == SessionStatus::WaitingUser {
+            session.push_observation = self
+                .remote_push
+                .get()
+                .and_then(|push| push.observation(&session.id));
+        }
         session
     }
 

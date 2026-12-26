@@ -209,6 +209,7 @@ fn record(
     outcome: ScheduledRunOutcome,
 ) -> Result<ScheduledTaskRun, NotRecorded> {
     let run = ScheduledTaskRun {
+        push_observation: None,
         id,
         task_id: task.id.clone(),
         ran_at: now_millis(),

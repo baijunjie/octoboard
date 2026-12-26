@@ -611,6 +611,10 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub pending_question_set: Option<PendingQuestionSet>,
+    /// Delivery ownership at publication, absent on hosts without a push service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub push_observation: Option<super::PushObservation>,
     /// The standing notices of the session's running launch, in the order they were raised:
     /// the conditions of that launch the user is told of for as long as they hold. Never stored:
     /// it is filled in on the record a client receives (`AppState::wire_session`), and absent

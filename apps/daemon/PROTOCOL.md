@@ -3153,6 +3153,13 @@ Without the field a client offers nothing and sends none of the five requests. A
 all the same refuses `create_push_binding` with `push_binding_unavailable` and answers the others with the state
 `unknown`; it stores nothing and contacts nothing.
 
+A waiting session or a newly published scheduled run can carry `push_observation` with an opaque
+`occurrence` and an array of `tags`. Each tag is lowercase hex SHA-256 of the UTF-8 occurrence, one LF and
+a binding ID assigned to remote delivery at publication. A matching phone suppresses its local alert even
+when the remote event is muted or the activation reply is still pending. Empty tags allow local delivery.
+A waiting snapshot can repeat this observation. Run history never initiates a notification. With the field
+absent, clients use their current subscription state. A tag authorizes neither a lookup nor a send.
+
 A **binding** is the service's permission for one daemon to send to one app installation, under an ID the service
 chooses:
 

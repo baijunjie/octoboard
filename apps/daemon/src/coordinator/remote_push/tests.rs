@@ -274,6 +274,7 @@ impl Daemon {
     /// Records a run of the task `task` with `outcome`, as the scheduler publishes one.
     async fn run(&self, task: &str, id: &str, outcome: ScheduledRunOutcome) {
         let run = ScheduledTaskRun {
+            push_observation: None,
             id: id.to_string(),
             task_id: task.to_string(),
             ran_at: (self.clock)(),
@@ -707,8 +708,7 @@ async fn clients_reach_the_running_alerts_by_the_protocol() {
             reply.map(|reply| serde_json::to_value(reply.unwrap()).unwrap())
         }
     };
-    assert_eq!(crate::coordinator::push::service(&daemon.state), None);
-    assert!(daemon.state.remote_push.set(daemon.push.clone()).is_ok());
+
     assert_eq!(
         serde_json::to_value(crate::coordinator::push::service(&daemon.state)).unwrap(),
         json!({
@@ -961,16 +961,16 @@ async fn a_file_that_does_not_read_is_kept_and_nothing_starts() {
     assert!(path.is_dir());
 }
 
-/// Events lost to a daemon too busy to follow them are made up for from the store, once.
+/// A busy event stream cannot displace a wait already recorded at publication.
 #[tokio::test(start_paused = true)]
-async fn a_wait_whose_event_was_missed_is_found_in_the_store() {
+async fn a_wait_survives_broadcast_overflow() {
     let daemon = daemon(
         "push-lag",
         &[("s", SessionStatus::Working), ("t", SessionStatus::Idle)],
     );
     daemon.enroll(1).await;
 
-    // Without yielding, so that the watcher reads none of it until the stream has dropped the wait.
+    // Overflow the stream before the sender gets to run.
     daemon
         .state
         .apply_hook_status("s", SessionStatus::WaitingUser)
@@ -1569,4 +1569,101 @@ async fn startup_requires_private_operator_configuration_before_any_request() {
     assert!(crate::coordinator::push::service(&state).is_some());
     assert!(pair().await.is_ok());
     assert_eq!(service.all("/v1/pair").len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn ownership_is_frozen_before_the_activation_reply_and_survives_restart() {
+    use sha2::{Digest, Sha256};
+    let daemon = daemon("push-handoff", &[("s", SessionStatus::Working)]);
+    let first = daemon.enroll(1).await;
+    let pending = daemon.push.pair(&installation(2)).await.unwrap().binding;
+    let mut events = daemon.state.subscribe();
+    daemon
+        .state
+        .apply_hook_status("s", SessionStatus::WaitingUser)
+        .unwrap();
+    let Event::SessionUpserted { session } = events.try_recv().unwrap() else {
+        panic!("expected a wait")
+    };
+    let observed = session.push_observation.unwrap();
+    let id = &observed.occurrence;
+    assert_eq!(
+        observed.tags,
+        [format!("{:x}", Sha256::digest(format!("{id}\n{first}")))]
+    );
+    assert_eq!(
+        daemon.push.report(&pending, 1, START + 30 * DAY).await,
+        Some(BindingState::Active)
+    );
+    tasks_idle().await;
+    let alerts = daemon.service.alerts();
+    assert_eq!(alerts.len(), 1);
+    assert_eq!(occurrence(&alerts[0]), *id);
+    assert_eq!(
+        daemon.push.resolve(&pending, id).unwrap(),
+        Resolved::Unknown
+    );
+    let after = restarted(
+        &daemon,
+        "push-handoff-after",
+        &[("s", SessionStatus::WaitingUser)],
+    );
+    let snapshot = after
+        .state
+        .wire_session(after.state.session_record("s").unwrap());
+    assert_eq!(snapshot.push_observation, Some(observed));
+    after.status("s", SessionStatus::Working).await;
+    after.waits("s").await;
+    assert_eq!(after.service.alerts().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_runs_of_one_task_have_separate_occurrences_shared_with_the_control_link() {
+    let daemon = daemon("push-run-ids", &[]);
+    let binding = daemon.enroll(1).await;
+    daemon
+        .state
+        .store
+        .insert_scheduled_task(&task("t", "Check"))
+        .unwrap();
+    daemon
+        .settings(SettingsChanges {
+            notify_scheduled_task_condition_not_met: Some(true),
+            ..Default::default()
+        })
+        .await;
+    let mut events = daemon.state.subscribe();
+    for run in ["first", "second"] {
+        daemon.run("t", run, condition_not_met()).await;
+    }
+    let alerts = daemon.service.alerts();
+    assert_eq!(alerts.len(), 2);
+    assert_ne!(occurrence(&alerts[0]), occurrence(&alerts[1]));
+    for alert in alerts {
+        let Event::ScheduledTaskRunAdded { run } = events.try_recv().unwrap() else {
+            panic!("expected a run")
+        };
+        let id = run.push_observation.unwrap().occurrence;
+        assert_eq!(occurrence(&alert), id);
+        assert_eq!(
+            daemon.push.resolve(&binding, &id).unwrap(),
+            Resolved::Current(Target::Run {
+                task: "t".into(),
+                run: run.id
+            })
+        );
+    }
+}
+
+#[test]
+fn the_phone_recognizes_the_binding_assigned_at_publication() {
+    let vector: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../contracts/push/ownership.json")).unwrap();
+    assert_eq!(
+        super::ledger::ownership_tag(
+            vector["occurrence"].as_str().unwrap(),
+            vector["binding"].as_str().unwrap()
+        ),
+        vector["tag"]
+    );
 }

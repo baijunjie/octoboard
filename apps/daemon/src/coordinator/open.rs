@@ -470,6 +470,7 @@ async fn begin_open(
         holder_link: None,
         interaction: None,
         pending_question_set: None,
+        push_observation: None,
         standing_notices: Vec::new(),
         default_effort: None,
         context: None,

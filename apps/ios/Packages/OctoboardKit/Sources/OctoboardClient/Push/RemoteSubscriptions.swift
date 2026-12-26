@@ -1,5 +1,7 @@
+import CryptoKit
 import Foundation
 import Observation
+import OctoboardProtocol
 
 /// One device's binding as the phone keeps it: opaque names and dates, never the push token.
 struct RemoteSubscription: Codable, Equatable {
@@ -20,6 +22,7 @@ struct RemoteSubscription: Codable, Equatable {
   var phase = Phase.active
   /// Whether the daemon was told of this generation and expiry, or, once turned off, to stop sending.
   var reported = false
+  var account: Data?
 }
 
 /// System notification permission and a matching service on a connected device authorize enrollment.
@@ -30,12 +33,21 @@ struct RemoteSubscription: Codable, Equatable {
 @MainActor
 @Observable
 public final class RemoteSubscriptions {
-  private(set) var records: [RemoteSubscription]
+  private(set) var records: [RemoteSubscription] {
+    didSet {
+      for old in oldValue where !records.contains(where: { $0.binding == old.binding }) {
+        remember(old)
+      }
+    }
+  }
+  @ObservationIgnored private var reporting: String?
+  @ObservationIgnored private var arrivals: [CheckedContinuation<Void, Never>] = []
   private var allowed: Bool?
   private var connections: [String] = []
   private var pending: [String] = []
   private var failures: [String: Int] = [:]
   @ObservationIgnored private var retries: [String: Task<Void, Never>] = [:]
+  @ObservationIgnored private let accountID: @MainActor (String) -> Data?
   @ObservationIgnored private let sameAccount: @MainActor (String, String) -> Bool
   @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
   /// Invalidated on a move, removal or permission change.
@@ -59,11 +71,13 @@ public final class RemoteSubscriptions {
   public init(
     services: RemoteNotificationServices?, storage: any ClientSettingsStorage,
     now: @escaping @MainActor () -> Date = { .now },
+    accountID: @escaping @MainActor (String) -> Data? = { _ in nil },
     sameAccount: @escaping @MainActor (String, String) -> Bool = { $0 == $1 },
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     client: @escaping @MainActor (String) -> DeviceClient?
   ) {
     self.services = services?.approved.isEmpty == false ? services : nil
+    self.accountID = accountID
     self.sameAccount = sameAccount
     self.sleep = sleep
     self.storage = storage
@@ -121,6 +135,92 @@ public final class RemoteSubscriptions {
     return false
   }
 
+  /// A tag on the event is also an activation confirmation for that occurrence. It can
+  /// arrive before the report reply or survive a dropped connection and a pending revoke.
+  public func presentsLocally(_ device: String, observation: ControlOutput.PushObservation?) -> Bool {
+    guard let services, let observation, let client = client(device),
+      let service = services.host.capability(of: client), services.approved.contains(service)
+    else { return !suppressesLocal(device) }
+    let current = records.filter { $0.service == service && matches(device, $0.device, $0.account) }.map(\.binding)
+    let retired = history().filter { $0.service == service && matches(device, $0.device, $0.account) }.map(\.binding)
+    for binding in current + retired {
+      let bytes = Data("\(observation.occurrence)\n\(binding)".utf8)
+      let tag = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+      if observation.tags.contains(tag) { return false }
+    }
+    return claim(device, observation.occurrence, tapped: false)
+  }
+
+  // An offline banner leaves no receipt on the phone. A later snapshot can still
+  // carry that wait after expiry or revocation. These IDs never authorize a tap.
+  private struct Retired: Codable {
+    let device: String
+    let binding: String
+    let service: RemoteCapability
+    let date: Date
+    let account: Data?
+  }
+
+  private func history() -> [Retired] {
+    let entries =
+      storage.data(forKey: "retiredPushBindings").flatMap {
+        try? JSONDecoder().decode([Retired].self, from: $0)
+      } ?? []
+    return entries.filter { now().timeIntervalSince($0.date) < Self.longestTerm }
+  }
+
+  private func remember(_ record: RemoteSubscription) {
+    var entries = history()
+    entries.append(
+      Retired(
+        device: record.device, binding: record.binding, service: record.service, date: now(), account: record.account))
+    storage.set(try? JSONEncoder().encode(Array(entries.suffix(128))), forKey: "retiredPushBindings")
+  }
+
+  public func presentsRemotely(_ alert: RemoteAlert) async -> Bool {
+    // The daemon can send before the SSH reply. Only wait for this exact report.
+    if reporting == alert.binding {
+      await withCheckedContinuation { arrivals.append($0) }
+    }
+    guard let device = device(of: alert.binding) else { return false }
+    return claim(device, alert.occurrence, tapped: false)
+  }
+
+  public func followsTap(on device: String, occurrence: String) -> Bool {
+    claim(device, occurrence, tapped: true)
+  }
+
+  private struct Receipt: Codable {
+    let device: String
+    let occurrence: String
+    let tapped: Bool
+    let date: Date
+    let account: Data?
+  }
+
+  private func matches(_ first: String, _ second: String, _ account: Data?) -> Bool {
+    if let account, let current = accountID(first) { return account == current }
+    return first == second || sameAccount(first, second)
+  }
+
+  /// A tap and presentation are independent. Claim before any asynchronous lookup so
+  /// concurrent callbacks cannot both present. Only opaque IDs survive a relaunch.
+  private func claim(_ device: String, _ occurrence: String, tapped: Bool) -> Bool {
+    let key = "notificationReceipts"
+    let date = now()
+    var receipts = storage.data(forKey: key).flatMap { try? JSONDecoder().decode([Receipt].self, from: $0) } ?? []
+    receipts.removeAll { date.timeIntervalSince($0.date) >= 24 * 60 * 60 }
+    guard
+      !receipts.contains(where: {
+        $0.occurrence == occurrence && matches(device, $0.device, $0.account) && ($0.tapped == tapped || !tapped)
+      })
+    else { return false }
+    receipts.append(
+      Receipt(device: device, occurrence: occurrence, tapped: tapped, date: date, account: accountID(device)))
+    storage.set(try? JSONEncoder().encode(Array(receipts.suffix(1024))), forKey: key)
+    return true
+  }
+
   /// Report through a connected alias only for the same verified account and push service.
   /// The original device stays the sole destination for a tap.
   private func link(for record: RemoteSubscription) -> DeviceClient? {
@@ -163,12 +263,18 @@ public final class RemoteSubscriptions {
     records.append(
       RemoteSubscription(
         device: device, service: capability, binding: binding, generation: 0,
-        expiresAt: now().addingTimeInterval(Self.longestTerm), phase: .revoking))
+        expiresAt: now().addingTimeInterval(Self.longestTerm), phase: .revoking, account: accountID(device)))
     save()
     guard let state = try? await relay.enroll(binding: binding, token: token) else { return false }
     change(binding) {
       $0.generation = state.generation
       $0.expiresAt = state.expiresAt
+    }
+    reporting = binding
+    defer {
+      reporting = nil
+      for arrival in arrivals { arrival.resume() }
+      arrivals.removeAll()
     }
     guard turningOn[device] == attempt, offer(for: device) == capability,
       case .active(let ready)? = try? await services.host.report(client, binding: binding, state: state),

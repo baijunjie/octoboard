@@ -513,6 +513,7 @@ fn read_scheduled_task_run(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTa
         },
     };
     Ok(Some(ScheduledTaskRun {
+        push_observation: None,
         id: row.get(0)?,
         task_id: row.get(1)?,
         ran_at: row.get(2)?,
@@ -918,6 +919,7 @@ mod tests {
         let mut recorded = Vec::new();
         for (index, outcome) in outcomes.into_iter().enumerate() {
             let run = ScheduledTaskRun {
+                push_observation: None,
                 id: format!("run-{index}"),
                 task_id: "task-1".to_string(),
                 ran_at: 10 + index as i64,
@@ -1260,6 +1262,7 @@ mod tests {
                 .unwrap();
         }
         let run = |id: &str, task_id: &str, outcome: ScheduledRunOutcome| ScheduledTaskRun {
+            push_observation: None,
             id: id.to_string(),
             task_id: task_id.to_string(),
             ran_at: 10,

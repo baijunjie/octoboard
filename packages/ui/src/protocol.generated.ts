@@ -5803,6 +5803,14 @@ export type PushBindingState = "pending" | "active" | "needs_token" | "revoking"
 export type PushEnvironment = "sandbox" | "production";
 
 /**
+ * An occurrence observed over SSH and the opaque tags of bindings assigned to remote delivery.
+ */
+export type PushObservation = {
+  occurrence: string,
+  tags: Array<string>,
+};
+
+/**
  * What an alert's occurrence is about now.
  */
 export type PushOccurrenceState = "current" | "over" | "gone" | "unknown";
@@ -9635,6 +9643,10 @@ export type ScheduledTaskRun = {
   id: string,
   task_id: string,
   /**
+   * Delivery ownership at publication, absent on hosts without a push service.
+   */
+  push_observation?: PushObservation,
+  /**
    * When the run ended: its session was started, it failed, or its script's condition did not
    * hold. After the script, for a task with one.
    */
@@ -9895,6 +9907,10 @@ export type Session = {
    * the record a client receives (`AppState::wire_session`), and absent otherwise.
    */
   pending_question_set?: PendingQuestionSet,
+  /**
+   * Delivery ownership at publication, absent on hosts without a push service.
+   */
+  push_observation?: PushObservation,
   /**
    * The standing notices of the session's running launch, in the order they were raised:
    * the conditions of that launch the user is told of for as long as they hold. Never stored:

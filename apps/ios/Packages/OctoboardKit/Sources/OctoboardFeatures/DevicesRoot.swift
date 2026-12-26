@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import OctoboardClient
@@ -106,6 +107,14 @@ public final class AppModel {
     appLock = AppLock(authenticator: authenticator) { clientSettings.settings.appLock }
     remoteSubscriptions = RemoteSubscriptions(
       services: remoteNotifications, storage: storage,
+      accountID: { [weak saved] id in
+        guard let device = saved?.devices.first(where: { $0.id.rawValue == id }),
+          let fingerprint = device.fingerprint
+        else { return nil }
+        let key = Fingerprint.normalized(fingerprint)
+        guard !key.isEmpty else { return nil }
+        return Data(SHA256.hash(data: Data("\(key)\n\(device.user)".utf8)))
+      },
       sameAccount: { [weak saved] first, second in
         guard let devices = saved?.devices,
           let a = devices.first(where: { $0.id.rawValue == first }),

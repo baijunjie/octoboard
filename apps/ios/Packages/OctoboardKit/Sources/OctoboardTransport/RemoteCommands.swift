@@ -154,15 +154,16 @@ public enum GenerationCheck {
 /// The comparison of SSH host key fingerprints as OpenSSH prints them: an optional `SHA256:` prefix and trailing `=`
 /// padding do not count.
 public enum Fingerprint {
+  public static func normalized(_ text: String) -> Substring {
+    var value = text.trimmingCharacters(in: .whitespaces)[...]
+    if value.hasPrefix("SHA256:") { value = value.dropFirst(7) }
+    while value.hasSuffix("=") { value = value.dropLast() }
+    return value
+  }
+
   public static func same(_ a: String, _ b: String) -> Bool {
-    let core = { (text: String) -> Substring in
-      var value = text.trimmingCharacters(in: .whitespaces)[...]
-      if value.hasPrefix("SHA256:") { value = value.dropFirst(7) }
-      while value.hasSuffix("=") { value = value.dropLast() }
-      return value
-    }
-    let left = core(a)
-    return !left.isEmpty && left == core(b)
+    let left = normalized(a)
+    return !left.isEmpty && left == normalized(b)
   }
 }
 

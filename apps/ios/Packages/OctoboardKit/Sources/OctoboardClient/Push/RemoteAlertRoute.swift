@@ -51,8 +51,9 @@ public final class RemoteAlertRoute {
   /// The user tapped `alert`, which `device` enrolled for; false for one already followed.
   @discardableResult
   public func open(_ alert: RemoteAlert, on device: String) -> Bool {
-    guard host != nil, !tapped.contains(alert.occurrence) else { return false }
-    tapped = tapped.suffix(63) + [alert.occurrence]
+    let key = alert.binding + ":" + alert.occurrence
+    guard host != nil, !tapped.contains(key) else { return false }
+    tapped = tapped.suffix(63) + [key]
     pending = Pending(target: .remoteAlert(alert), device: device)
     return true
   }

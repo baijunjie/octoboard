@@ -389,8 +389,8 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   carry over, judged by `holder::compat::Range`; and `restart_impact`, the same read as a window asks the user about it,
   for `POST /restart-check`; each `ImpactSession` carries the session's agent and its account as a client names it,
   `ImpactSession::of`, which `testdata/session_account_cases.json` holds to the UI's `sessionAccount`),
-  `remote_push/` (alerts for phones with no client connected, which nothing starts yet: `mod.rs` follows the events
-  clients are sent and hands out the attempts, `ledger.rs` holds the bindings, waits, occurrences and queue as plain
+  `remote_push/` (alerts for enrolled phones: `config.rs` starts delivery with a private configuration after adoption,
+  `mod.rs` records ownership during publication and hands out attempts asynchronously, `ledger.rs` holds the bindings, waits, occurrences and queue as plain
   bookkeeping given the time, `service.rs` signs the requests and reads the answers behind an injected `Transport`, and
   `file.rs` keeps the ledger in a file of its own while there is a binding),
   `archive_cleanup.rs` (a daemon task) and `resume_on_start.rs` (a

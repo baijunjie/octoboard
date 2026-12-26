@@ -19384,6 +19384,35 @@ extension ControlOutput {
   }
 
 
+  /// An occurrence observed over SSH and the opaque tags of bindings assigned to remote delivery.
+  public struct PushObservation: Codable, Equatable, Sendable {
+    public var occurrence: String
+    public var tags: [String]
+
+    public init(occurrence: String, tags: [String]) {
+      self.occurrence = occurrence
+      self.tags = tags
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case occurrence
+      case tags
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.occurrence = try container.decode(String.self, forKey: .occurrence)
+      self.tags = try container.decode([String].self, forKey: .tags)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(occurrence, forKey: .occurrence)
+      try container.encode(tags, forKey: .tags)
+    }
+  }
+
+
   /// What an alert's occurrence is about now.
   public enum PushOccurrenceState: RawRepresentable, Codable, Hashable, Sendable {
     case current
@@ -21279,6 +21308,8 @@ extension ControlOutput {
   public struct ScheduledTaskRun: Codable, Equatable, Sendable {
     public var id: String
     public var taskId: String
+    /// Delivery ownership at publication, absent on hosts without a push service.
+    public var pushObservation: ControlOutput.PushObservation?
     /// When the run ended: its session was started, it failed, or its script's condition did not
     /// hold. After the script, for a task with one.
     public var ranAt: Int
@@ -21288,9 +21319,10 @@ extension ControlOutput {
     public var trigger: ControlOutput.ScheduledRunTrigger
     public var outcome: ControlOutput.ScheduledRunOutcome
 
-    public init(id: String, taskId: String, ranAt: Int, dueAt: Int? = nil, trigger: ControlOutput.ScheduledRunTrigger, outcome: ControlOutput.ScheduledRunOutcome) {
+    public init(id: String, taskId: String, pushObservation: ControlOutput.PushObservation? = nil, ranAt: Int, dueAt: Int? = nil, trigger: ControlOutput.ScheduledRunTrigger, outcome: ControlOutput.ScheduledRunOutcome) {
       self.id = id
       self.taskId = taskId
+      self.pushObservation = pushObservation
       self.ranAt = ranAt
       self.dueAt = dueAt
       self.trigger = trigger
@@ -21300,6 +21332,7 @@ extension ControlOutput {
     enum CodingKeys: String, CodingKey {
       case id
       case taskId = "task_id"
+      case pushObservation = "push_observation"
       case ranAt = "ran_at"
       case dueAt = "due_at"
       case trigger
@@ -21310,6 +21343,7 @@ extension ControlOutput {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       self.id = try container.decode(String.self, forKey: .id)
       self.taskId = try container.decode(String.self, forKey: .taskId)
+      self.pushObservation = try container.decodeIfPresent(ControlOutput.PushObservation.self, forKey: .pushObservation)
       self.ranAt = try container.decode(Int.self, forKey: .ranAt)
       self.dueAt = try container.decodeIfPresent(Int.self, forKey: .dueAt)
       self.trigger = try container.decode(ControlOutput.ScheduledRunTrigger.self, forKey: .trigger)
@@ -21320,6 +21354,7 @@ extension ControlOutput {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(id, forKey: .id)
       try container.encode(taskId, forKey: .taskId)
+      try container.encodeIfPresent(pushObservation, forKey: .pushObservation)
       try container.encode(ranAt, forKey: .ranAt)
       try container.encodeNullable(dueAt, forKey: .dueAt)
       try container.encode(trigger, forKey: .trigger)
@@ -21875,6 +21910,8 @@ extension ControlOutput {
     /// `waiting_user` for another reason has no `status_beneath`. Never stored: it is filled in on
     /// the record a client receives (`AppState::wire_session`), and absent otherwise.
     public var pendingQuestionSet: ControlOutput.PendingQuestionSet?
+    /// Delivery ownership at publication, absent on hosts without a push service.
+    public var pushObservation: ControlOutput.PushObservation?
     /// The standing notices of the session's running launch, in the order they were raised:
     /// the conditions of that launch the user is told of for as long as they hold. Never stored:
     /// it is filled in on the record a client receives (`AppState::wire_session`), and absent
@@ -21935,7 +21972,7 @@ extension ControlOutput {
     public var statusChangedAt: Int
     public var endedAt: Int?
 
-    public init(id: String, agent: ControlOutput.Agent, agentSessionId: String? = nil, workspaceId: String, projectId: String? = nil, hostId: String, kind: ControlOutput.SessionKind, role: ControlOutput.Role, origin: ControlOutput.Origin, title: String, defaultTitle: String? = nil, terminalTitle: String? = nil, context: ControlOutput.SessionContext? = nil, observedModel: String? = nil, observedEffort: String? = nil, defaultEffort: String? = nil, status: ControlOutput.SessionStatus, backgroundTasks: [ControlOutput.BackgroundTask]? = nil, switchingAccount: Bool? = nil, atUsageLimit: Bool? = nil, paused: Bool? = nil, promptOnLaunch: Bool? = nil, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil, interaction: ControlOutput.PendingInteraction? = nil, pendingQuestionSet: ControlOutput.PendingQuestionSet? = nil, standingNotices: [ControlOutput.StandingNotice]? = nil, hasConversation: Bool, boundTo: String? = nil, colour: ControlOutput.HubSessionColour? = nil, ordinal: Int? = nil, accountId: String? = nil, configDir: String? = nil, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], pinned: Bool, locked: Bool, sendMode: ControlOutput.SendMode, startedAt: Int, statusChangedAt: Int, endedAt: Int? = nil) {
+    public init(id: String, agent: ControlOutput.Agent, agentSessionId: String? = nil, workspaceId: String, projectId: String? = nil, hostId: String, kind: ControlOutput.SessionKind, role: ControlOutput.Role, origin: ControlOutput.Origin, title: String, defaultTitle: String? = nil, terminalTitle: String? = nil, context: ControlOutput.SessionContext? = nil, observedModel: String? = nil, observedEffort: String? = nil, defaultEffort: String? = nil, status: ControlOutput.SessionStatus, backgroundTasks: [ControlOutput.BackgroundTask]? = nil, switchingAccount: Bool? = nil, atUsageLimit: Bool? = nil, paused: Bool? = nil, promptOnLaunch: Bool? = nil, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil, interaction: ControlOutput.PendingInteraction? = nil, pendingQuestionSet: ControlOutput.PendingQuestionSet? = nil, pushObservation: ControlOutput.PushObservation? = nil, standingNotices: [ControlOutput.StandingNotice]? = nil, hasConversation: Bool, boundTo: String? = nil, colour: ControlOutput.HubSessionColour? = nil, ordinal: Int? = nil, accountId: String? = nil, configDir: String? = nil, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], pinned: Bool, locked: Bool, sendMode: ControlOutput.SendMode, startedAt: Int, statusChangedAt: Int, endedAt: Int? = nil) {
       self.id = id
       self.agent = agent
       self.agentSessionId = agentSessionId
@@ -21962,6 +21999,7 @@ extension ControlOutput {
       self.holderLink = holderLink
       self.interaction = interaction
       self.pendingQuestionSet = pendingQuestionSet
+      self.pushObservation = pushObservation
       self.standingNotices = standingNotices
       self.hasConversation = hasConversation
       self.boundTo = boundTo
@@ -22007,6 +22045,7 @@ extension ControlOutput {
       case holderLink = "holder_link"
       case interaction
       case pendingQuestionSet = "pending_question_set"
+      case pushObservation = "push_observation"
       case standingNotices = "standing_notices"
       case hasConversation = "has_conversation"
       case boundTo = "bound_to"
@@ -22053,6 +22092,7 @@ extension ControlOutput {
       self.holderLink = try container.decodeIfPresent(ControlOutput.HolderLink.self, forKey: .holderLink)
       self.interaction = try container.decodeIfPresent(ControlOutput.PendingInteraction.self, forKey: .interaction)
       self.pendingQuestionSet = try container.decodeIfPresent(ControlOutput.PendingQuestionSet.self, forKey: .pendingQuestionSet)
+      self.pushObservation = try container.decodeIfPresent(ControlOutput.PushObservation.self, forKey: .pushObservation)
       self.standingNotices = try container.decodeIfPresent([ControlOutput.StandingNotice].self, forKey: .standingNotices)
       self.hasConversation = try container.decode(Bool.self, forKey: .hasConversation)
       self.boundTo = try container.decodeIfPresent(String.self, forKey: .boundTo)
@@ -22099,6 +22139,7 @@ extension ControlOutput {
       try container.encodeIfPresent(holderLink, forKey: .holderLink)
       try container.encodeIfPresent(interaction, forKey: .interaction)
       try container.encodeIfPresent(pendingQuestionSet, forKey: .pendingQuestionSet)
+      try container.encodeIfPresent(pushObservation, forKey: .pushObservation)
       try container.encodeIfPresent(standingNotices, forKey: .standingNotices)
       try container.encode(hasConversation, forKey: .hasConversation)
       try container.encodeNullable(boundTo, forKey: .boundTo)

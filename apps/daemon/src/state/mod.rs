@@ -419,7 +419,7 @@ pub struct AppState {
     account_writes: Mutex<()>,
     /// Serializes session readback with event sends, including deletions, so a stale reader
     /// cannot announce its snapshot after a newer title or removal.
-    session_publication: Mutex<()>,
+    pub(crate) session_publication: Mutex<()>,
     /// Lock changes and removal claims share this gate, so a lock cannot be accepted halfway
     /// through a cascade or while a project directory is being moved to the Trash.
     session_removals: Mutex<usize>,
@@ -769,7 +769,10 @@ impl AppState {
         self.publish_locked(event);
     }
 
-    fn broadcast_locked(&self, event: Event) {
+    fn broadcast_locked(&self, mut event: Event) {
+        if let Some(push) = self.remote_push.get() {
+            push.publish(&mut event);
+        }
         // No subscribers is the normal state while the application is not running.
         let _ = self.events.send(event);
     }

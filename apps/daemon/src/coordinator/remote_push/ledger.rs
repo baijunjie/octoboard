@@ -9,9 +9,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::protocol::SessionStatus;
+use crate::protocol::{PushObservation, SessionStatus};
 
 // Proposed budgets for local qualification.
 const SECOND: i64 = 1000;
@@ -78,7 +79,8 @@ pub enum WaitChange {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Wait {
-    /// The occurrence it was announced as, where it was.
+    #[serde(default)]
+    observation: Option<PushObservation>,
     occurrence: Option<String>,
     on_screen: bool,
 }
@@ -263,6 +265,10 @@ pub struct Ledger {
     round_until: i64,
 }
 
+pub(super) fn ownership_tag(occurrence: &str, binding: &str) -> String {
+    format!("{:x}", Sha256::digest(format!("{occurrence}\n{binding}")))
+}
+
 impl Ledger {
     /// Takes the sessions as they are shown when the daemon starts as the baseline: what waits then
     /// is not new.
@@ -293,6 +299,7 @@ impl Ledger {
         for (session, shown) in sessions {
             if let Shown::Waiting { on_screen } = *shown {
                 let wait = self.waits.entry(session.clone()).or_insert(Wait {
+                    observation: None,
                     occurrence: None,
                     on_screen,
                 });
@@ -328,6 +335,7 @@ impl Ledger {
             Some(interrupted) => (interrupted.wait, WaitChange::FoundAgain),
             None => {
                 let wait = Wait {
+                    observation: None,
                     occurrence: None,
                     on_screen,
                 };
@@ -354,31 +362,55 @@ impl Ledger {
         self.wait_ended(session)
     }
 
-    /// Notes how all the sessions are shown, after events may have been missed, and answers those
-    /// whose wait is new.
-    pub fn sessions_shown(&mut self, sessions: &BTreeMap<String, Shown>, now: i64) -> Vec<String> {
-        let gone: Vec<String> = self
-            .waits
+    pub fn waiting_ids(&self) -> BTreeSet<String> {
+        self.waits
             .keys()
-            .filter(|session| !sessions.contains_key(*session))
+            .chain(self.interrupted.keys())
             .cloned()
-            .collect();
-        for session in gone {
-            self.session_gone(&session);
-        }
-        sessions
-            .iter()
-            .filter(|(session, shown)| {
-                self.session_shown(session, **shown, now) == WaitChange::Began
-            })
-            .map(|(session, _)| session.clone())
             .collect()
     }
 
-    /// Announces an event to every binding active now, and says whether there is anything to send.
-    /// Nothing is kept of one nobody is told of, and nobody is while the service refuses the daemon.
-    /// During a pause it is queued, to be sent after it unless it is over or has expired by then.
+    pub fn observation(&self, session: &str) -> Option<PushObservation> {
+        self.waits.get(session)?.observation.clone()
+    }
+
+    /// An address that has not received the activation reply yet can recognize its remote path
+    /// without learning any other phone's binding. The tag changes with every occurrence.
+    pub fn observe(
+        &mut self,
+        kind: Kind,
+        target: Target,
+        enabled: bool,
+        now: i64,
+    ) -> PushObservation {
+        let occurrence = Uuid::new_v4().to_string();
+        let tags = self
+            .bindings
+            .iter()
+            .filter(|(_, b)| {
+                matches!(b.state, BindingState::Active | BindingState::NeedsToken)
+                    && !b.has_lapsed(now)
+            })
+            .map(|(id, _)| ownership_tag(&occurrence, id))
+            .collect();
+        let observation = PushObservation { occurrence, tags };
+        if let Target::Session { session } = &target {
+            if let Some(wait) = self.waits.get_mut(session) {
+                wait.observation = Some(observation.clone());
+            }
+        }
+        if enabled {
+            self.enqueue(kind, target, observation.occurrence.clone(), now);
+        }
+        observation
+    }
+
+    #[cfg(test)]
     pub fn occurred(&mut self, kind: Kind, target: Target, now: i64) -> bool {
+        self.enqueue(kind, target, Uuid::new_v4().to_string(), now)
+    }
+
+    fn enqueue(&mut self, kind: Kind, target: Target, id: String, now: i64) -> bool {
         self.sweep(now);
         if self.sending == Sending::Halted {
             return false;
@@ -400,7 +432,6 @@ impl Ledger {
         if recipients.is_empty() {
             return false;
         }
-        let id = Uuid::new_v4().to_string();
         if let Target::Session { session } = &target {
             if let Some(wait) = self.waits.get_mut(session) {
                 wait.occurrence = Some(id.clone());

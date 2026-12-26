@@ -23,6 +23,7 @@ final class FakeRemoteHost: RemoteNotificationHost {
   /// Runs while the daemon is asked, before it answers.
   var whileResolving: () -> Void = {}
   var whilePairing: () -> Void = {}
+  var whileReporting: @MainActor () async -> Void = {}
 
   func capability(of client: DeviceClient) -> RemoteCapability? { capability }
 
@@ -37,6 +38,7 @@ final class FakeRemoteHost: RemoteNotificationHost {
     -> RemoteBindingState
   {
     reports.append(state)
+    await whileReporting()
     guard let answer = self.state else { throw RemoteHostUnavailable() }
     return answer
   }

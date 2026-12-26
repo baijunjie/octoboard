@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OctoboardClient
+import OctoboardProtocol
 import UserNotifications
 
 /// The system's notifications for the raised hand: a local notification naming the device for each session that
@@ -36,6 +37,8 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
   @ObservationIgnored var onAccess: (Bool) -> Void = { _ in }
   /// Whether remote delivery or another address of this same computer handles this notification.
   @ObservationIgnored var suppressesLocal: (_ device: String) -> Bool = { _ in false }
+  @ObservationIgnored var presentsObservation: (String, ControlOutput.PushObservation) -> Bool = { _, _ in true }
+  @ObservationIgnored var followsTap: (String, String) -> Bool = { _, _ in true }
   /// Whether a remote alert that arrives while the app is in front is shown.
   @ObservationIgnored var showsRemoteAlert: (RemoteAlert) async -> Bool = { _ in false }
   /// Called with a remote alert the user tapped.
@@ -81,7 +84,9 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
   }
 
   public func notify(_ notice: WaitingNotice) {
-    guard isEnabled, !suppressesLocal(notice.deviceID) else { return }
+    guard isEnabled,
+      notice.observation.map({ presentsObservation(notice.deviceID, $0) }) ?? !suppressesLocal(notice.deviceID)
+    else { return }
     let l = localizer()
     let content = UNMutableNotificationContent()
     content.title = l.shared("notification.waiting.title")
@@ -89,11 +94,15 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
     content.body = Self.line(notice, l)
     content.sound = .default
     content.threadIdentifier = notice.deviceID
-    deliver(content, route: ["device": notice.deviceID, "session": notice.sessionID])
+    deliver(
+      content, route: ["device": notice.deviceID, "session": notice.sessionID],
+      occurrence: notice.observation?.occurrence)
   }
 
   public func notify(_ notice: RunNotice) {
-    guard isEnabled, !suppressesLocal(notice.deviceID) else { return }
+    guard isEnabled,
+      notice.observation.map({ presentsObservation(notice.deviceID, $0) }) ?? !suppressesLocal(notice.deviceID)
+    else { return }
     let l = Localizer(language: localizer().language, host: notice.host, providers: notice.providers)
     let words = Self.words(notice, l)
     let content = UNMutableNotificationContent()
@@ -102,12 +111,14 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
     content.body = words.body
     content.sound = .default
     content.threadIdentifier = notice.deviceID
-    deliver(content, route: ["device": notice.deviceID, "task": notice.taskID])
+    deliver(
+      content, route: ["device": notice.deviceID, "task": notice.taskID], occurrence: notice.observation?.occurrence)
   }
 
-  private func deliver(_ content: UNMutableNotificationContent, route: [String: String]) {
+  private func deliver(_ content: UNMutableNotificationContent, route: [String: String], occurrence: String?) {
     let delivery = deliveryID
     var info = route
+    info["occurrence"] = occurrence
     info["delivery"] = delivery.uuidString
     content.userInfo = info
     let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
@@ -197,12 +208,15 @@ extension SystemNotifications: UNUserNotificationCenterDelegate {
   /// Opens what the tapped notification carrying `info` is about.
   nonisolated func open(_ info: [AnyHashable: Any], completion: @escaping () -> Void) {
     let origin = NotificationOrigin(info)
+    let occurrence = info["occurrence"] as? String
     nonisolated(unsafe) let completion = completion
     Task { @MainActor in
       switch origin {
       case .remote(let alert?): onOpenAlert(alert)
-      case .session(let device, let session, _): onOpen(device, session)
-      case .task(let device, let task, _): onOpenTask(device, task)
+      case .session(let device, let session, _):
+        if occurrence.map({ followsTap(device, $0) }) ?? true { onOpen(device, session) }
+      case .task(let device, let task, _):
+        if occurrence.map({ followsTap(device, $0) }) ?? true { onOpenTask(device, task) }
       case .remote(nil), nil: break
       }
       completion()

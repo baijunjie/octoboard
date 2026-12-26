@@ -10,6 +10,12 @@ extension AppModel {
   func followRemoteAlerts() {
     notifications.onAccess = { [weak self] allowed in self?.remoteSubscriptions.becameActive(allowed: allowed) }
     notifications.suppressesLocal = { [weak self] device in self?.remoteSubscriptions.suppressesLocal(device) ?? false }
+    notifications.presentsObservation = { [weak self] device, observation in
+      self?.remoteSubscriptions.presentsLocally(device, observation: observation) ?? false
+    }
+    notifications.followsTap = { [weak self] device, occurrence in
+      self?.remoteSubscriptions.followsTap(on: device, occurrence: occurrence) ?? false
+    }
     notifications.showsRemoteAlert = { [weak self] alert in await self?.shows(alert) ?? false }
     notifications.onOpenAlert = { [weak self] alert in self?.open(alert) }
   }
@@ -19,7 +25,9 @@ extension AppModel {
     _ alert: RemoteAlert,
     limit: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: AppModel.lookupLimit) }
   ) async -> Bool {
-    guard let device = remoteSubscriptions.device(of: alert.binding) else { return false }
+    guard await remoteSubscriptions.presentsRemotely(alert),
+      let device = remoteSubscriptions.device(of: alert.binding)
+    else { return false }
     guard alert.kind == .waiting, sessionOnScreen(of: device) != nil, let client = client(of: device)
     else { return true }
     let session = await alertRoute.session(of: alert, on: client, limit: limit)
@@ -29,7 +37,9 @@ extension AppModel {
   }
 
   func open(_ alert: RemoteAlert) {
-    guard let device = remoteSubscriptions.device(of: alert.binding), alertRoute.open(alert, on: device) else {
+    guard let device = remoteSubscriptions.device(of: alert.binding),
+      remoteSubscriptions.followsTap(on: device, occurrence: alert.occurrence), alertRoute.open(alert, on: device)
+    else {
       return
     }
     // Reaching the device may ask for something, which the page would cover.

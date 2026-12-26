@@ -30,6 +30,7 @@ public struct WaitingNotice: Equatable, Sendable {
   public var deviceID: String
   public var deviceName: String
   public var sessionID: String
+  public var observation: ControlOutput.PushObservation? = nil
   public var title: String
   /// Nil when the session is titled after its project, which would name it twice.
   public var location: SessionLocation?
@@ -129,7 +130,8 @@ public final class WaitingWatcher {
       guard let session = store.sessions[id] else { continue }
       sink.notify(
         WaitingNotice(
-          deviceID: client.id, deviceName: client.name, sessionID: id, title: sessionDisplayTitle(session),
+          deviceID: client.id, deviceName: client.name, sessionID: id, observation: session.pushObservation,
+          title: sessionDisplayTitle(session),
           location: WaitingRule.location(session, workspaces: store.workspaces, projects: store.projects)))
     }
     publishBadge()

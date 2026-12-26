@@ -79,6 +79,14 @@ pub enum PushOccurrenceState {
     Unknown,
 }
 
+/// An occurrence observed over SSH and the opaque tags of bindings assigned to remote delivery.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct PushObservation {
+    pub occurrence: String,
+    pub tags: Vec<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

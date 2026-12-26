@@ -79,11 +79,9 @@ pub(super) fn configure(
         clock: Arc::new(crate::time::now_millis),
         jitter: Arc::new(|| f64::from(uuid::Uuid::new_v4().as_fields().0) / f64::from(u32::MAX)),
     };
-    let push = spawn(state, setup).map_err(|_| "ledger or baseline unreadable")?;
-    state
-        .remote_push
-        .set(push)
-        .map_err(|_| "already configured")
+    spawn(state, setup)
+        .map(|_| ())
+        .map_err(|_| "ledger or baseline unreadable or already configured")
 }
 
 struct Https;

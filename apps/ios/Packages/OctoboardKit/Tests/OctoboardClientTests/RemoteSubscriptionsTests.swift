@@ -1,4 +1,5 @@
 import Foundation
+import OctoboardProtocol
 import OctoboardTestSupport
 import Testing
 
@@ -185,7 +186,7 @@ import Testing
     #expect(!subscriptions.isDegraded("mac"))
     phone.relay.generation = 2
     subscriptions.received(PushToken(Data(repeating: 8, count: 32)))
-    await eventually { self.phone.host.reports.last?.generation == 2 }
+    await subscriptions.syncing?.value
     await subscriptions.checkStatus()
     #expect(!subscriptions.isDegraded("mac"))
     phone.host.state = .active(ready: false)
@@ -566,4 +567,131 @@ import Testing
 
   /// Lets work that should not happen show itself.
   private func settle() async { for _ in 0..<200 { await Task.yield() } }
+}
+
+extension RemoteSubscriptionsTests {
+  @Test(arguments: [false, true])
+  func bothArrivalOrdersSurviveForegroundAndRelaunch(remoteFirst: Bool) async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    let alert = remoteAlert()
+    let observation = ControlOutput.PushObservation(occurrence: alert.occurrence, tags: [])
+    if !remoteFirst {
+      #expect(subscriptions.presentsLocally("mac", observation: observation))
+      #expect(!subscriptions.presentsLocally("mac", observation: observation))
+    }
+    #expect(await subscriptions.connectWithPermission("mac"))
+    #expect(await subscriptions.presentsRemotely(alert) == remoteFirst)
+    subscriptions.becameActive(allowed: true)
+    #expect(!subscriptions.presentsLocally("mac", observation: observation))
+    let restarted = phone.launch()
+    #expect(await !restarted.presentsRemotely(alert))
+    #expect(restarted.followsTap(on: "mac", occurrence: alert.occurrence))
+    #expect(!phone.launch().followsTap(on: "mac", occurrence: alert.occurrence))
+    #expect(await restarted.presentsRemotely(remoteAlert(occurrence: "occurrence-000002")))
+    #expect(restarted.followsTap(on: "server", occurrence: alert.occurrence))
+  }
+
+  @Test func aDisconnectAfterActivationCannotAlsoRaiseALocalBanner() async throws {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    let alert = remoteAlert()
+    let assigned = try assignedObservation()
+    var observed: [Bool] = []
+    phone.host.whileReporting = {
+      observed.append(subscriptions.presentsLocally("mac", observation: assigned))
+      observed.append(
+        subscriptions.presentsLocally("mac", observation: .init(occurrence: "another-wait-0001", tags: [])))
+      self.phone.reachable = false
+    }
+    phone.relay.revokeFailure = .unanswered
+    #expect(await !subscriptions.connectWithPermission("mac"))
+    #expect(observed == [false, true])
+    phone.reachable = true
+    let restored = phone.launch()
+    #expect(!restored.presentsLocally("mac", observation: assigned))
+    restored.becameActive(allowed: true)
+    phone.relay.revokeFailure = nil
+    phone.host.whileReporting = {}
+    restored.connected("mac")
+    await restored.syncing?.value
+    #expect(phone.relay.calls.contains(.revoke(alert.binding)))
+  }
+
+  private func assignedObservation() throws -> ControlOutput.PushObservation {
+    var root = URL(fileURLWithPath: #filePath)
+    for _ in 0..<7 { root.deleteLastPathComponent() }
+    let data = try Data(contentsOf: root.appendingPathComponent("contracts/push/ownership.json"))
+    let vector = try JSONDecoder().decode([String: String].self, from: data)
+    #expect(vector["binding"] == remoteAlert().binding)
+    return .init(occurrence: try #require(vector["occurrence"]), tags: [try #require(vector["tag"])])
+  }
+
+  @Test func aLateFrameKeepsItsPreActivationLocalDelivery() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    let local = ControlOutput.PushObservation(occurrence: "before-activation", tags: [])
+    #expect(subscriptions.presentsLocally("mac", observation: local))
+    #expect(!subscriptions.presentsLocally("mac", observation: local))
+    #expect(!subscriptions.presentsLocally("mac", observation: nil))
+  }
+
+  @Test func anOfflineBannerStillOwnsTheSnapshotAfterRevocation() async throws {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    subscriptions.becameActive(allowed: false)
+    await subscriptions.syncing?.value
+    #expect(subscriptions.records.isEmpty)
+    let restored = phone.launch()
+    restored.becameActive(allowed: true)
+    let observation = try assignedObservation()
+    #expect(!restored.presentsLocally("mac", observation: observation))
+    #expect(restored.device(of: remoteAlert().binding) == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func aForegroundArrivalDuringReportWaitsForConfirmation(success: Bool) async throws {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    let assigned = try assignedObservation()
+    var presentation: Task<Bool, Never>?
+    if !success { phone.host.state = nil }
+    phone.host.whileReporting = {
+      #expect(!subscriptions.presentsLocally("mac", observation: assigned))
+      var started = false
+      presentation = Task { @MainActor in
+        started = true
+        return await subscriptions.presentsRemotely(remoteAlert())
+      }
+      while !started { await Task.yield() }
+    }
+    #expect(await subscriptions.connectWithPermission("mac") == success)
+    #expect(await presentation?.value == success)
+  }
+
+  @Test func deletingAnAddressDoesNotReplayItsWaitOnAnotherVerifiedAddress() async throws {
+    await phone.connect()
+    var identities = ["mac": Data([1]), "alias": Data([1]), "other": Data([2])]
+    func launch() -> RemoteSubscriptions {
+      RemoteSubscriptions(
+        services: phone.services(), storage: phone.storage, now: { self.phone.date },
+        accountID: { identities[$0] }
+      ) { _ in self.phone.client }
+    }
+    let subscriptions = launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    let assigned = try assignedObservation()
+    let local = ControlOutput.PushObservation(occurrence: "a-local-event", tags: [])
+    #expect(subscriptions.presentsLocally("mac", observation: local))
+    identities.removeValue(forKey: "mac")
+    subscriptions.forget("mac")
+    await subscriptions.syncing?.value
+    let restored = launch()
+    #expect(!restored.presentsLocally("alias", observation: assigned))
+    #expect(!restored.presentsLocally("alias", observation: local))
+    #expect(restored.presentsLocally("other", observation: assigned))
+    #expect(restored.presentsLocally("other", observation: local))
+  }
 }

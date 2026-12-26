@@ -64,6 +64,20 @@ off. A setting that is missing or malformed is named in the log, without its val
   the device token and submits a generic alert to Apple through APNs. Neither the request nor the alert
   contains device, project, session or task names, prompts, output or other session or task content.
 
+## Rotation and emergency removal
+
+Restrict deployments and secrets to the operator. Disable request logging, traces and error-body collection.
+For a lost phone, revoke its binding from each paired daemon. If a daemon is compromised, remove its public
+key from `DAEMON_KEYS` immediately, then revoke the affected bindings from the phones. Keep unrelated
+keys. Replace the private seed in owner-only storage, admit the new public key and pair again. A removed
+daemon cannot submit a revocation itself. A request already handed to Apple may still arrive.
+
+For a compromised provider key, stop sending, invalidate the old key at Apple, replace the signing secret
+and key ID together and verify the new identity in isolation before resuming. In drain mode, leave the
+store and revocation path available. Rotating `TOKEN_KEY` requires fresh registrations. Never restore an
+old snapshot into a live sender without reconciling revocations and submission claims.
+The operator must agree on backup deletion deadlines and verify provider retention separately before use.
+
 ## Retention
 
 | Record | Kept |

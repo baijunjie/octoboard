@@ -1,13 +1,13 @@
-//! Alerts for phones that no client on them is connected for: what the daemon announces, to whom,
+//! Alerts for enrolled phones, connected or offline: what the daemon announces, to whom,
 //! and the queue that hands each alert to the push service (`service`). An alert says only what kind
 //! of event occurred, under ids that mean nothing outside this daemon; what they stand for is asked
 //! of the daemon itself ([`RemotePush::resolve`]).
 //!
 //! - **The events are those clients are sent.** A wait is a session whose published status enters
 //!   waiting for the user, a run is one recorded, each judged by its setting (`notify_*`) as of the
-//!   event: the settings are followed on the same stream, in the same order. What already waits as
+//!   event. The publication lock orders settings and events. What already waits as
 //!   the daemon starts, or as a phone is enrolled, is announced to nobody.
-//! - **Watching never waits for sending.** One task follows the events and one hands out attempts,
+//! - **Publication never waits for sending.** It records the event and wakes a task to hand out attempts,
 //!   each of which runs on a task of its own.
 //! - **Every attempt is judged again first**: the wait must still be the same one, the binding
 //!   active and the alert unexpired. A repeat is safe because the service knows the occurrence.
@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use anyhow::{ensure, Result};
-use tokio::sync::broadcast::{error::RecvError, Receiver};
+
 use tokio::sync::Notify;
 use uuid::Uuid;
 
@@ -119,6 +119,8 @@ pub struct RemotePush {
     ledger: Arc<Mutex<Ledger>>,
     /// Wakes the queue when something became due.
     wake: Notify,
+    switches: Mutex<Switches>,
+    cleanup: Notify,
 }
 
 /// Starts watching and sending, from where the earlier daemon left off. To be called once the
@@ -126,8 +128,11 @@ pub struct RemotePush {
 /// does not read among others, leaves remote alerts off and that file as it is.
 pub fn spawn(state: &Arc<AppState>, setup: Setup) -> Result<Arc<RemotePush>> {
     let (file, mut ledger) = LedgerFile::open(setup.file.clone())?;
-    // Subscribed before the baseline is read, so that a wait beginning in between is in one of them.
-    let events = state.subscribe();
+
+    let _publication = state
+        .session_publication
+        .lock()
+        .expect("session publication lock poisoned");
     let switches = Switches::of(&state.store.get_settings()?);
     ledger.start(&shown_sessions(state)?, (setup.clock)());
     let push = Arc::new(RemotePush {
@@ -136,8 +141,14 @@ pub fn spawn(state: &Arc<AppState>, setup: Setup) -> Result<Arc<RemotePush>> {
         file: Arc::new(file),
         ledger: Arc::new(Mutex::new(ledger)),
         wake: Notify::new(),
+        switches: Mutex::new(switches),
+        cleanup: Notify::new(),
     });
-    tokio::spawn(push.clone().watch(events, switches));
+
+    ensure!(
+        state.remote_push.set(push.clone()).is_ok(),
+        "already configured"
+    );
     tokio::spawn(push.clone().send_when_due());
     Ok(push)
 }
@@ -292,70 +303,12 @@ impl RemotePush {
         }
     }
 
-    /// Follows the events clients are sent, until the daemon's state is gone.
-    async fn watch(self: Arc<Self>, mut events: Receiver<Event>, mut switches: Switches) {
-        // Whether the events alone no longer tell how the sessions are shown.
-        let mut behind = false;
-        loop {
-            let event = match events.recv().await {
-                Ok(event) => Some(event),
-                Err(RecvError::Lagged(_)) => None,
-                Err(RecvError::Closed) => return,
-            };
-            let Some(state) = self.state.upgrade() else {
-                return;
-            };
-            match event {
-                // The sessions of these go with them, without an event each.
-                Some(Event::WorkspaceDeleted { .. } | Event::ProjectDeleted { .. }) => {
-                    behind = true
-                }
-                Some(event) => self.note(&state, event, &mut switches).await,
-                None => {
-                    behind = true;
-                    match state.store.get_settings() {
-                        Ok(settings) => switches = Switches::of(&settings),
-                        Err(err) => tracing::warn!(%err, "reading the settings for push failed"),
-                    }
-                }
-            }
-            if behind && events.is_empty() {
-                match shown_sessions(&state) {
-                    // The store may only be read ahead of no event: one still to come is older than
-                    // what it says, and a wait read from both would be announced twice.
-                    Ok(sessions) if events.is_empty() => {
-                        behind = false;
-                        self.look_again(&sessions, switches).await;
-                    }
-                    Ok(_) => {}
-                    // Tried again after the next event.
-                    Err(err) => tracing::warn!(%err, "reading the sessions for push failed"),
-                }
-            }
-        }
-    }
-
-    async fn note(&self, state: &AppState, event: Event, switches: &mut Switches) {
+    /// Freeze ownership together with the event, before a later report can add a recipient.
+    /// Only in-memory bookkeeping is done under the publication lock.
+    pub(crate) fn publish(&self, event: &mut Event) {
+        let mut switches = self.switches.lock().expect("push settings lock poisoned");
         match event {
-            Event::SettingsUpdated { settings } => *switches = Switches::of(&settings),
-            Event::SessionUpserted { session } => {
-                let stored = match state.store.get_session(&session.id) {
-                    Ok(Some(stored)) => stored.status,
-                    // Gone since, which its own event tells.
-                    Ok(None) => return,
-                    Err(err) => {
-                        tracing::warn!(%err, "reading a session for push failed");
-                        session.status
-                    }
-                };
-                let shown = shown(&session, stored);
-                let change = self.ledger().session_shown(&session.id, shown, self.now());
-                self.wait_changed(session.id, change, *switches).await;
-            }
-            Event::SessionDeleted { session } => {
-                let change = self.ledger().session_gone(&session);
-                self.wait_changed(session, change, *switches).await;
-            }
+            Event::SettingsUpdated { settings } => *switches = Switches::of(settings),
             Event::ScheduledTaskRunAdded { run } => {
                 let kind = match run.outcome {
                     ScheduledRunOutcome::Failed { .. } => Kind::RunFailed,
@@ -363,38 +316,54 @@ impl RemotePush {
                     ScheduledRunOutcome::Started { .. } => Kind::RunStarted,
                 };
                 let target = Target::Run {
-                    task: run.task_id,
-                    run: run.id,
+                    task: run.task_id.clone(),
+                    run: run.id.clone(),
                 };
-                self.announce(kind, target, *switches);
+                run.push_observation =
+                    Some(
+                        self.ledger()
+                            .observe(kind, target, switches.allow(kind), self.now()),
+                    );
+                self.wake.notify_one();
+            }
+            Event::SessionDeleted { session } => {
+                self.ledger().session_gone(session);
+                self.wake.notify_one();
+            }
+            Event::WorkspaceDeleted { .. } | Event::ProjectDeleted { .. } => {
+                self.cleanup.notify_one()
             }
             _ => {}
         }
     }
 
-    /// Compares how the store has the `sessions` with the waits known, and announces those that are
-    /// new.
-    async fn look_again(&self, sessions: &BTreeMap<String, Shown>, switches: Switches) {
-        let began = self.ledger().sessions_shown(sessions, self.now());
-        for session in began {
-            self.announce(Kind::Waiting, Target::Session { session }, switches);
-        }
-        self.save().await;
-    }
-
-    async fn wait_changed(&self, session: String, change: WaitChange, switches: Switches) {
+    pub(crate) fn publish_session(&self, session: &mut Session, stored: SessionStatus) {
+        let enabled = self
+            .switches
+            .lock()
+            .expect("push settings lock poisoned")
+            .waiting;
+        let mut ledger = self.ledger();
+        let now = self.now();
+        let change = ledger.session_shown(&session.id, shown(session, stored), now);
         if change == WaitChange::Began {
-            self.announce(Kind::Waiting, Target::Session { session }, switches);
+            ledger.observe(
+                Kind::Waiting,
+                Target::Session {
+                    session: session.id.clone(),
+                },
+                enabled,
+                now,
+            );
         }
+        session.push_observation = ledger.observation(&session.id);
         if change != WaitChange::Unchanged {
-            self.save().await;
-        }
-    }
-
-    fn announce(&self, kind: Kind, target: Target, switches: Switches) {
-        if switches.allow(kind) && self.ledger().occurred(kind, target, self.now()) {
             self.wake.notify_one();
         }
+    }
+
+    pub(crate) fn observation(&self, session: &str) -> Option<crate::protocol::PushObservation> {
+        self.ledger().observation(session)
     }
 
     /// Hands out the attempts as they come due, until the daemon stops.
@@ -420,6 +389,17 @@ impl RemotePush {
             });
             tokio::select! {
                 () = self.wake.notified() => {}
+                () = self.cleanup.notified() => {
+                    if let Some(state) = self.state.upgrade() {
+                        // Session IDs are never reused. Only consider IDs known before the read.
+                        let mut candidates = self.ledger().waiting_ids();
+                        if let Ok(sessions) = state.store.list_sessions() {
+                            for session in sessions { candidates.remove(&session.id); }
+                            let mut ledger = self.ledger();
+                            for id in candidates { ledger.session_gone(&id); }
+                        }
+                    }
+                }
                 () = tokio::time::sleep(wait) => {}
             }
         }

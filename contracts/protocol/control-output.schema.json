@@ -12782,6 +12782,25 @@
       ],
       "description": "The APNs environment a push service sends to."
     },
+    "PushObservation": {
+      "type": "object",
+      "properties": {
+        "occurrence": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "occurrence",
+        "tags"
+      ],
+      "description": "An occurrence observed over SSH and the opaque tags of bindings assigned to remote delivery."
+    },
     "PushOccurrenceState": {
       "oneOf": [
         {
@@ -14011,6 +14030,10 @@
         "task_id": {
           "type": "string"
         },
+        "push_observation": {
+          "description": "Delivery ownership at publication, absent on hosts without a push service.",
+          "$ref": "#/$defs/PushObservation"
+        },
         "ran_at": {
           "type": "integer",
           "format": "int64",
@@ -14396,6 +14419,10 @@
         "pending_question_set": {
           "description": "The session's unanswered set of questions, present for every session that has one and is not\narchived (`ask_questions`; the set is asked for with `get_question_set` and answered with\n`submit_question_set`). While the set alone makes the session wait for the user, `status` is\n`waiting_user` and `pending_question_set.status_beneath` the status it would show without\nit, `paused`, `background_tasks` and `at_usage_limit` being those of that status. A session\nshown `starting`, `interrupted` or `archived` keeps that status, and one already\n`waiting_user` for another reason has no `status_beneath`. Never stored: it is filled in on\nthe record a client receives (`AppState::wire_session`), and absent otherwise.",
           "$ref": "#/$defs/PendingQuestionSet"
+        },
+        "push_observation": {
+          "description": "Delivery ownership at publication, absent on hosts without a push service.",
+          "$ref": "#/$defs/PushObservation"
         },
         "standing_notices": {
           "type": "array",

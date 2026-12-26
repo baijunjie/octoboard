@@ -1573,6 +1573,7 @@ async fn the_descriptions_name_every_field_the_tools_return() {
             state
                 .store
                 .record_scheduled_task_run(&ScheduledTaskRun {
+                    push_observation: None,
                     id: format!("run-{turn}-{at}"),
                     task_id: "t-project".to_string(),
                     ran_at: 1_000 + at as i64,

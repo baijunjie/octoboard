@@ -199,7 +199,7 @@ or connection. After permission returns, each device can enroll on its next conn
 
 ## Presentation on the phone
 
-One path per device, chosen by its binding alone, never by whether the app is in the foreground or connected:
+One path per event and device, chosen by its binding at publication, never by whether the app is in the foreground or connected:
 
 - **A device with an active binding is announced remotely only, for all four kinds.** The app raises no local
   notification for it, so the daemon's switches decide everything and nothing shows twice as the app moves between
@@ -219,3 +219,15 @@ An alert is data, not a command:
 
 An enrollment whose answer was lost, or that the app could not report to the daemon, does not count as active: the app
 revokes it and retries until confirmed, and the daemon forgets a pending binding once its grant is a day past expiry.
+
+## Presentation across SSH and APNs
+
+The daemon records the [control observation](../../../apps/daemon/PROTOCOL.md#push-bindings) and the
+remote recipients in the same ledger update. An alert that reaches the foreground during the initial
+report waits for that binding's confirmation. A failed report or revoked binding cannot authorize a tap.
+The phone keeps the latest 1,024 presentation and tap receipts for up to 24 hours, scoped to a saved
+device and its verified aliases through a digest of the SSH host fingerprint and login. A presentation permits one later tap. A tap blocks later presentation.
+To recognize a wait already delivered during suspension, the phone also remembers up to 128 retired
+binding IDs with their service and device for one maximum binding term. These have no routing authority.
+The app ignores expired entries and prunes them on write. System display while suspended depends on
+the daemon's assignment and the Worker's durable claim. The phone cannot retract an accepted alert.

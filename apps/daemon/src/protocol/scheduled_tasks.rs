@@ -294,6 +294,10 @@ pub struct ScheduledTaskAsked {
 pub struct ScheduledTaskRun {
     pub id: String,
     pub task_id: String,
+    /// Delivery ownership at publication, absent on hosts without a push service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub push_observation: Option<super::PushObservation>,
     /// When the run ended: its session was started, it failed, or its script's condition did not
     /// hold. After the script, for a task with one.
     pub ran_at: i64,
@@ -679,6 +683,7 @@ mod tests {
     #[test]
     fn a_run_has_its_wire_shape() {
         let started = ScheduledTaskRun {
+            push_observation: None,
             id: "r-1".to_string(),
             task_id: "t-1".to_string(),
             ran_at: 20,
@@ -864,6 +869,7 @@ mod tests {
             condition_held: false,
         };
         let run = |outcome| ScheduledTaskRun {
+            push_observation: None,
             id: "r-1".to_string(),
             task_id: "t-1".to_string(),
             ran_at: 20,

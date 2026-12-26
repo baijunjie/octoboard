@@ -45,6 +45,7 @@ pub(crate) fn bare_session(id: &str, kind: SessionKind) -> Session {
         holder_link: None,
         interaction: None,
         pending_question_set: None,
+        push_observation: None,
         standing_notices: Vec::new(),
         default_effort: None,
         role: Role::Coordinator,

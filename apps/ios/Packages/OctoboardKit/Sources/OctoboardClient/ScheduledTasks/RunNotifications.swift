@@ -7,6 +7,7 @@ public struct RunNotice: Equatable, Sendable {
   public var deviceID: String
   public var deviceName: String
   public var taskID: String
+  public var observation: ControlOutput.PushObservation? = nil
   /// The task's name where the store holds the task.
   public var taskName: String?
   public var error: DaemonError
@@ -17,13 +18,15 @@ public struct RunNotice: Equatable, Sendable {
 
   public init(
     deviceID: String, deviceName: String, taskID: String, taskName: String?, error: DaemonError,
-    host: ControlOutput.HostInfo? = nil, providers: [ControlOutput.ProviderInfo] = []
+    observation: ControlOutput.PushObservation? = nil, host: ControlOutput.HostInfo? = nil,
+    providers: [ControlOutput.ProviderInfo] = []
   ) {
     self.deviceID = deviceID
     self.deviceName = deviceName
     self.taskID = taskID
     self.taskName = taskName
     self.error = error
+    self.observation = observation
     self.host = host
     self.providers = providers
   }
@@ -42,7 +45,7 @@ public enum RunNotificationRule {
       deviceID: deviceID, deviceName: deviceName, taskID: run.taskId,
       taskName: tasks.task(run.taskId).map(store.name(of:)),
       error: DaemonError(code: failure.code, params: failure.params, message: failure.message),
-      host: store.host, providers: store.providers)
+      observation: run.pushObservation, host: store.host, providers: store.providers)
   }
 }
 

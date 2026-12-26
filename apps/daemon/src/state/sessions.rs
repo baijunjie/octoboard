@@ -45,9 +45,14 @@ impl AppState {
             // stored row so a previously read record cannot blank a terminal title learned in the
             // meantime.
             match self.store.get_session(id) {
-                Ok(Some(session)) => self.broadcast_locked(Event::SessionUpserted {
-                    session: self.wire_session(session),
-                }),
+                Ok(Some(session)) => {
+                    let stored = session.status;
+                    let mut session = self.wire_session(session);
+                    if let Some(push) = self.remote_push.get() {
+                        push.publish_session(&mut session, stored);
+                    }
+                    self.broadcast_locked(Event::SessionUpserted { session });
+                }
                 Ok(None) => {}
                 Err(err) => {
                     tracing::warn!(session = %id, %err, "reading the session for publication failed")
