@@ -687,7 +687,10 @@ function reduce(state: State, action: Action): State {
           const earlySubmissions = withEarlySubmissionsOf(state, session, withoutEarlySubmissions(early, [id]));
           const unseenPages = new Map(state.unseenPages);
           unseenPages.set(session, new Set(unseenPages.get(session)).add(id));
-          const pageArrivals = new Map(state.pageArrivals).set(session, (state.pageArrivals.get(session) ?? 0) + 1);
+          const { created, updated } = state.pageArrivals.get(session) ?? { created: 0, updated: 0 };
+          const pageArrivals = new Map(state.pageArrivals).set(session, event.type === "page_created"
+            ? { created: created + 1, updated }
+            : { created, updated: updated + 1 });
           return { ...state, pages, unseenPages, pageArrivals, earlySubmissions };
         }
         case "page_submission": {

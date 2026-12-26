@@ -52,7 +52,7 @@ it is deleted, so no panel keeps it.
 
 **Each revision is a new page.** To revise a report, the session calls `show_page` again with the complete revised
 report. Even with the same title, the new page gets its own id and the earlier page stays in the history. The panel
-follows the new page unless the user is reading history (see "Paging through the history" below).
+keeps the page already in view (see "Paging through the history" below).
 
 An older daemon can send an in-place revision. The page keeps its position in the history and the pager stays on
 the page the user was reading. A live revision counts as an arrival for maximization and unseen pages, with repeated
@@ -61,16 +61,16 @@ If the focused control disappears, focus moves to the start of the Report panel.
 
 ## Pages that maximize the panel
 
-**Every time the agent pushes a page in the session whose pages the right pane shows** —
-the hub session that owns the pane, or the selected project session of the project that does — its Report panel is
-maximized (see "Maximizing a panel" in `docs/product/right-pane-panels.md`), opened first where it was closed, a project
-session's panel closed for that session included. It happens while the user is typing too.
+A new page in the session whose reports the right pane shows opens and maximizes the Report panel if it is closed,
+off screen or empty (see "Maximizing a panel" in `docs/product/right-pane-panels.md`). This applies to a hub session
+and to the selected project session, even while the user is typing. **If a report is already in view, the panel keeps
+its size and the page stays in place.** A live in-place revision from an older daemon still maximizes the panel.
 
 - **Only a live arrival counts**. Listing pages when the window opens or reconnects, receiving a page for another
   session, receiving a repeat or stale revision from an older daemon, and deleting a page maximize nothing.
-- **The user can restore or close the panel** as with any maximized panel. The next page maximizes it again.
-- **A question set and a page arriving together**: whichever came last wins. A page after a set covers the Questions
-  card under the maximized panel; a set after a page restores the panel once (see "Where the card shows" in
+- **The user can restore or close the panel** as with any maximized panel. A new page reopens a closed panel and leaves a restored panel in place.
+- **A question set and a page arriving together**: a page that opens or maximizes the panel covers the Questions
+  card. An arrival while a report is already visible leaves the card in place. A new set restores a maximized panel once (see "Where the card shows" in
   `docs/product/questions-card.md`).
 - **Where panels float**, the report comes on screen immediately. Above 768 px the right group appears without
   changing its pin setting. At 768 px and below the Report panel floats in place of any other floating panel.
@@ -91,8 +91,8 @@ mark nothing as seen.
   the count: with five counted, opening the panel leaves four. The others stay counted until the user pages to each of
   them, or closes the panel and opens it again, which starts at the oldest one left (see "Paging through the history"
   below).
-- A page pushed while the panel is on screen and displays it, following the newest page, never counts. One
-  pushed while the user is reading another page counts until the user pages to it.
+- A page pushed while another page is in view counts until the panel displays it. The first page pushed to an empty
+  panel on screen appears immediately and leaves no badge.
 - Withdrawing a counted page removes it from the count. Pages loaded from history add nothing.
 
 The **Report toggle** shows the selected session's count in an amber badge, whether the panel is open or not. Its
@@ -101,8 +101,8 @@ panel while it is not on screen, hide it while it is, each with the number of un
 **99+**, while the label gives the full count. At zero there is no badge and the label is the toggle's plain one.
 
 On reconnect, the window keeps its counts and drops withdrawn pages as it refreshes each session's page list.
-Reloading the window clears all counts. The iOS app keeps no such count, and its Report panel first opens on the newest
-page.
+Reloading the window clears all counts. On iOS, the panel opens on the newest page. While it is open, the page total and the
+Next page button reflect new arrivals. The app keeps no unseen count.
 
 ## Reading back the pages pushed
 
@@ -138,9 +138,8 @@ Deleting is for good: there is no undo.
 - It answers with `deleted`, the ids it removed: an empty list when `all` found no page. Of two calls deleting the same
   page at once, only one reports it.
 
-The panel follows a deletion at once, in every window: the deleted pages leave the pager, and the total shrinks. A
-view on a page that was deleted moves to the newest page; one on a history page that is still there stays on it, and
-follows new pages again when the pages after it are gone. When
+Withdrawn pages leave the pager at once in every window. If the current page is withdrawn, the panel shows the
+newest remaining page. Otherwise it stays on the current page, even if that page becomes the newest. When
 the last page goes, a hub session's panel shows its empty state (see "Paging through the history" below), while a
 project session's Report panel goes, its toggle with it (see "A project session's Report panel" in
 `docs/product/right-pane-panels.md`).
@@ -201,17 +200,16 @@ or a page that covered the window left.
   another session selected, or Open panel in a project's action menu putting a project's panel in its place: coming
   back to it shows its newest page again. A panel that was only hidden or covered is still on the page it was on.
 - **Until the listing answers**, a page pushed or revised ahead of it is not shown in place of one the window does not
-  hold yet: an older unseen page, the history page the user is reading, or the newest page the panel was following. The
+  hold yet, such as an older unseen page or the page the user was reading. The
   card shows its header alone, and the page that arrived stays counted. If the listing fails, the panel goes by the
   pages the window holds. A revised page the panel started on before the listing stays in view when newer pages are
   listed after it.
 
 As pages arrive and are listed:
 
-- The panel follows the newest page: a page pushed while the user is on the newest one moves the view
-  to it.
-- A page pushed while the user is reading **history** does not move them. The view stays on the page
-  they paged to, and only the total grows.
+- **A new page never replaces a page in view**, even when the user has paged to the newest one. The page keeps its
+  scroll position, keyboard focus and text selection. The total increases immediately and **Next page** becomes
+  available. The window announces the arrival once to screen readers. Use **Next page** to read the new pages.
 - A hub session with no pages — none pushed yet, or all withdrawn — shows, under the panel's header, an empty panel
   filling the card, saying there are no pages yet (see "The full panel" in `docs/product/empty-states.md`). While the
   hub session's pages are first being listed, the card shows its header alone; keyboard focus on a header control
@@ -229,7 +227,7 @@ As pages arrive and are listed:
   says it once as it appears. The failure goes once a listing succeeds; when it goes while it, or the mark's popover,
   holds keyboard focus, focus moves to the panel's first enabled control.
 
-When the page holding keyboard focus is replaced — by following a new page or paging through history — focus moves to
+When the page holding keyboard focus is replaced — by paging through history or because the page was withdrawn — focus moves to
 the report panel's first enabled header control, its focus ring showing only when the last input was a key (see "The
 focus ring after a focus move the window makes on its own" in `docs/product/moving-focus-between-regions.md`). If a
 modal dialog is open, focus stays within it instead. Replacing a page leaves focus elsewhere in the window where it is.

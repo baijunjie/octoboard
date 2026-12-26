@@ -20,23 +20,22 @@ private let session = "s"
 /// action `turn(to:)` calls here. A panel that never comes to look as expected is ended by the suite's time limit.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ReportPanelTests {
-  @Test func aNewPageIsFollowedFromTheNewestAndLeavesAReaderOfHistoryInPlace() async throws {
+  @Test func aNewPageLeavesTheReaderOnTheNewestOrAnOlderPage() async throws {
     let stage = try await ReportStage(["a", "b", "c"].map { page($0) })
     defer { stage.close() }
     try await stage.expect("c", of: ["a", "b", "c"])
     stage.live.daemon.push(page("d"))
-    try await stage.expect("d", of: ["a", "b", "c", "d"])
+    try await stage.expect("c", of: ["a", "b", "c", "d"])
 
     try stage.live.turn(to: "b")
     try await stage.expect("b", of: ["a", "b", "c", "d"])
     stage.live.daemon.push(page("e"))
     try await stage.expect("b", of: ["a", "b", "c", "d", "e"])
 
-    // Paging back to the newest follows it again.
     try stage.live.turn(to: "e")
     try await stage.expect("e", of: ["a", "b", "c", "d", "e"])
     stage.live.daemon.push(page("f"))
-    try await stage.expect("f", of: ["a", "b", "c", "d", "e", "f"])
+    try await stage.expect("e", of: ["a", "b", "c", "d", "e", "f"])
   }
 
   @Test func aWithdrawnPageGivesWayToTheNewestAndAnotherLeavesAReaderOfHistoryInPlace() async throws {
@@ -48,9 +47,8 @@ private let session = "s"
     try await stage.expect("b", of: ["b", "c", "d"])
     stage.live.daemon.withdraw(["b"])
     try await stage.expect("d", of: ["c", "d"])
-    // The view that was moved to the newest page follows it.
     stage.live.daemon.push(page("e"))
-    try await stage.expect("e", of: ["c", "d", "e"])
+    try await stage.expect("d", of: ["c", "d", "e"])
     stage.live.daemon.withdraw(["e"])
     try await stage.expect("d", of: ["c", "d"])
     stage.live.daemon.withdraw(["c", "d"])
@@ -74,7 +72,7 @@ private let session = "s"
     try await stage.expect("d", of: ["b", "c", "d"])
     stage.live.daemon.push(page("e"), announced: false)
     stage.live.daemon.link.dropCurrent()
-    try await stage.expect("e", of: ["b", "c", "d", "e"])
+    try await stage.expect("d", of: ["b", "c", "d", "e"])
   }
 
   @Test func aReaderOfHistoryKeepsThePlaceScrolledToAsPagesComeAndGo() async throws {
@@ -119,6 +117,8 @@ private let session = "s"
           ["type": "slider", "name": "effort", "label": "Effort", "min": 0, "max": 10],
           ["type": "submit", "label": "Send"],
         ]))
+    try await eventually { stage.live.model.pages.newest?.id == "form" }
+    try stage.live.turn(to: "form")
     var controls: [UIControl] = []
     try await eventually {
       controls = stage.views.compactMap { $0 as? UIControl }

@@ -1576,6 +1576,7 @@ export const zhCN: Translation<"other"> = {
   "report.submitted": "已提交",
   "report.chart.name": "图表",
   "report.chart.failed": "无法绘制此图表。",
+  "report.pageArrived": "收到新的报告页。",
   "report.pageUpdated": "报告页已更新。",
   "report.recommended": "推荐",
   "report.otherOption": "其他",

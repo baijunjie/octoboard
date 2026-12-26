@@ -1532,6 +1532,7 @@ export const ko: Translation<"other"> = {
   "report.submitted": "제출됨",
   "report.chart.name": "차트",
   "report.chart.failed": "이 차트를 그릴 수 없습니다.",
+  "report.pageArrived": "새 보고서 페이지가 도착했습니다.",
   "report.pageUpdated": "보고서 페이지가 업데이트되었습니다.",
   "report.recommended": "추천",
   "report.otherOption": "기타",

@@ -160,6 +160,45 @@ it("keeps Files and Terminal shared across a project's sessions and the Report p
   expect(reportSession()).toBe("s-one");
 });
 
+it("preserves the report reader through arrivals and the Questions card restoring the pane", async () => {
+  fakeTimers();
+  const { push, receive } = mountApp();
+  await pressElement(row("First work"));
+  await push("s-one", "first");
+  const report = reportCard()!;
+  expect(report.hasAttribute("data-panel-maximized")).toBe(true);
+  const scroll = () => reportCard()!.querySelector<HTMLElement>("[data-find-region]")!;
+  const view = scroll();
+  const selection = window.getSelection()!;
+  onTestFinished(() => selection.removeAllRanges());
+  act(() => {
+    view.focus();
+    view.scrollTop = 35;
+    selection.selectAllChildren(view.querySelector("p")!);
+  });
+  const stillReading = () => {
+    expect(scroll()).toBe(view);
+    expect(view.scrollTop).toBe(35);
+    expect(document.activeElement).toBe(view);
+    expect(selection.toString()).toBe("first");
+  };
+  await push("s-one", "second");
+  stillReading();
+  expect(report.textContent).toContain("1 / 2");
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+  await receive({
+    type: "session_upserted",
+    session: sessionOf("s-one", "c-rep", "p-site", "First work", "idle", { pending_question_set: { id: "q1", status_beneath: "idle" } }),
+  });
+  expect(report.hasAttribute("data-panel-maximized")).toBe(false);
+  stillReading();
+  await push("s-one", "third");
+  stillReading();
+  expect(report.hasAttribute("data-panel-maximized")).toBe(false);
+  expect(report.textContent).toContain("1 / 3");
+  expect(toggle("Hide report panel (2 unseen pages)")).not.toBeNull();
+});
+
 it("counts only unseen pages, keeping focus, and leaves the pages not yet shown counted once Report opens", async () => {
   const { push, receive } = mountApp();
   await pressElement(row("First work"));
@@ -195,11 +234,17 @@ it("counts only unseen pages, keeping focus, and leaves the pages not yet shown 
   expect(open).toBe(button);
   expect(open.closest(partSelector.badgeAnchor)!.lastElementChild!.textContent).toBe("1");
 
-  // Paged on to the newest page, it is revised, and another pushed: both seen at once.
+  // The revision is seen immediately. The next report waits for the reader.
   await pressElement(byLabel("Next page", reportCard()!));
   expect(toggle("Hide report panel")).toBe(button);
   await edit("second", 2);
+  expect(toggle("Hide report panel")).toBe(button);
   await push("s-one", "third");
+  expect(reportCard()!.textContent).toContain("3 / 4");
+  expect(toggle("Hide report panel (1 unseen page)")).toBe(button);
+  expect(button.closest(partSelector.badgeAnchor)!.lastElementChild!.textContent).toBe("1");
+  await pressElement(byLabel("Next page", reportCard()!));
+  expect(reportCard()!.textContent).toContain("4 / 4");
   expect(toggle("Hide report panel")).toBe(button);
 });
 
@@ -230,7 +275,7 @@ it("shows how many of the reports an agent wrote at once are unseen, taking one 
   await pressElement(row("First work"));
   expect(reportCard()!.textContent).toContain("4 / 6");
 
-  // A page pushed meanwhile maximizes the panel without moving the page being read.
+  // A page pushed meanwhile leaves the reader on the same page.
   await push("s-one", "r7");
   expect(reportCard()!.textContent).toContain("4 / 7");
   expect(toggle("Hide report panel (3 unseen pages)")).not.toBeNull();
@@ -411,7 +456,7 @@ it("stays on an older page revised ahead of the first listing once the listing b
   expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
 });
 
-it("keeps following the newest page, leaving an older one revised ahead of the listing after a snapshot counted", async () => {
+it("keeps the page in view, leaving an older one revised ahead of the listing after a snapshot counted", async () => {
   const { receive, push, resnapshot } = mountApp();
   await pressElement(row("First work"));
   await receive(listingOf("r1"));
@@ -425,11 +470,11 @@ it("keeps following the newest page, leaving an older one revised ahead of the l
   expect(reportCard()!.textContent).toContain("2 / 2");
   expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
   await push("s-one", "r2");
-  expect(reportCard()!.textContent).toContain("3 / 3");
-  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+  expect(reportCard()!.textContent).toContain("2 / 3");
+  expect(toggle("Hide report panel (2 unseen pages)")).not.toBeNull();
 });
 
-it("shows the pages it holds and follows new ones when the listing after a snapshot fails", async () => {
+it("stays on the page it holds when the listing after a snapshot fails", async () => {
   const { receive, push, resnapshot, request } = mountApp();
   await pressElement(row("First work"));
   await receive(listingOf("r1"));
@@ -441,8 +486,8 @@ it("shows the pages it holds and follows new ones when the listing after a snaps
   await receive(reviseHistory);
   expect(reportCard()!.textContent).toContain("history revised");
   await push("s-one", "r2");
-  expect(reportCard()!.textContent).toContain("2 / 2");
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(reportCard()!.textContent).toContain("1 / 2");
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
 });
 
 it("opens at the oldest unseen page it holds when the listing after a snapshot fails", async () => {

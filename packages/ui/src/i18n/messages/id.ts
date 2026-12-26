@@ -1490,6 +1490,7 @@ export const id: Translation<"other"> = {
   "report.submitted": "Terkirim",
   "report.chart.name": "Diagram",
   "report.chart.failed": "Tidak dapat menggambar diagram ini.",
+  "report.pageArrived": "Halaman laporan baru tersedia.",
   "report.pageUpdated": "Halaman laporan telah diperbarui.",
   "report.recommended": "Direkomendasikan",
   "report.otherOption": "Lainnya",

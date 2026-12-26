@@ -1530,6 +1530,7 @@ export const th: Translation<"other"> = {
   "report.submitted": "ส่งแล้ว",
   "report.chart.name": "แผนภูมิ",
   "report.chart.failed": "วาดแผนภูมินี้ไม่ได้",
+  "report.pageArrived": "มีหน้ารายงานใหม่",
   "report.pageUpdated": "อัปเดตหน้ารายงานแล้ว",
   "report.recommended": "แนะนำ",
   "report.otherOption": "อื่น ๆ",

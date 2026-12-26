@@ -325,7 +325,7 @@ export const reportScenarios: Scenario[] = [
     category: "normal",
     title: "Latest of several reports",
     state: twoSessions,
-    description: "The latest of the hub session's three reports is shown; pagination belongs to the selected hub session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest, and the Report panel maximizes over the conversation view's area, as the agent pushing a page does). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the hub session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
+    description: "The latest of the hub session's three reports is shown; pagination belongs to the selected hub session. Under \"Live changes\", push a new page while the latest report is open. The third page stays in view, the pager reads 3 / 4, and the Report toggle shows a badge with 1. Choose Next page to see the new report and clear the badge. Deleting the newest page while it is in view moves to the newest remaining page. On a fresh run, delete all pages and then push a page to see it fill the empty panel immediately. Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the hub session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
     steps: [
       (ui) => ui.press(ui.session("Hub 2")),
       (ui) => ui.showPanel("report"),
@@ -443,7 +443,7 @@ export const reportScenarios: Scenario[] = [
     title: "Report maximizing itself as the agent updates a page",
     // Maximizing needs a docked group in one column beside the rail, sidebar and 400px terminal.
     minWidth: 984,
-    description: "The Report and Files panels were open side by side when the agent updated its newest page: the Report panel is now maximized over the conversation view's area on the updated page, which reads its new title, and Files stays in the column. Restore panel size or Close, and the panel stays as the user left it until the agent next pushes or updates a page, which maximizes it again (Live changes, A page is pushed).",
+    description: "The Report and Files panels were open side by side when the agent updated its newest page: the Report panel is now maximized over the conversation view's area on the updated page, which reads its new title, and Files stays in the column. Restore the panel and push a page under Live changes. The updated page stays in view at the restored size and the badge shows 1. A push after closing the panel reopens it maximized.",
     state: liveProject,
     steps: [
       openProjectSession(liveSession.title),

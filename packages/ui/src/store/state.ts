@@ -94,7 +94,7 @@ export interface State {
    * `page_updated` events and never from a `page_list` or a `snapshot`, so a rise means the agent just pushed or edited a
    * page; only this window has it. A repeated or stale `page_updated`, whose revision the window already holds, is not
    * counted. Kept across a `snapshot`, and with the session. */
-  pageArrivals: Map<string, number>;
+  pageArrivals: Map<string, { created: number; updated: number }>;
   /** The ids of the pages each session has had deleted, kept so that a `page_list` reply computed
    * before a deletion but applied after it does not bring them back. Cleared on a `snapshot`,
    * which clears `pages` too, and with the session. */

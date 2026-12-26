@@ -1703,6 +1703,7 @@ export const en = {
   "report.submitted": "Submitted",
   "report.chart.name": "Chart",
   "report.chart.failed": "Could not draw this chart.",
+  "report.pageArrived": "A new report page is available.",
   "report.pageUpdated": "The report page was updated.",
   "report.recommended": "Recommended",
   "report.otherOption": "Other",

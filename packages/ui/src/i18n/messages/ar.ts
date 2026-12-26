@@ -1490,6 +1490,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "report.submitted": "تم الإرسال",
   "report.chart.name": "مخطط",
   "report.chart.failed": "تعذر رسم هذا المخطط.",
+  "report.pageArrived": "تتوفر صفحة تقرير جديدة.",
   "report.pageUpdated": "تم تحديث صفحة التقرير.",
   "report.recommended": "موصى به",
   "report.otherOption": "خيار آخر",

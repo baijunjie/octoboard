@@ -1550,6 +1550,7 @@ export const tr: Translation<"one" | "other"> = {
   "report.submitted": "Gönderildi",
   "report.chart.name": "Grafik",
   "report.chart.failed": "Bu grafik çizilemedi.",
+  "report.pageArrived": "Yeni bir rapor sayfası var.",
   "report.pageUpdated": "Rapor sayfası güncellendi.",
   "report.recommended": "Önerilen",
   "report.otherOption": "Diğer",

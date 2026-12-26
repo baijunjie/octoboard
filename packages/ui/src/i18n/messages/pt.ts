@@ -1489,6 +1489,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "report.submitted": "Enviada",
   "report.chart.name": "Gráfico",
   "report.chart.failed": "Não foi possível desenhar este gráfico.",
+  "report.pageArrived": "Há uma nova página de relatório disponível.",
   "report.pageUpdated": "A página do relatório foi atualizada.",
   "report.recommended": "Recomendada",
   "report.otherOption": "Outra opção",

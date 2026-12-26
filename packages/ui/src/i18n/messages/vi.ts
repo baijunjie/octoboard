@@ -1489,6 +1489,7 @@ export const vi: Translation<"other"> = {
   "report.submitted": "Đã gửi",
   "report.chart.name": "Biểu đồ",
   "report.chart.failed": "Không thể vẽ biểu đồ này.",
+  "report.pageArrived": "Có trang báo cáo mới.",
   "report.pageUpdated": "Trang báo cáo đã được cập nhật.",
   "report.recommended": "Đề xuất",
   "report.otherOption": "Khác",

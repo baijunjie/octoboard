@@ -15,6 +15,7 @@ import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { withoutMarks } from "../format/textMarkdown";
 import { useCurrentLanguage, useT } from "../i18n/react";
+import { liveAnnouncerProps } from "../primitives";
 import type { Page } from "../protocol";
 import { markPageSeen, useDaemon, useDaemonStore } from "../store";
 import { listPages } from "./listPages";
@@ -47,16 +48,11 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
   const shown = useContext(ReportShownContext);
 
-  // The user's position, held as the id of the page they paged to rather than an index —
-  // `undefined` means "following the newest". An id survives the list changing size or shape
-  // (a reconnect's re-list, or a `page_created` appending) because it is looked up fresh on every
-  // render instead of being carried across one as a stale index would be.
+  // Keep the displayed page by id across arrivals and re-listing, even at the end of the history.
   const [anchorId, setAnchorId] = useState<string>();
   // Whether the page this showing of the panel starts on has been chosen. Hiding the panel, mounted or not, ends the
   // showing.
   const [opened, setOpened] = useState(false);
-  // The page last shown while following the newest.
-  const [followedId, setFollowedId] = useState<string>();
   // Why the last listing failed, until one succeeds; `attempt` asks again. With no pages to show it is
   // the state of the panel, a whole-card failure that announces itself; with pages it is a mark at
   // the title (`showsPages`), which the panel's status region says.
@@ -70,9 +66,8 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   const markId = useId();
   // A page pushed after a snapshot, or an old one an older daemon revised, arrives ahead of the listing. While the page
   // to show is not among those held, showing one of them would flash it and mark it seen, so the panel waits for the
-  // listing as if it held none. Following, the page last followed not being held is what says the newest is not known.
-  const position = anchorId ?? followedId;
-  const awaited = opened ? (position === undefined ? [] : [position]) : Array.from(shown ? (unseenPages ?? []) : []);
+  // listing as if it held none.
+  const awaited = opened ? (anchorId === undefined ? [] : [anchorId]) : Array.from(shown ? (unseenPages ?? []) : []);
   const awaitsListing = !listed && failedEpoch !== snapshotEpoch
     && awaited.some((id) => !deletedPages?.has(id) && !heldPages?.some((page) => page.id === id));
   const sessionPages = awaitsListing ? undefined : heldPages;
@@ -117,17 +112,11 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   // Coming on screen starts at the oldest page not seen yet, chosen while rendering so that no other page is drawn, or
   // marked seen, first. With none unseen the position stays: the newest page for a panel just mounted.
   if (!shown && opened) setOpened(false);
-  if (shown && !opened && sessionPages !== undefined) {
-    setOpened(true);
-    const oldestUnseen = sessionPages.find((page) => unseenPages?.has(page.id));
-    // Before the listing, the last page held is the newest if it was pushed live, but a revised one can be of any age.
-    const newest = oldestUnseen === sessionPages.at(-1) && (listed || !oldestUnseen?.content_revision);
-    if (oldestUnseen) setAnchorId(newest ? undefined : oldestUnseen.id);
-  } else if (listed && anchorId !== undefined && sessionPages?.at(-1)?.id === anchorId) {
-    // The pages after it were withdrawn: the page read is the newest now, so the next push is followed.
-    setAnchorId(undefined);
-  } else if (opened && anchorId === undefined && showsPages && sessionPages.at(-1)?.id !== followedId) {
-    setFollowedId(sessionPages.at(-1)?.id);
+  if (shown && sessionPages !== undefined) {
+    if (!opened) setOpened(true);
+    const oldestUnseen = opened && anchorId !== undefined ? undefined : sessionPages.find((page) => unseenPages?.has(page.id));
+    const current = oldestUnseen ?? sessionPages.find((page) => page.id === anchorId) ?? sessionPages.at(-1);
+    if (current?.id !== anchorId) setAnchorId(current?.id);
   }
 
   const retryList = () => {
@@ -174,17 +163,11 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
       );
     }
 
-    // Look the anchor up fresh: an id either still names a page in the current list or it does not,
-    // and falling back to the newest on a miss is the "re-arm following" behaviour `goTo` relies on.
     const anchorIndex = anchorId !== undefined ? sessionPages.findIndex((p) => p.id === anchorId) : -1;
     const displayIndex = anchorIndex === -1 ? sessionPages.length - 1 : anchorIndex;
     const page = sessionPages[displayIndex];
 
-    const goTo = (index: number) => {
-      // Clearing the anchor on the newest page makes "following" its own state again: the next
-      // `page_created` then needs no special-casing to keep the view on the new newest page.
-      setAnchorId(index === sessionPages.length - 1 ? undefined : sessionPages[index].id);
-    };
+    const goTo = (index: number) => setAnchorId(sessionPages[index].id);
 
     return (
       <>
@@ -236,6 +219,9 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   return (
     <>
       <StatusAnnouncer text={markSpoken ? t("report.listFailed") : undefined} />
+      <div {...liveAnnouncerProps()} className="contents">
+        {shown && showsPages && <NewPageAnnouncement sessionId={sessionId} unseen={unseenPages} />}
+      </div>
       {renderPanel()}
     </>
   );
@@ -288,4 +274,25 @@ function PageChange({ page }: { page: Page }): React.ReactElement {
     if ((page.content_revision ?? 0) > (before.content_revision ?? 0)) setCount(count + 1);
   }
   return <ChangeAnnouncer count={count} text={t("report.pageUpdated")} />;
+}
+
+/** Keep the pending announcement across page turns, until the new pages have been seen or withdrawn.
+ * The unseen set also grows on revisions, which have their own announcement. */
+function NewPageAnnouncement({ sessionId, unseen }: { sessionId: string; unseen: ReadonlySet<string> | undefined }): React.ReactElement {
+  const t = useT();
+  const created = useDaemonStore((s) => s.pageArrivals.get(sessionId)?.created ?? 0);
+  const [before, setBefore] = useState({ created, unseen });
+  const [pending, setPending] = useState<string[]>([]);
+  const [said, setSaid] = useState(created);
+  if (before.unseen !== unseen || before.created !== created) {
+    setBefore({ created, unseen });
+    const remaining = created > before.created && said === before.created ? [] : pending.filter((id) => unseen?.has(id));
+    if (created > before.created) {
+      for (const id of unseen ?? []) {
+        if (!before.unseen?.has(id)) remaining.push(id);
+      }
+    }
+    setPending(remaining);
+  }
+  return <ChangeAnnouncer count={pending.length ? created : 0} text={t("report.pageArrived")} onSaid={() => setSaid(created)} />;
 }

@@ -30,6 +30,8 @@ public final class ReportModel {
   public let session: String
   public private(set) var pages = ReportPages()
   public var position = ReportPosition()
+  /// Live pushes that left the reader on an existing page, for VoiceOver.
+  public private(set) var arrivals = 0
   /// Why the last listing failed, until one succeeds.
   public private(set) var listFailure: RequestError?
   public private(set) var retrying = false
@@ -58,6 +60,8 @@ public final class ReportModel {
     let observer = client.addObserver { event in continuation.yield(event) }
     defer { client.removeObserver(observer) }
     await list()
+    // A reopened panel can still display cached pages when the initial listing fails or the device is offline.
+    position.reconcile(in: pages.pages)
     // Ends when the task is cancelled.
     for await event in events { hear(event) }
   }
@@ -69,13 +73,17 @@ public final class ReportModel {
       // asking again.
       Task { await list() }
     case .pageCreated(let created) where created.page.sessionId == session:
+      let previousCount = pages.pages.count
       pages.created(created.page)
+      position.reconcile(in: pages.pages)
+      if previousCount > 0, pages.pages.count > previousCount { arrivals += 1 }
     case .pageUpdated(let update) where update.page.sessionId == session:
       let previous = pages.pages
       pages.updated(update.page)
       discardReplacedForms(previous)
     case .pagesDeleted(let deleted) where deleted.sessionId == session:
       pages.deleted(deleted.pages)
+      position.reconcile(in: pages.pages)
       prune()
     case .pageSubmission(let change) where change.sessionId == session:
       pages.submission(page: change.page, change.submission, revision: change.submissionRevision)
@@ -92,6 +100,7 @@ public final class ReportModel {
       guard case .pageList(let listed) = event, listed.sessionId == session else { return }
       let previous = pages.pages
       pages.list(listed.pages)
+      position.reconcile(in: pages.pages)
       discardReplacedForms(previous)
       listFailure = nil
       prune()

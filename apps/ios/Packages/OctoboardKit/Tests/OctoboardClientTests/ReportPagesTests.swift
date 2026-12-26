@@ -83,7 +83,7 @@ private func page(_ id: String, at: Int = 0, revision: Int = 0, submission: Stri
     #expect(pages.pages[0].submissionRevision == 3)
   }
 
-  @Test func followingTheNewestMovesWithANewPageButHistoryStaysPut() {
+  @Test func pagingToTheNewestKeepsItInViewOnArrival() {
     let list = [page("a"), page("b"), page("c")]
     var position = ReportPosition()
     #expect(position.index(in: list) == 2)
@@ -92,8 +92,7 @@ private func page(_ id: String, at: Int = 0, revision: Int = 0, submission: Stri
     #expect(position.isHistory(in: list))
     #expect(position.index(in: list + [page("d")]) == 0)
     position.go(to: 2, in: list)
-    #expect(position.anchor == nil)
-    #expect(position.index(in: list + [page("d")]) == 3)
+    #expect(position.index(in: list + [page("d")]) == 2)
     #expect(!position.isHistory(in: list))
   }
 

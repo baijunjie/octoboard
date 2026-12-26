@@ -369,7 +369,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     // Starts inside the press handler, before the commit, so that the banner's later handoff note counts as after it.
     landInCard(QUESTIONS_CARD_ID);
   };
-  useMaximizedPanelTakeover({ ownerKind, ownerOrder, panelStacks, setPanelStack, revealReport, reportSession: watchedReportSession, selectedSessionId, questionSet, questionsCardShown });
+  useMaximizedPanelTakeover({ ownerKind, ownerOrder, panelStacks, setPanelStack, revealReport, reportShown, reportSession: watchedReportSession, selectedSessionId, questionSet, questionsCardShown });
 
   // The archive is closed with `setArchiveScopeByUser`, not `closeArchive`, which is itself a `flushSync`: this runs inside one.
   const quoteTarget = useTerminalQuoteTarget(terminalRef, focusTerminal, () =>

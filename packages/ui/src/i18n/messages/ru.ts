@@ -1490,6 +1490,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "report.submitted": "Отправлено",
   "report.chart.name": "Диаграмма",
   "report.chart.failed": "Не удалось построить эту диаграмму.",
+  "report.pageArrived": "Доступна новая страница отчёта.",
   "report.pageUpdated": "Страница отчёта обновлена.",
   "report.recommended": "Рекомендуется",
   "report.otherOption": "Другое",

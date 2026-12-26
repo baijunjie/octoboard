@@ -227,8 +227,8 @@ cards" in `docs/product/right-pane-panels.md`). The card leaves the conversation
 arriving for the selected session while its card is expanded and on screen **restores a maximized panel once**, so that
 the card is seen; maximizing the panel again afterwards covers the card. Selecting a session that already has an
 unanswered set, or the card coming back from under the archive view or a page, restores nothing, and a set arriving
-leaves a panel floating at 768 px and below where it is. When a set and a page of the Report panel arrive together,
-whichever came last wins (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
+leaves a panel floating at 768 px and below where it is. A new report leaves a visible report and the card in place. A report that opens or maximizes
+its panel covers the card (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 
 A touch swipe neither shows nor hides the card (see `docs/product/touch-swipes.md`).
 

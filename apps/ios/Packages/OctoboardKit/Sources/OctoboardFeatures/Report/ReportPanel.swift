@@ -26,6 +26,7 @@ struct ReportPanel: View {
 
 private struct ReportPanelContent: View {
   var model: ReportModel
+  @Environment(\.announce) private var announce
   @Environment(\.localizer) private var l
 
   var body: some View {
@@ -63,6 +64,7 @@ private struct ReportPanelContent: View {
             }
           }
       }
+      .onChange(of: model.arrivals) { announce(l.shared("report.pageArrived")) }
     }
   }
 

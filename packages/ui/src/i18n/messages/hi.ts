@@ -1489,6 +1489,7 @@ export const hi: Translation<"one" | "other"> = {
   "report.submitted": "सबमिट हो गया",
   "report.chart.name": "चार्ट",
   "report.chart.failed": "यह चार्ट नहीं बनाया जा सका।",
+  "report.pageArrived": "रिपोर्ट का नया पेज उपलब्ध है।",
   "report.pageUpdated": "रिपोर्ट पेज अपडेट हो गया है।",
   "report.recommended": "सुझाया गया",
   "report.otherOption": "अन्य",

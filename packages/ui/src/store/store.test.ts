@@ -786,11 +786,13 @@ it("keeps an edit heard before creation in chronological order and ignores a lat
     { type: "page_created", page: first },
   ]);
   expect(daemon.store.getState().pages.get("s")).toEqual([edited, second]);
+  expect(daemon.store.getState().pageArrivals.get("s")).toEqual({ created: 1, updated: 1 });
   client.onEvents!([
     { type: "pages_deleted", session_id: "s", pages: ["a"] },
     { type: "page_updated", page: { ...edited, content_revision: 2 } },
   ]);
   expect(daemon.store.getState().pages.get("s")).toEqual([second]);
+  expect(daemon.store.getState().pageArrivals.get("s")).toEqual({ created: 1, updated: 1 });
   expect(daemon.store.getState().unseenPages.get("s")).toEqual(new Set(["b"]));
 });
 

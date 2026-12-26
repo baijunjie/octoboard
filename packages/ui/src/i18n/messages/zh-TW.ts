@@ -1532,6 +1532,7 @@ export const zhTW: Translation<"other"> = {
   "report.submitted": "已提交",
   "report.chart.name": "圖表",
   "report.chart.failed": "無法繪製此圖表。",
+  "report.pageArrived": "收到新的報告頁面。",
   "report.pageUpdated": "報告頁面已更新。",
   "report.recommended": "推薦",
   "report.otherOption": "其他",

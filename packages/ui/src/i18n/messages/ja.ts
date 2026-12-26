@@ -1531,6 +1531,7 @@ export const ja: Translation<"other"> = {
   "report.submitted": "送信済み",
   "report.chart.name": "グラフ",
   "report.chart.failed": "このグラフを描画できませんでした。",
+  "report.pageArrived": "新しいレポートページが届きました。",
   "report.pageUpdated": "レポートページが更新されました。",
   "report.recommended": "おすすめ",
   "report.otherOption": "その他",

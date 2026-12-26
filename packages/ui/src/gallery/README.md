@@ -74,7 +74,7 @@ which resets the dev app's `octoboard.*` preferences (hence port 5175 for `pnpm 
   the steps, which is how the sweep runs every one.
 - Report scenarios expose the document event `gallery:report-page-created` through `reportPageFixture.ts`, applying
   fixture pages through the store's `applyDaemonEvent`. `node scripts/gallery-report-focus.mjs <gallery-origin>`, run in
-  `packages/ui`, drives the checks of where focus goes when a report page is replaced by a newer one, against a served gallery;
+  `packages/ui`, checks that focus and selection stay on the current report when a new page arrives, against a served gallery;
   `scripts/gallery-chip-geometry.mjs` is a standalone check of the same kind. Both are run by hand.
 - `src/gallery/preview/` is git-ignored, so it exists per checkout: `fixtures/index.ts` appends to `SCENARIOS` the
   `Scenario[]` that every `.ts` or `.tsx` file directly in it (not in a subdirectory) default-exports. Those scenarios

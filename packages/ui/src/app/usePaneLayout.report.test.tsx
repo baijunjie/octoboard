@@ -54,7 +54,7 @@ function mount({ session = plain(), owner = "p", floats = false, project = ["fil
     });
     useMaximizedPanelTakeover({
       ownerKind: layout.ownerKind, ownerOrder: layout.ownerOrder, panelStacks: layout.panelStacks, setPanelStack: layout.setPanelStack,
-      revealReport: layout.revealReport, reportSession: layout.watchedReportSession, selectedSessionId: selected?.id, questionSet: layout.questionSet,
+      reportShown: layout.panelsOnScreen.includes("report"), revealReport: layout.revealReport, reportSession: layout.watchedReportSession, selectedSessionId: selected?.id, questionSet: layout.questionSet,
       questionsCardShown: screen.cardOnScreen && layout.questionsOpen,
     });
     return null;
@@ -75,14 +75,11 @@ function mount({ session = plain(), owner = "p", floats = false, project = ["fil
   };
 }
 
-it("maximizes the Report panel when the selected session gets a new page, and again after the user restores it", () => {
+it("keeps a visible report docked on a new page but maximizes it on a revision", () => {
   const test = mount();
   test.list("s", page("s", "pg"));
   expect(test.layout().covered).toBe(false);
   test.push(page("s", "pg2"));
-  expect(test.layout().covered).toBe(true);
-  expect(test.layout().ownerStack?.maximized).toBe("report");
-  test.restore();
   expect(test.layout().covered).toBe(false);
   test.revise(page("s", "pg", 2));
   expect(test.layout().covered).toBe(true);

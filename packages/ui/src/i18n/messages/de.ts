@@ -1520,6 +1520,7 @@ export const de: Translation<"one" | "other"> = {
   "report.submitted": "Gesendet",
   "report.chart.name": "Diagramm",
   "report.chart.failed": "Dieses Diagramm konnte nicht gezeichnet werden.",
+  "report.pageArrived": "Eine neue Berichtsseite ist verfügbar.",
   "report.pageUpdated": "Die Berichtsseite wurde aktualisiert.",
   "report.recommended": "Empfohlen",
   "report.otherOption": "Sonstiges",

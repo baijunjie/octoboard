@@ -8,7 +8,7 @@ import { useDaemonStore } from "../store";
 /**
  * What the newest arrival decides about a maximized panel, whichever of the two came last:
  *
- * - The agent pushing a page, or revising one's content, in the session the pane follows (`reportSession`) maximizes its
+ * - A revision, or a push when no report page is in view, in the session the pane follows (`reportSession`) maximizes its
  *   Report panel, opening it first when the user closed it. Only live arrivals count (`State.pageArrivals`): the pages
  *   listed as the window opens or after a reconnect, and what a session got while it was not the one followed, maximize
  *   nothing, as a rise is only noticed while the same session stays followed. Where panels float, reveal the report immediately.
@@ -23,6 +23,7 @@ export function useMaximizedPanelTakeover({
   setPanelStack,
   revealReport,
   reportSession,
+  reportShown,
   selectedSessionId,
   questionSet,
   questionsCardShown,
@@ -34,23 +35,28 @@ export function useMaximizedPanelTakeover({
   /** The session whose pages the pane follows, with or without pages yet (`useProjectReportSession`). */
   revealReport: (owner: OwnerKind) => void;
   reportSession: string | undefined;
+  reportShown: boolean;
   selectedSessionId: string | undefined;
   /** The selected session's offered question set (`questions/offeredQuestionSet.ts`). */
   questionSet: string | undefined;
   /** The card of that set is on screen and expanded. */
   questionsCardShown: boolean;
 }): void {
-  const arrivals = useDaemonStore((s) => (reportSession === undefined ? undefined : (s.pageArrivals.get(reportSession) ?? 0)));
-  const heard = useRef<{ session: string; arrivals: number } | undefined>(undefined);
+  const arrivals = useDaemonStore((s) => reportSession === undefined ? undefined : s.pageArrivals.get(reportSession));
+  const reading = useDaemonStore((s) => reportShown && reportSession !== undefined && !!s.pages.get(reportSession)?.length);
+  const heard = useRef<{ session: string; created: number; updated: number; reading: boolean } | undefined>(undefined);
   const maximizeReport = useStableHandler((kind: OwnerKind) => {
     setPanelStack(kind, { ...openPanel(panelStacks[kind], "report" satisfies PanelKind, ownerOrder), maximized: "report" });
     revealReport(kind);
   });
   useEffect(() => {
     const before = heard.current;
-    heard.current = reportSession === undefined || arrivals === undefined ? undefined : { session: reportSession, arrivals };
-    if (ownerKind && before && reportSession === before.session && arrivals !== undefined && arrivals > before.arrivals) maximizeReport(ownerKind);
-  }, [reportSession, arrivals]);
+    const { created, updated } = arrivals ?? { created: 0, updated: 0 };
+    heard.current = reportSession === undefined ? undefined : { session: reportSession, created, updated, reading };
+    if (!ownerKind || !before || before.session !== reportSession) return;
+    // Resizing a report in view reflows its content and can clamp its scroll position.
+    if (updated > before.updated || (created > before.created && !before.reading)) maximizeReport(ownerKind);
+  }, [reportSession, arrivals, reading]);
 
   const seenSet = useRef<{ session: string | undefined; set: string | undefined } | undefined>(undefined);
   const restoreMaximized = useStableHandler((kind: OwnerKind) => {

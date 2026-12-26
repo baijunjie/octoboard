@@ -97,8 +97,7 @@ public struct ReportPages: Equatable, Sendable {
   }
 }
 
-/// Where the user is in a session's pages: the id of the page paged to, or following the newest. An id survives the
-/// list changing size (a re-list, a `page_created`), since it is looked up afresh each time.
+/// Keep the displayed page by id across arrivals, withdrawals and changes to the order of the list.
 public struct ReportPosition: Equatable, Sendable {
   public var anchor: String?
 
@@ -106,16 +105,21 @@ public struct ReportPosition: Equatable, Sendable {
     self.anchor = anchor
   }
 
-  /// The index of the page shown; the newest when following or when the page paged to is gone. Nil with no pages.
+  /// The index of the page shown; the newest on opening or when the displayed page is gone. Nil with no pages.
   public func index(in pages: [ControlOutput.Page]) -> Int? {
     guard !pages.isEmpty else { return nil }
     if let anchor, let index = pages.firstIndex(where: { $0.id == anchor }) { return index }
     return pages.count - 1
   }
 
-  /// Pages to `index`; paging to the newest follows it again, so the next page pushed moves the view.
+  /// Pin the first page shown and any fallback after a withdrawal.
+  mutating func reconcile(in pages: [ControlOutput.Page]) {
+    if let anchor, pages.contains(where: { $0.id == anchor }) { return }
+    anchor = pages.last?.id
+  }
+
   public mutating func go(to index: Int, in pages: [ControlOutput.Page]) {
-    anchor = pages.indices.contains(index) && index != pages.count - 1 ? pages[index].id : nil
+    anchor = pages.indices.contains(index) ? pages[index].id : nil
   }
 
   /// Whether the page shown is a history page: any but the newest.

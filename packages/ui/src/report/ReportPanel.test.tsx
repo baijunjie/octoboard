@@ -138,7 +138,7 @@ function renderReport(pageCount = 2) {
   const pages = Array.from({ length: pageCount }, (_, i) => pageOf(`page-${i}`, "hub-session", formContent(`Page ${i}`), pageCount - i));
   const store = createStateStore({ pages: new Map([["hub-session", pages]]) });
   const daemon = testDaemon({ store, request: vi.fn(), showNotice: vi.fn() });
-  const { container } = mountPanel(daemon, "hub-session");
+  const { container } = mountPanel(daemon, "hub-session", true);
   return {
     container,
     append: (session = "hub-session") => act(async () => {
@@ -155,7 +155,7 @@ function renderReport(pageCount = 2) {
 const noteField = (container: ParentNode) => container.querySelector<HTMLInputElement>('[data-page-field="note"] input')!;
 
 it.each([1, 2])("hands a focused field of a page that goes to a surviving report control with keyboard modality (%i prior pages)", async (count) => {
-  const { container, append } = renderReport(count);
+  const { container, append, remove } = renderReport(count);
   const oldField = noteField(container);
   // The last input was a hardware key, which is what shows a ring on the control that takes the focus.
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
@@ -165,6 +165,9 @@ it.each([1, 2])("hands a focused field of a page that goes to a surviving report
   });
   expect(document.activeElement).toBe(oldField);
   await append();
+  expect(noteField(container)).toBe(oldField);
+  expect(document.activeElement).toBe(oldField);
+  await remove(`page-${count - 1}`);
   expect(oldField.isConnected).toBe(false);
   expect(noteField(container)).not.toBe(oldField);
   const active = document.activeElement as HTMLButtonElement;
@@ -393,7 +396,7 @@ it("adjusts the pager when pages are deleted: the total shrinks, and the page pa
   expect(position(container)).toBe("1 / 2");
   expect(container.textContent).toContain("Page 0");
 
-  // The page on screen goes: the view follows the newest.
+  // The page on screen goes: the newest remaining page takes its place.
   await remove("page-0");
   expect(position(container)).toBe("1 / 1");
   expect(container.textContent).toContain("Page 1");
@@ -470,11 +473,11 @@ it("shows all rows when an update disables filtering and leaves the query empty 
   expect(rows()).toEqual(["Ada", "Grace", "Alan"]);
 });
 
-it("announces an update of the page in view, and stays silent for a new page", async () => {
+it("announces a new report once and a revision of the page in view separately", async () => {
   fakeTimers();
   windowAttention();
   const daemon = testDaemon({ state: { pages: new Map([["hub-session", [pageOf("page-0", "hub-session", SURVEY, 0)]]]) } });
-  const { container } = mountPanel(daemon, "hub-session");
+  const { container } = mountPanel(daemon, "hub-session", true);
   const spoken = async () => {
     await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
     return [...container.querySelectorAll('[role="status"]')].map((region) => withoutIsolates(region.textContent)).filter(Boolean);
@@ -482,12 +485,31 @@ it("announces an update of the page in view, and stays silent for a new page", a
   expect(await spoken()).toEqual([]);
   const page = pageOf("page-1", "hub-session", SURVEY, 0);
   await act(async () => applyDaemonEvent(daemon.store, { type: "page_created", page }));
-  expect(position(container)).toBe("2 / 2");
+  expect(position(container)).toBe("1 / 2");
+  expect(await spoken()).toEqual(["A new report page is available."]);
+  await click(container.querySelector('[aria-label="Next page"]'));
   expect(await spoken()).toEqual([]);
   const changed: PageContent = { title: "Correction", body: [{ type: "text", name: "note", label: "Note", default: "Replacement" }] };
   await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: changed, content_revision: 1 } }));
   expect(noteField(container).value).toBe("Replacement");
   expect(await spoken()).toEqual(["The report page was updated."]);
+});
+
+it("keeps the announcement when paging through history and cancels it when the new page goes", async () => {
+  fakeTimers();
+  windowAttention();
+  const pages = ["a", "b"].map((id) => pageOf(id, "s", SURVEY, 2));
+  const daemon = testDaemon({ state: { pages: new Map([["s", pages]]) } });
+  const { container } = mountPanel(daemon, "s", true);
+  const push = (id: string) => act(async () => applyDaemonEvent(daemon.store, { type: "page_created", page: pageOf(id, "s", SURVEY, 0) }));
+  await push("c");
+  await click(container.querySelector('[aria-label="Previous page"]'));
+  await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
+  expect(container.textContent).toContain("A new report page is available.");
+  await push("d");
+  await act(async () => applyDaemonEvent(daemon.store, { type: "pages_deleted", session_id: "s", pages: ["d"] }));
+  await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
+  expect(container.textContent).not.toContain("A new report page is available.");
 });
 
 it("puts the page's timestamp and its Submitted badge after the pager in the panel header", async () => {
@@ -569,10 +591,10 @@ describe("seen pages", () => {
     await next();
     expect(position()).toBe("4 / 4");
     expect(unseen()).toEqual(new Set());
-    // Paged on to the newest page, it follows the next one.
+
     await push("d");
-    expect(position()).toBe("5 / 5");
-    expect(unseen()).toEqual(new Set());
+    expect(position()).toBe("4 / 5");
+    expect(unseen()).toEqual(new Set(["d"]));
   });
 
   it.each(["closed", "hidden"])("starts at the oldest page still unseen each time it is reopened after being %s", async (how) => {
@@ -587,16 +609,16 @@ describe("seen pages", () => {
       expect(unseen().size).toBe(left);
       away();
     }
-    // With none left, it shows the newest page and follows it.
+    // With none left, it shows the newest page.
     back();
     expect(position()).toBe("6 / 6");
     await push("f");
-    expect(position()).toBe("7 / 7");
+    expect(position()).toBe("6 / 7");
   });
 
   it("goes by the pages' order in the history, over gaps and a revised older page", async () => {
-    const { push, revise, close, reopen, unseen, position } = mountSeen(true);
-    await push("a", "b", "c");
+    const { push, revise, close, reopen, unseen, position, next } = mountSeen(true);
+    for (const id of ["a", "b", "c"]) { await push(id); await next(); }
     close();
     await push("d");
     await revise("b", 1, 7);
@@ -613,7 +635,7 @@ describe("seen pages", () => {
     expect(unseen()).toEqual(new Set());
   });
 
-  it("passes over the pages withdrawn, and follows the newest once those after the page read are withdrawn", async () => {
+  it("keeps the page in view when all later pages are withdrawn", async () => {
     const { push, send, close, reopen, unseen, position } = mountSeen(true);
     close();
     await push("a", "b", "c");
@@ -625,36 +647,52 @@ describe("seen pages", () => {
     await send({ type: "pages_deleted", session_id: SESSION, pages: ["c"] });
     expect(position()).toBe("2 / 2");
     await push("d");
-    expect(position()).toBe("3 / 3");
-    expect(unseen()).toEqual(new Set());
+    expect(position()).toBe("2 / 3");
+    expect(unseen()).toEqual(new Set(["d"]));
   });
 
   it("counts nothing for a page paged to while the panel is not on screen, until it comes on screen", async () => {
-    const { push, show, unseen, previous, position } = mountSeen(true);
+    const { push, show, unseen, next, position } = mountSeen(true);
     await push("a", "b");
+    await next();
+    await next();
     expect(unseen()).toEqual(new Set());
     show(false);
     await push("c", "d");
-    await previous();
+    await next();
     expect(position()).toBe("4 / 5");
     expect(unseen()).toEqual(new Set(["c", "d"]));
     show(true);
     expect(unseen()).toEqual(new Set(["d"]));
   });
 
-  it("sees a page pushed at once while the panel is on screen and following the newest", async () => {
-    const { push, unseen, position } = mountSeen(true);
+  it("starts with the first live page when several reach an empty panel together", () => {
+    const store = createStateStore({ pages: new Map([[SESSION, []]]) });
+    const { container } = mountPanel(testDaemon({ store }), SESSION, true);
+    act(() => {
+      for (const id of ["a", "b"]) {
+        applyDaemonEvent(store, { type: "page_created", page: pageOf(id, SESSION, markdownContent(id), 0) });
+      }
+    });
+    expect(position(container)).toBe("1 / 2");
+    expect(store.getState().unseenPages.get(SESSION)).toEqual(new Set(["b"]));
+  });
+
+  it("shows the first page in an empty panel, leaving later arrivals unread", async () => {
+    const { push, send, unseen, position } = mountSeen(true);
+    await send({ type: "pages_deleted", session_id: SESSION, pages: ["old"] });
     await push("a");
-    expect(position()).toBe("2 / 2");
+    expect(position()).toBe("1 / 1");
     expect(unseen()).toEqual(new Set());
-    await push("b");
-    expect(position()).toBe("3 / 3");
-    expect(unseen()).toEqual(new Set());
+    await push("b", "c");
+    expect(position()).toBe("1 / 3");
+    expect(unseen()).toEqual(new Set(["b", "c"]));
   });
 
   it("keeps a page pushed while the user reads an older page counted, until they page to it", async () => {
     const { push, unseen, previous, next, position } = mountSeen(true);
     await push("a");
+    await next();
     await previous();
     expect(position()).toBe("1 / 2");
     await push("b", "c");
@@ -671,8 +709,10 @@ describe("seen pages", () => {
   });
 
   it("does not leave a revision of the page it shows counted, but counts a revision of one it does not show", async () => {
-    const { push, revise, unseen, previous } = mountSeen(true);
+    const { push, revise, unseen, previous, next } = mountSeen(true);
     await push("a", "b");
+    await next();
+    await next();
     await previous();
     expect(unseen()).toEqual(new Set());
     // `b` (the newest) is revised while `a` is read.
@@ -684,8 +724,9 @@ describe("seen pages", () => {
   });
 
   it("counts a revision of the page it shows as unseen only while the panel is not on screen", async () => {
-    const { push, revise, show, unseen } = mountSeen(true);
+    const { push, revise, show, unseen, next } = mountSeen(true);
     await push("a");
+    await next();
     show(false);
     await revise("a", 1, 8);
     expect(unseen()).toEqual(new Set(["a"]));

@@ -919,6 +919,7 @@
     "report.previous",
     "report.next",
     "report.position",
+    "report.pageArrived",
     "report.submit",
     "report.submitted",
     "report.chart.name",

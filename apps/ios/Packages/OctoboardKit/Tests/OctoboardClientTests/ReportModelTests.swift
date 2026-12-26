@@ -69,6 +69,50 @@ private typealias F = ProtocolFixtures
     await running.model.press(page, key: "k", submitter: nil, failureTitle: "Could not submit")
   }
 
+  @Test func arrivalsKeepTheInitialPageAndItsReplacementAfterWithdrawal() async throws {
+    let running = await running(try Self.page())
+    defer { running.task.cancel() }
+    let model = running.model
+    func push(_ id: String) throws {
+      var page = try Self.page()
+      page.id = id
+      running.connection.deliver(.pageCreated(.init(page: page)))
+    }
+    try push("pg1")
+    try push("pg2")
+    await eventually { model.pages.newest?.id == "pg2" }
+    #expect(model.position.index(in: model.pages.pages) == 0)
+    running.connection.deliver(.pagesDeleted(.init(sessionId: "s", pages: ["pg1"])))
+    try push("pg3")
+    await eventually { model.pages.newest?.id == "pg3" }
+    #expect(model.position.index(in: model.pages.pages) == 0)
+    running.connection.deliver(.pagesDeleted(.init(sessionId: "s", pages: ["pg2", "pg3"])))
+    try push("pg4")
+    try push("pg5")
+    await eventually { model.pages.newest?.id == "pg5" }
+    #expect(model.position.index(in: model.pages.pages) == 0)
+    #expect(model.arrivals == 3)
+  }
+
+  @Test func aFailedListingOnReopenKeepsTheCachedPageInView() async throws {
+    let running = await running(try Self.page())
+    running.task.cancel()
+    await running.task.value
+    running.connection.setOnSend { request, connection in
+      guard case .listPages = request.body, let id = request.id else { return }
+      connection.deliver(F.error(id: id, code: "unknown_session", message: "Unavailable."))
+    }
+    let model = running.model
+    let reopened = Task { await model.run() }
+    defer { reopened.cancel() }
+    await eventually { model.listFailure != nil }
+    var next = try Self.page()
+    next.id = "pg2"
+    running.connection.deliver(.pageCreated(.init(page: next)))
+    await eventually { model.pages.newest?.id == "pg2" }
+    #expect(model.position.index(in: model.pages.pages) == 0)
+  }
+
   @Test func aPageTakesOneSubmissionAndStaysSubmittedOnceAccepted() async throws {
     let page = try Self.page()
     let running = await running(page)
