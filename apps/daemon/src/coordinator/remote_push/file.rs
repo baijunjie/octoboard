@@ -1,6 +1,5 @@
 //! The file the [`Ledger`] is kept in between two daemons: one of its own, readable by the daemon's
-//! user alone and replaced whole. It exists only while there is a binding, so a daemon nobody
-//! enrolled a phone with never writes it.
+//! user alone and replaced whole. It retains bindings and service cooldowns across restarts.
 
 use std::io;
 use std::path::PathBuf;

@@ -157,6 +157,7 @@ mod tests {
                 binding: "b".to_owned(),
                 state: PushBindingState::Active,
                 sending: PushSending::Ready,
+                limited_until: None,
             })
             .unwrap(),
             json!({"type": "push_binding", "id": "r", "binding": "b", "state": "active",

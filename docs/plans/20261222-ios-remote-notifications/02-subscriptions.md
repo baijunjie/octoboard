@@ -6,7 +6,7 @@
 
 ## Technical design
 
-- [x] Require operator authorization for each daemon. Bind an expiring, single-use pairing grant to the
+- [x] Require explicit open or allowlist admission. Bind an expiring, single-use pairing grant to the
   authenticated SSH session's daemon identity, intended installation, Worker origin, topic and environment.
   Require proof of possession from the installation. Under the owner's 2026-12-26 decision, automatically enroll
   on connection with system permission and an exact build-approved service match. A daemon can introduce no
@@ -65,7 +65,7 @@ mute or local-only preference. The owner's decision supersedes the earlier per-d
 
 The Worker tests use an in-memory store and a scripted provider. They exercise two installations and two daemons,
 replacement, revocation, replay, budgets, signatures, token invalidation and storage failures. The daemon's
-`coordinator::remote_push` tests use a fake transport and a private scratch directory. A missing configuration,
+`coordinator::remote_push` tests use a fake transport and a private scratch directory. Absent operator and build settings,
 invalid JSON or missing key gives no capability, no pairing request and no ledger. An unredeemed grant cannot
 replace an active binding. The app tests use generated control frames, fake registration, temporary keys and
 scripted service replies. See [delivery](03-delivery.md) for the separate loopback check. They do not qualify a deployment, a signing profile,

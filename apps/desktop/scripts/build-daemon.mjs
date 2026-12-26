@@ -24,6 +24,10 @@ import {
   UNIVERSAL_TARGET as UNIVERSAL,
 } from "./bundle.mjs";
 
+import { pushConfig } from "./push-config.mjs";
+
+process.env.OCTOBOARD_DAEMON_PUSH = pushConfig(process.env);
+
 const binariesDir = path.join(appDir, "src-tauri", "binaries");
 
 // A universal release (`pnpm release`, which passes `--target universal-apple-darwin` to `tauri build`) is

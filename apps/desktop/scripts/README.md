@@ -15,6 +15,9 @@ in the environment wins.
   `bundle.macOS.infoPlist` in `tauri.macos.conf.json`; the ignored `src-tauri/generated-localizations/` holds the `.lproj/InfoPlist.strings` files
   mapped into bundle resources by `src-tauri/tauri.macos.conf.json`. Its exported `generateNativeLocalizations` is tested by
   `native-localizations.test.mjs`.
+- `push-config.mjs` validates the five [public release settings](../../../docs/ios-testflight.md#desktop-companion)
+  with the TestFlight origin validator and iOS bundle ID. The desktop build passes only the public
+  service JSON in `OCTOBOARD_DAEMON_PUSH` to Cargo. An empty value disables the default.
 - `build-daemon.mjs` (`pnpm build:daemon`) — builds `apps/daemon/` in release mode with the UI build embedded
   (building `packages/ui` first when `packages/ui/dist` is missing) and copies it into
   `src-tauri/binaries/` as `octoboardd-<target triple>` (with `.exe` for a Windows target, which Tauri's

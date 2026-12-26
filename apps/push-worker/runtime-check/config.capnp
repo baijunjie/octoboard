@@ -46,6 +46,7 @@ const check :Workerd.Worker = (
     (name = "APNS_KEY", fromEnvironment = "CHECK_APNS_KEY"),
     (name = "APNS_PUBLIC_KEY", fromEnvironment = "CHECK_APNS_PUBLIC_KEY"),
     (name = "TOKEN_KEY", fromEnvironment = "CHECK_TOKEN_KEY"),
+    (name = "DAEMON_ADMISSION", text = "allowlist"),
     (name = "DAEMON_KEYS", fromEnvironment = "CHECK_DAEMON_KEY"),
     (name = "DAEMON_PRIVATE_KEY", fromEnvironment = "CHECK_DAEMON_PRIVATE_KEY"),
   ],

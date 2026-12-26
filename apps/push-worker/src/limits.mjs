@@ -27,17 +27,25 @@ export const APNS_TIMEOUT_MS = 10_000;
 /** APNs refuses a provider token older than an hour and one replaced more often than every 20 minutes. */
 export const PROVIDER_TOKEN_LIFETIME = 40 * 60;
 
-export const MAX_BINDINGS_PER_DAEMON = 50;
+export const MAX_BINDINGS_PER_DAEMON = 10;
+export const MAX_BINDINGS_PER_PHONE = 10;
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
+export const IP_PAIRS = { window: DAY, max: 16 };
+export const DEPLOYMENT_PAIRS = { window: DAY, max: 250 };
+export const DAEMON_SENDS = { window: DAY, max: 100 };
+export const PHONE_SENDS = { window: DAY, max: 100 };
+export const NEW_REQUESTS = { window: DAY, max: 1200 };
+export const NEW_SENDS = { window: DAY, max: 500 };
+export const DEPLOYMENT_REVOCATIONS = { window: DAY, max: 500 };
 export const DAEMON_REQUESTS = { window: HOUR, max: 1200 };
 export const INSTALLATION_REQUESTS = { window: HOUR, max: 60 };
-export const BINDING_SENDS = { window: HOUR, max: 60 };
-export const DEPLOYMENT_SENDS = { window: DAY, max: 5000 };
+export const BINDING_SENDS = { window: HOUR, max: 300 };
+export const DEPLOYMENT_SENDS = { window: DAY, max: 2000 };
 /** Pairing, enrolling and refreshing. */
 export const DEPLOYMENT_CHANGES = { window: DAY, max: 2000 };
 /** Every request but revocations, which keeps the rest of the platform's daily quotas for them. */
-export const DEPLOYMENT_REQUESTS = { window: DAY, max: 10_000 };
+export const DEPLOYMENT_REQUESTS = { window: DAY, max: 4000 };
 /** Revocations of one signer. They count against nothing else, so no other traffic can use up their share. */
 export const REVOCATIONS = { window: HOUR, max: 120 };

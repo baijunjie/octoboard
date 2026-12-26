@@ -255,7 +255,7 @@ test("sends stop at the budget of the binding and of the deployment", async () =
     const setCount = (value) => deployment.storage.db.prepare("UPDATE counters SET count = ? WHERE scope = ?").run(value, scope);
     setCount(limit.max);
     const event = { occurrence: crypto.randomUUID() };
-    assert.equal((await deployment.send(daemon, binding, event)).error, "rate_limited", scope);
+    assert.equal((await deployment.send(daemon, binding, event)).error, scope === "sends" ? "daily_limit" : "rate_limited", scope);
     setCount(count);
     assert.equal((await deployment.send(daemon, binding, event)).result, "accepted", scope);
   }

@@ -11,6 +11,7 @@ test("distribution refuses missing, nonproduction or inconsistent push configura
   const root = mkdtempSync(path.join(tmpdir(), "testflight-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts"));
+  copyFileSync(source("push-origin.mjs"), path.join(root, "scripts/push-origin.mjs"));
   copyFileSync(source("testflight.sh"), path.join(root, "scripts/testflight.sh"));
   const origin = "https://relay.example.org";
   const run = (args, env) => {

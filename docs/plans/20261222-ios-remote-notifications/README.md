@@ -5,9 +5,11 @@ cannot schedule a local notification for an event it never saw, and the same goe
 task's run. The goal is a visible alert on each enrolled phone, even when no client is connected. Delivery remains
 best effort.
 
-This plan covers push only and does not block the iOS release. Confirmation of the architecture remains open. A relay
-for reaching a daemon without SSH is not planned. This proposal makes no change to the current phone build and grants
-no permission to deploy.
+The 0.3.0 desktop beta and TestFlight companion target open registration. Registration requires a signed
+pair and installation enrollment. No operator key list is required for the official service. Self-hosted
+deployments can require one. Both clients default off. Delivery remains subject to qualification and
+separate release authorization. See [TestFlight settings](../../ios-testflight.md) and the
+[Worker limits and unmeasured capacity estimate](../../../apps/push-worker/README.md#limits).
 
 ## What is sent
 
@@ -48,14 +50,14 @@ devices while it runs, whatever these four settings say (`docs/product/notificat
 
 ## Boundaries
 
-The remote daemon initiates outbound HTTPS to a private Cloudflare Workers Free deployment. The Worker
+The remote daemon initiates outbound HTTPS to a Cloudflare Workers Free deployment. The Worker
 submits an alert to Apple Push Notification service (APNs). Only the saved SSH path carries user actions and
 live data. The daemon stays on loopback. A push grants no access. This avoids depending on silent wakeups,
 a live SSH tunnel or a public daemon endpoint.
 
 Keep the service optional for self-hosters. No shared public sender, embedded project credentials, paid
 fallback or assumption that an independently signed app can use another operator's APNs identity.
-A private deployment still exposes delivery metadata to Cloudflare and Apple.
+A deployment exposes delivery metadata to Cloudflare and Apple.
 
 ## Authorization and evidence
 

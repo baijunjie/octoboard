@@ -298,6 +298,26 @@ restart` does, with the same check, leaving the restart for later where it would
 to ask in (see "The `octoboardd update` command" in `docs/product/server-form-updates.md`). `octoboardd uninstall` acts
 on the installation too, removing it (see "Uninstalling the server form" below).
 
+## Push identity
+
+`octoboardd push-public-key` prints one unpadded base64url Ed25519 public key and a newline, offline.
+Run it as the daemon user. It can prepare a key before enrollment. No daemon needs to be running.
+A private `~/.octoboard/push-config.json` overrides the entire build configuration. Use
+`{"enabled":false}` to disable push or supply `origin`, `topic`, `environment` and optionally
+`key_file` (an absolute path to a private file containing an unpadded base64url 32-byte seed).
+Invalid, disabled or unsafe settings stop setup. Restart after changes.
+
+A configured daemon without an explicit key, or the command itself, creates
+`~/.octoboard/push-identity.key` on first use. The private file holds a seed and a check bound to the
+data directory's filesystem identity. Creation needs hard links. Concurrent creators use the first
+complete flushed record. An interruption can leave a private `.push-<uuid>.tmp` ignored on restart.
+Unix requires ownership and no group or other access. On Windows the inherited ACL must restrict
+access to the user, SYSTEM and Administrators. Unsafe, damaged or copied identities fail closed.
+A filesystem identity change can require recovery. This catches ordinary directory copies, not
+cloned disks or someone who can read the seed. Never share these files. Configuration export omits
+them. Revoke old bindings and block a compromised public key before moving aside a bad identity,
+generating a replacement and reconnecting the phone. Retain the old ledger for revocation recovery.
+
 ## The application's copy of `octoboardd`
 
 On macOS the application bundles the same `octoboardd` the server form ships (`Octoboard.app/Contents/MacOS/octoboardd`),

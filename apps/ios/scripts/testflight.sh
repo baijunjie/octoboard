@@ -25,15 +25,9 @@ aps=${OCTOBOARD_APS_ENVIRONMENT-production}
 if [[ $action != check || $push != NO || -n $origin ]]; then
   [[ $push == YES && $aps == production ]] || fail 'Distribution requires push enabled and production APNs.'
   [[ -n $origin && $origin == "${IOS_PRODUCTION_PUSH_ORIGIN:-}" ]] || fail 'Missing or unapproved production push origin.'
-  node -e '
-    const origin = process.argv[1];
-    const url = new URL(origin);
-    if (url.protocol !== "https:" || url.origin !== origin || url.port === "0" ||
-        url.hostname.length > 253 || !url.hostname.includes(".") ||
-        !url.hostname.split(".").every(label => label.length <= 63 && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) ||
-        /(^|[.-])(localhost|sandbox|staging|test|development|invalid|local)([.-]|$)/.test(url.hostname) ||
-        (process.argv[2] !== "check" && /(^|\.)example\.(org|net|com)$/.test(url.hostname)) ||
-        /^\d+$/.test(url.hostname.split(".").at(-1))) process.exit(1);
+  node --input-type=module -e '
+    import { checkPushOrigin } from "./scripts/push-origin.mjs";
+    checkPushOrigin(process.argv[1], process.argv[2] === "check");
   ' "$origin" "$action" || fail 'Expected a canonical production HTTPS origin.'
 fi
 

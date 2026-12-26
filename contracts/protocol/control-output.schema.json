@@ -8381,6 +8381,11 @@
             "sending": {
               "$ref": "#/$defs/PushSending"
             },
+            "limited_until": {
+              "type": "integer",
+              "format": "int64",
+              "description": "UTC reset time in milliseconds. Connected clients deliver locally until then."
+            },
             "type": {
               "type": "string",
               "const": "push_binding"

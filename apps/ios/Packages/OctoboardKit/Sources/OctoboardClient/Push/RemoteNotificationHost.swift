@@ -54,7 +54,8 @@ public enum RemoteTarget: Equatable, Sendable {
 
 /// A daemon that could not be asked, or did not answer; the request can be made again once it is connected.
 public struct RemoteHostUnavailable: Error, Equatable, Sendable {
-  public init() {}
+  public var retryAfter: Int?
+  public init(retryAfter: Int? = nil) { self.retryAfter = retryAfter }
 }
 
 /// What the app asks a connected daemon about remote notifications, over the device's own SSH connection

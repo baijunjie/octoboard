@@ -25,8 +25,9 @@ ID that never changes across retries, recipients or a daemon restart.
 
 ## Identities and signatures
 
-- The daemon and each app installation hold an Ed25519 key pair of their own. The service knows public keys only: a
-  daemon's because the operator put it in the service's configuration, an installation's because a daemon named it.
+- The daemon and each app installation hold an Ed25519 key pair of their own. The service learns public keys
+  at signed pairing. The official service accepts any unblocked daemon. Private deployments may require
+  a configured public key. The installation separately proves possession before any delivery.
 - Binary values are base64url without padding. Times on the wire are Unix seconds. An occurrence ID is 16 to 64
   characters of `A-Z a-z 0-9 _ -`; the daemon uses a UUID. The service chooses a binding ID.
 - `origin` is the service's scheme, host and any non-default port, in lowercase with no trailing slash. HTTPS only. No
@@ -52,7 +53,7 @@ timestamp and keeps the occurrence ID. Unknown body fields are refused, so nothi
 
 | Path | Signed by | Body | Answer (200) |
 |---|---|---|---|
-| `/v1/pair` | daemon | `installation` (public key), `topic`, `environment` (`sandbox` or `production`) | `binding`, `grant_expires_at` |
+| `/v1/pair` | daemon | `installation` (public key), `topic`, `environment` (`sandbox` or `production`) | `binding`, `grant_expires_at`, optional `capabilities` |
 | `/v1/enroll` | installation | `binding`, `device_token` | `binding`, `generation` (1), `expires_at` |
 | `/v1/refresh` | installation | `binding`, `generation`, `device_token` | `binding`, `generation`, `expires_at` |
 | `/v1/send` | daemon | `binding`, `occurrence`, `kind`, `expires_at` (at most an hour ahead) | `result`, see below |
@@ -80,13 +81,13 @@ timestamp and keeps the occurrence ID. Unknown body fields are refused, so nothi
   an `apns-id` counts as a refusal.
 - **Other limits.** `retry_after` of a 429 can reach 24 hours, past the life of the alert. `expires_at` more than an
   hour and 300 seconds ahead is `malformed`, one already past is `dropped`. A refresh of a pending binding is
-  `unknown_binding`. All requests but revocations share a daily limit.
+  `unknown_binding`. Pairing and revocation have separate daily limits.
 - **When APNs refuses the service's own key or topic**, that attempt is answered `retry` with 3600 seconds, and the
   following ones 503 `unavailable` with what is left of the hour. Each hour the service lets one ordinary `/v1/send`
   through as a probe, and sends again once APNs accepts one or its operator changes the APNs settings. The daemon makes
   no probes of its own; its pause ends by itself, so later events serve as them.
 - **Revocations have a limit of their own**, so sending cannot use it up. Past it the answer is 429 with `retry_after`
-  of at most 3600, which is not a confirmation: the daemon asks again then. The hosting platform's own request limit
+  of at most 86400, which is not a confirmation: the daemon asks again then. The hosting platform's own request limit
   still covers them.
 
 ### What the daemon does with an answer of `/v1/send`
@@ -100,9 +101,41 @@ timestamp and keeps the occurrence ID. Unknown body fields are refused, so nothi
 | `inactive`, `reason` `pending` | drops this delivery |
 | `inactive`, `reason` `token_invalid`, `generation` | pauses the binding until the app reports a higher generation; ignores the answer when it already knows one |
 | `inactive`, `reason` `revoked` or `expired`; 404 `unknown_binding`; 410 | retires the binding |
-| 401 `stale_timestamp`, 409 `replayed`, 429 `rate_limited`, 503 `unavailable`, no answer, an answer it cannot read | retries, signed anew by its clock as it is then |
+| 429 `rate_limited` | drops queued alerts for the binding and resumes with new events after `retry_after` |
+| 401 `stale_timestamp`, 409 `replayed`, 503 `unavailable`, no answer, an answer it cannot read | retries, signed anew by its clock as it is then |
+| 403 `installation_blocked` | ends the affected binding only |
 | 401 `unauthorized`, 403 `daemon_not_authorized`, 503 `disabled`, a redirect | halts all sending and drops what is queued, until a phone is paired successfully or the daemon restarts |
 | Any other 4xx | drops this delivery |
+
+### Open admission, quotas and compatibility
+
+The official relay admits a signed daemon on `/v1/pair` without an extra probe. Operators can pause
+registration, block a public key or choose a private allowlist. Revocation remains available. The
+pair response reserves `capabilities` (an array of strings, currently empty). Missing means empty.
+Ignore unknown answer fields and capabilities. A future relay can advertise `app_attest_v2` and
+a future daemon and phone can negotiate a v2 enrollment with a challenge and proof. Continue v1
+for old clients while supported, never put new fields in strict v1 requests, and refuse unsupported
+versions explicitly if proof becomes mandatory. There is no attestation today. A signature alone
+cannot prove genuine software, ownership of an APNs token or unique hardware. Attackers can change
+keys and addresses, submit a stolen token or exhaust shared capacity. See the Worker README for
+binding, IP, deployment, new-user and revocation budgets and the estimated Free capacity.
+
+Each daemon and each installation defaults to 100 alerts per UTC day, across bindings. A keyed digest
+also bounds reuse of one token. In the occurrence transaction reserve one slot for each subject.
+Refund on definite non-delivery, retain on acceptance or uncertainty, and never charge a duplicate
+claim. A refusal after UTC rollover cannot refund the new day. Pairing and revocation never reset a
+subject. Deployment attempt limits count even definite refusals. Pending reservations can briefly
+return `rate_limited` before settlement. Only an active binding can submit.
+
+The last accepted or uncertain submission reaching a user limit carries `scope` and `reset_at`.
+Further submissions receive 429 `daily_limit`, the same fields and `retry_after`. Reset is midnight
+UTC in Unix seconds. Scope `daemon` or `deployment` pauses every binding of this daemon. Scope
+`phone` or `new` pauses the affected binding. Other daemons learn the limit on their next request.
+Discard queued deliveries in scope and suppress further submissions until reset, including across a
+restart. Send no catch-up. A short 429 pauses that binding for its retry delay. A blocked installation
+ends only its own binding. Registration throttling stays local with no warning and respects the
+requested delay. A daemon persists its pairing cooldown and returns `push_binding_unavailable` with
+`retry_after` seconds. Neither startup nor snapshot needs a relay request.
 
 ### Daemon limits (proposed)
 
@@ -131,7 +164,7 @@ After a restart, a wait counts as the one from before only if the session is sho
 that was only ever read off the terminal's screen is read there again within 2 minutes with no other status seen in
 between. A wait an agent reports, or a new question set, is always a new occurrence, and so is any wait after the
 session was seen to leave one. Bindings, waits, occurrences and unconfirmed revocations are kept in a private file of
-their own, which exists only while a phone is enrolled. A file that is damaged, unreadable or of a version the daemon
+their own, which holds bindings and service cooldowns across restarts. A file that is damaged, unreadable or of a version the daemon
 does not know is left untouched and keeps remote notifications off: the capability is absent until the file is mended or
 moved away, or a daemon that reads it runs.
 
@@ -199,9 +232,15 @@ or connection. After permission returns, each device can enroll on its next conn
 
 ## Presentation on the phone
 
+A quota pause is the exception to remote-only delivery. The daemon broadcasts `push_binding`
+without a request ID with optional `limited_until` (Unix milliseconds), also read on status and
+report replies. During that interval a connected app uses local notifications and the existing
+warning row. A phone that has not heard the pause yet can miss an event. It never replays it.
+The daemon omits paused bindings from new ownership tags. Existing observations keep their original tags.
+
 One path per event and device, chosen by its binding at publication, never by whether the app is in the foreground or connected:
 
-- **A device with an active binding is announced remotely only, for all four kinds.** The app raises no local
+- **A device with an active binding outside a quota pause is announced remotely only, for all four kinds.** The app raises no local
   notification for it, so the daemon's switches decide everything and nothing shows twice as the app moves between
   foreground and background. While sending is degraded or halted, an event goes unannounced rather than switching paths.
 - **In the foreground the app suppresses one thing**: a `waiting` alert for the session on screen, which it learns by

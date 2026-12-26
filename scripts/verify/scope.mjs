@@ -328,6 +328,7 @@ export const RULES = [
   { match: DAEMON_READS_UI, consumers: ["verify", "ui", "daemon"], why: "a daemon test parses it" },
   { match: UI_READS_DAEMON, consumers: ["verify", "ui", "daemon"], why: "a UI test reads them" },
   { match: UI_READS_NATIVE, consumers: ["verify", "ui", "native"], why: "a UI test reads it" },
+  { match: ["apps/ios/project.yml", "apps/ios/scripts/push-origin.mjs"], consumers: ["desktop", "ios"], why: "the desktop sidecar validates its push service against the iOS app ID and TestFlight URL rules" },
   { match: DESKTOP_READS_UI, consumers: ["verify", "ui", "desktop"], why: "a desktop script test holds the installer's languages to the UI's language list and catalogs" },
   { match: DESKTOP_READS_NATIVE, consumers: ["verify", "desktop", "native"], why: "desktop script tests read the native permission catalogs, template, the macOS bundle resource mappings, and the Windows installer hooks with the configurations whose files they list" },
   { match: DAEMON_READS_NATIVE, consumers: ["verify", "daemon", "native"], why: "read by the daemon (include_str!/include_bytes! or a test)" },

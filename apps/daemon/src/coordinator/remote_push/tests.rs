@@ -148,7 +148,7 @@ impl Transport for Link {
                 let mut script = self.service.script.lock().unwrap();
                 script
                     .iter_mut()
-                    .filter(|(binding, _)| body["binding"] == **binding)
+                    .filter(|(binding, _)| body["binding"] == **binding || path == **binding)
                     .find_map(|(_, answers)| answers.pop_front())
             };
             let say = scripted.unwrap_or_else(|| {
@@ -1666,4 +1666,202 @@ fn the_phone_recognizes_the_binding_assigned_at_publication() {
         ),
         vector["tag"]
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn release_defaults_yield_to_an_explicit_switch_or_private_identity() {
+    use crate::config_document::export::{build, Selection};
+    use crate::hostfs::replace::{replace_beside, Permissions};
+    let (state, dir) = state_for_opening("push-release");
+    let service = Arc::new(FakeService::default());
+    let transport = Arc::new(Link {
+        service: service.clone(),
+        clock: clock(),
+    });
+    let defaults = json!({"origin":"https://push.example.test", "topic":"dev.example.octoboard","environment":"production"}).to_string();
+    let configure = || config::configure_with(&state, &dir, transport.clone(), &defaults);
+    let path = dir.join("push-config.json");
+    replace_beside(&path, br#"{"enabled":false}"#, Permissions::Private).unwrap();
+    assert_eq!(configure(), Err("disabled by configuration"));
+    replace_beside(&path, b"{", Permissions::Private).unwrap();
+    assert_eq!(configure(), Err("invalid configuration"));
+    assert!(!dir.join("push-identity.key").exists());
+    std::fs::remove_file(&path).unwrap();
+    configure().unwrap();
+    tasks_idle().await;
+    let push = state.remote_push.get().unwrap();
+    assert_eq!(push.service().environment, Environment::Production);
+    assert_eq!(push.setup.identity.public_key(), public_key(&dir).unwrap());
+    assert!(service.sent.lock().unwrap().is_empty());
+    let key = std::fs::read_to_string(dir.join("push-identity.key")).unwrap();
+    let document =
+        serde_json::to_string(&build(&state.store, &Selection::full(true)).unwrap()).unwrap();
+    assert!(!document.contains(&key[..42]));
+    assert!(!document.contains("push-identity"));
+    let operator = dir.join("operator.key");
+    replace_beside(
+        &operator,
+        text(&vectors()["keys"]["daemon"]["seed"]).as_bytes(),
+        Permissions::Private,
+    )
+    .unwrap();
+    replace_beside(&path,json!({"origin":"https://push.example.test","environment":"sandbox","topic":"private","key_file":operator}).to_string().as_bytes(),Permissions::Private).unwrap();
+    assert_eq!(public_key(&dir).unwrap(), identity().public_key());
+}
+
+#[test]
+fn concurrent_creators_share_a_private_identity_and_never_repair_a_copy_or_corruption() {
+    use crate::hostfs::replace::{replace_beside, Permissions};
+    let home = ScratchDir::new("push-concurrent");
+    let other = ScratchDir::new("push-copy");
+    let path = home.join("push-identity.key");
+    let staged = home.join(".push-interrupted.tmp");
+    replace_beside(&staged, b"partial", Permissions::Private).unwrap();
+    let keys = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| public_key(&home).unwrap()))
+            .collect();
+        threads
+            .into_iter()
+            .map(|t| t.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    assert!(keys
+        .iter()
+        .all(|key| key == &keys[0] && service::is_public_key(key)));
+    let record = crate::platform::fs::read_secret(&path, 128)
+        .unwrap()
+        .unwrap();
+    let copy = other.join("push-identity.key");
+    replace_beside(&copy, &record, Permissions::Private).unwrap();
+    assert_eq!(public_key(&other), Err("damaged or copied push identity"));
+    assert_eq!(std::fs::read(copy).unwrap(), record);
+    replace_beside(&path, b"broken", Permissions::Private).unwrap();
+    assert!(public_key(&home).is_err());
+    assert_eq!(std::fs::read(path).unwrap(), b"broken");
+}
+
+#[tokio::test(start_paused = true)]
+async fn pairing_throttle_survives_repeated_requests_and_a_restart() {
+    let daemon = daemon("push-pair-limit", &[]);
+    daemon.service.answers(
+        "/v1/pair",
+        [Say::Answer(
+            429,
+            json!({"error":"rate_limited","retry_after":3600}),
+        )],
+    );
+    for _ in 0..3 {
+        assert!(daemon.push.pair(&installation(1)).await.is_err());
+    }
+    assert_eq!(daemon.service.all("/v1/pair").len(), 1);
+    let (state, _dir) = state_for_opening("restored-pair-limit");
+    let restored = start(
+        &state,
+        &daemon.service,
+        &daemon.clock,
+        daemon.push.setup.file.clone(),
+    );
+    assert!(restored.pair(&installation(2)).await.is_err());
+    assert_eq!(daemon.service.all("/v1/pair").len(), 1);
+    pass(3_600_000).await;
+    assert!(restored.pair(&installation(2)).await.is_ok());
+}
+
+#[tokio::test(start_paused = true)]
+async fn daily_limits_drop_backlog_and_resume_with_new_events_only() {
+    let daemon = daemon("push-daily", &[("s", SessionStatus::Working)]);
+    let binding = daemon.enroll(1).await;
+    let other = daemon.enroll(2).await;
+    let reset = START + DAY;
+    daemon.service.answers(
+        &binding,
+        [Say::Answer(
+            429,
+            json!({"error":"daily_limit","scope":"daemon","reset_at":reset/1000}),
+        )],
+    );
+    daemon.waits("s").await;
+    for id in [&binding, &other] {
+        let status = crate::coordinator::push::get_push_binding(&daemon.state, None, id.clone());
+        assert_eq!(
+            serde_json::to_value(status).unwrap()["limited_until"],
+            reset
+        );
+    }
+    let sent = daemon.service.alerts().len();
+    daemon.status("s", SessionStatus::Working).await;
+    daemon.waits("s").await;
+    pass(DAY).await;
+    assert_eq!(daemon.service.alerts().len(), sent);
+    daemon.status("s", SessionStatus::Working).await;
+    daemon.waits("s").await;
+    assert_eq!(daemon.service.alerts().len(), sent + 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_last_accepted_phone_alert_switches_only_that_binding_to_local() {
+    let daemon = daemon("push-phone-limit", &[("s", SessionStatus::Working)]);
+    let binding = daemon.enroll(1).await;
+    let other = daemon.enroll(2).await;
+    let reset = START + DAY;
+    let mut events = daemon.state.subscribe();
+    daemon.service.answers(
+        &binding,
+        [Say::Answer(
+            200,
+            json!({"result":"accepted","scope":"phone","reset_at":reset/1000}),
+        )],
+    );
+    daemon.waits("s").await;
+    let mut notified = false;
+    while let Ok(event) = events.try_recv() {
+        if let Event::PushBinding {
+            id: None,
+            binding: id,
+            limited_until: Some(until),
+            ..
+        } = event
+        {
+            assert_eq!((id, until), (binding.clone(), reset));
+            notified = true;
+        }
+    }
+    assert!(notified);
+    assert_eq!(daemon.push.limited_until(&other), None);
+    daemon.status("s", SessionStatus::Working).await;
+    daemon.waits("s").await;
+    let observed = daemon.push.ledger().observation("s").unwrap();
+    assert_eq!(
+        observed.tags,
+        [super::ledger::ownership_tag(&observed.occurrence, &other)]
+    );
+    assert_eq!(daemon.service.alerts().len(), 3);
+    let late = Reply {
+        status: 429,
+        body: json!({"error":"daily_limit","scope":"phone","reset_at":reset/1000}).to_string(),
+    };
+    assert_eq!(service::send_limit(Some(&late), reset), None);
+    assert_eq!(service::send_outcome(Some(&late)), SendOutcome::Dropped);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_short_throttle_suppresses_bursts_without_replaying_alerts() {
+    let daemon = daemon("push-short", &[("s", SessionStatus::Working)]);
+    let binding = daemon.enroll(1).await;
+    daemon.service.answers(
+        &binding,
+        [Say::Answer(
+            429,
+            json!({"error":"rate_limited","retry_after":60}),
+        )],
+    );
+    daemon.waits("s").await;
+    daemon.status("s", SessionStatus::Working).await;
+    daemon.waits("s").await;
+    pass(60_000).await;
+    assert_eq!(daemon.service.alerts().len(), 1);
+    daemon.status("s", SessionStatus::Working).await;
+    daemon.waits("s").await;
+    assert_eq!(daemon.service.alerts().len(), 2);
 }

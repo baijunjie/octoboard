@@ -1,6 +1,6 @@
 # Qualify the release and rehearse rollback
 
-> Goal: decide whether to enable remote delivery for a private deployment.
+> Goal: decide whether to enable remote delivery for the official open deployment.
 > Completion criteria: record build, daemon and Worker versions, environment, expected and observed results,
 > sanitized evidence and owner approval. Any failed gate keeps remote delivery disabled.
 
@@ -9,6 +9,11 @@ Every gate that names a phone, APNs or the deployed Worker belongs to stage E4 o
 from a local fake or a simulated notification is recorded as local and leaves the gate open.
 
 ## Implementation plan
+
+- [x] Add desktop release configuration, private automatic identities, explicit Worker admission
+  modes and local quota tests. Default builds and the shipped Worker remain off.
+- [ ] Measure the estimates in the Worker README with representative load and confirm registration,
+  blocking, pause, UTC rollover and revocation against an authorized deployment.
 
 - [ ] With separate authorization, test a physical phone in sandbox and again with the intended distribution
   build and production APNs identity. Lock and suspend the app, let SSH lapse, trigger a new wait with no

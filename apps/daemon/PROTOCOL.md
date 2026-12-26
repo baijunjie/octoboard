@@ -3149,7 +3149,14 @@ the daemon's own configuration alone: `snapshot.push_service` tells it (`origin`
 `environment`, `sandbox` or `production`), no request carries an address, and a client contacts no other for it. The default
 configuration names no service and omits the field.
 
-Without the field a client offers nothing and sends none of the five requests. A daemon with no service that is sent one
+A pairing or first report on hold can return `push_binding_unavailable` with optional decimal
+`params.retry_after` in seconds. Keep local delivery and wait that long without reporting a failure.
+When the relay limits sending, `push_binding` can carry `limited_until` (Unix milliseconds) on both
+replies and an unsolicited update with null `id`. Until then connected clients deliver locally for
+that binding and show the existing delivery warning. The daemon discards its queued alerts for
+that period and resumes with new events only. A missing field means no known pause.
+
+Without `snapshot.push_service` a client offers nothing and sends none of the five requests. A daemon with no service that is sent one
 all the same refuses `create_push_binding` with `push_binding_unavailable` and answers the others with the state
 `unknown`; it stores nothing and contacts nothing.
 

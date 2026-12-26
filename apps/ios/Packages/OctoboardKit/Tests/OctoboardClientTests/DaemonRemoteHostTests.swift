@@ -62,6 +62,13 @@ private typealias F = ProtocolFixtures
     #expect(link.current?.sent.map(\.body) == [.createPushBinding(.init(installation: "key"))])
   }
 
+  @Test func pairingBackoffIsCarriedByTheExistingError() async {
+    let (client, _) = await connected(reply: [
+      "type": "error", "code": "push_binding_unavailable", "params": ["retry_after": "60"], "message": "on hold",
+    ])
+    await #expect(throws: RemoteHostUnavailable(retryAfter: 60)) { try await host.pair(client, installation: "key") }
+  }
+
   @Test func aDaemonThatNamesNoServiceIsNotAskedToPair() async {
     let (client, link) = await connected(service: nil)
     await #expect(throws: RemoteHostUnavailable()) { try await host.pair(client, installation: "key") }

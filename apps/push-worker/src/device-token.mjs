@@ -9,7 +9,7 @@ const importKey = (key, usage) => crypto.subtle.importKey("raw", fromBase64Url(k
 export async function sealToken(key, binding, token) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: utf8(binding) }, await importKey(key, "encrypt"), utf8(token));
-  return { sealed: `${toBase64Url(iv)}.${toBase64Url(sealed)}`, digest: await sha256(utf8(`${binding}\n${token}`)) };
+  return { sealed: `${toBase64Url(iv)}.${toBase64Url(sealed)}`, digest: await sha256(utf8(`phone-v1\n${key}\n${token}`)) };
 }
 
 export async function openToken(key, binding, sealed) {

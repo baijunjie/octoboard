@@ -12537,12 +12537,15 @@ extension ControlOutput {
       public var binding: String
       public var state: ControlOutput.PushBindingState
       public var sending: ControlOutput.PushSending
+      /// UTC reset time in milliseconds. Connected clients deliver locally until then.
+      public var limitedUntil: Int?
 
-      public init(id: String? = nil, binding: String, state: ControlOutput.PushBindingState, sending: ControlOutput.PushSending) {
+      public init(id: String? = nil, binding: String, state: ControlOutput.PushBindingState, sending: ControlOutput.PushSending, limitedUntil: Int? = nil) {
         self.id = id
         self.binding = binding
         self.state = state
         self.sending = sending
+        self.limitedUntil = limitedUntil
       }
 
       enum CodingKeys: String, CodingKey {
@@ -12550,6 +12553,7 @@ extension ControlOutput {
         case binding
         case state
         case sending
+        case limitedUntil = "limited_until"
       }
 
       public init(from decoder: any Decoder) throws {
@@ -12558,6 +12562,7 @@ extension ControlOutput {
         self.binding = try container.decode(String.self, forKey: .binding)
         self.state = try container.decode(ControlOutput.PushBindingState.self, forKey: .state)
         self.sending = try container.decode(ControlOutput.PushSending.self, forKey: .sending)
+        self.limitedUntil = try container.decodeIfPresent(Int.self, forKey: .limitedUntil)
       }
 
       public func encode(to encoder: any Encoder) throws {
@@ -12566,6 +12571,7 @@ extension ControlOutput {
         try container.encode(binding, forKey: .binding)
         try container.encode(state, forKey: .state)
         try container.encode(sending, forKey: .sending)
+        try container.encodeIfPresent(limitedUntil, forKey: .limitedUntil)
       }
     }
 

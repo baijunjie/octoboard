@@ -1,5 +1,6 @@
 import { randomId } from "./encoding.mjs";
 import {
+  DEPLOYMENT_PAIRS, DEPLOYMENT_REVOCATIONS, IP_PAIRS, MAX_BINDINGS_PER_PHONE, NEW_REQUESTS, NEW_SENDS,
   BINDING_LIFETIME, BINDING_SENDS, CLOCK_WINDOW, DAEMON_REQUESTS, DEPLOYMENT_CHANGES, DEPLOYMENT_REQUESTS, DEPLOYMENT_SENDS, ENDED_BINDING_KEPT,
   GRANT_LIFETIME, HALT_COOLDOWN, INSTALLATION_REQUESTS, MAX_BINDINGS_PER_DAEMON, MAX_EVENT_LIFETIME, OCCURRENCE_KEPT, PROVIDER_TOKEN_LIFETIME, REVOCATIONS,
 } from "./limits.mjs";
@@ -10,12 +11,18 @@ const SCHEMA = `
     state TEXT NOT NULL, generation INTEGER NOT NULL, expires_at INTEGER NOT NULL, ended_at INTEGER,
     token TEXT, token_digest TEXT, token_set_ms INTEGER
   ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS by_daemon ON bindings(daemon, state, expires_at);
+  CREATE INDEX IF NOT EXISTS by_installation ON bindings(installation, state, expires_at);
+  CREATE INDEX IF NOT EXISTS by_token ON bindings(token_digest, expires_at) WHERE token_digest IS NOT NULL;
   CREATE TABLE IF NOT EXISTS occurrences (
     binding TEXT NOT NULL, occurrence TEXT NOT NULL, state TEXT NOT NULL, reason TEXT, retry_at INTEGER, kept_until INTEGER NOT NULL,
     PRIMARY KEY (binding, occurrence)
   ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS nonces (key TEXT NOT NULL, nonce TEXT NOT NULL, kept_until INTEGER NOT NULL, PRIMARY KEY (key, nonce)) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS counters (scope TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS daily (
+    subject TEXT PRIMARY KEY, day INTEGER NOT NULL, reserved INTEGER NOT NULL, settled INTEGER NOT NULL
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS provider (name TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, value TEXT, set_at INTEGER NOT NULL) WITHOUT ROWID;
 `;
 
@@ -30,39 +37,57 @@ export class PushState {
   #store;
   #now;
   #daemons;
+  #blocked;
+  #registration;
+  #daily;
   #provider;
   #signing;
 
-  constructor({ store, now, daemons, provider }) {
+  constructor({ store, now, daemons, blocked, registration, daily, provider }) {
     this.#store = store;
     this.#now = now;
     this.#daemons = daemons;
+    this.#blocked = blocked;
+    this.#registration = registration;
+    this.#daily = daily;
     this.#provider = provider;
     store.all(SCHEMA);
   }
 
-  pair(signer, { installation }) {
+  #allowed(key) {
+    return !this.#blocked.has(key) && (this.#daemons === null || this.#daemons.has(key));
+  }
+
+  pair(signer, { installation, source }) {
     return this.#store.transaction(() => {
-      if (!this.#daemons.has(signer.key)) return { error: "daemon_not_authorized" };
-      const refused = this.#admit(signer, requestBudgets(signer, DAEMON_REQUESTS));
-      if (refused) return refused;
+      if (!this.#allowed(signer.key)) return { error: "daemon_not_authorized" };
+      if (this.#blocked.has(installation)) return { error: "installation_blocked" };
+      if (!this.#registration) return { error: "rate_limited", retry_after: 3600 };
       const now = this.#seconds();
       const [{ live }] = this.#store.all("SELECT COUNT(*) AS live FROM bindings WHERE daemon = ? AND state IN ('pending', 'active') AND expires_at > ?", signer.key, now);
       if (live >= MAX_BINDINGS_PER_DAEMON) return { error: "rate_limited", retry_after: GRANT_LIFETIME };
-      const over = this.#count([["changes", DEPLOYMENT_CHANGES]]);
-      if (over) return over;
+      const refused = this.#admit(signer, [
+        [`key ${signer.key}`, DAEMON_REQUESTS], [`pairs ${source}`, IP_PAIRS], ["pairs", DEPLOYMENT_PAIRS], ["changes", DEPLOYMENT_CHANGES],
+      ]);
+      if (refused) return refused;
       const binding = randomId();
       this.#store.all(
         "INSERT INTO bindings (binding, daemon, installation, state, generation, expires_at) VALUES (?, ?, ?, 'pending', 0, ?)",
         binding, signer.key, installation, now + GRANT_LIFETIME,
       );
-      return { binding, grant_expires_at: now + GRANT_LIFETIME };
+      this.#store.all("INSERT INTO counters (scope, window_start, count) VALUES (?, ?, 1)", `new ${binding}`, now);
+      return { binding, grant_expires_at: now + GRANT_LIFETIME, capabilities: [] };
     });
   }
 
   enroll(signer, { binding }, token) {
     return this.#changeByInstallation(signer, binding, (row, now) => {
       if (row.state === "active") return row.token_digest === token.digest ? tokenAnswer(row) : { error: "already_enrolled" };
+      if (!this.#registration) return { error: "rate_limited", retry_after: 3600 };
+      const [{ live }] = this.#store.all(
+        "SELECT COUNT(*) AS live FROM bindings WHERE installation = ? AND daemon <> ? AND state = 'active' AND expires_at > ?", signer.key, row.daemon, now,
+      );
+      if (live >= MAX_BINDINGS_PER_PHONE || this.#phoneFull(row, token, now)) return { error: "rate_limited", retry_after: 3600 };
       this.#store.all(
         "UPDATE bindings SET state = 'revoked', ended_at = ?, token = NULL, token_digest = NULL WHERE daemon = ? AND installation = ? AND state = 'active'",
         now, row.daemon, row.installation,
@@ -80,6 +105,7 @@ export class PushState {
         this.#store.all("UPDATE bindings SET expires_at = ?, token = ? WHERE binding = ?", now + BINDING_LIFETIME, token.sealed, binding);
         return tokenAnswer({ ...row, expires_at: now + BINDING_LIFETIME });
       }
+      if (this.#phoneFull(row, token, now)) return { error: "rate_limited", retry_after: 3600 };
       if (row.generation !== generation) return { error: "stale_generation" };
       return this.#setToken(row, token, now);
     });
@@ -92,7 +118,7 @@ export class PushState {
         return { state: "revoked", at: now };
       }
       return { state: row.state, at: row.ended_at };
-    }, { budgets: [[`revoke ${signer.key}`, REVOCATIONS]] });
+    }, { budgets: [[`revoke ${signer.key}`, REVOCATIONS], ["revocations", DEPLOYMENT_REVOCATIONS]] });
   }
 
   status(signer, { binding }) {
@@ -130,8 +156,32 @@ export class PushState {
     if (row.token === null) return { result: "inactive", reason: "token_invalid", generation: row.generation };
     const [halted] = this.#store.all("SELECT * FROM provider WHERE name = 'halted' AND fingerprint = ?", fingerprint);
     if (halted && halted.set_at + HALT_COOLDOWN > now) return { error: "unavailable", retry_after: halted.set_at + HALT_COOLDOWN - now };
-    const over = this.#count([[`binding ${binding}`, BINDING_SENDS], ["sends", DEPLOYMENT_SENDS]]);
+    const user = [
+      [`daemon ${row.daemon}`, this.#daily.daemon, "daemon"],
+      [`installation ${row.installation}`, this.#daily.phone, "phone"],
+      [`phone ${row.token_digest}`, this.#daily.phone, "phone"],
+    ];
+    const day = now - now % DEPLOYMENT_SENDS.window;
+    const reset = day + DEPLOYMENT_SENDS.window;
+    for (const [key, limit, scope] of user) {
+      const [used] = this.#store.all("SELECT reserved, settled FROM daily WHERE subject = ? AND day = ?", key, day);
+      if (used?.reserved >= limit.max && used.settled < limit.max) return { error: "rate_limited", retry_after: 60 };
+      if (used?.reserved >= limit.max) return { error: "daily_limit", scope, reset_at: reset, retry_after: reset - now };
+    }
+    const budgets = [["sends", DEPLOYMENT_SENDS, "deployment"]];
+    if (row.fresh) budgets.push(["new sends", NEW_SENDS, "new"]);
+    budgets.push([`binding ${binding}`, BINDING_SENDS]);
+    const over = this.#count(budgets);
     if (over) return over;
+    // The settlement can arrive after midnight or after the token changed. Refund only the
+    // original subjects and day. Deployment and hourly budgets count attempts even on refusal.
+    for (const [key] of user) {
+      this.#store.all(
+        "INSERT INTO daily VALUES (?, ?, 1, 0) ON CONFLICT(subject) DO UPDATE SET day = excluded.day, reserved = CASE WHEN day = excluded.day THEN reserved + 1 ELSE 1 END, settled = CASE WHEN day = excluded.day THEN settled ELSE 0 END",
+        key, day,
+      );
+    }
+    const reservation = { user, day };
     // This alert is the probe. The rest starts again before it leaves, so every other one waits for its outcome, also
     // when that never comes.
     if (halted) this.#store.all("UPDATE provider SET set_at = ? WHERE name = 'halted'", now);
@@ -139,13 +189,22 @@ export class PushState {
       "INSERT INTO occurrences (binding, occurrence, state, kept_until) VALUES (?, ?, 'submitting', ?) ON CONFLICT DO UPDATE SET state = 'submitting', retry_at = NULL, kept_until = excluded.kept_until",
       binding, occurrence, expiresAt + OCCURRENCE_KEPT,
     );
-    return { submit: { binding, occurrence, generation: row.generation, token: row.token, fingerprint, probe: halted !== undefined } };
+    return { submit: { reservation, binding, occurrence, generation: row.generation, token: row.token, fingerprint, probe: halted !== undefined } };
   }
 
   /** Records what became of a claimed submission and gives the answer the daemon gets. */
-  settle({ binding, occurrence, generation, fingerprint, probe }, { outcome, after, reason = null, invalidSince = null, renewProviderToken = false }) {
+  settle({ reservation, binding, occurrence, generation, fingerprint, probe }, { outcome, after, reason = null, invalidSince = null, renewProviderToken = false }) {
     return this.#store.transaction(() => {
       const now = this.#seconds();
+      let exhausted;
+      for (const [key, limit, scope] of reservation.user) {
+        if (outcome === "accepted" || outcome === "unknown") {
+          const [usage] = this.#store.all("UPDATE daily SET settled = settled + 1 WHERE subject = ? AND day = ? RETURNING settled", key, reservation.day);
+          if (usage?.settled >= limit.max) exhausted ??= { scope, reset_at: reservation.day + DEPLOYMENT_SENDS.window };
+        } else {
+          this.#store.all("UPDATE daily SET reserved = reserved - 1 WHERE subject = ? AND day = ?", key, reservation.day);
+        }
+      }
       const record = (state, retryAt = null) => this.#store.all(
         "UPDATE occurrences SET state = ?, reason = ?, retry_at = ? WHERE binding = ? AND occurrence = ?", state, reason, retryAt, binding, occurrence,
       );
@@ -170,7 +229,7 @@ export class PushState {
         return { result: "retry", retry_after: after };
       }
       record(outcome);
-      return outcome === "dropped" ? { result: "dropped", reason } : { result: outcome };
+      return outcome === "dropped" ? { result: "dropped", reason } : { result: outcome, ...exhausted };
     });
   }
 
@@ -183,6 +242,7 @@ export class PushState {
       this.#store.all("DELETE FROM bindings WHERE ended_at <= ?", now - ENDED_BINDING_KEPT);
       this.#store.all("DELETE FROM occurrences WHERE kept_until <= ?", now);
       this.#store.all("DELETE FROM nonces WHERE kept_until <= ?", now);
+      this.#store.all("DELETE FROM daily WHERE day <= ?", now - DEPLOYMENT_SENDS.window);
       this.#store.all("DELETE FROM counters WHERE window_start <= ?", now - Math.max(DAEMON_REQUESTS.window, DEPLOYMENT_SENDS.window));
       this.#store.all("DELETE FROM provider WHERE name = 'token' AND set_at <= ?", now - PROVIDER_TOKEN_LIFETIME);
       return ["bindings", "occurrences", "nonces", "counters"].some((table) => this.#store.all(`SELECT 1 FROM ${table} LIMIT 1`).length > 0);
@@ -199,9 +259,17 @@ export class PushState {
       const now = this.#seconds();
       const [stored] = this.#store.all("SELECT * FROM bindings WHERE binding = ?", binding);
       const isDaemon = stored?.daemon === signer.key;
-      if (isDaemon && !this.#daemons.has(signer.key)) return { error: "daemon_not_authorized" };
+
       if (!(isDaemon && !installationOnly) && !(stored?.installation === signer.key && !daemonOnly)) return { error: "unknown_binding" };
-      const refused = this.#admit(signer, budgets ?? requestBudgets(signer, isDaemon ? DAEMON_REQUESTS : INSTALLATION_REQUESTS));
+      if (!budgets && !this.#allowed(stored.daemon)) return { error: "daemon_not_authorized" };
+      if (!budgets && this.#blocked.has(stored.installation)) return { error: "installation_blocked" };
+      const limits = budgets ?? [
+        [`key ${signer.key}`, isDaemon ? DAEMON_REQUESTS : INSTALLATION_REQUESTS],
+        ["requests", DEPLOYMENT_REQUESTS, daemonOnly ? "deployment" : undefined],
+      ];
+      stored.fresh = this.#store.all("SELECT 1 FROM counters WHERE scope = ? AND window_start > ?", `new ${binding}`, now - NEW_REQUESTS.window).length > 0;
+      if (!budgets && stored.fresh) limits.push(["new requests", NEW_REQUESTS, daemonOnly ? "new" : undefined]);
+      const refused = this.#admit(signer, limits);
       if (refused) return refused;
       const lapsed = (stored.state === "active" || stored.state === "pending") && stored.expires_at <= now;
       return work(lapsed ? { ...stored, state: "expired", ended_at: stored.expires_at } : stored, now);
@@ -211,7 +279,6 @@ export class PushState {
   #changeByInstallation(signer, binding, work) {
     return this.#byParty(signer, binding, (row, now) => {
       if (row.state === "revoked" || row.state === "expired") return { error: row.state };
-      if (!this.#daemons.has(row.daemon)) return { error: "daemon_not_authorized" };
       return this.#count([["changes", DEPLOYMENT_CHANGES]]) ?? work(row, now);
     }, { installationOnly: true });
   }
@@ -231,17 +298,28 @@ export class PushState {
    */
   #count(budgets) {
     const now = this.#seconds();
-    const uses = budgets.map(([scope, { window, max }]) => {
+    const uses = budgets.map(([scope, { window, max }, subject]) => {
       const [row] = this.#store.all("SELECT * FROM counters WHERE scope = ?", scope);
-      const current = row && row.window_start > now - window ? row : { window_start: now, count: 0 };
-      return { scope, ...current, full: current.count >= max, frees_at: current.window_start + window };
+      const start = window === DEPLOYMENT_SENDS.window ? now - now % window : now;
+      const current = row && row.window_start + window > now ? row : { window_start: start, count: 0 };
+      return { scope, subject, ...current, full: current.count >= max, frees_at: current.window_start + window };
     });
     const full = uses.filter((use) => use.full);
+    const daily = full.find((use) => use.subject);
+    if (daily) return { error: "daily_limit", scope: daily.subject, reset_at: daily.frees_at, retry_after: daily.frees_at - now };
     if (full.length > 0) return { error: "rate_limited", retry_after: Math.max(...full.map((use) => use.frees_at)) - now };
     for (const { scope, window_start: start, count } of uses) {
       this.#store.all("INSERT OR REPLACE INTO counters (scope, window_start, count) VALUES (?, ?, ?)", scope, start, count + 1);
     }
     return undefined;
+  }
+
+  #phoneFull(row, token, now) {
+    const [{ live }] = this.#store.all(
+      "SELECT COUNT(*) AS live FROM bindings WHERE token_digest = ? AND expires_at > ? AND NOT (daemon = ? AND installation = ?)",
+      token.digest, now, row.daemon, row.installation,
+    );
+    return live >= MAX_BINDINGS_PER_PHONE;
   }
 
   #setToken(row, token, now) {
@@ -271,7 +349,5 @@ export class PushState {
     return this.#signing;
   }
 }
-
-const requestBudgets = ({ key }, limit) => [[`key ${key}`, limit], ["requests", DEPLOYMENT_REQUESTS]];
 
 const tokenAnswer = ({ binding, generation, expires_at }) => ({ binding, generation, expires_at });

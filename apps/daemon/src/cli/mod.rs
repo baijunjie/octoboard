@@ -182,6 +182,8 @@ pub(crate) enum Command {
     /// Say whether a daemon runs against this data directory, and where it listens; exits 3 when
     /// none does.
     Status,
+    /// Print this installation's Ed25519 push public key without contacting the service.
+    PushPublicKey,
     /// Download the latest daemon, check it against the release key and replace this executable
     /// with it, keeping the previous one as `octoboardd.previous`, then restart the running daemon
     /// into it as `octoboardd restart` does, keeping every session running. Where the restart
@@ -516,6 +518,12 @@ pub(crate) fn run(command: Command) -> Result<()> {
         Command::Restart { yes, if_safe } => std::process::exit(restart_check::run_restart(
             restart_check::mode_of(yes, if_safe, restart_check::Mode::Regardless),
         )?),
+        Command::PushPublicKey => {
+            let key = crate::coordinator::remote_push::public_key(&crate::paths::data_dir())
+                .map_err(anyhow::Error::msg)?;
+            println!("{key}");
+            Ok(())
+        }
         Command::Status => std::process::exit(background::status()?),
         Command::Update {
             check,

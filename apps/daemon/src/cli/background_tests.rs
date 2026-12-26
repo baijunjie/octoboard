@@ -1342,3 +1342,21 @@ async fn address_for_the_application_daemon_follows_browser_access() {
     let after = after.expect("a key");
     assert_ne!(after, OWNER_KEY);
 }
+
+#[test]
+fn push_public_key_prints_only_the_stable_public_half() {
+    let home = ScratchDir::new("push-public");
+    for _ in 0..2 {
+        let (code, output, errors) = finished(command(&home, "push-public-key"));
+        assert_eq!(code, 0, "{errors}");
+        let key = crate::coordinator::remote_push::public_key(&home.join(".octoboard")).unwrap();
+        let lines: Vec<_> = output
+            .lines()
+            .filter(|line| {
+                !line.is_empty() && !line.starts_with("running ") && !line.starts_with("test ")
+            })
+            .collect();
+        assert_eq!(lines, [key]);
+        assert!(errors.is_empty(), "{errors}");
+    }
+}

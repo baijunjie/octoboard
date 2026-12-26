@@ -89,9 +89,13 @@ are off, push is unconfigured or delivery is working normally.
   Turning off notifications in iOS revokes all bindings on this installation. Unconfirmed removals are retried
   when reachable. Already submitted alerts may still arrive. After permission returns, each device enrolls on
   its next eligible connection.
-- A subscribed device is announced by remote alerts alone, in front and in the background, under the daemon's own
+- Outside a quota pause a subscribed device is announced by remote alerts alone, in front and in the background, under the daemon's own
   notification settings. The app raises no local notification for it. In front, an alert is left out only when it is
   about the session on screen. Other devices keep the local notifications above.
+- A registration limit leaves local delivery working and retries after the requested delay without a failure
+  warning. The official daily limit defaults to 100 alerts per computer and per app installation across
+  all bindings. At the limit the existing warning names the affected computer. Connected phones use local
+  delivery until midnight UTC. Remote delivery resumes for new events only.
 - An alert says what kind of event happened and names nothing. A tap waits for the app lock, connects to the device the
   alert belongs to, and opens the session or scheduled task that device names, or says that it is no longer available.
 

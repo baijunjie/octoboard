@@ -132,7 +132,7 @@ test("revoking has a bounded share of its own that no other traffic uses up, at 
 
   // Past the coarse limiter, the exact budgets refuse the send as well.
   deployment.env.RATE_LIMITER = { limit: async () => ({ success: true }) };
-  assert.equal((await deployment.send(daemon, second)).error, "rate_limited");
+  assert.equal((await deployment.send(daemon, second)).error, "daily_limit");
   setCount(`revoke ${daemon.key}`, REVOCATIONS.max);
   const before = deployment.storage.dump();
   assert.equal((await deployment.call(daemon, "/v1/revoke", { binding: second })).error, "rate_limited");

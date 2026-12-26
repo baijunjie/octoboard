@@ -31,6 +31,7 @@ async function readBody(request) {
  * used before, is for the state to decide.
  */
 export async function authenticate(request, { origin, path, now }) {
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return { error: "too_large" };
   const key = request.headers.get("octoboard-key");
   const timestamp = request.headers.get("octoboard-timestamp");
   const nonce = request.headers.get("octoboard-nonce");

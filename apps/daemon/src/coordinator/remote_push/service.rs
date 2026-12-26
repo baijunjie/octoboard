@@ -187,6 +187,8 @@ pub fn sign(
 /// Every field the daemon reads of any answer.
 #[derive(Debug, Default, Deserialize)]
 struct Answer {
+    reset_at: Option<i64>,
+    scope: Option<String>,
     result: Option<String>,
     reason: Option<String>,
     error: Option<String>,
@@ -219,6 +221,37 @@ fn read(reply: Option<&Reply>) -> (u16, Answer) {
     )
 }
 
+pub fn pair_delay(reply: Option<&Reply>) -> Option<i64> {
+    let (status, answer) = read(reply);
+    match status {
+        403 if answer.error.as_deref() == Some("installation_blocked") => None,
+        429 => Some(answer.retry_after().unwrap_or(60_000).max(1000)),
+        403 => Some(6 * 60 * 60 * 1000),
+        _ => None,
+    }
+}
+
+pub fn send_limit(reply: Option<&Reply>, now: i64) -> Option<(i64, bool)> {
+    let (status, answer) = read(reply);
+    match (status, answer.error.as_deref(), answer.result.as_deref()) {
+        (429, Some("rate_limited"), _) => {
+            return Some((
+                now.saturating_add(answer.retry_after().unwrap_or(60_000).max(1000)),
+                false,
+            ))
+        }
+        (429, Some("daily_limit"), _) | (200, None, Some("accepted" | "unknown")) => {}
+        _ => return None,
+    }
+    let reset = answer.reset_at?.checked_mul(1000)?;
+    (reset > now && reset <= now.saturating_add(86_400_000 + super::ledger::CLOCK_SKEW)).then_some(
+        (
+            reset,
+            matches!(answer.scope.as_deref(), Some("daemon" | "deployment")),
+        ),
+    )
+}
+
 /// What the answer to [`Operation::Send`] means. One that is not the service's own, such as a page
 /// of something in between, is as good as none.
 pub fn send_outcome(reply: Option<&Reply>) -> SendOutcome {
@@ -240,6 +273,8 @@ pub fn send_outcome(reply: Option<&Reply>) -> SendOutcome {
     }
     match (status, answer.error.as_deref()) {
         (300..=399, _) => SendOutcome::Halted,
+        (429, Some("daily_limit")) => SendOutcome::Dropped,
+        (403, Some("installation_blocked")) => SendOutcome::Ended(BindingState::Revoked),
         (404, Some("unknown_binding")) | (410, Some("revoked")) => {
             SendOutcome::Ended(BindingState::Revoked)
         }

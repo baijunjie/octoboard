@@ -29,14 +29,14 @@ export class PushStateObject extends DurableObject {
 
   constructor(ctx, env) {
     super(ctx, env);
-    const { daemons = new Set(), apns } = readConfig(env);
+    const { daemons = new Set(), blocked, registration, daily, apns } = readConfig(env);
     this.#state = new PushState({
       store: {
         all: (query, ...values) => ctx.storage.sql.exec(query, ...values).toArray(),
         transaction: (callback) => ctx.storage.transactionSync(callback),
       },
       now: () => Date.now(),
-      daemons,
+      daemons, blocked, registration, daily,
       provider: apns && createProvider(apns),
     });
   }

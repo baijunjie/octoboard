@@ -41,12 +41,27 @@ pub(super) async fn create_push_binding(
     let pairing = push
         .pair(installation)
         .await
-        .map_err(|err| unavailable(&err.to_string()))?;
+        .map_err(|err| match push.pair_delay() {
+            Some(ms) => pairing_on_hold(ms).into(),
+            None => unavailable(&err.to_string()),
+        })?;
     Ok(Some(Event::PushBindingCreated {
         id,
         binding: pairing.binding,
         grant_expires_at: pairing.grant_expires_at,
     }))
+}
+
+fn pairing_on_hold(ms: i64) -> CodedError {
+    CodedError {
+        code: error_code::PUSH_BINDING_UNAVAILABLE,
+        message: "pairing on hold".into(),
+        params: [(
+            "retry_after".into(),
+            (ms.saturating_add(999) / 1000).to_string(),
+        )]
+        .into(),
+    }
 }
 
 fn unavailable(message: &str) -> anyhow::Error {
@@ -66,6 +81,11 @@ pub(super) async fn update_push_binding(
         Some(push) => push.report(&binding, generation.into(), expires_at).await,
         None => None,
     };
+    if known == Some(BindingState::Pending) {
+        if let Some(ms) = push.and_then(|push| push.pair_delay()) {
+            return pairing_on_hold(ms).reply(id);
+        }
+    }
     push_binding(push, id, binding, known)
 }
 
@@ -98,6 +118,7 @@ fn push_binding(
 ) -> Event {
     let sending = push.map_or(Sending::Halted, |push| push.status(&binding).1);
     Event::PushBinding {
+        limited_until: push.and_then(|push| push.limited_until(&binding)),
         id,
         binding,
         state: match known {

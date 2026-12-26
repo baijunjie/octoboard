@@ -11,6 +11,40 @@ import Testing
 
   // MARK: - Permission and life of a subscription
 
+  @Test func aDailyLimitRestoresLocalDeliveryWithoutReplacingTheBinding() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    let reset = phone.date.addingTimeInterval(600)
+    phone.link.current?.deliver(
+      ProtocolFixtures.frame([
+        "type": "push_binding", "state": "active", "binding": "binding-1", "sending": "ready",
+        "limited_until": Int(reset.timeIntervalSince1970 * 1000),
+      ]))
+    await eventually { !subscriptions.suppressesLocal("mac") }
+    #expect(subscriptions.isDegraded("mac"))
+    #expect(!phone.launch().suppressesLocal("mac"))
+    subscriptions.connected("mac")
+    await subscriptions.syncing?.value
+    #expect(phone.host.paired.count == 1)
+    phone.date = reset
+    #expect(subscriptions.suppressesLocal("mac"))
+    #expect(!subscriptions.isDegraded("mac"))
+  }
+
+  @Test func registrationBackoffKeepsLocalAlertsWithoutASettingsFailure() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    phone.relay.enrollFailure = .unavailable(retryAfter: 3600)
+    #expect(await !subscriptions.connectWithPermission("mac"))
+    subscriptions.connected("mac")
+    await subscriptions.syncing?.value
+    #expect(phone.host.paired.count == 1)
+    #expect(!subscriptions.suppressesLocal("mac"))
+    #expect(!subscriptions.isDegraded("mac"))
+    subscriptions.forget("mac")
+  }
+
   @Test func noRequestWhileSystemPermissionIsUndecided() async {
     await phone.connect()
     let subscriptions = phone.launch()

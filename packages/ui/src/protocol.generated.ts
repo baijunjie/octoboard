@@ -3435,6 +3435,10 @@ export type Event = {
   binding: string,
   state: Received<PushBindingState>,
   sending: Received<PushSending>,
+  /**
+   * UTC reset time in milliseconds. Connected clients deliver locally until then.
+   */
+  limited_until?: number,
 }
 | {
   "type": "push_occurrence",

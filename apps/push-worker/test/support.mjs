@@ -72,7 +72,7 @@ export function createStorage() {
       alarm = null;
       await object.alarm();
     },
-    dump: () => ["bindings", "occurrences", "nonces", "counters", "provider"].map((table) => JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all())).join("\n"),
+    dump: () => ["bindings", "occurrences", "nonces", "counters", "daily", "provider"].map((table) => JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all())).join("\n"),
     count: (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n,
   };
   return storage;
@@ -96,6 +96,7 @@ export async function createDeployment({ released = true, env: overrides = {} } 
     env: {
       PUSH_MODE: "on",
       PUSH_ORIGIN: ORIGIN,
+      DAEMON_ADMISSION: "allowlist",
       DAEMON_KEYS: daemons.map(({ key }) => key).join("\n"),
       TOKEN_KEY: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
       APNS_ENVIRONMENT: "sandbox",

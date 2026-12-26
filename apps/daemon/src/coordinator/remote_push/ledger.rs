@@ -166,6 +166,8 @@ impl BindingState {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Binding {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limited_until: Option<i64>,
     /// The public key of the app installation it was paired for.
     installation: String,
     state: BindingState,
@@ -248,6 +250,10 @@ pub enum Attempt {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Ledger {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) pair_retry_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    daemon_limit: Option<i64>,
     bindings: BTreeMap<String, Binding>,
     /// The sessions shown waiting for the user.
     waits: BTreeMap<String, Wait>,
@@ -387,8 +393,9 @@ impl Ledger {
         let tags = self
             .bindings
             .iter()
-            .filter(|(_, b)| {
-                matches!(b.state, BindingState::Active | BindingState::NeedsToken)
+            .filter(|(id, b)| {
+                self.limited_until(id, now).is_none()
+                    && matches!(b.state, BindingState::Active | BindingState::NeedsToken)
                     && !b.has_lapsed(now)
             })
             .map(|(id, _)| ownership_tag(&occurrence, id))
@@ -419,7 +426,8 @@ impl Ledger {
             .bindings
             .iter()
             .filter(|(id, binding)| {
-                binding.receives(now)
+                self.limited_until(id, now).is_none()
+                    && binding.receives(now)
                     && self
                         .deliveries
                         .iter()
@@ -640,6 +648,29 @@ impl Ledger {
             .retain(|delivery| delivery.binding != binding);
     }
 
+    pub(super) fn limited_until(&self, id: &str, now: i64) -> Option<i64> {
+        self.bindings
+            .get(id)?
+            .limited_until
+            .max(self.daemon_limit)
+            .filter(|at| *at > now)
+    }
+
+    pub(super) fn limit(&mut self, id: &str, until: i64, all: bool) -> Vec<String> {
+        if all {
+            self.daemon_limit = Some(until);
+        }
+        let mut limited = Vec::new();
+        for (name, binding) in &mut self.bindings {
+            if all || name == id {
+                binding.limited_until = Some(until);
+                limited.push(name.clone());
+            }
+        }
+        self.deliveries.retain(|d| !all && d.binding != id);
+        limited
+    }
+
     pub fn sending(&self) -> Sending {
         self.sending
     }
@@ -684,6 +715,7 @@ impl Ledger {
         self.bindings.insert(
             id.to_string(),
             Binding {
+                limited_until: None,
                 installation: installation.to_string(),
                 state: BindingState::Pending,
                 generation: 0,
@@ -775,7 +807,7 @@ impl Ledger {
 
     /// Whether there is anything to keep: without a binding nobody is told of anything.
     pub fn is_empty(&self) -> bool {
-        self.bindings.is_empty()
+        self.bindings.is_empty() && self.pair_retry_at.is_none() && self.daemon_limit.is_none()
     }
 
     /// The state of a binding as a client is told it; `None` for one this daemon does not know.
@@ -827,6 +859,8 @@ impl Ledger {
 
     /// Drops what time has ended.
     fn sweep(&mut self, now: i64) {
+        self.pair_retry_at = self.pair_retry_at.filter(|at| *at > now);
+        self.daemon_limit = self.daemon_limit.filter(|at| *at > now);
         if matches!(self.sending, Sending::Degraded { until } if until <= now) {
             self.sending = Sending::Ready;
         }

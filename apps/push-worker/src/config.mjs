@@ -1,3 +1,4 @@
+import { DAEMON_SENDS, PHONE_SENDS } from "./limits.mjs";
 import { fromBase64Url } from "./encoding.mjs";
 
 export const APNS_HOSTS = { sandbox: "https://api.sandbox.push.apple.com", production: "https://api.push.apple.com" };
@@ -32,9 +33,18 @@ export function readConfig(env) {
   const origin = need("PUSH_ORIGIN", (value) => typeof value === "string" && isOrigin(value));
   need("PUSH_STATE", (value) => typeof value?.idFromName === "function");
   need("RATE_LIMITER", (value) => typeof value?.limit === "function");
-  const daemonKeys = need("DAEMON_KEYS", (value) => typeof value === "string"
-    && value.split(/\s+/).filter(Boolean).every((key) => fromBase64Url(key, 32)));
-  const config = { mode: requested, origin };
+  const admission = need("DAEMON_ADMISSION", matches(/^(open|allowlist)$/));
+  const keys = (value) => typeof value === "string" && value.split(/\s+/).filter(Boolean).every((key) => fromBase64Url(key, 32));
+  if (admission === "allowlist") need("DAEMON_KEYS", keys);
+  if (admission === "open" && env.DAEMON_KEYS) problems.push("DAEMON_KEYS");
+  if (env.BLOCKED_KEYS !== undefined) need("BLOCKED_KEYS", keys);
+  if (env.REGISTRATION !== undefined) need("REGISTRATION", matches(/^(on|off)$/));
+  const config = { mode: requested, origin, registration: env.REGISTRATION !== "off" };
+  const daily = (name, base) => {
+    if (env[name] === undefined) return base;
+    return { ...base, max: Number(need(name, matches(/^[1-9][0-9]{0,5}$/))) };
+  };
+  config.daily = { daemon: daily("DAEMON_DAILY_SENDS", DAEMON_SENDS), phone: daily("PHONE_DAILY_SENDS", PHONE_SENDS) };
   if (requested === "on") {
     config.apns = {
       environment: need("APNS_ENVIRONMENT", (value) => typeof value === "string" && Object.hasOwn(APNS_HOSTS, value)),
@@ -46,6 +56,7 @@ export function readConfig(env) {
     config.tokenKey = need("TOKEN_KEY", (value) => fromBase64Url(value, 32) !== null);
   }
   if (problems.length > 0) return { mode: "off", problems };
-  config.daemons = new Set(daemonKeys.split(/\s+/).filter(Boolean));
+  config.daemons = admission === "open" ? null : new Set(env.DAEMON_KEYS.split(/\s+/).filter(Boolean));
+  config.blocked = new Set((env.BLOCKED_KEYS ?? "").split(/\s+/).filter(Boolean));
   return config;
 }

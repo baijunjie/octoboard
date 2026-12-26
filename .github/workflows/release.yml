@@ -49,6 +49,11 @@ on:
         default: all
 
 env:
+  OCTOBOARD_PUSH_ORIGIN: ${{ vars.OCTOBOARD_PUSH_ORIGIN }}
+  IOS_PRODUCTION_PUSH_ORIGIN: ${{ vars.IOS_PRODUCTION_PUSH_ORIGIN }}
+  OCTOBOARD_PUSH_TOPIC: ${{ vars.OCTOBOARD_PUSH_TOPIC }}
+  OCTOBOARD_APS_ENVIRONMENT: ${{ vars.OCTOBOARD_APS_ENVIRONMENT }}
+  OCTOBOARD_PUSH_ENABLED: ${{ vars.OCTOBOARD_PUSH_ENABLED }}
   # The tag the run releases, whichever way it started.
   TAG: ${{ inputs.tag || github.ref_name }}
 
@@ -81,6 +86,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      - name: Validate desktop push settings against TestFlight
+        run: node --input-type=module -e 'import { pushConfig } from "./apps/desktop/scripts/push-config.mjs"; pushConfig(process.env)'
       # Such as `macos` or `macos,windows,linux`: the input of a manual run, else the tag message's `Platforms:` line.
       # Also the Windows signing mode, which the next step checks.
       - name: Read the platforms

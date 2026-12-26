@@ -23,6 +23,7 @@ struct RemoteSubscription: Codable, Equatable {
   /// Whether the daemon was told of this generation and expiry, or, once turned off, to stop sending.
   var reported = false
   var account: Data?
+  var limitedUntil: Date?
 }
 
 /// System notification permission and a matching service on a connected device authorize enrollment.
@@ -45,11 +46,12 @@ public final class RemoteSubscriptions {
   private var allowed: Bool?
   private var connections: [String] = []
   private var pending: [String] = []
+  @ObservationIgnored private var stopObserving: [String: @MainActor () -> Void] = [:]
   private var failures: [String: Int] = [:]
   @ObservationIgnored private var retries: [String: Task<Void, Never>] = [:]
   @ObservationIgnored private let accountID: @MainActor (String) -> Data?
   @ObservationIgnored private let sameAccount: @MainActor (String, String) -> Bool
-  @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+  @ObservationIgnored private let sleep: (@Sendable (Duration) async throws -> Void)?
   /// Invalidated on a move, removal or permission change.
   private var turningOn: [String: UUID] = [:]
   /// The bindings whose last refresh or report failed, or whose daemon says it cannot send properly.
@@ -73,7 +75,7 @@ public final class RemoteSubscriptions {
     now: @escaping @MainActor () -> Date = { .now },
     accountID: @escaping @MainActor (String) -> Data? = { _ in nil },
     sameAccount: @escaping @MainActor (String, String) -> Bool = { $0 == $1 },
-    sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    sleep: (@Sendable (Duration) async throws -> Void)? = nil,
     client: @escaping @MainActor (String) -> DeviceClient?
   ) {
     self.services = services?.approved.isEmpty == false ? services : nil
@@ -101,7 +103,7 @@ public final class RemoteSubscriptions {
   }
 
   public func isDegraded(_ device: String) -> Bool {
-    if let record = active(device) { return troubled.contains(record.binding) }
+    if let record = active(device) { return limited(record) || troubled.contains(record.binding) }
     return failures[device] != nil && offer(for: device) != nil && !delivers(device)
   }
 
@@ -121,7 +123,9 @@ public final class RemoteSubscriptions {
 
   /// Until activation, keep one connected address responsible for the local notification.
   public func suppressesLocal(_ device: String) -> Bool {
-    if delivers(device) { return true }
+    if delivers(device) && !records.contains(where: { isActive($0) && limited($0) && sameAccount(device, $0.device) }) {
+      return true
+    }
     guard let client = client(device), let service = services?.host.capability(of: client),
       services?.approved.contains(service) == true
     else { return false }
@@ -246,6 +250,29 @@ public final class RemoteSubscriptions {
     apply(answer, to: record.binding)
   }
 
+  private func limited(_ record: RemoteSubscription) -> Bool {
+    record.limitedUntil.map { $0 > now() } ?? false
+  }
+
+  // A quota update can arrive without a pending request. It applies only to this verified
+  // account's binding. Persist the cutoff so a reconnect snapshot also uses local delivery.
+  private func observeLimits(_ device: String) {
+    stopObserving.removeValue(forKey: device)?()
+    guard let client = client(device) else { return }
+    let token = client.addObserver { [weak self] event in
+      guard let self, case .pushBinding(let reply) = event, let milliseconds = reply.limitedUntil,
+        let record = self.record(reply.binding), self.sameAccount(device, record.device),
+        self.offer(for: device) == record.service
+      else { return }
+      let until = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+      guard until > self.now(), until.timeIntervalSince(self.now()) <= 86_700,
+        record.limitedUntil != until
+      else { return }
+      self.change(reply.binding) { $0.limitedUntil = until }
+    }
+    stopObserving[device] = { [weak client] in client?.removeObserver(token) }
+  }
+
   // MARK: - Changes
 
   /// Until the daemon confirms activation, local delivery continues. Keep a provisional revocation
@@ -255,7 +282,8 @@ public final class RemoteSubscriptions {
     guard await currentToken() != nil, let key = installationKey(),
       let installation = SignedRelay.publicKey(of: key), let relay = services.relay(capability.origin, key),
       turningOn[device] == attempt, offer(for: device) == capability,
-      let grant = try? await services.host.pair(client, installation: installation), grant.capability == capability,
+      let grant = await pair(client, installation: installation, device: device, attempt: attempt),
+      grant.capability == capability,
       RemoteAlert.isOpaqueID(grant.binding), record(grant.binding) == nil, turningOn[device] == attempt,
       offer(for: device) == capability, let token
     else { return false }
@@ -265,7 +293,13 @@ public final class RemoteSubscriptions {
         device: device, service: capability, binding: binding, generation: 0,
         expiresAt: now().addingTimeInterval(Self.longestTerm), phase: .revoking, account: accountID(device)))
     save()
-    guard let state = try? await relay.enroll(binding: binding, token: token) else { return false }
+    let state: RelayBinding
+    do throws(RelayFailure) {
+      state = try await relay.enroll(binding: binding, token: token)
+    } catch {
+      if case .unavailable(let delay?) = error { deferEnrollment(device, attempt: attempt, seconds: delay) }
+      return false
+    }
     change(binding) {
       $0.generation = state.generation
       $0.expiresAt = state.expiresAt
@@ -276,8 +310,15 @@ public final class RemoteSubscriptions {
       for arrival in arrivals { arrival.resume() }
       arrivals.removeAll()
     }
-    guard turningOn[device] == attempt, offer(for: device) == capability,
-      case .active(let ready)? = try? await services.host.report(client, binding: binding, state: state),
+    guard turningOn[device] == attempt, offer(for: device) == capability else { return false }
+    let report: RemoteBindingState
+    do throws(RemoteHostUnavailable) {
+      report = try await services.host.report(client, binding: binding, state: state)
+    } catch {
+      if let delay = error.retryAfter { deferEnrollment(device, attempt: attempt, seconds: delay) }
+      return false
+    }
+    guard case .active(let ready) = report,
       turningOn[device] == attempt, offer(for: device) == capability, record(binding) != nil
     else { return false }
     // Enrolling revoked this installation's earlier bindings of the same daemon.
@@ -291,6 +332,36 @@ public final class RemoteSubscriptions {
     return true
   }
 
+  private func pair(_ client: DeviceClient, installation: String, device: String, attempt: UUID) async -> RemoteGrant? {
+    guard let host = services?.host else { return nil }
+    do throws(RemoteHostUnavailable) {
+      return try await host.pair(client, installation: installation)
+    } catch {
+      if let delay = error.retryAfter { deferEnrollment(device, attempt: attempt, seconds: delay) }
+      return nil
+    }
+  }
+
+  private func deferEnrollment(_ device: String, attempt: UUID, seconds: Int) {
+    guard turningOn[device] == attempt else { return }
+    turningOn[device] = nil
+    failures[device] = nil
+    retryEnrollment(device, after: .seconds(min(86400, max(1, seconds))))
+  }
+
+  private func retryEnrollment(_ device: String, after delay: Duration) {
+    retries[device] = Task { [weak self, sleep] in
+      do {
+        if let sleep { try await sleep(delay) } else { try await Task.sleep(for: delay) }
+      } catch { return }
+      guard !Task.isCancelled, let self else { return }
+      self.retries[device] = nil
+      guard self.allowed == true, self.offer(for: device) != nil else { return }
+      self.pending.append(device)
+      self.sync()
+    }
+  }
+
   private func cancel(_ device: String) {
     pending.removeAll { $0 == device }
     turningOn[device] = nil
@@ -301,6 +372,7 @@ public final class RemoteSubscriptions {
   /// `device` was removed, or now names another account or machine: it is turned off, and there is no daemon left to
   /// tell.
   public func forget(_ device: String) {
+    stopObserving.removeValue(forKey: device)?()
     connections.removeAll { $0 == device }
     cancel(device)
     revoke { $0.device == device }
@@ -326,6 +398,7 @@ public final class RemoteSubscriptions {
 
   public func connected(_ device: String) {
     guard services != nil else { return }
+    observeLimits(device)
     dropChangedServices()
     // Keep an already connected alias responsible for local delivery during and after a reconnect.
     connections.removeAll { $0 == device }
@@ -369,14 +442,7 @@ public final class RemoteSubscriptions {
         let count = (failures[device] ?? 0) + 1
         failures[device] = count
         guard count <= 5 else { continue }
-        retries[device] = Task { [weak self, sleep] in
-          do { try await sleep(.seconds(5 << (count - 1))) } catch { return }
-          guard !Task.isCancelled, let self else { return }
-          self.retries[device] = nil
-          guard self.allowed == true, self.offer(for: device) == capability else { return }
-          self.pending.append(device)
-          self.sync()
-        }
+        retryEnrollment(device, after: .seconds(5 << (count - 1)))
       }
     }
   }

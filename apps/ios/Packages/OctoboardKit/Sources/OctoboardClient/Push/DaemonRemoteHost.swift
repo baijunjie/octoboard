@@ -90,6 +90,8 @@ public final class DaemonRemoteHost: RemoteNotificationHost {
     guard capability(of: client) != nil else { throw RemoteHostUnavailable() }
     do {
       return try await client.request(body)
+    } catch RequestError.daemon(let reason) where reason.code == "push_binding_unavailable" {
+      throw RemoteHostUnavailable(retryAfter: reason.params["retry_after"].flatMap(Int.init))
     } catch {
       throw RemoteHostUnavailable()
     }

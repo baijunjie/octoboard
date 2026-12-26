@@ -1296,6 +1296,10 @@ pub enum Event {
         binding: String,
         state: PushBindingState,
         sending: PushSending,
+        /// UTC reset time in milliseconds. Connected clients deliver locally until then.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        limited_until: Option<i64>,
     },
     /// The reply to `get_push_occurrence`: what the alert is about now. While `state` is `current`
     /// or `over`, one of `session` and `task` names it and the other is null; both are null

@@ -14,7 +14,8 @@
 //! - **A restart announces nothing again and swallows nothing that shows itself as new**
 //!   ([`Ledger::start`]); what it goes on from is a file of its own (`file`).
 mod config;
-pub(crate) use config::start;
+pub(crate) use config::{public_key, start};
+mod key;
 
 mod file;
 mod ledger;
@@ -121,6 +122,7 @@ pub struct RemotePush {
     wake: Notify,
     switches: Mutex<Switches>,
     cleanup: Notify,
+    pairing: tokio::sync::Mutex<()>,
 }
 
 /// Starts watching and sending, from where the earlier daemon left off. To be called once the
@@ -143,6 +145,7 @@ pub fn spawn(state: &Arc<AppState>, setup: Setup) -> Result<Arc<RemotePush>> {
         wake: Notify::new(),
         switches: Mutex::new(switches),
         cleanup: Notify::new(),
+        pairing: tokio::sync::Mutex::new(()),
     });
 
     ensure!(
@@ -183,6 +186,17 @@ fn shown(session: &Session, stored: SessionStatus) -> Shown {
 }
 
 impl RemotePush {
+    pub fn pair_delay(&self) -> Option<i64> {
+        self.ledger()
+            .pair_retry_at
+            .map(|at| at.saturating_sub(self.now()))
+            .filter(|ms| *ms > 0)
+    }
+
+    pub fn limited_until(&self, binding: &str) -> Option<i64> {
+        self.ledger().limited_until(binding, self.now())
+    }
+
     /// The service phones are to enroll with.
     pub fn service(&self) -> &Service {
         &self.setup.service
@@ -195,6 +209,11 @@ impl RemotePush {
             service::is_public_key(installation),
             "the installation's public key is not one"
         );
+        let _claim = self
+            .pairing
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("pairing busy"))?;
+        ensure!(self.pair_delay().is_none(), "pairing on hold");
         ensure!(
             self.ledger().has_room(self.now()),
             "too many phones are enrolled for remote alerts"
@@ -206,6 +225,10 @@ impl RemotePush {
             environment: service.environment,
         };
         let reply = self.ask(&operation).await;
+        if let Some(delay) = service::pair_delay(reply.as_ref()) {
+            self.ledger().pair_retry_at = Some(self.now().saturating_add(delay));
+            self.save().await;
+        }
         let (binding, grant_expires_at) = service::paired(reply.as_ref())?;
         {
             let mut ledger = self.ledger();
@@ -247,7 +270,14 @@ impl RemotePush {
             return None;
         }
         if self.status(binding).0 == Some(BindingState::Pending) {
+            if self.pair_delay().is_some() {
+                return Some(BindingState::Pending);
+            }
             let reply = self.ask(&Operation::Status { binding }).await;
+            if let Some(delay) = service::pair_delay(reply.as_ref()) {
+                self.ledger().pair_retry_at = Some(self.now().saturating_add(delay));
+                self.save().await;
+            }
             if !service::enrolled(reply.as_ref(), generation, expires_at) {
                 return self.status(binding).0;
             }
@@ -441,6 +471,15 @@ impl RemotePush {
         let reply = self.ask(&Operation::Send(alert)).await;
         if reply.is_none() && !self.ledger().is_live(alert, self.now()) {
             self.ledger().alert_stale(alert);
+            return;
+        }
+        if let Some((until, all)) = service::send_limit(reply.as_ref(), self.now()) {
+            let limited = self.ledger().limit(&alert.binding, until, all);
+            if let Some(state) = self.state.upgrade() {
+                for binding in limited {
+                    state.broadcast(super::push::get_push_binding(&state, None, binding));
+                }
+            }
             return;
         }
         let outcome = service::send_outcome(reply.as_ref());
