@@ -206,7 +206,7 @@ struct FirstRunSidebarTests {
 
 /// A list of saved devices in a file of its own, apart from the simulator's.
 @MainActor
-private struct SavedList {
+struct SavedList {
   static let device = Device(name: "Studio", user: "me", host: "studio.invalid")
 
   let repository = DeviceRepository(

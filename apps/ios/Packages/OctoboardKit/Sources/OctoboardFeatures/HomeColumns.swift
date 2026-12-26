@@ -23,31 +23,124 @@ extension View {
 }
 
 extension EnvironmentValues {
+  @Entry var homeWindowWidth: CGFloat = 370
+  @Entry var homeSidebarWidth: CGFloat = 370
   @Entry var usesHomeColumns = false
   @Entry var homeSidebar: HeldBinding<NavigationSplitViewVisibility>?
 }
 
-extension View {
-  private var sidebarInset: CGFloat {
-    if #available(iOS 26, macOS 26, *) { return 11 }
-    return 0
+struct HomeLabel {
+  let full: String
+  let short: String
+
+  @MainActor var caption: some View {
+    ViewThatFits(in: .horizontal) {
+      Text(verbatim: full).padding(.horizontal, 5)
+      Text(verbatim: short).allowsTightening(true).minimumScaleFactor(0.7)
+    }
+    .spokenInFull(full, short: short)
   }
 
+  // UIKit owns compact tab and navigation titles. Reserve the native bar's horizontal margins.
+  func compactTab(width: CGFloat, landscape: Bool) -> String {
+    #if canImport(UIKit)
+      // The floating bar leaves 24 pt at each end. In landscape the symbol sits beside the title.
+      let margins: CGFloat = 2 * 24
+      let symbolAndGap: CGFloat = landscape ? 34 : 0
+      let slot = (width - margins) / CGFloat(HomeTab.allCases.count)
+      return fitting(slot - symbolAndGap, font: .systemFont(ofSize: landscape ? 13 : 10, weight: .medium))
+    #else
+      return full
+    #endif
+  }
+
+  @MainActor func navigationTitle(width: CGFloat, size: DynamicTypeSize, large: Bool) -> Text {
+    Text(verbatim: compactTitle(width: width, size: size, large: large))
+      .accessibilityLabel(Text(verbatim: full))
+  }
+
+  @MainActor func compactTitle(width: CGFloat, size: DynamicTypeSize, large: Bool) -> String {
+    #if canImport(UIKit)
+      let traits = UITraitCollection { $0.preferredContentSizeCategory = UIContentSizeCategory(size) }
+      if large {
+        let margins: CGFloat = 2 * 20
+        let points = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: traits).pointSize
+        return fitting(width - margins, font: .systemFont(ofSize: points, weight: .bold))
+      }
+      // Keep the inline title centered opposite a 44 pt Add target, inset and gap.
+      let controls: CGFloat = 2 * (44 + 20 + 8)
+      return fitting(width - controls, font: .preferredFont(forTextStyle: .headline, compatibleWith: traits))
+    #else
+      return full
+    #endif
+  }
+
+  #if canImport(UIKit)
+    private func fitting(_ available: CGFloat, font: UIFont) -> String {
+      ceil((full as NSString).size(withAttributes: [.font: font]).width) <= available ? full : short
+    }
+  #endif
+}
+
+extension Localizer {
+  var devicesTitle: HomeLabel { HomeLabel(full: shared("remoteDevices.label"), short: app("home.devices")) }
+  var tasksTitle: HomeLabel { HomeLabel(full: shared("scheduledTasks.label"), short: app("home.scheduledTasks")) }
+}
+
+extension View {
   func homeSidebarTitle(_ title: String) -> some View {
-    navigationTitle(Text(verbatim: title))
+    homeSidebarTitle(HomeLabel(full: title, short: title))
+  }
+
+  func homeSidebarTitle(_ title: HomeLabel) -> some View {
+    modifier(HomeSidebarTitle(title: title))
+  }
+}
+
+private struct HomeSidebarTitle: ViewModifier {
+  let title: HomeLabel
+  @Environment(\.homeSidebarWidth) private var width
+
+  func body(content: Content) -> some View {
+    content.navigationTitle(Text(verbatim: title.full))
       .navigationBarTitleDisplayModeInline()
       .toolbar {
         // Keep the navigation bar's name while replacing its centered title with one leading heading.
         ToolbarItem(placement: .principal) {
           Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
-        HomeTitleItem {
-          // The inset sidebar extends past the toolbar's leading content margin on iPadOS 26.
-          Text(verbatim: title)
-            .foregroundStyle(.primary)
-            .padding(.leading, sidebarInset)
+        HomeTitleItem(maxWidth: HomeSidebarHeading.maximumWidth) {
+          HomeSidebarHeading(title: title, column: width)
         }
       }
+  }
+}
+
+struct HomeSidebarHeading: View {
+  static let maximumWidth: CGFloat = 180
+  let title: HomeLabel
+  let column: CGFloat
+
+  private var inset: CGFloat {
+    // The inset sidebar extends past the toolbar's leading content margin on iPadOS 26.
+    if #available(iOS 26, macOS 26, *) { return 11 }
+    return 0
+  }
+
+  var body: some View {
+    // Reserve Add, the native sidebar toggle, the two content margins and the gap between actions.
+    let controls: CGFloat = 2 * 44 + 2 * 20 + 8
+    CappedWidth(maxWidth: max(0, min(Self.maximumWidth - inset, column - controls))) {
+      ViewThatFits(in: .horizontal) {
+        Text(verbatim: title.full)
+        Text(verbatim: title.short)
+      }
+      .font(.headline)
+      .lineLimit(1)
+      .foregroundStyle(.primary)
+      .spokenInFull(title.full, short: title.short)
+    }
+    .padding(.leading, inset)
   }
 }
 
@@ -240,6 +333,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
       ZStack(alignment: .trailing) {
         NavigationSplitView(columnVisibility: columns) {
           sidebar
+            .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
             .toolbar(removing: showsRevealButton ? .sidebarToggle : nil)
             .withholdsPageBackground()

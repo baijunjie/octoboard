@@ -430,6 +430,7 @@ public struct DevicesRoot<Empty: View>: View {
   let model: AppModel
   let empty: (DeviceAddActions) -> Empty
   private var l: Localizer { model.localizer }
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   @State private var tabHost = HomeTabHost()
   @State private var sidebars = HomeSidebars()
   @State private var tabIcon = SessionsTabIconSource()
@@ -446,7 +447,8 @@ public struct DevicesRoot<Empty: View>: View {
   public var body: some View {
     GeometryReader { geometry in
       let split = HomeColumns.isEnabled(for: geometry.size.width)
-      tabs(split: split, tabSizeClass: split ? .regular : sizeClass)
+      tabs(split: split, tabSizeClass: split ? .regular : sizeClass, width: geometry.size.width)
+        .environment(\.homeWindowWidth, geometry.size.width)
         .environment(\.usesHomeColumns, split)
         .onChange(of: split && sizeClass != .compact, initial: true) { _, active in
           sidebars.columnsActive = active
@@ -454,7 +456,7 @@ public struct DevicesRoot<Empty: View>: View {
     }
   }
 
-  private func tabs(split: Bool, tabSizeClass: UserInterfaceSizeClass?) -> some View {
+  private func tabs(split: Bool, tabSizeClass: UserInterfaceSizeClass?, width: CGFloat) -> some View {
     let count = waitingSessionCount
     let settings = model.clientSettings.settings
     let suppressLoading =
@@ -471,7 +473,7 @@ public struct DevicesRoot<Empty: View>: View {
         Label(l.app("home.devices"), lucide: .server)
       }
       sessionsTab(waitingCount: count, icon: icon, split: split, tabSizeClass: tabSizeClass)
-      scheduledTasksTab(split: split, tabSizeClass: tabSizeClass)
+      scheduledTasksTab(split: split, tabSizeClass: tabSizeClass, width: width)
       Tab(value: HomeTab.settings) {
         LocalSettingsScreen(store: model.clientSettings)
           .environment(\.horizontalSizeClass, tabSizeClass)
@@ -624,8 +626,12 @@ public struct DevicesRoot<Empty: View>: View {
     .accessibilityValue(Text(verbatim: l.phrases([count, status])), isEnabled: !split && waitingCount > 0)
   }
 
-  private func scheduledTasksTab(split: Bool, tabSizeClass: UserInterfaceSizeClass?) -> some TabContent<HomeTab> {
-    Tab(value: HomeTab.scheduledTasks) {
+  private func scheduledTasksTab(split: Bool, tabSizeClass: UserInterfaceSizeClass?, width: CGFloat) -> some TabContent<
+    HomeTab
+  > {
+    let title = l.tasksTitle
+    let visible = title.compactTab(width: width, landscape: verticalSizeClass == .compact)
+    return Tab(value: HomeTab.scheduledTasks) {
       Group {
         if let client = model.activeDevice, client.state == .connected {
           HomeScheduledTasksView(
@@ -645,8 +651,10 @@ public struct DevicesRoot<Empty: View>: View {
       .environment(\.horizontalSizeClass, tabSizeClass)
       .environment(\.homeSidebar, sidebar(for: .scheduledTasks))
     } label: {
-      Label(l.shared("scheduledTasks.label"), lucide: .clock)
+      Label(visible, lucide: .clock)
     }
+    .accessibilityLabel(Text(verbatim: title.full))
+    .accessibilityInputLabels([visible, title.full])
   }
 
 }
@@ -819,6 +827,11 @@ final class HomeTabHost {
   var bottom: CGFloat = 0
   static let height: CGFloat = 70
 
+  static func barWidth(in column: CGFloat) -> CGFloat {
+    // At 240 pt, German at xxxLarge needs 237 pt including the two inner insets.
+    max(0, min(340, column - 3, max(237, column - 16)))
+  }
+
   #if canImport(UIKit)
     @ObservationIgnored weak var controller: UITabBarController?
   #endif
@@ -868,7 +881,7 @@ private struct HomeTabOverlay: View {
           HomePicker(selection: $selection, host: host, waiting: waiting, l: l)
             .transaction { $0.animation = nil }
             .geometryGroup()
-            .frame(width: max(0, min(340, column.width - 16)))
+            .frame(width: HomeTabHost.barWidth(in: column.width))
             // A position is measured from the leading edge, a frame from the left one.
             .position(
               x: direction == .rightToLeft ? frame.maxX - column.midX : column.midX - frame.minX,
@@ -953,7 +966,18 @@ private struct HomeTabButtonStyle: ButtonStyle {
   }
 #endif
 
-private struct HomePicker: View {
+private struct HomeCaptionStyle: ViewModifier {
+  @ScaledMetric(relativeTo: .caption2) private var lineHeight: CGFloat = 15
+
+  func body(content: Content) -> some View {
+    // Scaling a long caption must not move its icon relative to the other three.
+    content.font(.caption2.weight(.medium)).lineLimit(1).frame(height: lineHeight)
+  }
+}
+
+struct HomePicker: View {
+  static let inset: CGFloat = 4
+
   @Binding var selection: HomeTab
   let host: HomeTabHost
   let waiting: Int
@@ -1045,12 +1069,18 @@ private struct HomePicker: View {
             } else {
               symbol(tab).view(size: 20)
             }
-            Text(verbatim: title(tab)).font(.caption2.weight(.medium))
-              .lineLimit(1).minimumScaleFactor(0.75)
+            Group {
+              if tab == .scheduledTasks {
+                l.tasksTitle.caption
+              } else {
+                Text(verbatim: title(tab)).minimumScaleFactor(0.75)
+              }
+            }
+            .modifier(HomeCaptionStyle())
           }
           .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
           .foregroundStyle(selected ? Color.accentColor : Color.primary)
-          .frame(maxWidth: .infinity, minHeight: 50)
+          .frame(minWidth: 0, maxWidth: .infinity, minHeight: 50)
           .scaleEffect(lifted && selected ? 1.1 : 1)
           .animation(feedback, value: selected)
           .animation(feedback, value: lifted)
@@ -1092,7 +1122,7 @@ private struct HomePicker: View {
       try? await Task.sleep(for: .milliseconds(120))
       if !Task.isCancelled { held = true }
     }
-    .padding(4)
+    .padding(Self.inset)
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(.isTabBar)
     if #available(iOS 26, macOS 26, *) {
@@ -1104,7 +1134,7 @@ private struct HomePicker: View {
 }
 
 struct HomeTitleItem<Title: View>: ToolbarContent {
-  var maxWidth: CGFloat = 180
+  let maxWidth: CGFloat
   @ViewBuilder let title: () -> Title
   var body: some ToolbarContent {
     let item = ToolbarItem(placement: .topBarLeadingCompat) {

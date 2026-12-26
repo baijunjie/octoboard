@@ -25,6 +25,8 @@ struct ScheduledTasksScreen: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
   @State private var path: [TaskRoute] = []
+  @Environment(\.homeWindowWidth) private var windowWidth
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.usesHomeColumns) private var usesHomeColumns
   @Environment(\.homePicker) private var homePicker
   @State private var editor = TaskEditor()
@@ -94,10 +96,10 @@ struct ScheduledTasksScreen: View {
     Group {
       if usesHomeColumns {
         taskRows.listStyle(.sidebar)
-          .homeSidebarTitle(l.shared("scheduledTasks.label"))
+          .homeSidebarTitle(l.tasksTitle)
       } else {
         content.groupedPageBackground()
-          .navigationTitle(Text(verbatim: l.shared("scheduledTasks.label")))
+          .navigationTitle(l.tasksTitle.navigationTitle(width: windowWidth, size: typeSize, large: false))
           .navigationBarTitleDisplayModeInline()
       }
     }

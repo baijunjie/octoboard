@@ -50,6 +50,7 @@ struct DeviceListView<Empty: View>: View {
   let empty: (DeviceAddActions) -> Empty
   @Environment(\.localizer) private var l
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.homeWindowWidth) private var windowWidth
   @Environment(\.usesHomeColumns) private var usesHomeColumns
   @Environment(\.homePicker) private var homePicker
   @State private var selectedID: String?
@@ -133,7 +134,7 @@ struct DeviceListView<Empty: View>: View {
           }
           .listStyle(.sidebar)
           .scrollEdgeFade()
-          .homeSidebarTitle(l.shared("remoteDevices.label"))
+          .homeSidebarTitle(l.devicesTitle)
           .toolbar { addButton }
         } detail: {
           NavigationStack {
@@ -160,7 +161,7 @@ struct DeviceListView<Empty: View>: View {
                 .scrollEdgeFade()
             }
           }
-          .navigationTitle(l.shared("remoteDevices.label"))
+          .navigationTitle(l.devicesTitle.navigationTitle(width: windowWidth, size: dynamicTypeSize, large: true))
           .transparentNavigationBar()
           .navigationDestination(item: $accountTarget, destination: accounts)
           .toolbar { addButton }
