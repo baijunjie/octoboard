@@ -43,12 +43,17 @@ import UIKit
   }
 
   @Test func aTagWithoutRoomMovesWholeToTheNextLinesStart() throws {
-    let whole = try #require(try lines(Self.long, badge: "推荐", width: 10_000).first?.title).width
-    let lines = try lines(Self.long, badge: "推荐", width: whole + 20)
+    let title = BadgedTitle(title: Self.long, badge: "推荐")
+    let wide = try #require(try lines(of: title, width: 10_000).first)
+    let whole = try #require(wide.title).width
+    let lines = try lines(of: title, width: whole + 20)
     try #require(lines.count == 2)
     #expect(lines[0].tag == nil)
+    #expect(abs(try #require(lines[0].title).width - whole) < 0.5)
     #expect(lines[1].title == nil)
-    #expect(abs(try #require(lines[1].tag).minX) < 1)
+    let tag = try #require(lines[1].tag)
+    #expect(abs(tag.minX) < 1)
+    #expect(abs(tag.width - (try #require(wide.tag)).width) < 0.5)
   }
 
   @Test(arguments: badges)
@@ -241,9 +246,15 @@ import UIKit
     direction: LayoutDirection = .leftToRight
   ) throws -> [Line] {
     let text = BadgedTitle.text(title, badge: badge, tint: .accentColor, direction: direction)
-    let layouts = try layouts(of: text, width: width, size: size, direction: direction)
+    return try lines(of: text, width: width, size: size, direction: direction)
+  }
+
+  private func lines(
+    of view: some View, width: CGFloat, size: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight
+  ) throws -> [Line] {
+    let layouts = try layouts(of: view, width: width, size: size, direction: direction)
     let height = BadgedTitle.capsuleHeight(at: size)
-    return try #require(layouts.first).map { line in
+    return layouts.flatMap { $0 }.map { line in
       let title = line.filter { $0[BadgePart.self] == nil }.reduce(CGRect.null) { $0.union($1.typographicBounds.rect) }
       return Line(
         bounds: line.typographicBounds.rect, title: title.isNull ? nil : title,

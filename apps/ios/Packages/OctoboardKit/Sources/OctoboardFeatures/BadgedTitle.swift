@@ -43,16 +43,12 @@ struct BadgedTitle: View {
     if let badge {
       let name = Text(verbatim: l.phrases([l.isolated(name), badge]))
       let word = badge.split(separator: " ").map { width(of: String($0)) }.max() ?? 0
-      // Each asks for the width it needs to keep its words whole, as its ideal, which `ViewThatFits` goes by.
+      // SwiftUI can push a title's last word down to keep a lone badge company. Try a separate badge line while the
+      // title still fits at its ideal width, then let SwiftUI wrap both together when the title needs multiple lines.
       let choice = ViewThatFits(in: .horizontal) {
-        Self.text(title, badge: badge, tint: tint, direction: direction)
-          .textRenderer(BadgeRenderer())
-          .backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
-            let height = Self.capsuleHeight(at: typeSize)
-            let frames = layouts.flatMap(\.layout).compactMap { BadgeCapsule(on: $0, height: height)?.frame }
-            SoftBadge.backing(PlacedCapsules(frames: frames), tint: tint)
-          }
-          .accessibilityLabel(name)
+        capsuled(badge, name: name)
+        capsuled(badge, name: name, onNewLine: true)
+        capsuled(badge, name: name)
           .frame(idealWidth: width(of: badge) + 2 * SoftBadge.compactPadding)
         stacked(badge, name: name)
           .frame(idealWidth: word)
@@ -62,6 +58,17 @@ struct BadgedTitle: View {
     } else {
       Text(title)
     }
+  }
+
+  private func capsuled(_ badge: String, name: Text, onNewLine: Bool = false) -> some View {
+    Self.text(title, badge: badge, tint: tint, direction: direction, onNewLine: onNewLine)
+      .textRenderer(BadgeRenderer())
+      .backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
+        let height = Self.capsuleHeight(at: typeSize)
+        let frames = layouts.flatMap(\.layout).compactMap { BadgeCapsule(on: $0, height: height)?.frame }
+        SoftBadge.backing(PlacedCapsules(frames: frames), tint: tint)
+      }
+      .accessibilityLabel(name)
   }
 
   private func stacked(_ badge: String, name: Text, lines: Int? = nil) -> some View {
@@ -95,13 +102,16 @@ struct BadgedTitle: View {
     #endif
   }
 
-  static func text(_ title: AttributedString, badge: String, tint: Color?, direction: LayoutDirection) -> Text {
+  static func text(
+    _ title: AttributedString, badge: String, tint: Color?, direction: LayoutDirection, onNewLine: Bool = false
+  ) -> Text {
     // The mark sets the direction the line runs in and the isolate keeps the title's own within it, so the tag follows
     // the title in the interface's direction whatever the two are written in.
     let mark = direction == .rightToLeft ? "\u{200F}" : "\u{200E}"
     let title = Text(AttributedString("\(mark)\u{2068}") + title + AttributedString("\u{2069}"))
-    // A space, for the line to break at, widened to the gap a badge keeps from a name.
-    let gap = Text(verbatim: " ").kerning(3).customAttribute(BadgePart.gap)
+    // The badge gets the interface's direction again when it starts its own paragraph.
+    let separator = onNewLine ? Text(verbatim: "\n\(mark)") : Text(verbatim: " ").kerning(3)
+    let gap = separator.customAttribute(BadgePart.gap)
     let padding = Text(Image(size: CGSize(width: SoftBadge.compactPadding, height: 1)) { _ in })
       .customAttribute(BadgePart.padding)
     let label = Text(verbatim: "\u{2060}\(unbroken(badge))\u{2060}")
