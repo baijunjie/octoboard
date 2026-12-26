@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Coding-Agenten verwalten",
+    "keywords": "Terminal,Fernzugriff,Programmierung,Automatisierung,Codeprüfung,Projekte,SSH",
+    "promotionalText": "Eine Sitzung baut die Oberfläche, eine andere schreibt Tests. Auf deinem iPhone oder iPad kannst du unterwegs Änderungen prüfen und Fragen beantworten.",
+    "description": "Die App setzt voraus, dass Octoboard auf deinem Computer läuft.\n\nMit Octoboard hast du auf deinem Computer deine Projekte und Coding-Agenten in einem Arbeitsbereich. Gib der Hub-Sitzung ein Ziel. Sie kann die Arbeit auf parallel laufende Projektsitzungen verteilen und die Ergebnisse zusammentragen. Jede Sitzung kann auf einem eigenen Branch arbeiten.\n\nNutze die Original-Terminaloberfläche des Agenten mit eigenem Eingabefeld, Anhängen und Kurzbefehlen. Behalte dein Kontingent im Blick.\n\nDurchsuche Dateien und prüfe Änderungen pro Branch Zeile für Zeile.\n\nVergleiche Vor- und Nachteile auf der Fragekarte und ergänze deine Bedingungen.\n\nVergleiche Versionen anhand von Kennzahlen, Diagrammen und Tabellen.\n\nVerbinde mehrere Rechner per SSH. Du brauchst einen Rechner mit laufendem Octoboard, eingerichteten Agenten und SSH-Zugang. Die App verbindet sich direkt mit ihm. Code und Gespräche laufen über keinen Server von Octoboard. Die Agenten kommunizieren je nach Konfiguration mit ihren Anbietern.",
+    "whatsNew": "Die erste iOS-Version bietet projektübergreifende Koordination, native Agenten-Terminals, Dateiänderungen, Fragekarten und visuelle Berichte über SSH."
+  },
+  "headlines": [
+    "Agenten über Projekte\nhinweg koordinieren",
+    "Agenten-TUI mit\nAnhängen und Shortcuts",
+    "Dateien und Änderungen\nauf einen Blick",
+    "Vorschläge vergleichen\nund leichter entscheiden",
+    "Visuelle Berichte\nzeigen Trends",
+    "Mehrere Rechner per SSH\nJeweils mit Octoboard"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · 4 Projekte beauftragt",
+      "s-sidebar": "2.0 · Rollout planen",
+      "s-sync": "Sync testen",
+      "s-lead": "2.0 · Offlinemodus",
+      "s-release": "2.0 · Build erstellen",
+      "s-site": "2.0 · Startseite ändern",
+      "s-docs": "2.0 · Upgrade erklären"
+    },
+    "tasks": [
+      "2.0 · Build-Tools prüfen",
+      "2.0 · Downloads prüfen"
+    ],
+    "computers": [
+      "Orbit · Entwicklung",
+      "Forge · Build-Server"
+    ],
+    "question": [
+      "Wie führen wir 2.0 ein?",
+      "Der Offlinemodus ist getestet. Wer startet?",
+      "Zunächst 10 %",
+      "Fehler betreffen wenige. Alle anderen warten einen Tag.",
+      "Alle gleichzeitig",
+      "Keine Wartezeit, aber Sync-Fehler treffen alle.",
+      "Weitere Bedingungen"
+    ],
+    "question2": [
+      "Wann anhalten?",
+      "Absturzrate über 0,5 %",
+      "Mehr als 1 % Sync-Fehler"
+    ],
+    "report": [
+      "Tests bestanden · 2.0",
+      "Bereit für den Start",
+      "99,8 % der Abgleiche erfolgreich. Mit 10 % starten.",
+      "Tests bestanden",
+      "Ø Sync-Dauer",
+      "Offline-Sync (ms)"
+    ],
+    "table": [
+      [
+        "Szenario",
+        "Vorher",
+        "Jetzt"
+      ],
+      [
+        "Erster Sync",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Änderungen",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Neuversuch",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Vorher",
+      "Jetzt"
+    ],
+    "summary": [
+      "Testumfang",
+      "Download, Offlinebearbeitung, erneute Verbindung und Änderungen auf zwei Geräten."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Sync testen und Start planen.",
+      "",
+      "\u001b[1;32m●\u001b[0m Dateien lesen",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Vorschau  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Bestätigung nötig",
+      "  Plan speichern?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Speichern\u001b[0m",
+      "    2. Änderungen prüfen",
+      "    3. Abbrechen",
+      "",
+      "  ↑ ↓ Auswahl   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Anweisungen ergänzen…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Abbruchkriterien",
+      "  \u001b[32m✓\u001b[0m Absturzrate über 0,5 %",
+      "  \u001b[32m✓\u001b[0m Mehr als 1 % Sync-Fehler",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · 4 Projekte beauftragt",
+      "",
+      "\u001b[1;32m●\u001b[0m Aufgaben verteilt",
+      "",
+      "  docs",
+      "  └─ Upgrade erklären",
+      "",
+      "  AtlasKit",
+      "  ├─ Offlinemodus",
+      "  │  └─ Sync testen",
+      "  ├─ Build erstellen",
+      "  └─ Rollout planen",
+      "",
+      "  website",
+      "  ├─ Startseite ändern",
+      "  └─ Downloads prüfen",
+      "",
+      "  daemon-tools",
+      "  └─ Build-Tools prüfen",
+      "",
+      "\u001b[1;36mErgebnisse\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Tests bestanden   128",
+      "  \u001b[32m✓\u001b[0m Ø Sync-Dauer   320 ms",
+      "  \u001b[32m✓\u001b[0m Bereit für den Start",
+      "",
+      "\u001b[1;35m◆\u001b[0m Bestätigung nötig",
+      "",
+      "  Wie führen wir 2.0 ein?",
+      "  1. Zunächst 10 %",
+      "  2. Alle gleichzeitig",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}

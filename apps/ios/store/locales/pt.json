@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Agentes de programação",
+    "keywords": "terminal,desenvolvimento,acesso remoto,revisão,automação,projetos,SSH",
+    "promotionalText": "Deixe uma sessão cuidar da interface e outra escrever os testes. Revise as mudanças e responda às perguntas pelo iPhone ou iPad, onde estiver.",
+    "description": "Para usar o app, execute o Octoboard no computador.\n\nNo computador, o Octoboard reúne seus projetos e agentes de programação em um espaço de trabalho. Defina um objetivo para a sessão central. Ela pode dividir as tarefas entre as sessões de projeto que trabalham em paralelo e reunir os resultados. Cada sessão pode trabalhar em uma branch separada.\n\nUse a interface nativa do agente no terminal com campo de texto próprio, anexos e atalhos. Acompanhe sua cota.\n\nExplore os arquivos e confira as mudanças de cada branch linha por linha.\n\nCompare os prós e contras no cartão de perguntas e acrescente condições.\n\nCompare versões com indicadores, gráficos e tabelas.\n\nConecte vários computadores via SSH. É necessário ter um computador com acesso SSH, o Octoboard em execução e os agentes configurados. O app se conecta diretamente ao computador. O código e as conversas não passam pelos servidores do Octoboard. Os agentes se comunicam com seus provedores conforme a configuração.",
+    "whatsNew": "A primeira versão para iOS permite coordenar agentes, usar o terminal nativo, revisar alterações nos arquivos, responder a perguntas e ver relatórios visuais via SSH."
+  },
+  "headlines": [
+    "Coordene agentes\nem vários projetos",
+    "TUI nativa com\nanexos e atalhos",
+    "Veja arquivos e mudanças\nnum relance",
+    "Compare as propostas\ne decida com segurança",
+    "Relatórios visuais\npara comparar resultados",
+    "Computadores via SSH\nOctoboard em cada um"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · 4 projetos em ação",
+      "s-sidebar": "2.0 · Lançamento",
+      "s-sync": "Testar sincronização",
+      "s-lead": "2.0 · Modo offline",
+      "s-release": "2.0 · Gerar pacote",
+      "s-site": "2.0 · Atualizar página",
+      "s-docs": "2.0 · Guia de atualização"
+    },
+    "tasks": [
+      "2.0 · Checar ferramentas",
+      "2.0 · Links para baixar"
+    ],
+    "computers": [
+      "Orbit · Desenvolvimento",
+      "Forge · Servidor de build"
+    ],
+    "question": [
+      "Como lançar a versão 2.0?",
+      "O modo offline passou nos testes. Quem recebe primeiro?",
+      "Começar com 10%",
+      "Limita o impacto de falhas. Os demais esperam um dia.",
+      "Liberar para todos",
+      "Ninguém espera, mas uma falha pode afetar todos.",
+      "Outras condições"
+    ],
+    "question2": [
+      "Quando pausar o lançamento?",
+      "Mais de 0,5% de travamentos",
+      "Mais de 1% de falhas de sincronização"
+    ],
+    "report": [
+      "Testes aprovados · 2.0",
+      "Tudo pronto",
+      "99,8% das sincronizações funcionaram. Comece com 10%.",
+      "Testes aprovados",
+      "Tempo médio",
+      "Sincronização offline (ms)"
+    ],
+    "table": [
+      [
+        "Cenário",
+        "Antes",
+        "Agora"
+      ],
+      [
+        "Primeira vez",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Incremental",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Nova tentativa",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Antes",
+      "Agora"
+    ],
+    "summary": [
+      "Cobertura",
+      "Download, edição offline, reconexão e alterações em dois dispositivos."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Teste o modo offline.",
+      "",
+      "\u001b[1;32m●\u001b[0m Ler arquivos",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Prévia  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Aguardando confirmação",
+      "  Salvar o plano?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Salvar\u001b[0m",
+      "    2. Ver alterações",
+      "    3. Cancelar",
+      "",
+      "  ↑ ↓ Escolher   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Instruções extras…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Critérios de pausa",
+      "  \u001b[32m✓\u001b[0m Mais de 0,5% de travamentos",
+      "  \u001b[32m✓\u001b[0m Mais de 1% de falhas de sincronização",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · 4 projetos em ação",
+      "",
+      "\u001b[1;32m●\u001b[0m Tarefas atribuídas",
+      "",
+      "  docs",
+      "  └─ Guia de atualização",
+      "",
+      "  AtlasKit",
+      "  ├─ Modo offline",
+      "  │  └─ Testar sincronização",
+      "  ├─ Gerar pacote",
+      "  └─ Lançamento",
+      "",
+      "  website",
+      "  ├─ Atualizar página",
+      "  └─ Links para baixar",
+      "",
+      "  daemon-tools",
+      "  └─ Checar ferramentas",
+      "",
+      "\u001b[1;36mResultados\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Testes aprovados   128",
+      "  \u001b[32m✓\u001b[0m Tempo médio   320 ms",
+      "  \u001b[32m✓\u001b[0m Tudo pronto",
+      "",
+      "\u001b[1;35m◆\u001b[0m Aguardando confirmação",
+      "",
+      "  Como lançar a versão 2.0?",
+      "  1. Começar com 10%",
+      "  2. Liberar para todos",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}

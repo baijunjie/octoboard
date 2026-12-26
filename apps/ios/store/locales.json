@@ -1,0 +1,19 @@
+{
+  "ar": ["ar-SA"],
+  "de": ["de-DE"],
+  "en": ["en-US", "en-GB", "en-AU", "en-CA"],
+  "es": ["es-ES", "es-MX"],
+  "fr": ["fr-FR", "fr-CA"],
+  "hi": ["hi"],
+  "id": ["id"],
+  "it": ["it"],
+  "ja": ["ja"],
+  "ko": ["ko"],
+  "pt": ["pt-BR", "pt-PT"],
+  "ru": ["ru"],
+  "th": ["th"],
+  "tr": ["tr"],
+  "vi": ["vi"],
+  "zh-CN": ["zh-Hans"],
+  "zh-TW": ["zh-Hant"]
+}

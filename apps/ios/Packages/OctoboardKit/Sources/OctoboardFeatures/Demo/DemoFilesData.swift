@@ -192,6 +192,43 @@
         }
 
         """
+      if StoreDemo.report != nil {
+        let row = """
+          import SwiftUI
+
+          struct SessionRow: View {
+            var session: Session
+
+            var body: some View {
+              HStack {
+                Circle()
+                  .fill(.green)
+                  .frame(width: 8, height: 8)
+
+                VStack(alignment: .leading) {
+                  Text(session.title)
+                    .font(.headline)
+                    .lineLimit(1)
+
+                  Text(session.branch)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                Spacer()
+
+                if session.isPinned {
+                  Image(systemName: "pin")
+                    .foregroundStyle(.blue)
+                }
+              }
+              .padding(.vertical, 6)
+              .contentShape(Rectangle())
+            }
+          }
+
+          """
+        return [s0, row]
+      }
       let s1 = s0.replacingOccurrences(of: "Text(session.title)", with: "Text(session.title).lineLimit(1)")
       return [s0, s1]
     }()

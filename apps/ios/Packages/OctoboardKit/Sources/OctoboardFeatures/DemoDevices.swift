@@ -159,7 +159,8 @@
         }
       }
       let laptop = ScriptedLink(
-        deviceID: "laptop", version: "0.2.1", retryDelay: .seconds(scenario == "refused" ? 1 : 600)
+        deviceID: "laptop", version: StoreDemo.report == nil ? "0.2.1" : "0.3.0",
+        retryDelay: .seconds(scenario == "refused" ? 1 : 600)
       ) { connection in
         guard scenario != "connecting" else { return }
         DemoTasksAndMemory.reset()
@@ -249,7 +250,8 @@
         }
       }
       let emptyServer = defaults.bool(forKey: "demoEmptyServer")
-      let server = ScriptedLink(deviceID: "server") { connection in
+      let server = ScriptedLink(deviceID: "server", version: StoreDemo.report == nil ? "0.1.0" : "0.3.0") {
+        connection in
         connection.deliver(serverSnapshot(empty: emptyServer))
         answerPings(connection)
       }
@@ -284,11 +286,24 @@
       #if targetEnvironment(simulator)
         // Give the scripted client a saved counterpart for the next launch's password prompt.
         if isolatedLaptop { model.saved.demoLaptop = laptop }
+        if isolatedLaptop, let names = StoreDemo.computers {
+          for (id, name, host) in [("laptop", names[0], "orbit.local"), ("server", names[1], "forge.local")] {
+            model.saved.save(
+              Device(
+                id: .init(rawValue: id), name: name, user: "atlas", host: host,
+                fingerprint: "SHA256:DemoAtlasHostFingerprintOnly000000000000000",
+                authentication: .deviceKey, deviceKey: .init(file: "authorized_keys", mark: "atlas-demo")))
+          }
+        }
         if defaults.bool(forKey: "demoSavedLaptop"), defaults.bool(forKey: "resetState") || isolatedLaptop,
           model.saved.problem == nil, model.saved.device(clientID: "laptop") == nil
         {
           model.saved.save(
-            Device(id: .init(rawValue: "laptop"), name: "MacBook Pro", user: "test", host: "127.0.0.1", port: 1))
+            Device(
+              id: .init(rawValue: "laptop"), name: StoreDemo.report == nil ? "MacBook Pro" : "Orbit",
+              user: StoreDemo.report == nil ? "test" : "atlas",
+              host: StoreDemo.report == nil ? "127.0.0.1" : "orbit.local",
+              port: StoreDemo.report == nil ? 1 : 22))
         }
       #endif
       if prompt == "hostKey" || prompt == "deviceKey" {
@@ -303,10 +318,12 @@
         }
       }
       let first = model.devices.add(
-        id: "laptop", name: model.saved.device(clientID: "laptop")?.displayName ?? "MacBook Pro", link: laptop)
+        id: "laptop",
+        name: model.saved.device(clientID: "laptop")?.displayName
+          ?? (StoreDemo.report == nil ? "MacBook Pro" : "Orbit"), link: laptop)
       // Register before the first snapshot and its notice, even if the terminal has not appeared yet.
       if composerWarning || DemoAcceptance.warningNotice != nil { _ = DeviceTerminals.of(first) }
-      model.devices.add(id: "server", name: "Build server", link: server)
+      model.devices.add(id: "server", name: StoreDemo.computers?[1] ?? "Build server", link: server)
 
       if scenario == "reconnecting" || scenario == "refused" {
         Task {
@@ -355,6 +372,7 @@
         }
       }
       model.navigation[first.id] = navigation
+      if defaults.bool(forKey: "demoStoreDevices") { model.homeTab = .devices }
       if defaults.bool(forKey: "demoOpenDevice") { model.openDevice(first) }
       if let task = defaults.string(forKey: "demoTaskNotification") {
         model.notifications.onOpenTask(first.id, task)
@@ -414,7 +432,7 @@
 
     private static let laptopWorkspaces: [F.Fields] = [
       F.workspace(
-        id: "c-octo", name: "Octoboard", createdAt: 1,
+        id: "c-octo", name: StoreDemo.report == nil ? "Octoboard" : "Atlas", createdAt: 1,
         UserDefaults.standard.bool(forKey: "demoStoredWorkspaceAgent")
           ? ["launch": ["grok": ["model": "grok-standard", "compatibility": F.Fields()] as F.Fields]] : [:]),
 
@@ -433,50 +451,51 @@
     ]
 
     private static let hubSessionScenario = UserDefaults.standard.string(forKey: "demoHubSession")
-    private static let laptopSessions: [F.Fields] = (baseSessions + projectRowChildren + archivedContexts).map(
-      DemoQuestions.asking
-    )
-    .map { record in
-      if record["id"] as? String == "s-sidebar", let notices = DemoAcceptance.standingNotices {
+    private static let laptopSessions: [F.Fields] =
+      (baseSessions + storeSessions + projectRowChildren + archivedContexts).map(
+        DemoQuestions.asking
+      ).map(StoreDemo.localize)
+      .map { record in
+        if record["id"] as? String == "s-sidebar", let notices = DemoAcceptance.standingNotices {
+          return F.merged(record, ["standing_notices": notices])
+        }
+        guard record["id"] as? String == "s-sidebar",
+          let scenario = UserDefaults.standard.string(forKey: "demoSkippedItems"),
+          ["legacy", "single", "multiple"].contains(scenario)
+        else { return record }
+        var items: [F.Fields] = [["kind": "skill", "name": "commit", "reason": "name_repeated"]]
+        var params = ["agent": "Codex"]
+        var notices: [F.Fields] = []
+        if scenario != "legacy" {
+          items[0]["source"] = ["place": "project", "agent": "Claude Code"]
+          items[0]["kept"] = ["place": "library", "plugin": "Toolkit"]
+          params["kind"] = scenario == "multiple" ? "mixed" : "skill"
+          params["count"] = "1"
+        }
+        if scenario == "multiple" {
+          notices.append([
+            "code": "future_notice", "params": [String: String](), "message": "An earlier notice.", "at": 1,
+          ])
+          items += [
+            [
+              "kind": "command", "name": "commit", "reason": "name_repeated",
+              "source": ["place": "library"], "kept": ["place": "user", "agent": "Claude Code"],
+            ],
+            [
+              "kind": "agent", "name": "review", "reason": "holds_name_taken", "other": "commit",
+              "source": ["place": "user", "agent": "Codex", "plugin": "Tools"],
+            ],
+            ["kind": "future_kind", "name": "preview", "reason": "future_reason", "detail": "Permission denied"],
+          ]
+          params["count"] = String(items.count + 2)
+          params["more"] = "2"
+        }
+        notices.append([
+          "code": "items_skipped", "params": params, "message": "Some items were left out of this session.",
+          "at": 2, "skipped": items,
+        ])
         return F.merged(record, ["standing_notices": notices])
       }
-      guard record["id"] as? String == "s-sidebar",
-        let scenario = UserDefaults.standard.string(forKey: "demoSkippedItems"),
-        ["legacy", "single", "multiple"].contains(scenario)
-      else { return record }
-      var items: [F.Fields] = [["kind": "skill", "name": "commit", "reason": "name_repeated"]]
-      var params = ["agent": "Codex"]
-      var notices: [F.Fields] = []
-      if scenario != "legacy" {
-        items[0]["source"] = ["place": "project", "agent": "Claude Code"]
-        items[0]["kept"] = ["place": "library", "plugin": "Toolkit"]
-        params["kind"] = scenario == "multiple" ? "mixed" : "skill"
-        params["count"] = "1"
-      }
-      if scenario == "multiple" {
-        notices.append([
-          "code": "future_notice", "params": [String: String](), "message": "An earlier notice.", "at": 1,
-        ])
-        items += [
-          [
-            "kind": "command", "name": "commit", "reason": "name_repeated",
-            "source": ["place": "library"], "kept": ["place": "user", "agent": "Claude Code"],
-          ],
-          [
-            "kind": "agent", "name": "review", "reason": "holds_name_taken", "other": "commit",
-            "source": ["place": "user", "agent": "Codex", "plugin": "Tools"],
-          ],
-          ["kind": "future_kind", "name": "preview", "reason": "future_reason", "detail": "Permission denied"],
-        ]
-        params["count"] = String(items.count + 2)
-        params["more"] = "2"
-      }
-      notices.append([
-        "code": "items_skipped", "params": params, "message": "Some items were left out of this session.",
-        "at": 2, "skipped": items,
-      ])
-      return F.merged(record, ["standing_notices": notices])
-    }
 
     private static let projectRowChildren: [F.Fields] = {
       guard UserDefaults.standard.bool(forKey: "demoProjectRows") else { return [] }
@@ -513,6 +532,13 @@
           ["has_conversation": true, "bound_to": "s-old", "ended_at": now - 860 * minute]),
       ]
     }()
+
+    private static let storeSessions: [F.Fields] = StoreDemo.tasks.enumerated().map { index, title in
+      F.session(
+        id: "store-\(index)", workspace: "c-octo", project: index == 0 ? "p-daemon" : "p-website",
+        title: title, status: index == 0 ? "working" : "idle", startedAt: now - (index + 1) * minute,
+        ["agent": "codex", "has_conversation": true, "bound_to": "s-coord"])
+    }
 
     private static let baseSessions: [F.Fields] = [
       F.session(

@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Agentes de programación",
+    "keywords": "terminal,desarrollo,acceso remoto,revisión,automatización,proyectos,ramas,SSH",
+    "promotionalText": "Encarga la interfaz a una sesión y las pruebas a otra. Revisa los cambios y responde a las preguntas desde tu iPhone o iPad, estés donde estés.",
+    "description": "Esta app requiere que Octoboard esté en ejecución en tu ordenador.\n\nEn tu equipo, Octoboard reúne tus agentes de programación y tus proyectos en un espacio de trabajo. Indica tu objetivo a la sesión central para que distribuya el trabajo entre las sesiones de proyecto que trabajan en paralelo y recopile los resultados. Cada sesión puede trabajar en su propia rama.\n\nUsa la interfaz nativa del agente en la terminal con un campo de entrada propio, adjuntos y atajos. Consulta tu cuota.\n\nExplora archivos y revisa los cambios de cada rama línea por línea.\n\nCompara pros y contras en la tarjeta de preguntas y añade tus condiciones.\n\nCompara versiones con indicadores, gráficos y tablas.\n\nConecta varios equipos por SSH. Necesitas un equipo con Octoboard en ejecución, los agentes configurados y acceso por SSH. La app se conecta directamente al equipo. Ni el código ni las conversaciones pasan por los servidores de Octoboard. Los agentes se comunican con sus proveedores según su configuración.",
+    "whatsNew": "La primera versión para iOS permite coordinar agentes, usar su terminal nativa, revisar archivos y cambios, responder preguntas y consultar informes visuales por SSH."
+  },
+  "headlines": [
+    "Coordina agentes\nen varios proyectos",
+    "TUI nativa con\nadjuntos y atajos",
+    "Archivos y cambios\nde un vistazo",
+    "Compara propuestas\ny decide con claridad",
+    "Informes visuales\npara comparar resultados",
+    "Varios equipos por SSH\nCada uno con Octoboard"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · 4 proyectos en marcha",
+      "s-sidebar": "2.0 · Lanzamiento",
+      "s-sync": "Probar sincronización",
+      "s-lead": "2.0 · Modo sin conexión",
+      "s-release": "2.0 · Crear paquete",
+      "s-site": "2.0 · Actualizar portada",
+      "s-docs": "2.0 · Guía de actualización"
+    },
+    "tasks": [
+      "2.0 · Revisar herramientas",
+      "2.0 · Enlaces de descarga"
+    ],
+    "computers": [
+      "Orbit · Desarrollo",
+      "Forge · Compilación"
+    ],
+    "question": [
+      "¿Cómo lanzamos la 2.0?",
+      "El modo sin conexión pasó las pruebas. ¿Quién lo recibe primero?",
+      "Empezar con el 10 %",
+      "El riesgo es menor. El resto espera un día.",
+      "Todos a la vez",
+      "Nadie espera, pero un error podría afectar a todos.",
+      "Otras condiciones"
+    ],
+    "question2": [
+      "¿Cuándo pausamos el lanzamiento?",
+      "Más del 0,5 % de cierres inesperados",
+      "Más del 1 % de fallos de sincronización"
+    ],
+    "report": [
+      "Pruebas superadas · 2.0",
+      "Todo listo",
+      "El 99,8 % de las sincronizaciones tuvo éxito. Empezar con el 10 %.",
+      "Pruebas superadas",
+      "Tiempo medio",
+      "Sincronización sin conexión (ms)"
+    ],
+    "table": [
+      [
+        "Caso",
+        "Antes",
+        "Ahora"
+      ],
+      [
+        "Inicio",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Incremental",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Reintento",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Antes",
+      "Ahora"
+    ],
+    "summary": [
+      "Cobertura",
+      "Descarga, edición sin conexión, reconexión y cambios en dos dispositivos."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Prueba el modo sin conexión.",
+      "",
+      "\u001b[1;32m●\u001b[0m Leer archivos",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Vista previa  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Por confirmar",
+      "  ¿Guardar el plan?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Guardar\u001b[0m",
+      "    2. Ver cambios",
+      "    3. Cancelar",
+      "",
+      "  ↑ ↓ Elegir   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Añadir instrucciones…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Criterios de pausa",
+      "  \u001b[32m✓\u001b[0m Más del 0,5 % de cierres inesperados",
+      "  \u001b[32m✓\u001b[0m Más del 1 % de fallos de sincronización",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · 4 proyectos en marcha",
+      "",
+      "\u001b[1;32m●\u001b[0m Tareas asignadas",
+      "",
+      "  docs",
+      "  └─ Guía de actualización",
+      "",
+      "  AtlasKit",
+      "  ├─ Modo sin conexión",
+      "  │  └─ Probar sincronización",
+      "  ├─ Crear paquete",
+      "  └─ Lanzamiento",
+      "",
+      "  website",
+      "  ├─ Actualizar portada",
+      "  └─ Enlaces de descarga",
+      "",
+      "  daemon-tools",
+      "  └─ Revisar herramientas",
+      "",
+      "\u001b[1;36mResultados\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Pruebas superadas   128",
+      "  \u001b[32m✓\u001b[0m Tiempo medio   320 ms",
+      "  \u001b[32m✓\u001b[0m Todo listo",
+      "",
+      "\u001b[1;35m◆\u001b[0m Por confirmar",
+      "",
+      "  ¿Cómo lanzamos la 2.0?",
+      "  1. Empezar con el 10 %",
+      "  2. Todos a la vez",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}

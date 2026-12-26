@@ -497,7 +497,9 @@
         list.append(
           entry("unstaged", readme, old: indexSource("README.md", worktree: worktree ?? ""), new: live("README.md")))
       } else {
-        list.append(["group": "conflicted", "path": "docs/merge.md", "conflict": "both_modified"])
+        if StoreDemo.report == nil {
+          list.append(["group": "conflicted", "path": "docs/merge.md", "conflict": "both_modified"])
+        }
         list.append(
           entry(
             "staged",
@@ -534,6 +536,9 @@
               "untracked", Versions(old: nil, new: text, oldPath: nil, newPath: path),
               old: indexSource("none"), new: live(path)))
         }
+      }
+      if StoreDemo.report != nil && UserDefaults.standard.bool(forKey: "demoCompactChanges") {
+        list.removeAll { $0["group"] as? String == "untracked" }
       }
       return [
         "type": "project_changes", "project": R.project, "worktree": worktree.map { $0 as any Sendable } ?? NSNull(),

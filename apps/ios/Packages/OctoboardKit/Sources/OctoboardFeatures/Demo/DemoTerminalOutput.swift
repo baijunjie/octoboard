@@ -230,6 +230,7 @@
       // `-steadyCursor YES`: a cursor that does not blink, as the UI tests launch the app; a blinking one's animation
       // keeps the app from ever being idle, which XCUITest waits for before each action.
       if UserDefaults.standard.bool(forKey: "steadyCursor") { out += "\u{1b}[2 q" }
+      if let terminal = StoreDemo.terminal { return out + terminal }
       // `-demoMouse YES`: the program asks for clicks (normal tracking, SGR encoding), as Claude Code's and Codex's
       // TUIs do; a click comes back echoed.
       if UserDefaults.standard.bool(forKey: "demoMouse") { out += "\u{1b}[?1000h\u{1b}[?1006h" }

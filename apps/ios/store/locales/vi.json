@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Quản lý tác tử lập trình",
+    "keywords": "lập trình,điều khiển từ xa,kiểm thử,dự án,nhánh,SSH",
+    "promotionalText": "Giao một phiên xây dựng giao diện và phiên khác viết bài kiểm thử. Xem lại thay đổi và trả lời câu hỏi ngay trên iPhone hoặc iPad.",
+    "description": "Bạn cần chạy Octoboard trên máy tính để dùng ứng dụng này.\n\nTrên máy tính, Octoboard tập hợp các dự án và tác tử lập trình trong một không gian làm việc. Đặt mục tiêu cho phiên trung tâm để phiên này phân công cho các phiên dự án chạy song song và tổng hợp kết quả. Các phiên có thể làm việc trên những nhánh riêng.\n\nDùng giao diện dòng lệnh gốc của tác tử với ô nhập riêng, tệp đính kèm và phím tắt. Theo dõi hạn mức tài khoản.\n\nDuyệt tệp và xem từng dòng thay đổi trên mỗi nhánh.\n\nSo sánh ưu nhược điểm trong thẻ câu hỏi rồi thêm điều kiện của bạn.\n\nSo sánh các phiên bản qua số liệu, biểu đồ và bảng.\n\nKết nối nhiều máy tính qua SSH. Bạn cần một máy tính đang chạy Octoboard, đã thiết lập tác tử và cho phép truy cập qua SSH. Ứng dụng kết nối trực tiếp với máy tính đó. Mã và nội dung trò chuyện không đi qua máy chủ của Octoboard. Các tác tử vẫn liên lạc với nhà cung cấp theo cấu hình của bạn.",
+    "whatsNew": "Bản iOS đầu tiên cho phép điều phối tác tử, dùng giao diện dòng lệnh gốc, xem thay đổi trong tệp, trả lời câu hỏi và đọc báo cáo trực quan qua SSH."
+  },
+  "headlines": [
+    "Điều phối tác tử\ntrên nhiều dự án",
+    "TUI gốc của tác tử\nthêm tệp và phím tắt",
+    "Xem nhanh các tệp\nvà thay đổi trong dự án",
+    "So sánh các phương án\nđể dễ quyết định",
+    "Báo cáo trực quan\ngiúp so sánh kết quả",
+    "SSH tới nhiều máy tính\nMỗi máy chạy Octoboard"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · Giao việc cho 4 dự án",
+      "s-sidebar": "2.0 · Kế hoạch",
+      "s-sync": "Thử đồng bộ",
+      "s-lead": "2.0 · Chế độ ngoại tuyến",
+      "s-release": "2.0 · Đóng gói",
+      "s-site": "2.0 · Cập nhật trang chủ",
+      "s-docs": "2.0 · Hướng dẫn nâng cấp"
+    },
+    "tasks": [
+      "2.0 · Kiểm tra công cụ",
+      "2.0 · Liên kết tải xuống"
+    ],
+    "computers": [
+      "Orbit · Máy phát triển",
+      "Forge · Máy chủ dựng bản"
+    ],
+    "question": [
+      "Phát hành 2.0 thế nào?",
+      "Chế độ ngoại tuyến đã qua kiểm thử. Ai dùng trước?",
+      "Mở cho 10% người dùng",
+      "Giảm rủi ro. Những người khác đợi một ngày.",
+      "Mở cho tất cả",
+      "Không phải chờ, nhưng lỗi có thể ảnh hưởng đến tất cả.",
+      "Điều kiện bổ sung"
+    ],
+    "question2": [
+      "Khi nào cần tạm dừng?",
+      "Tỷ lệ ứng dụng gặp sự cố trên 0,5%",
+      "Tỷ lệ đồng bộ thất bại trên 1%"
+    ],
+    "report": [
+      "Kiểm thử đạt · 2.0",
+      "Sẵn sàng phát hành",
+      "99,8% lượt đồng bộ thành công. Nên bắt đầu với 10% người dùng.",
+      "Kiểm thử đạt",
+      "Thời gian trung bình",
+      "Đồng bộ ngoại tuyến (ms)"
+    ],
+    "table": [
+      [
+        "Tình huống",
+        "Bản cũ",
+        "Bản mới"
+      ],
+      [
+        "Lần đầu",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Bổ sung",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Thử lại",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Bản cũ",
+      "Bản mới"
+    ],
+    "summary": [
+      "Phạm vi",
+      "Tải xuống, sửa ngoại tuyến, kết nối lại và sửa trên hai thiết bị."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Kiểm thử chế độ ngoại tuyến.",
+      "",
+      "\u001b[1;32m●\u001b[0m Đọc tệp",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Xem trước  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Chờ xác nhận",
+      "  Lưu kế hoạch phát hành?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Lưu\u001b[0m",
+      "    2. Xem thay đổi",
+      "    3. Hủy",
+      "",
+      "  ↑ ↓ Chọn   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Thêm hướng dẫn…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Ngưỡng tạm dừng",
+      "  \u001b[32m✓\u001b[0m Tỷ lệ ứng dụng gặp sự cố trên 0,5%",
+      "  \u001b[32m✓\u001b[0m Tỷ lệ đồng bộ thất bại trên 1%",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · Giao việc cho 4 dự án",
+      "",
+      "\u001b[1;32m●\u001b[0m Đã giao việc",
+      "",
+      "  docs",
+      "  └─ Hướng dẫn nâng cấp",
+      "",
+      "  AtlasKit",
+      "  ├─ Chế độ ngoại tuyến",
+      "  │  └─ Thử đồng bộ",
+      "  ├─ Đóng gói",
+      "  └─ Kế hoạch",
+      "",
+      "  website",
+      "  ├─ Cập nhật trang chủ",
+      "  └─ Liên kết tải xuống",
+      "",
+      "  daemon-tools",
+      "  └─ Kiểm tra công cụ",
+      "",
+      "\u001b[1;36mKết quả\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Kiểm thử đạt   128",
+      "  \u001b[32m✓\u001b[0m Thời gian trung bình   320 ms",
+      "  \u001b[32m✓\u001b[0m Sẵn sàng phát hành",
+      "",
+      "\u001b[1;35m◆\u001b[0m Chờ xác nhận",
+      "",
+      "  Phát hành 2.0 thế nào?",
+      "  1. Mở cho 10% người dùng",
+      "  2. Mở cho tất cả",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}

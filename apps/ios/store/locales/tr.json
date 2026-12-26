@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Kodlama ajanlarını yönetin",
+    "keywords": "terminal,uzaktan erişim,geliştirme,kod inceleme,otomasyon,proje,SSH",
+    "promotionalText": "Bir oturuma arayüzü, diğerine testleri yazma görevini verin. iPhone veya iPad’inizden değişiklikleri inceleyin ve soruları yanıtlayın.",
+    "description": "Uygulamayı kullanmak için bilgisayarınızda Octoboard çalışmalıdır.\n\nBilgisayarınızda Octoboard, kodlama ajanlarınızı ve projelerinizi tek bir çalışma alanında toplar. Hedefinizi merkez oturumuna iletin. Bu oturum görevleri paralel çalışan proje oturumlarına dağıtıp sonuçları toplayabilir. Her oturum kendi dalında çalışabilir.\n\nAjanın kendi terminal arayüzünü ayrı bir giriş alanı, ekler ve kısayollarla kullanın. Kota kullanımını izleyin.\n\nDosyalara göz atın ve her daldaki değişiklikleri satır satır inceleyin.\n\nSoru kartında seçeneklerin artı ve eksilerini karşılaştırıp koşullarınızı ekleyin.\n\nÖlçümler, grafikler ve tablolarla sürümleri karşılaştırın.\n\nSSH ile birden çok bilgisayara bağlanın. Octoboard’un çalıştığı, ajanların yapılandırıldığı ve SSH erişiminin açık olduğu bir bilgisayar gerekir. Uygulama doğrudan bu bilgisayara bağlanır. Kodunuz ve konuşmalarınız Octoboard sunucularından geçmez. Ajanlar ayarlarına göre hizmet sağlayıcılarıyla iletişim kurar.",
+    "whatsNew": "İlk iOS sürümü SSH üzerinden ajanları koordine etmeyi, yerel terminali kullanmayı, dosya değişikliklerini incelemeyi, soruları yanıtlamayı ve görsel raporları okumayı destekler."
+  },
+  "headlines": [
+    "Birden çok projede\najanları koordine edin",
+    "Ajanın kendi TUI’si\nekler ve kısayollarla",
+    "Dosyalar ve değişiklikler\ntek bakışta",
+    "Seçenekleri kıyaslayın\nkolay karar verin",
+    "Görsel raporlarla\nsonuçları karşılaştırın",
+    "SSH ile birden çok PC\nHer birinde Octoboard"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · 4 proje",
+      "s-sidebar": "2.0 · Yayını planla",
+      "s-sync": "Eşitlemeyi test et",
+      "s-lead": "2.0 · Çevrimdışı mod",
+      "s-release": "2.0 · Paketi oluştur",
+      "s-site": "2.0 · Ana sayfayı yenile",
+      "s-docs": "2.0 · Yükseltme kılavuzu"
+    },
+    "tasks": [
+      "2.0 · Araçları denetle",
+      "2.0 · İndirme bağlantıları"
+    ],
+    "computers": [
+      "Orbit · Geliştirme",
+      "Forge · Derleme sunucusu"
+    ],
+    "question": [
+      "2.0 nasıl yayımlansın?",
+      "Çevrimdışı mod testleri geçti. Önce kim kullansın?",
+      "Önce kullanıcıların %10’u",
+      "Risk azalır. Diğerleri bir gün bekler.",
+      "Herkes aynı anda",
+      "Kimse beklemez ama bir hata herkesi etkileyebilir.",
+      "Ek koşullar"
+    ],
+    "question2": [
+      "Yayını ne zaman durduralım?",
+      "Çökme oranı %0,5’i aşarsa",
+      "Eşitleme hataları %1’i aşarsa"
+    ],
+    "report": [
+      "Geçen testler · 2.0",
+      "Yayına hazır",
+      "Eşitlemelerin %99,8’i başarılı. %10 ile başlayın.",
+      "Geçen testler",
+      "Ortalama süre",
+      "Çevrimdışı eşitleme (ms)"
+    ],
+    "table": [
+      [
+        "Senaryo",
+        "Önceki",
+        "Yeni"
+      ],
+      [
+        "İlk eşitleme",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Artımlı",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Yeniden deneme",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Önceki",
+      "Yeni"
+    ],
+    "summary": [
+      "Kapsam",
+      "İndirme, çevrimdışı düzenleme, yeniden bağlanma ve iki cihazda değişiklik."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Çevrimdışı modu test et.",
+      "",
+      "\u001b[1;32m●\u001b[0m Dosyaları oku",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Önizleme  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Onay bekleniyor",
+      "  Yayın planı kaydedilsin mi?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Kaydet\u001b[0m",
+      "    2. Değişiklikleri gör",
+      "    3. İptal",
+      "",
+      "  ↑ ↓ Seç   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Talimat ekle…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Durdurma koşulları",
+      "  \u001b[32m✓\u001b[0m Çökme oranı %0,5’i aşarsa",
+      "  \u001b[32m✓\u001b[0m Eşitleme hataları %1’i aşarsa",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · 4 projeye görev dağıtıldı",
+      "",
+      "\u001b[1;32m●\u001b[0m Görevler dağıtıldı",
+      "",
+      "  docs",
+      "  └─ Yükseltme kılavuzu",
+      "",
+      "  AtlasKit",
+      "  ├─ Çevrimdışı mod",
+      "  │  └─ Eşitlemeyi test et",
+      "  ├─ Paketi oluştur",
+      "  └─ Yayını planla",
+      "",
+      "  website",
+      "  ├─ Ana sayfayı yenile",
+      "  └─ İndirme bağlantıları",
+      "",
+      "  daemon-tools",
+      "  └─ Araçları denetle",
+      "",
+      "\u001b[1;36mSonuçlar\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Geçen testler   128",
+      "  \u001b[32m✓\u001b[0m Ortalama süre   320 ms",
+      "  \u001b[32m✓\u001b[0m Yayına hazır",
+      "",
+      "\u001b[1;35m◆\u001b[0m Onay bekleniyor",
+      "",
+      "  2.0 nasıl yayımlansın?",
+      "  1. Önce kullanıcıların %10’u",
+      "  2. Herkes aynı anda",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}

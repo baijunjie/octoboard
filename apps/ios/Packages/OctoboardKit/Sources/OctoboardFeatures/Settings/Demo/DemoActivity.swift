@@ -48,7 +48,7 @@
         "email": NSNull(),
         "unavailable": NSNull(), "reset_credits": credits,
         "windows": [
-          window("session", used: 100, resetsIn: 117, minutes: 5 * 60),
+          window("session", used: StoreDemo.report == nil ? 100 : 38, resetsIn: 117, minutes: 5 * 60),
           window("weekly", used: 74, resetsIn: 2 * day + 60, minutes: 7 * day),
         ],
       ]

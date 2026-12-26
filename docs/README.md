@@ -476,6 +476,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 
 - [Shipping Octoboard for iOS](ios-testflight.md) — desktop beta pairing, data compatibility, signing, push, privacy, TestFlight and App Review.
 
+- [App Store assets](store-screenshots.md) — generate and review localized iPhone and iPad screenshots, store copy and storefront coverage.
 - [Architecture](architecture.md) — what Octoboard is, its layers and technology choices, orchestration and terminal-first design
   decisions, known pitfalls and the data model.
 - [Agent CLI reference](agent-cli-reference.md) — measurements for all eight agents covering hooks, payloads, launch injection,

@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Kelola agen pemrograman",
+    "keywords": "terminal,akses jarak jauh,otomatisasi,tinjauan kode,proyek,SSH",
+    "promotionalText": "Tugaskan satu sesi untuk membuat antarmuka dan sesi lain untuk menulis pengujian. Tinjau perubahan dan jawab pertanyaan dari iPhone atau iPad.",
+    "description": "Aplikasi ini memerlukan Octoboard yang berjalan di komputer Anda.\n\nDi komputer Anda, Octoboard menyatukan proyek dan agen pemrograman Anda dalam satu ruang kerja. Beri sesi hub sebuah tujuan. Sesi hub dapat membagi pekerjaan ke beberapa sesi proyek yang berjalan paralel dan mengumpulkan hasilnya. Setiap sesi bisa bekerja di cabangnya sendiri.\n\nGunakan antarmuka terminal asli agen dengan kolom pesan tersendiri, lampiran, dan pintasan. Pantau penggunaan kuota.\n\nJelajahi file dan tinjau perubahan di setiap cabang baris demi baris.\n\nBandingkan kelebihan dan kekurangan di kartu pertanyaan lalu tambahkan syarat Anda.\n\nBandingkan versi melalui metrik, grafik, dan tabel.\n\nHubungkan beberapa komputer melalui SSH. Anda memerlukan komputer yang menjalankan Octoboard dengan agen yang sudah dikonfigurasi dan akses SSH aktif. Aplikasi terhubung langsung ke komputer tersebut. Kode dan percakapan tidak melewati server Octoboard. Agen tetap berkomunikasi dengan penyedia layanan sesuai konfigurasi.",
+    "whatsNew": "Versi perdana iOS mendukung koordinasi agen, terminal asli, pemeriksaan perubahan file, kartu pertanyaan, dan laporan visual melalui SSH."
+  },
+  "headlines": [
+    "Atur kerja agen\ndi berbagai proyek",
+    "TUI asli agen dengan\nlampiran dan pintasan",
+    "Lihat file dan\nperubahannya sekilas",
+    "Bandingkan pilihan\nagar mudah memutuskan",
+    "Laporan visual untuk\nmembandingkan hasil",
+    "SSH ke banyak komputer\nTiap PC perlu Octoboard"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · Tugas untuk 4 proyek",
+      "s-sidebar": "2.0 · Rencana rilis",
+      "s-sync": "Uji sinkronisasi",
+      "s-lead": "2.0 · Mode luring",
+      "s-release": "2.0 · Buat paket",
+      "s-site": "2.0 · Perbarui beranda",
+      "s-docs": "2.0 · Panduan pembaruan"
+    },
+    "tasks": [
+      "2.0 · Periksa alat build",
+      "2.0 · Tautan unduhan"
+    ],
+    "computers": [
+      "Orbit · Pengembangan",
+      "Forge · Server build"
+    ],
+    "question": [
+      "Bagaimana merilis versi 2.0?",
+      "Mode luring lulus uji. Siapa yang mendapat akses dulu?",
+      "Mulai dari 10% pengguna",
+      "Risiko terbatas. Pengguna lain menunggu sehari.",
+      "Semua sekaligus",
+      "Tanpa menunggu, tetapi galat bisa berdampak pada semua orang.",
+      "Syarat tambahan"
+    ],
+    "question2": [
+      "Kapan rilis perlu dijeda?",
+      "Aplikasi terhenti di atas 0,5%",
+      "Kegagalan sinkronisasi di atas 1%"
+    ],
+    "report": [
+      "Uji berhasil · 2.0",
+      "Siap rilis",
+      "99,8% sinkronisasi berhasil. Mulai dari 10% pengguna.",
+      "Uji berhasil",
+      "Waktu rata-rata",
+      "Sinkronisasi luring (ms)"
+    ],
+    "table": [
+      [
+        "Skenario",
+        "Lama",
+        "Baru"
+      ],
+      [
+        "Pertama",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Bertahap",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Coba lagi",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Lama",
+      "Baru"
+    ],
+    "summary": [
+      "Cakupan",
+      "Unduhan, penyuntingan luring, koneksi ulang, dan perubahan di dua perangkat."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Uji mode luring sebelum rilis.",
+      "",
+      "\u001b[1;32m●\u001b[0m Baca berkas",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Pratinjau  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Perlu konfirmasi",
+      "  Simpan rencana rilis?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Simpan\u001b[0m",
+      "    2. Lihat perubahan",
+      "    3. Batal",
+      "",
+      "  ↑ ↓ Pilih   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Tambahkan instruksi…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Batas penghentian",
+      "  \u001b[32m✓\u001b[0m Aplikasi terhenti di atas 0,5%",
+      "  \u001b[32m✓\u001b[0m Kegagalan sinkronisasi di atas 1%",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · Tugas untuk 4 proyek",
+      "",
+      "\u001b[1;32m●\u001b[0m Tugas dibagikan",
+      "",
+      "  docs",
+      "  └─ Panduan pembaruan",
+      "",
+      "  AtlasKit",
+      "  ├─ Mode luring",
+      "  │  └─ Uji sinkronisasi",
+      "  ├─ Buat paket",
+      "  └─ Rencana rilis",
+      "",
+      "  website",
+      "  ├─ Perbarui beranda",
+      "  └─ Tautan unduhan",
+      "",
+      "  daemon-tools",
+      "  └─ Periksa alat build",
+      "",
+      "\u001b[1;36mHasil\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Uji berhasil   128",
+      "  \u001b[32m✓\u001b[0m Waktu rata-rata   320 ms",
+      "  \u001b[32m✓\u001b[0m Siap rilis",
+      "",
+      "\u001b[1;35m◆\u001b[0m Perlu konfirmasi",
+      "",
+      "  Bagaimana merilis versi 2.0?",
+      "  1. Mulai dari 10% pengguna",
+      "  2. Semua sekaligus",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}

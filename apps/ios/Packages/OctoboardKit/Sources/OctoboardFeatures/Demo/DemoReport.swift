@@ -33,6 +33,10 @@
     private static let created = 1_763_600_000_000 - 3 * 60 * 60_000
 
     private static var pages: [F.Fields] {
+      if let report = StoreDemo.report {
+        let completed = Calendar.current.date(bySettingHour: 9, minute: 30, second: 0, of: Date()) ?? Date()
+        return [page("pg-store", Int(completed.timeIntervalSince1970 * 1000), report)]
+      }
       if UserDefaults.standard.bool(forKey: "demoEmptyReport") { return [] }
       if UserDefaults.standard.bool(forKey: "demoReportImages") {
         return [page("pg-images", created, DemoAcceptance.imagePage)]

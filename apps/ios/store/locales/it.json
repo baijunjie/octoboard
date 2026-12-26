@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Octoboard",
+    "subtitle": "Agenti di programmazione",
+    "keywords": "terminale,sviluppo,accesso remoto,revisione,codice,automazione,progetti,SSH",
+    "promotionalText": "Affida a una sessione lo sviluppo dell’interfaccia e a un’altra la scrittura dei test. Controlla le modifiche e rispondi alle domande da iPhone o iPad.",
+    "description": "Per usare l’app devi avviare Octoboard sul computer.\n\nSul computer, Octoboard riunisce progetti e agenti di programmazione in un’unica area di lavoro. Indica un obiettivo alla sessione centrale. Può dividere il lavoro tra le sessioni di progetto che lavorano in parallelo e raccogliere i risultati. Ogni sessione può lavorare su un branch separato.\n\nUsa l’interfaccia nativa dell’agente nel terminale con un campo di testo dedicato, allegati e scorciatoie. Controlla la quota disponibile.\n\nEsplora i file ed esamina le modifiche di ogni branch riga per riga.\n\nConfronta pro e contro nella scheda delle domande e aggiungi le tue condizioni.\n\nConfronta le versioni con indicatori, grafici e tabelle.\n\nCollega più computer via SSH. Serve un computer accessibile via SSH con Octoboard in esecuzione e gli agenti configurati. L’app si collega direttamente al computer. Il codice e le conversazioni non passano dai server di Octoboard. Gli agenti comunicano con i rispettivi fornitori in base alla configurazione.",
+    "whatsNew": "La prima versione per iOS consente di coordinare gli agenti, usare il terminale nativo, verificare file e modifiche, rispondere alle domande e leggere i report via SSH."
+  },
+  "headlines": [
+    "Coordina gli agenti\nsu più progetti",
+    "TUI nativa con\nallegati e scorciatoie",
+    "File e modifiche\na colpo d’occhio",
+    "Confronta le proposte\ne scegli con facilità",
+    "Report visivi per\nconfrontare i risultati",
+    "Più computer via SSH\nOctoboard su ciascuno"
+  ],
+  "demo": {
+    "titles": {
+      "s-coord": "2.0 · 4 progetti assegnati",
+      "s-sidebar": "2.0 · Piano di rilascio",
+      "s-sync": "Test sincronizzazione",
+      "s-lead": "2.0 · Modalità offline",
+      "s-release": "2.0 · Crea pacchetto",
+      "s-site": "2.0 · Aggiorna home page",
+      "s-docs": "2.0 · Guida al rilascio"
+    },
+    "tasks": [
+      "2.0 · Verifica strumenti",
+      "2.0 · Link di download"
+    ],
+    "computers": [
+      "Orbit · Sviluppo",
+      "Forge · Server di build"
+    ],
+    "question": [
+      "Come rilasciamo la 2.0?",
+      "I test offline sono superati. A chi diamo accesso?",
+      "Prima al 10% degli utenti",
+      "Rischio limitato. Gli altri aspettano un giorno.",
+      "Subito a tutti",
+      "Nessuna attesa, ma un errore può colpire tutti.",
+      "Altre condizioni"
+    ],
+    "question2": [
+      "Quando sospendere il rilascio?",
+      "Arresti anomali oltre lo 0,5%",
+      "Errori di sincronizzazione oltre l’1%"
+    ],
+    "report": [
+      "Test superati · 2.0",
+      "Via libera",
+      "Il 99,8% delle sincronizzazioni è riuscito. Inizia dal 10%.",
+      "Test superati",
+      "Tempo medio",
+      "Sincronizzazione offline (ms)"
+    ],
+    "table": [
+      [
+        "Scenario",
+        "Prima",
+        "Ora"
+      ],
+      [
+        "Primo avvio",
+        "860 ms",
+        "520 ms"
+      ],
+      [
+        "Incrementale",
+        "210 ms",
+        "120 ms"
+      ],
+      [
+        "Nuovo tentativo",
+        "580 ms",
+        "320 ms"
+      ]
+    ],
+    "legend": [
+      "Prima",
+      "Ora"
+    ],
+    "summary": [
+      "Ambito",
+      "Download, lavoro offline, riconnessione e modifiche da due dispositivi."
+    ],
+    "conversation": [
+      "\u001b[1;36mAtlasKit\u001b[0m  /  feat/offline",
+      "──────────────────────────────────",
+      "\u001b[1;36m›\u001b[0m Verifica la modalità offline.",
+      "",
+      "\u001b[1;32m●\u001b[0m Lettura file",
+      "  ├─ Sources/SyncQueue.swift",
+      "  └─ Tests/OfflineTests.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mswift test --filter Offline\u001b[0m",
+      "  │",
+      "  ├─ \u001b[32m✓\u001b[0m testLocalEdit",
+      "  ├─ \u001b[32m✓\u001b[0m testRetryOnReconnect",
+      "  └─ \u001b[32m✓\u001b[0m testMergeChanges",
+      "  \u001b[1;36m3/3\u001b[0m  ·  0.24 s",
+      "",
+      "\u001b[1;32m●\u001b[0m Anteprima  ReleasePlan.md",
+      "  \u001b[31m- rollout: pending\u001b[0m",
+      "  \u001b[32m+ rollout: 10%\u001b[0m",
+      "  \u001b[32m+ monitor: 24h\u001b[0m",
+      "  \u001b[32m+ pause_on_error: true\u001b[0m",
+      "",
+      "\u001b[1;35m◆\u001b[0m Da confermare",
+      "  Salvare il piano?",
+      "",
+      "  \u001b[1;36m\u001b[1;36m›\u001b[0m 1. Salva\u001b[0m",
+      "    2. Vedi modifiche",
+      "    3. Annulla",
+      "",
+      "  ↑ ↓ Scegli   Enter   Esc",
+      "╭─────────────────────────────────╮",
+      "│ \u001b[1;36m›\u001b[0m Aggiungi istruzioni…\u001b[35G│",
+      "╰─────────────────────────────────╯",
+      "\u001b[1;36mfeat/offline\u001b[0m  ·  +3 -1\u001b[?25l"
+    ],
+    "tablet": [
+      "\u001b[1;32m●\u001b[0m $ \u001b[1;36mgit status --short\u001b[0m",
+      "  R  Sources/Sidebar/Row.swift → SessionRow.swift",
+      "  MM Sources/Sidebar/SidebarView.swift",
+      "",
+      "\u001b[1;32m●\u001b[0m Criteri di sospensione",
+      "  \u001b[32m✓\u001b[0m Arresti anomali oltre lo 0,5%",
+      "  \u001b[32m✓\u001b[0m Errori di sincronizzazione oltre l’1%",
+      "  \u001b[32m✓\u001b[0m 24 h",
+      ""
+    ],
+    "overview": [
+      "\u001b[1;36mAtlas  /  2.0\u001b[0m",
+      "",
+      "\u001b[1;36m›\u001b[0m 2.0 · 4 progetti assegnati",
+      "",
+      "\u001b[1;32m●\u001b[0m Attività assegnate",
+      "",
+      "  docs",
+      "  └─ Guida al rilascio",
+      "",
+      "  AtlasKit",
+      "  ├─ Modalità offline",
+      "  │  └─ Test sincronizzazione",
+      "  ├─ Crea pacchetto",
+      "  └─ Piano di rilascio",
+      "",
+      "  website",
+      "  ├─ Aggiorna home page",
+      "  └─ Link di download",
+      "",
+      "  daemon-tools",
+      "  └─ Verifica strumenti",
+      "",
+      "\u001b[1;36mRisultati\u001b[0m",
+      "",
+      "  \u001b[32m✓\u001b[0m Test superati   128",
+      "  \u001b[32m✓\u001b[0m Tempo medio   320 ms",
+      "  \u001b[32m✓\u001b[0m Via libera",
+      "",
+      "\u001b[1;35m◆\u001b[0m Da confermare",
+      "",
+      "  Come rilasciamo la 2.0?",
+      "  1. Prima al 10% degli utenti",
+      "  2. Subito a tutti",
+      "",
+      "\u001b[1;36m›\u001b[0m "
+    ]
+  }
+}
