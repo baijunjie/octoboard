@@ -642,30 +642,54 @@ const findingsTable: Extract<PageContent["body"][number], { type: "table" }> = {
   ],
 };
 
-/** Two tables with their controls left off and a wide one that scrolls in its own frame. */
+/** Every level of the page's headings at once: a table with its controls, then a section holding one with them left off, a
+ * chart and a section of its own, whose table has a long title and scrolls in its own frame. */
 const tablesReport: PageContent = {
   title: "Open findings",
   body: [
     findingsTable,
     {
-      type: "table",
-      caption: "Release gates",
-      sortable: false,
-      filterable: false,
-      columns: [{ label: "Gate" }, { label: "Status" }, { label: "Duration (s)", align: "end" }],
-      rows: [["Unit tests", "passed", 41], ["Packaging", "passed", 180], ["Upgrade from 1.3", "failed", 120]],
-    },
-    {
-      type: "table",
-      caption: "Latency by region",
-      columns: [
-        { label: "Region" }, { label: "Requests per second" }, { label: "Median latency (ms)" }, { label: "p95 latency (ms)" },
-        { label: "p99 latency (ms)" }, { label: "Error rate (%)" }, { label: "Retries per request" }, { label: "Cache hit ratio (%)" }, { label: "Healthy" },
-      ],
-      rows: [
-        ["eu-central", 1840, 42, 180, 410, 0.4, 1.1, 93, true],
-        ["us-east", 3120, 38, 150, 380, 0.2, 1.0, 95, true],
-        ["ap-south", 960, 77, 340, 820, 1.6, 1.9, 81, false],
+      type: "section",
+      heading: "Release",
+      children: [
+        {
+          type: "table",
+          caption: "Release gates",
+          sortable: false,
+          filterable: false,
+          columns: [{ label: "Gate" }, { label: "Status" }, { label: "Duration (s)", align: "end" }],
+          rows: [["Unit tests", "passed", 41], ["Packaging", "passed", 180], ["Upgrade from 1.3", "failed", 120]],
+        },
+        {
+          type: "chart",
+          height: 240,
+          option: {
+            title: { text: "Gate duration (s)", left: 0 },
+            grid: { left: 40, right: 8, top: 48, bottom: 28 },
+            xAxis: { type: "category", data: ["Unit tests", "Packaging", "Upgrade"] },
+            yAxis: { type: "value" },
+            series: [{ type: "bar", data: [41, 180, 120] }],
+          },
+        },
+        {
+          type: "section",
+          heading: "Load test",
+          children: [
+            {
+              type: "table",
+              caption: "Latency, error rate and cache hit ratio by region over the seven days before the release candidate was cut",
+              columns: [
+                { label: "Region" }, { label: "Requests per second" }, { label: "Median latency (ms)" }, { label: "p95 latency (ms)" },
+                { label: "p99 latency (ms)" }, { label: "Error rate (%)" }, { label: "Retries per request" }, { label: "Cache hit ratio (%)" }, { label: "Healthy" },
+              ],
+              rows: [
+                ["eu-central", 1840, 42, 180, 410, 0.4, 1.1, 93, true],
+                ["us-east", 3120, 38, 150, 380, 0.2, 1.0, 95, true],
+                ["ap-south", 960, 77, 340, 820, 1.6, 1.9, 81, false],
+              ],
+            },
+          ],
+        },
       ],
     },
   ],
@@ -729,8 +753,8 @@ export const reportVisualScenarios: Scenario[] = [
     id: "report-tables",
     group: GROUP,
     category: "normal",
-    title: "Page with tables",
-    description: "Each table's caption is the label above it. The first has a filter field (placeholder Search) above it and a sort button in every column header, with numbers aligned to the end of their column, a yes or no for each boolean and empty cells left blank. The second has neither sorting nor filtering, and a column the page aligns to the end. The first and third are wider than the panel at its default width: each scrolls sideways inside its own frame while the rest of the page stays put, and is a tab stop only for as long as it overflows; the second fits and is not.",
+    title: "Page with tables, a chart and nested sections",
+    description: "The page's heading levels, scrolling down: the page's title; the section heading Release, smaller, with more space above it than between it and what follows; the heading Load test of the section inside it, a step smaller again; and the titles of the tables and of the chart, the smallest and all alike. Each table's title stands right above its search field or, without one, the table itself, and the long one wraps. The header row's fill sets it apart from the panel around the table and from the rows, with the card's top edge and corners visible; compare in light and dark. The first and last tables have a filter field (placeholder Search) and a sort button in every column header, with numbers aligned to the end of their column, a yes or no for each boolean and empty cells left blank. The table under Release has neither sorting nor filtering, and a column the page aligns to the end. The first and last are wider than the panel at its default width: each scrolls sideways inside its own frame while the rest of the page stays put, and is a tab stop only for as long as it overflows; the one between fits and is not.",
     state: visualPages,
     steps: [openForm(tablesHub.title)],
   },

@@ -4,7 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { CellValue, PageContent } from "../../protocol";
 import { fakeTimers, runOutTimers } from "../../test/clock";
-import { click, type, withoutIsolates } from "../../test/dom";
+import { click, type, visibleText, withoutIsolates } from "../../test/dom";
 import { renderPage, type PageOptions } from "./pageTestSupport";
 import { sortedRows } from "./PageTable";
 import { fieldVariantSelector } from "../../primitives";
@@ -270,21 +270,42 @@ describe("the table's own surface and filter", () => {
     expect(host.querySelector(fieldVariantSelector("primary", "searchField"))).not.toBeNull();
     expect(host.querySelector(fieldVariantSelector("secondary", "searchField"))).toBeNull();
   });
+});
 
-  it("shows the caption as the block's label above the table and keeps it as the table's visually hidden caption", async () => {
+describe("the table's title", () => {
+  /** The text assistive technology reads: without what is hidden from it. */
+  const readText = (element: Element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+    return copy.textContent ?? "";
+  };
+  const titleReading = (host: ParentNode, text: string) => [...host.querySelectorAll("span")].find((span) => span.textContent === text && !span.closest("table"))!;
+  const follows = (first: Node, second: Node) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("draws the caption once, above the filter field and the table, and has it read once as the table's caption", async () => {
     const { host } = await renderTable({ ...NUMBERS, caption: "Files" });
-    const label = [...host.querySelectorAll("span")].find((span) => span.textContent === "Files")!;
-    const table = host.querySelector("table")!;
-    expect(label.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(label.closest("table")).toBeNull();
-    const caption = table.querySelector("caption")!;
-    expect(caption.textContent).toBe("Files");
-    expect(caption.classList.contains("sr-only")).toBe(true);
+    const title = titleReading(host, "Files");
+    expect(follows(title, filterField(host))).toBe(true);
+    expect(follows(title, host.querySelector("table")!)).toBe(true);
+    expect(host.querySelector("table > caption")?.textContent).toBe("Files");
+    expect(visibleText(host).match(/Files/g)).toHaveLength(1);
+    expect(readText(host).match(/Files/g)).toHaveLength(1);
+    expect(readText(host.querySelector("table")!)).toContain("Files");
   });
 
-  it("has no label and no caption for a table without one", async () => {
+  it("draws the caption's inline Markdown in the title, in the direction of its own text, and strips the marks in the caption", async () => {
+    const { host } = await renderTable({ ...NUMBERS, caption: "**Largest** `src` files" });
+    const title = titleReading(host, "Largest src files");
+    expect(title.querySelector("strong")?.textContent).toBe("Largest");
+    expect(title.querySelector("code")?.textContent).toBe("src");
+    expect(title.getAttribute("dir")).toBe("auto");
+    expect(host.querySelector("caption")?.textContent).toBe("Largest src files");
+  });
+
+  it("draws no title and no caption element for a table without one", async () => {
     const { host } = await renderTable(NUMBERS);
     expect(host.querySelector("caption")).toBeNull();
+    expect(visibleText(host)).toBe("NameSizec10a2emptyb5");
   });
 });
 

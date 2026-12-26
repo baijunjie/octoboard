@@ -11,11 +11,10 @@ import { useOctoboardTheme } from "../../preferences/theme";
 import { CODE_THEMES } from "../../viewer/code/codeTheme";
 import type { ComponentProps } from "./registry";
 
-/** A block's label, above its box; nothing where the block has none. `decorative` hides it from assistive technology,
- * for a block whose name is read from elsewhere. */
-export function BlockLabel({ label, decorative }: { label?: string; decorative?: boolean }): React.ReactElement | null {
+/** A block's label, above its box; nothing where the block has none. */
+export function BlockLabel({ label }: { label?: string }): React.ReactElement | null {
   if (label === undefined) return null;
-  return <span aria-hidden={decorative || undefined} className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={label} /></span>;
+  return <span className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={label} /></span>;
 }
 
 /** The surface a copy block is drawn on, the same as a `code` block's: the code theme's own fill and text colour, which

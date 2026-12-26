@@ -93,8 +93,8 @@ stored with a form" below). Conditions on a question's fields are in "Conditiona
 
 ## Layout
 
-- **`section`**: groups `children` (at least one component) under an optional `heading`, drawn a level below the page's
-  title.
+- **`section`**: groups `children` (at least one component) under an optional `heading` (see
+  "Headings and titles" below).
 - **`columns`**: its `children` side by side, one column each, 2 to 4 of them; a column of several components is a
   `section`. The columns stand side by side only once the page is wide enough — **2** from a page **448 px** wide, **3**
   from **576 px**, **4** from **768 px** — and one under another below that, as the panel can be narrow or floating
@@ -104,6 +104,20 @@ stored with a form" below). Conditions on a question's fields are in "Conditiona
   strip of underlined tabs.
 - **`divider`**: a thin rule between blocks, usable anywhere a component is, with an optional `label` shown on the rule
   at its start.
+
+### Headings and titles
+
+The page's own headings and titles come in these levels, each drawn smaller than the one before:
+
+1. the page's `title`;
+2. a `section`'s `heading`;
+3. the `heading` of a `section` inside another, at any depth;
+4. the title of a table (its `caption`), a chart or a callout;
+5. the `label` of a `code`, `diff` or `copyable` block, in gray.
+
+A section with a heading that follows something has clearly more space above it than between its heading and what it
+heads, so the heading stands with its own content. In `columns` this holds where the columns stand one under another;
+side by side, they start at the same height.
 
 ## Content
 
@@ -208,8 +222,9 @@ continues to show the same image after the file changes or is deleted. A failed 
 ## Tables
 
 `table` takes `columns`, a list of `{ label, align? }`, and `rows`, each an array of one plain value per column in the
-columns' order: a string, a number, a boolean, or `null` for an empty cell. An optional `caption` names the table and is
-drawn above it.
+columns' order: a string, a number, a boolean, or `null` for an empty cell. An optional `caption` is the table's title
+(see "Headings and titles" above). It stands outside the table's card, right above the search field or, without one, the
+table. The header row has a fill of its own across the whole card, which sets it apart from the page and from the rows.
 
 - **Alignment**: `align` is `start` or `end`. Left out, a column whose non-empty cells are all numbers sits at the end,
   and any other at the start.

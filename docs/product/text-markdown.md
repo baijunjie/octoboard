@@ -44,7 +44,8 @@ column's header and a button, every link is only its text.
 | `table`: column `label` | yes | no | no |
 | `tabs` and `divider`: `label`; `code`, `diff` and `copyable`: `label` | yes | no | no |
 | `submit` and `choices` of a stored page: labels | yes | no | no |
-| `table`: `caption`; every text of a `chart` | taken off | no | no |
+| `table`: `caption` | yes | no | no |
+| Every text of a `chart` | taken off | no | no |
 | `code`, `diff` and `copyable`: the content | as written | as written | no |
 
 Where lines and lists are not read, a line break is a space, except in a text area's placeholder and a chart, which keep

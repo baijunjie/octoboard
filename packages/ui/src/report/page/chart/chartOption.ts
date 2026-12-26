@@ -184,8 +184,9 @@ export function chartOption(option: Record<string, unknown>, look: ChartLook, wi
     },
   };
   const styled: Record<string, (item: JsonObject) => JsonObject> = {
-    // Not heavier than a section's heading (semibold), which a chart sits under.
-    title: (item) => ({ ...item, textStyle: { ...text, fontSize: 15, fontWeight: 600 }, subtextStyle: { ...muted, fontSize: 12 } }),
+    // The size (`text-sm`) and weight of a table's or a callout's title, below a section's heading, which a chart sits
+    // under.
+    title: (item) => ({ ...item, textStyle: { ...text, fontSize: 14, fontWeight: 600 }, subtextStyle: { ...muted, fontSize: 12 } }),
     legend: (item) => ({ ...item, textStyle: text, inactiveColor: look.line, pageTextStyle: muted }),
     xAxis: (item) => axis(item, false),
     yAxis: (item) => axis(item, true),

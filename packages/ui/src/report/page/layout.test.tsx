@@ -9,10 +9,27 @@ vi.mock("../../preferences/theme", () => ({ useOctoboardTheme: () => ({ resolved
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+type Block = PageContent["body"][number];
+
 const field = (host: ParentNode, label: string) => [...host.querySelectorAll<HTMLInputElement>("input")].find((el) => el.labels?.[0]?.textContent === label);
 const tab = (host: ParentNode, label: string) => [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find((el) => el.textContent === label)!;
 
 describe("columns", () => {
+  it.each([
+    [2, "@md:grid-cols-2", "@max-md:not-first:mt-4"],
+    [3, "@xl:grid-cols-3", "@max-xl:not-first:mt-4"],
+    [4, "@3xl:grid-cols-4", "@max-3xl:not-first:mt-4"],
+  ])("gives a headed section among %i columns more space above it only while they stand one under another", async (count, sideBySide, stacked) => {
+    const headed: Block = { type: "section", heading: "Headed", children: [] };
+    const untitled: Block = { type: "section", children: [] };
+    const { host } = await renderPage({ body: [{ type: "columns", children: [headed, untitled, headed, untitled].slice(0, count) }] });
+    const grid = host.querySelector(".grid")!;
+    expect(grid.classList.contains(sideBySide)).toBe(true);
+    // `not-first` leaves the first shown column alone.
+    expect([...grid.children].map((column) => [...column.classList].filter((name) => name.includes("mt-"))))
+      .toEqual([[stacked], [], [stacked], []].slice(0, count));
+  });
+
   it("draws what each column holds, in order", async () => {
     const { host } = await renderPage({
       body: [

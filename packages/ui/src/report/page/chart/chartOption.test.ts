@@ -85,6 +85,11 @@ describe("chartOption", () => {
     expect(out.series).toMatchObject([{ type: "line", lineStyle: { width: 2 } }, { type: "pie", label: { show: true, color: LOOK.text } }]);
   });
 
+  it("draws the chart's title as a table's title is drawn, whatever font the option asked for", () => {
+    const out = chartOption({ title: { text: "T", textStyle: { fontSize: 20, fontWeight: "bold" } }, series: [] }, LOOK);
+    expect(out.title).toMatchObject({ textStyle: { fontSize: 14, fontWeight: 600 } });
+  });
+
   it("adds no component the option did not have, and turns animation off for reduced motion", () => {
     const out = chartOption({ series: [{ type: "pie", data: [] }] }, { ...LOOK, reducedMotion: true });
     expect(out).not.toHaveProperty("xAxis");

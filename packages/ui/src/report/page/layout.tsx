@@ -8,7 +8,7 @@ import { withoutMarks } from "../../format/textMarkdown";
 import { useT } from "../../i18n/react";
 import { Tab, TabList, TabListContainer, TabPanel, Tabs } from "../../primitives";
 import { usePageForm } from "../../forms/PageFormContext";
-import { type ComponentProps, Components } from "./registry";
+import { type ComponentProps, Components, isHeadedSection } from "./registry";
 
 /** The columns' layout by their count: side by side from the width of the page that gives each column room, one under
  * the other below it. The page is the container (`@container` on its form), as the panel may be narrow or floated
@@ -20,6 +20,15 @@ const COLUMNS_CLASS: Record<number, string> = {
   4: "@3xl:grid-cols-4",
 };
 
+/** The space above a headed section that starts a column, while the columns stand one under another: what the section has
+ * above it anywhere else, which it cannot give itself as the first in its column. By the columns' count, as above. */
+const STACKED_HEADING_CLASS: Record<number, string> = {
+  1: "",
+  2: "@max-md:not-first:mt-4",
+  3: "@max-xl:not-first:mt-4",
+  4: "@max-3xl:not-first:mt-4",
+};
+
 /** The columns that are shown: a column whose content is hidden leaves no empty cell behind, and the rest share the
  * width. */
 export function ColumnsView({ component }: ComponentProps<"columns">): React.ReactElement {
@@ -29,7 +38,7 @@ export function ColumnsView({ component }: ComponentProps<"columns">): React.Rea
   return (
     <div className={`grid grid-cols-1 gap-4 ${COLUMNS_CLASS[shown.length] ?? COLUMNS_CLASS[2]}`}>
       {shown.map(({ child, place }) => (
-        <div key={place} className="flex min-w-0 flex-col gap-4">
+        <div key={place} className={`flex min-w-0 flex-col gap-4 ${isHeadedSection(child) ? STACKED_HEADING_CLASS[shown.length] ?? STACKED_HEADING_CLASS[2] : ""}`}>
           <Components list={[child]} />
         </div>
       ))}

@@ -16,7 +16,6 @@ import { BareButton, SearchField } from "../../primitives";
 import type { CellValue, Component } from "../../protocol";
 import { sameValue } from "../../values/sameValue";
 import { useCellText } from "./cells";
-import { BlockLabel } from "./copyable";
 import { walkComponents } from "../../forms/formModel";
 import type { ComponentProps } from "./registry";
 
@@ -115,10 +114,12 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
   const sortBy = (column: number) => setSorting((held) => ({ column, descending: held?.column === column && !held.descending }));
 
   return (
-    <div className="flex flex-col gap-1">
-      {/* The caption is drawn as every block's label, above the block; the table keeps it as its caption for assistive
-        technology. */}
-      <BlockLabel label={component.caption} decorative />
+    <div className="flex flex-col gap-1.5">
+      {/* The table's title, drawn as a chart's is (`chartOption.ts`), under the sizes of a section's heading; the table
+        keeps it as its caption for assistive technology. */}
+      {component.caption !== undefined && (
+        <span aria-hidden className="text-sm font-semibold align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={component.caption} /></span>
+      )}
       <div className="flex flex-col gap-2">
         {filterable && (
           <SearchField fullWidth className="max-w-sm" label={name === undefined ? t("report.table.filterLabel") : t("report.table.filterLabelNamed", { table: isolate(name) })} placeholder={t("common.search")} value={query} onChange={setQuery} />
@@ -133,7 +134,7 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
             <table className="w-full border-collapse text-sm">
               {caption !== undefined && <caption className="sr-only">{caption}</caption>}
               <thead>
-                <tr className="hairline-b bg-default/40">
+                <tr className="hairline-b bg-default">
                   {component.columns.map((column, index) => {
                     const active = sortable && sorting?.column === index;
                     const Arrow = active ? (sorting.descending ? ArrowDown : ArrowUp) : ChevronsUpDown;

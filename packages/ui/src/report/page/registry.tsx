@@ -2,7 +2,7 @@
 // `INPUT_TYPES` (`forms/formModel.ts`) and `FIELD_VIEWS` (`forms/fields.tsx`), which `COMPONENT_RENDERERS` spreads;
 // every other kind goes into `COMPONENT_RENDERERS`.
 import { SquareDashed } from "lucide-react";
-import React from "react";
+import React, { createContext, useContext } from "react";
 
 import { InlineMarkdown } from "../../components/text/TextMarkdown";
 import { Message } from "../../i18n/react";
@@ -31,13 +31,24 @@ export function Components({ list }: { list: readonly Component[] }): React.Reac
   return <>{list.map((component, index) => <ComponentView key={isInput(component) ? JSON.stringify(component) : index} component={component} />)}</>;
 }
 
+/** Whether `component` is a section with a heading, which has more space above it than other blocks. */
+export function isHeadedSection(component: Component): boolean {
+  return component.type === "section" && component.heading !== undefined;
+}
+
+/** Whether a section is inside another: its heading is a step smaller, still above the titles of tables and charts. */
+const NestedSectionContext = createContext(false);
+
 function SectionView({ component }: ComponentProps<"section">): React.ReactElement {
   const { Tag, inner } = useChildHeadingLevel(component.heading !== undefined);
+  const nested = useContext(NestedSectionContext);
   return (
-    <section className="flex flex-col gap-4">
-      {component.heading !== undefined && <Tag className="-mb-2.5 text-base font-semibold align-match-parent" dir="auto"><InlineMarkdown text={component.heading} links /></Tag>}
+    <section className={`flex flex-col gap-4 ${isHeadedSection(component) ? "not-first:mt-4" : ""}`}>
+      {component.heading !== undefined && <Tag className={`-mb-1.5 font-semibold align-match-parent ${nested ? "text-base" : "text-lg"}`} dir="auto"><InlineMarkdown text={component.heading} links /></Tag>}
       <HeadingLevelContext.Provider value={inner}>
-        <Components list={component.children} />
+        <NestedSectionContext.Provider value>
+          <Components list={component.children} />
+        </NestedSectionContext.Provider>
       </HeadingLevelContext.Provider>
     </section>
   );
