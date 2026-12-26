@@ -1,13 +1,29 @@
 // Runs inside workerd (`run.mjs`). What only the real runtime can show: that the modules load, that Web Crypto, RPC, the
 // SQLite storage and alarms behave as the service expects, and that concurrent requests are kept apart. Lifetimes are
 // left to the Node tests, which can move the clock.
-import shipped, { createWorker, PushStateObject } from "../src/index.mjs";
+import worker, { PushStateObject } from "../src/index.mjs";
 import { fromBase64Url, toBase64Url, utf8 } from "../src/encoding.mjs";
 import { signedBytes } from "../src/request.mjs";
 
 /** The shipped object with a view of what it stores, and a way to be thrown out of memory. */
 export class ProbedState extends PushStateObject {
   #alarms = 0;
+  #stats = { statements: 0, writes: 0, rows: 0 };
+
+  constructor(ctx, env) {
+    super(ctx, env);
+    const sql = ctx.storage.sql;
+    const exec = sql.exec.bind(sql);
+    sql.exec = (...args) => {
+      const cursor = exec(...args);
+      this.#stats.statements++;
+      if (cursor.rowsWritten) this.#stats.writes++;
+      this.#stats.rows += cursor.rowsWritten;
+      return cursor;
+    };
+  }
+
+  stats() { return this.#stats; }
 
   async alarm() {
     await super.alarm();
@@ -15,7 +31,7 @@ export class ProbedState extends PushStateObject {
   }
 
   async probe() {
-    const tables = ["bindings", "occurrences", "nonces", "counters", "provider"];
+    const tables = ["bindings", "occurrences", "nonces", "counters", "provider", "daily"];
     const rows = Object.fromEntries(tables.map((table) => [table, this.ctx.storage.sql.exec(`SELECT * FROM ${table}`).toArray()]));
     return { rows, alarm: await this.ctx.storage.getAlarm(), alarms: this.#alarms };
   }
@@ -51,12 +67,45 @@ const now = () => Math.floor(Date.now() / 1000);
 const nonce = () => toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 
 const CHECKS = {
-  async "the shipped entry is off and reaches neither storage nor the outside"({ env, call, daemon, alerts, state }) {
+  async "the disabled deployment reaches neither storage nor APNs"({ env, daemon, call, state, alerts }) {
     const before = JSON.stringify((await state().probe()).rows);
-    same(await call(daemon, "/v1/pair", { installation: daemon.key, topic: TOPIC, environment: "sandbox" }, { worker: shipped }), { status: 503, error: "disabled" }, "pair");
+    const body = await call.sign(daemon, "/v1/pair", { installation: daemon.key, topic: TOPIC, environment: "sandbox" });
+    const response = await worker.fetch(new Request(env.PUSH_ORIGIN + "/v1/pair", body), { ...env, PUSH_MODE: "off" });
+    same(response.status, 503, "disabled status");
+    same(await response.json(), { error: "disabled" }, "disabled answer");
     same((await alerts()).length, 0, "outbound requests");
     same(JSON.stringify((await state().probe()).rows), before, "stored rows");
-    assert(env.PUSH_MODE === "on", "the configuration was not complete");
+  },
+
+
+  async "open enrollment and daily budgets"({ env, call, state }) {
+    const daemon = await createSigner();
+    const send = (binding, occurrence) => call(daemon, "/v1/send", { binding, occurrence, kind: "waiting", expires_at: now() + 600 });
+    const phone = await createSigner();
+    let before = await state().stats();
+    async function record(label) {
+      const after = await state().stats();
+      console.log(label, JSON.stringify(Object.fromEntries(Object.keys(after).map((key) => [key, after[key] - before[key]]))));
+      before = after;
+    }
+    const { binding } = await call(daemon, "/v1/pair", { installation: phone.key, topic: TOPIC, environment: "sandbox" });
+    assert(binding, "open pairing");
+    await record("pair");
+    same((await call(phone, "/v1/enroll", { binding, device_token: "d4".repeat(32) })).generation, 1, "enroll");
+    await record("enroll");
+    same((await call(daemon, "/v1/status", { binding })).state, "active", "status");
+    await record("status");
+    for (let i = 1; i <= Number(env.CHECK_COUNT); i++) {
+      same((await send(binding, crypto.randomUUID())).result, "accepted", "submission");
+      if (i <= 2) await record("send " + i);
+    }
+    if (env.CHECK_COUNT === "100") {
+      await record("next 98 sends");
+      same((await send(binding, crypto.randomUUID())).error, "daily_limit", "over budget");
+      await record("denied");
+      const { daily } = (await state().probe()).rows;
+      same(daily.map(({ settled }) => settled), [100, 100, 100], "daemon, installation and token counts");
+    }
   },
 
   async "Ed25519 requests, AES-GCM tokens and the SQLite state work over RPC"({ call, daemon, state, enrolled }) {
@@ -146,9 +195,9 @@ const CHECKS = {
 
 export default {
   async test(_controller, env) {
-    const worker = createWorker({ released: true, fetch: (...args) => fetch(...args), now: () => Date.now() });
+
     const daemon = {
-      key: env.DAEMON_KEYS,
+      key: env.CHECK_PUBLIC_KEY,
       privateKey: await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(env.DAEMON_PRIVATE_KEY), (char) => char.charCodeAt(0)), "Ed25519", false, ["sign"]),
     };
     const sign = async (signer, path, fields) => {
@@ -157,11 +206,11 @@ export default {
       const signature = await crypto.subtle.sign("Ed25519", signer.privateKey, await signedBytes({ ...signed, body: utf8(body) }));
       return { method: "POST", body, headers: { "octoboard-key": signer.key, "octoboard-timestamp": signed.timestamp, "octoboard-nonce": signed.nonce, "octoboard-signature": toBase64Url(signature) } };
     };
-    const raw = async (path, init, target = worker) => {
-      const response = await target.fetch(new Request(`${env.PUSH_ORIGIN}${path}`, init), env);
+    const raw = async (path, init) => {
+      const response = await worker.fetch(new Request(`${env.PUSH_ORIGIN}${path}`, init), env);
       return { status: response.status, ...await response.json() };
     };
-    const call = Object.assign(async (signer, path, fields, options = {}) => raw(path, await sign(signer, path, fields), options.worker), { sign, raw });
+    const call = Object.assign(async (signer, path, fields) => raw(path, await sign(signer, path, fields)), { sign, raw });
     const tools = {
       env, call, daemon,
       state: () => env.PUSH_STATE.get(env.PUSH_STATE.idFromName("deployment")),

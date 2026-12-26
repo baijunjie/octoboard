@@ -3,9 +3,11 @@
 A Cloudflare Worker for the official service or a self-hosted deployment. It takes a signed announcement from a daemon and submits
 a generic alert for it to Apple's push service (APNs), so that a phone hears of an event while the iOS app is suspended.
 
-**It is switched off in code.** `RELEASED` in `src/index.mjs` is `false`, and until it changes the Worker answers every
-request with 503 `disabled`, whatever its configuration says: it reads no setting, calls no storage and sends nothing.
-The isolated signing and simulator probes used separate code. They did not release this Worker.
+**Production deployment approved, pending operator rollout.** The approved service is
+`https://push.octoboard.dev` on Cloudflare Free with open registration, 100 alerts per computer
+and per installation and 2,000 submission attempts globally per UTC day. `RELEASED=true` allows
+configuration to select the mode. The template stays off. Missing or invalid required settings
+give 503 `disabled` without storage or delivery. Production and physical-device delivery remain unverified.
 
 The Worker itself has no dependencies or package manifest. The operator kit includes a disabled deployment template. `contracts/push/v1-vectors.json` holds the
 signing vectors shared with the daemon and the iOS app.
@@ -76,10 +78,10 @@ and body logging off. Changing the token secret also changes the keyed token and
 
 ## Production deployment kit
 
-This is a runbook for an authorized operator. No step runs from CI. The checked-in Worker still
-refuses every request. Enabling it requires a separately reviewed change to `RELEASED` after approval.
+This is a runbook for an authorized operator. No step runs from CI. The owner approved the official deployment above.
+The operator controls activation separately from client release.
 The deployment package consists of `src/`, `deployment/` and this README. Use the repository's
-Node version (Node 26), Bash and a trusted, pinned Wrangler 4 installation on PATH. Use a clean
+Node version (Node 26), Bash and a trusted Wrangler 4.137.0 installation on PATH. Use a clean
 terminal with tracing, session recording, debug logging and automatic environment loading disabled.
 Keep the account, domain, private configuration, credentials and release backups outside the checkout.
 
@@ -106,7 +108,7 @@ Keep the account, domain, private configuration, credentials and release backups
    off setting, P-256 key and token encoding, then supplies both secrets to Wrangler over stdin.
    This operation can publish a new version. Verify the **live** service is off first. On failure,
    check the account and secret names before retrying. Never paste secrets into commands or logs.
-5. After release approval, set `PUSH_MODE=drain`, deploy the approved build using the command above
+5. After checking the disabled version, set `PUSH_MODE=drain`, deploy the approved build using the command above
    and run `node deployment/check.mjs drain`. For official service set `PUSH_MODE=on`,
    `DAEMON_ADMISSION=open`, `REGISTRATION=on`, `APNS_ENVIRONMENT=production`, both daily send
    settings to the string `100` and `BLOCKED_KEYS` to the current block list. Omit `DAEMON_KEYS`.
@@ -172,14 +174,36 @@ refunds the user counters. Unknown outcomes hold a slot. The service separately 
 500 attempts and 1,200 of those requests. Revocations have 500 requests per day and 120 per signer
 per hour. The per-address limiter uses separate buckets for pairing, enrollment and revocation.
 
-**Unmeasured estimate.** Based on the Free quotas recorded in the feasibility plan (100,000 Worker
-requests, 100,000 Durable Object requests, 100,000 rows written and 5 million rows read per day).
-A new registration takes three HTTPS requests and three object calls (pair, enroll, signed status).
-With one row per counter upsert, pair writes 4 counters, nonce, binding, two index entries and a
-freshness marker (9). Enrollment writes 4 counters, nonce, binding and up to 5 index changes (11).
-Status writes 3 counters and nonce (4). About 24 rows immediately. One accepted send is one HTTPS
-request, two object calls and one APNs request. It writes 2–3 request counters, nonce, 2–3 attempt
-counters, 3 reservations and 3 settlements, occurrence and result (13–15). Allow about 45 writes per
+### Local measurements and capacity estimate
+
+The final service ran in workerd 2026-09-21 under a macOS network sandbox with real Web Crypto,
+SQLite and RPC, scripted APNs and a fake edge limiter. Open registration and both 100-alert limits
+were active. The counters below use SQL cursors on the object, excluding initialization, inspection,
+alarms and cleanup. A write statement may change several rows and indexes.
+
+| Operation | SQL statements | Statements writing rows | Cursor rows written |
+|---|---:|---:|---:|
+| Pair | 7 | 4 | 9 |
+| Enroll | 12 | 4 | 9 |
+| Status | 6 | 2 | 4 |
+| First accepted send including provider signing | 17 | 8 | 16 |
+| Next accepted send on a new binding | 16 | 7 | 15 |
+| Rejected 101st send | 9 | 2 | 4 |
+
+An enrollment costs three HTTPS requests, three object calls and 22 immediate row writes.
+An accepted send costs one HTTPS request, two object calls and one APNs request. Batching counter
+and daily reservation operations cut a warm send from 30 SQL statements to 16 with the same 15 rows.
+The provider fingerprint is reused within an object. The last 98 accepted sends wrote 1,470 rows.
+
+Five paired runs of the offline check with `CHECK_COUNT=2` and `CHECK_COUNT=100` took
+0.07–0.11 s and 0.18–0.36 s of whole-process CPU (user plus system) respectively. Median paired
+difference was 0.22 s for 98 additional sends and one refusal, roughly 2.2 ms per additional send
+including the test client, instrumentation and fake provider. These local figures cannot predict
+hosted CPU percentiles or billing. Repeat online before client rollout.
+
+**Unmeasured capacity estimate.** Free budgets from the feasibility plan are 100,000 Worker requests,
+100,000 object requests, 100,000 rows written and 5 million rows read per day.
+Allow about 45 writes per
 registration and 25 per send including later cleanup and counter churn. At 250 registrations and
 2,000 sends that is roughly 61,250 writes, 2,750 Worker requests and 4,750 object requests. At full
 personal usage the send ceiling supports 20 computers sending 100 alerts each, with at most five
@@ -202,7 +226,7 @@ nothing about Cloudflare, Apple or a device.
 The Node tests replace Cloudflare's runtime with a stand-in. `runtime-check/` runs the same modules in workerd, the
 open-source runtime, to check what a stand-in cannot: Web Crypto, calls to the Durable Object, its SQLite storage, its
 alarm and concurrent requests. It is run by hand on macOS, with a workerd binary already on the machine (Wrangler
-brings one, under `node_modules/@cloudflare/workerd-darwin-arm64/bin/workerd`), of 2026-10-01 or later:
+brings one, under `node_modules/@cloudflare/workerd-darwin-arm64/bin/workerd`), of 2026-09-21 or later:
 
 ```sh
 node apps/push-worker/runtime-check/run.mjs <path to the workerd binary>
@@ -213,7 +237,9 @@ node apps/push-worker/runtime-check/run.mjs <path to the workerd binary>
 - Outbound requests can only reach the scripted APNs: `internet` is that Worker, and the configuration has no network
   service. The system's sandbox also denies the process every network operation, which the script proves before it
   starts workerd.
-- It imports the service with the switch on. `RELEASED` in `src/index.mjs` stays as it is, and one of the checks holds
-  the shipped entry to being off.
+- It exercises the shipped entry in off and on modes. Set `CHECK_COUNT=2` for the short CPU baseline.
+- Wrangler 4.137.0 accepted the disabled template in an offline dry run. Its `secret bulk` command
+  reads JSON from stdin when no file is supplied. The Node check needs no Wrangler login.
+  Neither an actual secret upload nor a live service check was performed.
 
-It says nothing about Cloudflare's network, HTTP/2 to APNs, Apple's answers, CPU time or quotas.
+It says nothing about Cloudflare's network, HTTP/2 to APNs, Apple's answers, hosted CPU time or quotas.

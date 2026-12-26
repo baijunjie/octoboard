@@ -14,7 +14,7 @@ const config :Workerd.Config = (
   ],
 );
 
-const compatibilityDate :Text = "2026-10-01";
+const compatibilityDate :Text = "2026-09-21";
 
 const check :Workerd.Worker = (
   modules = [
@@ -46,8 +46,9 @@ const check :Workerd.Worker = (
     (name = "APNS_KEY", fromEnvironment = "CHECK_APNS_KEY"),
     (name = "APNS_PUBLIC_KEY", fromEnvironment = "CHECK_APNS_PUBLIC_KEY"),
     (name = "TOKEN_KEY", fromEnvironment = "CHECK_TOKEN_KEY"),
-    (name = "DAEMON_ADMISSION", text = "allowlist"),
-    (name = "DAEMON_KEYS", fromEnvironment = "CHECK_DAEMON_KEY"),
+    (name = "DAEMON_ADMISSION", text = "open"),
+    (name = "CHECK_COUNT", fromEnvironment = "CHECK_COUNT"),
+    (name = "CHECK_PUBLIC_KEY", fromEnvironment = "CHECK_DAEMON_KEY"),
     (name = "DAEMON_PRIVATE_KEY", fromEnvironment = "CHECK_DAEMON_PRIVATE_KEY"),
   ],
   durableObjectNamespaces = [(className = "ProbedState", uniqueKey = "octoboard-push-runtime-check", enableSql = true)],

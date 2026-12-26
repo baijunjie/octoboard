@@ -130,6 +130,26 @@ daemon stays on loopback: through an SSH forward of the owner-only Unix socket t
 browser opens `http://127.0.0.1:<port>`, a secure context with no TLS, and the daemon serves the UI from that same
 origin as its WebSocket endpoints.
 
+## Remote notification trust and cost
+
+A suspended phone cannot rely on a live SSH connection. A relay keeps the APNs signing key away
+from distributed binaries. The client trusts only the service origin, topic and environment approved
+by its build. The daemon and installation sign separately. A one-use grant exchanged over the
+paired connection binds them before delivery. Keys establish possession. Without App Attest the
+relay cannot verify an official client or prevent someone minting many identities. The operator
+and hosting provider remain trusted with routing metadata and device tokens. Alerts use fixed
+templates and opaque identifiers. Opening one resolves its target over the trusted connection.
+
+The approved service at `https://push.octoboard.dev` uses Cloudflare Free. One SQLite-backed object
+serializes replay checks, reservations and occurrence claims across computers. It also concentrates
+the load and failure risk. Daily ceilings of 100 per computer and installation, 2,000 global attempts,
+a smaller new-binding budget and independent revocation capacity constrain abuse. At the configured
+ceilings the [sizing model](../apps/push-worker/README.md#local-measurements-and-capacity-estimate)
+estimates 61,250 row writes daily. Rejected traffic still costs requests and CPU. Monitor those,
+retain the ability to pause enrollment or sending, and remeasure on the hosted runtime.
+Connected clients can deliver new events locally during quota pauses. Already assigned events keep
+their original route to avoid duplicate alerts.
+
 ## Why the daemon is split out
 
 Session processes are owned by the daemon's side rather than by the window: the daemon runs them in process holders

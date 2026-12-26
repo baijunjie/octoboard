@@ -81,7 +81,7 @@ export function createStorage() {
 /** What the scripted APNs answers. Written from Apple's documentation, not captured. */
 export const apnsAnswer = (status, body) => new Response(body ? JSON.stringify(body) : null, { status, headers: { "apns-id": "00000000-0000-0000-0000-000000000000" } });
 
-export async function createDeployment({ released = true, env: overrides = {} } = {}) {
+export async function createDeployment({ released = true, shipped = false, env: overrides = {} } = {}) {
   mock.timers.enable({ apis: ["Date"], now: START });
   const daemons = [await createSigner(), await createSigner()];
   const phones = [await createSigner(), await createSigner()];
@@ -142,7 +142,7 @@ export async function createDeployment({ released = true, env: overrides = {} } 
     },
     send: (daemon, binding, { occurrence = crypto.randomUUID(), kind = "waiting", expires_at = seconds() + 3600 } = {}, options) => deployment.call(daemon, "/v1/send", { binding, occurrence, kind, expires_at }, options),
   };
-  const worker = released ? createWorker({ released, fetch: deployment.fetch, now: () => Date.now() }) : shippedWorker;
+  const worker = shipped ? shippedWorker : createWorker({ released, fetch: deployment.fetch, now: () => Date.now() });
   deployment.restart();
   return deployment;
 }

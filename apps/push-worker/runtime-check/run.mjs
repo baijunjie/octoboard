@@ -36,6 +36,7 @@ const daemon = generateKeyPairSync("ed25519");
 const apple = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const { x, y } = apple.publicKey.export({ format: "jwk" });
 const keys = {
+  CHECK_COUNT: process.env.CHECK_COUNT ?? "100",
   CHECK_DAEMON_KEY: daemon.publicKey.export({ format: "jwk" }).x,
   CHECK_DAEMON_PRIVATE_KEY: daemon.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
   CHECK_APNS_KEY: apple.privateKey.export({ format: "pem", type: "pkcs8" }),
@@ -43,6 +44,6 @@ const keys = {
   CHECK_TOKEN_KEY: randomBytes(32).toString("base64url"),
 };
 const config = path.join(path.dirname(fileURLToPath(import.meta.url)), "config.capnp");
-const { status, signal, error } = sandboxed(binary, ["test", "--experimental", `--directory-path=state=${state}`, config], { stdio: "inherit", env: keys });
+const { status, signal, error } = sandboxed("/usr/bin/time", ["-p", binary, "test", "--experimental", `--directory-path=state=${state}`, config], { stdio: "inherit", env: keys });
 if (error || signal) console.error(`workerd did not finish: ${error?.message ?? signal}`);
 process.exit(status ?? 1);

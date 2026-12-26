@@ -163,8 +163,10 @@ export class PushState {
     ];
     const day = now - now % DEPLOYMENT_SENDS.window;
     const reset = day + DEPLOYMENT_SENDS.window;
+    const keys = user.map(([key]) => key);
+    const usage = this.#store.all("SELECT subject, reserved, settled FROM daily WHERE day = ? AND subject IN (?, ?, ?)", day, ...keys);
     for (const [key, limit, scope] of user) {
-      const [used] = this.#store.all("SELECT reserved, settled FROM daily WHERE subject = ? AND day = ?", key, day);
+      const used = usage.find((row) => row.subject === key);
       if (used?.reserved >= limit.max && used.settled < limit.max) return { error: "rate_limited", retry_after: 60 };
       if (used?.reserved >= limit.max) return { error: "daily_limit", scope, reset_at: reset, retry_after: reset - now };
     }
@@ -175,12 +177,13 @@ export class PushState {
     if (over) return over;
     // The settlement can arrive after midnight or after the token changed. Refund only the
     // original subjects and day. Deployment and hourly budgets count attempts even on refusal.
-    for (const [key] of user) {
-      this.#store.all(
-        "INSERT INTO daily VALUES (?, ?, 1, 0) ON CONFLICT(subject) DO UPDATE SET day = excluded.day, reserved = CASE WHEN day = excluded.day THEN reserved + 1 ELSE 1 END, settled = CASE WHEN day = excluded.day THEN settled ELSE 0 END",
-        key, day,
-      );
-    }
+    this.#store.all(
+      `INSERT INTO daily VALUES (?, ?, 1, 0), (?, ?, 1, 0), (?, ?, 1, 0)
+       ON CONFLICT(subject) DO UPDATE SET day = excluded.day,
+         reserved = CASE WHEN day = excluded.day THEN reserved + 1 ELSE 1 END,
+         settled = CASE WHEN day = excluded.day THEN settled ELSE 0 END`,
+      keys[0], day, keys[1], day, keys[2], day,
+    );
     const reservation = { user, day };
     // This alert is the probe. The rest starts again before it leaves, so every other one waits for its outcome, also
     // when that never comes.
@@ -197,13 +200,20 @@ export class PushState {
     return this.#store.transaction(() => {
       const now = this.#seconds();
       let exhausted;
-      for (const [key, limit, scope] of reservation.user) {
-        if (outcome === "accepted" || outcome === "unknown") {
-          const [usage] = this.#store.all("UPDATE daily SET settled = settled + 1 WHERE subject = ? AND day = ? RETURNING settled", key, reservation.day);
-          if (usage?.settled >= limit.max) exhausted ??= { scope, reset_at: reservation.day + DEPLOYMENT_SENDS.window };
-        } else {
-          this.#store.all("UPDATE daily SET reserved = reserved - 1 WHERE subject = ? AND day = ?", key, reservation.day);
+      const keys = reservation.user.map(([key]) => key);
+      if (outcome === "accepted" || outcome === "unknown") {
+        const usage = this.#store.all(
+          "UPDATE daily SET settled = settled + 1 WHERE day = ? AND subject IN (?, ?, ?) RETURNING subject, settled", reservation.day, ...keys,
+        );
+        // Preserve daemon priority even when SQLite returns rows in another order.
+        for (const [key, limit, scope] of reservation.user) {
+          if (usage.find((row) => row.subject === key)?.settled >= limit.max) {
+            exhausted = { scope, reset_at: reservation.day + DEPLOYMENT_SENDS.window };
+            break;
+          }
         }
+      } else {
+        this.#store.all("UPDATE daily SET reserved = reserved - 1 WHERE day = ? AND subject IN (?, ?, ?)", reservation.day, ...keys);
       }
       const record = (state, retryAt = null) => this.#store.all(
         "UPDATE occurrences SET state = ?, reason = ?, retry_at = ? WHERE binding = ? AND occurrence = ?", state, reason, retryAt, binding, occurrence,
@@ -298,8 +308,10 @@ export class PushState {
    */
   #count(budgets) {
     const now = this.#seconds();
+    // Only the number of placeholders varies. All scopes, including external identifiers, stay bound.
+    const stored = this.#store.all(`SELECT * FROM counters WHERE scope IN (${budgets.map(() => "?").join(",")})`, ...budgets.map(([scope]) => scope));
     const uses = budgets.map(([scope, { window, max }, subject]) => {
-      const [row] = this.#store.all("SELECT * FROM counters WHERE scope = ?", scope);
+      const row = stored.find((entry) => entry.scope === scope);
       const start = window === DEPLOYMENT_SENDS.window ? now - now % window : now;
       const current = row && row.window_start + window > now ? row : { window_start: start, count: 0 };
       return { scope, subject, ...current, full: current.count >= max, frees_at: current.window_start + window };
@@ -308,9 +320,10 @@ export class PushState {
     const daily = full.find((use) => use.subject);
     if (daily) return { error: "daily_limit", scope: daily.subject, reset_at: daily.frees_at, retry_after: daily.frees_at - now };
     if (full.length > 0) return { error: "rate_limited", retry_after: Math.max(...full.map((use) => use.frees_at)) - now };
-    for (const { scope, window_start: start, count } of uses) {
-      this.#store.all("INSERT OR REPLACE INTO counters (scope, window_start, count) VALUES (?, ?, ?)", scope, start, count + 1);
-    }
+    this.#store.all(
+      `INSERT OR REPLACE INTO counters (scope, window_start, count) VALUES ${uses.map(() => "(?, ?, ?)").join(",")}`,
+      ...uses.flatMap(({ scope, window_start: start, count }) => [scope, start, count + 1]),
+    );
     return undefined;
   }
 

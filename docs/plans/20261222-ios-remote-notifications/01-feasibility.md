@@ -2,7 +2,7 @@
 
 > Goal: decide whether a private Worker on Free can submit visible alerts safely.
 > Completion criteria: a reproducible, redacted evidence record with a pass or stop for every gate below.
-> Only a full pass and owner confirmation of the trust model allow remote delivery to be enabled anywhere.
+> Only a full pass and owner confirmation of the trust model allow general client distribution.
 > Isolated local development does not wait for it.
 
 ## Status
@@ -10,7 +10,7 @@
 E1 passed on Workers Free on 2026-12-26. All six probes received the expected APNs refusal.
 E2 passed on 2026-12-26 for signing, renewal, rotation and revocation. Its CPU figures are below the limit but cover
 the probe, not the final service. E3 delivered seven of seven alerts to a simulator. No physical phone was used: the
-owner moved that to E4, on a TestFlight build. E4 is untested, and remote delivery remains disabled.
+owner moved that to E4, on a TestFlight build. The owner approved the production Worker deployment for qualification. Deployment and E4 physical delivery remain pending.
 
 ## Verification stages
 

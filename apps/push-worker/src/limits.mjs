@@ -1,5 +1,5 @@
-// Budgets and lifetimes, in seconds unless the name says otherwise. They are proposals sized against the Free plan's
-// daily quotas and are measured by nothing yet (README.md, "Limits").
+// Budgets and lifetimes, in seconds unless the name says otherwise. Sized against the Free plan's daily quotas.
+// Local measurements and remaining hosted checks are documented separately (README.md, "Limits").
 
 export const MAX_BODY_BYTES = 4096;
 /** How far a request's timestamp may be from the service's clock, either way. */

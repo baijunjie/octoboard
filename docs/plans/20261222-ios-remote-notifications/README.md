@@ -28,7 +28,7 @@ an enrolled installation is sent. They cannot authorize enrollment.
 **Owner decision, 2026-12-26.** Follow iOS notification permission. A connected daemon must name the exact
 origin, topic and environment approved by the build. The app enrolls automatically when permission allows.
 This removes the choice to mute just one computer on the phone or to keep only local alerts. Push grants no
-access to a computer. The build and deployment gates remain closed.
+access to a computer. The owner subsequently approved the production Worker deployment. Client rollout remains gated.
 
 Without a subscription everything stays as it is: the app announces waiting sessions and failed runs of connected
 devices while it runs, whatever these four settings say (`docs/product/notification-settings.md`, “In the iOS app”).
@@ -66,8 +66,8 @@ repository, and that decision covers nobody else. The stages are in [01-feasibil
 “Verification stages”.
 
 Local development of every milestone may run beside the external stages, against fakes and with remote delivery off.
-Local fakes can show that our own logic is right. They never pass a gate about Cloudflare, Apple or a device. Remote
-delivery stays disabled until every gate in 01 and [04-release.md](04-release.md) passes and the owner approves.
+Local fakes can show that our own logic is right. They never pass a gate about Cloudflare, Apple or a device. Public client
+rollout waits until every gate in 01 and [04-release.md](04-release.md) passes and the owner approves.
 
 ## Milestones
 

@@ -1,6 +1,6 @@
 # Qualify the release and rehearse rollback
 
-> Goal: decide whether to enable remote delivery for the official open deployment.
+> Goal: qualify the approved deployment and decide when clients can ship.
 > Completion criteria: record build, daemon and Worker versions, environment, expected and observed results,
 > sanitized evidence and owner approval. Any failed gate keeps remote delivery disabled.
 
@@ -11,7 +11,11 @@ from a local fake or a simulated notification is recorded as local and leaves th
 ## Implementation plan
 
 - [x] Add desktop release configuration, private automatic identities, explicit Worker admission
-  modes and local quota tests. Default builds and the shipped Worker remain off.
+  modes and local quota tests. Default builds and the deployment template remain off.
+- [x] Owner approved the open Free deployment at `https://push.octoboard.dev`, with 100 alerts per
+  computer and installation and 2,000 attempts globally per UTC day. Enable explicit Worker modes.
+  Record [local workerd costs](../../../apps/push-worker/README.md#local-measurements-and-capacity-estimate).
+- [ ] Operator deploys, supplies secrets, checks off, drain and on, and verifies production routing.
 - [ ] Measure the estimates in the Worker README with representative load and confirm registration,
   blocking, pause, UTC rollover and revocation against an authorized deployment.
 
@@ -41,7 +45,7 @@ from a local fake or a simulated notification is recorded as local and leaves th
   Rehearse disabling sends, stopping enrollment, revoking bindings and keys, purging retained records and
   returning to local notifications without requiring a new phone build. Verify outstanding alerts are harmless.
 - [ ] Review the results with the owner. Block release on unresolved trust, billing, transport, privacy,
-  duplicate delivery or routing failures. Require separate approval for any deployment or expansion.
+  duplicate delivery or routing failures. Require separate approval for expansion or client distribution.
 
 ## Notes for the developer
 

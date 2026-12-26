@@ -6,9 +6,9 @@ const ECDSA = { name: "ECDSA", namedCurve: "P-256" };
 
 /** Signs provider tokens. `fingerprint` changes with any setting APNs could have refused. */
 export function createProvider({ environment, topic, teamId, keyId, key }) {
-  let signer;
+  let signer, fingerprint;
   return {
-    fingerprint: () => sha256(utf8([environment, topic, teamId, keyId, key].join("\n"))),
+    fingerprint: () => fingerprint ??= sha256(utf8([environment, topic, teamId, keyId, key].join("\n"))),
     async sign(issuedAt) {
       signer ??= await crypto.subtle.importKey("pkcs8", pemBytes(key), ECDSA, false, ["sign"]);
       const part = (value) => toBase64Url(utf8(JSON.stringify(value)));

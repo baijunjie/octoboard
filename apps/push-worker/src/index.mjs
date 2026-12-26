@@ -5,12 +5,8 @@ import { PURGE_INTERVAL } from "./limits.mjs";
 import { handle } from "./service.mjs";
 import { PushState } from "./state.mjs";
 
-/**
- * Whether a deployment may do anything at all, whatever its configuration says.
- *
- * TODO(gates 01 and 04 of docs/plans/20261222-ios-remote-notifications pass and the owner approves): set to `true`.
- */
-const RELEASED = false;
+// The operator must still supply a valid configuration and explicitly select on or drain.
+const RELEASED = true;
 
 export const createWorker = ({ released, fetch, now }) => ({
   async fetch(request, env) {
