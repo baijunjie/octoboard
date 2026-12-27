@@ -13,7 +13,7 @@ import { PANE_INSET_MS } from "./layout/paneDockMotion";
 import { workspaceOf, markdownContent, pageOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { PlatformProvider } from "./platform/react";
 import { partSelector } from "./primitives";
-import type { ClientRequestBody, Event, Project } from "./protocol";
+import type { ClientRequestBody, Event, PageContent, Project } from "./protocol";
 import { applyDaemonEvent, DaemonProvider, type Daemon } from "./store";
 import { defaultDaemonReply, testDaemon } from "./test/testDaemon";
 import { ThemeProvider } from "./preferences/theme";
@@ -85,7 +85,8 @@ function mountApp(narrow = false) {
   };
   // Each page is newer than the one before, as the daemon stamps them, so the newest is the last pushed.
   let pushed = 0;
-  const push = (session: string, id: string) => receive({ type: "page_created", page: pageOf(id, session, markdownContent(id), -pushed++) });
+  const push = (session: string, id: string, content: PageContent = markdownContent(id)) =>
+    receive({ type: "page_created", page: pageOf(id, session, content, -pushed++) });
   return { request, receive, push, resnapshot };
 }
 
@@ -164,7 +165,8 @@ it("preserves the report reader through arrivals and the Questions card restorin
   fakeTimers();
   const { push, receive } = mountApp();
   await pressElement(row("First work"));
-  await push("s-one", "first");
+  // A selectable block that does not change nodes when the Markdown renderer finishes loading.
+  await push("s-one", "first", { body: [{ type: "copyable", text: "first", monospace: false }] });
   const report = reportCard()!;
   expect(report.hasAttribute("data-panel-maximized")).toBe(true);
   const scroll = () => reportCard()!.querySelector<HTMLElement>("[data-find-region]")!;
@@ -174,7 +176,7 @@ it("preserves the report reader through arrivals and the Questions card restorin
   act(() => {
     view.focus();
     view.scrollTop = 35;
-    selection.selectAllChildren(view.querySelector("p")!);
+    selection.selectAllChildren(view.querySelector("pre")!);
   });
   const stillReading = () => {
     expect(scroll()).toBe(view);
