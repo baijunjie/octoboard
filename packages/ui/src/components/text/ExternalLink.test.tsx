@@ -202,3 +202,9 @@ it("keeps unsafe destinations as noninteractive text", () => {
   const unsafe = mount(<ExternalLink href="javascript:alert(1)">Unsafe</ExternalLink>);
   expect(unsafe).toBeNull();
 });
+
+it("explains that Direct does not support forwarding loopback links", async () => {
+  const direct = await alertForOpenFailure(new LinkForwardError("direct", 3000));
+  expect(plain(direct.alert)).toContain("Direct connection does not support forwarding local addresses.");
+  expect(plain(direct.alert)).not.toContain("SSH server");
+});

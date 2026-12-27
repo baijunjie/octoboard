@@ -4817,7 +4817,11 @@ mod targeted_install {
         let (state, installation, _dir) = enabled("targeted-no-check", host.clone());
         assert_eq!(state.daemon_update.status().unwrap().available, None);
 
-        requested(&state, VERSION).await.unwrap();
+        let grant = octoboard_direct::CancellationToken::new();
+        let paired = state.for_grant(grant.clone());
+        requested(&paired, VERSION).await.unwrap();
+        assert!(paired.owns_job());
+        grant.cancel();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })

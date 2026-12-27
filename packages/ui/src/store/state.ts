@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from "zustand";
 
 import type { ConnectionState } from "../daemon-client";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Workspace, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Workspace, type DaemonUpdateStatus, type DirectDevice, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
 import type { ShownHeldMessage, ShownQueuedMessage } from "./boxWaits";
 import { NO_RANK_ENTRIES, type RankEntries } from "../sessions/order";
 import type { SessionRequest } from "./sessionRequests";
@@ -261,6 +261,11 @@ export interface State {
    * daemon offers none (anything but the desktop application's own daemon on a host with owner sockets, and before
    * the first snapshot), so there is nothing to show. Runtime state of the daemon, never stored here. */
   remoteAccess: RemoteAccess | null;
+  /** Connectivity changes may repeat the same management revision. Only public broadcasts live here. */
+  directEpoch: number;
+  directNotices: DirectDevice[];
+  directNoticeHeld?: boolean;
+  directNoticeSkip?: string;
   /** Every shell terminal the daemon holds, running or exited, keyed by id, in the order the
    * daemon lists them (oldest first) and then as created. Live state of the daemon: a `snapshot`
    * names them all again, and one goes only on `shell_terminal_deleted` or with its project. */
@@ -331,6 +336,8 @@ const initialState: State = {
   daemonUpdate: null,
   daemonUpdateStale: false,
   remoteAccess: null,
+  directEpoch: 0,
+  directNotices: [],
   shellTerminals: new Map(),
   queuedAccountSwitches: new Set(),
   rankEntries: NO_RANK_ENTRIES,

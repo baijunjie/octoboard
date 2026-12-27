@@ -31,9 +31,10 @@ export type UpdateStage =
  * to as it closes; a question that comes up as an update's answer, or offers one, is not entered with Enter
  * (`unprompted`).
  */
-export function RemoteDaemonMismatchDialog({ name, mismatch, update, busy, onOpenInBrowser, onShowUpdates, onUpdate, onLater, onClose }: {
+export function RemoteDaemonMismatchDialog({ direct, name, mismatch, update, busy, onOpenInBrowser, onShowUpdates, onUpdate, onLater, onClose }: {
   /** The saved daemon's name, as a chip. */
   name: React.ReactNode;
+  direct?: "only" | "both";
   mismatch: GenerationMismatch;
   update: UpdateStage | undefined;
   /** An update of this daemon is running, whichever dialog started it: the dialog is busy until it ends. */
@@ -57,7 +58,14 @@ export function RemoteDaemonMismatchDialog({ name, mismatch, update, busy, onOpe
     />
   );
   let props: ConfirmDialogProps;
-  if (update?.kind === "interrupts") {
+  if (direct === "only") {
+    props = {
+      title: t("remoteDaemons.mismatch.title"), errorTitle: t("remoteDaemons.error.failed.title"),
+      subject, message: t(older ? "remoteDaemons.mismatch.older" : "remoteDaemons.mismatch.newer"),
+      hideCancel: true, confirmLabel: t(older ? "common.close" : "remoteDaemons.mismatch.goToUpdates"),
+      onConfirm: async () => older ? onClose() : onShowUpdates(), onCancel: onClose,
+    };
+  } else if (update?.kind === "interrupts") {
     props = { ...restartQuestion(t, providers, { name, restart: update.restart, onRestart: () => onUpdate("update_and_restart"), onLater }), resetKey: "restart" };
   } else if (older && mismatch.updateOffered && update?.kind !== "unavailable") {
     const installed = update?.kind === "installed";
@@ -67,7 +75,7 @@ export function RemoteDaemonMismatchDialog({ name, mismatch, update, busy, onOpe
       resetKey: installed ? "installed" : "offered",
       unprompted: true,
       hideCancel: true,
-      otherAction: { label: t("remoteDaemons.browser.open"), onPress: onOpenInBrowser },
+      otherAction: { label: t(direct ? "remoteDaemons.direct.browser" : "remoteDaemons.browser.open"), onPress: onOpenInBrowser },
       subject,
       message: (
         <p>
@@ -75,7 +83,7 @@ export function RemoteDaemonMismatchDialog({ name, mismatch, update, busy, onOpe
           {`${t("common.sentenceSeparator")}${t("remoteDaemons.mismatch.browser")}`}
         </p>
       ),
-      confirmLabel: t(installed ? "remoteDaemons.mismatch.update.restart" : "remoteDaemons.mismatch.update.confirm"),
+      confirmLabel: t(installed ? "remoteDaemons.mismatch.update.restart" : direct ? "remoteDaemons.direct.update" : "remoteDaemons.mismatch.update.confirm"),
       // Run again once installed, it restarts the daemon into the version where that interrupts nothing, and otherwise
       // asks again.
       onConfirm: () => onUpdate("update"),
@@ -90,7 +98,7 @@ export function RemoteDaemonMismatchDialog({ name, mismatch, update, busy, onOpe
       otherAction: older ? undefined : { label: t("remoteDaemons.mismatch.goToUpdates"), onPress: onShowUpdates },
       subject,
       message: `${t(older ? "remoteDaemons.mismatch.older" : "remoteDaemons.mismatch.newer")}${t("common.sentenceSeparator")}${t("remoteDaemons.mismatch.browser")}`,
-      confirmLabel: t("remoteDaemons.browser.open"),
+      confirmLabel: t(direct ? "remoteDaemons.direct.browser" : "remoteDaemons.browser.open"),
       onConfirm: async () => onOpenInBrowser(),
       onCancel: onClose,
     };

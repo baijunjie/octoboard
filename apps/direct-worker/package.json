@@ -1,0 +1,17 @@
+{
+  "name": "@octoboard/direct-worker",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-timeout=30000 test/*.test.mjs",
+    "local": "node deployment/local.mjs",
+    "operator": "node deployment/operator.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "2.2.0",
+    "@noble/hashes": "2.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261001.0-alpha"
+  }
+}

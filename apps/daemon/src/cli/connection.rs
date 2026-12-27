@@ -130,7 +130,7 @@ fn chosen_host(
 /// The QR code of `text`, as lines of terminal text, two rows of modules to a line, with a quiet
 /// zone of two modules around it. Dark modules are drawn with block characters; with `color`, every
 /// line is set to black on bright white, so that the code reads the same on a dark terminal.
-fn qr_lines(text: &str, color: bool) -> Result<Vec<String>> {
+pub(super) fn qr_lines(text: &str, color: bool) -> Result<Vec<String>> {
     const QUIET: usize = 2;
     let modules = qr_modules(text)?;
     let width = modules.len();

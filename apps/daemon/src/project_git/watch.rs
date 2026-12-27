@@ -592,7 +592,7 @@ pub fn add(state: &Arc<AppState>, project: &Project) {
     if !state.git_watch.wants(&project.id) {
         return;
     }
-    let state = state.clone();
+    let state = state.daemon_state();
     let project = project.clone();
     tokio::task::spawn_blocking(move || watch_now(&state, &project));
 }

@@ -192,7 +192,7 @@ fn remove_branches_once_stopped(
     if sessions.is_empty() {
         return;
     }
-    let state = Arc::clone(state);
+    let state = state.daemon_state();
     // Counted from here, while the request still holds its admission, so that a planned stop
     // waits for the removal and the removal does not start once it has stopped waiting.
     let covered = state.track_change();

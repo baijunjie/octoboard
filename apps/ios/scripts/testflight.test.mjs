@@ -12,8 +12,8 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const ios = path.join(root, "apps/ios");
   const copy = (file) => copyFileSync(source(`../../../${file}`), path.join(root, file));
-  for (const dir of ["apps/ios/scripts", "scripts/lib"]) mkdirSync(path.join(root, dir), { recursive: true });
-  for (const file of ["apps/ios/scripts/testflight.sh", "apps/ios/scripts/push-config.mjs", "apps/ios/project.yml", "scripts/lib/env.mjs", "scripts/lib/git.mjs"]) copy(file);
+  for (const dir of ["apps/ios/scripts", "scripts/lib", "config"]) mkdirSync(path.join(root, dir), { recursive: true });
+  for (const file of ["config/app.json", "apps/ios/scripts/testflight.sh", "apps/ios/scripts/push-config.mjs", "apps/ios/project.yml", "scripts/lib/env.mjs", "scripts/lib/git.mjs"]) copy(file);
   return { root, ios, copy };
 }
 
@@ -80,6 +80,7 @@ function signingFixture(t) {
   const stub = (name, body) => writeFileSync(path.join(ios, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   stub("df", "echo 'disk size used 20000000'");
   stub("sysctl", "echo 1");
+  stub("xcrun", 'test "$1" = lipo && test "$3" = -verify_arch && test "$4" = arm64');
   stub("xcodebuild", 'printf "%s\\n" "$@"; exit 42');
   const credentials = { ASC_KEY_PATH: key, ASC_KEY_ID: "id", ASC_ISSUER_ID: "issuer" };
   const invoke = (action, env = {}) => spawnSync("/bin/bash", ["scripts/testflight.sh", action, ...(action === "upload" ? ["--confirm-upload"] : [])], {
@@ -90,7 +91,7 @@ function signingFixture(t) {
   const prepareApp = () => {
     const app = path.join(ios, "build/testflight/0.3.0-1/Octoboard.xcarchive/Products/Applications/Octoboard.app");
     mkdirSync(app, { recursive: true });
-    for (const file of ["Acknowledgements.txt", "lucide-icons.txt"]) writeFileSync(path.join(app, file), "notice");
+    for (const file of ["Acknowledgements.txt", "lucide-icons.txt", "DirectLicenses.txt"]) writeFileSync(path.join(app, file), "notice");
     writeFileSync(path.join(app, "PrivacyInfo.xcprivacy"), "manifest");
     stub("plutil", `if [ "$1" = -lint ]; then test -s "$2"; exit $?; fi
     if [ "$2" = "$BAD_FIELD" ]; then echo wrong; exit 0; fi
@@ -152,9 +153,11 @@ test("invalid app metadata or missing notices stop both export and upload before
   for (const field of ["CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion", "OctoboardPushEnabled", "OctoboardPushOrigin", "OctoboardPushEnvironment"]) {
     refuse(`${field} mismatch.`, field);
   }
-  for (const file of ["Acknowledgements.txt", "lucide-icons.txt", "PrivacyInfo.xcprivacy"]) {
+  for (const file of ["Acknowledgements.txt", "lucide-icons.txt", "DirectLicenses.txt", "PrivacyInfo.xcprivacy"]) {
     rmSync(path.join(app, file));
     refuse(file === "PrivacyInfo.xcprivacy" ? "Missing or invalid PrivacyInfo.xcprivacy." : `Missing or empty ${file}.`);
     writeFileSync(path.join(app, file), "restored");
   }
+  stub("xcrun", 'if [ "$1" = lipo ]; then exit 1; fi; touch contacted; exit 42');
+  refuse("Missing arm64 executable.");
 });

@@ -58,7 +58,7 @@ vi.mock("./MemorySection", () => ({ MemorySection: () => <p>Memory section</p> }
 vi.mock("./AgentBehaviorSection", () => ({ AgentBehaviorSection: () => <p>Agent behavior</p> }));
 vi.mock("./NotificationsSection", () => ({ NotificationsSection: () => <p>Notifications</p> }));
 vi.mock("./ConfigurationSection", () => ({ ConfigurationSection: () => <p>Configuration</p> }));
-vi.mock("./RemoteAccessSection", () => ({ RemoteAccessSection: () => <p>Remote access section</p> }));
+vi.mock("./RemoteAccessSection", () => ({ AccessContent: () => <p>Remote access section</p> }));
 
 const IDLE_UPDATE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 const UPDATER: UpdaterCapability = { currentVersion: async () => "0.1.0", check: async () => undefined, install: async () => {} };

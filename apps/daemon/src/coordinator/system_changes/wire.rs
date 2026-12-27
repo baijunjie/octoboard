@@ -12,6 +12,8 @@ use crate::protocol::{AgentId, Code, Params};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SystemChange {
+    /// The Direct identity and grant keys, including pending removals.
+    DirectKeys,
     /// An account shares its agent's default configuration, or its last change of sharing is
     /// incomplete: entries of the account's directory `config_dir` are links into the default
     /// account's directory.
@@ -101,6 +103,10 @@ mod tests {
         let fixture: serde_json::Value =
             serde_json::from_str(include_str!("../../../testdata/system_changes_wire.json"))
                 .unwrap();
+        assert_eq!(
+            serde_json::to_value(SystemChange::DirectKeys).unwrap(),
+            fixture["direct_keys"]["change"]
+        );
         let change = SystemChange::AccountSharing {
             account: "acct-1".into(),
             name: "Work".into(),

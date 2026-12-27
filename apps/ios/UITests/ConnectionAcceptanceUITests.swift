@@ -24,9 +24,8 @@ final class ConnectionAcceptanceUITests: UITestCase {
   private func add(
     _ host: AcceptanceHost, named name: String, port: Int? = nil, pastedKey: Bool = false, octoboardd: Bool = false
   ) {
-    // The list's own button opens a menu; the first device is added from the empty list's.
-    if !button("Enter manually").waitForExistence(timeout: 3) { tap("Add remote device") }
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     replaceText(in: field("Same as the host"), with: name)
     replaceText(in: field("Host"), with: "127.0.0.1")
     replaceText(in: field("SSH port"), with: String(port ?? host.sshPort))
@@ -112,8 +111,9 @@ final class ConnectionAcceptanceUITests: UITestCase {
     let host = try AcceptanceHost.read(variable)
     let link = try AcceptanceHost.tell(variable, "connection-link")
     launch(demo: false)
-    tap("Enter manually")
-    tap("Import from Link")
+    tap("Add remote device")
+    tap("SSH link")
+    frontButton("Import from Link").tap()
     let input = field("Connection details")
     input.waitOrFail().tap()
     input.typeText(link)
@@ -194,7 +194,7 @@ final class ConnectionAcceptanceUITests: UITestCase {
   @MainActor
   private func add(_ host: AcceptanceHost, named name: String, borrowingFrom lender: String) {
     tap("Add remote device")
-    tap("Enter manually")
+    tap("SSH link")
     replaceText(in: field("Same as the host"), with: name)
     replaceText(in: field("Host"), with: "localhost")
     replaceText(in: field("SSH port"), with: String(host.sshPort))

@@ -848,19 +848,25 @@ async fn a_switch_writes_what_a_usage_limit_held_into_the_relaunched_process() {
     let started = Arc::new(std::sync::Mutex::new(Vec::<StandIn>::new()));
     let launches = Arc::new(std::sync::Mutex::new(Vec::<Launched>::new()));
 
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = state.for_grant(grant.clone());
     switch_session_account_with(
-        &state,
+        &paired,
         "s",
         Some(Some("claude-a".to_string())),
         None,
         None,
         LaunchEdit::default(),
         || Ok(HashMap::new()),
-        stand_in_launch(&started, &launches, || {}),
+        stand_in_launch(&started, &launches, move || grant.cancel()),
     )
     .await
     .unwrap();
 
+    assert!(paired.store.check_grant().is_err());
+    let record = state.session_record("s").unwrap();
+    assert_eq!(record.account_id.as_deref(), Some("claude-a"));
+    assert_ne!(record.status, SessionStatus::Interrupted);
     let relaunched = state.live_session("s").expect("relaunched");
     assert!(!relaunched.usage_limit.holds());
     let heard = crate::test_support::output_containing(&relaunched, "held-for-the-limit");

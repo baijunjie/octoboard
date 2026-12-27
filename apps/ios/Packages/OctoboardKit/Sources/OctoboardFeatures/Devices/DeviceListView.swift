@@ -3,24 +3,26 @@ import OctoboardProtocol
 import OctoboardTransport
 import SwiftUI
 
-/// What adding a device offers, for the places that show the choices themselves (an empty state).
+/// Shortcuts for the empty state. The toolbar always offers every way to add a device.
 public struct DeviceAddActions {
   public var scan: () -> Void
-  public var manual: () -> Void
+  public var importLink: (() -> Void)?
 
-  public init(scan: @escaping () -> Void, manual: @escaping () -> Void) {
+  public init(scan: @escaping () -> Void, importLink: (() -> Void)? = nil) {
+    self.importLink = importLink
     self.scan = scan
-    self.manual = manual
   }
 }
 
 /// The sheets that add or edit a device.
 private enum DeviceSheet: Identifiable {
   case scan
+  case direct(Device?, scan: Bool = false, paste: Bool = false)
   case form(DeviceDraft)
 
   var id: String {
     switch self {
+    case .direct: "direct"
     case .scan: "scan"
     case .form(let draft): "form-\(draft.base?.id.rawValue ?? "new")"
     }
@@ -51,6 +53,7 @@ struct DeviceListView<Empty: View>: View {
   @Environment(\.localizer) private var l
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.homeWindowWidth) private var windowWidth
+  @Environment(\.homeSidebar) private var homeSidebar
   @Environment(\.usesHomeColumns) private var usesHomeColumns
   @Environment(\.homePicker) private var homePicker
   @State private var selectedID: String?
@@ -88,11 +91,18 @@ struct DeviceListView<Empty: View>: View {
 
   private var saved: SavedDevices { model.saved }
 
+  private func method(_ device: Device) -> String {
+    guard device.direct != nil else { return "SSH · " + l.isolated(device.user + "@" + device.host) }
+    guard device.hasSSH else { return l.app("direct.label") }
+    guard let client = saved.client(of: device), case .connected = client.state else { return l.app("direct.both") }
+    return l.app(client.link.usesDirect ? "direct.active" : "direct.sshActive")
+  }
+
   private var rows: [DeviceRowItem] {
     let savedRows = saved.devices.map {
       DeviceRowItem(
         id: $0.id.rawValue, device: $0, client: saved.client(of: $0), name: $0.displayName,
-        account: "\($0.user)@\($0.host)")
+        account: method($0))
     }
     let known = Set(savedRows.map(\.id))
     let others = model.devices.devices.filter { !known.contains($0.id) }.map {
@@ -103,7 +113,8 @@ struct DeviceListView<Empty: View>: View {
 
   private var addActions: DeviceAddActions {
     DeviceAddActions(
-      scan: { sheet = .scan }, manual: { sheet = .form(DeviceDraft()) })
+      scan: { sheet = saved.directClient == nil ? .scan : .direct(nil, scan: true) },
+      importLink: saved.directClient == nil ? nil : { sheet = .direct(nil, paste: true) })
   }
 
   private var layout: some View {
@@ -135,7 +146,9 @@ struct DeviceListView<Empty: View>: View {
           .listStyle(.sidebar)
           .scrollEdgeFade()
           .homeSidebarTitle(l.devicesTitle)
-          .toolbar { addButton }
+          .toolbar {
+            if !rows.isEmpty || homeSidebar?.binding.wrappedValue != .detailOnly { addButton }
+          }
         } detail: {
           NavigationStack {
             let row = selected
@@ -145,6 +158,9 @@ struct DeviceListView<Empty: View>: View {
                 detail(row, title: title).id(row.id).groupedPageBackground()
               } else {
                 empty(addActions)
+                  .toolbar {
+                    if homeSidebar?.binding.wrappedValue == .detailOnly { addButton }
+                  }
               }
             }
             .navigationDestination(item: $accountTarget, destination: accounts)
@@ -210,7 +226,7 @@ struct DeviceListView<Empty: View>: View {
   private func finishAdding() {
     guard let addedDevice else { return }
     self.addedDevice = nil
-    if usesHomeColumns {
+    if usesHomeColumns && addedDevice.direct == nil {
       select(addedDevice.id.rawValue)
     } else {
       model.openDevice(addedDevice)
@@ -258,14 +274,29 @@ struct DeviceListView<Empty: View>: View {
         failure?.message.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
         presenting: failure
       ) { detail in
-        if detail.message.offersPath, let device = detail.device {
+        if let error = detail.message.direct {
+          if error.offersSSH, let device = detail.device {
+            Button(l.app("direct.retry")) { model.openDevice(device) }
+            if device.hasSSH, saved.client(of: device)?.directFailure?.offersSSH == true {
+              Button(l.app("direct.fallback")) {
+                if let client = saved.switchToSSH(device) { model.openDevice(client) }
+              }
+            }
+          } else if error == .permission {
+            DirectSettingsButton()
+          }
+        } else if detail.message.offersPath, let device = detail.device {
           Button(l.app("devices.error.setPath")) {
             if usesHomeColumns { select(device.id.rawValue) } else { sheet = .form(DeviceDraft(device)) }
           }
         } else if let client = detail.retry {
           Button(l.shared("connection.retry")) { model.openDevice(client) }
         }
-        Button(l.shared("error.acknowledge"), role: .cancel) {}
+        Button(
+          l.shared(
+            detail.message.direct?.offersSSH == true || detail.message.direct == .permission
+              ? "common.cancel" : "error.acknowledge"), role: .cancel
+        ) {}
       } message: { detail in
         Text(verbatim: detail.message.text)
       }
@@ -281,8 +312,9 @@ struct DeviceListView<Empty: View>: View {
 
   @ToolbarContentBuilder private var addButton: some ToolbarContent {
     ToolbarItem(placement: .topBarTrailingCompat) {
-      // An empty compact page is made of these same actions, so its bar leaves them out.
-      if usesHomeColumns || !rows.isEmpty {
+      if saved.directClient != nil {
+        Button(l.shared("remoteDaemons.add"), lucide: .plus) { sheet = .direct(nil) }
+      } else {
         Menu {
           Button(l.app("devices.scanQR"), lucide: .scanQrCode) { sheet = .scan }
           Button(l.app("devices.enterManually"), lucide: .squarePen) {
@@ -342,7 +374,7 @@ struct DeviceListView<Empty: View>: View {
 
   private func detail(_ row: DeviceRowItem, title: String) -> some View {
     Group {
-      if let device = row.device {
+      if let device = row.device, device.hasSSH {
         DeviceEditor(
           draft: Binding(
             get: {
@@ -355,7 +387,12 @@ struct DeviceListView<Empty: View>: View {
             }),
           onSave: { device, confirmed, _ in if saved.save(device, confirmed: confirmed) { draft = nil } },
           onCancel: { draft = nil }, inlineTitle: title
-        ) { connection(row) }
+        ) {
+          connection(row)
+          if saved.directClient != nil, device.direct == nil {
+            DirectAttach(changed: draft != nil) { sheet = .direct(device) }.disabled(draft != nil)
+          }
+        }
       } else {
         Form { connection(row) }
           .scrollEdgeFade()
@@ -499,13 +536,27 @@ struct DeviceListView<Empty: View>: View {
 
   @ViewBuilder private func sheetContent(_ current: DeviceSheet) -> some View {
     switch current {
+    case .direct(let device, let scan, let paste):
+      if let client = saved.directClient {
+        PairDeviceView(
+          model: DirectPairing(
+            saved: saved, client: client, existing: device,
+            kind: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
+            ssh: { sheet = .form($0) }, close: { sheet = nil }, scanning: scan, pasting: paste),
+          open: {
+            addedDevice = $0; sheet = nil
+          })
+      }
     case .scan:
       ScanView(
         onDetails: { sheet = .form(DeviceDraft($0)) },
         onManual: { sheet = .form(DeviceDraft()) }, onCancel: { sheet = nil })
     case .form(let draft):
       DeviceForm(
-        draft: draft,
+        attach: draft.base.flatMap { device in
+          guard saved.directClient != nil, device.direct == nil else { return nil }
+          return { sheet = .direct(device) }
+        }, draft: draft,
         onSave: {
           let done = saved.save($0, confirmed: $1, borrowing: $2)
           if draft.base == nil, done { addedDevice = $0 }
@@ -591,6 +642,7 @@ struct DeviceListView<Empty: View>: View {
           verbatim: l.sentences([
             l.shared("remoteDaemons.removeSubject", l.isolated(device.displayName)),
             l.shared("remoteDaemons.removeMessage"),
+            device.direct != nil ? l.app("direct.remove") : "",
             device.mayHaveKeyLine ? l.shared("remoteDaemons.removeMessage.deviceKey") : "",
             device.mayHaveKeyLine && saved.sharesAccount(device) ? l.app("devices.borrow.othersKeep") : "",
           ])
@@ -647,7 +699,12 @@ struct DeviceListView<Empty: View>: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(verbatim: row.name).foregroundStyle(Color.primary)
         if let account = row.account {
-          SidebarText(account, onTap: onTap).font(.footnote).foregroundStyle(Color.secondary)
+          if row.device?.direct != nil {
+            Text(verbatim: account).font(.footnote).foregroundStyle(Color.secondary)
+              .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+          } else {
+            SidebarText(account, onTap: onTap).font(.footnote).foregroundStyle(Color.secondary)
+          }
         }
         if let version = status.version {
           fittingBadge(l.isolated("v" + version), style: .bordered)
@@ -676,7 +733,7 @@ struct DeviceListView<Empty: View>: View {
 
   private func deviceMenu(_ row: DeviceRowItem, place: MenuPlace) -> some View {
     Menu {
-      if place == .row, let device = row.device {
+      if place == .row, let device = row.device, device.hasSSH {
         Button(l.shared("common.edit"), lucide: .pencil) { sheet = .form(DeviceDraft(device)) }
       }
       Button(l.app("settings.accountsAccess.title"), lucide: .accounts) {

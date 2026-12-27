@@ -86,7 +86,13 @@ pub async fn set(state: &Arc<AppState>, account: Option<String>, share: bool) ->
         if is_done(&current, share) {
             return Ok(());
         }
-        return change(state, &mut locked, &current, share, &account_in_use).await;
+        // Once stopping starts, the daemon owns the recovery of every stopped
+        // session. Keep the request guard through the choice's durable commit.
+        let state = state.clone();
+        return tokio::spawn(async move {
+            change(&state, &mut locked, &current, share, &account_in_use).await
+        })
+        .await?;
     }
 }
 
@@ -311,7 +317,8 @@ async fn change(
         },
         0,
     );
-    let (stopped, not_stopped) = stop(state, account, &to_stop).await;
+    let daemon = state.admit_job()?;
+    let (stopped, not_stopped) = stop(&daemon, account, &to_stop).await;
     // Before anything is recorded: a daemon that is stopping begins no change on disk, and waits
     // for this one until it is done there.
     let on_disk = match not_stopped {
@@ -324,6 +331,7 @@ async fn change(
         Ok(_on_disk) => {
             async {
                 state.store.set_account_sharing(&account.id, share, true)?;
+                let state = &*daemon;
                 broadcast_settings(state)?;
                 state.start_sharing_change(&account.id, progress(SharingPhase::Changing, 0, None));
                 if let Some(hold) = &locked.hold {
@@ -352,7 +360,7 @@ async fn change(
         set_phase(SharingPhase::Resuming, total);
     }
     for session in stopped {
-        resume(state, &mut locked.lock, account, session).await;
+        resume(&daemon, &mut locked.lock, account, session).await;
     }
     if !started {
         // Nothing was recorded or changed: the change did not start.
@@ -668,8 +676,13 @@ async fn turn_off_first(
             continue;
         }
         if shares {
-            let refused = |account: &Account, _, _| still_sharing(account, then);
-            change(state, &mut locked, &current, false, &refused).await?;
+            let state = state.clone();
+            return tokio::spawn(async move {
+                let refused = move |account: &Account, _, _| still_sharing(account, then);
+                change(&state, &mut locked, &current, false, &refused).await?;
+                Ok(Some(locked))
+            })
+            .await?;
         }
         return Ok(Some(locked));
     }

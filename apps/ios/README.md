@@ -14,6 +14,10 @@ See [Shipping Octoboard for iOS](../../docs/ios-testflight.md) for the TestFligh
 - macOS with Xcode 26 or later (swift-format ships with it) and an iOS simulator runtime
   (`xcodebuild -downloadPlatform iOS`).
 - XcodeGen: `brew install xcodegen`.
+- The pinned Rust toolchain and the iOS standard libraries. Run `pnpm --filter @octoboard/direct targets:ios`
+  after installing or changing toolchains. Project generation invokes the same locked builder as
+  `pnpm --filter @octoboard/direct build:ios`. SwiftPM links the static XCFramework for arm64 devices and
+  arm64 or x86_64 simulators. The app ships the dependency notices in `DirectLicenses.txt`.
 - The workspace's Node dependencies: `pnpm install` at the repository root.
 
 ## First build and launch
@@ -33,7 +37,7 @@ Run these commands from the repository root:
   Use the default text size for routine checks and screenshots. Only when explicitly requested, run
   `TEST_RUNNER_OCTOBOARD_LARGE_TEXT=1 pnpm --filter @octoboard/ios test:ui` to include large-text layout checks.
 - `pnpm --filter @octoboard/ios test:packages` — runs the local package's tests on the Mac, without a simulator.
-  It builds only the test product (every test target and the libraries they use): a plain `swift test` also builds the
+  It stages the Rust XCFramework before SwiftPM validates the package, then builds only the test product (every test target and the libraries they use): a plain `swift test` also builds the
   features layer, which uses SwiftUI that macOS lacks and is compiled by `build` and `test`.
 - `pnpm --filter @octoboard/ios lint:swift` — checks the Swift sources with swift-format.
 - `pnpm --filter @octoboard/ios test:scripts` — runs the tests of the generation and build scripts, including the
@@ -197,4 +201,4 @@ profile. The app target's build settings are `OCTOBOARD_PUSH_ENABLED=YES` (selec
 `OCTOBOARD_PUSH_ORIGIN` (one approved canonical HTTPS origin) and `OCTOBOARD_APS_ENVIRONMENT` (`development` for
 sandbox or `production` for distribution). Verify the signed entitlement against that environment. The daemon
 must name the same origin, bundle ID and environment. Enrollment follows iOS notification permission on connection. Never use live
-credentials for local tests. See [release gates](../../docs/plans/20261222-ios-remote-notifications/README.md).
+credentials for local tests. See [distribution checks](../../docs/ios-testflight.md).

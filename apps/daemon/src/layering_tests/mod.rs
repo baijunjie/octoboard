@@ -44,6 +44,7 @@ const LAYERS: &[(&str, &[&str])] = &[
     (
         "foundation",
         &[
+            "authority",
             "blocking_pass",
             "interface_language",
             "loopback",

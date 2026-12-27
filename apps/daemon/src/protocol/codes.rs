@@ -153,6 +153,24 @@ pub mod error_code {
 
     /// A request that is not valid JSON of a known shape.
     pub const UNREADABLE_REQUEST: Code = Code("unreadable_request");
+    // Direct management refusals carry no invitation, handle or remote diagnostic.
+    pub const DIRECT_UNAVAILABLE: Code = Code("direct_unavailable");
+    pub const DIRECT_FORBIDDEN: Code = Code("direct_forbidden");
+    pub const DIRECT_STALE: Code = Code("direct_stale");
+    pub const DIRECT_INVALID_ORIGIN: Code = Code("direct_invalid_origin");
+    pub const DIRECT_ORIGIN_PINNED: Code = Code("direct_origin_pinned");
+    pub const DIRECT_DISABLED: Code = Code("direct_disabled");
+    pub const DIRECT_OFFLINE: Code = Code("direct_offline");
+    pub const DIRECT_BUSY: Code = Code("direct_busy");
+    pub const DIRECT_EXPIRED: Code = Code("direct_expired");
+    pub const DIRECT_CANCELLED: Code = Code("direct_cancelled");
+    pub const DIRECT_REPLAY: Code = Code("direct_replay");
+    pub const DIRECT_MISMATCH: Code = Code("direct_mismatch");
+    pub const DIRECT_UNKNOWN_DEVICE: Code = Code("direct_unknown_device");
+    pub const DIRECT_DISCONNECT_UNSAVED: Code = Code("direct_disconnect_unsaved");
+    pub const DIRECT_KEY_UNAVAILABLE: Code = Code("direct_key_unavailable");
+    pub const DIRECT_INCOMPATIBLE: Code = Code("direct_incompatible");
+    pub const DIRECT_LIMIT: Code = Code("direct_limit");
     /// `set_remote_access`, `set_browser_access`, `rotate_owner_key` or `set_remote_access_port`
     /// was sent to a daemon that offers no remote access (it runs on its own, or its host has no
     /// way in for the browser), remote access to the server form's daemon, which has no such

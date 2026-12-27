@@ -355,19 +355,27 @@ private let home = HostPaths(home: "/home/dev")
     let recorder = Recorder()
     let watcher = RunWatcher(sink: recorder)
     let snapshot = F.snapshot(workspaces: [F.workspace(id: "c-1", name: "Work")])
+    let previous = ScriptedLink(deviceID: "d1") { $0.deliver(snapshot) }
+    let old = DeviceClient(id: "d1", name: "Old", link: previous, errors: ErrorCenter())
+    defer { old.stop() }
+    watcher.follow([old])
+    old.start()
+    await eventually { old.state == .connected }
     let link = ScriptedLink(deviceID: "d1") { $0.deliver(snapshot) }
     let client = DeviceClient(id: "d1", name: "Mac", link: link, errors: ErrorCenter())
     watcher.follow([client])
     client.start()
     await eventually { client.state == .connected }
-    link.current?.deliver(
-      F.frame([
-        "type": "scheduled_task_run_added",
-        "run": [
-          "id": "r-1", "task_id": "t-9", "ran_at": 5, "due_at": NSNull(), "trigger": "run_now", "outcome": failed,
-        ] as F.Fields,
-      ]))
+    let event = F.frame([
+      "type": "scheduled_task_run_added",
+      "run": [
+        "id": "r-1", "task_id": "t-9", "ran_at": 5, "due_at": NSNull(), "trigger": "run_now", "outcome": failed,
+      ] as F.Fields,
+    ])
+    previous.current?.deliver(event)
+    link.current?.deliver(event)
     await eventually { recorder.notices.count == 1 }
+    #expect(recorder.notices.map(\.deviceName) == ["Mac"])
     // A task the device does not hold is not named.
     #expect(recorder.notices.first?.taskID == "t-9" && recorder.notices.first?.taskName == nil)
     watcher.follow([])

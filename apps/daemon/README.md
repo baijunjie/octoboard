@@ -111,8 +111,10 @@ See [Upgrading](../../docs/product/installing-the-server-form.md#upgrading).
 
 ## Remote notifications (unreleased)
 
-Off by default. Local qualification uses an injected fake transport. Do not configure a live service until the
-release gates in [the push plan](../../docs/plans/20261222-ios-remote-notifications/README.md) pass.
+Without a configured service, remote notifications stay off. Local tests use a fake transport.
+Before enabling live delivery, follow the
+[service checks](../push-worker/README.md#production-with-workers-builds) and
+[distribution instructions](../../docs/ios-testflight.md).
 
 At startup the daemon looks in its data directory for `push-config.json`, a JSON object with exactly these fields:
 

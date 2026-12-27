@@ -185,7 +185,7 @@ key is, and so opens everything the launch key opens, except replacing the owner
 uninstalling (listing and clearing what the daemon's features have in effect, which `octoboardd uninstall` and the
 desktop application's own window ask; see "Uninstalling the server form" in `docs/product/daemon-command-line.md`),
 which need the launch key, and changing the
-desktop application's Allow remote access or Allow browser access, which only the owner can do, in the application's
+desktop application's Allow apps to connect over SSH or Allow browser access, which only the owner can do, in the application's
 window or, for browser access, with `octoboardd browser` and the launch key; a connection the owner key opened can
 change neither.
 The daemon's TCP port never accepts it, refusing it as any wrong key (see "Other users of the same machine" above). It
@@ -217,11 +217,11 @@ computer's application reads the new key itself and carries on (see "A dropped c
 
 The daemon the macOS or Windows application runs serves no browser and takes no owner key until the owner turns on
 one of two settings in its Settings, both in the Access section (see
-`docs/product/remote-access-settings.md`) and off to begin with: **Allow remote access**, for another computer reaching this one over SSH, and **Allow browser access**, for a
+`docs/product/remote-access-settings.md`) and off to begin with: **Allow apps to connect over SSH**, for another computer reaching this one over SSH, and **Allow browser access**, for a
 browser at the daemon's loopback browser port. The daemon keeps both, and applies them at its start and at once whenever
 one changes. Either can be on without the other:
 
-- **Allow remote access**, turned on, opens the daemon's socket on macOS and Linux (`~/.octoboard/browser.sock`, under
+- **Allow apps to connect over SSH**, turned on, opens the daemon's socket on macOS and Linux (`~/.octoboard/browser.sock`, under
   the same conditions as the server form's, see "The browser socket" in `docs/product/server-form.md`), and on Windows,
   whose SSH server cannot forward to a socket or a named pipe, its owner pipe, and serves the UI it carries on the socket.
   Another of the owner's computers reaches either through its application and `octoboardd proxy` (see
@@ -264,7 +264,7 @@ connection made through it, leaving the socket as it is (see "Browser access" in
 same port may never be the daemon's own TCP port, which the daemon assigns itself and which never accepts the owner key.
 The application itself never sends the key to this port.
 
-**On Windows**, the owner pipe is the way in Allow remote access opens, as the socket is elsewhere:
+**On Windows**, the owner pipe is the way in Allow apps to connect over SSH opens, as the socket is elsewhere:
 
 - **The owner pipe**, `\\.\pipe\octoboard-owner-<hash of the data directory>`, which another computer's application
   reaches through `octoboardd proxy` run over SSH. The daemon creates it refusing remote clients, owned by and open only

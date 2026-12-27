@@ -48,11 +48,11 @@ import type {
   WindowChromeCapability,
 } from "./index";
 import { tauriHost, type HostFacts } from "./host";
-import { callbackForwardError, ForwardedLinkOpenError, linkForwardError } from "./linkForwardError";
+import { LinkForwardError, callbackForwardError, ForwardedLinkOpenError, linkForwardError } from "./linkForwardError";
 import { remoteFileError } from "./remoteFileError";
 import { shellFailure } from "./shellFailure";
 import { UpdaterError } from "./updaterError";
-import { windowKind } from "./windowKind";
+import { directWindow, windowKind } from "./windowKind";
 
 // Every Tauri module is loaded with a dynamic `import()` and only from here, so a plain browser
 // never fetches them.
@@ -92,7 +92,7 @@ export function tauriPlatform(): PlatformAdapter {
     remoteDaemons: local ? tauriRemoteDaemons() : undefined,
     // Only a remote window has a connection of its own: to make again, and to forward over.
     remoteConnection: kind === "remote" ? tauriRemoteConnection() : undefined,
-    remoteForwards: kind === "remote" ? tauriRemoteForwards() : undefined,
+    remoteForwards: kind === "remote" && !directWindow() ? tauriRemoteForwards() : undefined,
     // Only a remote window has files of a daemon elsewhere to copy.
     remoteFiles: kind === "remote" ? tauriRemoteFiles() : undefined,
     backgroundRun: host.runInBackground ? tauriBackgroundRun() : undefined,
@@ -562,7 +562,9 @@ function tauriLinks(remote: boolean): LinkCapability {
         try {
           address = await invoke<string>("remote_link_address", { url });
         } catch (failure) {
-          throw linkForwardError(failure) ?? failure;
+          const reason = linkForwardError(failure);
+          if (directWindow() && reason?.kind === "disconnected") throw new LinkForwardError("direct", reason.port);
+          throw reason ?? failure;
         }
       }
       try {
@@ -574,9 +576,10 @@ function tauriLinks(remote: boolean): LinkCapability {
   };
 }
 
-/** The SSH connection this remote window's daemon is reached over. */
+/** Connection controls shared by remote windows. */
 function tauriRemoteConnection(): RemoteConnectionCapability {
   return {
+    direct: directWindow(),
     async retryNow() {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("remote_connection_retry");
@@ -689,6 +692,10 @@ function tauriRemoteLogin(): RemoteLoginCapability {
 
 function tauriRemoteDaemons(): RemoteDaemonsCapability {
   return {
+    async direct(request) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke("remote_direct", { request });
+    },
     async list() {
       const { invoke } = await import("@tauri-apps/api/core");
       return invoke<RemoteDaemonEntry[]>("remote_daemons_list");

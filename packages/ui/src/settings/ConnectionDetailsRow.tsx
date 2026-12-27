@@ -69,7 +69,7 @@ export function ConnectionDetailsRow({ remoteAccess, connection, target }: { rem
         description={
           <Message
             id={authority ? "settings.remoteAccess.connection.descriptionPick" : "settings.remoteAccess.connection.description"}
-            params={{ addRemoteDaemon: <InlineReference>{t("remoteDaemons.add")}</InlineReference>, fillIn: <InlineReference>{t("remoteDaemons.form.details.fill")}</InlineReference> }}
+            params={{ addRemoteDaemon: <InlineReference>{t("remoteDaemons.add")}</InlineReference>, ssh: <InlineReference>{t("remoteDaemons.direct.ssh")}</InlineReference>, fillIn: <InlineReference>{t("remoteDaemons.form.details.fill")}</InlineReference> }}
           />
         }
         below={

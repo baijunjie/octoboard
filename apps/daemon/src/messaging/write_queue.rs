@@ -30,7 +30,7 @@ pub(crate) const HELD_SHAPED: &str =
 
 /// A session's queue paused by [`AppState::pause_outbox`].
 pub struct OutboxPause {
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
     id: String,
 }
 
@@ -140,7 +140,7 @@ impl WriteHold {
 /// held ([`AppState::hold_outbox_for_restart`]) goes as what is queued for any process that ends
 /// goes, with nothing announced.
 pub struct OutboxHold {
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
     id: String,
     kind: HoldKind,
     successor: std::sync::Mutex<Option<String>>,
@@ -214,7 +214,7 @@ impl Drop for OutboxHold {
             return;
         };
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            let (state, id) = (self.state.clone(), target.clone());
+            let (state, id) = (self.state.daemon_state(), target.clone());
             let status = state.agent_status(&record);
             runtime.spawn_blocking(move || state.flush_outbox(&id, status));
         }
@@ -945,7 +945,7 @@ impl AppState {
         // What was kept in the store is now in the session, or at least in its input box.
         let written = self.outbox.take_written();
         if !written.is_empty() {
-            if let Err(err) = self.store.delete_kept_messages(&written) {
+            if let Err(err) = self.forget_delivered_messages(&written) {
                 tracing::warn!(
                     session = %id, %err,
                     "deleting information written into a session failed"
@@ -1119,7 +1119,7 @@ impl AppState {
     /// for a PTY write: every agent gives its hooks a few seconds and renders a timed-out one to
     /// the user.
     pub fn spawn_flush_outbox(self: &Arc<Self>, id: &str, status: SessionStatus) {
-        let state = self.clone();
+        let state = self.daemon_state();
         let id = id.to_string();
         tokio::task::spawn_blocking(move || state.flush_outbox(&id, status));
     }
@@ -1141,7 +1141,7 @@ impl AppState {
     pub fn pause_outbox(self: &Arc<Self>, id: &str) -> OutboxPause {
         self.outbox.pause(id);
         OutboxPause {
-            state: self.clone(),
+            state: self.daemon_state(),
             id: id.to_string(),
         }
     }
@@ -1165,7 +1165,7 @@ impl AppState {
     fn hold_outbox_for(self: &Arc<Self>, id: &str, kind: HoldKind) -> OutboxHold {
         self.outbox.hold(id, kind);
         OutboxHold {
-            state: self.clone(),
+            state: self.daemon_state(),
             id: id.to_string(),
             kind,
             successor: std::sync::Mutex::new(None),

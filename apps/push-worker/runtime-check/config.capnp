@@ -37,6 +37,8 @@ const check :Workerd.Worker = (
     (name = "RATE_LIMITER", service = "limiter"),
     (name = "PUSH_STATE", durableObjectNamespace = "ProbedState"),
     (name = "PUSH_MODE", text = "on"),
+    (name = "REGISTRATION", text = "on"),
+    (name = "BLOCKED_KEYS", text = ""),
     (name = "PUSH_ORIGIN", text = "https://push.example.test"),
     (name = "APNS_ENVIRONMENT", text = "sandbox"),
     (name = "APNS_TOPIC", text = "dev.example.octoboard"),

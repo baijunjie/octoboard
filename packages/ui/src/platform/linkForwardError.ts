@@ -3,7 +3,7 @@ import { shellFailure } from "./shellFailure";
 /** Why an address on the remote daemon machine's own loopback could not be opened through a forwarded port, as the
  * shell says. `failed` carries what the shell reported as `message`, which cannot be localized. */
 export class LinkForwardError extends Error {
-  readonly kind: "nothing_listening" | "forwarding_refused" | "disconnected" | "failed";
+  readonly kind: "direct" | "nothing_listening" | "forwarding_refused" | "disconnected" | "failed";
   /** The port on the remote machine. */
   readonly port: number;
   constructor(kind: LinkForwardError["kind"], port: number, detail = "") {
@@ -23,11 +23,11 @@ export class ForwardedLinkOpenError extends Error {
   }
 }
 
-const KINDS: readonly LinkForwardError["kind"][] = ["nothing_listening", "forwarding_refused", "disconnected", "failed"];
+const KINDS: readonly Exclude<LinkForwardError["kind"], "direct">[] = ["nothing_listening", "forwarding_refused", "disconnected", "failed"];
 
 /** Why a sign-in's loopback callback could not be forwarded to the same port number on this computer, as the shell
  * says: a reason of `LinkForwardError`, or `port_taken`, where that number is in use on this computer. */
-export type CallbackForwardFailure = LinkForwardError["kind"] | "port_taken";
+export type CallbackForwardFailure = Exclude<LinkForwardError["kind"], "direct"> | "port_taken";
 
 /** A rejection of `RemoteForwardsCapability.forwardCallback`. `failed` carries what the shell reported as `message`. */
 export class CallbackForwardError extends Error {

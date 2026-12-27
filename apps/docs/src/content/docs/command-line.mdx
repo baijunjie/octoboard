@@ -8,7 +8,7 @@ import { commands, productName, shortOptions, system, tunnel } from "../../comma
 
 octoboardd is the program that runs {productName} (the app calls it the daemon). On a Linux server you install and start it yourself. On a Mac or a Windows PC it comes inside the app, which starts it when it opens and stops it when it quits. Its commands are the same on all three, apart from the differences below.
 
-If you use a Linux server, choose the command for the way you want to connect. On a Mac or Windows PC, you can also get connection details in <strong>Settings › Access</strong>.
+If you use a Linux server, choose the command for the way you want to connect. On a Mac or Windows PC, you can also get connection details in <strong>Settings › Access › Browser and SSH</strong>.
 
 - For the desktop app, run <code dir="ltr">{commands.connection}</code> and paste the whole line below the QR code into the [Add remote device form](../remote-connections/).
 - For the browser, run <code dir="ltr">{commands.address}</code> and use the address and command as shown in [Browser over SSH](../browser-over-ssh/). Keep the sign-in key in the address private.
@@ -63,5 +63,5 @@ The app runs octoboardd for you, so a few commands behave differently:
 - <strong><code dir="ltr">{commands.start}</code> and <code dir="ltr">{commands.stop}</code> on a Mac</strong> act on the app: <code dir="ltr">{commands.start}</code> opens it in the background, with no window, and <code dir="ltr">{commands.stop}</code> quits it.
 - <strong><code dir="ltr">{commands.restart}</code> and <code dir="ltr">{commands.update}</code></strong> are refused. The app restarts octoboardd and installs new versions itself.
 - <strong><code dir="ltr">{system.uninstall}</code></strong> is refused too. octoboardd is removed with the app: see how to uninstall the app on [macOS](../install/macos/#uninstall) or [Windows](../install/windows/#uninstall).
-- <strong><code dir="ltr">{commands.browserOn}</code> and <code dir="ltr">{commands.browserOff}</code></strong> change the same setting as <strong>Allow browser access</strong> in <strong>Settings › Access</strong>.
-- <strong><code dir="ltr">{commands.address}</code></strong> prints an address only while <strong>Allow browser access</strong> is on (or, on a Mac, <strong>Allow remote access</strong>). Both settings start off, so until you turn one on, the command says so and prints no address.
+- <strong><code dir="ltr">{commands.browserOn}</code> and <code dir="ltr">{commands.browserOff}</code></strong> change the same setting as <strong>Allow browser access</strong> in <strong>Settings › Access › Browser and SSH</strong>.
+- <strong><code dir="ltr">{commands.address}</code></strong> prints an address only while <strong>Allow browser access</strong> is on (or, on a Mac, <strong>Allow apps to connect over SSH</strong>). Both settings start off, so until you turn one on, the command says so and prints no address.

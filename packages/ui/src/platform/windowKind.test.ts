@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { daemonIdentity, remoteDaemonName, windowKind } from "./windowKind";
+import { daemonIdentity, directWindow, remoteDaemonName, windowKind } from "./windowKind";
 
 function openAt(search: string): void {
   window.history.replaceState({}, "", `/${search}`);
@@ -52,4 +52,15 @@ it("keeps what a remote window remembers under no identity when the shell gave n
   openAt("?remote=&daemon=me%40host");
   expect(remoteDaemonName()).toBeUndefined();
   expect(daemonIdentity()).toBeUndefined();
+});
+
+it("uses only the shell route for Direct while keeping the original settings identity", () => {
+  openAt("?remote=host&daemon=ssh:host&route=direct");
+  expect(directWindow()).toBe(false);
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  onTestFinished(() => void vi.unstubAllGlobals());
+  expect(directWindow()).toBe(true);
+  expect(daemonIdentity()).toBe("ssh:host");
+  openAt("?remote=host&daemon=direct:host");
+  expect(directWindow()).toBe(false);
 });

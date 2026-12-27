@@ -1,0 +1,4 @@
+module DirectHeaders {
+  header "../../../../../../packages/direct/include/octoboard_direct.h"
+  export *
+}

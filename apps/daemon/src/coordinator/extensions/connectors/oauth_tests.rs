@@ -151,6 +151,28 @@ fn list_tools(id: i64) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_admitted_connection_test_keeps_the_token_rotated_during_revocation() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-paired-refresh");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    sign_in(&state, &created.id).await;
+    run_out(&state, &created.id);
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = state.for_grant(grant.clone());
+    stand_in.seen.lock().unwrap().revoke_on_refresh = Some(grant.clone());
+    crate::coordinator::extensions::connection_test::test(&paired, &created.id, None)
+        .await
+        .unwrap();
+    assert!(grant.is_cancelled());
+    let (reference, _) = state.store.connector_sign_in(&created.id).unwrap().unwrap();
+    assert!(state.secrets.memory().items()[&reference].contains("access-2"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_connector_is_signed_in_forwarded_to_refreshed_expired_and_signed_out() {
     let stand_in: StandIn = test_server::serve().await;
     let (state, _dir) = app_state("connector-oauth");
@@ -1720,4 +1742,28 @@ async fn a_pasted_callback_address_completes_a_waiting_sign_in() {
         .await
         .unwrap_err();
     assert_eq!(code_of(&refused), error_code::CONNECTOR_SIGN_IN_NOT_RUNNING);
+}
+
+#[tokio::test]
+async fn revocation_ends_a_paired_connector_login_before_the_browser_returns() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-revoked");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let mut events = state.subscribe();
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = state.for_grant(grant.clone());
+    let (run, _) = start_sign_in(&paired, &created.id).await;
+    grant.cancel();
+    assert_eq!(
+        wait_for_sign_in_end(&mut events, run).await,
+        ConnectorSignInOutcome::Cancelled
+    );
+    assert_eq!(
+        sign_in_state(&state, &created.id),
+        ConnectorSignInState::SignedOut
+    );
 }

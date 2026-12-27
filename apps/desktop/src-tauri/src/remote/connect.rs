@@ -16,6 +16,7 @@ use tokio::sync::watch;
 
 use super::authorized_keys::{self, ChangeError, HeldLock, KeyChange};
 use super::credentials::Store;
+use super::direct::{self, Failure};
 use super::entries::{self, Entry, KeyPlace};
 use super::key_removal;
 use super::lent_key::{self, Loan};
@@ -104,6 +105,7 @@ pub(super) fn quiet_request(id: &str) -> ConnectRequest {
         browser: false,
         device_key: None,
         lent_by: None,
+        switch_to_ssh: false,
         without_asking: false,
     }
 }
@@ -913,13 +915,13 @@ fn showing(
     let mut candidates: Vec<Candidate> = state
         .windows()
         .iter()
-        .filter(|(_, live)| verified.is_none_or(|now| now.user == live.signed_in.user))
-        .map(|(label, live)| Candidate {
-            same_destination: live.destination() == identity
-                && live.signed_in.agrees_with_pin_of(entry),
+        .filter_map(|(label, live)| Some((label, live, live.signed_in.as_ref()?)))
+        .filter(|(_, _, signed)| verified.is_none_or(|now| now.user == signed.user))
+        .map(|(label, live, signed)| Candidate {
+            same_destination: live.destination() == identity && signed.agrees_with_pin_of(entry),
             own: live.entry_id == entry.id,
             order: live.order,
-            signed_in: live.signed_in.clone(),
+            signed_in: signed.clone(),
             shown: match &live.via {
                 Via::Window => Showing::Window(label.clone()),
                 Via::Browser { url } => Showing::Browser(url.clone()),
@@ -963,7 +965,16 @@ fn show_existing(
     verified: Option<&SignedIn>,
 ) -> Option<ConnectOutcome> {
     let state = app.state::<RemoteState>();
-    let (showing, moved) = showing(&state, entry, verified, saved.home.as_deref())?;
+    let direct = state
+        .windows()
+        .iter()
+        .find(|(_, live)| live.direct.is_some() && live.entry_id == entry.id)
+        .map(|(label, _)| label.clone());
+    let (showing, moved) = if let Some(label) = direct {
+        (Showing::Window(label), None)
+    } else {
+        showing(&state, entry, verified, saved.home.as_deref())?
+    };
     if let Some(Moved {
         link: Some(link),
         address,
@@ -1019,6 +1030,27 @@ pub(super) async fn connect(
     };
     let (entry, lender, _making) =
         held.ok_or_else(|| "This remote device has been removed.".to_owned())?;
+    if entry.direct {
+        app.state::<RemoteState>().direct.restore_block(&entry);
+        // An SSH window for an alias of the same host cannot stand in for this
+        // pairing. Only reuse a window the owner already opened for this entry.
+        let own = app
+            .state::<RemoteState>()
+            .windows()
+            .values()
+            .any(|live| live.entry_id == entry.id);
+        if own && !request.switch_to_ssh {
+            if let Some(outcome) = show_existing(app, &saved, &entry, None) {
+                return Ok(outcome);
+            }
+        }
+        if !request.switch_to_ssh {
+            return Ok(open_direct(app, &entry, order, None).await);
+        }
+        if entry.host.is_empty() || !app.state::<RemoteState>().direct.allow_ssh(&entry.id) {
+            return Ok(app.state::<RemoteState>().direct.denied(&entry.id));
+        }
+    }
     // Before anything else can end this: the answer is the owner's whatever becomes of the request.
     let entry = record_answer(&saved, entry, &request);
     let loan = Loan::asked(&entry, &request, lender);
@@ -1026,6 +1058,7 @@ pub(super) async fn connect(
     // both name the same address): it is what the entry is given its own key with.
     let shown = match loan {
         Some(_) => None,
+        None if entry.direct && request.switch_to_ssh => None,
         None => show_existing(app, &saved, &entry, None),
     };
     let outcome = match shown {
@@ -1035,8 +1068,155 @@ pub(super) async fn connect(
             Err(outcome) => outcome,
         },
     };
+    if entry.direct
+        && request.switch_to_ssh
+        && matches!(
+            outcome,
+            ConnectOutcome::Opened | ConnectOutcome::OpenedInBrowser
+        )
+    {
+        direct::end(app, &entry.id);
+    }
     super::left_behind::settle(app, &entry.id, &outcome);
     Ok(outcome)
+}
+
+pub(super) async fn open_direct(
+    app: &AppHandle,
+    entry: &Entry,
+    order: Option<u64>,
+    session: Option<Box<dyn octoboard_direct::Session>>,
+) -> ConnectOutcome {
+    let state = app.state::<RemoteState>();
+    state.direct.dialing(&entry.id);
+    let link = match direct::link(app, entry, session).await {
+        Ok(link) => link,
+        Err(outcome) => {
+            super::entries_changed(app);
+            return outcome;
+        }
+    };
+    let Ok(listener) = tunnel::bind().await else {
+        return ConnectOutcome::DirectFailed {
+            reason: Failure::Internal,
+            ssh_fallback: false,
+        };
+    };
+    let Ok(address) = listener.local_addr() else {
+        return ConnectOutcome::DirectFailed {
+            reason: Failure::Internal,
+            ssh_fallback: false,
+        };
+    };
+    let mut bytes = [0; 32];
+    if getrandom::fill(&mut bytes).is_err() {
+        return ConnectOutcome::DirectFailed {
+            reason: Failure::Internal,
+            ssh_fallback: false,
+        };
+    }
+    use base64::Engine;
+    let key = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
+    let identity = entry.identity();
+    let remote = RemoteDaemon {
+        direct: true,
+        identity: entry.window_identity(),
+        name: entry.name.clone(),
+        port: address.port(),
+        key: key.clone(),
+    };
+    let label = daemon_window::register(app);
+    let (stop, stopped) = watch::channel(false);
+    let connected = link.live();
+    state.windows().insert(
+        label.clone(),
+        Live {
+            identity,
+            entry_id: entry.id.clone(),
+            signed_in: None,
+            name: entry.name.clone(),
+            order: order.unwrap_or_else(next_order),
+            stop,
+            connected: connected.clone(),
+            via: Via::Window,
+            forwards: None,
+            link: None,
+            direct: Some(link.clone()),
+        },
+    );
+    let failed = app.clone();
+    let id = entry.id.clone();
+    let window = label.clone();
+    let updates = app.clone();
+    let tracked = entry.id.clone();
+    let tracked_label = label.clone();
+    tauri::async_runtime::spawn(link.serve(
+        listener,
+        key,
+        stopped,
+        move |reason| {
+            let state = updates.state::<RemoteState>();
+            if state.windows().contains_key(&tracked_label) {
+                state.direct.record(&tracked, reason);
+                connections_changed(&updates);
+            }
+        },
+        move |reason| {
+            let state = failed.state::<RemoteState>();
+            if !state.end(&window) {
+                return;
+            }
+            let saved = super::saved(&failed).ok();
+            let entry = saved.as_ref().and_then(|saved| {
+                saved
+                    .list()
+                    .into_iter()
+                    .find(|entry| entry.id == id && entry.direct)
+            });
+            let ssh = entry.as_ref().is_some_and(|entry| !entry.host.is_empty());
+            let outcome = match reason {
+                direct::End::Version(mismatch) => direct::version(&failed, &id, mismatch, ssh),
+                direct::End::Failure(reason) => {
+                    state.direct.record(&id, Some(reason));
+                    if let Some(entry) = &entry {
+                        direct::persist_trust(saved.as_ref(), entry, Some(reason));
+                    }
+                    ConnectOutcome::DirectFailed {
+                        reason,
+                        ssh_fallback: ssh && state.direct.allow_ssh(&id),
+                    }
+                }
+            };
+            super::entries_changed(&failed);
+            let closing = failed.clone();
+            let _ = failed.run_on_main_thread(move || {
+                crate::background::disconnect_window(&closing, &window)
+            });
+            connections_changed(&failed);
+            super::page::hand_over(&failed, id, outcome);
+        },
+    ));
+    let watching = app.clone();
+    let window = label.clone();
+    let changed = app.clone();
+    tauri::async_runtime::spawn(follow(
+        connected,
+        move || connections_changed(&changed),
+        move || {
+            let _ = watching.emit_to(&window, CONNECTION_UP_EVENT, ());
+        },
+    ));
+    connections_changed(app);
+    let outcome = show(
+        app,
+        Held {
+            label,
+            via: Via::Window,
+            remote,
+        },
+    );
+    super::left_behind::settle(app, &entry.id, &outcome);
+    outcome
 }
 
 /// A connection held for a daemon, to be shown.
@@ -1066,7 +1246,7 @@ async fn hold(
         user: reached.target.user.clone(),
         fingerprint: reached.session.fingerprint.clone(),
     };
-    if loan.is_some() {
+    if loan.is_some() && !request.switch_to_ssh {
         if let Some(shown) = show_existing(app, saved, entry, Some(&signed_in)) {
             reached.session.disconnect().await;
             return Err(shown);
@@ -1086,7 +1266,8 @@ async fn hold(
         }
     };
     let remote = RemoteDaemon {
-        identity: identity.clone(),
+        direct: false,
+        identity: entry.window_identity(),
         name: entry.name.clone(),
         port,
         key: reached.key.clone(),
@@ -1137,7 +1318,8 @@ async fn hold(
         Live {
             identity,
             entry_id: entry.id.clone(),
-            signed_in,
+            direct: None,
+            signed_in: Some(signed_in),
             name: entry.name.clone(),
             order,
             stop,
@@ -1279,6 +1461,9 @@ mod tests {
 
     fn entry(server: &TestServer) -> Entry {
         Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "e".into(),
             name: "server".into(),
             host: "127.0.0.1".into(),
@@ -3017,6 +3202,9 @@ mod tests {
 
     fn plain_entry(auth: entries::Auth) -> Entry {
         Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "e".into(),
             name: "n".into(),
             host: "h.example".into(),
@@ -3571,6 +3759,9 @@ mod tests {
         // A second entry naming the same destination finds the window the first one holds the
         // connection for.
         let second = Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "second".into(),
             name: "again".into(),
             host: "host".into(),
@@ -3671,7 +3862,7 @@ mod tests {
         let state = RemoteState::default();
         let old = named("a", "127.0.0.1").identity();
         let (mut held, _) = live(&old, "a", 0, Via::Window);
-        held.signed_in.fingerprint = server.fingerprint.clone();
+        held.signed_in.as_mut().unwrap().fingerprint = server.fingerprint.clone();
         held.link = Some(link.clone());
         state.windows().insert("daemon-1".into(), held);
         let found = |id: &str, host: &str| shown(&state, &named(id, host), None).is_some();
@@ -3698,6 +3889,9 @@ mod tests {
     /// The entry `e`, whose connection `live` stands for, as it is saved now.
     fn saved_as(host: &str, user: &str, fingerprint: Option<&str>) -> Entry {
         Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "e".into(),
             name: "server".into(),
             host: host.into(),

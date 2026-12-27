@@ -31,8 +31,10 @@
 //   matching LucideIcon.generated.swift in OctoboardFeatures.
 // - `Generated/Sources/Brand.generated.swift`: the ids of the providers with a mark and of those with a colour.
 // - `Generated/Sources/AppConfig.generated.swift`: the links, license and copyright About shows, from `config/app.json`.
+// - `Packages/OctoboardKit/Native/OctoboardDirect.xcframework` and `Generated/Resources/DirectLicenses.txt`
+//   for device and simulator builds (left out with `--no-project`).
 // - `Octoboard.xcodeproj`, by XcodeGen from `project.yml` (left out with `--no-project`).
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -360,6 +362,15 @@ export function iosWording(catalog, language) {
   ]));
 }
 
+// SwiftPM validates every binary target even on hosts that only use the C headers.
+function stageDirect() {
+  run(process.execPath, [path.resolve(iosDir, "../../packages/direct/scripts/build.mjs")], { cwd: iosDir });
+  const bundle = "OctoboardDirect.xcframework";
+  const destination = path.join(iosDir, "Packages/OctoboardKit/Native", bundle);
+  rmSync(destination, { recursive: true, force: true });
+  cpSync(path.resolve(iosDir, "../../target/direct-ios", bundle), destination, { recursive: true });
+}
+
 export async function generate({ project = true } = {}) {
   const config = json(APP_CONFIG);
   const { name } = config;
@@ -389,12 +400,22 @@ export async function generate({ project = true } = {}) {
 
   if (project) {
     requireTools(["xcodegen"]);
+    stageDirect();
+    const direct = path.resolve(iosDir, "../../target/direct-ios");
+    const { packages, texts } = json(path.join(direct, "licenses.json"));
+    if (!packages.length || packages.some((entry) => !entry.texts.length || entry.texts.some((id) => !texts[id]))) {
+      throw new Error("Missing Direct dependency notices");
+    }
+    const entries = packages.map((entry) => [entry.name, entry.version, entry.license, entry.texts.map((id) => id + 1).join(", ")].join("\t"));
+    const notices = texts.map((text, id) => "[" + (id + 1) + "]\n" + text);
+    write(path.join(generatedDir, "Resources/DirectLicenses.txt"), [entries.join("\n"), ...notices].join("\n\n"));
     run("xcodegen", ["generate", "--quiet", "--spec", path.join(iosDir, "project.yml")], { cwd: iosDir });
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  generate({ project: !process.argv.includes("--no-project") }).catch((error) => {
+  if (process.argv.includes("--direct-only")) stageDirect();
+  else generate({ project: !process.argv.includes("--no-project") }).catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
   });

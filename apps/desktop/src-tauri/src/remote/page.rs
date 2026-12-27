@@ -140,6 +140,7 @@ pub fn remote_connect_pending_take(app: AppHandle, webview_window: WebviewWindow
 /// The main window's page started loading: what the page before it had under way is gone with it.
 /// What is queued stays, for the new page to take.
 pub fn page_load_started(app: &AppHandle) {
+    app.state::<RemoteState>().direct.cancel(None);
     app.state::<RemoteState>()
         .page
         .loads

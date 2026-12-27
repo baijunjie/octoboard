@@ -8,7 +8,7 @@ import type { SettingsSearchId } from "./settingsSearch";
 import { SettingRow, SettingSwitch } from "./SettingRow";
 
 /**
- * The row of an Allow switch of the Access section: Allow remote access (`set_remote_access`) or Allow browser access
+ * The row of an Allow switch of the Access section: Allow apps to connect over SSH (`set_remote_access`) or Allow browser access
  * (`set_browser_access`). These are not settings of the configuration document: the daemon keeps them apart and each
  * travels as a request of its own. Turning it on is asked first, with `confirmMessage`, since whoever reaches the address
  * with its key can do everything the owner can, and the dialog sends it; the switch shows the daemon's own state

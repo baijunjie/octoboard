@@ -97,7 +97,7 @@ pub struct McpServerAuths {
 /// that a request made on hearing it starts a run of its own. A run that panics or is aborted
 /// unwinds through this and is told as failed.
 struct Ending {
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
     key: Key,
     outcome: Option<McpServerAuthOutcome>,
     told: watch::Sender<Option<McpServerAuthOutcome>>,
@@ -336,17 +336,18 @@ fn begin(state: &Arc<AppState>, key: Key, job: Job, timeout: Duration) -> Result
     let (told, outcomes) = watch::channel(None);
     let action = job.action;
     let task = {
-        let (state, key, cancel) = (state.clone(), key.clone(), cancel.clone());
+        let grant = state.store.grant_lifetime();
+        let (state, key, cancel) = (state.admit_job()?, key.clone(), cancel.clone());
         tokio::spawn(async move {
             let mut ending = Ending {
-                state: state.clone(),
+                state,
                 key,
                 outcome: None,
                 told,
             };
             // Dropping the run when the time is up kills the CLI's whole session.
             let outcome = tokio::select! {
-                outcome = execute(&state, job, &cancel) => outcome,
+                outcome = execute(&ending.state, job, &cancel, grant) => outcome,
                 () = tokio::time::sleep(timeout) => {
                     McpServerAuthOutcome::of(McpServerAuthStatus::TimedOut)
                 }
@@ -366,8 +367,20 @@ fn begin(state: &Arc<AppState>, key: Key, job: Job, timeout: Duration) -> Result
     Ok(outcomes)
 }
 
-/// Runs the CLI until it ends or `cancel` is notified.
-async fn execute(state: &Arc<AppState>, job: Job, cancel: &Notify) -> McpServerAuthOutcome {
+/// Both cancellation paths wait for a running CLI to stop before reporting.
+async fn execute(
+    state: &crate::state::DaemonState,
+    job: Job,
+    cancel: &Notify,
+    grant: octoboard_direct::CancellationToken,
+) -> McpServerAuthOutcome {
+    let cancelled = async {
+        tokio::select! {
+            () = cancel.notified() => {},
+            () = grant.cancelled() => {},
+        }
+    };
+    tokio::pin!(cancelled);
     // The account's directory must not change sharing under the CLI while it runs. A run waiting
     // for a change being carried out there is still cancelled at once.
     let dir = job.config_dir.clone();
@@ -375,10 +388,11 @@ async fn execute(state: &Arc<AppState>, job: Job, cancel: &Notify) -> McpServerA
         crate::accounts::shared_config::running_long(dir.as_deref())
     });
     let running = tokio::select! {
+        biased;
+        () = &mut cancelled => return McpServerAuthOutcome::of(McpServerAuthStatus::Cancelled),
         running = waiting => running.ok().flatten(),
-        () = cancel.notified() => return McpServerAuthOutcome::of(McpServerAuthStatus::Cancelled),
     };
-    let _signing_in = running.map(|run| SigningIn::new(state.clone(), run));
+    let _signing_in = running.map(|run| SigningIn::new(Arc::clone(state), run));
     // A removal may have moved the directory while the run waited, and the CLI would create it
     // again.
     if let Some(dir) = job
@@ -416,6 +430,11 @@ async fn execute(state: &Arc<AppState>, job: Job, cancel: &Notify) -> McpServerA
     let mut said = Said::default();
     loop {
         tokio::select! {
+            biased;
+            () = &mut cancelled => {
+                process.stop().await;
+                return McpServerAuthOutcome::of(McpServerAuthStatus::Cancelled);
+            }
             Some(line) = process.lines.recv() => said.take(line),
             status = process.child.wait() => {
                 return match status {
@@ -428,10 +447,6 @@ async fn execute(state: &Arc<AppState>, job: Job, cancel: &Notify) -> McpServerA
                     }
                     Err(err) => McpServerAuthOutcome::failed(err.to_string()),
                 };
-            }
-            () = cancel.notified() => {
-                process.stop().await;
-                return McpServerAuthOutcome::of(McpServerAuthStatus::Cancelled);
             }
         }
     }

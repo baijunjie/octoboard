@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "verify": "node scripts/verify.mjs",
+    "test:verify-scope": "node --test scripts/verify/scope.test.mjs scripts/verify/steps.test.mjs scripts/verify/quick.test.mjs",
     "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ --max-warnings 0",
     "format": "eslint . --fix --fix-type layout && cargo fmt --all",
     "format:staged": "node scripts/hooks/format-staged.mjs",

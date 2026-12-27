@@ -94,7 +94,7 @@ export async function createDeployment({ released = true, shipped = false, env: 
     daemons, phones, apple, storage, alerts, calls,
     answers: [],
     env: {
-      PUSH_MODE: "on",
+      PUSH_MODE: "on", REGISTRATION: "on", BLOCKED_KEYS: "",
       PUSH_ORIGIN: ORIGIN,
       DAEMON_ADMISSION: "allowlist",
       DAEMON_KEYS: daemons.map(({ key }) => key).join("\n"),

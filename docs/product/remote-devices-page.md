@@ -7,6 +7,28 @@ and the content area shows the selected one's settings instead of a session. A r
 such page. What a remote device is, what is saved of one and what connecting to one does are in
 `docs/product/remote-daemons.md`.
 
+## Connection methods
+
+**Add remote device** opens **Direct connection** first. The **SSH** tab keeps its draft when the owner
+switches tabs. The app checks the link locally on paste, Enter or **Review pairing**. Leaving the field does not check it. Review
+the target and the connection service before requesting pairing. Only a custom service shows its address.
+The link is single use. Check that both computers show the same code and approve once on the target.
+Leaving while waiting for approval asks whether to cancel pairing, including Escape in **Pair again**.
+Switching to SSH keeps its draft. Canceling the entire form asks before discarding a hidden SSH draft. An expired link requires a new one. Check the
+clocks on both devices and on a self-hosted service when the times differ by more than 30 seconds.
+
+**Add direct connection** pairs an existing SSH device in place. The pairing link does not import SSH
+settings. A Direct-only device shows **Rename** next to its name. **Add SSH** keeps this name, even
+when the pasted SSH details include another one. Confirm that a changed SSH destination
+belongs to the paired computer before saving. The connection methods card shows the route in use, a
+reconnecting route or a pairing that needs to be renewed. In that last case **Pair again** is the main
+action and the card omits the SSH fallback suggestion. Retry requests an immediate attempt. Switching
+to SSH is always explicit and appears only for the failures listed in [Remote daemons](remote-daemons.md).
+
+**Pair again** uses a new invitation. Removing Direct deletes the local pairing and private keys and
+keeps any SSH settings. A Direct-only device has just **Remove device**. Removing a device also deletes its
+pairing and private keys. To revoke a pairing on the target, use its **Settings → Access → Direct connection**.
+
 ## Opening and leaving the page
 
 The page is opened by:

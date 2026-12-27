@@ -54,3 +54,11 @@ Jika alamat lokal host tidak terjangkau, [hubungkan lewat Tailscale](../app-over
 ## Matikan login dengan kata sandi
 
 Pastikan Anda bisa masuk dengan kunci, lalu ikuti langkah di [pengaturan keamanan](../remote-security/#matikan-login-dengan-kata-sandi).
+
+<span id="direct-connection"></span>
+
+## Koneksi langsung
+
+Di **Pengaturan › Akses › Koneksi langsung**, aktifkan **Izinkan koneksi langsung** dan pilih **Sandingkan perangkat**. Pindai kode QR atau tempel tautan di perangkat lain. Izinkan hanya jika kedua kode sama. Perangkat dapat menjalankan perintah dan mengakses file dengan izin Anda.
+
+Layanan koneksi melihat kedua IP, waktu, ID ruang, alamat kandidat, kunci identitas publik, dan sidik jari sertifikat sementara. Layanan dapat mengenali koneksi berbagai perangkat ke komputer ini. STUN melihat IP sumber dan waktu. Keduanya tidak meneruskan sesi atau file.

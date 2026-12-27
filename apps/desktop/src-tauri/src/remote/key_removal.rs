@@ -343,6 +343,9 @@ pub(super) mod test_support {
             std::fs::write(keys_file(home), text).unwrap();
         }
         Entry {
+            direct: false,
+            direct_block: None,
+            direct_preferences: false,
             id: id.into(),
             name: format!("server {id}"),
             host: "127.0.0.1".into(),
@@ -391,6 +394,9 @@ mod tests {
     fn a_file_left_incomplete_is_told_apart_from_a_line_left_on_the_host() {
         use super::super::entries::{Auth, DeviceKey};
         let entry = Entry {
+            direct: false,
+            direct_block: None,
+            direct_preferences: false,
             id: "e".into(),
             name: "n".into(),
             host: "h".into(),

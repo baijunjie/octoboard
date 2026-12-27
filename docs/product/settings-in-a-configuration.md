@@ -29,7 +29,7 @@ and which outcomes of a scheduled task's run raise a notification, though the da
 switches are held" in `docs/product/notification-settings.md`), nor either form's update channel or automatic update check (see
 `docs/product/update-settings.md`) — nor does a choice a client keeps elsewhere, such as a project's
 focus mode (see `docs/product/focus-mode.md`) or iOS notification permissions (see
-`docs/product/notification-settings.md`). Nor does anything of the Access section, Allow remote access,
+`docs/product/notification-settings.md`). Nor does anything of the Access section, Allow apps to connect over SSH,
 Allow browser access and the browser port included, so that no import can open a machine to remote use (see
 `docs/product/remote-access-settings.md`), nor the saved remote devices of the desktop application (see "Saved remote
 devices" in `docs/product/remote-daemons.md`). The library of skills, plugins and connectors is not a setting either:

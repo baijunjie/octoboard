@@ -1,0 +1,1357 @@
+{
+  "ssh": {
+    "invitation": {
+      "v": 1,
+      "name": "Büro 東京",
+      "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+      "origin": "wss://direct.example.org",
+      "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+      "admission_seed": "4rteg-TnZPul17ZdAX60fbf4S70dWCN39D4ZPpQWgNs",
+      "secret": "UPkcAwoBU2q7xmgJsXr80WaeCSDOjjOK3w4yAu9qxys",
+      "issued_at": 1800000000000,
+      "expires_at": 1800000120000,
+      "ssh": "octoboard+ssh://me@server.example:22?name=B%C3%BCro",
+      "signature": "15y45r1xp-gTttSe0ltLKKTEjOByLqxKBwBq656PVGwwnscE_tE_I5ocyNNEklrWWzq80szO5nK2gPpLl1E-CA"
+    },
+    "signed_bytes": "b2N0b2JvYXJkLWRpcmVjdC92MS9pbnZpdGF0aW9uAHsiYWRtaXNzaW9uX3NlZWQiOiI0cnRlZy1UblpQdWwxN1pkQVg2MGZiZjRTNzBkV0NOMzlENFpQcFFXZ05zIiwiY29tcHV0ZXIiOiJGTFpwbFF6amRsb3Y5UWZmcXFZUVhWcmhybXUyaHRzaW8yazVNWmk1U3owIiwiZXhwaXJlc19hdCI6MTgwMDAwMDEyMDAwMCwiaXNzdWVkX2F0IjoxODAwMDAwMDAwMDAwLCJuYW1lIjoiQsO8cm8g5p2x5LqsIiwib3JpZ2luIjoid3NzOi8vZGlyZWN0LmV4YW1wbGUub3JnIiwicm9vbSI6IldibVNZMldSM0JlUWo2cVRhYnVUVkpGSDRNZVRlR2RLYU1ReklXemFIZzgiLCJzZWNyZXQiOiJVUGtjQXdvQlUycTd4bWdKc1hyODBXYWVDU0RPampPSzN3NHlBdTlxeHlzIiwic3NoIjoib2N0b2JvYXJkK3NzaDovL21lQHNlcnZlci5leGFtcGxlOjIyP25hbWU9QiVDMyVCQ3JvIiwidiI6MX0",
+    "uri": "octoboard+direct://v1/eyJhZG1pc3Npb25fc2VlZCI6IjRydGVnLVRuWlB1bDE3WmRBWDYwZmJmNFM3MGRXQ04zOUQ0WlBwUVdnTnMiLCJjb21wdXRlciI6IkZMWnBsUXpqZGxvdjlRZmZxcVlRWFZyaHJtdTJodHNpbzJrNU1aaTVTejAiLCJleHBpcmVzX2F0IjoxODAwMDAwMTIwMDAwLCJpc3N1ZWRfYXQiOjE4MDAwMDAwMDAwMDAsIm5hbWUiOiJCw7xybyDmnbHkuqwiLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb29tIjoiV2JtU1kyV1IzQmVRajZxVGFidVRWSkZINE1lVGVHZEthTVF6SVd6YUhnOCIsInNlY3JldCI6IlVQa2NBd29CVTJxN3htZ0pzWHI4MFdhZUNTRE9qak9LM3c0eUF1OXF4eXMiLCJzaWduYXR1cmUiOiIxNXk0NXIxeHAtZ1R0dFNlMGx0TEtLVEVqT0J5THF4S0J3QnE2NTZQVkd3d25zY0VfdEVfSTVvY3lOTkVrbHJXV3pxODBzek81bksyZ1BwTGwxRS1DQSIsInNzaCI6Im9jdG9ib2FyZCtzc2g6Ly9tZUBzZXJ2ZXIuZXhhbXBsZToyMj9uYW1lPUIlQzMlQkNybyIsInYiOjF9"
+  },
+  "v": 1,
+  "invitation": {
+    "v": 1,
+    "name": "Studio",
+    "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+    "origin": "wss://direct.example.org",
+    "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+    "admission_seed": "4rteg-TnZPul17ZdAX60fbf4S70dWCN39D4ZPpQWgNs",
+    "secret": "UPkcAwoBU2q7xmgJsXr80WaeCSDOjjOK3w4yAu9qxys",
+    "issued_at": 1800000000000,
+    "expires_at": 1800000120000,
+    "ssh": null,
+    "signature": "gob5cyaFl6fkrnq-5y55jftiDQaPZjnjVSY2ISLMiPpOYasJ1VifQydYDYqaERfp7unxqdzU-Qd6Yl5mef4DCg"
+  },
+  "pairing": "15vb96x0IhsZqWonS3VTpNEUgVm1Are9nSQG5Cy060k",
+  "uri": "octoboard+direct://v1/eyJhZG1pc3Npb25fc2VlZCI6IjRydGVnLVRuWlB1bDE3WmRBWDYwZmJmNFM3MGRXQ04zOUQ0WlBwUVdnTnMiLCJjb21wdXRlciI6IkZMWnBsUXpqZGxvdjlRZmZxcVlRWFZyaHJtdTJodHNpbzJrNU1aaTVTejAiLCJleHBpcmVzX2F0IjoxODAwMDAwMTIwMDAwLCJpc3N1ZWRfYXQiOjE4MDAwMDAwMDAwMDAsIm5hbWUiOiJTdHVkaW8iLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb29tIjoiV2JtU1kyV1IzQmVRajZxVGFidVRWSkZINE1lVGVHZEthTVF6SVd6YUhnOCIsInNlY3JldCI6IlVQa2NBd29CVTJxN3htZ0pzWHI4MFdhZUNTRE9qak9LM3c0eUF1OXF4eXMiLCJzaWduYXR1cmUiOiJnb2I1Y3lhRmw2ZmtybnEtNXk1NWpmdGlEUWFQWmpualZTWTJJU0xNaVBwT1lhc0oxVmlmUXlkWURZcWFFUmZwN3VueHFkelUtUWQ2WWw1bWVmNERDZyIsInNzaCI6bnVsbCwidiI6MX0",
+  "invitation_signed_bytes": "b2N0b2JvYXJkLWRpcmVjdC92MS9pbnZpdGF0aW9uAHsiYWRtaXNzaW9uX3NlZWQiOiI0cnRlZy1UblpQdWwxN1pkQVg2MGZiZjRTNzBkV0NOMzlENFpQcFFXZ05zIiwiY29tcHV0ZXIiOiJGTFpwbFF6amRsb3Y5UWZmcXFZUVhWcmhybXUyaHRzaW8yazVNWmk1U3owIiwiZXhwaXJlc19hdCI6MTgwMDAwMDEyMDAwMCwiaXNzdWVkX2F0IjoxODAwMDAwMDAwMDAwLCJuYW1lIjoiU3R1ZGlvIiwib3JpZ2luIjoid3NzOi8vZGlyZWN0LmV4YW1wbGUub3JnIiwicm9vbSI6IldibVNZMldSM0JlUWo2cVRhYnVUVkpGSDRNZVRlR2RLYU1ReklXemFIZzgiLCJzZWNyZXQiOiJVUGtjQXdvQlUycTd4bWdKc1hyODBXYWVDU0RPampPSzN3NHlBdTlxeHlzIiwic3NoIjpudWxsLCJ2IjoxfQ",
+  "pair": {
+    "now": 1800000001000,
+    "admission": [
+      {
+        "v": 1,
+        "role": "computer",
+        "mode": "pair",
+        "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+        "origin": "wss://direct.example.org",
+        "client": "OR5VXoNDL4TcCT4h0YxpmY_vFNGr5PT6Yf4jKtG8Ke4",
+        "nonce": "41hTlRmjGNXRnystJnb7DAcqsLMpTxRR1u6QRQMWmr8",
+        "expires_at": 1800000031000,
+        "signature": "LoDdSNl9rti01NDLfsiYrNo0rh8sAnPM_AujaKwOwZWOwrJhI1FHvZitbRZavyC1zr2IIYxtWGIbTJErNBUNBw"
+      },
+      {
+        "v": 1,
+        "role": "client",
+        "mode": "pair",
+        "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+        "origin": "wss://direct.example.org",
+        "client": "OR5VXoNDL4TcCT4h0YxpmY_vFNGr5PT6Yf4jKtG8Ke4",
+        "nonce": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+        "expires_at": 1800000031000,
+        "signature": "eCGoUa8CGq_tTh5s0KOeiKIYK0xZoEDff117Tv60FUoihDeBtklIW3W_u31sG4dwODyEqgR9N_i_uOxAuYd6Ag"
+      }
+    ],
+    "signals": [
+      {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "SPrQNgu0TeHI2Q2Cs8Od7fqky-QczwTtX4vZ-IeQc4Q",
+          "fingerprint": "tfdCkqFA5e7E5LGYlyhODgX32XKcHODJU-wRCqtWOwQ",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            },
+            {
+              "ip": "IAENuAAAAAAAAAAAAAAAAg",
+              "port": 42001
+            }
+          ],
+          "signature": "Y8mpLUqxdES9c4noTcOV2NSZQ6WOUf6IRnUTPPM6td_7VH0OcprJMitx1EUpD4U1TB8wjYq5ZKAyEQ3j9lBfCQ",
+          "mac": "rXeZc1FZxmo2hy1Jm-19NVrbLVFTuO9apk90WkhFu9Y"
+        },
+        "signature": "VfGAjU3tAmC7JKdiRWNHpckXUPENyHbkQnx5SuTmt9pGsO1bv4_-YtJmJ6HLg-iYnlEDXjj7DERtMAf62-mNDw"
+      },
+      {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "challenge": "QiJH6mZY-6G0wdyJWcRA1wxbKflzJ7nk0ZFv2NOtno8",
+          "fingerprint": "qhMG_0bO4Xu9gPLpx7HF_Nzb8nq6r0eCjwiuvy_DtJ4",
+          "candidates": [
+            {
+              "ip": "wAACAQ",
+              "port": 41000
+            },
+            {
+              "ip": "IAENuAAAAAAAAAAAAAAAAQ",
+              "port": 42000
+            }
+          ],
+          "signature": "yRviopN5gRqM_RSoGf_wDxWzEXVppgwSTEWyubp2FnYwb6GCd5izmjEbUd8ZV-X84xnb0eMaFa5J9X2_n7VgCg",
+          "mac": "vzZidZe68N3KUEIlU2luru2Lg2oR41azGXug7yYCNgA"
+        },
+        "signature": "o8p-u_pygvxqztuZqwmusVdoZ_OzW5dCDBVeICZawAuMAseq_HCi9qnuKFGdWYrnX5fmwAYb8za3tOTzEeFFCg"
+      },
+      {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "proof",
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "signature": "SUk-4l101CVL952D8Y_EAlwlHHcfAHIQTqfoJsLQXkv9QxzeOKjj_QsCDx9sWXmhIicRYStmjAYHFRUteqPkCg"
+        },
+        "signature": "TJO04_j4hj7khMePyFHxzZs2d6y3SS9Iq69NNhRvNDVYVH76fDdP-i7CBGuPF1DMPSJfKKXBJH7MZwg19cr9CA"
+      },
+      {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "proof",
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "signature": "gjgt0WvkuMumV678NS73viGvB6LPoCIVcKe28OQfds4fl-j8t5f63DnYUI3cVW08hOGhQQLc9FYdonWAmeTVDg"
+        },
+        "signature": "5Mdug6ijR-lTg_4Iq2ns2eeHmrnRYstYHGtLq5s4W5vQdkcyLix_6kUIOcoJzhL4J-NWDL0h4J7QesZuIF-_Bg"
+      }
+    ],
+    "binding": "9V4FmYf4qagDKqGQ2wbqbRhzs3zxI0uQlYvaqD6a70g",
+    "transcript": "T2N0b2JvYXJkIERpcmVjdCB2MSBpbnRyb2R1Y3Rpb24A9V4FmYf4qagDKqGQ2wbqbRhzs3zxI0uQlYvaqD6a70gUtmmVDON2Wi_1B9-qphBdWuGua7aG2yKjaTkxmLlLPUIiR-pmWPuhtMHciVnEQNcMWyn5cye55NGRb9jTrZ6PqhMG_0bO4Xu9gPLpx7HF_Nzb8nq6r0eCjwiuvy_DtJ4EwAACAaAoBiABDbgAAAAAAAAAAAAAAAGkEMzmR1tdhBWhYdYrEyRJHcTPJgmjFYIJM4E_IG8KBfJJSPrQNgu0TeHI2Q2Cs8Od7fqky-QczwTtX4vZ-IeQc4S190KSoUDl7sTksZiXKE4OBffZcpwc4MlT7BEKq1Y7BATAAAICoCkGIAENuAAAAAAAAAAAAAAAAqQR",
+    "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+    "probes": [
+      "AJVadjCeIZ2yZy7EYj0W7_CGg250VrBCx04IkIQ4f9_CHWkBEf6zbmBJ9CE7basRa4MleF7n33z9v8LQGRxAnAg",
+      "AOAIM9X8EF1DXKnFK93a-VQUITbmVstakr8zzKC8-gv5h_GpYmXcczR5VcvLHlLK8S3UkJc66mHxvN11UdCizQg"
+    ],
+    "signed_bytes": {
+      "admission": [
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9hZG1pc3Npb24AeyJjbGllbnQiOiJPUjVWWG9OREw0VGNDVDRoMFl4cG1ZX3ZGTkdyNVBUNllmNGpLdEc4S2U0IiwiZXhwaXJlc19hdCI6MTgwMDAwMDAzMTAwMCwibW9kZSI6InBhaXIiLCJub25jZSI6IjQxaFRsUm1qR05YUm55c3RKbmI3REFjcXNMTXBUeFJSMXU2UVJRTVdtcjgiLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb2xlIjoiY29tcHV0ZXIiLCJyb29tIjoiV2JtU1kyV1IzQmVRajZxVGFidVRWSkZINE1lVGVHZEthTVF6SVd6YUhnOCIsInYiOjF9",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9hZG1pc3Npb24AeyJjbGllbnQiOiJPUjVWWG9OREw0VGNDVDRoMFl4cG1ZX3ZGTkdyNVBUNllmNGpLdEc4S2U0IiwiZXhwaXJlc19hdCI6MTgwMDAwMDAzMTAwMCwibW9kZSI6InBhaXIiLCJub25jZSI6ImI0OXlYdWdmTnZmQVZjdXFtUTFsbUE5UDN6eHdONU1oWkRvUEtzTk9HNnciLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb2xlIjoiY2xpZW50Iiwicm9vbSI6IldibVNZMldSM0JlUWo2cVRhYnVUVkpGSDRNZVRlR2RLYU1ReklXemFIZzgiLCJ2IjoxfQ"
+      ],
+      "signal": [
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImNhbmRpZGF0ZXMiOlt7ImlwIjoid0FBQ0FnIiwicG9ydCI6NDEwMDF9LHsiaXAiOiJJQUVOdUFBQUFBQUFBQUFBQUFBQUFnIiwicG9ydCI6NDIwMDF9XSwiY2hhbGxlbmdlIjoiU1ByUU5ndTBUZUhJMlEyQ3M4T2Q3ZnFreS1RY3p3VHRYNHZaLUllUWM0USIsImZpbmdlcnByaW50IjoidGZkQ2txRkE1ZTdFNUxHWWx5aE9EZ1gzMlhLY0hPREpVLXdSQ3F0V093USIsImlkZW50aXR5Ijoiek9aSFcxMkVGYUZoMWlzVEpFa2R4TThtQ2FNVmdna3pnVDhnYndvRjhrayIsImtpbmQiOiJvZmZlciIsIm1hYyI6InJYZVpjMUZaeG1vMmh5MUptLTE5TlZyYkxWRlR1TzlhcGs5MFdraEZ1OVkiLCJtYXhfdmVyc2lvbiI6MSwic2lnbmF0dXJlIjoiWThtcExVcXhkRVM5YzRub1RjT1YyTlNaUTZXT1VmNklSblVUUFBNNnRkXzdWSDBPY3BySk1pdHgxRVVwRDRVMVRCOHdqWXE1WktBeUVRM2o5bEJmQ1EifSwiY29udGV4dCI6eyJhdHRlbXB0IjoiYjQ5eVh1Z2ZOdmZBVmN1cW1RMWxtQTlQM3p4d041TWhaRG9QS3NOT0c2dyIsImRlYWRsaW5lIjoxODAwMDAwMDEzMDAwLCJpbnZpdGF0aW9uIjoiSUZEUkZwN2IzeVlZWU9tS3BCOHd4VmI0bWlPZDFrMHN2OTRnOEdkekxqayIsIm1vZGUiOiJwYWlyIiwib3JpZ2luIjoid3NzOi8vZGlyZWN0LmV4YW1wbGUub3JnIiwicm9vbSI6IldibVNZMldSM0JlUWo2cVRhYnVUVkpGSDRNZVRlR2RLYU1ReklXemFIZzgiLCJ2IjoxfSwicm9sZSI6ImNsaWVudCJ9",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImNhbmRpZGF0ZXMiOlt7ImlwIjoid0FBQ0FRIiwicG9ydCI6NDEwMDB9LHsiaXAiOiJJQUVOdUFBQUFBQUFBQUFBQUFBQUFRIiwicG9ydCI6NDIwMDB9XSwiY2hhbGxlbmdlIjoiUWlKSDZtWlktNkcwd2R5SldjUkExd3hiS2Zseko3bmswWkZ2Mk5PdG5vOCIsImZpbmdlcnByaW50IjoicWhNR18wYk80WHU5Z1BMcHg3SEZfTnpiOG5xNnIwZUNqd2l1dnlfRHRKNCIsImlkZW50aXR5IjoiRkxacGxRempkbG92OVFmZnFxWVFYVnJocm11Mmh0c2lvMms1TVppNVN6MCIsImtpbmQiOiJvZmZlciIsIm1hYyI6InZ6WmlkWmU2OE4zS1VFSWxVMmx1cnUyTGcyb1I0MWF6R1h1Zzd5WUNOZ0EiLCJtYXhfdmVyc2lvbiI6MSwic2lnbmF0dXJlIjoieVJ2aW9wTjVnUnFNX1JTb0dmX3dEeFd6RVhWcHBnd1NURVd5dWJwMkZuWXdiNkdDZDVpem1qRWJVZDhaVi1YODR4bmIwZU1hRmE1SjlYMl9uN1ZnQ2cifSwiY29udGV4dCI6eyJhdHRlbXB0IjoiYjQ5eVh1Z2ZOdmZBVmN1cW1RMWxtQTlQM3p4d041TWhaRG9QS3NOT0c2dyIsImRlYWRsaW5lIjoxODAwMDAwMDEzMDAwLCJpbnZpdGF0aW9uIjoiSUZEUkZwN2IzeVlZWU9tS3BCOHd4VmI0bWlPZDFrMHN2OTRnOEdkekxqayIsIm1vZGUiOiJwYWlyIiwib3JpZ2luIjoid3NzOi8vZGlyZWN0LmV4YW1wbGUub3JnIiwicm9vbSI6IldibVNZMldSM0JlUWo2cVRhYnVUVkpGSDRNZVRlR2RLYU1ReklXemFIZzgiLCJ2IjoxfSwicm9sZSI6ImNvbXB1dGVyIn0",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImV4Y2hhbmdlIjoiSEkwYzNrbkFnQWx2Wlo3S2tLbXFtdzhhS0tmc2tLWEVGODF5M0hIQ21JMCIsImtpbmQiOiJwcm9vZiIsInNpZ25hdHVyZSI6IlNVay00bDEwMUNWTDk1MkQ4WV9FQWx3bEhIY2ZBSElRVHFmb0pzTFFYa3Y5UXh6ZU9LampfUXNDRHg5c1dYbWhJaWNSWVN0bWpBWUhGUlV0ZXFQa0NnIn0sImNvbnRleHQiOnsiYXR0ZW1wdCI6ImI0OXlYdWdmTnZmQVZjdXFtUTFsbUE5UDN6eHdONU1oWkRvUEtzTk9HNnciLCJkZWFkbGluZSI6MTgwMDAwMDAxMzAwMCwiaW52aXRhdGlvbiI6IklGRFJGcDdiM3lZWVlPbUtwQjh3eFZiNG1pT2QxazBzdjk0ZzhHZHpMamsiLCJtb2RlIjoicGFpciIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvb20iOiJXYm1TWTJXUjNCZVFqNnFUYWJ1VFZKRkg0TWVUZUdkS2FNUXpJV3phSGc4IiwidiI6MX0sInJvbGUiOiJjbGllbnQifQ",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImV4Y2hhbmdlIjoiSEkwYzNrbkFnQWx2Wlo3S2tLbXFtdzhhS0tmc2tLWEVGODF5M0hIQ21JMCIsImtpbmQiOiJwcm9vZiIsInNpZ25hdHVyZSI6ImdqZ3QwV3ZrdU11bVY2NzhOUzczdmlHdkI2TFBvQ0lWY0tlMjhPUWZkczRmbC1qOHQ1ZjYzRG5ZVUkzY1ZXMDhoT0doUVFMYzlGWWRvbldBbWVUVkRnIn0sImNvbnRleHQiOnsiYXR0ZW1wdCI6ImI0OXlYdWdmTnZmQVZjdXFtUTFsbUE5UDN6eHdONU1oWkRvUEtzTk9HNnciLCJkZWFkbGluZSI6MTgwMDAwMDAxMzAwMCwiaW52aXRhdGlvbiI6IklGRFJGcDdiM3lZWVlPbUtwQjh3eFZiNG1pT2QxazBzdjk0ZzhHZHpMamsiLCJtb2RlIjoicGFpciIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvb20iOiJXYm1TWTJXUjNCZVFqNnFUYWJ1VFZKRkg0TWVUZUdkS2FNUXpJV3phSGc4IiwidiI6MX0sInJvbGUiOiJjb21wdXRlciJ9"
+      ],
+      "offer": [
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9vZmZlcgB7ImJvZHkiOnsiY2FuZGlkYXRlcyI6W3siaXAiOiJ3QUFDQVEiLCJwb3J0Ijo0MTAwMH0seyJpcCI6IklBRU51QUFBQUFBQUFBQUFBQUFBQVEiLCJwb3J0Ijo0MjAwMH1dLCJjaGFsbGVuZ2UiOiJRaUpINm1aWS02RzB3ZHlKV2NSQTF3eGJLZmx6SjduazBaRnYyTk90bm84IiwiZmluZ2VycHJpbnQiOiJxaE1HXzBiTzRYdTlnUExweDdIRl9OemI4bnE2cjBlQ2p3aXV2eV9EdEo0IiwiaWRlbnRpdHkiOiJGTFpwbFF6amRsb3Y5UWZmcXFZUVhWcmhybXUyaHRzaW8yazVNWmk1U3owIiwia2luZCI6Im9mZmVyIiwibWF4X3ZlcnNpb24iOjF9LCJjb250ZXh0Ijp7ImF0dGVtcHQiOiJiNDl5WHVnZk52ZkFWY3VxbVExbG1BOVAzenh3TjVNaFpEb1BLc05PRzZ3IiwiZGVhZGxpbmUiOjE4MDAwMDAwMTMwMDAsImludml0YXRpb24iOiJJRkRSRnA3YjN5WVlZT21LcEI4d3hWYjRtaU9kMWswc3Y5NGc4R2R6TGprIiwibW9kZSI6InBhaXIiLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb29tIjoiV2JtU1kyV1IzQmVRajZxVGFidVRWSkZINE1lVGVHZEthTVF6SVd6YUhnOCIsInYiOjF9LCJyb2xlIjoiY29tcHV0ZXIifQ",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9vZmZlcgB7ImJvZHkiOnsiY2FuZGlkYXRlcyI6W3siaXAiOiJ3QUFDQWciLCJwb3J0Ijo0MTAwMX0seyJpcCI6IklBRU51QUFBQUFBQUFBQUFBQUFBQWciLCJwb3J0Ijo0MjAwMX1dLCJjaGFsbGVuZ2UiOiJTUHJRTmd1MFRlSEkyUTJDczhPZDdmcWt5LVFjendUdFg0dlotSWVRYzRRIiwiZmluZ2VycHJpbnQiOiJ0ZmRDa3FGQTVlN0U1TEdZbHloT0RnWDMyWEtjSE9ESlUtd1JDcXRXT3dRIiwiaWRlbnRpdHkiOiJ6T1pIVzEyRUZhRmgxaXNUSkVrZHhNOG1DYU1WZ2dremdUOGdid29GOGtrIiwia2luZCI6Im9mZmVyIiwibWF4X3ZlcnNpb24iOjF9LCJjb250ZXh0Ijp7ImF0dGVtcHQiOiJiNDl5WHVnZk52ZkFWY3VxbVExbG1BOVAzenh3TjVNaFpEb1BLc05PRzZ3IiwiZGVhZGxpbmUiOjE4MDAwMDAwMTMwMDAsImludml0YXRpb24iOiJJRkRSRnA3YjN5WVlZT21LcEI4d3hWYjRtaU9kMWswc3Y5NGc4R2R6TGprIiwibW9kZSI6InBhaXIiLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb29tIjoiV2JtU1kyV1IzQmVRajZxVGFidVRWSkZINE1lVGVHZEthTVF6SVd6YUhnOCIsInYiOjF9LCJyb2xlIjoiY2xpZW50In0"
+      ],
+      "proof": [
+        "lrZXhVq8LBajkzKE0Fi7sE5ziJLsjrQYvlCxQEzkyuw",
+        "eCf6bRpEMVy7IX0vpvGdrhZ1FbtCuw3hGkZrL74rqpI"
+      ],
+      "probe": [
+        "H9YPPBD9ntnUwU1cvDGMkhEsWjErfU8cR2TGmWnegT4",
+        "948RsmalAT1f0O_9aFosXbioZB6fdyF9AeXxd6hiR_Y"
+      ]
+    },
+    "peer": [
+      {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "enroll",
+          "commitment": "Tdltq0d_bcYOFzjMK6wJwCZDXa-xFNV1eAML8xVTDLg",
+          "profile": {
+            "name": "Blue client",
+            "kind": "computer"
+          },
+          "client": "4YDbLoIO7a-BLHnNDPalctTVMx9B6-8JZAE8cbkVKgU"
+        }
+      },
+      {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "challenge",
+          "Ns": "4319ZKKJkqF4v0e0VZS-3KWQTY9ueVMR89B7hrOKSpY"
+        }
+      },
+      {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "reveal",
+          "Nc": "C19rs0FeQ9b9uuMl5E8czM_P9HGelVp_3St5OGrAp-A"
+        }
+      },
+      {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "committed"
+        }
+      },
+      {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "approved",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s"
+        }
+      }
+    ],
+    "code_input": "b2N0b2JvYXJkLWRpcmVjdC92MS9jb2RlAHsiTmMiOiJDMTlyczBGZVE5Yjl1dU1sNUU4Y3pNX1A5SEdlbFZwXzNTdDVPR3JBcC1BIiwiTnMiOiI0MzE5WktLSmtxRjR2MGUwVlpTLTNLV1FUWTl1ZVZNUjg5Qjdock9LU3BZIiwiZXhjaGFuZ2UiOiJISTBjM2tuQWdBbHZaWjdLa0ttcW13OGFLS2Zza0tYRUY4MXkzSEhDbUkwIn0",
+    "code": "224064"
+  },
+  "reconnect": {
+    "now": 1800000150000,
+    "admission": [
+      {
+        "v": 1,
+        "role": "computer",
+        "mode": "reconnect",
+        "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+        "origin": "wss://direct.example.org",
+        "client": "4YDbLoIO7a-BLHnNDPalctTVMx9B6-8JZAE8cbkVKgU",
+        "nonce": "BeDzPqtY1qdUHdS9tdQiHhiyOhKRDRixdpG8LtoLGZ8",
+        "expires_at": 1800000180000,
+        "signature": "SD8rSEkJicT50XlNklhAQFB5FCTSwLI_Z5Mv5PNXIW-Na14WaVsacuhdw9qu0g03LG6PvjdrE1k8mVEYCkSgCA"
+      },
+      {
+        "v": 1,
+        "role": "client",
+        "mode": "reconnect",
+        "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+        "origin": "wss://direct.example.org",
+        "client": "4YDbLoIO7a-BLHnNDPalctTVMx9B6-8JZAE8cbkVKgU",
+        "nonce": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+        "expires_at": 1800000180000,
+        "signature": "Flm5Zfa4_Tt58Ys4E4VdPApYY6Ki9ByFf_UyUue9NatW6fAgDvnhL5Sr2wcln6U6gVDsrMDbG2EfTFsRO8srDA"
+      }
+    ],
+    "signals": [
+      {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "EP4bvwjgG0uVeFN8fmCuR2KLXpKRiLL2bi9no2_1M2U",
+          "fingerprint": "qjV7cqbYg6oDhFHZmuBkgmNvbgiouSGrWgazrFigiIg",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            }
+          ],
+          "signature": "nFMJWaIbn_UJ5ldI9qFDqXTKdjXM_sl1F6pZCnoECFuGaQEon8eVJQkYc7oIBQKx_Ol1A9mN72b7JsKLAf9XCA",
+          "mac": null
+        },
+        "signature": "80zBV6eLtKo8il03S1HcaHyTtzbIAfYkQRrXqeHJkrXywHIrOFV_r4JMyzUIeCUuUcdIqUlj2l0_pNTJ38MODg"
+      },
+      {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "computer",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "challenge": "eoaPO_npb0eHxYGlfydzCnCbViage5D2D-1e277gytA",
+          "fingerprint": "CpsEl4HRCqzueSy0-7J3P_I73BHX-gYTQckJQJy7Fo4",
+          "candidates": [
+            {
+              "ip": "wAACAQ",
+              "port": 41000
+            }
+          ],
+          "signature": "PQCLOGqXQaqf3NKdBFOJdq9DaOHDimNP6oUTHrCicWSsD34ZmX5IQrt0njOSzJ4-jDaQKP8Qu0lg58cX2ZxAAg",
+          "mac": null
+        },
+        "signature": "daYyJrNNhi55Ml-B3Q2ImBJubsGWjfCP4kSIeBd7WhoZ5nGMgQxhbPpSnvU2lHfJHJZ6VJGsic7SKNcu_lTkAA"
+      },
+      {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "client",
+        "body": {
+          "kind": "proof",
+          "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+          "signature": "COWPVyITjoE75SvWco1ZuFANUxs5sr9sWJEJUkZJ5Qm4YUqBpKiz_YKCXkwfpkGsrd7n0HUimRkMbuOJgpwUBg"
+        },
+        "signature": "AsMKH2m49fjrSP2TNgYPe72yHbe_VZOtzPxL8U-g6S9fzcYa-5aSXxKgIktPlx6JPdQlsDeno5QGkt__Qc-9CA"
+      },
+      {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "computer",
+        "body": {
+          "kind": "proof",
+          "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+          "signature": "cmAYueKhb10pt4i7FNtLt5_LNqJwGK9NZVVgiL9T-XmAUHiLozRmM5pMbWXcgMp7qvW_Np-jqMtzLcyM_BiUDg"
+        },
+        "signature": "idACyaVhfsb582mgN1uV13eabW_CzrFmxG64cNBn3XfXY8f3cflosQ6uXJVygLagB1fEoW9D-SWny2voyQb8AQ"
+      }
+    ],
+    "binding": "sDePjedSaMXYYVccH_uENb33n3nyRi_o9JElIwSHTtk",
+    "transcript": "T2N0b2JvYXJkIERpcmVjdCB2MSBpbnRyb2R1Y3Rpb24AsDePjedSaMXYYVccH_uENb33n3nyRi_o9JElIwSHTtkUtmmVDON2Wi_1B9-qphBdWuGua7aG2yKjaTkxmLlLPXqGjzv56W9Hh8WBpX8ncwpwm1YmoHuQ9g_tXtu-4MrQCpsEl4HRCqzueSy0-7J3P_I73BHX-gYTQckJQJy7Fo4EwAACAaAoAMzmR1tdhBWhYdYrEyRJHcTPJgmjFYIJM4E_IG8KBfJJEP4bvwjgG0uVeFN8fmCuR2KLXpKRiLL2bi9no2_1M2WqNXtyptiDqgOEUdma4GSCY29uCKi5IataBrOsWKCIiATAAAICoCkA",
+    "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+    "probes": [
+      "AF91OkcQz80tysATGzk7JW1rHoGtMSMiyeFTOwHX-5X_MtOWHwt9rUNsoxjwPlGq7s8lgER0fLgOfnrS4cQZ2As",
+      "AF--JofyA6I7djPyfZvHoMWl-HpBSanRnpBXqifvOE7O6Z7gCY8ck6bas3kvP6HF3OhsLghNNqf4-gTUMs9D2AQ"
+    ],
+    "signed_bytes": {
+      "admission": [
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9hZG1pc3Npb24AeyJjbGllbnQiOiI0WURiTG9JTzdhLUJMSG5ORFBhbGN0VFZNeDlCNi04SlpBRThjYmtWS2dVIiwiZXhwaXJlc19hdCI6MTgwMDAwMDE4MDAwMCwibW9kZSI6InJlY29ubmVjdCIsIm5vbmNlIjoiQmVEelBxdFkxcWRVSGRTOXRkUWlIaGl5T2hLUkRSaXhkcEc4THRvTEdaOCIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvbGUiOiJjb21wdXRlciIsInJvb20iOiJrNGU1NkxOOXpzc3N6TkZzaS1mdm9uNDhLYzA2NXJZdEcwVVNfQXIzWThzIiwidiI6MX0",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9hZG1pc3Npb24AeyJjbGllbnQiOiI0WURiTG9JTzdhLUJMSG5ORFBhbGN0VFZNeDlCNi04SlpBRThjYmtWS2dVIiwiZXhwaXJlc19hdCI6MTgwMDAwMDE4MDAwMCwibW9kZSI6InJlY29ubmVjdCIsIm5vbmNlIjoiR19vN1N1ZjdjeExhUWtfakl1cXFJLWRyVU4zWWpCUFFKQWVUT1lXRlZhYyIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvbGUiOiJjbGllbnQiLCJyb29tIjoiazRlNTZMTjl6c3Nzek5Gc2ktZnZvbjQ4S2MwNjVyWXRHMFVTX0FyM1k4cyIsInYiOjF9"
+      ],
+      "signal": [
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImNhbmRpZGF0ZXMiOlt7ImlwIjoid0FBQ0FnIiwicG9ydCI6NDEwMDF9XSwiY2hhbGxlbmdlIjoiRVA0YnZ3amdHMHVWZUZOOGZtQ3VSMktMWHBLUmlMTDJiaTlubzJfMU0yVSIsImZpbmdlcnByaW50IjoicWpWN2NxYllnNm9EaEZIWm11QmtnbU52Ymdpb3VTR3JXZ2F6ckZpZ2lJZyIsImlkZW50aXR5Ijoiek9aSFcxMkVGYUZoMWlzVEpFa2R4TThtQ2FNVmdna3pnVDhnYndvRjhrayIsImtpbmQiOiJvZmZlciIsIm1hYyI6bnVsbCwibWF4X3ZlcnNpb24iOjEsInNpZ25hdHVyZSI6Im5GTUpXYUlibl9VSjVsZEk5cUZEcVhUS2RqWE1fc2wxRjZwWkNub0VDRnVHYVFFb244ZVZKUWtZYzdvSUJRS3hfT2wxQTltTjcyYjdKc0tMQWY5WENBIn0sImNvbnRleHQiOnsiYXR0ZW1wdCI6IkdfbzdTdWY3Y3hMYVFrX2pJdXFxSS1kclVOM1lqQlBRSkFlVE9ZV0ZWYWMiLCJkZWFkbGluZSI6MTgwMDAwMDE2MjAwMCwiaW52aXRhdGlvbiI6bnVsbCwibW9kZSI6InJlY29ubmVjdCIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvb20iOiJrNGU1NkxOOXpzc3N6TkZzaS1mdm9uNDhLYzA2NXJZdEcwVVNfQXIzWThzIiwidiI6MX0sInJvbGUiOiJjbGllbnQifQ",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImNhbmRpZGF0ZXMiOlt7ImlwIjoid0FBQ0FRIiwicG9ydCI6NDEwMDB9XSwiY2hhbGxlbmdlIjoiZW9hUE9fbnBiMGVIeFlHbGZ5ZHpDbkNiVmlhZ2U1RDJELTFlMjc3Z3l0QSIsImZpbmdlcnByaW50IjoiQ3BzRWw0SFJDcXp1ZVN5MC03SjNQX0k3M0JIWC1nWVRRY2tKUUp5N0ZvNCIsImlkZW50aXR5IjoiRkxacGxRempkbG92OVFmZnFxWVFYVnJocm11Mmh0c2lvMms1TVppNVN6MCIsImtpbmQiOiJvZmZlciIsIm1hYyI6bnVsbCwibWF4X3ZlcnNpb24iOjEsInNpZ25hdHVyZSI6IlBRQ0xPR3FYUWFxZjNOS2RCRk9KZHE5RGFPSERpbU5QNm9VVEhyQ2ljV1NzRDM0Wm1YNUlRcnQwbmpPU3pKNC1qRGFRS1A4UXUwbGc1OGNYMlp4QUFnIn0sImNvbnRleHQiOnsiYXR0ZW1wdCI6IkdfbzdTdWY3Y3hMYVFrX2pJdXFxSS1kclVOM1lqQlBRSkFlVE9ZV0ZWYWMiLCJkZWFkbGluZSI6MTgwMDAwMDE2MjAwMCwiaW52aXRhdGlvbiI6bnVsbCwibW9kZSI6InJlY29ubmVjdCIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvb20iOiJrNGU1NkxOOXpzc3N6TkZzaS1mdm9uNDhLYzA2NXJZdEcwVVNfQXIzWThzIiwidiI6MX0sInJvbGUiOiJjb21wdXRlciJ9",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImV4Y2hhbmdlIjoiWHRTbWlWZ1h4dVJtWWVSMXdxWndQdVFwOFhHUGxaRnl6MEhvMUk3TFpwWSIsImtpbmQiOiJwcm9vZiIsInNpZ25hdHVyZSI6IkNPV1BWeUlUam9FNzVTdldjbzFadUZBTlV4czVzcjlzV0pFSlVrWko1UW00WVVxQnBLaXpfWUtDWGt3ZnBrR3NyZDduMEhVaW1Sa01idU9KZ3B3VUJnIn0sImNvbnRleHQiOnsiYXR0ZW1wdCI6IkdfbzdTdWY3Y3hMYVFrX2pJdXFxSS1kclVOM1lqQlBRSkFlVE9ZV0ZWYWMiLCJkZWFkbGluZSI6MTgwMDAwMDE2MjAwMCwiaW52aXRhdGlvbiI6bnVsbCwibW9kZSI6InJlY29ubmVjdCIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvb20iOiJrNGU1NkxOOXpzc3N6TkZzaS1mdm9uNDhLYzA2NXJZdEcwVVNfQXIzWThzIiwidiI6MX0sInJvbGUiOiJjbGllbnQifQ",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9zaWduYWwAeyJib2R5Ijp7ImV4Y2hhbmdlIjoiWHRTbWlWZ1h4dVJtWWVSMXdxWndQdVFwOFhHUGxaRnl6MEhvMUk3TFpwWSIsImtpbmQiOiJwcm9vZiIsInNpZ25hdHVyZSI6ImNtQVl1ZUtoYjEwcHQ0aTdGTnRMdDVfTE5xSndHSzlOWlZWZ2lMOVQtWG1BVUhpTG96Um1NNXBNYldYY2dNcDdxdldfTnAtanFNdHpMY3lNX0JpVURnIn0sImNvbnRleHQiOnsiYXR0ZW1wdCI6IkdfbzdTdWY3Y3hMYVFrX2pJdXFxSS1kclVOM1lqQlBRSkFlVE9ZV0ZWYWMiLCJkZWFkbGluZSI6MTgwMDAwMDE2MjAwMCwiaW52aXRhdGlvbiI6bnVsbCwibW9kZSI6InJlY29ubmVjdCIsIm9yaWdpbiI6IndzczovL2RpcmVjdC5leGFtcGxlLm9yZyIsInJvb20iOiJrNGU1NkxOOXpzc3N6TkZzaS1mdm9uNDhLYzA2NXJZdEcwVVNfQXIzWThzIiwidiI6MX0sInJvbGUiOiJjb21wdXRlciJ9"
+      ],
+      "offer": [
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9vZmZlcgB7ImJvZHkiOnsiY2FuZGlkYXRlcyI6W3siaXAiOiJ3QUFDQVEiLCJwb3J0Ijo0MTAwMH1dLCJjaGFsbGVuZ2UiOiJlb2FQT19ucGIwZUh4WUdsZnlkekNuQ2JWaWFnZTVEMkQtMWUyNzdneXRBIiwiZmluZ2VycHJpbnQiOiJDcHNFbDRIUkNxenVlU3kwLTdKM1BfSTczQkhYLWdZVFFja0pRSnk3Rm80IiwiaWRlbnRpdHkiOiJGTFpwbFF6amRsb3Y5UWZmcXFZUVhWcmhybXUyaHRzaW8yazVNWmk1U3owIiwia2luZCI6Im9mZmVyIiwibWF4X3ZlcnNpb24iOjF9LCJjb250ZXh0Ijp7ImF0dGVtcHQiOiJHX283U3VmN2N4TGFRa19qSXVxcUktZHJVTjNZakJQUUpBZVRPWVdGVmFjIiwiZGVhZGxpbmUiOjE4MDAwMDAxNjIwMDAsImludml0YXRpb24iOm51bGwsIm1vZGUiOiJyZWNvbm5lY3QiLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb29tIjoiazRlNTZMTjl6c3Nzek5Gc2ktZnZvbjQ4S2MwNjVyWXRHMFVTX0FyM1k4cyIsInYiOjF9LCJyb2xlIjoiY29tcHV0ZXIifQ",
+        "b2N0b2JvYXJkLWRpcmVjdC92MS9vZmZlcgB7ImJvZHkiOnsiY2FuZGlkYXRlcyI6W3siaXAiOiJ3QUFDQWciLCJwb3J0Ijo0MTAwMX1dLCJjaGFsbGVuZ2UiOiJFUDRidndqZ0cwdVZlRk44Zm1DdVIyS0xYcEtSaUxMMmJpOW5vMl8xTTJVIiwiZmluZ2VycHJpbnQiOiJxalY3Y3FiWWc2b0RoRkhabXVCa2dtTnZiZ2lvdVNHcldnYXpyRmlnaUlnIiwiaWRlbnRpdHkiOiJ6T1pIVzEyRUZhRmgxaXNUSkVrZHhNOG1DYU1WZ2dremdUOGdid29GOGtrIiwia2luZCI6Im9mZmVyIiwibWF4X3ZlcnNpb24iOjF9LCJjb250ZXh0Ijp7ImF0dGVtcHQiOiJHX283U3VmN2N4TGFRa19qSXVxcUktZHJVTjNZakJQUUpBZVRPWVdGVmFjIiwiZGVhZGxpbmUiOjE4MDAwMDAxNjIwMDAsImludml0YXRpb24iOm51bGwsIm1vZGUiOiJyZWNvbm5lY3QiLCJvcmlnaW4iOiJ3c3M6Ly9kaXJlY3QuZXhhbXBsZS5vcmciLCJyb29tIjoiazRlNTZMTjl6c3Nzek5Gc2ktZnZvbjQ4S2MwNjVyWXRHMFVTX0FyM1k4cyIsInYiOjF9LCJyb2xlIjoiY2xpZW50In0"
+      ],
+      "proof": [
+        "IMMgyC8K1qrZbptTaQb8KH46ijv3z6ErbMhKcsEiYiA",
+        "Ir3qrWwm9jpRKFf5ZXLfar-ac97gEvfSmwcw67WlE7M"
+      ],
+      "probe": [
+        "bkUfyaYDYiwRFQX_CYjJFxz7n0evp2Kfr_Jeo0JRL1I",
+        "X4RiMXNvWHN2SLOONCTF22BRIlxmecqWZ5TytSS2mP0"
+      ]
+    },
+    "peer": [
+      {
+        "v": 1,
+        "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+        "body": {
+          "kind": "resume",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o"
+        }
+      },
+      {
+        "v": 1,
+        "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+        "body": {
+          "kind": "ready",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o"
+        }
+      }
+    ],
+    "code_input": null,
+    "code": null
+  },
+  "remote_time": [
+    {
+      "record": "invitation",
+      "at": 1799999970000,
+      "expected": "current"
+    },
+    {
+      "record": "invitation",
+      "at": 1799999969999,
+      "expected": "future"
+    },
+    {
+      "record": "invitation",
+      "at": 1800000149999,
+      "expected": "current"
+    },
+    {
+      "record": "invitation",
+      "at": 1800000150000,
+      "expected": "expired"
+    },
+    {
+      "record": "attempt",
+      "at": 1799999971000,
+      "expected": "current"
+    },
+    {
+      "record": "attempt",
+      "at": 1800000031000,
+      "expected": "current"
+    },
+    {
+      "record": "attempt",
+      "at": 1800000043000,
+      "expected": "expired"
+    }
+  ],
+  "reconnect_refusals": [
+    {
+      "reason": "downgrade",
+      "saved_client_max": 2,
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "EP4bvwjgG0uVeFN8fmCuR2KLXpKRiLL2bi9no2_1M2U",
+          "fingerprint": "qjV7cqbYg6oDhFHZmuBkgmNvbgiouSGrWgazrFigiIg",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            }
+          ],
+          "signature": "nFMJWaIbn_UJ5ldI9qFDqXTKdjXM_sl1F6pZCnoECFuGaQEon8eVJQkYc7oIBQKx_Ol1A9mN72b7JsKLAf9XCA",
+          "mac": null
+        },
+        "signature": "80zBV6eLtKo8il03S1HcaHyTtzbIAfYkQRrXqeHJkrXywHIrOFV_r4JMyzUIeCUuUcdIqUlj2l0_pNTJ38MODg"
+      },
+      "expected": "incompatible"
+    },
+    {
+      "reason": "different_grant",
+      "authenticated_device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+      "peer": {
+        "v": 1,
+        "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+        "body": {
+          "kind": "resume",
+          "device": "rEZZGY4lsgzDCPR8ZyCbwt8Ieb3SBkW3aRJ-AKVwNZc"
+        }
+      },
+      "expected": "invalid"
+    }
+  ],
+  "version_changes": [
+    {
+      "saved": {
+        "grant": {
+          "origin": "wss://direct.example.org",
+          "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "version": 1,
+          "computer_max": 1,
+          "client_max": 1
+        },
+        "grant_hash": "m6SptZbpXdJ8H8ynFSVmki28IvxZpTjXsrtWDAiHF4o"
+      },
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 2,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "EP4bvwjgG0uVeFN8fmCuR2KLXpKRiLL2bi9no2_1M2U",
+          "fingerprint": "qjV7cqbYg6oDhFHZmuBkgmNvbgiouSGrWgazrFigiIg",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            }
+          ],
+          "signature": "imfGSIaR397XdxGJQRg0N7Z8KI8auurtFqjGZGVfVWk93LKDOQXz_y7r1vMod08swZGMCVGLaT3oUQuYCL70Cw",
+          "mac": null
+        },
+        "signature": "xSg-EUh8Zuwj8g70iC0k2X0bXlTbQfn3f9GVJqLOYx0vsun7ff3MrHRMG6BktM6JCsntDcyxYayJUI2B2-CKCg"
+      },
+      "expected": "accept",
+      "after": {
+        "grant": {
+          "origin": "wss://direct.example.org",
+          "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "version": 1,
+          "computer_max": 1,
+          "client_max": 2
+        },
+        "grant_hash": "BgGaHW1dC_IDUD8pbavwFaRr-MdKMxOlvVGagrwdquY"
+      }
+    },
+    {
+      "saved": {
+        "grant": {
+          "origin": "wss://direct.example.org",
+          "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "version": 1,
+          "computer_max": 1,
+          "client_max": 2
+        },
+        "grant_hash": "BgGaHW1dC_IDUD8pbavwFaRr-MdKMxOlvVGagrwdquY"
+      },
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "EP4bvwjgG0uVeFN8fmCuR2KLXpKRiLL2bi9no2_1M2U",
+          "fingerprint": "qjV7cqbYg6oDhFHZmuBkgmNvbgiouSGrWgazrFigiIg",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            }
+          ],
+          "signature": "nFMJWaIbn_UJ5ldI9qFDqXTKdjXM_sl1F6pZCnoECFuGaQEon8eVJQkYc7oIBQKx_Ol1A9mN72b7JsKLAf9XCA",
+          "mac": null
+        },
+        "signature": "80zBV6eLtKo8il03S1HcaHyTtzbIAfYkQRrXqeHJkrXywHIrOFV_r4JMyzUIeCUuUcdIqUlj2l0_pNTJ38MODg"
+      },
+      "expected": "incompatible",
+      "after": {
+        "grant": {
+          "origin": "wss://direct.example.org",
+          "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "version": 1,
+          "computer_max": 1,
+          "client_max": 2
+        },
+        "grant_hash": "BgGaHW1dC_IDUD8pbavwFaRr-MdKMxOlvVGagrwdquY"
+      }
+    },
+    {
+      "saved": {
+        "grant": {
+          "origin": "wss://direct.example.org",
+          "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "version": 1,
+          "computer_max": 1,
+          "client_max": 1
+        },
+        "grant_hash": "m6SptZbpXdJ8H8ynFSVmki28IvxZpTjXsrtWDAiHF4o"
+      },
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "computer",
+        "body": {
+          "kind": "offer",
+          "max_version": 2,
+          "identity": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "challenge": "eoaPO_npb0eHxYGlfydzCnCbViage5D2D-1e277gytA",
+          "fingerprint": "CpsEl4HRCqzueSy0-7J3P_I73BHX-gYTQckJQJy7Fo4",
+          "candidates": [
+            {
+              "ip": "wAACAQ",
+              "port": 41000
+            }
+          ],
+          "signature": "v9qEuoKuLQAiG7BqcINyYpDPRI-mEponVZ8nShc1BHS0KfqYKD05S1aZbBUvNG_AA0nfsmNhWLpnDK_ND8byCQ",
+          "mac": null
+        },
+        "signature": "6cEEgj5DLN7rgNf6LiXPDsKK2LnsxWN-VAUuTOfOSoiGQOKn0NZlQVGOvHQ5cS80q9YoNO-tozfm7hLdpUixAg"
+      },
+      "expected": "accept",
+      "after": {
+        "grant": {
+          "origin": "wss://direct.example.org",
+          "computer": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "device": "6h2zXYPqR7xjSnwUO4eE3lUOtTLfKlNQfY6m1DS9R7o",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "version": 1,
+          "computer_max": 2,
+          "client_max": 1
+        },
+        "grant_hash": "YJGewEKC5Dg8WTNmlxhGnWQO753_Y4zOGZFc-C_49KY"
+      }
+    }
+  ],
+  "invalid_keys": [
+    {
+      "reason": "zero",
+      "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "reason": "identity",
+      "key": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "reason": "order_2",
+      "key": "7P_______________________________________38"
+    },
+    {
+      "reason": "order_8",
+      "key": "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o"
+    },
+    {
+      "reason": "mixed_order",
+      "key": "lZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZk"
+    },
+    {
+      "reason": "noncanonical",
+      "key": "7f_______________________________________38"
+    }
+  ],
+  "malformed": [
+    {
+      "reason": "duplicate",
+      "text": "{\"v\":1,\"admission_seed\":\"4rteg-TnZPul17ZdAX60fbf4S70dWCN39D4ZPpQWgNs\",\"computer\":\"FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0\",\"expires_at\":1800000120000,\"issued_at\":1800000000000,\"name\":\"Studio\",\"origin\":\"wss://direct.example.org\",\"room\":\"WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8\",\"secret\":\"UPkcAwoBU2q7xmgJsXr80WaeCSDOjjOK3w4yAu9qxys\",\"signature\":\"gob5cyaFl6fkrnq-5y55jftiDQaPZjnjVSY2ISLMiPpOYasJ1VifQydYDYqaERfp7unxqdzU-Qd6Yl5mef4DCg\",\"ssh\":null,\"v\":1}"
+    },
+    {
+      "reason": "padding",
+      "text": "{\"admission_seed\":\"4rteg-TnZPul17ZdAX60fbf4S70dWCN39D4ZPpQWgNs\",\"computer\":\"FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0\",\"expires_at\":1800000120000,\"issued_at\":1800000000000,\"name\":\"Studio\",\"origin\":\"wss://direct.example.org\",\"room\":\"WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8=\",\"secret\":\"UPkcAwoBU2q7xmgJsXr80WaeCSDOjjOK3w4yAu9qxys\",\"signature\":\"gob5cyaFl6fkrnq-5y55jftiDQaPZjnjVSY2ISLMiPpOYasJ1VifQydYDYqaERfp7unxqdzU-Qd6Yl5mef4DCg\",\"ssh\":null,\"v\":1}"
+    },
+    {
+      "reason": "trailing bits",
+      "text": "{\"admission_seed\":\"4rteg-TnZPul17ZdAX60fbf4S70dWCN39D4ZPpQWgNs\",\"computer\":\"FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0\",\"expires_at\":1800000120000,\"issued_at\":1800000000000,\"name\":\"Studio\",\"origin\":\"wss://direct.example.org\",\"room\":\"WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHgB\",\"secret\":\"UPkcAwoBU2q7xmgJsXr80WaeCSDOjjOK3w4yAu9qxys\",\"signature\":\"gob5cyaFl6fkrnq-5y55jftiDQaPZjnjVSY2ISLMiPpOYasJ1VifQydYDYqaERfp7unxqdzU-Qd6Yl5mef4DCg\",\"ssh\":null,\"v\":1}"
+    }
+  ],
+  "inner_refusals": [
+    {
+      "reason": "identity",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "SPrQNgu0TeHI2Q2Cs8Od7fqky-QczwTtX4vZ-IeQc4Q",
+          "fingerprint": "tfdCkqFA5e7E5LGYlyhODgX32XKcHODJU-wRCqtWOwQ",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            },
+            {
+              "ip": "IAENuAAAAAAAAAAAAAAAAg",
+              "port": 42001
+            }
+          ],
+          "signature": "SUk-4l101CVL952D8Y_EAlwlHHcfAHIQTqfoJsLQXkv9QxzeOKjj_QsCDx9sWXmhIicRYStmjAYHFRUteqPkCg",
+          "mac": "rXeZc1FZxmo2hy1Jm-19NVrbLVFTuO9apk90WkhFu9Y"
+        },
+        "signature": "ArSDlpFljB4le_YmBzy-ebTCbhctK1Zv--x92VTN0kCqGnu8bbVEz8EhZ5pwr86sa6YLNDlwhQ_si8eSFeL8BQ"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "mac",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "SPrQNgu0TeHI2Q2Cs8Od7fqky-QczwTtX4vZ-IeQc4Q",
+          "fingerprint": "tfdCkqFA5e7E5LGYlyhODgX32XKcHODJU-wRCqtWOwQ",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            },
+            {
+              "ip": "IAENuAAAAAAAAAAAAAAAAg",
+              "port": 42001
+            }
+          ],
+          "signature": "Y8mpLUqxdES9c4noTcOV2NSZQ6WOUf6IRnUTPPM6td_7VH0OcprJMitx1EUpD4U1TB8wjYq5ZKAyEQ3j9lBfCQ",
+          "mac": "rEZZGY4lsgzDCPR8ZyCbwt8Ieb3SBkW3aRJ-AKVwNZc"
+        },
+        "signature": "ctBd5vFnY0jH8dY1ZQv9x31LWpF17DVOxYCyaTDishGyTj1qX5O5fwkFw98Gy2NgZB_6yi_ujjauF6s44nWqBA"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "role",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "proof",
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "signature": "nVGTsnuxdfjPS2J3UMVY-jQO8CcOeC0j9BwimCpD-PfneOOZvAxFQksX7dLAF2tS-Fil6ZAyvaKdhygma64DDQ"
+        },
+        "signature": "kxhosEpl-46OMKcRvJWDiXvKTJn4KNCslpNg_-zapwaq-gAZw6uKw3fPOKR3bVK-CG4PHPHNZUJrdhKMkzC5Ag"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "kind",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "proof",
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "signature": "4Agz1fwQXUNcqcUr3dr5VBQhNuZWy1qSvzPMoLz6C_mH8aliZdxzNHlVy8seUsrxLdSQlzrqYfG83XVR0KLNCA"
+        },
+        "signature": "lbrXWpKUXBItEWbRMGwPjyJtjoAVzbGQ5kdPvEyUuaido0zEiVgjsqxg6ADW43d4MkvPsmm6_8r9OarfUM9aCQ"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "exchange",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "client",
+        "body": {
+          "kind": "proof",
+          "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+          "signature": "SUk-4l101CVL952D8Y_EAlwlHHcfAHIQTqfoJsLQXkv9QxzeOKjj_QsCDx9sWXmhIicRYStmjAYHFRUteqPkCg"
+        },
+        "signature": "-OIpmHhA4TbqeQszZcnUxCHzN4hDEfCZem5__ty5-2tK1UE6zW2wdrMw4abI3PCJcz23CjC8H6IjaIv42F8CAA"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "pin",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "client",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "zOZHW12EFaFh1isTJEkdxM8mCaMVggkzgT8gbwoF8kk",
+          "challenge": "EP4bvwjgG0uVeFN8fmCuR2KLXpKRiLL2bi9no2_1M2U",
+          "fingerprint": "qjV7cqbYg6oDhFHZmuBkgmNvbgiouSGrWgazrFigiIg",
+          "candidates": [
+            {
+              "ip": "wAACAg",
+              "port": 41001
+            }
+          ],
+          "signature": "nFMJWaIbn_UJ5ldI9qFDqXTKdjXM_sl1F6pZCnoECFuGaQEon8eVJQkYc7oIBQKx_Ol1A9mN72b7JsKLAf9XCA",
+          "mac": null
+        },
+        "signature": "80zBV6eLtKo8il03S1HcaHyTtzbIAfYkQRrXqeHJkrXywHIrOFV_r4JMyzUIeCUuUcdIqUlj2l0_pNTJ38MODg"
+      },
+      "pinned": "N1gB8kTQ66z-duiSu1XQSj8ik39AoMfpgXkOVoNCS7M",
+      "expected": "mismatch"
+    },
+    {
+      "reason": "identity",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "challenge": "QiJH6mZY-6G0wdyJWcRA1wxbKflzJ7nk0ZFv2NOtno8",
+          "fingerprint": "qhMG_0bO4Xu9gPLpx7HF_Nzb8nq6r0eCjwiuvy_DtJ4",
+          "candidates": [
+            {
+              "ip": "wAACAQ",
+              "port": 41000
+            },
+            {
+              "ip": "IAENuAAAAAAAAAAAAAAAAQ",
+              "port": 42000
+            }
+          ],
+          "signature": "gjgt0WvkuMumV678NS73viGvB6LPoCIVcKe28OQfds4fl-j8t5f63DnYUI3cVW08hOGhQQLc9FYdonWAmeTVDg",
+          "mac": "vzZidZe68N3KUEIlU2luru2Lg2oR41azGXug7yYCNgA"
+        },
+        "signature": "66rKQPFjGUNW0JAnqrQE5SswPOQq5Dzzuj0LWxnogW5UWwbx9qE1qikIcBQQD5oYrtAzoWB3tIyOCrzq1qLpAA"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "mac",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "challenge": "QiJH6mZY-6G0wdyJWcRA1wxbKflzJ7nk0ZFv2NOtno8",
+          "fingerprint": "qhMG_0bO4Xu9gPLpx7HF_Nzb8nq6r0eCjwiuvy_DtJ4",
+          "candidates": [
+            {
+              "ip": "wAACAQ",
+              "port": 41000
+            },
+            {
+              "ip": "IAENuAAAAAAAAAAAAAAAAQ",
+              "port": 42000
+            }
+          ],
+          "signature": "yRviopN5gRqM_RSoGf_wDxWzEXVppgwSTEWyubp2FnYwb6GCd5izmjEbUd8ZV-X84xnb0eMaFa5J9X2_n7VgCg",
+          "mac": "rEZZGY4lsgzDCPR8ZyCbwt8Ieb3SBkW3aRJ-AKVwNZc"
+        },
+        "signature": "kJHzEjtH4AIk-JkocdPSMRooRDtj_RQZc2bbx25cugGkH_LwXi_G25FmkCvpSzdHByvgxY-C0zCjrg5N5FfdAw"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "role",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "proof",
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "signature": "cbUFh0PiG7y8cBQUKZR23saaZs75Y26cYDeYNyq9G6ZKa7Ma_gWqZPZu8Gq5pXiTkcqds8Xvgad2ddN-YGmyDg"
+        },
+        "signature": "_E8yautE2ElPxbV1oCI7uc4k2zb3M4AI79W7C-ZKbQtC7IpcVJGW2ZXrjgIAKNu3wXf6RllQDTU03Q0tW9o4AQ"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "kind",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "proof",
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "signature": "lVp2MJ4hnbJnLsRiPRbv8IaDbnRWsELHTgiQhDh_38IdaQER_rNuYEn0ITttqxFrgyV4XufffP2_wtAZHECcCA"
+        },
+        "signature": "wc_UiYFs4BCqkZRMNjjiodqqM-KrYaUYff8Fjf8VIq7xXCuCgCtrOLm9bM0NcxYbfRIaznt0pNKCctR_jAn7BA"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "exchange",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "pair",
+          "room": "WbmSY2WR3BeQj6qTabuTVJFH4MeTeGdKaMQzIWzaHg8",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000013000,
+          "attempt": "b49yXugfNvfAVcuqmQ1lmA9P3zxwN5MhZDoPKsNOG6w",
+          "invitation": "IFDRFp7b3yYYYOmKpB8wxVb4miOd1k0sv94g8GdzLjk"
+        },
+        "role": "computer",
+        "body": {
+          "kind": "proof",
+          "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+          "signature": "gjgt0WvkuMumV678NS73viGvB6LPoCIVcKe28OQfds4fl-j8t5f63DnYUI3cVW08hOGhQQLc9FYdonWAmeTVDg"
+        },
+        "signature": "dI3_cSsSGvc_ewrAuMBEV73F1er2gW-6wHi3q235UA7nUweePlS0-MI3FnTrLMvMORpE5XbD-HWPSK0TUSyzDA"
+      },
+      "expected": "invalid"
+    },
+    {
+      "reason": "pin",
+      "signal": {
+        "context": {
+          "v": 1,
+          "mode": "reconnect",
+          "room": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+          "origin": "wss://direct.example.org",
+          "deadline": 1800000162000,
+          "attempt": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+          "invitation": null
+        },
+        "role": "computer",
+        "body": {
+          "kind": "offer",
+          "max_version": 1,
+          "identity": "FLZplQzjdlov9QffqqYQXVrhrmu2htsio2k5MZi5Sz0",
+          "challenge": "eoaPO_npb0eHxYGlfydzCnCbViage5D2D-1e277gytA",
+          "fingerprint": "CpsEl4HRCqzueSy0-7J3P_I73BHX-gYTQckJQJy7Fo4",
+          "candidates": [
+            {
+              "ip": "wAACAQ",
+              "port": 41000
+            }
+          ],
+          "signature": "PQCLOGqXQaqf3NKdBFOJdq9DaOHDimNP6oUTHrCicWSsD34ZmX5IQrt0njOSzJ4-jDaQKP8Qu0lg58cX2ZxAAg",
+          "mac": null
+        },
+        "signature": "daYyJrNNhi55Ml-B3Q2ImBJubsGWjfCP4kSIeBd7WhoZ5nGMgQxhbPpSnvU2lHfJHJZ6VJGsic7SKNcu_lTkAA"
+      },
+      "pinned": "W7ms3ybodHawSOPtFrRIWJZxKncVVChc8bNG73zBxzc",
+      "expected": "mismatch"
+    }
+  ],
+  "peer_refusals": [
+    {
+      "reason": "order",
+      "records": [
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "enroll",
+            "commitment": "Tdltq0d_bcYOFzjMK6wJwCZDXa-xFNV1eAML8xVTDLg",
+            "profile": {
+              "name": "Blue client",
+              "kind": "computer"
+            },
+            "client": "4YDbLoIO7a-BLHnNDPalctTVMx9B6-8JZAE8cbkVKgU"
+          }
+        },
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "reveal",
+            "Nc": "C19rs0FeQ9b9uuMl5E8czM_P9HGelVp_3St5OGrAp-A"
+          }
+        }
+      ]
+    },
+    {
+      "reason": "repeat",
+      "records": [
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "enroll",
+            "commitment": "Tdltq0d_bcYOFzjMK6wJwCZDXa-xFNV1eAML8xVTDLg",
+            "profile": {
+              "name": "Blue client",
+              "kind": "computer"
+            },
+            "client": "4YDbLoIO7a-BLHnNDPalctTVMx9B6-8JZAE8cbkVKgU"
+          }
+        },
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "challenge",
+            "Ns": "4319ZKKJkqF4v0e0VZS-3KWQTY9ueVMR89B7hrOKSpY"
+          }
+        },
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "challenge",
+            "Ns": "4319ZKKJkqF4v0e0VZS-3KWQTY9ueVMR89B7hrOKSpY"
+          }
+        }
+      ]
+    },
+    {
+      "reason": "commitment",
+      "records": [
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "enroll",
+            "commitment": "Tdltq0d_bcYOFzjMK6wJwCZDXa-xFNV1eAML8xVTDLg",
+            "profile": {
+              "name": "Blue client",
+              "kind": "computer"
+            },
+            "client": "4YDbLoIO7a-BLHnNDPalctTVMx9B6-8JZAE8cbkVKgU"
+          }
+        },
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "challenge",
+            "Ns": "4319ZKKJkqF4v0e0VZS-3KWQTY9ueVMR89B7hrOKSpY"
+          }
+        },
+        {
+          "v": 1,
+          "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+          "body": {
+            "kind": "reveal",
+            "Nc": "rEZZGY4lsgzDCPR8ZyCbwt8Ieb3SBkW3aRJ-AKVwNZc"
+          }
+        }
+      ]
+    }
+  ],
+  "worker_refusals": [
+    {
+      "reason": "disabled",
+      "at": 1800000001000,
+      "http": 503,
+      "error": "disabled"
+    },
+    {
+      "reason": "version",
+      "at": 1800000001000,
+      "http": 400,
+      "error": "incompatible"
+    },
+    {
+      "reason": "expired",
+      "at": 1800000061000,
+      "http": 401,
+      "error": "expired"
+    },
+    {
+      "reason": "spent_nonce",
+      "at": 1800000001000,
+      "http": 409,
+      "error": "replay"
+    },
+    {
+      "reason": "cross_room",
+      "at": 1800000001000,
+      "registered": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+      "http": 403,
+      "error": "invalid"
+    },
+    {
+      "reason": "occupied",
+      "at": 1800000001000,
+      "http": 409,
+      "error": "busy"
+    },
+    {
+      "reason": "offline",
+      "at": 1800000001000,
+      "http": 409,
+      "error": "offline"
+    },
+    {
+      "reason": "rate",
+      "at": 1800000001000,
+      "http": 429,
+      "error": "limited"
+    }
+  ],
+  "management_refusals": [
+    {
+      "state": "consumed",
+      "code": "direct_replay"
+    },
+    {
+      "state": "withdrawn",
+      "code": "direct_cancelled"
+    },
+    {
+      "state": "expired",
+      "code": "direct_expired"
+    },
+    {
+      "state": "disabled",
+      "code": "direct_disabled"
+    },
+    {
+      "state": "disconnected",
+      "code": "direct_cancelled"
+    },
+    {
+      "state": "deadline",
+      "code": "direct_expired"
+    }
+  ],
+  "refusals": [
+    {
+      "scenario": "cancel",
+      "action": "cancel",
+      "at": 1800000006000,
+      "expected": "cancelled",
+      "peer": {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "close",
+          "code": "cancelled"
+        }
+      }
+    },
+    {
+      "scenario": "reject",
+      "action": "reject",
+      "at": 1800000006000,
+      "expected": "rejected",
+      "peer": {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "close",
+          "code": "rejected"
+        }
+      }
+    },
+    {
+      "scenario": "expired",
+      "action": "approve",
+      "at": 1800000120000,
+      "expected": "expired",
+      "peer": {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "close",
+          "code": "expired"
+        }
+      }
+    },
+    {
+      "scenario": "second decision",
+      "action": "approve",
+      "consumed": true,
+      "at": 1800000007000,
+      "expected": "replay",
+      "peer": {
+        "v": 1,
+        "exchange": "HI0c3knAgAlvZZ7KkKmqmw8aKKfskKXEF81y3HHCmI0",
+        "body": {
+          "kind": "close",
+          "code": "replay"
+        }
+      }
+    },
+    {
+      "scenario": "revoked before dispatch",
+      "action": "resume",
+      "revoked": true,
+      "at": 1800000152000,
+      "expected": "revoked",
+      "peer": {
+        "v": 1,
+        "exchange": "XtSmiVgXxuRmYeR1wqZwPuQp8XGPlZFyz0Ho1I7LZpY",
+        "body": {
+          "kind": "close",
+          "code": "revoked"
+        }
+      }
+    }
+  ],
+  "substitutions": [
+    {
+      "field": "role",
+      "value": "computer",
+      "expected": "invalid"
+    },
+    {
+      "field": "context.origin",
+      "value": "wss://other.example.org",
+      "expected": "invalid"
+    },
+    {
+      "field": "context.room",
+      "value": "k4e56LN9zssszNFsi-fvon48Kc065rYtG0US_Ar3Y8s",
+      "expected": "invalid"
+    },
+    {
+      "field": "context.deadline",
+      "value": 1800000014000,
+      "expected": "invalid"
+    },
+    {
+      "field": "context.attempt",
+      "value": "G_o7Suf7cxLaQk_jIuqqI-drUN3YjBPQJAeTOYWFVac",
+      "expected": "invalid"
+    },
+    {
+      "field": "body.max_version",
+      "value": 2,
+      "expected": "invalid"
+    },
+    {
+      "field": "body.identity",
+      "value": "N1gB8kTQ66z-duiSu1XQSj8ik39AoMfpgXkOVoNCS7M",
+      "expected": "invalid"
+    },
+    {
+      "field": "body.fingerprint",
+      "value": "qjV7cqbYg6oDhFHZmuBkgmNvbgiouSGrWgazrFigiIg",
+      "expected": "invalid"
+    },
+    {
+      "field": "body.candidates.0.port",
+      "value": 41012,
+      "expected": "invalid"
+    },
+    {
+      "field": "body.challenge",
+      "value": "QiJH6mZY-6G0wdyJWcRA1wxbKflzJ7nk0ZFv2NOtno8",
+      "expected": "invalid"
+    },
+    {
+      "field": "body.mac",
+      "value": "zxrNUdCzsNxgrZuxDONdidZwlfI9VGq9u7IF4Q93gq4",
+      "expected": "invalid"
+    }
+  ]
+}

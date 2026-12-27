@@ -1,4 +1,5 @@
 import XCTest
+import notify
 
 /// The device list and the screens of one device's connection.
 final class DevicesUITests: UITestCase {
@@ -481,7 +482,7 @@ final class DevicesUITests: UITestCase {
 
     let keyboard = app.keyboards.firstMatch
     tap("Add remote device")
-    tapMenuItem("Enter manually")
+    tap("SSH link")
     app.navigationBars["Add remote device"].waitOrFail()
     // The device's page behind the sheet has fields of the same names, which cannot be tapped.
     let sheetField = { self.app.textFields.allElementsBoundByIndex.first { $0.isHittable } }
@@ -813,7 +814,8 @@ final class DevicesUITests: UITestCase {
   @MainActor
   func testAddsEditsAndRemovesADevice() {
     launch(demo: false)
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     app.navigationBars["Add remote device"].waitOrFail()
     expectHomeTabsCovered()
     let addHeader = connectionHeaderCell().frame
@@ -868,7 +870,6 @@ final class DevicesUITests: UITestCase {
   func testRemovalFollowsTheSelectedRowAndCanBeCancelled() {
     launch(demo: false)
     addDevice("Studio", host: "studio.local")
-    tap("Add remote device")
     addDevice("Build", host: "build.local")
 
     let studio = deviceRow("Studio").waitOrFail()
@@ -896,7 +897,9 @@ final class DevicesUITests: UITestCase {
     studio.waitGone()
     text("No devices yet").waitOrFail()
     button("Scan QR code").waitOrFail()
-    button("Enter manually").waitOrFail()
+    button("Import from Link").waitOrFail()
+    button("Add remote device").waitOrFail()
+    XCTAssertFalse(button("SSH link").exists)
   }
 
   /// The More menu asks the swipe's question about its own device, and only the answer Remove takes that device away.
@@ -904,7 +907,6 @@ final class DevicesUITests: UITestCase {
   func testMoreMenuRemovesOnlyItsDeviceAfterConfirmation() {
     launch(demo: false)
     addDevice("Studio", host: "studio.local")
-    tap("Add remote device")
     addDevice("Build", host: "build.local")
     let studio = deviceRow("Studio").waitOrFail()
     let build = deviceRow("Build").waitOrFail()
@@ -930,7 +932,6 @@ final class DevicesUITests: UITestCase {
     launch(demo: false)
     try XCTSkipUnless(usesHomeColumns)
     addDevice("Studio", host: "studio.local")
-    tap("Add remote device")
     addDevice("Build", host: "build.local")
     // The device added last is the one shown.
     app.navigationBars["Build"].waitOrFail()
@@ -1006,19 +1007,92 @@ final class DevicesUITests: UITestCase {
     try XCTSkipUnless(usesHomeColumns)
     text("No devices yet").waitOrFail()
     button("Scan QR code").waitOrFail()
-    button("Enter manually").waitOrFail()
+    button("Import from Link").waitOrFail()
+    button("Add remote device").waitOrFail()
+    XCTAssertFalse(button("SSH link").exists)
     // The sidebar starts hidden while it has no device to list.
     tap("Show Sidebar")
-    // The empty page behind the open menu has actions of the same names.
-    let menu = app.collectionViews
     tap("Add remote device")
-    menu.buttons["Scan QR code"].firstMatch.waitOrFail()
-    let manual = menu.buttons["Enter manually"].firstMatch.waitOrFail()
-    eventually("Enter manually in the Add menu is not hittable") { manual.isHittable }
-    manual.tap()
+    frontButton("Scan QR code").waitOrFail()
+    frontButton("Import from Link").waitOrFail()
+    frontButton("SSH link").tap()
     app.navigationBars["Add remote device"].waitOrFail()
     tap("Cancel")
     text("No devices yet").waitOrFail()
+  }
+
+  @MainActor
+  func testLinkPasteTracksTextAvailabilityInBothForms() {
+    let arguments = [
+      "-demoClipboard", "YES", "-demoStill", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+    ]
+    launch(arguments + ["-demoDevice", "0", "-demoSheet", "newSession"])
+    let name = app.textFields["Name prefix"].waitOrFail()
+    let standard = app.cells.containing(
+      NSPredicate(format: "identifier == %@ AND label == %@", name.identifier, name.label)
+    )
+    .firstMatch.waitOrFail().frame.height
+    app.terminate()
+    for ssh in [false, true] {
+      launch(arguments)
+      tap("Add remote device")
+      if ssh { tap("SSH link") }
+      frontButton("Import from Link").tap()
+      let paste = app.buttons["link-paste"].firstMatch.waitOrFail()
+      eventually("Text should enable Paste") { paste.isEnabled }
+      let row = app.cells.containing(.button, identifier: "link-paste").firstMatch.waitOrFail()
+      XCTAssertEqual(row.frame.height, standard, accuracy: 0.5)
+      XCTAssertGreaterThanOrEqual(paste.frame.width, 44)
+      XCTAssertGreaterThanOrEqual(paste.frame.height, 44)
+      for content in ["empty", "image"] {
+        notify_post("dev.octoboard.demo.clipboard.\(content)")
+        eventually("Paste should be disabled for \(content)") { !paste.isEnabled }
+        notify_post("dev.octoboard.demo.clipboard.link")
+        eventually("A new link should enable Paste") { paste.isEnabled }
+      }
+      XCTAssertFalse(button("Continue").isEnabled)
+      paste.tap()
+      tap("Continue")
+      app.navigationBars["Add remote device"].waitOrFail()
+      XCTAssertEqual(field("Host").value as? String, "build.invalid")
+      app.terminate()
+    }
+  }
+
+  @MainActor
+  func testBadPairingLinkStaysEditableInTheSheet() {
+    launch(demo: false)
+    frontButton("Import from Link").tap()
+    let input = app.secureTextFields.firstMatch.waitOrFail()
+    input.tap()
+    let paste = app.buttons["link-paste"].firstMatch.waitOrFail()
+    XCTAssertEqual(paste.label, "Paste")
+    XCTAssertGreaterThanOrEqual(paste.frame.width, 44)
+    XCTAssertGreaterThanOrEqual(paste.frame.height, 44)
+    input.typeText("   ")
+    XCTAssertFalse(button("Continue").isEnabled)
+    input.typeText("invalid")
+    XCTAssertEqual(input.label, "Connection details")
+    tap("Continue")
+    text("Invalid pairing link").waitOrFail()
+    XCTAssertTrue(input.exists)
+    XCTAssertFalse(app.alerts.firstMatch.exists)
+    XCTAssertTrue(button("Continue").isEnabled)
+    tap("Cancel")
+  }
+
+  @MainActor
+  func testImportFromTheEmptyListAcceptsSSHWithoutConnecting() {
+    launch(demo: false)
+    frontButton("Import from Link").tap()
+    let input = app.secureTextFields.firstMatch.waitOrFail()
+    input.tap()
+    input.typeText("  octoboard+ssh://dev@studio.invalid:2222?name=Studio  ")
+    tap("Continue")
+    app.navigationBars["Add remote device"].waitOrFail()
+    XCTAssertEqual(field("Host").value as? String, "studio.invalid")
+    XCTAssertEqual(field("SSH port").value as? String, "2222")
+    tap("Cancel")
   }
 
   @MainActor
@@ -1027,13 +1101,19 @@ final class DevicesUITests: UITestCase {
     try XCTSkipIf(usesHomeColumns)
     text("No devices yet").waitOrFail()
     button("Scan QR code").waitOrFail()
-    button("Enter manually").waitOrFail()
-    XCTAssertFalse(button("Add remote device").exists)
+    button("Import from Link").waitOrFail()
+    button("Add remote device").waitOrFail()
+    XCTAssertFalse(button("SSH link").exists)
+    tap("Add remote device")
+    frontButton("Scan QR code").waitOrFail()
+    frontButton("Import from Link").waitOrFail()
+    frontButton("SSH link").waitOrFail()
   }
 
   @MainActor
   private func addDevice(_ name: String, host: String, port: String? = nil, pastesKey: Bool = false) {
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     app.navigationBars["Add remote device"].waitOrFail()
     if pastesKey {
       // Before any field is typed in: with the keyboard up on an iPad, the tap only puts it away.
@@ -1094,15 +1174,14 @@ final class DevicesUITests: UITestCase {
   @MainActor
   func testConnectionHeaderActionIsCompactAndCanBeCancelled() {
     launch(demo: false)
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     app.navigationBars["Add remote device"].waitOrFail()
     let header = connectionHeading().frame
-    let importLink = button("Import from Link").waitOrFail()
-    let action = importLink.frame
-    XCTAssertGreaterThan(action.minX, header.maxX)
-    XCTAssertEqual(action.midY, header.midY, accuracy: 2)
-    XCTAssertEqual(action.height, header.height, accuracy: 2)
-
+    let importLink = frontButton("Import from Link").waitOrFail()
+    XCTAssertLessThan(frontButton("Scan QR code").frame.maxY, header.minY)
+    XCTAssertLessThan(importLink.frame.maxY, header.minY)
+    XCTAssertGreaterThanOrEqual(importLink.frame.height, 44)
     importLink.tap()
     let sheet = app.navigationBars["Import from Link"].waitOrFail()
     frontButton("Cancel").tap()
@@ -1115,11 +1194,12 @@ final class DevicesUITests: UITestCase {
   func testConnectionHeaderActionFitsAtAccessibilityTextSize() throws {
     try requireLargeText()
     launch(largeTextArguments, demo: false)
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     let header = connectionHeading().frame
-    let importLink = button("Import from Link").waitOrFail()
-    XCTAssertGreaterThan(importLink.frame.midY, header.maxY)
-    XCTAssertGreaterThan(importLink.frame.maxX, header.maxX)
+    let importLink = frontButton("Import from Link").waitOrFail()
+    XCTAssertLessThan(importLink.frame.maxY, header.minY)
+    XCTAssertTrue(importLink.isHittable)
     importLink.tap()
     app.navigationBars["Import from Link"].waitOrFail()
   }
@@ -1127,14 +1207,16 @@ final class DevicesUITests: UITestCase {
   @MainActor
   func testConnectionHeaderActionMirrorsInArabic() {
     launch(["-AppleLanguages", "(ar)", "-AppleLocale", "ar"], demo: false)
-    tap("إدخال يدوي")
-    let header = text("الاتصال").waitOrFail().frame
+    tap("إضافة جهاز بعيد")
+    tap("رابط SSH")
+    app.navigationBars["إضافة جهاز بعيد"].waitOrFail()
     let actionTitle = "استيراد من رابط"
-    let importLink = button(actionTitle).waitOrFail()
-    XCTAssertLessThan(importLink.frame.maxX, header.minX)
-    XCTAssertEqual(importLink.frame.midY, header.midY, accuracy: 2)
+    let importLink = frontButton(actionTitle).waitOrFail()
+    XCTAssertLessThan(importLink.frame.maxY, text("الاتصال").waitOrFail().frame.minY)
     importLink.tap()
     app.navigationBars[actionTitle].waitOrFail()
+    let paste = app.buttons["link-paste"].firstMatch.waitOrFail()
+    XCTAssertLessThan(paste.frame.midX, app.frame.midX)
   }
 
   @MainActor
@@ -1147,30 +1229,19 @@ final class DevicesUITests: UITestCase {
     app.cells.containing(.staticText, identifier: "Connection").firstMatch.waitOrFail()
   }
 
-  /// The trailing Paste button reads the clipboard with no paste prompt, and the details fill the form.
   @MainActor
-  func testPastesConnectionDetailsFromTheClipboard() throws {
-    // The system's paste button reads only the system's clipboard, which the Simulator shares with the Mac it runs on.
-    try XCTSkipIf(true, "Writing the system's clipboard would overwrite the Mac's")
-    UIPasteboard.general.string = "octoboard+ssh://ops@build.example:2200?name=Build"
+  func testSSHLinkOffersScanningAndPaste() {
     launch(demo: false)
-    tap("Enter manually")
-    tap("Import from Link")
+    tap("Add remote device")
+    tap("SSH link")
+    frontButton("Scan QR code").tap()
+    text("QR scanning is not available").waitOrFail()
+    app.buttons["scanner-fallback"].firstMatch.waitOrFail().tap()
     app.navigationBars["Import from Link"].waitOrFail()
     let details = field("Connection details").waitOrFail()
     XCTAssertFalse(button("Continue").isEnabled)
-    let paste = button("Paste")
-    paste.waitOrFail()
-    eventually("The Paste button stays disabled with details on the clipboard") { paste.isEnabled }
-    let detailsFrame = details.frame
-    let pasteFrame = paste.frame
-    XCTAssertEqual(pasteFrame.maxX, detailsFrame.maxX, accuracy: 1)
-    text("Connection details").waitOrFail()
-    XCTAssertGreaterThan(pasteFrame.minX, detailsFrame.midX)
-    paste.tap()
-    eventually("The clipboard's details were not pasted") {
-      (details.value as? String)?.hasPrefix("octoboard+ssh://ops@") == true
-    }
+    app.buttons["link-paste"].firstMatch.waitOrFail()
+    replaceText(in: details, with: "octoboard+ssh://ops@build.example:2200?name=Build")
     tap("Continue")
     app.navigationBars["Add remote device"].waitOrFail()
     XCTAssertEqual(field("Host").value as? String, "build.example")
@@ -1186,9 +1257,9 @@ final class DevicesUITests: UITestCase {
     tap("Scan QR code")
     text("QR scanning is not available").waitOrFail()
     expectHomeTabsCovered()
-    frontButton("Enter manually").tap()
+    frontButton("SSH link").tap()
     app.navigationBars["Add remote device"].waitOrFail()
-    tap("Import from Link")
+    frontButton("Import from Link").tap()
     app.navigationBars["Import from Link"].waitOrFail()
     expectHomeTabsCovered()
     // The details field belongs to the top sheet.
@@ -1209,7 +1280,7 @@ final class DevicesUITests: UITestCase {
     // The empty list's own button this time.
     tap("Scan QR code")
     text("QR scanning is not available").waitOrFail()
-    frontButton("Enter manually").tap()
+    frontButton("SSH link").tap()
     app.navigationBars["Add remote device"].waitOrFail()
     XCTAssertEqual(field("SSH port").value as? String, "22")
     tap("Cancel")

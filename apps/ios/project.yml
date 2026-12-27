@@ -65,7 +65,7 @@ targets:
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID unlocks the app when the app lock is on."
         INFOPLIST_KEY_NSCameraUsageDescription: The camera scans the QR code that holds the connection details of a remote device and takes photos you attach to a message to a session.
         # Shown by the system before the app first reaches a device on the local network; the app browses for none.
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: The app connects over SSH to the remote devices you add that are on your local network.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: The app connects to the remote devices you add that are on your local network.
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

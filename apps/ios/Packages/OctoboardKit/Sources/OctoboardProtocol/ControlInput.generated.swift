@@ -1659,6 +1659,304 @@ extension ControlInput {
   }
 
 
+  /// A management operation. The daemon derives authority and source from the live connection.
+  public indirect enum DirectOperation: Codable, Equatable, Sendable {
+    case status
+    /// Set the WSS origin and turn on Direct after confirmation. A pinned origin cannot be moved.
+    case enable(Enable)
+    case disable(Disable)
+    /// A detached handle is available only on the local launch-key path for scripted pairing.
+    case issue(Issue)
+    case pending(Pending)
+    case cancel(Cancel)
+    /// Echo the exact pending client and the code the owner compared.
+    case approve(Approve)
+    case reject(Reject)
+    case list
+    case revoke(Revoke)
+    /// A `kind` this build does not know, which a newer daemon of the same generation may send: ignored.
+    case unrecognized(String)
+
+    private enum DiscriminatorKey: String, CodingKey {
+      case tag = "kind"
+    }
+
+    /// The `kind` this value is written with.
+    public var tag: String {
+      switch self {
+      case .status: "status"
+      case .enable: "enable"
+      case .disable: "disable"
+      case .issue: "issue"
+      case .pending: "pending"
+      case .cancel: "cancel"
+      case .approve: "approve"
+      case .reject: "reject"
+      case .list: "list"
+      case .revoke: "revoke"
+      case .unrecognized(let tag): tag
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
+      switch tag {
+      case "status": self = .status
+      case "enable": self = .enable(try Enable(from: decoder))
+      case "disable": self = .disable(try Disable(from: decoder))
+      case "issue": self = .issue(try Issue(from: decoder))
+      case "pending": self = .pending(try Pending(from: decoder))
+      case "cancel": self = .cancel(try Cancel(from: decoder))
+      case "approve": self = .approve(try Approve(from: decoder))
+      case "reject": self = .reject(try Reject(from: decoder))
+      case "list": self = .list
+      case "revoke": self = .revoke(try Revoke(from: decoder))
+      default: self = .unrecognized(tag)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      switch self {
+      case .enable(let value): try value.encode(to: encoder)
+      case .disable(let value): try value.encode(to: encoder)
+      case .issue(let value): try value.encode(to: encoder)
+      case .pending(let value): try value.encode(to: encoder)
+      case .cancel(let value): try value.encode(to: encoder)
+      case .approve(let value): try value.encode(to: encoder)
+      case .reject(let value): try value.encode(to: encoder)
+      case .revoke(let value): try value.encode(to: encoder)
+      default: break
+      }
+      var container = encoder.container(keyedBy: DiscriminatorKey.self)
+      try container.encode(tag, forKey: .tag)
+    }
+
+    /// Set the WSS origin and turn on Direct after confirmation. A pinned origin cannot be moved.
+    public struct Enable: Codable, Equatable, Sendable {
+      public var revision: String
+      public var origin: String
+
+      public init(revision: String, origin: String) {
+        self.revision = revision
+        self.origin = origin
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+        case origin
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+        self.origin = try container.decode(String.self, forKey: .origin)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(origin, forKey: .origin)
+      }
+    }
+
+    public struct Disable: Codable, Equatable, Sendable {
+      public var revision: String
+
+      public init(revision: String) {
+        self.revision = revision
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+      }
+    }
+
+    /// A detached handle is available only on the local launch-key path for scripted pairing.
+    public struct Issue: Codable, Equatable, Sendable {
+      public var revision: String
+      public var detached: Bool
+
+      public init(revision: String, detached: Bool) {
+        self.revision = revision
+        self.detached = detached
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+        case detached
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+        self.detached = try container.decode(Bool.self, forKey: .detached)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(detached, forKey: .detached)
+      }
+    }
+
+    public struct Pending: Codable, Equatable, Sendable {
+      public var pairing: String
+
+      public init(pairing: String) {
+        self.pairing = pairing
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case pairing
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pairing = try container.decode(String.self, forKey: .pairing)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(pairing, forKey: .pairing)
+      }
+    }
+
+    public struct Cancel: Codable, Equatable, Sendable {
+      public var pairing: String
+
+      public init(pairing: String) {
+        self.pairing = pairing
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case pairing
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pairing = try container.decode(String.self, forKey: .pairing)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(pairing, forKey: .pairing)
+      }
+    }
+
+    /// Echo the exact pending client and the code the owner compared.
+    public struct Approve: Codable, Equatable, Sendable {
+      public var pairing: String
+      public var exchange: String
+      public var device: String
+      public var code: String
+
+      public init(pairing: String, exchange: String, device: String, code: String) {
+        self.pairing = pairing
+        self.exchange = exchange
+        self.device = device
+        self.code = code
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case pairing
+        case exchange
+        case device
+        case code
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pairing = try container.decode(String.self, forKey: .pairing)
+        self.exchange = try container.decode(String.self, forKey: .exchange)
+        self.device = try container.decode(String.self, forKey: .device)
+        self.code = try container.decode(String.self, forKey: .code)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(pairing, forKey: .pairing)
+        try container.encode(exchange, forKey: .exchange)
+        try container.encode(device, forKey: .device)
+        try container.encode(code, forKey: .code)
+      }
+    }
+
+    public struct Reject: Codable, Equatable, Sendable {
+      public var pairing: String
+      public var exchange: String
+      public var device: String
+      public var code: String
+
+      public init(pairing: String, exchange: String, device: String, code: String) {
+        self.pairing = pairing
+        self.exchange = exchange
+        self.device = device
+        self.code = code
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case pairing
+        case exchange
+        case device
+        case code
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pairing = try container.decode(String.self, forKey: .pairing)
+        self.exchange = try container.decode(String.self, forKey: .exchange)
+        self.device = try container.decode(String.self, forKey: .device)
+        self.code = try container.decode(String.self, forKey: .code)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(pairing, forKey: .pairing)
+        try container.encode(exchange, forKey: .exchange)
+        try container.encode(device, forKey: .device)
+        try container.encode(code, forKey: .code)
+      }
+    }
+
+    public struct Revoke: Codable, Equatable, Sendable {
+      public var revision: String
+      public var device: String
+
+      public init(revision: String, device: String) {
+        self.revision = revision
+        self.device = device
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+        case device
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+        self.device = try container.decode(String.self, forKey: .device)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(device, forKey: .device)
+      }
+    }
+  }
+
+
   /// The choice made for one project when applying.
   public indirect enum DirectoryChoice: Codable, Equatable, Sendable {
     case exportedPath
@@ -3984,6 +4282,8 @@ extension ControlInput {
     /// an update asks `handover_check` first, to tell the user which sessions the restart
     /// interrupts.
     case restartDaemon
+    /// Manage Direct on an authorized owner connection. Answered privately with `direct_result`.
+    case direct(Direct)
     /// Turns Allow remote access on or off for the desktop application's daemon: whether another
     /// computer reaches it over its owner socket (on Windows, its owner pipe), apart from Allow
     /// browser access. Answered with `ack` once it has taken effect, and broadcast as
@@ -4366,6 +4666,7 @@ extension ControlInput {
       case .checkDaemonUpdate: "check_daemon_update"
       case .updateDaemon: "update_daemon"
       case .restartDaemon: "restart_daemon"
+      case .direct: "direct"
       case .setRemoteAccess: "set_remote_access"
       case .setBrowserAccess: "set_browser_access"
       case .rotateOwnerKey: "rotate_owner_key"
@@ -4548,6 +4849,7 @@ extension ControlInput {
       case "check_daemon_update": self = .checkDaemonUpdate
       case "update_daemon": self = .updateDaemon(try UpdateDaemon(from: decoder))
       case "restart_daemon": self = .restartDaemon
+      case "direct": self = .direct(try Direct(from: decoder))
       case "set_remote_access": self = .setRemoteAccess(try SetRemoteAccess(from: decoder))
       case "set_browser_access": self = .setBrowserAccess(try SetBrowserAccess(from: decoder))
       case "rotate_owner_key": self = .rotateOwnerKey
@@ -4721,6 +5023,7 @@ extension ControlInput {
       case .checkAgentClis(let value): try value.encode(to: encoder)
       case .updateAgentCli(let value): try value.encode(to: encoder)
       case .updateDaemon(let value): try value.encode(to: encoder)
+      case .direct(let value): try value.encode(to: encoder)
       case .setRemoteAccess(let value): try value.encode(to: encoder)
       case .setBrowserAccess(let value): try value.encode(to: encoder)
       case .setRemoteAccessPort(let value): try value.encode(to: encoder)
@@ -9862,6 +10165,29 @@ extension ControlInput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(version, forKey: .version)
+      }
+    }
+
+    /// Manage Direct on an authorized owner connection. Answered privately with `direct_result`.
+    public struct Direct: Codable, Equatable, Sendable {
+      public var operation: ControlInput.DirectOperation
+
+      public init(operation: ControlInput.DirectOperation) {
+        self.operation = operation
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case operation
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.operation = try container.decode(ControlInput.DirectOperation.self, forKey: .operation)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(operation, forKey: .operation)
       }
     }
 

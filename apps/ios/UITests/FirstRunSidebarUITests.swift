@@ -15,19 +15,22 @@ final class FirstRunSidebarUITests: UITestCase {
       launch(Self.chinese, demo: false, reset: false)
       let title = text("还没有设备").waitOrFail()
       let add = app.navigationBars.buttons["添加远程设备"].firstMatch
-      // A hidden sidebar's controls can stay in the tree, so they are judged by reach.
-      holds("The sidebar should stay hidden, \(orientation)") { !(add.exists && add.isHittable) }
-      for part in [title, button("扫描二维码"), button("手动输入")] {
+      eventually("The detail toolbar should offer Add, \(orientation)") {
+        add.exists && add.isHittable && add.frame.midX > self.app.frame.midX
+      }
+      for part in [title, button("扫描二维码"), button("从链接导入")] {
         XCTAssertEqual(part.waitOrFail().frame.midX, app.frame.midX, accuracy: 2, orientation)
         XCTAssertTrue(part.isHittable || part.elementType == .staticText, orientation)
       }
-      XCTAssertLessThan(button("手动输入").frame.maxY, homeTab("设备").waitOrFail().frame.minY, orientation)
+      XCTAssertLessThan(button("从链接导入").frame.maxY, homeTab("设备").waitOrFail().frame.minY, orientation)
       keepScreenshot("first-run-hidden-\(orientation)")
 
-      // The system words its toggle itself. It is the only button of the bars while the sidebar is hidden.
-      let toggle = app.navigationBars.buttons.allElementsBoundByIndex.first { $0.isHittable }
+      // The system words its toggle itself. Exclude the Add action in the detail toolbar.
+      let toggle = app.navigationBars.buttons.allElementsBoundByIndex.first { $0.isHittable && $0.label != add.label }
       try XCTUnwrap(toggle, "No sidebar toggle, \(orientation)").tap()
-      eventually("The sidebar should show, \(orientation)") { add.exists && add.isHittable }
+      eventually("The sidebar should show, \(orientation)") {
+        add.exists && add.isHittable && add.frame.midX < self.app.frame.midX
+      }
       _ = title.restingFrame()
       keepScreenshot("first-run-shown-\(orientation)")
     }
@@ -49,7 +52,7 @@ final class FirstRunSidebarUITests: UITestCase {
     }
   }
 
-  /// The empty state's own action adds the device, and the sidebar then comes in to list it.
+  /// The detail toolbar adds the device, and the sidebar then comes in to list it.
   @MainActor
   func testTheFirstDeviceIsAddedWithTheSidebarHidden() throws {
     try launchWithoutDevices()
@@ -134,7 +137,8 @@ final class FirstRunSidebarUITests: UITestCase {
   /// Saves a device through the form, which the iPad's columns do not connect by themselves.
   @MainActor
   private func addDevice() {
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     app.navigationBars["Add remote device"].waitOrFail()
     replaceText(in: field("Same as the host"), with: "Studio")
     replaceText(in: field("Host"), with: "studio.local")

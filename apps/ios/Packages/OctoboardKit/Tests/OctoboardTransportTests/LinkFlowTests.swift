@@ -13,7 +13,7 @@ import Testing
 final class ScriptedChannel: ByteChannel, @unchecked Sendable {
   let incoming: AsyncThrowingStream<Data, any Error>
   private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
-  private let acceptedKey: String
+  private let acceptedKey: String?
   private let frames: [String]
   /// Never answers the handshake: a proxy that started but does not answer.
   private let silent: Bool
@@ -22,7 +22,7 @@ final class ScriptedChannel: ByteChannel, @unchecked Sendable {
   private(set) var written: [Data] = []
   private(set) var closed = false
 
-  init(acceptedKey: String, frames: [String], silent: Bool = false) {
+  init(acceptedKey: String?, frames: [String], silent: Bool = false) {
     self.acceptedKey = acceptedKey
     self.frames = frames
     self.silent = silent
@@ -38,7 +38,8 @@ final class ScriptedChannel: ByteChannel, @unchecked Sendable {
     guard first, !silent, let request = String(data: data, encoding: .utf8) else { return }
     #expect(request.contains("Host: 127.0.0.1\r\n"))
     #expect(!request.lowercased().contains("origin:"))
-    guard request.contains("key=\(acceptedKey)") else {
+    if acceptedKey == nil { #expect(!request.contains("key=")) }
+    if let acceptedKey, !request.contains("key=\(acceptedKey)") {
       continuation.yield(Data("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n".utf8))
       continuation.finish()
       return

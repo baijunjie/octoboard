@@ -440,7 +440,7 @@ pub(crate) fn raise_once_up(
     notices_at: i64,
     window: Duration,
 ) {
-    let (state, live) = (state.clone(), live.clone());
+    let (state, live) = (state.daemon_state(), live.clone());
     tokio::spawn(async move {
         let left = window.saturating_sub(live.startup.launched_at().elapsed());
         tokio::select! {

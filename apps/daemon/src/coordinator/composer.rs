@@ -66,7 +66,7 @@ pub(super) async fn create(
         return Err(err);
     }
     if mode == SendMode::Now {
-        let (state, session, id) = (state.clone(), session.to_string(), id.clone());
+        let (state, session, id) = (state.daemon_state(), session.to_string(), id.clone());
         tokio::spawn(async move {
             // Its refusal is on the message.
             let _ = send(&state, &session, &id).await;
@@ -624,7 +624,7 @@ pub(crate) fn after_drain(state: &Arc<AppState>, id: &str) {
         return;
     }
     for message in state.composer_take_after_resume(id) {
-        let (state, id) = (state.clone(), id.to_string());
+        let (state, id) = (state.daemon_state(), id.to_string());
         runtime.spawn(async move {
             let _ = hand_over(&state, &id, message, How::Now).await;
         });
@@ -634,7 +634,7 @@ pub(crate) fn after_drain(state: &Arc<AppState>, id: &str) {
         && state.outbox.len(id) == 0;
     if idle {
         if let Some(message) = state.composer_take_idle(id) {
-            let (state, id) = (state.clone(), id.to_string());
+            let (state, id) = (state.daemon_state(), id.to_string());
             runtime.spawn(async move {
                 let _ = hand_over(&state, &id, message, How::Idle).await;
             });

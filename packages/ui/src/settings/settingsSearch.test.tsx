@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { translatorFor } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
-import { click } from "../test/dom";
 import type { PlatformAdapter } from "../platform";
 import { ThemeProvider } from "../preferences/theme";
 import type { ClientRequestBody, Event, RemoteAccess, Settings } from "../protocol";
@@ -256,9 +255,6 @@ const BROWSER_PORT_STATES: [string, NonNullable<State["remoteAccess"]>][] = [
   ["the browser port taken while remote access serves", { ...CASES[0]!.state.remoteAccess!, browser_allowed: true, browser_state: "failed", browser_port: 3369, browser_failure: { reason: "port_in_use", detail: "in use" } }],
   ["remote access failed", { ...CASES[0]!.state.remoteAccess!, state: "failed", browser_port: 3369, failure: { reason: "pipe_failed", detail: "denied" } }],
 ];
-// The two ways in from another computer are tabs, so a render holds the selected one's rows beside the section's others.
-const APP_TAB = ["remote-access.allow", "remote-access.failed", "remote-access.connection"];
-const BROWSER_TAB = ["remote-access.browser-forward", "remote-access.browser-address", "remote-access.browser-closed", "remote-access.browser-off"];
 
 /** The Access section on the desktop shell's platform over `remoteAccess`, and what the index shows for it. */
 async function mountAccess(remoteAccess: NonNullable<State["remoteAccess"]>) {
@@ -266,20 +262,14 @@ async function mountAccess(remoteAccess: NonNullable<State["remoteAccess"]>) {
   const { panel, reads } = await mountSection("remote-access", CASES[0]!.platform, state);
   const context: SettingsSearchContext = { platform: CASES[0]!.platform, keepAwake: true, settings: state.settings as Settings, unsentSettings: [], remoteAccess, reads };
   const indexed = SETTINGS_SEARCH_INDEX["remote-access"].filter((entry) => !entry.shown || entry.shown(context)).map((entry) => entry.id);
-  const tab = [...panel.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent?.trim() === "Browser")!;
-  const rendered = () => [...panel.querySelectorAll<HTMLElement>("[data-settings-search-id]")].map((element) => element.dataset.settingsSearchId);
-  return { tab, indexed, rendered };
+  const rendered = [...panel.querySelectorAll<HTMLElement>("[data-settings-search-id]")].map((element) => element.dataset.settingsSearchId);
+  return { panel, indexed, rendered };
 }
 
 describe.each(BROWSER_PORT_STATES)("with a browser port: %s", (_name, remoteAccess) => {
-  it("the remote-access section renders exactly the entries the index shows, with the application tab selected", async () => {
-    const { indexed, rendered } = await mountAccess(remoteAccess);
-    expect([...rendered()].sort()).toEqual(indexed.filter((id) => !BROWSER_TAB.includes(id)).sort());
-  });
-
-  it("the remote-access section renders exactly the entries the index shows, with the Browser tab selected", async () => {
-    const { tab, indexed, rendered } = await mountAccess(remoteAccess);
-    await click(tab);
-    expect([...rendered()].sort()).toEqual(indexed.filter((id) => !APP_TAB.includes(id)).sort());
+  it("shows the indexed groups in order without tabs when direct connections are unavailable", async () => {
+    const { panel, indexed, rendered } = await mountAccess(remoteAccess);
+    expect(panel.querySelector('[role="tab"]')).toBeNull();
+    expect(rendered).toEqual(indexed);
   });
 });

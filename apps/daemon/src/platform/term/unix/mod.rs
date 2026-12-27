@@ -464,6 +464,15 @@ fn poll_once(fd: RawFd, events: libc::c_short, timeout_ms: i32) -> io::Result<()
     Ok(())
 }
 
+/// Discard queued keystrokes before asking for a security decision.
+pub(crate) fn flush_terminal_input() -> io::Result<()> {
+    // SAFETY: stdin remains open throughout this command. tcflush borrows its descriptor.
+    if unsafe { libc::tcflush(libc::STDIN_FILENO, libc::TCIFLUSH) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{self, Read};

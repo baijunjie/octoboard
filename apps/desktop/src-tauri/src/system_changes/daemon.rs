@@ -87,6 +87,7 @@ fn answer_of(answer: Answer) -> Result<String, String> {
 #[derive(Deserialize, Debug)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum DaemonChange {
+    DirectKeys,
     AccountSharing {
         account: String,
         name: String,
@@ -122,6 +123,7 @@ impl DaemonChange {
                 name,
                 items,
             }),
+            DaemonChange::DirectKeys => Some(Change::DirectKeys),
             DaemonChange::Unknown => None,
         }
     }
@@ -239,6 +241,7 @@ pub async fn clear(daemon: &dyn Daemon) -> (Vec<Cleared>, Vec<Failed>) {
                         message: refusal.message,
                     };
                     match &change {
+                        Change::DirectKeys => Outcome::DirectKeysLeft { failure },
                         Change::ConnectorSecrets { .. } => {
                             Outcome::ConnectorSecretsLeft { failure }
                         }
@@ -403,6 +406,29 @@ pub(super) mod tests {
             clear(&daemon).await,
             (vec![], vec![failed("account_sharing: unreadable")])
         );
+    }
+
+    #[tokio::test]
+    async fn direct_keys_and_failed_removals_are_distinct_from_connector_secrets() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../daemon/testdata/system_changes_wire.json"
+        ))
+        .unwrap();
+        let change = &fixture["direct_keys"]["change"];
+        let listed = StandIn::answering(&format!(r#"{{"changes":[{change}]}}"#));
+        assert_eq!(list(&listed).await, (vec![Change::DirectKeys], vec![]));
+        let refused = StandIn::answering(
+            r#"{"results":[{"change":{"kind":"direct_keys"},"failure":{"code":"direct_key_unavailable","params":{},"message":"locked"}}],"failed":[]}"#,
+        );
+        let (results, failures) = clear(&refused).await;
+        assert!(failures.is_empty());
+        assert!(matches!(
+            results.as_slice(),
+            [Cleared {
+                change: Change::DirectKeys,
+                outcome: Outcome::DirectKeysLeft { .. }
+            }]
+        ));
     }
 
     /// A connector's items in the credential store are listed with their count, and one the store

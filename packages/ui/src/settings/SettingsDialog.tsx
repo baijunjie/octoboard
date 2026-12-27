@@ -33,7 +33,7 @@ import { GeneralSection } from "./GeneralSection";
 import { GitSection } from "./GitSection";
 import { NotificationsSection } from "./NotificationsSection";
 import { PermissionsSection } from "./PermissionsSection";
-import { RemoteAccessSection } from "./RemoteAccessSection";
+import { AccessContent } from "./RemoteAccessSection";
 import { remoteAccessOffered } from "./remoteAccessOffered";
 import { ShortcutsSection } from "./ShortcutsSection";
 import { matches as keyMatches } from "../shortcuts/binding";
@@ -52,7 +52,7 @@ import { useRemoteDaemonUpdatesSection, useUpdateStore } from "../updates/Update
 interface Section {
   label: PlainMessageKey;
   Icon: LucideIcon;
-  Content: () => React.ReactElement;
+  Content: (props: { navigation?: SettingsNavigation }) => React.ReactElement;
   /** The height of a heading the section pins to the top of its scroller, if it has one. */
   stickyHeadingHeight?: number;
 }
@@ -68,7 +68,7 @@ const SECTIONS: Record<SettingsSectionId, Section> = {
   "agent-permissions": { label: "settings.section.agentPermissions", Icon: ShieldUser, Content: AgentBehaviorSection },
   "trusted-folders": { label: "settings.section.trustedFolders", Icon: FolderCheck, Content: TrustedFoldersSection },
   permissions: { label: "settings.section.permissions", Icon: ShieldCheck, Content: PermissionsSection },
-  "remote-access": { label: "settings.section.access", Icon: Cable, Content: RemoteAccessSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
+  "remote-access": { label: "settings.section.access", Icon: Cable, Content: AccessContent, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   notifications: { label: "settings.section.notifications", Icon: Bell, Content: NotificationsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   shortcuts: { label: "settings.section.shortcuts", Icon: Keyboard, Content: ShortcutsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   cleanup: { label: "settings.section.cleanup", Icon: BrushCleaning, Content: CleanupSection },
@@ -194,8 +194,8 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
   const remoteUpdatesSection = useRemoteDaemonUpdatesSection();
   const updates = useUpdateStore() !== undefined || remoteUpdatesSection;
   const permissions = (host.permissionsPane || host.os === "macos") && windowKind() !== "remote";
-  // Access is the application's own: in the local daemon's window, for a daemon that offers it.
-  const remoteAccess = remoteAccessOffered(platform, useDaemonStoreOrEmpty((s) => s.remoteAccess));
+  // Direct management is advertised independently of the desktop SSH controls.
+  const remoteAccess = remoteAccessOffered(platform, useDaemonStoreOrEmpty((s) => s.remoteAccess), useDaemonStoreOrEmpty((s) => s.host?.direct_access === true));
   const sectionIds = SETTINGS_SECTION_IDS.filter((id) => (id !== "permissions" || permissions) && (id !== "remote-access" || remoteAccess) && (id !== "updates" || updates));
   const isNarrow = useIsNarrow();
   const fullScreen = isNarrow;
@@ -406,7 +406,7 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
               <SettingsFocusContext.Provider value={focusTarget}>
                 <AccountsNavigationContext.Provider value={accountsNavigation}>
                   <SettingsSearchProvider matches={matches.get(id)}>
-                    <Content />
+                    <Content navigation={navigation} />
                   </SettingsSearchProvider>
                 </AccountsNavigationContext.Provider>
               </SettingsFocusContext.Provider>

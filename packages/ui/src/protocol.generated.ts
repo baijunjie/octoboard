@@ -1931,6 +1931,138 @@ export type DirEntry = {
   is_git_repo: boolean,
 };
 
+export type DirectChannel = "local" | "shared_owner";
+
+/**
+ * An authenticated pairing attempt on the current channel. The name is unverified.
+ */
+export type DirectClient = {
+  exchange: string,
+  device: string,
+  name: string,
+  kind: Received<DirectDeviceKind>,
+  /**
+   * Six ASCII digits, including leading zeroes.
+   */
+  code: string,
+};
+
+/**
+ * The public roster entry. Times are Unix milliseconds. The device name is unverified.
+ */
+export type DirectDevice = {
+  device: string,
+  name: string,
+  kind: Received<DirectDeviceKind>,
+  /**
+   * Derived from live authenticated sessions, never persisted.
+   */
+  connected: boolean,
+  paired_at: number,
+  last_used_at: number | null,
+  source: DirectSource,
+};
+
+/**
+ * Display data supplied by the client. It has no effect on admission or authorization.
+ */
+export type DirectDeviceKind = "phone" | "tablet" | "computer" | "unknown";
+
+export type DirectFailure = "direct_offline" | "direct_key_unavailable" | "direct_incompatible" | "service_limited";
+
+/**
+ * A management operation. The daemon derives authority and source from the live connection.
+ */
+export type DirectOperation = {
+  "kind": "status"
+}
+| {
+  "kind": "enable",
+  revision: string,
+  origin: string,
+}
+| {
+  "kind": "disable",
+  revision: string,
+}
+| {
+  "kind": "issue",
+  revision: string,
+  detached: boolean,
+}
+| {
+  "kind": "pending",
+  pairing: string,
+}
+| {
+  "kind": "cancel",
+  pairing: string,
+}
+| {
+  "kind": "approve",
+  pairing: string,
+  exchange: string,
+  device: string,
+  code: string,
+}
+| {
+  "kind": "reject",
+  pairing: string,
+  exchange: string,
+  device: string,
+  code: string,
+}
+| {
+  "kind": "list"
+}
+| {
+  "kind": "revoke",
+  revision: string,
+  device: string,
+};
+
+/**
+ * The outcome of a Direct operation, visible only on the connection that asked.
+ */
+export type DirectResult = {
+  "kind": "status",
+  revision: string,
+  origin: string,
+  enabled: boolean,
+  service: Received<DirectService>,
+  failure: Received<DirectFailure> | null,
+}
+| {
+  "kind": "devices",
+  revision: string,
+  devices: Array<DirectDevice>,
+}
+| {
+  "kind": "invitation",
+  pairing: string,
+  expires_at: number,
+  uri: string,
+  qr: Array<string>,
+}
+| {
+  "kind": "pending",
+  expires_at: number,
+  client: DirectClient | null,
+}
+| {
+  "kind": "applied",
+  revision: string,
+};
+
+export type DirectService = "off" | "connecting" | "online" | "offline";
+
+/**
+ * Observed ingress, with ambiguous owner channels reported as shared.
+ */
+export type DirectSource = {
+  channel: Received<DirectChannel>,
+};
+
 /**
  * The choice made for one project when applying.
  */
@@ -2325,6 +2457,19 @@ export type DocumentWorkspace = {
 export type EntryKind = "file" | "directory" | "symlink" | "other";
 
 export type Event = {
+  "type": "direct_result",
+  id: string | null,
+  result: DirectResult,
+}
+| {
+  "type": "direct_device_paired",
+  device: DirectDevice,
+}
+| {
+  "type": "direct_access_changed",
+  revision: string,
+}
+| {
   "type": "hello",
   generation: number,
   daemon_version: string,
@@ -4193,6 +4338,10 @@ export type HostInfo = {
    * the request lists, so a client offers the choice of projects only where this is true.
    */
   export_projects: boolean,
+  /**
+   * Offer Direct management only when true on this connection. Absent means unavailable.
+   */
+  direct_access?: boolean,
 };
 
 export type HostKind = "local" | "ssh";
@@ -7562,6 +7711,10 @@ export type Request = {
   "type": "restart_daemon"
 }
   | {
+  "type": "direct",
+  operation: DirectOperation,
+}
+  | {
   "type": "set_remote_access",
   allowed: boolean,
 }
@@ -9103,6 +9256,10 @@ export type RequestBody = {
 }
 | {
   "type": "restart_daemon"
+}
+| {
+  "type": "direct",
+  operation: DirectOperation,
 }
 | {
   "type": "set_remote_access",

@@ -2,14 +2,14 @@
 
 ## Cross-check Rust changes for Windows yourself, and report Windows-only code as unverified until it ran on Windows
 
-Applies when you change Rust code in either crate on a Mac. `pnpm verify`, `pnpm verify --quick` and the pre-push
+Applies when you change Rust code in any workspace crate on a Mac. `pnpm verify`, `pnpm verify --quick` and the pre-push
 hook build and test for the host they run on only; none of them cross-checks Windows, so a change that breaks the
 Windows build passes all of them, lands on main, and surfaces only when the release check (`pnpm verify --release`,
 which does run `pnpm check:windows`) refuses to tag a version. Run `pnpm check:windows` (through `cargo xwin`; a
-machine missing its toolchain is told what to install; `pnpm check:windows daemon` or `desktop` checks one crate)
+machine missing its toolchain is told what to install; `pnpm check:windows daemon`, `desktop` or `direct` checks one crate)
 before handing the change over.
 
-It compiles both crates and links the daemon's executable, nothing more. It is `cargo check`, not clippy, and does not
+It compiles all workspace crates and links the daemon's executable, nothing more. It is `cargo check`, not clippy, and does not
 deny warnings, while the `windows-check` job runs clippy on the daemon with `--all-targets` and `-D warnings`: treat
 every warning it prints as a failure (a test helper only Unix tests use is gated to Unix, as they are), and expect
 clippy-only lints in Windows-only code to surface only there. Windows-only code, and the tests that run

@@ -1,7 +1,6 @@
 import Foundation
 
-/// A saved remote daemon: an SSH account on a machine whose `octoboardd` the app reaches, with the fields the desktop
-/// application's saved remote daemon has.
+/// A saved computer. Existing records keep their SSH account. A Direct-only record has no SSH user or host.
 public struct Device: Identifiable, Codable, Equatable, Hashable, Sendable {
   public struct ID: RawRepresentable, Codable, Hashable, Sendable {
     public var rawValue: String
@@ -20,6 +19,8 @@ public struct Device: Identifiable, Codable, Equatable, Hashable, Sendable {
     case deviceKey
   }
 
+  public var direct: DirectGrant?
+  public var hasSSH: Bool { !user.isEmpty && !host.isEmpty }
   public var id: ID
   /// The name shown for the device; blank means the host.
   public var name: String
@@ -51,7 +52,7 @@ public struct Device: Identifiable, Codable, Equatable, Hashable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case id, name, user, host, port, fingerprint, octoboarddPath, authentication, deviceKey
+    case direct, id, name, user, host, port, fingerprint, octoboarddPath, authentication, deviceKey
   }
 
   /// A saved device; `deviceKey` is absent from a file an earlier build wrote. Such a build could also clear the
@@ -59,6 +60,11 @@ public struct Device: Identifiable, Codable, Equatable, Hashable, Sendable {
   /// confirmed later is not taken for the one the key was added for.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
+    if container.contains(.direct) {
+      let grant = try container.decode(DirectGrant.self, forKey: .direct)
+      guard grant.valid else { throw DirectFailure.invalid }
+      direct = grant
+    }
     id = try container.decode(ID.self, forKey: .id)
     name = try container.decode(String.self, forKey: .name)
     user = try container.decode(String.self, forKey: .user)

@@ -168,6 +168,7 @@ export const REPLY_TYPES = {
   set_provider_setting: "ack",
   set_account_disabled: "ack",
   set_account_sharing: "ack",
+  direct: "direct_result",
   set_remote_access: "ack",
   set_browser_access: "ack",
   rotate_owner_key: "ack",

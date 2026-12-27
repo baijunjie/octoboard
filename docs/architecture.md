@@ -258,7 +258,7 @@ The decisions behind remote access, which the code alone does not explain:
   server form while `octoboardd browser on` has opened it, at the cost its confirmation states: on a computer other
   people log in to, one of them can take that port while the daemon does not hold it and be sent the key by a browser
   that reconnects.
-- **The desktop form opens itself only on request.** Two switches, Allow remote access and Allow browser access, each off by default and confirmed when
+- **The desktop form opens itself only on request.** Two switches, Allow apps to connect over SSH and Allow browser access, each off by default and confirmed when
   turned on, kept by the daemon and offered neither to the agents' settings tools nor in a configuration document, so
   neither can open a machine to remote use. The desktop daemon carries the UI, as the server builds do, so both forms
   serve a browser through one code path and the switch needs no restart.

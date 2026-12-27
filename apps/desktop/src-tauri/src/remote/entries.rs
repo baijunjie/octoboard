@@ -1,5 +1,6 @@
 //! The remote daemons the owner has added, kept in `remote-daemons.json` under the application's
-//! config directory: for each, the name its window shows, the SSH host, port and user (the last
+//! config directory. Direct records only routing and trust state here. A Direct-only entry has an empty host.
+//! SSH settings include the name its window shows, the SSH host, port and user (the last
 //! two may be left blank for the user's SSH configuration, or the defaults, to fill in), how to
 //! authenticate, the host key fingerprint pinned for it and the path of `octoboardd` where it is
 //! not found by itself. No password or passphrase is ever written here: one is asked for at a
@@ -135,10 +136,27 @@ impl Auth {
     }
 }
 
+/// A later network or credential error must not make SSH available again after a restart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DirectBlock {
+    Mismatch,
+    Revoked,
+}
+
 /// One remote daemon, as the UI sees and edits it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
+    /// Direct credentials live under this entry's id in a separate platform service.
+    /// A blank host is reserved for a paired device without SSH.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direct_block: Option<DirectBlock>,
+    /// This device first acquired a window before it had an SSH destination.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct_preferences: bool,
     pub id: String,
     pub name: String,
     pub host: String,
@@ -180,11 +198,20 @@ struct Stored {
 }
 
 impl Entry {
-    /// What the window of this daemon remembers its frame and preferences under: the SSH
-    /// destination as the entry gives it (a user or port left blank stays blank, so that the
-    /// identity does not change with the SSH configuration), which stays the same across
-    /// connections and across entries naming the same daemon.
+    /// Window preferences follow the original route even when a second one is added.
+    pub fn window_identity(&self) -> String {
+        if self.direct_preferences {
+            format!("direct:{}", self.id)
+        } else {
+            self.identity()
+        }
+    }
+
+    /// The destination used for connection locking, matching SSH aliases and tracking keys.
     pub fn identity(&self) -> String {
+        if self.host.is_empty() {
+            return format!("direct:{}", self.id);
+        }
         let port = self.port.map(|port| port.to_string()).unwrap_or_default();
         format!("ssh:{}@{}:{port}", self.user, self.host)
     }
@@ -325,6 +352,20 @@ fn validated(input: EntryInput) -> Result<EntryInput, String> {
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
+    if [
+        Some(input.host.as_str()),
+        Some(&input.name),
+        Some(&input.user),
+        input.key_path.as_deref(),
+        input.fingerprint.as_deref(),
+        input.octoboardd_path.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|text| text.contains("octoboard+direct://"))
+    {
+        return Err("Use the Direct connection tab for pairing links.".into());
+    }
     let host = input.host.trim().to_owned();
     let user = input.user.trim().to_owned();
     let name = match input.name.trim() {
@@ -386,6 +427,10 @@ pub fn upsert(
         key_path: input.key_path,
         fingerprint: input.fingerprint,
         octoboardd_path: input.octoboardd_path,
+        direct: existing.is_some_and(|entry| entry.direct),
+        direct_block: existing.and_then(|entry| entry.direct_block),
+        direct_preferences: existing
+            .is_some_and(|entry| entry.direct_preferences || entry.host.is_empty()),
         device_key: existing
             .map(|existing| existing.device_key.clone())
             .unwrap_or_default(),
@@ -1177,6 +1222,46 @@ mod tests {
         assert_ne!(first.id, second.id);
         // They name one window identity, so one daemon has one window however it was added.
         assert_eq!(first.identity(), second.identity());
+    }
+
+    #[test]
+    fn a_pairing_link_pasted_into_the_ssh_form_never_becomes_a_saved_host() {
+        let mut device = input(None);
+        device.host = "octoboard+direct://v1/example".into();
+        assert!(validated(device).is_err());
+    }
+
+    #[test]
+    fn legacy_ssh_devices_keep_their_destination_credentials_and_pin_when_paired() {
+        let legacy = serde_json::json!({"id":"old","name":"Staging","host":"stage","port":2222,"user":"owner","auth":"password","keyPath":null,"fingerprint":"SHA256:abc","octoboarddPath":"/opt/bin/octoboardd"});
+        let mut entry: Entry = serde_json::from_value(legacy).unwrap();
+        assert!(!entry.direct);
+        let before = serde_json::to_value(&entry).unwrap();
+        assert!(before.get("direct").is_none());
+        entry.direct = true;
+        let mut after = serde_json::to_value(&entry).unwrap();
+        assert_eq!(
+            after.as_object_mut().unwrap().remove("direct"),
+            Some(true.into())
+        );
+        assert_eq!(before, after);
+        entry.direct_block = Some(DirectBlock::Mismatch);
+        let mut entries = vec![entry];
+        let changed = upsert(&mut entries, input(Some("old")), new_id).unwrap();
+        assert!(changed.direct);
+        assert_eq!(changed.direct_block, Some(DirectBlock::Mismatch));
+    }
+
+    #[test]
+    fn adding_ssh_preserves_the_original_window_key_but_uses_ssh_for_destination_matching() {
+        let mut entry = crate::remote::direct::new_entry();
+        entry.direct = true;
+        entry.id = "first".into();
+        let original = entry.window_identity();
+        let changed = upsert(&mut vec![entry], input(Some("first")), new_id).unwrap();
+        let loaded: Entry = serde_json::from_value(serde_json::to_value(changed).unwrap()).unwrap();
+        assert_eq!(original, loaded.window_identity());
+        assert!(loaded.identity().starts_with("ssh:"));
     }
 
     #[test]

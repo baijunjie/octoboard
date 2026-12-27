@@ -113,11 +113,19 @@ public final class DeviceClient: Identifiable {
     state = .idle
   }
 
+  /// Fallback is a decision about a stopped attempt, never an intermediate retry.
+  public var directFailure: DirectFailure? {
+    switch state {
+    case .disconnected(.link(.direct(let error))): error
+    default: nil
+    }
+  }
+
   /// Connects again after the link stopped on a failure, or at once while it waits to retry.
-  public func retry() {
+  public func retry(manual: Bool = true) {
     // A previous refusal would otherwise keep offering Retry while the first snapshot is already on its way.
     if !store.hasSnapshot && state.offersRetry { lastProblem = nil }
-    link.connect()
+    if manual { link.retry() } else { link.connect() }
   }
 
   /// Whether the device has a connection a request can be sent on.
@@ -267,6 +275,7 @@ public final class DeviceClient: Identifiable {
     case .waitingToRetry(let failure, _):
       lastProblem = .link(failure)
       state = .reconnecting(.link(failure))
+      if case .direct = failure { return }
       finishAttempt(.link(failure))
     case .stopped(.generationMismatch(let daemon, let generation)):
       self.daemon = daemon
@@ -308,13 +317,20 @@ public final class DeviceClient: Identifiable {
         }
       }
       lastProblem = silenced == ObjectIdentifier(connection) ? .silent : .closed
+    } catch let error as DirectFailure {
+      lastProblem = .link(.direct(error))
     } catch {
       lastProblem =
         silenced == ObjectIdentifier(connection)
         ? .silent : .link(error as? LinkFailure ?? .failed(detail: error.localizedDescription))
     }
     guard !Task.isCancelled else { return }
-    if snapshotConnection == nil {
+    if link.usesDirect {
+      // Only the link knows whether the next attempt is allowed and which failure stopped it.
+      if case .stopped = linkState { return }
+      if case .disconnected = linkState { return }
+      state = .reconnecting(lastProblem)
+    } else if snapshotConnection == nil {
       state = .reconnecting(lastProblem)
       finishAttempt(lastProblem)
     } else if state == .connected {

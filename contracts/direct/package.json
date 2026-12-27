@@ -1,0 +1,12 @@
+{
+  "name": "@octoboard/direct-contracts",
+  "private": true,
+  "scripts": {
+    "check:install": "node -e \"require('node:assert/strict').equal(require('ajv/package.json').version, require('./package.json').devDependencies.ajv)\"",
+    "generate": "node v1/vectors.mjs --write",
+    "test": "node --test v1/vectors.test.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0"
+  }
+}

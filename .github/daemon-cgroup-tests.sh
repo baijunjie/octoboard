@@ -36,7 +36,7 @@ rustup toolchain install
 umask 022
 env HOME=/home/tester CARGO_HOME=/home/tester/.cargo OCTOBOARD_REQUIRE_CGROUP=1 \
   setpriv --reuid=tester --regid="$(id -g tester)" --init-groups \
-  cargo test --locked -p octoboardd
+  cargo test --locked -p octoboardd -p octoboard-direct
 
 left=$(find "$cg/tests" -mindepth 1 -type d)
 if [ -n "$left" ]; then

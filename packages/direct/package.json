@@ -1,0 +1,9 @@
+{
+  "name": "@octoboard/direct",
+  "private": true,
+  "scripts": {
+    "probe:worker": "node ../../scripts/verify/heavy.mjs node ../../scripts/cargo.mjs test -j 4 -p octoboard-direct --locked --test worker-probe --features worker-probe --",
+    "targets:ios": "node ../../scripts/verify/heavy.mjs rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios",
+    "build:ios": "node ../../scripts/verify/heavy.mjs node scripts/build.mjs"
+  }
+}

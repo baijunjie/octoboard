@@ -14,6 +14,7 @@ import { connectShellSettings } from "./lifecycle/shellSettings";
 import { selectPlatform, windowKind } from "./platform";
 import { KeyRefusedScreen } from "./shell/KeyRefusedScreen";
 import { DaemonFailedScreen, NoAddressMessage, StartupScreen } from "./StartupScreen";
+import { watchDirectWake } from "./remoteDaemons/directWake";
 import { remoteDaemonsOffered } from "./remoteDaemons/remoteDaemonsOffered";
 import { createDaemon, createInertDaemon } from "./store";
 import "./input/focusGuard";
@@ -91,6 +92,8 @@ const daemon = pageWithoutDaemon
     beforeRetry: platform.remoteConnection?.retryNow,
     onReachable: platform.remoteConnection?.onUp,
   }) : undefined;
+
+if (platform.remoteConnection?.direct) watchDirectWake(platform.remoteConnection);
 
 function screen(): React.ReactElement {
   if (trayFlyout) return <TrayFlyout />;

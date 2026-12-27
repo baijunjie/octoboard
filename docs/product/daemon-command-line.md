@@ -1,12 +1,12 @@
 # Running in the background from the command line
 
-Seven commands act on the daemon running against the data directory of the user who runs them (`~/.octoboard`), whoever
-started that daemon, the desktop application included: `start`, `stop`, `restart`, `status` and `address` below, `browser` (see "Browser access" below), and
+Eight commands act on the daemon running against the data directory of the user who runs them (`~/.octoboard`), whoever
+started that daemon, the desktop application included: `start`, `stop`, `restart`, `status` and `address` below, `browser` and `direct` (see "Browser access" and "Direct connection" below), and
 `proxy` (see "Another device reaching the daemon over SSH" below). Whether a daemon runs is told by `daemon.lock` alone; which
 process it is and where it listens, by `daemon.owner`, and its key by `daemon.key` (see
 `docs/product/files-octoboard-owns.md`). Checking takes the lock for an instant, as a shared lock, so that commands
 checking at the same moment do not take each other for a daemon, and a daemon starting at that very instant waits up to
-a second for it rather than refusing to start. All seven work on Windows too; where Windows differs, the command says so
+a second for it rather than refusing to start. All eight work on Windows too; where Windows differs, the command says so
 below.
 
 **A planned restart caught half-way is waited out.** The daemon of a planned restart removes `daemon.owner` before it
@@ -17,7 +17,7 @@ and `daemon.handover` names a daemon whose next one may still take the lock: as 
 runs, since one that starts its next daemon itself waits for that one to report listening, and, once it has ended, for
 as long as a service manager may still start its next daemon (see "Whether a service manager may still start the next
 daemon" below). `start`, `stop` and `restart` also wait while a daemon holds the lock without a usable `daemon.owner`
-naming it; `status` and `address` do so only once they have seen a handover pending, and only while its
+naming it; `status`, `address` and `direct` do so only once they have seen a handover pending, and only while its
 `daemon.handover` is still there, for the next daemon to record itself: the file is removed after the record is written,
 so a daemon that holds the lock with no record and no file will not record, and they never wait on one that cannot
 record itself. The wait lasts up to **90 seconds**. The daemon that then holds the lock and has recorded itself is the
@@ -267,7 +267,9 @@ free is gone at once.
   read, so another user of the machine cannot obtain them this way: their own `address` looks at their own data
   directory, where no daemon of that owner's runs.
 - **`octoboardd address --rotate`** replaces the owner key, so that every address carrying the old one stops opening
-  the daemon, and prints the address with the new one where the running daemon accepts it. It finds the daemon as
+  the daemon, and prints the address with the new one where the running daemon accepts it. A note on stderr
+  explains that rotation covers browser and SSH access only. Existing Direct connection pairings survive.
+  Review them with `octoboardd direct list` and revoke them separately. It finds the daemon as
   `address` does, waiting through a planned restart, and like it exits with status 1, rotating nothing, for a running
   daemon that no usable `daemon.owner` names or whose launch key `daemon.key` does not hold. Otherwise:
   - **A running daemon that accepts the owner key** is asked to replace it, by a request over loopback (`POST
@@ -357,11 +359,11 @@ access setting through the running daemon: they open a control connection to it 
 record and send the request Settings sends (`set_browser_access` and, with `--port`, `set_remote_access_port`; see
 "Remote access" in `apps/daemon/PROTOCOL.md`), so the setting is the one the daemon keeps, applies at once and keeps
 across restarts, whichever of the two changed it. Settings does not run the command. On both forms the setting is Allow
-browser access and the browser port alone, apart from the desktop application's Allow remote access (see "Remote access
+browser access and the browser port alone, apart from the desktop application's Allow apps to connect over SSH (see "Remote access
 to the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.md`): `browser on` serves the browser at
 its loopback port (3369 until `--port` or Settings sets another, kept across restarts), and `browser off` closes the port
 and every connection made through it, and never closes the socket, the owner pipe or the connections made through them:
-on the desktop application's daemon it says that Allow remote access is a setting of its own and was not changed, on the
+on the desktop application's daemon it says that Allow apps to connect over SSH is a setting of its own and was not changed, on the
 server form that the socket keeps serving. On the server form the browser socket always serves and the port is off until
 `browser on` (see "Browser access" in `docs/product/server-form.md`). `browser on` asks nothing; it says where the
 browser is served, that `octoboardd address` prints the address that opens it, and what it costs, in the words of the
@@ -378,6 +380,83 @@ browser (its build embeds no UI, or it could not open its browser socket) has no
 so does a daemon with a socket and no browser port (a Linux desktop's).
 A change a connection opened by the owner key asks for is refused by the daemon, so a browser cannot turn its own
 access on or move it.
+
+## Direct connection
+
+Run `octoboardd direct` on the target computer as the daemon's operating-system user, locally or in an SSH
+terminal. The command uses the running daemon's launch key and loopback control port, including when a desktop
+application or a service manager owns the daemon. It never starts a daemon or changes how it runs. A daemon without
+the Direct connection capability reports `direct_unavailable`.
+
+A computer whose clock is far ahead or behind can repeatedly fail registration with an expired proof.
+This version reports the connection failure without a separate clock warning. Check automatic date and
+time on both devices before retrying. The computer backs off between attempts.
+
+| Command | Effect |
+| --- | --- |
+| `direct status` | Report whether Direct connection is enabled, the Connection service address and state, and any failure. A successful status query can report an offline service. |
+| `direct on [--service wss://direct.example.org]` | Enable the saved service or choose a service. Changing the address requires turning off Direct connection and revoking every pairing first. Enabling restores access for all remaining devices. |
+| `direct off` | Disconnect devices immediately and cancel invitations. Keep the device list. SSH and browser access stay as they were. |
+| `direct list` | Show stable IDs, unverified names, device types, connection state, pairing and last-use times, and the channel that issued each pairing. A channel identifies no individual. Available even when disabled or offline. |
+| `direct revoke <device-id>` | Revoke the full ID from the list and disconnect it immediately, even when the service is offline. Sessions and other access remain. Revocation cannot undo commands already run. |
+| `direct pair [--text]` | Issue one short-lived invitation and stay connected for a comparison. Requires an online service. |
+
+Before enabling, review the target and service. Paired devices can run commands as your user. The Connection
+service sees the endpoints' IP addresses, timing, room identifiers, candidate addresses, public identity keys
+and temporary certificate fingerprints. It can link reconnects to the same computer. The STUN operator sees
+source addresses and timing. This applies to self-hosting too. Application traffic flows between devices.
+Networks that block the connection may still allow SSH, which you can choose separately.
+
+Use `--yes` to confirm a change without the initial prompt. It is required for changes with `--json` or without
+an interactive terminal. Always review the current device list first. If a change races with another owner, read
+the state again and confirm anew. The command never retries a write.
+
+### Pairing at a terminal
+
+Run `octoboardd direct pair` and scan the QR code. With `--text`, stdout holds only the invitation URI and a
+newline. Keep the terminal open. The command keeps the connection alive while waiting. It clears queued input before
+issuing an invitation and again before showing the comparison. If either step fails, pairing stops. On Windows,
+use a console window. Git Bash may not support clearing input.
+Compare all six digits on both devices, check the requesting device and approve
+only if they match. Even with `--yes`, approval needs a separate answer. The default answer rejects the device.
+Closing the connection or pressing Ctrl-C withdraws an interactive invitation. A lost reply could mean an
+approval already took effect. Check `direct list` and revoke unwanted access before trying again.
+
+Keep the terminal private. Scrollback and recordings may retain the invitation or comparison. Redirected stdout
+requires `--show-secret` for invitations and pending comparisons, even with `--text` or `--json`. Interactive
+pairing still needs a terminal on stdin and stderr. With `pair --text --show-secret` those two streams
+carry the prompts and answers even when stdout goes to a private pipe. Never put a link, handle or comparison in arguments, history,
+environment variables, logs or configuration. Use private pipes and keep values in memory.
+
+### Scripted pairing
+
+Each command accepts `--json` for one JSON object on stdout. Diagnostics go to stderr. Timestamps are Unix
+milliseconds. Success exits 0, no daemon for this user exits 3, invalid command syntax exits 2 and other failures
+exit 1. An unsettled handover, a permission or launch-key problem, an incompatible protocol generation and a
+daemon without support have separate diagnostics. A different user with a separate data directory sees only
+their own daemon.
+
+1. Run `octoboardd direct pair --json --yes --show-secret` with private stdout. The result has `kind`
+   `invitation`, a single-use `uri`, a private `pairing` handle and `expires_at`. Give only the URI to the
+   intended device. The detached invitation lasts at most two minutes and requires the same live launch
+   credential for all following commands. A restart invalidates it.
+2. Pass one line of JSON containing `pairing` on stdin to `octoboardd direct pair pending --json --show-secret`.
+   Poll at most twice a second. The result has `kind` `pending`, the original deadline and `client`, null until
+   a device is ready. Show the owner its unverified `name`, `kind`, stable `device` ID and six-digit `code`.
+3. After the owner compares both displays and decides, supply one JSON line with the original `pairing` and
+   that exact `client` object on stdin to **one** of `octoboardd direct pair approve --yes --json` or
+   `octoboardd direct pair reject --yes --json`. Preserve `exchange`, `device` and `code` unchanged, including
+   leading zeroes. Never send an automatic approval. To withdraw before a decision, send just the object
+   containing `pairing` to `octoboardd direct pair cancel --yes --json`.
+
+The command validates scripted input before opening the connection. Pending checks, cancellation and rejection
+do not need a status or device list query. An invalid pending name appears as an empty string in JSON and
+cannot be approved. Unrecognized service states or failures appear as `unknown` and make status exit 1.
+You can still disable access and revoke devices by ID.
+
+Read commands return the `status` or `devices` result. Successful changes return `applied` with the current
+revision. The fields and refusals are described in [Direct connection](../../apps/daemon/PROTOCOL.md#direct-connection).
+The CLI omits the QR matrix from JSON.
 
 ## Uninstalling the server form
 

@@ -579,6 +579,29 @@ import Testing
     #expect(model.navigation[again.id]?.detailSession == nil)
   }
 
+  @Test func panelModelsFollowTheClientBeforeTheDeviceListObserverRuns() {
+    let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let model = AppModel(storage: MemoryStorage(), repository: DeviceRepository(file: file, keys: HeldKeys()))
+    let first = addDevice("studio", to: model)
+    let panels = model.panelModels(for: first)
+    let files = panels.model("files:project") { NSObject() }
+    first.stop()
+    first.start()
+    model.followDevices()
+    #expect(model.panelModels(for: first) === panels)
+    #expect(model.panelModels(for: first).existing("files:project") as NSObject? === files)
+    model.devices.remove(id: first.id)
+    let next = addDevice(first.id, to: model)
+    let replacement = model.panelModels(for: next)
+    #expect(replacement !== panels)
+    #expect(replacement.existing("files:project") as NSObject? == nil)
+    model.followDevices()
+    #expect(model.panelModels(for: next) === replacement)
+    model.devices.remove(id: next.id)
+    model.followDevices()
+  }
+
   @Test func openingTheSelectedDeviceClosesTheDetailAndKeepsTheListState() {
     let model = AppModel(storage: MemoryStorage())
     let laptop = addDevice("laptop", to: model)
@@ -588,7 +611,7 @@ import Testing
     navigation.detailSession = "s1"
     navigation.selectedSessions["c1"] = "s1"
     model.navigation[laptop.id] = navigation
-    let panels = model.panelModels(for: laptop.id)
+    let panels = model.panelModels(for: laptop)
 
     model.showSessionList(laptop)
     model.homeTab = .settings
@@ -600,12 +623,12 @@ import Testing
     model.showSessionList(server)
     #expect(model.devices.selected === server)
     #expect(model.navigationBinding(server).wrappedValue.panel == nil)
-    #expect(model.panelModels(for: server.id) !== panels)
+    #expect(model.panelModels(for: server) !== panels)
 
     model.showSessionList(laptop)
     #expect(model.devices.selected === laptop)
     #expect(model.navigationBinding(laptop).wrappedValue.selectedSession == "s1")
-    #expect(model.panelModels(for: laptop.id) === panels)
+    #expect(model.panelModels(for: laptop) === panels)
   }
 
   @Test func notificationsOpenTheNamedDeviceAndOnlySessionsCountsAsOnScreen() throws {

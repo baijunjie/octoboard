@@ -274,7 +274,7 @@ fn after_quota_refresh(
     started_at: i64,
 ) -> Option<tokio::task::JoinHandle<()>> {
     let (snapshot, launch) = recovery_env(state)?;
-    let state = state.clone();
+    let state = state.daemon_state();
     Some(tokio::spawn(async move {
         let _slot = state.quota_recovery.slots.acquire().await;
         recover_after_refresh(
@@ -452,7 +452,7 @@ fn after_failed_turn(state: &Arc<AppState>, id: &str) -> Option<tokio::task::Joi
     }
     #[cfg(not(test))]
     {
-        let (state, id) = (state.clone(), id.to_string());
+        let (state, id) = (state.daemon_state(), id.to_string());
         Some(tokio::spawn(async move {
             switch_after_failed_turn_captured(
                 &state,
@@ -665,7 +665,7 @@ fn hold_deadline(state: &Arc<AppState>, session: &Session) -> Result<Option<i64>
 /// held to. A plain function, so that the spawned future does not make the switch's own future
 /// depend on itself.
 fn schedule_end_hold(state: &Arc<AppState>, id: &str, token: Arc<()>, until: i64) {
-    let (state, id) = (state.clone(), id.to_string());
+    let (state, id) = (state.daemon_state(), id.to_string());
     let delay = Duration::from_millis((until - crate::time::now_millis()).max(0) as u64);
     tokio::spawn(async move {
         tokio::time::sleep(delay).await;

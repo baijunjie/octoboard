@@ -448,3 +448,19 @@ async fn the_daemon_s_exit_kills_the_running_clis() {
     let _ = sign_in.await;
     assert!(setup.state.mcp_server_auths.lock().is_empty());
 }
+
+#[tokio::test]
+async fn revocation_ends_a_paired_mcp_sign_in_that_is_waiting_for_input() {
+    let mut setup = setup("mcp-auth-revoked", &sleeping());
+    let grant = octoboard_direct::CancellationToken::new();
+    setup.state = setup.state.for_grant(grant.clone());
+    let sign_in = setup.spawn(Some("work"), "s", McpAuthAction::SignIn, PATIENCE);
+    let pid = until_pid(&setup.dir.join("bin/pid")).await;
+    grant.cancel();
+    assert_eq!(
+        sign_in.await.unwrap().unwrap().status,
+        McpServerAuthStatus::Cancelled
+    );
+    assert!(!is_running(pid));
+    assert!(setup.state.mcp_server_auths.lock().is_empty());
+}

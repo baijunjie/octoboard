@@ -737,6 +737,16 @@ describe("opening an address", () => {
     expect(shellOpen).toHaveBeenLastCalledWith("http://localhost:4000/remote.txt");
   });
 
+  it("keeps SSH forwards and callback leases out of a Direct window and explains loopback links", async () => {
+    openAs("&daemon=ssh:host&remote=host&route=direct");
+    const platform = tauriPlatform();
+    expect(platform.remoteConnection?.direct).toBe(true);
+    expect(platform.remoteForwards).toBeUndefined();
+    invoke.mockRejectedValueOnce({ kind: "disconnected", port: 3000 });
+    await expect(platform.links!.open("http://localhost:3000/")).rejects.toMatchObject({ kind: "direct", port: 3000 });
+    expect(shellOpen).not.toHaveBeenCalled();
+  });
+
   it("rejects with the kind and the port where the shell could not forward, and opens nothing", async () => {
     openAs("&daemon=me%40host&remote=host");
     for (const kind of ["nothing_listening", "forwarding_refused", "disconnected"] as const) {

@@ -837,12 +837,13 @@ const WORK_SHARING = { kind: "account_sharing", account: "a-work", name: "Work",
 const PERSONAL_SHARING = { kind: "account_sharing", account: "a-codex", name: "Personal", agent: "codex" } as const satisfies ShellSystemChange;
 /** The secrets of a connector of the library, kept in this computer's credential store by the daemon. */
 const SENTRY_SECRETS = { kind: "connector_secrets", extension: "con-sentry", name: "sentry", items: 3 } as const satisfies ShellSystemChange;
-const SHELL_IN_EFFECT: ShellSystemChange[] = [STAGING_KEY, PRODUCTION_KEY, BUILD_KEY, LOGIN_ENTRY_TURNED_OFF, COMMAND_LINE_LINK, WORK_SHARING, PERSONAL_SHARING, SENTRY_SECRETS];
+const DIRECT_KEYS = { kind: "direct_keys" } as const satisfies ShellSystemChange;
+const SHELL_IN_EFFECT: ShellSystemChange[] = [STAGING_KEY, PRODUCTION_KEY, BUILD_KEY, DIRECT_KEYS, LOGIN_ENTRY_TURNED_OFF, COMMAND_LINE_LINK, WORK_SHARING, PERSONAL_SHARING, SENTRY_SECRETS];
 
 /** What clearing them comes to when the server of Production cannot be reached, Personal has a session running and the
  * credential store refuses the connector's secrets: the line of Production stays in the authorized keys there (its private
  * key is gone from this computer), Personal still shares as the daemon refuses to change an account in use, the secrets
- * stay as the store would not give them up, and the other five are cleared. */
+ * stay as the store would not give them up, and the other six are cleared. */
 const SHELL_CLEARED_BUT_THREE: ShellSystemChangeResult[] = [
   { change: STAGING_KEY, outcome: { result: "cleared" } },
   {
@@ -863,6 +864,7 @@ const SHELL_CLEARED_BUT_THREE: ShellSystemChangeResult[] = [
     },
   },
   { change: BUILD_KEY, outcome: { result: "cleared" } },
+  { change: DIRECT_KEYS, outcome: { result: "cleared" } },
   { change: LOGIN_ENTRY_TURNED_OFF, outcome: { result: "cleared" } },
   { change: COMMAND_LINE_LINK, outcome: { result: "cleared" } },
   { change: WORK_SHARING, outcome: { result: "cleared" } },
@@ -1270,7 +1272,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, several in effect",
-    description: "The desktop app's own window, on the \"Clean up before uninstalling\" row with items in effect. Above its description, which says what the cleanup removes, that it is for uninstalling the app and that a single one is undone at its own feature's switch, a status line counts the items: \"8 items in effect\" (three of this computer's keys, one of them kept as its private key only; Launch at login, turned off in the system's list but still there; the Command-line tool; two accounts that share their agent's default configuration; and the secrets and sign-in of the connector sentry). The row lists none of them and has no alert. The soft danger Remove all button (red text on a pale red fill) at the row's end is available; the solid red Remove all is the confirmation's.",
+    description: "The desktop app's own window, on the \"Clean up before uninstalling\" row with items in effect. Above its description, which says what the cleanup removes, that it is for uninstalling the app and that a single one is undone at its own feature's switch, a status line counts the items: \"9 items in effect\" (three of this computer's keys, one of them kept as its private key only; this computer’s direct connection keys; Launch at login, turned off in the system's list but still there; the Command-line tool; two accounts that share their agent's default configuration; and the secrets and sign-in of the connector sentry). The row lists none of them and has no alert. The soft danger Remove all button (red text on a pale red fill) at the row's end is available; the solid red Remove all is the confirmation's.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1282,7 +1284,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, confirmation",
-    description: "Remove all was pressed in the window of \"Cleanup, before uninstalling, several in effect\" and the shell has been asked again, so Confirm is no longer pending; the word has not been typed. A warning modal titled \"Remove all before uninstalling\" has one sentence saying that, before uninstalling, it removes what the app's features added outside its own folders and turns those features off. Under it a text disclosure, its label after a small triangle, reads \"8 items will be removed\", closed, and a muted line says the app's own data and the conversation history that sharing moved are kept. The field \"Type REMOVE to confirm\" is empty, and the red Remove all is unavailable beside Cancel.",
+    description: "Remove all was pressed in the window of \"Cleanup, before uninstalling, several in effect\" and the shell has been asked again, so Confirm is no longer pending; the word has not been typed. A warning modal titled \"Remove all before uninstalling\" has one sentence saying that, before uninstalling, it removes what the app's features added outside its own folders and turns those features off. Under it a text disclosure, its label after a small triangle, reads \"9 items will be removed\", closed, and a muted line says the app's own data and the conversation history that sharing moved are kept. The field \"Type REMOVE to confirm\" is empty, and the red Remove all is unavailable beside Cancel.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1294,7 +1296,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, confirmation with the list open",
-    description: "The confirmation of \"Cleanup, before uninstalling, confirmation\" with \"8 items will be removed\" opened. The list is one line per item, each a single line that never wraps: the kind in the text colour (\"This computer's key\" on each of the three keys, \"Launch at login\", \"Command-line tool\", \"Shared default configuration\" on each of the two accounts, \"Connector secrets and sign-in\" on the last line), then its fact in muted text (user@host and the path in monospace; the agent and the account name; the connector's name, sentry, followed by \"3 secrets\", the number it keeps), then its badge on the same line (\"Private key only\" on the key kept as its private key only, \"Turned off, still there\" on Launch at login). The Build server key's long host is clipped with a fade at its end and shows its full text in a tooltip while clipped; the command-line path is clipped at its start. Each of the two Shared default configuration lines ends in a small circled-i mark after the account name, on the same line; there is no sentence under the list. Resting the pointer on the mark, or pressing it, opens a popover saying that this account's idle sessions are restarted when it stops sharing and their conversations continue. The line on what is kept follows below, outside the fold.",
+    description: "The confirmation of \"Cleanup, before uninstalling, confirmation\" with \"9 items will be removed\" opened. The list is one line per item, each a single line that never wraps: the kind in the text colour (\"This computer's key\" on each of the three keys, \"Direct connection keys on this computer\", \"Launch at login\", \"Command-line tool\", \"Shared default configuration\" on each of the two accounts, \"Connector secrets and sign-in\" on the last line), then its fact in muted text (user@host and the path in monospace; the agent and the account name; the connector's name, sentry, followed by \"3 secrets\", the number it keeps), then its badge on the same line (\"Private key only\" on the key kept as its private key only, \"Turned off, still there\" on Launch at login). The Build server key's long host is clipped with a fade at its end and shows its full text in a tooltip while clipped; the command-line path is clipped at its start. Each of the two Shared default configuration lines ends in a small circled-i mark after the account name, on the same line; there is no sentence under the list. Resting the pointer on the mark, or pressing it, opens a popover saying that this account's idle sessions are restarted when it stops sharing and their conversations continue. The line on what is kept follows below, outside the fold.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1306,7 +1308,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, result with items left",
-    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\" with the word typed (the steps do the typing and confirming). The modal is replaced by \"Result of the cleanup\", which opens with one summary line led by a warning triangle, \"5 removed, 3 could not be removed.\" Under it the three items that were not removed are blocks of their own, stacked with a gap, each with the rounded hairline outline of a flat card and a red circled ! leading it, then its item line as the block's title (a single line, as in the confirmation); the one short sentence saying why and the closed triangle disclosure \"Details\" hang under the title's text, not under the glyph. The first block is This computer's key, deploy@prod.example.com, whose sentence says it could not be removed from the server and the line may still be there, its Details holding the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block; the second is Shared default configuration, Codex and Personal, whose sentence is the daemon's own, that sharing cannot be changed while 1 of its sessions is working, naming the account in a chip, and which has no Details; the third is Connector secrets and sign-in, sentry, 3 secrets, whose sentence says the system's credential store could not remove the connector's secrets and to unlock it, or allow access when it asks, and try again, with no Details. Below the blocks, the closed triangle disclosure \"5 removed\". Close is the one button. Behind it the row reads \"3 items in effect\".",
+    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\" with the word typed (the steps do the typing and confirming). The modal is replaced by \"Result of the cleanup\", which opens with one summary line led by a warning triangle, \"6 removed, 3 could not be removed.\" Under it the three items that were not removed are blocks of their own, stacked with a gap, each with the rounded hairline outline of a flat card and a red circled ! leading it, then its item line as the block's title (a single line, as in the confirmation); the one short sentence saying why and the closed triangle disclosure \"Details\" hang under the title's text, not under the glyph. The first block is This computer's key, deploy@prod.example.com, whose sentence says it could not be removed from the server and the line may still be there, its Details holding the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block; the second is Shared default configuration, Codex and Personal, whose sentence is the daemon's own, that sharing cannot be changed while 1 of its sessions is working, naming the account in a chip, and which has no Details; the third is Connector secrets and sign-in, sentry, 3 secrets, whose sentence says the system's credential store could not remove the connector's secrets and to unlock it, or allow access when it asks, and try again, with no Details. Below the blocks, the closed triangle disclosure \"6 removed\". Close is the one button. Behind it the row reads \"3 items in effect\".",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1318,7 +1320,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, result with items left, lists open",
-    description: "\"Cleanup, before uninstalling, result with items left\" with \"5 removed\" opened into plain item lines without any outline (the kinds, with their facts and badges, none with a reason), each led by a green circled check in the same column as the red glyphs of the blocks above, so the texts of both lists line up. The first block's Details is opened inside its own outline: the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block. The second and third blocks have no Details, as the sharing was refused because a session is working and the credential store refused the secrets.",
+    description: "\"Cleanup, before uninstalling, result with items left\" with \"6 removed\" opened into plain item lines without any outline (the kinds, with their facts and badges, none with a reason), each led by a green circled check in the same column as the red glyphs of the blocks above, so the texts of both lists line up. The first block's Details is opened inside its own outline: the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block. The second and third blocks have no Details, as the sharing was refused because a session is working and the credential store refused the secrets.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1386,7 +1388,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, the clearing not answered",
-    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\", and the shell did not answer the clearing at all. \"Result of the cleanup\" opens with one line led by a warning triangle, \"Could not confirm that everything was removed.\", since no listed item is known to be left, then a red alert titled \"Could not remove what the app added on this computer\", saying some of its items may have been removed and to open this again to see what is still in effect, with a Details button holding the shell's text. There is no item block and no removed count. Close is the one button. Behind it the row still reads \"8 items in effect\".",
+    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\", and the shell did not answer the clearing at all. \"Result of the cleanup\" opens with one line led by a warning triangle, \"Could not confirm that everything was removed.\", since no listed item is known to be left, then a red alert titled \"Could not remove what the app added on this computer\", saying some of its items may have been removed and to open this again to see what is still in effect, with a Details button holding the shell's text. There is no item block and no removed count. Close is the one button. Behind it the row still reads \"9 items in effect\".",
     state,
     host: MAC_HOST,
     desktopApp: true,

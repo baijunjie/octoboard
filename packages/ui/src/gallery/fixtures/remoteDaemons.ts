@@ -103,7 +103,7 @@ const ADDED = "remote-new-1";
 /** A new device's form filled in from the connection details, with Key of a saved device selected. */
 const fillLentKeyForm: Step[] = [
   showPage,
-  (ui) => ui.press(ui.t("remoteDaemons.add")),
+  (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.pressTab(ui.t("remoteDaemons.direct.ssh")),
   (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")),
   (ui) => ui.press(ui.t("common.paste")),
   (ui) => ui.press(ui.t("remoteDaemons.form.details.submit")),
@@ -156,7 +156,96 @@ const rowOf = (ui: Ui, entry: RemoteDaemonEntry) => {
  * selected already. */
 const selectDevice = (ui: Ui, entry: RemoteDaemonEntry) => ui.press(rowOf(ui, entry));
 
+const bothRoutes = { ...staging, direct: true };
+const directOnly = entryOf("direct", "Studio Mac", "", "auto", { direct: true, port: null, user: "" });
+const addDirect: Step[] = [showPage, (ui) => ui.press(ui.t("remoteDaemons.add"))];
+
+const showRoutes: Step[] = [showPage, (ui) => ui.closeDrawer()];
+
 export const remoteDaemonsScenarios: Scenario[] = [
+  ...(["sending", "failed", "official"] as const).map((pairing): Scenario => ({
+    id: `remote-devices-direct-${pairing}`, group: GROUP, category: pairing === "failed" ? "exceptional" : "normal", title: `Pairing request (${pairing})`,
+    description: "The official service needs no address. A pending request shows no code until the other computer receives it. A refusal opens an alert.",
+    state, desktopApp: true, clipboard: { text: "sample" }, remoteDaemons: { entries: [staging], pairing },
+    steps: [...addDirect, (ui) => ui.press(ui.t("common.paste")), ...(pairing === "official" ? [] : [(ui: Ui) => ui.press(ui.t("remoteDaemons.direct.send"))])],
+  })),
+  ...([
+    ["rename", "sidebar.project.rename", directOnly],
+    ["ssh", "remoteDaemons.direct.addSsh", directOnly],
+    ["repair", "remoteDaemons.direct.again", bothRoutes],
+    ["remove", "remoteDaemons.direct.remove", bothRoutes],
+  ] as const).map(([action, label, entry]): Scenario => ({
+    id: `remote-devices-direct-${action}`, group: GROUP, category: "normal", title: `Manage a paired device (${action})`,
+    description: "A paired computer can be renamed, given an SSH route, paired again or disconnected from Direct.",
+    state, desktopApp: true, remoteDaemons: { entries: [entry] }, steps: [...showRoutes, (ui) => ui.press(ui.t(label))],
+  })),
+  {
+    id: "remote-devices-direct-repair-wait", group: GROUP, category: "normal", title: "Compare the code while pairing again",
+    description: "The same six digits are visible in the dialog and on the computer approving the pairing.",
+    state, desktopApp: true, clipboard: { text: "sample" }, remoteDaemons: { entries: [bothRoutes] },
+    steps: [...showRoutes, (ui) => ui.press(ui.t("remoteDaemons.direct.again")), (ui) => ui.press(ui.t("common.paste")), (ui) => ui.press(ui.t("remoteDaemons.direct.send"))],
+  },
+  {
+    id: "remote-devices-direct-forget", group: GROUP, category: "normal", title: "Remove the paired device",
+    description: "The removal confirmation includes the local pairing and private keys.",
+    state, desktopApp: true, remoteDaemons: { entries: [directOnly] },
+    steps: [...showRoutes, (ui) => ui.press(ui.t("remoteDaemons.removeLabel", { name: directOnly.name }))],
+  },
+  {
+    id: "remote-devices-direct-generation", group: GROUP, category: "exceptional", title: "An older daemon reachable by SSH",
+    description: "A generation mismatch offers an update through SSH only by explicit choice.",
+    state, desktopApp: true, remoteDaemons: { entries: [bothRoutes], outcomes: { [bothRoutes.id]: behind } },
+    steps: [...showRoutes, (ui) => ui.press(connectOf(ui, bothRoutes))],
+  },
+  {
+    id: "remote-devices-direct-reconnecting", group: GROUP, category: "exceptional", title: "Direct connection recovering",
+    description: "The window remains open with retry and SSH actions available.",
+    state, desktopApp: true, remoteDaemons: { entries: [bothRoutes], status: [{ id: bothRoutes.id, state: "reconnecting", via: "direct", sshFallback: true }] }, steps: showRoutes,
+  },
+  {
+    id: "remote-devices-direct-required", group: GROUP, category: "exceptional", title: "Pairing required",
+    description: "The card marks the lost pairing, with a way to pair again.",
+    state, desktopApp: true, remoteDaemons: { entries: [{ ...bothRoutes, needsPairing: true }] }, steps: showRoutes,
+  },
+  {
+    id: "remote-devices-direct-add", group: GROUP, category: "normal", title: "Add a device by pairing",
+    description: "The masked pairing field opens first. The SSH tab opens the existing sign-in form.",
+    state, desktopApp: true, clipboard: { text: "sample" }, remoteDaemons: { entries: [staging] }, steps: addDirect,
+  },
+  {
+    id: "remote-devices-direct-target", group: GROUP, category: "normal", title: "Review the computer and connection service",
+    description: "A locally verified invitation names the peer and the service before any connection is made.",
+    state, desktopApp: true, clipboard: { text: "sample" }, remoteDaemons: { entries: [staging] },
+    steps: [...addDirect, (ui) => ui.press(ui.t("common.paste"))],
+  },
+  {
+    id: "remote-devices-direct-wait", group: GROUP, category: "normal", title: "Waiting for approval on the other computer",
+    description: "The target name and comparison code are visible. Only the target can approve.",
+    state, desktopApp: true, clipboard: { text: "sample" }, remoteDaemons: { entries: [staging] },
+    steps: [...addDirect, (ui) => ui.press(ui.t("common.paste")), (ui) => ui.press(ui.t("remoteDaemons.direct.send"))],
+  },
+  {
+    id: "remote-devices-direct-attach", group: GROUP, category: "normal", title: "Add direct connection to a saved SSH device",
+    description: "Pairing on the same page keeps the SSH settings.", state, desktopApp: true, remoteDaemons: { entries: [staging] },
+    steps: [...showRoutes, (ui) => ui.press(ui.t("remoteDaemons.direct.add"))],
+  },
+  {
+    id: "remote-devices-direct-active", group: GROUP, category: "normal", title: "Direct connection in use",
+    description: "The paired device uses direct connection and keeps SSH as a backup.", state, desktopApp: true,
+    remoteDaemons: { entries: [bothRoutes], status: [{ id: bothRoutes.id, state: "connected", via: "direct" }] }, steps: showRoutes,
+  },
+  ...(["offline", "revoked", "incompatible"] as const).map((reason): Scenario => ({
+    id: `remote-devices-direct-${reason}`, group: GROUP, category: "exceptional", title: `Direct connection failure (${reason})`,
+    description: "Reachability and service failures can offer SSH. Trust failures never do.", state, desktopApp: true,
+    remoteDaemons: { entries: [bothRoutes], outcomes: { [bothRoutes.id]: { outcome: "direct_failed", reason, sshFallback: reason === "offline" } } },
+    steps: [...showRoutes, (ui) => ui.press(connectOf(ui, bothRoutes))],
+  })),
+  {
+    id: "remote-devices-direct-only", group: GROUP, category: "exceptional", title: "Offline device without SSH",
+    description: "The page offers retry and has no SSH settings.", state, desktopApp: true,
+    remoteDaemons: { entries: [directOnly], outcomes: { [directOnly.id]: { outcome: "direct_failed", reason: "offline", sshFallback: false } } },
+    steps: [...showRoutes, (ui) => ui.press(connectOf(ui, directOnly))],
+  },
   {
     id: "rail-remote-devices",
     group: RAIL_GROUP,
@@ -354,7 +443,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     systemPickers: true,
     clipboard: { text: CONNECTION_LINE },
     remoteDaemons: { entries: [buildServer, homeLab] },
-    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add"))],
+    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.pressTab(ui.t("remoteDaemons.direct.ssh"))],
   },
 
   {
@@ -369,7 +458,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     systemPickers: true,
     clipboard: { text: CONNECTION_LINE },
     remoteDaemons: { entries: [buildServer, homeLab] },
-    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")), (ui) => ui.press(ui.t("common.paste"))],
+    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.pressTab(ui.t("remoteDaemons.direct.ssh")), (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")), (ui) => ui.press(ui.t("common.paste"))],
   },
 
   {
@@ -384,7 +473,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     systemPickers: true,
     clipboard: { text: CONNECTION_LINE },
     remoteDaemons: { entries: [buildServer, homeLab] },
-    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")), (ui) => ui.press(ui.t("common.paste")), (ui) => ui.press(ui.t("remoteDaemons.form.details.submit"))],
+    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.pressTab(ui.t("remoteDaemons.direct.ssh")), (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")), (ui) => ui.press(ui.t("common.paste")), (ui) => ui.press(ui.t("remoteDaemons.form.details.submit"))],
   },
 
   {

@@ -11,6 +11,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLentKeyProblem, RemoteDaemonsCapability } from "../platform";
+import { DirectRecovery } from "./DirectConnection";
 import { RemoteDaemonMismatchDialog, type GenerationMismatch, type UpdateStage } from "./RemoteDaemonMismatchDialog";
 import { DeviceKeyLineLeft, KeysLocked, keysLockedText } from "./deviceKeyRemoval";
 import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
@@ -44,6 +45,7 @@ const KNOWN_UPDATE_FAILURES: Record<string, UpdateFailureKey> = {
 
 /** What a connection waits on from the owner, between two attempts. */
 type Step =
+  | { kind: "direct"; failure: Extract<RemoteDaemonConnectOutcome, { outcome: "direct_failed" }> }
   /** `pending`: an update the owner asked for, which the shell answered by asking for a secret (a restart question
    * handed back with none in hand): it runs with the secret, from the dialog that asked for it. */
   | { kind: "secret"; secretKind: "password" | "passphrase" | "keyText"; deviceKey?: DeviceKeyUnused; pending?: PendingUpdate }
@@ -64,6 +66,7 @@ interface PendingUpdate {
 
 /** What the owner has given for one connection so far, which its retries reuse and which is dropped as it ends. */
 interface Given {
+  switchToSsh?: boolean;
   secret: string | null;
   /** The passphrase of a private key file or of a pasted key (`secret` then holds its text), once the shell has asked for it. */
   passphrase: string | null;
@@ -97,8 +100,9 @@ function DeviceKeyUnusedMessage({ kind, unused }: { kind: "password" | "keyText"
 
 /** What `given` adds to a request: a passphrase only for a private key that has one, the answer about this computer's key
  * once the owner has given it, and the device that lends its key where one does. */
-function requestOf({ secret, passphrase, confirmFingerprint, deviceKey, lender }: Given) {
+function requestOf({ switchToSsh, secret, passphrase, confirmFingerprint, deviceKey, lender }: Given) {
   return {
+    ...(switchToSsh && { switchToSsh }),
     secret,
     confirmFingerprint,
     ...(passphrase === null ? {} : { passphrase }),
@@ -148,6 +152,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
   connect: (entry: RemoteDaemonEntry, held?: boolean) => void;
   /** Continues a connection the shell made away from the page, which ended with a question or a failure `outcome`
    * (`onHandedOver`), as if it had been started here; refused while a connection of this page is under way. */
+  switchToSsh: (entry: RemoteDaemonEntry) => void;
   resume: (entry: RemoteDaemonEntry, outcome: RemoteDaemonConnectOutcome) => void;
   /** Whether no connection is under way and no question is open, so a handed-over outcome can be taken. */
   idle: boolean;
@@ -206,6 +211,10 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "opened":
       case "opened_in_browser":
         if (given.lender) loans.lend(entry.id, null);
+        break;
+      case "direct_failed":
+        if (outcome.reason === "internal") raiseError(new Error("direct.internal"), { title: t("remoteDaemons.direct.failure") });
+        else ask({ kind: "direct", failure: outcome });
         break;
       case "secret_needed":
         ask({ kind: "secret", secretKind: outcome.kind });
@@ -324,9 +333,12 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "application_not_running":
         ask({ kind: "application_not_running", detail: outcome.detail });
         break;
-      case "no_owner_endpoint":
-        fail(t("remoteDaemons.error.noOwnerEndpoint.title"), t("remoteDaemons.error.noOwnerEndpoint.body"), outcome.detail);
+      case "no_owner_endpoint": {
+        const control = t("settings.remoteAccess.allow.label");
+        fail(t("remoteDaemons.error.noOwnerEndpoint.title"), t("remoteDaemons.error.noOwnerEndpoint.body", { control }), outcome.detail,
+          <Message id="remoteDaemons.error.noOwnerEndpoint.body" params={{ control: <InlineReference>{control}</InlineReference> }} />);
         break;
+      }
       case "endpoint_unreachable":
         fail(t("remoteDaemons.error.endpointUnreachable.title"), t("remoteDaemons.error.endpointUnreachable.body"), outcome.detail);
         break;
@@ -458,6 +470,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
 
   const connect = (entry: RemoteDaemonEntry, held = false) => {
     if (running.current) return;
+    if (entry.direct) { void attempt(entry, NOTHING_GIVEN); return; }
     const lender = held ? undefined : loans.lenderOf(entry);
     if (lender) void attempt(entry, { ...NOTHING_GIVEN, lender });
     else if ((entry.auth === "password" || entry.auth === "keyText") && !held) setFlow({ entry, given: NOTHING_GIVEN, step: { kind: "secret", secretKind: entry.auth === "password" ? "password" : "keyText" } });
@@ -478,6 +491,9 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     const { entry, given, step } = flow;
     const errorTitle = t("remoteDaemons.error.failed.title");
     switch (step.kind) {
+      case "direct":
+        dialogs = <DirectRecovery entry={entry} failure={step.failure.reason} sshFallback={step.failure.sshFallback} onClose={end} onRetry={() => void attempt(entry, NOTHING_GIVEN)} onSwitch={() => void attempt(entry, { ...NOTHING_GIVEN, switchToSsh: true, lender: loans.lenderOf(entry) })} />;
+        break;
       case "secret":
         dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={(typeof step.deviceKey === "object" ? step.deviceKey.signsInAs : signedInUser(entry)) || undefined} message={step.deviceKey && <DeviceKeyUnusedMessage kind={step.secretKind === "keyText" ? "keyText" : "password"} unused={step.deviceKey} />} onSubmit={(value) => {
           // A passphrase unlocks the key the flow already has; anything else is the secret itself.
@@ -612,15 +628,16 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
         dialogs = (
           <RemoteDaemonMismatchDialog
             name={name}
+            direct={entry.direct && !given.switchToSsh ? (entry.host ? "both" : "only") : undefined}
             mismatch={step.mismatch}
             update={step.update}
             busy={connecting === entry.id}
-            onOpenInBrowser={() => void attempt(entry, given, { browser: true })}
+            onOpenInBrowser={() => void attempt(entry, entry.direct ? { ...given, switchToSsh: true } : given, { browser: true })}
             onShowUpdates={() => {
               end();
               capability.showUpdates().catch(alertFailure({ title: t("remoteDaemons.mismatch.goToUpdatesFailedTitle") }));
             }}
-            onUpdate={(action) => runUpdate(flow, action)}
+            onUpdate={(action) => runUpdate(entry.direct ? { ...flow, given: { ...given, switchToSsh: true } } : flow, action)}
             onLater={() => setFlow({ ...flow, step: { ...step, update: { kind: "installed" } } })}
             onClose={end}
           />
@@ -631,5 +648,5 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
         break;
     }
   }
-  return { connecting, connect, resume, idle: connecting === undefined && flow === undefined, dialogs };
+  return { connecting, connect, resume, switchToSsh: (entry) => void attempt(entry, { ...NOTHING_GIVEN, switchToSsh: true, lender: loans.lenderOf(entry) }), idle: connecting === undefined && flow === undefined, dialogs };
 }

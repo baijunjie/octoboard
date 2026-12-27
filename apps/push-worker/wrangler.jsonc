@@ -1,0 +1,45 @@
+{
+  "name": "octoboard-push",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-09-21",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PUSH_STATE",
+        "class_name": "PushStateObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PushStateObject"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "20261",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "DAEMON_ADMISSION": "open",
+    "DAEMON_DAILY_SENDS": "100",
+    "PHONE_DAILY_SENDS": "100",
+    "PUSH_ORIGIN": "https://push.octoboard.dev",
+    "APNS_ENVIRONMENT": "production",
+    "APNS_TOPIC": "dev.octoboard.ios"
+  },
+  "keep_vars": true
+}

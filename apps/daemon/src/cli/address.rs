@@ -28,7 +28,14 @@ use super::succession::{find_daemon, Found};
 /// printed is the new one's, except where the daemon does not take an owner key: it is the launch
 /// key's, and the new owner key is for the next daemon that serves the browser.
 pub(super) fn print_address(rotate: bool) -> Result<i32> {
-    print_address_of(rotate, false)
+    let result = print_address_of(rotate, false);
+    if rotate {
+        eprintln!(
+            "Rotation covers browser and SSH access only. Review paired devices with \
+             `octoboardd direct list` and remove access with `octoboardd direct revoke <device-id>`."
+        );
+    }
+    result
 }
 
 /// [`print_address`], waiting through a daemon that holds the lock but has not recorded itself when

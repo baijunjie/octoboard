@@ -68,8 +68,8 @@ public final class RunWatcher {
 
   /// Follows exactly `clients`: starts on the new ones and stops on the ones gone.
   public func follow(_ clients: [DeviceClient]) {
-    let ids = Set(clients.map(\.id))
-    for (id, entry) in observers where !ids.contains(id) {
+    let instances = Set(clients.map(ObjectIdentifier.init))
+    for (id, entry) in observers where !instances.contains(ObjectIdentifier(entry.client)) {
       entry.client.removeObserver(entry.token)
       observers[id] = nil
     }

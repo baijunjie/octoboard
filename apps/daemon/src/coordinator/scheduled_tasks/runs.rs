@@ -351,7 +351,7 @@ pub(super) fn run_scheduled_task_now(
 ) -> Result<()> {
     let task = super::check_run_scheduled_task(state, task_id)?;
     let admission = state.admit_scheduled_run()?;
-    let state = state.clone();
+    let state = state.admit_job()?;
     tokio::spawn(async move {
         let _admission = admission;
         let _ = run_task(&state, &task, ScheduledRunTrigger::RunNow, None, &launch).await;

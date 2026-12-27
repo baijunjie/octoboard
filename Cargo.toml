@@ -1,11 +1,11 @@
 # The repository's Rust crates build as one workspace: one lockfile and one build directory, so a
-# dependency both crates share compiles once and resolves to a single version.
+# dependency the crates share compiles once and resolves to a single version.
 #
 # A virtual manifest does not inherit the dependency resolver from its members' editions, so the
 # resolver is set here explicitly; without it cargo falls back to the 2015-era resolver and warns.
 [workspace]
 resolver = "2"
-members = ["apps/daemon", "apps/desktop/src-tauri"]
+members = ["apps/daemon", "apps/desktop/src-tauri", "packages/direct"]
 
 # The version is the application's and must equal the one in `apps/desktop/package.json`, which
 # `tauri.conf.json` reads; the desktop crate's build script fails the build when they differ.
@@ -33,3 +33,11 @@ debug = false
 # fraction of a second.
 [profile.dev.package.sha2]
 opt-level = 3
+
+# The static library is linked into the iOS app, which strips unused code at the final link.
+[profile.direct-ios]
+inherits = "release"
+opt-level = "s"
+codegen-units = 1
+panic = "unwind"
+strip = "debuginfo"

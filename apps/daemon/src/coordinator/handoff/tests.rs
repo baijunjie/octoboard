@@ -1013,6 +1013,47 @@ async fn a_handoff_can_launch_on_an_account_whose_quota_is_used_up() {
     assert_eq!(fixture.launches.lock().unwrap().len(), 2);
 }
 
+#[tokio::test]
+async fn revoking_a_handoff_before_the_writer_returns_removes_the_unclaimed_package() {
+    use crate::test_support::PATIENCE;
+    let mut fixture = Fixture::new("cancel-package");
+    let _original = fixture.run(session("original", true, "idle", None, false));
+    let grant = octoboard_direct::CancellationToken::new();
+    fixture.state = fixture.state.for_grant(grant.clone());
+    let (ready, written) = tokio::sync::oneshot::channel();
+    let (release, waiting) = std::sync::mpsc::channel();
+    PACKAGE_WRITTEN.with(|hook| {
+        hook.replace(Some(Box::new(move || {
+            ready.send(()).unwrap();
+            waiting.recv_timeout(PATIENCE).unwrap();
+        })));
+    });
+    let package = {
+        let handoff = fixture.handoff("original");
+        tokio::pin!(handoff);
+        tokio::select! {
+            result = &mut handoff => panic!("handoff ended before the package was written: {result:?}"),
+            ready = tokio::time::timeout(PATIENCE, written) => ready.unwrap().unwrap(),
+        }
+        let packages = fixture.snapshot().2;
+        assert_eq!(packages.len(), 1);
+        assert!(!std::fs::read(&packages[0]).unwrap().is_empty());
+        grant.cancel();
+        assert!(!fixture.state.owns_job());
+        packages[0].clone()
+    };
+    release.send(()).unwrap();
+    tokio::time::timeout(PATIENCE, async {
+        while package.try_exists().unwrap() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert!(fixture.launches.lock().unwrap().is_empty());
+    assert!(fixture.state.has_process("original"));
+}
+
 /// An agent that cannot be launched leaves the original, its branches and its sessions as they were,
 /// no receiving session and no package, and nobody is told.
 #[tokio::test]

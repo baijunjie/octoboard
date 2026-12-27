@@ -30,7 +30,7 @@ const NUMBER = "(?:0|[1-9][0-9]*)";
 const IDENTIFIER = `(?:${NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`;
 const VERSION = new RegExp(`^${NUMBER}\\.${NUMBER}\\.${NUMBER}(?:-${IDENTIFIER}(?:\\.${IDENTIFIER})*)?$`);
 
-export function versionFiles(root, version) {
+export function versionFiles(root, version, run = runResult) {
   if (!VERSION.test(version)) throw new Error("Give a semantic version without build metadata, such as 0.1.0-beta.2 or 0.1.0.");
   const files = Object.fromEntries(VERSION_FILES.map((file) => [file, readFileSync(path.join(root, file), "utf8")]));
   const current = JSON.parse(files[VERSION_FILES[0]]).version;
@@ -41,8 +41,15 @@ export function versionFiles(root, version) {
   files["Cargo.toml"] = files["Cargo.toml"].replace(workspace, (_all, before, _old, after) => `${before}${version}${after}`);
   // Only workspace package records change. `cargo metadata --locked` below verifies the resulting lockfile
   // without resolving external dependencies to newer versions.
-  for (const name of ["octoboard", "octoboardd"]) {
-    const record = new RegExp(`(\\[\\[package\\]\\]\\nname = "${name}"\\nversion = ")([^"]+)(")`);
+  const metadata = run("cargo", ["metadata", "--locked", "--no-deps", "--format-version", "1"], { cwd: root });
+  if (metadata.status !== 0) throw new Error(`Cannot read Cargo workspace members. ${metadata.stderr}`);
+  const { packages, workspace_members: members } = JSON.parse(metadata.stdout);
+  const byId = new Map(packages.map((member) => [member.id, member]));
+  for (const id of members) {
+    const member = byId.get(id);
+    if (member?.version !== current) throw new Error(`Cargo workspace member ${id} does not have version ${current}.`);
+    const name = member.name;
+    const record = new RegExp(`(\\[\\[package\\]\\]\\nname = "${name}"\\nversion = ")([^"]+)(")(?!\\nsource = )`);
     if (files["Cargo.lock"].match(record)?.[2] !== current) throw new Error(`Cargo.lock has no ${current} record for ${name}.`);
     files["Cargo.lock"] = files["Cargo.lock"].replace(record, (_all, before, _old, after) => `${before}${version}${after}`);
   }
@@ -149,7 +156,7 @@ export function releaseDesktop({ root, version, notes, platforms = parsePlatform
   };
   cleanMain();
   if (!notes?.trim()) throw new Error("The release notes are empty.");
-  const { current } = versionFiles(root, version);
+  const { current } = versionFiles(root, version, run);
   const floorProblem = holderFloorProblem(root, version, publishedStableVersions(root));
   if (floorProblem) throw new Error(floorProblem);
   // The release checks end with the Windows cross-check; a machine that cannot run it is refused before any
@@ -188,7 +195,7 @@ export function releaseDesktop({ root, version, notes, platforms = parsePlatform
   cleanMain();
   // A fast-forward can have changed the current version and the floor, so validate both again before creating any
   // release files.
-  versionFiles(root, version);
+  versionFiles(root, version, run);
   const floorAfter = holderFloorProblem(root, version, publishedStableVersions(root));
   if (floorAfter) throw new Error(floorAfter);
   const start = git("rev-parse", "HEAD");
@@ -197,7 +204,7 @@ export function releaseDesktop({ root, version, notes, platforms = parsePlatform
   command(root, "git", ["config", `branch.${branch}.targetBranch`, "main"]);
   let merged = false;
   try {
-    const { files } = versionFiles(worktree, version);
+    const { files } = versionFiles(worktree, version, run);
     for (const [file, text] of Object.entries(files)) writeFileSync(path.join(worktree, file), text);
     command(worktree, "cargo", ["metadata", "--locked", "--format-version", "1"], { stdio: ["ignore", "pipe", "inherit"] });
     command(worktree, "pnpm", ["install", "--frozen-lockfile"]);

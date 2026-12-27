@@ -2171,3 +2171,305 @@ it("shows nothing when the notification is chosen after the device was brought b
   expect(modal()).toBeUndefined();
   expect(onAttention).not.toHaveBeenCalled();
 });
+
+function directDesktop(approvedId?: string) {
+  const direct = vi.fn<NonNullable<NonNullable<PlatformAdapter["remoteDaemons"]>["direct"]>>(async (request) => {
+    switch (request.kind) {
+      case "inspect": return { kind: "target", name: "Studio", origin: "wss://service.example.org", expiresAt: Date.now() + 90000 };
+      case "start": return { kind: "waiting", code: "012345" };
+      case "wait": return approvedId ? { kind: "paired", id: approvedId } : new Promise<never>(() => {});
+      case "retry": case "remove": case "rename": return { kind: "changed" };
+      case "cancel": return { kind: "cancelled" };
+    }
+  });
+  return { ...DESKTOP, remoteDaemons: { ...DESKTOP.remoteDaemons!, direct } };
+}
+
+it.each([true, false])("inspects locally and displays the target code before approval, existing SSH device %s", async (existing) => {
+  const desktop = directDesktop();
+  const direct = desktop.remoteDaemons.direct;
+  const container = await mount(desktop);
+  if (existing) await press(container, "Add direct connection");
+  else await addFromSidebar(container);
+  if (!existing) expect(container.textContent).not.toContain("Add direct connection");
+  const field = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+  await type(field, "sample-link");
+  expect(direct).not.toHaveBeenCalled();
+  await press(container, "Review pairing");
+  expect(direct).toHaveBeenCalledTimes(1);
+  expect(direct.mock.calls[0][0]).toMatchObject({ kind: "inspect", id: existing ? STAGING.id : null });
+  expect(container.textContent).toContain("wss://service.example.org");
+  await press(container, "Request pairing");
+  expect(container.textContent).toContain("012 345");
+  expect(container.textContent).toContain("Studio");
+  expect(container.querySelector('input[type="password"]')).toBeNull();
+  expect(direct.mock.calls.map(([request]) => request.kind)).toEqual(["inspect", "start", "wait"]);
+  await press(container, "Cancel pairing");
+  expect(direct.mock.calls.at(-1)![0].kind).toBe("cancel");
+  expect(save).not.toHaveBeenCalled();
+});
+
+it.each(["network", "timeout", "offline", "limited", "disabled", "key"] as const)("tries Direct before a password and switches only on request after %s", async (reason) => {
+  list.mockResolvedValue([{ ...STAGING, direct: true }]);
+  connect.mockResolvedValueOnce({ outcome: "direct_failed", reason, sshFallback: true }).mockResolvedValueOnce({ outcome: "secret_needed", kind: "password" });
+  const container = await mount(directDesktop());
+  await pressTile(container);
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(sentRequest()).not.toHaveProperty("switchToSsh");
+  expect(buttonNamed(modal()!, "Retry")).toBeTruthy();
+  await press(modal()!, "Switch to SSH");
+  expect(sentRequest()).toMatchObject({ switchToSsh: true });
+  expect(modal()!.querySelector('input[type="password"]')).toBeTruthy();
+  await type(firstInput(modal()!), "sample");
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toMatchObject({ switchToSsh: true, secret: "sample" });
+});
+
+it.each(["mismatch", "revoked", "incompatible", "offline", "invalid", "ssh_unavailable"] as const)("never offers SSH after %s", async (reason) => {
+  list.mockResolvedValue([{ ...STAGING, direct: true }]);
+  connect.mockResolvedValueOnce({ outcome: "direct_failed", reason, sshFallback: false });
+  const container = await mount(directDesktop());
+  await pressTile(container);
+  expect(buttonNamed(modal()!, "Switch to SSH")).toBeUndefined();
+  if (reason === "mismatch" || reason === "revoked") expect(buttonNamed(modal()!, "Pair again")).toBeTruthy();
+  expect(connect).toHaveBeenCalledTimes(1);
+});
+
+it("retries a Direct-only device without requesting an SSH password or offering server actions", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true, auth: "auto", host: "", user: "", port: null }]);
+  connect.mockResolvedValueOnce({ outcome: "direct_failed", reason: "offline", sshFallback: false });
+  const container = await mount(directDesktop());
+  expect(container.querySelector("form")).toBeNull();
+  await pressTile(container);
+  expect(buttonNamed(modal()!, "Switch to SSH")).toBeUndefined();
+  await press(modal()!, "Retry");
+  expect(connect).toHaveBeenCalledTimes(2);
+  expect(sentRequest()).toMatchObject({ action: null, secret: null });
+});
+
+it.each([true, false])("selects the approved device and preserves an existing SSH route %s", async (existing) => {
+  const entry = existing ? { ...STAGING, direct: true } : { ...STAGING, id: "studio", name: "Studio", host: "", user: "", direct: true };
+  const desktop = directDesktop(entry.id);
+  const container = await mount(desktop);
+  if (existing) await press(container, "Add direct connection");
+  else await addFromSidebar(container);
+  await type(container.querySelector<HTMLInputElement>('input[type="password"]')!, "sample-link");
+  await press(container, "Review pairing");
+  list.mockResolvedValue([entry]);
+  await press(container, "Request pairing");
+  expect(heading(container)).toBe(entry.name);
+  expect(container.textContent).toContain("Paired");
+  expect(container.textContent?.includes("Backup")).toBe(existing);
+  expect(save).not.toHaveBeenCalled();
+  expect(connect).not.toHaveBeenCalled();
+});
+
+it("keeps an invalid manually entered invitation editable after dismissing the error", async () => {
+  const desktop = directDesktop();
+  desktop.remoteDaemons.direct.mockRejectedValueOnce("invalid");
+  const container = await mount(desktop);
+  await addFromSidebar(container);
+  const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+  await type(input, "incomplete");
+  expect(desktop.remoteDaemons.direct).not.toHaveBeenCalled();
+  await press(container, "Review pairing");
+  await press(modal()!, "Close");
+  expect(input.value).toBe("incomplete");
+});
+
+it("keeps a draft when switching back to SSH", async () => {
+  const container = await mount(directDesktop());
+  await addFromSidebar(container);
+  const tab = (index: number) => act(async () => container.querySelectorAll<HTMLElement>('[role="tab"]')[index].click());
+  await tab(1);
+  await type(field("Host"), "draft.example.org");
+  await tab(0);
+  await tab(1);
+  expect(field("Host").value).toBe("draft.example.org");
+});
+
+it("asks before leaving a pending approval and keeps its request on Continue pairing", async () => {
+  const desktop = directDesktop();
+  const container = await mount(desktop);
+  await addFromSidebar(container);
+  await type(container.querySelector<HTMLInputElement>('input[type="password"]')!, "sample");
+  await press(container, "Review pairing");
+  await press(container, "Request pairing");
+  await act(async () => rowNamed(container, "Staging").click());
+  expect(asking()!.textContent).toContain("Cancel pairing?");
+  await answerQuestion("Continue pairing");
+  expect(container.textContent).toContain("012 345");
+  expect(desktop.remoteDaemons.direct.mock.calls.at(-1)![0].kind).toBe("wait");
+});
+
+it("wakes the existing Direct window on retry without launching SSH", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true }]);
+  status.mockResolvedValue([{ id: STAGING.id, state: "reconnecting", via: "direct", sshFallback: true }]);
+  const desktop = directDesktop();
+  const container = await mount(desktop);
+  expect(buttonNamed(container, "Switch to SSH")).toBeTruthy();
+  await press(container, "Retry");
+  expect(desktop.remoteDaemons.direct).toHaveBeenCalledWith({ kind: "retry", id: STAGING.id });
+  expect(connect).not.toHaveBeenCalled();
+});
+
+it("asks before dropping Direct while retaining the saved SSH device", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true }]);
+  const desktop = directDesktop();
+  const container = await mount(desktop);
+  expect(buttonNamed(container, "Pair again")).toBeTruthy();
+  await press(container, "Remove direct connection");
+  expect(desktop.remoteDaemons.direct).not.toHaveBeenCalled();
+  await press(modal()!, "Remove");
+  expect(desktop.remoteDaemons.direct).toHaveBeenCalledWith({ kind: "remove", id: STAGING.id });
+});
+
+it("requires a separate SSH action to update a paired device after its greeting reports an older version", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true }]);
+  connect.mockResolvedValueOnce(UPDATABLE);
+  const container = await mount(directDesktop());
+  await pressTile(container);
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(buttonNamed(modal()!, "Open in browser via SSH")).toBeTruthy();
+  await press(modal()!, "Update via SSH");
+  expect(sentRequest()).toMatchObject({ action: "update", switchToSsh: true });
+});
+
+it("never offers an SSH update or browser tunnel on a Direct-only version mismatch", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true, auth: "auto", host: "", user: "", port: null }]);
+  connect.mockResolvedValueOnce(OLDER);
+  const container = await mount(directDesktop());
+  await pressTile(container);
+  expect(modal()!.textContent).toContain("Update it on the server itself.");
+  expect(modal()!.textContent).not.toContain("SSH");
+  expect(modal()!.textContent).not.toContain("Open in browser");
+});
+
+it("keeps the paired name in one row while adding SSH", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true, host: "", user: "", port: null, auth: "auto" }]);
+  const container = await mount(directDesktop());
+  expect(buttonNamed(container, "Rename")).toBeTruthy();
+  await press(container, "Add SSH");
+  expect(field("Name")).toBeUndefined();
+  await type(field("Host"), "host.example.org");
+  await press(container, "Save");
+  expect(save.mock.calls[0][0]).toMatchObject({ id: STAGING.id, name: STAGING.name, host: "host.example.org" });
+});
+
+it("does not suggest SSH when the device must be paired again", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true, needsPairing: true }]);
+  const container = await mount(directDesktop());
+  expect(container.textContent).toContain("Pair again to connect");
+  expect(container.textContent).not.toContain("you can switch to SSH");
+  await press(container, "Pair again");
+  expect(modal()!.querySelector('input[type="password"]')).toBeTruthy();
+});
+
+it("describes the official service without an empty address slot", async () => {
+  const desktop = directDesktop();
+  desktop.remoteDaemons.direct.mockResolvedValueOnce({ kind: "target", name: "Studio", origin: "wss://direct.octoboard.dev", expiresAt: Date.now() + 90000 });
+  const container = await mount(desktop);
+  await addFromSidebar(container);
+  await type(container.querySelector<HTMLInputElement>('input[type="password"]')!, "sample");
+  await press(container, "Review pairing");
+  expect(container.textContent).toContain("The connection service and an address lookup service");
+  expect(container.textContent).not.toContain("direct.octoboard.dev");
+});
+
+it("returns focus to the pairing link after an unexpected error is acknowledged", async () => {
+  const desktop = directDesktop();
+  desktop.remoteDaemons.direct.mockRejectedValueOnce("internal");
+  const container = await mount(desktop);
+  await addFromSidebar(container);
+  const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+  await type(input, "sample");
+  await press(container, "Review pairing");
+  expect(alert()).toBeDefined();
+  // The harness omits the global error dialog. Model its focused button leaving on dismissal.
+  const dismiss = document.body.appendChild(document.createElement("button"));
+  dismiss.focus();
+  dismiss.remove();
+  expect(document.activeElement).toBe(document.body);
+  await act(async () => errorAlerts.acknowledge());
+  await vi.waitFor(() => expect(document.activeElement).toBe(input));
+});
+
+it("never checks typed pairing text just because Cancel takes focus", async () => {
+  const desktop = directDesktop();
+  const container = await mount(desktop);
+  await addFromSidebar(container);
+  const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+  await type(input, "unfinished");
+  await act(async () => input.blur());
+  await press(container, "Cancel");
+  expect(desktop.remoteDaemons.direct).not.toHaveBeenCalled();
+});
+
+it("guards a hidden SSH draft when canceling Add from Direct", async () => {
+  const container = await mount(directDesktop());
+  await addFromSidebar(container);
+  const tab = (index: number) => act(async () => container.querySelectorAll<HTMLElement>('[role="tab"]')[index].click());
+  await tab(1);
+  await type(field("Host"), "draft.example.org");
+  await tab(0);
+  await press(container, "Cancel");
+  await answerQuestion("Keep editing");
+  await tab(1);
+  expect(field("Host").value).toBe("draft.example.org");
+});
+
+it.each(["Name", "User", "Host", "SSH port"])("explains a misplaced pairing link under the SSH %s field", async (label) => {
+  const container = await mount(directDesktop());
+  const input = field(label);
+  await type(input, "octoboard+direct://v1/sample");
+  await press(container, "Save");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(container.textContent).toContain("Paste the pairing link under Direct connection.");
+  expect(save).not.toHaveBeenCalled();
+  expect(modal()).toBeUndefined();
+});
+
+it("returns focus to Add SSH after canceling and only offers removal of the whole Direct-only device", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true, host: "", user: "", port: null, auth: "auto" }]);
+  const container = await mount(directDesktop());
+  expect(buttonNamed(container, "Remove direct connection")).toBeUndefined();
+  await press(container, "Add SSH");
+  expect(buttonNamed(container, "Add SSH")).toBeUndefined();
+  await press(container, "Cancel");
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  expect(document.activeElement).toBe(buttonNamed(container, "Add SSH"));
+});
+
+it("cancels just the pending request when switching back to a draft in SSH", async () => {
+  const desktop = directDesktop();
+  const container = await mount(desktop);
+  await addFromSidebar(container);
+  const tab = (index: number) => act(async () => container.querySelectorAll<HTMLElement>('[role="tab"]')[index].click());
+  await tab(1);
+  await type(field("Host"), "draft.example.org");
+  await tab(0);
+  await type(container.querySelector<HTMLInputElement>('input[type="password"]')!, "sample");
+  await press(container, "Review pairing");
+  await press(container, "Request pairing");
+  await tab(1);
+  expect(asking()!.textContent).toContain("Cancel pairing?");
+  expect(asking()!.textContent).not.toContain("They will be lost.");
+  await answerQuestion("Cancel pairing");
+  expect(field("Host").value).toBe("draft.example.org");
+  expect(desktop.remoteDaemons.direct.mock.calls.at(-1)![0].kind).toBe("cancel");
+});
+
+it("asks before Escape dismisses a new pairing request for a saved route", async () => {
+  list.mockResolvedValue([{ ...STAGING, direct: true }]);
+  const desktop = directDesktop();
+  const container = await mount(desktop);
+  await press(container, "Pair again");
+  await type(firstInput(modal()!), "sample");
+  await press(modal()!, "Review pairing");
+  await press(modal()!, "Request pairing");
+  await act(async () => modal()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(asking()!.textContent).toContain("Cancel pairing?");
+  await answerQuestion("Continue pairing");
+  expect(modal()!.textContent).toContain("012 345");
+  expect(desktop.remoteDaemons.direct.mock.calls.at(-1)![0].kind).toBe("wait");
+});

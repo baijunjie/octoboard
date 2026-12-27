@@ -1087,3 +1087,19 @@ it("says a listed item could not be removed only where one was left, a part that
   expect(said).not.toContain("Could not confirm that everything was removed.");
   expect(said).toContain("Could not remove what the daemon added");
 });
+
+it("names the local daemon's Direct keys separately from connector sign-ins", async () => {
+  const { container } = mount({ shell: shellWith([{ kind: "direct_keys" }]) });
+  await settle();
+  await open(container);
+  expect(dialog()?.textContent).toContain("Direct connection keys on this computer");
+});
+
+it("distinguishes a failed removal of Direct keys from a failed read", async () => {
+  const change = { kind: "direct_keys" } as const;
+  const refused: ShellSystemChangeResult = { change, outcome: { result: "direct_keys_left", failure: { code: "direct_key_unavailable", params: {}, message: "locked" } } };
+  const { container } = mount({ shell: shellWith([change], { results: [refused] }) });
+  await settle();
+  await removeAll(container);
+  expect(dialog()?.textContent).toContain("Could not remove direct connection keys.");
+});

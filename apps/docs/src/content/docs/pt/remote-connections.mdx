@@ -54,3 +54,11 @@ Se o endereço na rede local estiver inacessível, [conecte pelo Tailscale](../a
 ## Desativar o login com senha
 
 Confirme que você consegue entrar com uma chave e siga as etapas nas [configurações de segurança](../remote-security/#desativar-o-login-com-senha).
+
+<span id="direct-connection"></span>
+
+## Conexão direta
+
+Em **Ajustes › Acesso › Conexão direta**, ative **Permitir conexões diretas** e escolha **Emparelhar dispositivo**. Leia o código QR ou cole o link no outro dispositivo. Aceite apenas se os códigos coincidirem. O dispositivo pode executar comandos e acessar arquivos com suas permissões.
+
+O serviço de conexão vê os dois IPs, horários, IDs de sala, endereços candidatos, chaves públicas de identidade e impressões digitais dos certificados temporários. Ele reconhece conexões de dispositivos diferentes a este computador. O STUN vê os IPs de origem e horários. Nenhum deles retransmite sessões ou arquivos.

@@ -224,103 +224,103 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يتصل التطبيق عبر SSH بالأجهزة البعيدة التي تضيفها والموجودة على شبكتك المحلية."
+            "value": "يتصل التطبيق بالأجهزة البعيدة التي تضيفها والموجودة على شبكتك المحلية."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die App verbindet sich über SSH mit den von dir hinzugefügten Remote-Geräten in deinem lokalen Netzwerk."
+            "value": "Die App verbindet sich mit den von dir hinzugefügten Remote-Geräten in deinem lokalen Netzwerk."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app connects over SSH to the remote devices you add that are on your local network."
+            "value": "The app connects to the remote devices you add that are on your local network."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La app se conecta por SSH a los dispositivos remotos que añades y que están en tu red local."
+            "value": "La app se conecta a los dispositivos remotos que añades y que están en tu red local."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app se connecte en SSH aux appareils distants que vous ajoutez et qui se trouvent sur votre réseau local."
+            "value": "L’app se connecte aux appareils distants que vous ajoutez et qui se trouvent sur votre réseau local."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ऐप आपके जोड़े गए उन रिमोट डिवाइस से SSH के ज़रिए कनेक्ट होता है जो आपके लोकल नेटवर्क पर हैं।"
+            "value": "ऐप आपके जोड़े गए उन रिमोट डिवाइस से कनेक्ट होता है जो आपके लोकल नेटवर्क पर हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikasi terhubung melalui SSH ke perangkat jarak jauh yang Anda tambahkan dan berada di jaringan lokal Anda."
+            "value": "Aplikasi terhubung ke perangkat jarak jauh yang Anda tambahkan dan berada di jaringan lokal Anda."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app si connette tramite SSH ai dispositivi remoti che aggiungi e che si trovano sulla tua rete locale."
+            "value": "L’app si connette ai dispositivi remoti che aggiungi e che si trovano sulla tua rete locale."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "追加したリモートデバイスのうち、ローカルネットワーク上にあるものに SSH で接続するために使用します。"
+            "value": "追加したリモートデバイスのうち、ローカルネットワーク上にあるものに接続するために使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "추가한 원격 기기 중 로컬 네트워크에 있는 기기에 SSH로 연결하는 데 사용됩니다."
+            "value": "추가한 원격 기기 중 로컬 네트워크에 있는 기기에 연결하는 데 사용됩니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app se conecta por SSH aos dispositivos remotos que você adiciona e que estão na sua rede local."
+            "value": "O app se conecta aos dispositivos remotos que você adiciona e que estão na sua rede local."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Приложение подключается по SSH к добавленным вами удалённым устройствам в вашей локальной сети."
+            "value": "Приложение подключается к добавленным вами удалённым устройствам в вашей локальной сети."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แอปเชื่อมต่อผ่าน SSH กับอุปกรณ์ระยะไกลที่คุณเพิ่มไว้ซึ่งอยู่ในเครือข่ายภายในของคุณ"
+            "value": "แอปเชื่อมต่อกับอุปกรณ์ระยะไกลที่คุณเพิ่มไว้ซึ่งอยู่ในเครือข่ายภายในของคุณ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uygulama, eklediğiniz uzak cihazlardan yerel ağınızda bulunanlara SSH üzerinden bağlanır."
+            "value": "Uygulama, eklediğiniz uzak cihazlardan yerel ağınızda bulunanlara bağlanır."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ứng dụng kết nối qua SSH tới các thiết bị từ xa mà bạn thêm và nằm trong mạng cục bộ của bạn."
+            "value": "Ứng dụng kết nối tới các thiết bị từ xa mà bạn thêm và nằm trong mạng cục bộ của bạn."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于通过 SSH 连接你添加的、位于局域网内的远程设备。"
+            "value": "用于连接你添加的、位于局域网内的远程设备。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用於透過 SSH 連線至你加入的、位於區域網路內的遠端裝置。"
+            "value": "用於連線至你加入的、位於區域網路內的遠端裝置。"
           }
         }
       }

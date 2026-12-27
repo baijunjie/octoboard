@@ -185,11 +185,12 @@ pub async fn sign_in(
     });
     let (registered, ready) = oneshot::channel();
     let task = tokio::spawn({
-        let state = state.clone();
+        let store = state.store.clone();
+        let state = state.admit_job()?;
         let subject = subject.clone();
         async move {
             if ready.await.is_ok() {
-                wait_for_browser(state, subject, browser, generation, clock).await;
+                wait_for_browser(state, store, subject, browser, generation, clock).await;
             }
         }
     });
@@ -648,7 +649,8 @@ fn sign_in_failed(reason: String) -> anyhow::Error {
 
 /// What the loopback address's handler works with.
 struct Callback {
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
+    store: Store,
     subject: Subject,
     name: String,
     address: Option<String>,
@@ -673,15 +675,18 @@ struct Answer {
 
 /// Serves the loopback address until its answer or the current phase deadline.
 async fn wait_for_browser(
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
+    store: Store,
     subject: Subject,
     browser: BrowserSignIn,
     generation: u64,
     mut clock: watch::Receiver<BrowserClock>,
 ) {
     let (done, ended) = oneshot::channel();
+    let grant = store.grant_lifetime();
     let callback = Arc::new(Callback {
-        state: state.clone(),
+        state: state.daemon_state(),
+        store,
         subject: subject.clone(),
         name: browser.name,
         address: browser.address,
@@ -705,6 +710,13 @@ async fn wait_for_browser(
         loop {
             let deadline = clock.borrow_and_update().deadline;
             tokio::select! {
+                biased;
+                () = grant.cancelled() => {
+                    if state.connector_auth.close_waiting_listener(&key, generation).is_none() {
+                        return;
+                    }
+                    break (ConnectorSignInOutcome::Cancelled, None);
+                }
                 served = &mut serving => {
                     let Some(waiting) = state.connector_auth.close_waiting_listener(&key, generation) else {
                         return;
@@ -802,6 +814,13 @@ async fn come_back(
         Err(NotFinished::Failed(error)) => (ConnectorSignInOutcome::Failed, Some(error.clone())),
         Err(NotFinished::AddressMoved) => (ConnectorSignInOutcome::Cancelled, None),
     };
+    let cancelled =
+        outcome != ConnectorSignInOutcome::Succeeded && callback.store.check_grant().is_err();
+    let (outcome, error) = if cancelled {
+        (ConnectorSignInOutcome::Cancelled, None)
+    } else {
+        (outcome, error)
+    };
     let moved = matches!(outcome, ConnectorSignInOutcome::Cancelled);
     if still_waiting {
         callback.state.broadcast(callback.subject.ended(
@@ -809,6 +828,14 @@ async fn come_back(
             outcome,
             error.clone(),
         ));
+    }
+    if cancelled {
+        return outcome_page(
+            language.as_deref(),
+            Outcome::AlreadyEnded,
+            &callback.name,
+            None,
+        );
     }
     let outcome = match (&error, moved) {
         (Some(_), _) => Outcome::Failed,
@@ -849,8 +876,16 @@ fn finish(callback: &Callback, code: &str) -> Result<(), NotFinished> {
         env: &callback.env,
         deadline: None,
     };
+    let authorized = || {
+        callback
+            .store
+            .check_grant()
+            .map_err(|e| NotFinished::Failed(e.to_string()))
+    };
+    authorized()?;
     let mut grant = oauth::exchange_code(&net, &callback.sign_in, code, now_millis())
         .map_err(NotFinished::Failed)?;
+    authorized()?;
     grant.address = callback.address.clone();
     let reference = secrets::new_reference();
     keep_grant(
@@ -875,7 +910,7 @@ fn finish(callback: &Callback, code: &str) -> Result<(), NotFinished> {
     let recorded = if still_waiting && address_moved(state, callback) {
         Err(NotFinished::AddressMoved)
     } else if still_waiting {
-        record_signed_in(state, callback, &reference)
+        record_signed_in(&callback.store, callback, &reference)
             .map_err(|err| NotFinished::Failed(err.to_string()))
             .and_then(|earlier| {
                 earlier.ok_or_else(|| {
@@ -900,7 +935,7 @@ fn finish(callback: &Callback, code: &str) -> Result<(), NotFinished> {
         .connector_auth
         .forget_sessions(&callback.subject.key());
     super::super::connection_test::test_in_background(
-        &callback.state,
+        callback.state.daemon_state(),
         &callback.subject.id,
         callback.subject.server.as_deref(),
     );
@@ -945,15 +980,13 @@ fn address_moved(state: &AppState, callback: &Callback) -> bool {
 /// Records the callback's subject as signed in, its tokens kept under `reference`; the reference
 /// the sign-in it replaced kept its tokens under, or `None` where the subject is gone.
 fn record_signed_in(
-    state: &AppState,
+    store: &Store,
     callback: &Callback,
     reference: &str,
 ) -> Result<Option<Option<String>>> {
     Ok(match &callback.subject.server {
-        None => state
-            .store
-            .set_connector_sign_in(&callback.subject.id, reference, now_millis())?,
-        Some(server) => state.store.set_plugin_server_sign_in(
+        None => store.set_connector_sign_in(&callback.subject.id, reference, now_millis())?,
+        Some(server) => store.set_plugin_server_sign_in(
             &callback.subject.id,
             server,
             reference,

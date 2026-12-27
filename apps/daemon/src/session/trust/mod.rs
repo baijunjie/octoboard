@@ -860,7 +860,7 @@ async fn on_sighting(state: &Arc<AppState>, live: &Arc<LiveSession>) -> Result<(
                  directory itself"
             );
         }
-        answer_and_report(state, live).await;
+        answer_and_report(&state.daemon_state(), live).await;
         return Ok(());
     }
     let project = project.ok_or_else(|| anyhow!("the session's project is gone"))?;
@@ -916,7 +916,7 @@ fn waiting_project_sessions(state: &AppState) -> Vec<(Arc<LiveSession>, Session,
 
 /// Answers a screen nobody is being asked about, and tells the user when that did not work: the
 /// screen is then still up and theirs to answer, which a notice says.
-async fn answer_and_report(state: &Arc<AppState>, live: &Arc<LiveSession>) {
+async fn answer_and_report(state: &crate::state::DaemonState, live: &Arc<LiveSession>) {
     if let Err(err) = answer_off_the_runtime(state, live.clone()).await {
         report_failure(state, &live.id, live.agent, &err);
     }
@@ -1170,7 +1170,7 @@ pub async fn confirm(
         // asking, and so are the ones already waiting, whichever agent shows them.
         for (live, _, waiting) in waiting_project_sessions(state) {
             if waiting.id == project_id {
-                let state = state.clone();
+                let state = state.daemon_state();
                 tokio::spawn(async move { answer_and_report(&state, &live).await });
             }
         }
@@ -1187,6 +1187,8 @@ async fn add_trusted_directory(state: &Arc<AppState>, directory: &Path) -> Resul
     if !state.store.add_trusted_directory(&directory)? {
         return Ok(());
     }
+    let daemon = state.commit_job();
+    let state = &*daemon;
     state.broadcast(Event::TrustedDirectoriesUpdated {
         trusted_directories: state.store.trusted_directories()?,
     });
@@ -1198,7 +1200,7 @@ async fn add_trusted_directory(state: &Arc<AppState>, directory: &Path) -> Resul
     let covered = covered(state, &paths, &[directory]).await;
     for (live, _, project) in waiting {
         if covered.contains(&project.path) {
-            let state = state.clone();
+            let state = state.daemon_state();
             tokio::spawn(async move { answer_and_report(&state, &live).await });
         }
     }

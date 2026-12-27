@@ -2763,9 +2763,13 @@ async fn trusting_a_project_presses_its_other_waiting_screens_and_no_others() {
         assert!(wait_for(PATIENCE, || live.trust.waiting()));
     }
 
-    confirm(&state, "a-1", true, false)
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = state.for_grant(grant.clone());
+    confirm(&paired, "a-1", true, false)
         .await
         .expect("confirmed");
+    grant.cancel();
+    drop(paired);
     assert_eq!(sent(&a_received), answer_keys());
     let pressed =
         tokio::task::spawn_blocking(move || wait_for(PATIENCE, || sent(&same_received) == ENTER));

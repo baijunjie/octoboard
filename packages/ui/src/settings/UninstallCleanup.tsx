@@ -332,6 +332,8 @@ function lineOf(t: Translate, providers: readonly ProviderInfo[], change: ShellS
         note: t("settings.uninstall.confirm.sessions"),
       };
     }
+    case "direct_keys":
+      return { key, name: t("settings.uninstall.item.directKeys.label") };
     case "connector_secrets":
       return { key, name: t("settings.uninstall.item.connectorSecrets.label"), named: change.name, qualifier: t("settings.uninstall.item.connectorSecrets.count", { count: change.items }) };
   }
@@ -590,9 +592,9 @@ function leftOf(t: Translate, { outcome }: ShellSystemChangeResult, macos: boole
     }
     case "account_sharing_left":
       return failureLeft(outcome.failure);
+    case "direct_keys_left":
     case "connector_secrets_left":
-      // The credential store or the secrets file refused a removal here, which `connector_secret_failed` and
-      // `connector_secret_file_failed` word apart (`removing`) from keeping or reading a secret.
+      // The same credential error can describe a read or a removal.
       return failureLeft({ ...outcome.failure, params: { ...outcome.failure.params, removing: "true" } });
   }
 }

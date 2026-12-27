@@ -14,6 +14,7 @@ pub(crate) mod cf;
 pub(crate) mod credential_store;
 #[cfg(unix)]
 pub(crate) mod descriptors;
+pub(crate) mod direct;
 pub(crate) mod fs;
 pub(crate) mod ipc;
 pub(crate) mod listener_handover;

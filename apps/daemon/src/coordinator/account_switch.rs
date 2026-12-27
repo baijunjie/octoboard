@@ -183,7 +183,7 @@ pub(crate) async fn switch_session_account_with(
     .await
     .map_err(|failed| failed.error)?;
     if let Some(ended) = switched.ended {
-        restart::tell_what_a_restart_ended(state, id, ended).await;
+        restart::tell_what_a_restart_ended(&state.daemon_state(), id, ended).await;
     }
     Ok(switched.continued)
 }
@@ -381,13 +381,15 @@ pub(crate) async fn switch_session_account_if(
             }
         }
     }
+    let daemon = state.admit_job()?;
+    let state = &*daemon;
     // Borrowed by the restart below, so that it stays held until this function returns.
     let claim = &claim;
     // From the process being down, a failure that follows leaves the session interrupted when this
     // switch ended it, and is marked so; one whose process had ended before is not this switch's
     // to report.
     restart::run(
-        state,
+        &daemon,
         id,
         |err| err,
         |ended_a_process, ended_trees| async move {
@@ -539,6 +541,8 @@ pub(crate) async fn restore_after_failed_switch(
     admission: Option<&ChangeAdmission>,
     launch: impl FnOnce(term::LaunchRequest) -> Result<term::Launch> + Send + 'static,
 ) -> Result<()> {
+    let daemon = state.daemon_state();
+    let state = &*daemon;
     let id = before.id.as_str();
     // Under an account switch's claim, so that the process it starts is watched as the switch's
     // was. Another claim on the session (a transfer of branches, a binding change) is waited for

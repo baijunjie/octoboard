@@ -1,8 +1,8 @@
 //! The system's credential store, where each remote daemon's device key is kept: the login keychain
 //! on macOS, as a generic password, and the Credential Manager on Windows, as a generic credential.
 //! An item is named by a service (the application's identifier, so that two builds with their own
-//! identifiers keep apart) and an account (the remote daemon entry's id). Nothing else of the
-//! remote daemons is kept here, and no password ever is.
+//! identifiers keep apart) and an account (the remote daemon entry's id). Direct grants and
+//! private keys use a separate service with the same id. No SSH password is kept here.
 
 /// A place secrets are kept, by service and account.
 pub trait Store: Send + Sync {

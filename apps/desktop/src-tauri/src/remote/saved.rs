@@ -95,7 +95,7 @@ impl<'a> Saved<'a> {
 
     /// The remote daemons the owner has added, or an error where the entries' file is there and
     /// cannot be read ([`entries::read`]): for whoever must not take that for "nothing saved".
-    fn read(&self) -> Result<Vec<Entry>, String> {
+    pub(super) fn read(&self) -> Result<Vec<Entry>, String> {
         let _lock = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         entries::read(&self.path)
     }
@@ -103,7 +103,7 @@ impl<'a> Saved<'a> {
     /// Changes the entries as `change` does and writes them, unless it refuses. A file that is there
     /// and cannot be read is refused with the reason, never written over: what it holds (the saved
     /// daemons and which of them have this device's key installed) would be lost.
-    fn change<T>(
+    pub(super) fn change<T>(
         &self,
         change: impl FnOnce(&mut Vec<Entry>) -> Result<T, String>,
     ) -> Result<T, String> {
@@ -322,7 +322,13 @@ impl<'a> Saved<'a> {
     /// Removes the remote daemon `id`, its device key taken back first.
     pub async fn remove(&self, id: &str) -> Result<KeyRemoval, String> {
         let held = self.hold(id).await;
+        if let Some((entry, _)) = &held {
+            if entry.direct {
+                super::direct::forget(self.store, &self.service, id)?;
+            }
+        }
         let removal = match &held {
+            Some((entry, _)) if entry.host.is_empty() => KeyRemoval::nothing(),
             Some((entry, _)) => {
                 take_back(self.store, &self.service, self.home.as_deref(), entry).await
             }
@@ -361,7 +367,9 @@ impl<'a> Saved<'a> {
     /// host, or, for an entry that does not sign in with it, the credential store still holds a
     /// private half (one it did not remove when the key was turned off).
     fn keeps_device_key(&self, entry: &Entry) -> bool {
-        entry.has_device_key() || matches!(self.store.get(&self.service, &entry.id), Ok(Some(_)))
+        !entry.host.is_empty()
+            && (entry.has_device_key()
+                || matches!(self.store.get(&self.service, &entry.id), Ok(Some(_))))
     }
 
     /// The saved daemons anything of this device's key is kept for: what

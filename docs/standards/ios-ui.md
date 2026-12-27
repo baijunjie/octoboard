@@ -31,9 +31,12 @@ and sheets so a setting or action keeps its meaning wherever it appears.
   title already names a control, hide the redundant visual label and keep its accessible name. For example, use
   `.labelsHidden()` on an inline picker whose section names it. Give a text field a stable accessible name even
   when a label or placeholder is visually absent.
-- Name an action for what the user can do after tapping it. **Import from Link** uses the `link` SF Symbol and
-  opens the link-entry sheet. Inside the sheet, the system `PasteButton` reads the clipboard on the user’s tap.
-  Use `FormSectionHeader` inside a native `Section` header for a title with a compact trailing action. Center the
+- Name an action for what the user can do after tapping it. **Import from Link** opens the link-entry form.
+  Use the same system body font and single-line starting height for Direct and SSH link fields. Mask the
+  Direct invitation and let the SSH field grow with its contents. Keep the borderless **Paste** text button
+  at the trailing edge, with its 44 pt touch target inside the standard row height. Disable it when the
+  clipboard has no text. Read the text only on tap and keep the native edit menu available.
+- Use `FormSectionHeader` inside a native `Section` header for a title with a compact trailing action. Center the
   title and action vertically when they fit on one line. At larger sizes or with longer translations, stack the
   action below the title, aligned to the trailing edge, and let its label wrap. Use a plain section title when
   there is no action.
@@ -265,7 +268,8 @@ button, Connect, Retry or Cancel connection in the tint (which asks to confirm),
 a touch target's height, so the line keeps one height across states. Where the two do not fit side by side, move the
 action under the badge at the leading edge, judged by width (`ViewThatFits`), never by language or text size. Selecting a sidebar row only changes the
 detail. Keep failure diagnostics in a separate button under the action.
-Keep the Add menu beside the sidebar title when there are no devices, along with the empty state's own actions.
+With no devices, show the Add menu beside the sidebar title while the sidebar is visible. Move it to the
+detail toolbar when the sidebar is hidden.
 While there is no device, keep the sidebar hidden by default from the first frame, which centers the empty state in the
 window. Show it by default once there is a device. Using the toggle in any tab replaces these defaults for the window.
 
@@ -567,7 +571,8 @@ overflowing title's scroll view keeps the tap from the list.
   text sizes while inheriting the section’s typography and color. Standalone help uses the system’s secondary
   color once. A system empty-state description inherits its color from the system view.
 - Show a field error next to the affected field, in words that describe how to fix it. In **Import from Link**,
-  invalid text is flagged below the link input and the command that provides a link remains in the footer.
+  flag invalid text below the link input. Keep the computer pairing instructions in the Direct footer
+  and the command that provides an SSH link in the SSH footer.
   Keep entered values after a failed submission. Announce actionable validation errors when focus is elsewhere.
 - Show a failure affecting a whole group above it, outside its rows, with a retry action if one is available.
   Use a page-level failure state when the page itself could not load, and an alert for a consequential action that
@@ -631,8 +636,11 @@ overflowing title's scroll view keeps the tap from the list.
 - Reuse `EmptyStateView` for a full-screen empty state. Say what is empty and give the next step. Use
   `EmptyStateActionButton` for its actions. The primary action uses the `.primary` style.
   Pass `prominent: false` for a secondary action to use `.bordered`. Both use the shared large capsule style.
-  In the empty Devices list, **Scan QR code** is primary and **Enter manually** is secondary. Keep the primary
-  action first when the actions stack.
+  Keep the primary action first when the actions stack.
+- Keep the toolbar’s **Add** button available when a list is empty. Empty-state shortcuts supplement it.
+  On Devices, **Add** offers every connection method, including SSH. Show **Scan QR code** as the primary
+  empty-state action with a borderless **Import from Link** text button underneath. Keep **Add** accessible
+  when the iPad sidebar is collapsed.
 - A genuinely empty section can use a short status in its group. Use a distinct failure presentation when data
   could not be loaded, with **Retry** as the primary action when a retry is possible.
 

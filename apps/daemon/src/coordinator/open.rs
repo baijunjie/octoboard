@@ -113,7 +113,7 @@ pub(crate) async fn open_session_with(
     launch: impl FnOnce(term::LaunchRequest) -> Result<term::Launch> + Send + 'static,
 ) -> Result<Session> {
     let starting = begin_open(state, request, AccountGate::SignedIn).await?;
-    finish_open(state, starting, launch)
+    finish_open(&state.commit_job(), starting, launch)
         .await
         .map_err(OpenError::into_error)
 }
@@ -141,7 +141,7 @@ async fn open_detached_with(
 ) -> Result<(Session, Followup)> {
     let starting = begin_open(state, request, AccountGate::OwnOpen).await?;
     let opened = starting.session.clone();
-    let state = state.clone();
+    let state = state.daemon_state();
     let runtime = tokio::runtime::Handle::current();
     let followup = Followup(Some(Box::new(move || {
         runtime.spawn(async move {
@@ -526,6 +526,8 @@ async fn begin_open(
         session
     };
     // From the insert on, every refusal below leaves the guard to delete the row again.
+    let daemon = state.commit_job();
+    let state = &*daemon;
     let recorded = UnrecordOnDrop::new(state, &session.id);
     // The duplicate check ran before the awaits above, so another request may have recorded the
     // same conversation since. Nothing has been launched yet.
@@ -613,10 +615,11 @@ impl Drop for UnrecordOnDrop {
 /// running. Without a process the session is deleted again: nothing ran, so there is nothing to
 /// resume, and a session in the tree that never existed would only mislead.
 async fn finish_open(
-    state: &Arc<AppState>,
+    daemon: &crate::state::DaemonState,
     starting: StartingSession,
     launch: impl FnOnce(term::LaunchRequest) -> Result<term::Launch> + Send + 'static,
 ) -> Result<Session, OpenError> {
+    let state = &**daemon;
     let StartingSession {
         claim,
         session,
@@ -645,7 +648,7 @@ async fn finish_open(
         // The snapshot the conversation to resume was found with is the one the launch must use.
         // The notices the opening already knows go with the launch's own.
         start_process(
-            state,
+            daemon,
             &claim,
             &session,
             &cwd,

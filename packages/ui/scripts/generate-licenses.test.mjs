@@ -73,13 +73,14 @@ test("Cargo crates are what the members' normal dependencies reach, build and de
   const metadata = {
     workspace_members: ["app", "daemon"],
     packages: [
-      ...["app", "daemon", "normal", "deep", "build", "dev", "shared", "macro-only"].map((id) => ({ id, name: id })),
+      ...["app", "daemon", "normal", "deep", "build", "dev", "shared", "macro-only", "daemon-only"].map((id) => ({ id, name: id })),
       { id: "macro", name: "macro", targets: [{ kind: ["proc-macro"] }, { kind: ["example"] }] },
     ],
     resolve: {
       nodes: [
         { id: "app", deps: [dep("normal", null), dep("build", "build"), dep("daemon", null), dep("macro", null)] },
-        { id: "daemon", deps: [dep("dev", "dev")] },
+        { id: "daemon", deps: [dep("dev", "dev"), dep("daemon-only", null)] },
+        { id: "daemon-only", deps: [dep("shared", null)] },
         { id: "normal", deps: [dep("deep", null), dep("shared", null)] },
         { id: "macro", deps: [dep("macro-only", null), dep("shared", null)] },
         { id: "macro-only", deps: [] },
@@ -90,7 +91,9 @@ test("Cargo crates are what the members' normal dependencies reach, build and de
       ],
     },
   };
-  expect(cratesFromMetadata(metadata).map((crate) => crate.id).sort()).toEqual(["deep", "normal", "shared"]);
+  expect(cratesFromMetadata(metadata, "daemon").map((crate) => crate.id).sort()).toEqual(["daemon-only", "shared"]);
+  expect(() => cratesFromMetadata(metadata, "unknown")).toThrow(/unknown/);
+  expect(cratesFromMetadata(metadata).map((crate) => crate.id).sort()).toEqual(["daemon-only", "deep", "normal", "shared"]);
 });
 
 test("a text several packages share is held once, and packages come out in name order", () => {

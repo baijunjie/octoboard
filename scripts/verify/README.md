@@ -50,7 +50,8 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    against `config/app.json` without writing (`scripts/sync-identity.mjs --check`), searches the production core for
    provider knowledge (`provider-neutral.mjs`, below) and holds the Rust crates' writes to their registrations
    (`registered-writes.mjs`, below). A package selects its other steps (lint, type check, locales,
-   tests, build, script tests; both Rust crates always run together). The daemon package also runs the `node:test`
+   tests, build, script tests; the Rust steps cover the workspace). The Direct package also lints its packaging scripts.
+   Its inputs include the shared Cargo license collector and the deployment target in `apps/ios/project.yml`. The daemon package also runs the `node:test`
    files beside the JavaScript it compiles in and an agent's CLI loads in its own process (an extension, a plugin),
    `node --test apps/daemon/src/**/*.test.mjs`: a light step, since each takes about a second and builds nothing, so a
    quick run keeps it; `steps.test.mjs` fails when the daemon tracks a node test the pattern does not match. The docs package's steps are lint, type check,
@@ -59,12 +60,15 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    machine without Xcode or XcodeGen. The iOS app is selected by its own files and by the UI modules it generates its
    strings, daemon failure wording, brand assets and code theme from (the catalogs, the provider modules, the daemon
    codes' module, the viewer's palette and image types, the UI's manifest) and by the modules its settings search
-   parity test executes, the desktop scripts' language mapping, the desktop application's icon, the brand lockup its launch screen's logo is cut from, the website's slogans its taglines are drawn from, and the protocol schema (`contracts/`), which its wire types are
-   generated from. Light steps run first and heavy ones (UI tests, Rust builds and tests, the website
+   parity test executes, the desktop scripts' language mapping, the desktop application's icon, the brand lockup its launch screen's logo is cut from, the website's slogans its taglines are drawn from, and the protocol schema (`contracts/protocol/`), which its wire types are
+   generated from. The workspace's `pnpm install --frozen-lockfile` installs the Direct contract package and `apps/direct-worker`. Scoped, quick and full checks include the Worker lint and local workerd tests when affected. The desktop release groups exclude this independently deployed service. Each Worker test suite checks its own public `wrangler.jsonc` against the allowed bindings and variables.
+   Its light steps check that installation without writing, lint the package and run its vectors. The management
+   examples and peer vectors select daemon tests too. Changes to the generated control output select the contract
+   tests because those validate the example replies. Light steps run first and heavy ones (UI tests, Rust builds and tests, the website
    and docs builds) last, and a failure stops the run. The website build runs before its SEO tests, and the docs build
    before the docs tests, which read the generated output. `--release` runs the application checks: application lint,
    production UI type check, application UI tests, desktop script tests, the daemon's node tests, rustfmt, clippy, Rust tests and the Windows
-   cross-check (`pnpm check:windows`: both crates, all targets, through `cargo xwin`, and a link of the daemon's
+   cross-check (`pnpm check:windows`: all workspace crates and targets, through `cargo xwin`, and a link of the daemon's
    executable once its check passes, for `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`). Local `release:version` runs the complete plan with `--fresh --head
    <release-commit>` before tagging, then scoped push verification can reuse matching passes. The release groups
    partition those same commands; each also runs the identity, provider-neutral core and registered writes checks. The
@@ -108,8 +112,9 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    simulator); UI and Rust tests narrow to what the changes reach (`vitest
    related`, and cargo module filters), falling back to a full suite where the reach cannot be traced. A file outside
    the UI package runs the UI tests that read it (`UI_READERS`), and Markdown a crate reads runs the reading modules'
-   tests (`RUST_MARKDOWN_READERS`). A run that needs one crate keeps `--workspace` and selects that crate's test targets
-   (`CRATES`), so it reuses the workspace build. Narrowed steps are never recorded as a pass of the whole.
+   tests (`RUST_MARKDOWN_READERS`). A run for the daemon or shell keeps `--workspace` and selects test targets
+   (`CRATES`), so it reuses the workspace build. Direct alone selects `-p octoboard-direct` and runs the entire
+   crate because its loopback tests exercise several modules. Narrowed steps are never recorded as a pass of the whole.
 
 ## Provider-neutral core search
 
@@ -289,10 +294,10 @@ does not call this workflow or wait for its results, except that its `linux-daem
 
 | Job | Runner | Command and scope |
 |---|---|---|
-| `frontend` | `ubuntu-latest` | `pnpm verify --release --release-group frontend --fresh`: identity, provider-neutral core search, registered writes, application lint, production UI type check and application UI tests. |
-| `native` | `macos-26` | `pnpm verify --release --release-group native --fresh`: identity, provider-neutral core search, registered writes, desktop script tests, the daemon's node tests, rustfmt, clippy for the workspace and all targets, and both Rust crates' tests. |
-| `linux-check` | `ubuntu-latest` | `node scripts/cargo.mjs check --locked`: compile both crates (compilation only) with the Linux prerequisites installed. |
-| `linux-daemon` | `ubuntu-24.04`, `ubuntu-24.04-arm` | `.github/workflows/linux-daemon.yml`: clippy on the daemon, its whole test suite on glibc in a privileged container with a writable cgroup v2 hierarchy, and its tests on musl for x86_64 and aarch64, the targets the Linux release links statically. It also gates Linux releases. |
+| `frontend` | `ubuntu-latest` | `pnpm verify --release --release-group frontend --fresh`: identity, provider-neutral core search, registered writes, Direct contract dependency check, lint and tests, application lint, production UI type check and application UI tests. |
+| `native` | `macos-26` | `pnpm verify --release --release-group native --fresh`: identity, provider-neutral core search, registered writes, desktop script tests, the daemon's node tests, rustfmt, clippy for the workspace and all targets, and tests of all workspace crates. |
+| `linux-check` | `ubuntu-latest` | `node scripts/cargo.mjs check --locked`: compile the Rust workspace with the Linux prerequisites installed. |
+| `linux-daemon` | `ubuntu-24.04`, `ubuntu-24.04-arm` | `.github/workflows/linux-daemon.yml`: clippy and tests for the daemon and Direct, on glibc in a privileged container with a writable cgroup v2 hierarchy, and tests on musl for x86_64 and aarch64, the targets the Linux release links statically. It also gates Linux releases. |
 | `windows-check`, `windows-bundle` | `windows-latest` | Native Windows checks and the unsigned installer build (see the [tooling overview](../../docs/structure/tooling.md)); the local release plan's windows group also cross-checks the same crates from the Mac. |
 
 The frontend group does not invoke `rustc`, including when identifying the toolchain for local pass stamps, so it
@@ -318,7 +323,8 @@ retention and timing measurements are documented in the [Rust cache module](../.
 - A new test target in a Rust crate: name it in `CRATES` of `quick.mjs`, whose tests fail on a `[[test]]`, `[[bench]]`
   or `[[example]]`, a `tests/`, `src/bin`, `examples` or `benches` directory, a second daemon binary, a daemon library,
   or a doctest in the desktop crate. A doctest cannot be selected next to `--lib` and `--bin`, so it needs a change to
-  how that crate is narrowed.
+  how that crate is narrowed. Direct's `worker-probe` runs only on explicit request. The selection test checks
+  its manifest entry separately to keep it out of automatic runs.
 - A desktop test that reads a capability, a permission file or `lib.rs` needs no entry: a change to such a file runs
   the desktop crate in full. One that derives `TS` or reads other modules' sources would be skipped by the module
   filters and goes in `CRATE_WIDE_TESTS.native`; the meta test in `quick.test.mjs` fails when one is not named.

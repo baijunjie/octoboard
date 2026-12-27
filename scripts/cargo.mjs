@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs `cargo test`, `cargo clippy` or `cargo check` over the root Cargo workspace, so both crates build
+// Runs `cargo test`, `cargo clippy` or `cargo check` over the root Cargo workspace, so all crates build
 // once with one feature set: `node scripts/cargo.mjs <test|clippy|check> [cargo arguments]`. Extra arguments
 // go to cargo (`pnpm test:rust some_test_name` filters by test name; for `clippy`, which ends in the
 // lint flags, they come before them). With `-p <crate>` or `--package <crate>` among them (the
@@ -18,14 +18,14 @@
 //
 // `check-windows` cross-checks for both Windows targets the release builds, `x86_64-pc-windows-msvc` and then
 // `aarch64-pc-windows-msvc`, through `cargo xwin`. It first checks the toolchain that needs
-// (`scripts/lib/windows-toolchain.mjs`) and fails naming how to install each missing piece. Both crates gate, for each
-// target: the desktop crate is checked first and then the daemon, and the exit code is non-zero when any fails.
+// (`scripts/lib/windows-toolchain.mjs`) and fails naming how to install each missing piece. Each target checks every
+// selected crate. Any failure makes the exit code non-zero.
 // Once the daemon checks clean, its executable is also linked (`cargo xwin build --bin octoboardd`), since a
 // compile check never runs the linker and a link failure (a linker argument, an embedded resource, a native
 // library) would otherwise surface only on a Windows machine; the link needs nothing the check does not. The
-// desktop crate is compile-checked only.
-// `pnpm check:windows desktop` or `pnpm check:windows daemon` narrows the run to one crate (the daemon's still
-// linked), and `x64` or `arm64` after it, or alone, to one target: `pnpm check:windows daemon arm64`.
+// desktop and Direct crates are compile-checked only.
+// Pass `desktop`, `daemon` or `direct` to `pnpm check:windows` to check one crate. The daemon still links.
+// Pass `x64` or `arm64` after the crate or alone to select a target, as in `pnpm check:windows direct arm64`.
 //
 // For `aarch64-pc-windows-msvc` a shim `clang` goes first on the PATH (`writeArm64ClangShim`, in `arm64-clang-shim/`
 // of cargo-xwin's cache), which `ring`'s build script needs on this target; see there why. It lives beside the cache
@@ -51,7 +51,7 @@ const COMMANDS = {
   check: { scope: ["--workspace", "--all-targets"], tail: [] },
 };
 
-const WINDOWS_CRATES = { desktop: "octoboard", daemon: "octoboardd" };
+const WINDOWS_CRATES = { desktop: "octoboard", daemon: "octoboardd", direct: "octoboard-direct" };
 const tauriConfig = { TAURI_CONFIG: JSON.stringify({ bundle: { externalBin: [], resources: [] } }) };
 
 const run = (args, env = { ...process.env, ...tauriConfig }) => {
@@ -68,7 +68,7 @@ if (name === "check-windows") {
   const args = archArg ? afterCrate.slice(1) : afterCrate;
   const misplaced = args.some((arg) => WINDOWS_CRATES[arg] || WINDOWS_TARGETS[arg]);
   if (misplaced || (!crateArg && !archArg && extra[0] !== undefined && !extra[0].startsWith("-"))) {
-    console.error("Usage: node scripts/cargo.mjs check-windows [desktop|daemon] [x64|arm64] [cargo arguments]");
+    console.error("Usage: node scripts/cargo.mjs check-windows [desktop|daemon|direct] [x64|arm64] [cargo arguments]");
     process.exit(2);
   }
   const targets = archArg ? [WINDOWS_TARGETS[archArg]] : Object.values(WINDOWS_TARGETS);
@@ -91,12 +91,10 @@ if (name === "check-windows") {
     if (checked !== 0) return checked;
     return run(["xwin", "build", "--target", target, "-p", WINDOWS_CRATES.daemon, "--bin", WINDOWS_CRATES.daemon, ...args], targetEnv(target));
   };
+  const crates = crateArg ? [crateArg] : Object.keys(WINDOWS_CRATES);
   const checkTarget = (target) => {
-    if (crateArg === "daemon") return checkDaemon(target);
-    if (crateArg) return checkCrate(crateArg, target);
-    const desktop = checkCrate("desktop", target);
-    const daemon = checkDaemon(target);
-    return desktop !== 0 ? desktop : daemon;
+    const statuses = crates.map((crate) => crate === "daemon" ? checkDaemon(target) : checkCrate(crate, target));
+    return statuses.find((status) => status !== 0) ?? 0;
   };
   const statuses = targets.map((target) => {
     console.error(`check-windows: ${target}`);

@@ -586,6 +586,7 @@ export type ShellSystemChange =
   | { kind: "launch_at_login"; turnedOff: boolean }
   | { kind: "command_line"; path: string }
   | { kind: "account_sharing"; account: string; name: string; agent: string }
+  | { kind: "direct_keys" }
   | { kind: "connector_secrets"; extension: string; name: string; items: number };
 
 /** A part that could not tell what it has in effect: nothing of it is listed, and after a clearing some of it may have
@@ -620,6 +621,7 @@ export type ShellSystemChangeOutcome =
   | { result: "launch_at_login_left"; detail: string }
   | { result: "command_line_left"; error: { code: string; path: string | null; detail: string } }
   | { result: "account_sharing_left"; failure: ShellSystemChangeRefusal }
+  | { result: "direct_keys_left"; failure: ShellSystemChangeRefusal }
   | { result: "connector_secrets_left"; failure: ShellSystemChangeRefusal };
 
 export interface ShellSystemChangeResult {
@@ -744,9 +746,9 @@ export interface RemoteConnectionTarget {
 }
 
 export interface RemoteConnectionCapability {
-  /** Lets the window's next connection make the SSH connection again at once, whatever pause a failed attempt left (a
-   * host that turned the connection down is otherwise asked again only after a long one); settles once it may, after
-   * an attempt still under way has ended. */
+  /** The shell identifies the active transport separately from the window's settings identity. */
+  readonly direct?: boolean;
+  /** Requests an immediate probe or redial on the current route. Service retry deadlines still apply. */
   retryNow(): Promise<void>;
   /** The host and port the SSH connection goes to, for naming the computer the window is connected to by an address
    * another device can reach it at. Rejects where the window holds no connection. */
@@ -829,6 +831,10 @@ export interface RemoteDaemonDeviceKey {
 /** One remote daemon the shell can connect to, as the shell keeps it. The password or passphrase is never part of it.
  */
 export interface RemoteDaemonEntry {
+  /** A revoked pairing or mismatched identity requires a new pairing, even after a later network failure. */
+  needsPairing?: boolean;
+  /** A paired computer. A blank host means it has no SSH route. */
+  direct?: boolean;
   /** Assigned by the shell. */
   id: string;
   /** What the window of the connection is called. */
@@ -853,7 +859,7 @@ export interface RemoteDaemonEntry {
 }
 
 /** An entry to save: `id` is null for a new one. What it keeps about this device's key is not the form's to send. */
-export type RemoteDaemonEntryInput = Omit<RemoteDaemonEntry, "id" | "deviceKey"> & { id: string | null };
+export type RemoteDaemonEntryInput = Omit<RemoteDaemonEntry, "id" | "deviceKey" | "direct" | "needsPairing"> & { id: string | null };
 
 /** The lock another change held on a server's authorized keys for as long as one was tried: `folder` is what an
  * interrupted change would have left on the server; null where the lock goes with whoever held it. */
@@ -914,6 +920,8 @@ export interface RemoteDaemonKeyGiveUp {
 export type RemoteDaemonSaveOutcome = RemoteDaemonSaved | { keyGiveUp: RemoteDaemonKeyGiveUp };
 
 export interface RemoteDaemonConnectRequest {
+  /** An explicit choice after the shell allowed SSH, carried through subsequent sign-in and update prompts. */
+  switchToSsh?: boolean;
   id: string;
   /** The password (`auth` "password", or "device" to sign in again and reinstall the device key) or the text of the
    * private key (`auth` "keyText"); null for `auth` "auto" and "key", which ask for none. The shell never stores it. */
@@ -969,8 +977,25 @@ export interface RemoteDaemonSession {
   account: { name: string; path: boolean } | null;
 }
 
-/** How a connection attempt ended. */
+/** Public failure categories only. Invitations and transport diagnostics stay out of the UI. */
+export type DirectFailure = "invalid" | "incompatible" | "offline" | "network" | "timeout" | "permission" | "key" | "mismatch" | "expired" | "rejected" | "revoked" | "cancelled" | "limited" | "disabled" | "replay_blocked" | "ssh_unavailable" | "internal";
+
+export type DirectRequest =
+  | { kind: "rename"; id: string; name: string }
+  | { kind: "retry" | "remove"; id: string }
+  | { kind: "inspect"; token: string; id: string | null; uri: string }
+  | { kind: "start" | "wait" | "cancel"; token: string };
+
+export type DirectReply =
+  | { kind: "changed" }
+  | { kind: "target"; name: string; origin: string; expiresAt: number }
+  | { kind: "waiting"; code: string }
+  | { kind: "paired"; id: string }
+  | { kind: "cancelled" };
+
+/** How a connection attempt ended. Only the shell can authorize a switch to SSH. */
 export type RemoteDaemonConnectOutcome =
+  | { outcome: "direct_failed"; reason: DirectFailure; sshFallback: boolean }
   /** The window is open, or the one already open for the entry was focused. */
   | { outcome: "opened" }
   /** The connection is held for the daemon's own web interface, which the shell has opened in the system browser (the
@@ -1035,12 +1060,14 @@ export type RemoteDaemonConnectOutcome =
 export type RemoteDaemonConnectionState = "connected" | "reconnecting";
 
 export interface RemoteDaemonStatus {
+  /** The reconnecting Direct window can switch to a configured SSH route on request. */
+  sshFallback?: boolean;
   /** The entry it is a connection to; null where the one it was made for has been removed, or names another account or
    * server since. Such a connection is still held, and counted. */
   id: string | null;
   state: RemoteDaemonConnectionState;
   /** What holds the connection: the entry's window, or the system browser (`opened_in_browser`). */
-  via: "window" | "browser";
+  via: "window" | "browser" | "direct";
 }
 
 /** An outcome of a connection to the entry `id` that the Remote devices page has to show: a question or a failure. */
@@ -1057,6 +1084,7 @@ export interface RemoteDaemonLeftBehind {
 }
 
 export interface RemoteDaemonsCapability {
+  direct?: (request: DirectRequest) => Promise<DirectReply>;
   list(): Promise<RemoteDaemonEntry[]>;
   /** The entries whose window is open; any other entry is not connected. */
   status(): Promise<RemoteDaemonStatus[]>;

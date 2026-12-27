@@ -3610,6 +3610,269 @@
       ],
       "description": "One entry of a directory listing. Only directories are ever listed — a project is a directory —\nso there is no \"is this a directory\" field to carry."
     },
+    "DirectChannel": {
+      "type": "string",
+      "enum": [
+        "local",
+        "shared_owner"
+      ]
+    },
+    "DirectClient": {
+      "type": "object",
+      "properties": {
+        "exchange": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DirectDeviceKind"
+        },
+        "code": {
+          "type": "string",
+          "description": "Six ASCII digits, including leading zeroes."
+        }
+      },
+      "required": [
+        "exchange",
+        "device",
+        "name",
+        "kind",
+        "code"
+      ],
+      "description": "An authenticated pairing attempt on the current channel. The name is unverified."
+    },
+    "DirectDevice": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DirectDeviceKind"
+        },
+        "connected": {
+          "type": "boolean",
+          "description": "Derived from live authenticated sessions, never persisted."
+        },
+        "paired_at": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "last_used_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "source": {
+          "$ref": "#/$defs/DirectSource"
+        }
+      },
+      "required": [
+        "device",
+        "name",
+        "kind",
+        "connected",
+        "paired_at",
+        "last_used_at",
+        "source"
+      ],
+      "description": "The public roster entry. Times are Unix milliseconds. The device name is unverified."
+    },
+    "DirectDeviceKind": {
+      "type": "string",
+      "enum": [
+        "phone",
+        "tablet",
+        "computer",
+        "unknown"
+      ],
+      "description": "Display data supplied by the client. It has no effect on admission or authorization."
+    },
+    "DirectFailure": {
+      "type": "string",
+      "enum": [
+        "direct_offline",
+        "direct_key_unavailable",
+        "direct_incompatible",
+        "service_limited"
+      ]
+    },
+    "DirectResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "service": {
+              "$ref": "#/$defs/DirectService"
+            },
+            "failure": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DirectFailure"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "status"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "origin",
+            "enabled",
+            "service",
+            "failure"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "devices": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DirectDevice"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "devices"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "devices"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "expires_at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "uri": {
+              "type": "string"
+            },
+            "qr": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "invitation"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing",
+            "expires_at",
+            "uri",
+            "qr"
+          ],
+          "description": "Secret. The QR rows encode the URI, one character (0 or 1) per module, no quiet zone."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expires_at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "client": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DirectClient"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "pending"
+            }
+          },
+          "required": [
+            "kind",
+            "expires_at",
+            "client"
+          ],
+          "description": "A null client means no authenticated exchange awaits a decision yet."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "applied"
+            }
+          },
+          "required": [
+            "kind",
+            "revision"
+          ]
+        }
+      ],
+      "description": "The outcome of a Direct operation, visible only on the connection that asked."
+    },
+    "DirectService": {
+      "type": "string",
+      "enum": [
+        "off",
+        "connecting",
+        "online",
+        "offline"
+      ]
+    },
+    "DirectSource": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/DirectChannel"
+        }
+      },
+      "required": [
+        "channel"
+      ],
+      "description": "Observed ingress, with ambiguous owner channels reported as shared."
+    },
     "DirectoryChoiceKind": {
       "oneOf": [
         {
@@ -4223,6 +4486,64 @@
     },
     "Event": {
       "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "result": {
+              "$ref": "#/$defs/DirectResult"
+            },
+            "type": {
+              "type": "string",
+              "const": "direct_result"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "result"
+          ],
+          "description": "Private reply to `direct`. Never broadcast or included in a snapshot."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "$ref": "#/$defs/DirectDevice"
+            },
+            "type": {
+              "type": "string",
+              "const": "direct_device_paired"
+            }
+          },
+          "required": [
+            "type",
+            "device"
+          ],
+          "description": "Broadcast to every application client after the grant commits."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "direct_access_changed"
+            }
+          },
+          "required": [
+            "type",
+            "revision"
+          ],
+          "description": "Invalidate cached status and roster on management connections."
+        },
         {
           "type": "object",
           "properties": {
@@ -9534,6 +9855,10 @@
         "export_projects": {
           "type": "boolean",
           "description": "Whether `export_configuration` reads `projects`: always true for this daemon. Absent from\na daemon that predates it, which exports every project of the workspace asked for whatever\nthe request lists, so a client offers the choice of projects only where this is true."
+        },
+        "direct_access": {
+          "type": "boolean",
+          "description": "Offer Direct management only when true on this connection. Absent means unavailable."
         }
       },
       "required": [

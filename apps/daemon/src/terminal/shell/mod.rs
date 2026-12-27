@@ -422,6 +422,7 @@ pub async fn create(
         .await??
     };
 
+    let daemon = state.admit_job()?;
     let id = uuid::Uuid::new_v4().to_string();
     let created_at = now_millis();
     let tools = state.host_tools.get();
@@ -477,16 +478,16 @@ pub async fn create(
         screen_inexact: false,
         holder_link: None,
     };
-    register(state, &process, record);
+    register(&daemon, &process, record);
 
     // The project or workspace may have been removed while the shell started, after its removal
     // ended its terminals; this one would then outlive it. A store error says nothing either way,
     // so the terminal is kept on one.
-    if let Ok(false) = owner.on_record(state) {
-        close(state, &id).await.ok();
+    if let Ok(false) = owner.on_record(&daemon) {
+        close(&daemon, &id).await.ok();
         return Err(owner.unknown());
     }
-    watch(state.clone(), process);
+    watch(daemon, process);
     state
         .shell_terminals
         .lock()
@@ -643,7 +644,7 @@ pub fn restore(
         holder_link: None,
     };
     register(state, &process, record);
-    watch(state.clone(), process.clone());
+    watch(state.daemon_state(), process.clone());
     // Once the terminal is registered and watched, so what the shell draws in answer reaches
     // everything that follows its output. A screen restored exact is the shell's own already.
     if !exited && !exact_screen {
@@ -954,7 +955,7 @@ pub fn list_busy_now(state: &AppState) -> Vec<ShellTerminal> {
 /// Watches a registered shell until it exits or is closed: whether it is busy, kept current on
 /// its record, and its exit, which leaves the record exited and lets every attached client go
 /// once the shell's last output has reached them.
-fn watch(state: Arc<AppState>, process: Arc<ShellProcess>) {
+fn watch(state: crate::state::DaemonState, process: Arc<ShellProcess>) {
     #[cfg(test)]
     let watched = process.clone();
     let task = tokio::spawn(async move {

@@ -43,6 +43,6 @@ export async function check({ PUSH_ORIGIN: origin, APNS_TOPIC: topic, APNS_ENVIR
 }
 
 if (import.meta.main) {
-  await check(JSON.parse(readFileSync("wrangler.json", "utf8")).vars, process.argv[2], fetch);
+  await check(JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8")).vars, process.argv[2], fetch);
   console.log("Push service check passed.");
 }

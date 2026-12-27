@@ -331,8 +331,8 @@ The command:
 
 1. Fetches `origin/main`, fast-forwards a behind-only local `main`, and refuses divergent history. It creates
    `release/desktop-v<version>` in `.worktrees/desktop-v<version>` from main.
-2. Updates `apps/desktop/package.json`, the root `Cargo.toml` and only the two workspace package versions in
-   `Cargo.lock`. `cargo metadata --locked` validates that lockfile without updating external dependencies. It installs
+2. Updates `apps/desktop/package.json`, the root `Cargo.toml` and the `Cargo.lock` records of all workspace members
+   reported by `cargo metadata --no-deps`. `cargo metadata --locked` validates that lockfile without updating external dependencies. It installs
    dependencies with `pnpm install --frozen-lockfile`, and runs the protocol compatibility guard
    (`protocol::compatibility`) against the previous release's snapshot in `contracts/protocol/released/`, so a break
    in the commits main carries since that release stops here. It then refreshes the snapshot to the current schema
@@ -341,7 +341,7 @@ The command:
 3. Rebases onto main, runs `pnpm verify --quick`, fast-forwards main and removes the release worktree and branch.
 4. Runs `pnpm verify --release --fresh --head <release-commit>` locally on the version commit, regardless of the
    changed files or previous passes. This checks identity, application lint, production UI types, application UI
-   tests, desktop script tests, Rust formatting, clippy, both Rust crates' tests and the Windows cross-check of both
+   tests, desktop script tests, Rust formatting, clippy, all Rust workspace tests and the Windows cross-check of all
    crates and a link of the daemon's executable, for both Windows targets (`pnpm check:windows`, whichever platforms the version selects), so a
    change that breaks either Windows build cannot be tagged. That check needs cargo-xwin, the `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` Rust targets, LLVM's clang
    (Homebrew's is put first on the PATH by itself) and the MSVC CRT and Windows SDK, downloaded once with
@@ -506,7 +506,7 @@ two submissions: a zip holding `Octoboard.exe` and `octoboardd.exe`, and a zip h
 
 **The version is kept in two places**: `version` in `apps/desktop/package.json`, which `src-tauri/tauri.conf.json` reads
 (its `version` is the path `../package.json`) and the release scripts read, and the workspace `version` in the root
-`Cargo.toml`, which both crates take (`version.workspace = true`) and the daemon reports in the configuration export and
+`Cargo.toml`, which all workspace crates take (`version.workspace = true`) and the daemon reports in the configuration export and
 to the agent CLIs. `src-tauri/build.rs` fails every build and test of the shell when the two differ, when
 `tauri.conf.json` names a version of its own, or when the daemon's manifest does not take the workspace version.
 

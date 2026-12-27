@@ -1,7 +1,7 @@
 # Remote daemons
 
-The macOS and Windows applications show, besides their own daemon, the daemons of other machines the owner reaches over
-SSH: a Linux server's (see `docs/product/server-form.md`) or another of the owner's desktops' (see "Remote access to
+The macOS and Windows applications show, besides their own daemon, the daemons of other machines the owner reaches by
+Direct connection or SSH: a Linux server's (see `docs/product/server-form.md`) or another of the owner's desktops' (see "Remote access to
 the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.md`). Such a machine is a **remote
 device**, the word the application uses for it throughout, and the daemon on it its **remote daemon**; the application's
 own words say daemon only of the daemon process itself (its version, updating or restarting it). Each remote daemon is
@@ -12,6 +12,32 @@ is in `docs/product/signing-in-to-remote-daemons.md`, and the key of its own it 
 `docs/product/this-computers-key-on-remote-hosts.md`. What reaching a daemon over SSH means for its security is in
 `docs/product/who-can-reach-the-daemon.md`. A browser has none of this. The iOS app keeps saved remote
 daemons of its own, its devices, described in `docs/product/remote-devices-in-the-ios-app.md`.
+
+## Direct connection
+
+A saved device can have a pairing, SSH settings or both. Existing SSH records need no migration. Pairing
+adds a flag to the device record and keeps the grant and private keys together in the macOS login keychain or
+Windows Credential Manager, separate from SSH keys. The application records expiring digests of attempted
+invitations locally. It never saves a pairing link. Pairing again checks the computer public key, even when
+the service address changes. A missing credential can be replaced with a fresh pairing.
+
+Opening a paired computer tries Direct first. A successful connection must deliver a compatible control
+greeting before its window opens. A generation mismatch at launch or on reconnect appears on the device page and in the launch
+report. An older daemon can be updated via configured SSH at the owner's request, subject to the daemon's
+own update support. A Direct-only device has no SSH updater, browser tunnel or launch action.
+
+Each window authenticates local control and terminal upgrades on its own loopback listener. The listener
+removes the local key before passing the upgrade to an authenticated stream. Direct does not forward
+loopback addresses or sign-in callbacks. Paste the browser's full callback address to finish signing in.
+The window keeps its layout and settings when either connection method is added.
+
+Temporary loss keeps the window open. Streams share one reconnect attempt, with delays capped at 30 seconds.
+Service backoff and Retry-After still apply to manual retries. At most four pair or reconnect attempts run
+at once. The owner may switch to configured SSH for an unreachable device, timeout, service limit, disabled
+service or temporarily locked credential store. A revoked pairing or identity mismatch blocks SSH.
+The device retains this restriction across application restarts, SSH edits and later connection failures.
+A fresh pairing or a verified Direct greeting clears it. Losing access or encountering an
+incompatible Direct version ends the Direct window.
 
 ## One window per daemon
 
@@ -268,7 +294,7 @@ connection dropped (see "A dropped connection" below).
   saying that its daemon runs only while the application does, to open the application on that computer and try
   again, with **Try again**.
 - **The daemon offers no way in**: an alert saying that the daemon cannot be connected to — a desktop application's
-  daemon needs remote access turned on (see "Remote access to the desktop application's daemon" in
+  daemon needs **Allow apps to connect over SSH** turned on (see "Remote access to the desktop application's daemon" in
   `docs/product/who-can-reach-the-daemon.md`), and one without the web interface cannot be connected to.
 - **The daemon's way in does not answer**: an alert saying the server answered but its daemon did not, which may have
   just stopped.

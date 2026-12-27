@@ -3,16 +3,15 @@
 A Cloudflare Worker for the official service or a self-hosted deployment. It takes a signed announcement from a daemon and submits
 a generic alert for it to Apple's push service (APNs), so that a phone hears of an event while the iOS app is suspended.
 
-**Production deployment approved, pending operator rollout.** The approved service is
+The official service is
 `https://push.octoboard.dev` on Cloudflare Free with open registration, 100 alerts per computer
 and per installation and 2,000 submission attempts globally per UTC day. `RELEASED=true` allows
-configuration to select the mode. The template stays off. Missing or invalid required settings
-give 503 `disabled` without storage or delivery. Production and physical-device delivery remain unverified.
+configuration to select the mode. The runtime mode defaults to off. Missing or invalid required settings
+give 503 `disabled` without storage or delivery. Test physical-device delivery separately from the service probe.
 
-The Worker itself has no dependencies or package manifest. The operator kit includes a disabled deployment template. `contracts/push/v1-vectors.json` holds the
-signing vectors shared with the daemon and the iOS app.
-TODO(the plan `docs/plans/20261222-ios-remote-notifications` closes): name the lasting home of the wire contract, which
-is the plan's `contract.md` until then.
+The Worker itself has no dependencies or package manifest. The public configuration leaves operator controls in Cloudflare.
+The [push contract](../../contracts/push/contract.md) defines the wire protocol. The [signing vectors](../../contracts/push/v1-vectors.json)
+are shared with the daemon and the iOS app.
 
 ## Layout
 
@@ -33,8 +32,8 @@ Cryptography is the platform's Web Crypto throughout: Ed25519 for requests, ES25
 
 ## What it needs
 
-`PUSH_MODE` is `on`, `drain` (only revoking and asking for a status, with none of Apple's settings) or absent, which is
-off. A setting that is missing or malformed is named in the log, without its value, and keeps the service off.
+`PUSH_MODE` is `on`, `drain` (only revoking and asking for a status, with none of Apple's settings) or `off`.
+An absent mode keeps the service off. A setting that is missing or malformed is named in the log, without its value, and keeps the service off.
 
 | Setting | Kind | Content |
 |---|---|---|
@@ -43,8 +42,8 @@ off. A setting that is missing or malformed is named in the log, without its val
 | `PUSH_ORIGIN` | Variable | The service's own `https://` origin, which every signature covers |
 | `DAEMON_ADMISSION` | Variable | Required. Use `open` for the official deployment or `allowlist` for private service |
 | `DAEMON_KEYS` | Variable | Required for `allowlist` only. Whitespace-separated daemon public keys. Omit in open mode |
-| `BLOCKED_KEYS` | Optional variable | Whitespace-separated daemon or installation public keys. A block takes precedence. Revocation stays available |
-| `REGISTRATION` | Optional variable | `on` by default. Set `off` to stop pairing and activation while keeping existing deliveries, renewals and revocations |
+| `BLOCKED_KEYS` | Required variable | Use `none` or whitespace-separated daemon or installation public keys. A block takes precedence. Revocation stays available |
+| `REGISTRATION` | Required variable | Explicitly select `on` to accept registrations. Set `off` to stop pairing and activation while keeping existing deliveries, renewals and revocations |
 | `DAEMON_DAILY_SENDS`, `PHONE_DAILY_SENDS` | Optional variables | Positive decimal counts up to six digits, each 100 by default. Change at the Worker only |
 | `APNS_ENVIRONMENT`, `APNS_TOPIC`, `APNS_TEAM_ID`, `APNS_KEY_ID` | Variables | One APNs environment and one app per deployment |
 | `APNS_KEY` | Secret | Apple's signing key, as the PEM text of the `.p8` file |
@@ -76,71 +75,28 @@ and body logging off. Changing the token secret also changes the keyed token and
   the device token and submits a generic alert to Apple through APNs. Neither the request nor the alert
   contains device, project, session or task names, prompts, output or other session or task content.
 
-## Production deployment kit
+## Production with Workers Builds
 
-This is a runbook for an authorized operator. No step runs from CI. The owner approved the official deployment above.
-The operator controls activation separately from client release.
-The deployment package consists of `src/`, `deployment/` and this README. Use the repository's
-Node version (Node 26), Bash and a trusted Wrangler 4.137.0 installation on PATH. Use a clean
-terminal with tracing, session recording, debug logging and automatic environment loading disabled.
-Keep the account, domain, private configuration, credentials and release backups outside the checkout.
+Start the [shared checklist and rollback procedure](../../docs/worker-builds.md) with the existing `octoboard-push`. Before connection verify `push.octoboard.dev`, the `PUSH_STATE` namespace ID, class `PushStateObject`, SQLite migration `v1` and rate namespace 20261. Stop on any mismatch. Never recreate the Worker or object. Preserve `PUSH_MODE`, `REGISTRATION`, `BLOCKED_KEYS`, `APNS_TEAM_ID`, `APNS_KEY_ID` and runtime secrets `APNS_KEY` and `TOKEN_KEY`.
 
-1. Copy the package from the approved revision to a new operator-only directory outside Git. Work
-   from there. Copy `deployment/wrangler.json.example` to `wrangler.json`. Keep the configuration
-   strict JSON. Inspect `wrangler whoami` and select the intended account in the operator's environment.
-   Use a dedicated production Worker name and an unused rate limiter namespace ID. Keep them stable.
-   The binding allows 60 requests per key per minute at each location. Keep the SQLite migration
-   history and object class intact. Never share this namespace with development or a probe.
-2. Fill in the lowercase HTTPS `PUSH_ORIGIN` without a path, port or trailing slash. Set `routes` to
-   one custom domain entry with `pattern` equal to the hostname alone and `custom_domain` set to
-   `true`. Confirm ownership and check that the domain is unused. Set `APNS_TOPIC` to the signed iOS
-   bundle ID, `APNS_TEAM_ID` and `APNS_KEY_ID` to the ten-character production identifiers.
-   Compare the origin, topic and production environment with both release builds.
-3. Keep `PUSH_MODE=off` and `REGISTRATION=off`. Inspect a local bundle with
-   `wrangler deploy --dry-run --config wrangler.json`. Only with separate deployment approval,
-   run `wrangler deploy --config wrangler.json`. Check the resulting version and bindings, disable
-   request logs and traces, then run `node deployment/check.mjs off`. Keep a private copy of the
-   approved code, config and version ID for each change.
-4. Generate a random 32-byte storage key once in a secret manager and retain its unpadded base64url
-   encoding. Keep a recoverable backup separate from the APNs signing key. Run
-   `bash deployment/input-secrets.sh` personally. Check the account, type the Worker name and enter
-   the local signing key path and storage key at the hidden prompts. The script checks the local
-   off setting, P-256 key and token encoding, then supplies both secrets to Wrangler over stdin.
-   This operation can publish a new version. Verify the **live** service is off first. On failure,
-   check the account and secret names before retrying. Never paste secrets into commands or logs.
-5. After checking the disabled version, set `PUSH_MODE=drain`, deploy the approved build using the command above
-   and run `node deployment/check.mjs drain`. For official service set `PUSH_MODE=on`,
-   `DAEMON_ADMISSION=open`, `REGISTRATION=on`, `APNS_ENVIRONMENT=production`, both daily send
-   settings to the string `100` and `BLOCKED_KEYS` to the current block list. Omit `DAEMON_KEYS`.
-   Deploy and run `node deployment/check.mjs on`. Confirm the serving version and review CPU, storage,
-   request budgets and rejection rates before releasing the clients.
+| Setting | Value |
+| --- | --- |
+| Root directory | `apps/push-worker` |
+| Include | `apps/push-worker/*` |
+| Build command | `node --test test/*.test.mjs` |
 
-The checks sign with ephemeral keys and refuse redirects. Off expects both pair and status disabled.
-Drain expects pair disabled and an unknown binding on status. On consumes one pairing grant and
-queries and revokes it while pending. An interrupted grant expires after ten minutes. These checks
-never enroll, supply a token or send. They cannot validate APNs credentials, token encryption or
-delivery. A disabled reply alone cannot distinguish intentional shutdown from bad configuration.
-Inspect deployment settings separately. Repeat the CPU and storage measurements in **Limits** on
-the final candidate before rollout.
+1. **Keep the existing block list through rollout.** The previous code rejects `none` as an invalid key and disables the service. Keep an explicit empty string for an empty list until the new version is serving and verified. Missing settings disable the new service.
+2. **Probe.** From here run `node deployment/check.mjs <mode>`. Off and drain both reject pairing. Only drain allows status. The on probe needs registration enabled and revokes a temporary pending grant without enrolling or sending. Never reopen registration for a probe. Confirm the active settings separately.
+3. **Retire the old deployment folder after verification.** Remove its deployment capability and revoke any dedicated obsolete deployment credentials. Its configuration lacks `keep_vars` and an accidental deployment could reopen service and clear the block list. Keep runtime secrets intact.
+4. **Migrate an empty list only after verification.** Deploy `BLOCKED_KEYS=none` immediately if there are no blocks. The empty string remains valid. Replace `none` with actual keys when blocking. Before rolling back to old code, restore and deploy the empty string if the value is `none`. Never discard actual blocks.
 
-### Stop and roll back
-
-- To freeze new registrations only, set `REGISTRATION=off` and deploy. Existing sends and
-  revocations continue. To stop sending, deploy `PUSH_MODE=drain` and run the drain check.
-  For a full stop deploy `PUSH_MODE=off` and run the off check. Revocations cannot progress
-  while off. Requests already submitted to Apple cannot be recalled.
-- Keep sending disabled during recovery. Compare the previous approved code and settings with the
-  live database schema, migration tags, secrets, block list and binding names. If compatible,
-  redeploy that code with the current restrictions and `PUSH_MODE=drain`, check it, then re-enable
-  only after approval. If incompatible, stay stopped and roll forward with a compatible fix.
-  Never delete the object, rewind its data, reuse a compromised secret or undo a revocation.
-  Verify the final mode, record the recovered version and monitor counters.
+In an emergency cancel running and queued builds first. Deploy `REGISTRATION=off` to freeze pairing and activation, `PUSH_MODE=drain` to stop delivery while allowing revocations, or `PUSH_MODE=off` to stop all operations. Verify the active version and probe. Recheck the mode and registration setting after all builds finish. Apple may still deliver accepted requests.
 
 ## Rotation and emergency removal
 
 Restrict deployments and secrets to the operator. Disable request logging, traces and error-body collection.
-For a lost phone, revoke its binding from each paired daemon. If a daemon is compromised, add its public
-key to `BLOCKED_KEYS` immediately, then revoke the affected bindings from the phones. Keep unrelated
+For a lost phone, revoke its binding from each paired daemon. If a daemon is compromised, replace `none` or extend the existing list in
+`BLOCKED_KEYS` with its public key and deploy immediately, then revoke the affected bindings from the phones. Keep unrelated
 keys. Replace the private seed in owner-only storage, update any allowlist and pair again. Blocked
 keys can still revoke their bindings. A request already handed to Apple may still arrive.
 
@@ -201,7 +157,7 @@ difference was 0.22 s for 98 additional sends and one refusal, roughly 2.2 ms pe
 including the test client, instrumentation and fake provider. These local figures cannot predict
 hosted CPU percentiles or billing. Repeat online before client rollout.
 
-**Unmeasured capacity estimate.** Free budgets from the feasibility plan are 100,000 Worker requests,
+**Unmeasured capacity estimate.** The feasibility probes assumed daily Free budgets of 100,000 Worker requests,
 100,000 object requests, 100,000 rows written and 5 million rows read per day.
 Allow about 45 writes per
 registration and 25 per send including later cleanup and counter churn. At 250 registrations and
@@ -238,8 +194,5 @@ node apps/push-worker/runtime-check/run.mjs <path to the workerd binary>
   service. The system's sandbox also denies the process every network operation, which the script proves before it
   starts workerd.
 - It exercises the shipped entry in off and on modes. Set `CHECK_COUNT=2` for the short CPU baseline.
-- Wrangler 4.137.0 accepted the disabled template in an offline dry run. Its `secret bulk` command
-  reads JSON from stdin when no file is supplied. The Node check needs no Wrangler login.
-  Neither an actual secret upload nor a live service check was performed.
 
 It says nothing about Cloudflare's network, HTTP/2 to APNs, Apple's answers, hosted CPU time or quotas.

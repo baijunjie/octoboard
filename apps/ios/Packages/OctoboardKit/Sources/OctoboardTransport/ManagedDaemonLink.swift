@@ -1,14 +1,13 @@
 import Foundation
 import OctoboardProtocol
 
-/// The link to one device's daemon, as the desktop application reaches a remote daemon: sign in to the machine (the
-/// device key, else a password), find `octoboardd`, read the owner key with `address --json` over each new
-/// connection, offer to add a device key after a password sign-in and add it once the user agrees, and run each
-/// protocol connection over its own `octoboardd proxy`. What carries the commands is a `RemoteHostConnector`, so this logic runs the same over SSH and
-/// over the scripted hosts of the tests.
+/// Direct opens authenticated control and terminal streams using a stored grant. SSH signs in,
+/// checks the daemon address and opens a separate proxy for each stream. A link never changes
+/// transport during a retry.
 public actor ManagedDaemonLink: DaemonLink {
   /// What the link needs besides the device.
   public struct Environment: Sendable {
+    public var directClient: (any DirectClient)? = DirectBridge.available
     public var connector: any RemoteHostConnector
     public var keys: any DeviceKeyStore
     public var keyMaker: any DeviceKeyMaker
@@ -76,6 +75,8 @@ public actor ManagedDaemonLink: DaemonLink {
   private var connectionListeners: [UUID: AsyncStream<any ControlConnection>.Continuation] = [:]
   private var control: (any ControlConnection)?
   private var session: Session?
+  private var directSession: (any DirectSession)?
+  private let overSSH: Bool
   private var loop: Task<Void, Never>?
   /// The password given for this link, held for its reconnections only, until the user disconnects.
   private var password: String?
@@ -92,9 +93,14 @@ public actor ManagedDaemonLink: DaemonLink {
   /// The machine the device key is being added to or taken out of, while that runs.
   private var keyChangeHost: (any RemoteHost)?
   /// Wakes the loop's wait for a retry when the user asks to connect.
-  private var retryNow: CheckedContinuation<Void, Never>?
+  private var retryNow: CheckedContinuation<Bool, Never>?
 
-  public init(device: Device, borrowing: BorrowedKey? = nil, environment: Environment) {
+  public init(
+    device: Device, borrowing: BorrowedKey? = nil, environment: Environment,
+    userSelectedSSH: Bool = false, approved: (any DirectSession)? = nil
+  ) {
+    overSSH = device.direct == nil || (userSelectedSSH && device.hasSSH)
+    directSession = approved
     self.deviceID = device.id
     self.device = device
     self.borrowed = borrowing
@@ -123,11 +129,29 @@ public actor ManagedDaemonLink: DaemonLink {
     Task { await self.start() }
   }
 
+  public nonisolated func retry() {
+    Task { await self.start(manualRetry: true) }
+  }
+
   public nonisolated func disconnect() {
     Task { await self.stop() }
   }
 
   public func openTerminal(_ target: String, query: [URLQueryItem]) async throws -> any TerminalConnection {
+    if !overSSH {
+      guard case .connected = current, let directSession,
+        !target.isEmpty,
+        target.utf8.allSatisfy({
+          (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+        }),
+        !query.contains(where: { $0.name.lowercased() == "key" })
+      else { throw DirectFailure.invalid }
+      var path = URLComponents()
+      path.path = "/ws/term/\(target)"
+      path.queryItems = query.isEmpty ? nil : query
+      guard let destination = path.string else { throw DirectFailure.invalid }
+      return TerminalSocket(socket: try await directSocket(directSession, path: destination))
+    }
     guard let session, case .connected = current else { throw LinkFailure.failed(detail: "not connected") }
     var components = URLComponents()
     components.path = "/ws/term/\(target)"
@@ -261,34 +285,67 @@ public actor ManagedDaemonLink: DaemonLink {
 
   // MARK: - The loop
 
-  private func start() {
-    if let retryNow {
-      self.retryNow = nil
-      retryNow.resume()
+  private var suspended = false
+  private var resumeDirect = false
+
+  private var suspensionRevision: UInt64 = 0
+
+  private var stoppedForNetwork: Bool {
+    guard case .stopped(.direct(let reason)) = current else { return false }
+    return reason.offersSSH || reason == .closed
+  }
+
+  public func networkChanged() async {
+    guard usesDirect, !suspended, stoppedForNetwork else { return }
+    start()
+  }
+
+  public func suspendDirect(_ value: Bool, revision: UInt64) async {
+    guard usesDirect, revision > suspensionRevision else { return }
+    suspensionRevision = revision
+    guard suspended != value else { return }
+    suspended = value
+    if value {
+      guard loop != nil || directSession != nil || stoppedForNetwork else { return }
+      stop()
+      resumeDirect = true
+    } else if resumeDirect {
+      resumeDirect = false
+      start()
+    }
+  }
+
+  private func start(manualRetry: Bool = false) {
+    if suspended { resumeDirect = true; return }
+    if retryNow != nil {
+      resumeRetry(manual: !usesDirect || manualRetry)
       return
     }
     guard loop == nil else { return }
-    loop = Task { await self.run() }
+    loop = Task { await self.run(manualRetry: manualRetry) }
   }
 
   /// Stops at the user's word (a disconnect, or the device pointed elsewhere): the password and the host key confirmed
   /// for this link are not kept past it.
   private func stop() {
+    resumeDirect = false
     password = nil
     pastedKey = nil
     borrowed = nil
     confirmedFingerprint = nil
     loop?.cancel()
     loop = nil
-    retryNow?.resume()
-    retryNow = nil
+    resumeRetry(manual: false)
     let control = control
     let host = session?.host
+    let direct = directSession
+    directSession = nil
     self.control = nil
     session = nil
     let signingIn = establishing === keyChangeHost ? nil : establishing
     if signingIn != nil { establishing = nil }
     Task {
+      await direct?.close()
       await control?.close()
       await host?.close()
       await signingIn?.close()
@@ -296,10 +353,88 @@ public actor ManagedDaemonLink: DaemonLink {
     set(.disconnected)
   }
 
+  public nonisolated var usesDirect: Bool { !overSSH }
+
+  private func directSocket(_ active: any DirectSession, path: String) async throws -> WebSocket {
+    let channel = try await bounded(.seconds(12), discard: { await $0.close() }) { try await active.open() }
+    do {
+      return try await bounded(.seconds(12), discard: { await $0.close() }) {
+        try await WebSocket.connect(over: channel, target: path)
+      }
+    } catch {
+      await channel.close()
+      throw error
+    }
+  }
+
+  private func runDirect(manualRetry: Bool) async {
+    var reopen = manualRetry
+    guard let grant = device.direct, let client = environment.directClient else {
+      set(.stopped(.direct(.incompatible)))
+      loop = nil
+      return
+    }
+    var attempts = 0
+    while !Task.isCancelled {
+      set(.connecting)
+      do {
+        let active: any DirectSession
+        if let directSession {
+          active = directSession
+        } else {
+          active = try await client.reconnect(grant, manualRetry: reopen)
+        }
+        guard !Task.isCancelled else { await active.close(); return }
+        directSession = active
+        let socket = try await directSocket(active, path: "/ws/control")
+        let generation = environment.appGeneration
+        let connection = try await bounded(.seconds(12), discard: { await $0.close() }) {
+          try await ControlSocket.open(socket, appGeneration: generation)
+        }
+        guard !Task.isCancelled else { await connection.close(); return }
+        control = connection
+        set(.connected(connection.daemon))
+        for listener in connectionListeners.values { listener.yield(connection) }
+        let carried = await connection.ended()
+        if Task.isCancelled { return }
+        control = nil
+        if carried { attempts = 0 }
+        throw await connection.directFailure() ?? DirectFailure.closed
+      } catch {
+        guard !Task.isCancelled else { return }
+        let active = directSession
+        directSession = nil
+        await active?.close()
+        guard !Task.isCancelled else { return }
+        let reason: DirectFailure
+        switch error {
+        case let failure as DirectFailure: reason = failure
+        case LinkFailure.generationMismatch, ControlSocket.NoHello.otherEvent: reason = .incompatible
+        case LinkFailure.unreachable: reason = .unreachable
+        case ControlSocket.NoHello.closed, WebSocket.HandshakeError.closedEarly: reason = .closed
+        default: reason = .internalError
+        }
+        attempts += 1
+        guard attempts < 5, reason.offersSSH || reason == .closed else {
+          set(.stopped(.direct(reason)))
+          loop = nil
+          return
+        }
+        // A manual retry may be refused locally. Keep the automatic retry budget in that case.
+        // Allow a full native jitter window before the final dial, even after a previous burst.
+        let delay = attempts == 4 ? Duration.seconds(60) : Backoff.delay(afterFailures: attempts)
+        set(.waitingToRetry(.direct(reason), retryAt: environment.now().addingTimeInterval(Self.seconds(delay))))
+        reopen = await wait(delay)
+        if reopen { attempts -= 1 }
+      }
+    }
+  }
+
   /// Connects, and reconnects after each drop, until stopped or a failure that waiting does not mend. The user is
   /// asked things only on the first attempt and on attempts the user asked for. A drop waits the first step of the
   /// backoff before reconnecting; the count of failures starts over once a connection carried its snapshot.
-  private func run() async {
+  private func run(manualRetry: Bool) async {
+    guard overSSH else { await runDirect(manualRetry: manualRetry); return }
     var failures = 0
     var asked = true
     while !Task.isCancelled {
@@ -351,25 +486,21 @@ public actor ManagedDaemonLink: DaemonLink {
 
   /// Waits `delay`, or less when the user asks to connect; true when the user asked.
   private func wait(_ delay: Duration) async -> Bool {
-    timerFired = false
     let sleep = environment.sleep
     let timer = Task {
       await sleep(delay)
       guard !Task.isCancelled else { return }
-      self.resumeRetry(byTimer: true)
+      self.resumeRetry(manual: false)
     }
-    await withCheckedContinuation { continuation in
+    let manual = await withCheckedContinuation { continuation in
       retryNow = continuation
     }
     timer.cancel()
-    return !timerFired
+    return manual
   }
 
-  private var timerFired = false
-
-  private func resumeRetry(byTimer: Bool) {
-    if byTimer { timerFired = true }
-    retryNow?.resume()
+  private func resumeRetry(manual: Bool) {
+    retryNow?.resume(returning: manual)
     retryNow = nil
   }
 

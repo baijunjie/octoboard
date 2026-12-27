@@ -629,7 +629,7 @@ pub(super) async fn delete_project(
         ));
     }
     if let Some(along) = along {
-        let state = Arc::clone(state);
+        let state = state.daemon_state();
         // Counted from here, while the request still holds its admission.
         let covered = state.track_change();
         tokio::spawn(async move {

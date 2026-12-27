@@ -62,6 +62,22 @@ use super::skills::SessionSkill;
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    /// Private reply to `direct`. Never broadcast or included in a snapshot.
+    #[allow(dead_code)]
+    DirectResult {
+        id: Option<String>,
+        result: super::DirectResult,
+    },
+    /// Broadcast to every application client after the grant commits.
+    #[allow(dead_code)]
+    DirectDevicePaired {
+        device: super::DirectDevice,
+    },
+    /// Invalidate cached status and roster on management connections.
+    #[allow(dead_code)]
+    DirectAccessChanged {
+        revision: String,
+    },
     /// The first frame on every control connection, before the `snapshot`. Its shape is frozen
     /// across generations so that a client of any generation can read it: fields may be added,
     /// never removed or given another meaning.

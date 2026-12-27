@@ -266,7 +266,7 @@ the test-adding subagent runs as its definition says, do not count).
   verified here, since release CI verifies the tag, and a checkout without `scripts/hooks/pre-push.mjs` skips this stage
   with a warning. It selects all affected consumers without adding unrelated packages merely because several
   packages changed: shared inputs select their consumers, and an unknown input selects the full set. Rust changes
-  always run the Rust checks of both crates together. Checks are read-only and require the pushed commit in a clean
+  always run the Rust checks of all workspace crates together. Checks are read-only and require the pushed commit in a clean
   checkout. `scripts/verify/` owns the scope and commands. `pnpm verify --dry-run` prints the plan; `--base <ref>`
   selects an explicit baseline; `--full` checks all packages; `--fresh` ignores earlier successful results for
   identical content. `pnpm verify --quick` runs the same scope without builds or the tests that need them, and runs
@@ -285,7 +285,7 @@ the test-adding subagent runs as its definition says, do not count).
   before pushing when the UI changed; the pre-push hook does not.
 - Before creating a release tag: `release:version` runs `pnpm verify --release --fresh --head <release-commit>`
   locally before push verification. This application check is unconditional, regardless of the changed files or
-  earlier successful checks, and includes the Windows cross-check of both crates and a link of the daemon's
+  earlier successful checks, and includes the Windows cross-check of all workspace crates and a link of the daemon's
   executable (`pnpm check:windows`), which fails, naming what to install, on a machine without its toolchain.
   `release.yml` validates and publishes the tag without calling `quality.yml`; the latter remains available on
   request, including its Linux compilation job, and does not gate publication. For a release with Linux in it,

@@ -57,7 +57,11 @@ public final class AppModel {
   // This key predates workspaces and stores the selected session per device. Keep it across upgrades.
   private static let rememberedSessionsKey = "workspaceSessions"
 
-  @ObservationIgnored private var panelsByDevice: [String: PanelModels] = [:]
+  private struct HeldPanels {
+    weak var client: DeviceClient?
+    let models: PanelModels
+  }
+  @ObservationIgnored private var panelsByDevice: [String: HeldPanels] = [:]
   @ObservationIgnored private var heldNavigations: [String: HeldNavigation] = [:]
 
   /// Holds the client weakly: a device connected again under its id leaves the old one here until it is next shown.
@@ -116,12 +120,7 @@ public final class AppModel {
         return Data(SHA256.hash(data: Data("\(key)\n\(device.user)".utf8)))
       },
       sameAccount: { [weak saved] first, second in
-        guard let devices = saved?.devices,
-          let a = devices.first(where: { $0.id.rawValue == first }),
-          let b = devices.first(where: { $0.id.rawValue == second }),
-          let left = a.fingerprint, let right = b.fingerprint
-        else { return false }
-        return a.user == b.user && Fingerprint.same(left, right)
+        saved?.sameAccount(first, second) == true
       }
     ) { id in
       connected.devices.first { $0.id == id }
@@ -172,7 +171,7 @@ public final class AppModel {
     watcher?.follow(devices.devices)
     runWatcher?.follow(devices.devices)
     let ids = Set(devices.devices.map(\.id))
-    panelsByDevice = panelsByDevice.filter { ids.contains($0.key) }
+    panelsByDevice = panelsByDevice.filter { _, held in devices.devices.contains { $0 === held.client } }
     heldNavigations = heldNavigations.filter { _, held in devices.devices.contains { $0 === held.client } }
     for id in navigation.keys where !ids.contains(id) { navigation[id]?.closeDetail() }
     if let pendingSession, !devices.devices.contains(where: { $0 === pendingSession.device }) {
@@ -180,10 +179,11 @@ public final class AppModel {
     }
   }
 
-  func panelModels(for id: String) -> PanelModels {
-    if let models = panelsByDevice[id] { return models }
+  /// Files and search models belong to an instance, even when a replacement keeps the saved device ID.
+  func panelModels(for client: DeviceClient) -> PanelModels {
+    if let held = panelsByDevice[client.id], held.client === client { return held.models }
     let models = PanelModels()
-    panelsByDevice[id] = models
+    panelsByDevice[client.id] = HeldPanels(client: client, models: models)
     return models
   }
 
@@ -216,7 +216,7 @@ public final class AppModel {
 
   func spendLaunch() { handledLaunch = true }
 
-  func openDevice(_ client: DeviceClient) {
+  func openDevice(_ client: DeviceClient, manualRetry: Bool = true) {
     guard homeTab == .devices, opening !== client, devices.devices.contains(where: { $0 === client }) else { return }
     alertRoute.abandon(unlessOn: client.id)
     cancelDeviceOpen()
@@ -238,7 +238,7 @@ public final class AppModel {
       }
     }
     switch client.state {
-    case .disconnected, .reconnecting, .incompatible: client.retry()
+    case .disconnected, .reconnecting, .incompatible: client.retry(manual: manualRetry)
     case .idle: client.start()
     case .connecting, .connected: break
     }
@@ -512,9 +512,10 @@ public struct DevicesRoot<Empty: View>: View {
     .onChange(of: scenePhase == .active && !model.appLock.isLocked, initial: true) { _, ready in
       if ready { model.followAlert() }
     }
-    .onChange(of: model.devices.devices.map { [$0.id: $0.snapshotConnection] }, initial: true) { old, new in
+    .onChange(of: model.devices.devices.map { [ObjectIdentifier($0): $0.snapshotConnection] }, initial: true) {
+      old, new in
       for device in model.devices.devices where device.isConnected {
-        let entry = [device.id: device.snapshotConnection]
+        let entry = [ObjectIdentifier(device): device.snapshotConnection]
         if new.contains(entry), old == new || !old.contains(entry) { model.remoteSubscriptions.connected(device.id) }
       }
       model.followAlert()
@@ -522,6 +523,7 @@ public struct DevicesRoot<Empty: View>: View {
     .transformPreference(LoadingRequest.self) { request in
       if suppressLoading { request = nil }
     }
+    .modifier(DirectNotices(model: model))
     .errorAlert(model.devices)
     .toastHost()
     .environment(\.toasts, model.devices.toasts)
@@ -549,7 +551,7 @@ public struct DevicesRoot<Empty: View>: View {
     .environment(\.localizer, l)
     .environment(\.locale, l.locale)
     .environment(\.layoutDirection, l.layoutDirection)
-    .onChange(of: model.devices.devices.map(\.id), initial: true) { _, _ in model.followDevices() }
+    .onChange(of: model.devices.devices.map(ObjectIdentifier.init), initial: true) { _, _ in model.followDevices() }
   }
 
   private func sidebar(for tab: HomeTab) -> HeldBinding<NavigationSplitViewVisibility> {
@@ -596,7 +598,7 @@ public struct DevicesRoot<Empty: View>: View {
               model.homeTab = .devices
             },
             onCoverChange: { model.setDeviceCovered($0, client: client) },
-            panelModels: model.panelModels(for: client.id), isActive: model.homeTab == .sessions
+            panelModels: model.panelModels(for: client), isActive: model.homeTab == .sessions
           )
           .id(client.id)
         } else {

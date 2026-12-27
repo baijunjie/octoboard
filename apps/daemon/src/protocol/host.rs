@@ -73,6 +73,10 @@ pub struct HostInfo {
     /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     pub export_projects: bool,
+    /// Offer Direct management only when true on this connection. Absent means unavailable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub direct_access: Option<bool>,
 }
 
 impl HostInfo {
@@ -101,6 +105,7 @@ impl HostInfo {
             keep_awake: facts.keep_awake,
             application,
             export_projects: true,
+            direct_access: Some(false),
         }
     }
 }
@@ -134,6 +139,7 @@ mod tests {
                 "keep_awake": false,
                 "application": false,
                 "export_projects": true,
+                "direct_access": false,
             })
         );
         let linux = serde_json::to_value(HostInfo::of(

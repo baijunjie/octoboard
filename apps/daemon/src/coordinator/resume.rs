@@ -348,6 +348,8 @@ pub(crate) async fn resume_session_with_launch(
     )
     .await?;
     // Before any owner is launched, so a failed unarchive leaves the whole group as it was.
+    let daemon = state.admit_job()?;
+    let state = &*daemon;
     unarchive_record(&target, &shell).await?;
     for checked in checked_owners {
         let owner = checked.session.id.clone();

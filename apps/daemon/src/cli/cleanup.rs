@@ -41,7 +41,8 @@ agent's default account's directory, and beside them the backups of the account'
 configuration that sharing set aside (`<entry>.bak-<stamp>`), and the items of the connectors' \
 secrets and OAuth sign-ins in the system's credential store (service \
 `dev.octoboard.connector-secret`) or in Octoboard's secrets file (`secrets.json` in its data \
-directory)";
+directory), and the Direct keys in the credential store (service \
+`dev.octoboard.direct.v1`) or in the data directory's `direct-keys` folder";
 
 /// The daemon `owner` names, asked over loopback with its launch key.
 struct Asked {
@@ -161,6 +162,8 @@ fn change_text(change: &Value, still: bool) -> String {
             let verb = if still { "shares" } else { "no longer shares" };
             format!("{agent} account \"{name}\" {verb} the default configuration ({dir})")
         }
+        Some("direct_keys") if still => "Direct connection keys on this computer".into(),
+        Some("direct_keys") => "Removed the Direct connection keys on this computer".into(),
         Some("connector_secrets") => {
             let name = change["name"].as_str().unwrap_or("");
             let items = change["items"].as_u64().unwrap_or(0);
@@ -361,6 +364,8 @@ pub(super) mod tests {
         assert!(LEFT.contains("the system's credential store"), "{LEFT}");
         assert!(LEFT.contains("Octoboard's secrets file"), "{LEFT}");
         assert!(LEFT.contains("secrets.json"), "{LEFT}");
+        assert!(LEFT.contains("dev.octoboard.direct.v1"), "{LEFT}");
+        assert!(LEFT.contains("direct-keys"), "{LEFT}");
     }
 
     /// A cleared item says what of it is kept; nothing is left in effect.

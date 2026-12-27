@@ -6,8 +6,8 @@ import { fromBase64Url, utf8 } from "../src/encoding.mjs";
 import { BINDING_SENDS, DEPLOYMENT_SENDS, HALT_COOLDOWN, PROVIDER_TOKEN_LIFETIME, RETRY_SERVER_ERROR, RETRY_THROTTLED } from "../src/limits.mjs";
 import { apnsAnswer, createDeployment, OTHER_TOKEN, seconds, TOKEN, TOPIC } from "./support.mjs";
 
-// TODO(stages E1 and E2 of docs/plans/20261222-ios-remote-notifications): the answers scripted here are written from
-// Apple's documentation. Hold them to the recorded ones.
+// The scripted APNs responses follow Apple's documentation. The sandbox probes recorded
+// BadDeviceToken for a signed request with an all-zero token (docs/push-probes.md).
 
 let deployment;
 let daemon;

@@ -270,7 +270,7 @@ pub(super) async fn bind_requested(
     owner_id: String,
 ) -> Result<()> {
     let (bound, owner, running) = bind_session(state, &id, &owner_id)?;
-    let state = state.clone();
+    let state = state.daemon_state();
     tokio::spawn(async move {
         let told = owner_notices::tell_now_or_leave(
             &state,

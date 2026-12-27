@@ -38,3 +38,8 @@ export function remoteDaemonName(): string | undefined {
 export function daemonIdentity(): string | undefined {
   return windowKind() === "remote" ? query().get("daemon") || undefined : undefined;
 }
+
+/** The shell identifies the transport separately from the stable settings key. */
+export function directWindow(): boolean {
+  return windowKind() === "remote" && query().get("route") === "direct";
+}

@@ -1,12 +1,54 @@
 # Remote devices in the iOS app
 
-The iOS app reaches daemons only over SSH, as the desktop application reaches its remote daemons (see
-`docs/product/remote-daemons.md`). The daemons the user has saved in the app are its **devices**: each is a saved
-remote daemon with the same fields as the desktop application's — a name, the SSH host, port and user, the host key
-fingerprint pinned for it and the path of `octoboardd` where it is not found by itself — and what the app knows of its
-own key there (see "This app's key" below). They are the app's own, kept in the app's data on the phone; no daemon holds
-them and no configuration export carries them. Any number of devices can be connected at once, each independently of
-the others.
+A saved remote device can have a direct connection, SSH or both. The app keeps the list on this iPhone or iPad,
+outside configuration exports. Each computer connects independently. Upgrading preserves the existing SSH devices.
+
+## Direct connection
+
+Scan a pairing QR code or paste the link from the computer. Both import forms offer **Paste** at the end of the field
+and the standard edit menu. The button is disabled when the clipboard has no text. Only a tap reads the text.
+Both fields start at one line. The SSH field expands as needed. iOS may ask for permission to paste.
+The app trims surrounding whitespace.
+If the link is invalid, the masked text stays editable and the message appears below the field. Before contacting the connection service, the app
+shows the computer, service address and what information the services receive. Check the source, then choose
+**Request pairing**. Each link allows one attempt, even if the connection fails or the app restarts.
+Check the clocks on both devices and any self-hosted service if a new link expires immediately. The clocks
+must agree within 30 seconds.
+
+Compare all six digits. If they match, choose **Allow pairing** once on the computer. Cancel if they differ.
+If the app cannot finish pairing after showing the code, the computer may already have approved it.
+The app discards the incomplete pairing and asks you to check the computer, revoke that pairing if listed,
+and generate a new link.
+
+Only approval saves the pairing. The private keys stay in this device’s Keychain. **Add direct connection** on
+an existing SSH device retains its SSH settings. Matching names or addresses never combine devices.
+When the public key matches a saved computer, the app shows that device and flags any change of service
+address for review. Verify the new address on the computer. Pairing again replaces the previous pairing.
+Removing a saved device also deletes the local pairing and its private keys. If the computer already belongs to a different
+device, open that device instead. Renaming a device while pairing keeps its new name. Changing its connection
+details requires starting over. Leaving the app clears the pasted link and cancels an outstanding request.
+
+Direct connection takes priority. After an offline or unreachable result, **Use SSH** is available if SSH details
+exist. Only the user can switch. An identity mismatch or revoked pairing stops the connection without offering
+SSH. Pair again with a new link after revocation. Starting the daemon and opening its loopback pages require SSH.
+Locking or backgrounding the app stops active direct connections. Once active and unlocked the app reauthenticates
+and reloads state. It never resends pending writes. Each automatic retry sequence makes at most five attempts.
+After an unreachable computer exhausts those attempts, returning to the foreground or a network change
+that restores connectivity starts a fresh sequence. Trust failures stay stopped. An explicit retry clears the remote delay for that computer and service.
+Local backoff and revocation still apply. Automatic retries, launch and network changes never clear the delay.
+
+A Direct link starts with `octoboard+direct://v1/` followed by the signed invitation encoded as base64url.
+Treat it as a secret. The protected `direct-spent.json` file contains only invitation digests and expiry
+times. The `direct` field of `devices.json` stores public grant details. The device-only Keychain service
+`dev.octoboard.ios.direct` stores the matching keys and revocation records. Only a successful load of the
+entire device list permits removal of orphaned keys. If deleting old keys fails, a separate warning
+waits for the current sheet to close. Unlock the device and restart the app to retry cleanup.
+
+Pairing notifications identify the new device and the computer, even when another computer is selected.
+They wait until open sheets and dialogs close, so checking a code or editing a device is never interrupted. Review
+and revoke pairings on the computer.
+
+## SSH
 
 Choose **Password** (the default) or paste an **OpenSSH private key** when connecting. The app accepts
 Ed25519 and RSA keys and asks for the passphrase if needed. It saves only the choice. The password, pasted
@@ -42,7 +84,7 @@ running stays an alert.
 
 The list of devices is titled **Remote devices**, as the desktop application's page is (see
 `docs/product/remote-devices-page.md`). Each row, in the compact list and the iPad sidebar alike, shows an icon for the device's
-connection state, its name, its `user@host` on one line, the daemon version when connected and known, and **More
+connection state, its name, its connection methods or SSH `user@host` on one line, the daemon version when connected and known, and **More
 actions**. The icon alone shows the state, as on the desktop application's page: a green server when connected, a
 spinner while connecting or reconnecting, a red server with a lightning bolt when the connection failed or the daemon's
 version does not match, and a grey crossed-out server when not connected. VoiceOver reads the state right after the
@@ -60,12 +102,12 @@ devices and their keys stay as they are. The app reads the list again each time 
 adding a device, and a device added once that succeeds joins the ones already saved. **A change that cannot be saved**
 is told the same way and changes nothing: the device keeps its details, its connection and this app's key.
 
-The **Devices** tab always shows the list. Use **Scan QR code** to read the output of `octoboardd connection`, or
-**Enter manually** to fill out the form. If scanning is unavailable, choose **Enter manually** from the scanner.
-When adding a device, **Import from Link** beside the **Connection** heading opens a sheet where the link can be
-entered or pasted with the system’s **Paste** button. **Continue** fills the device form from a valid link. The
-empty list shows the scan and manual entry actions directly. A list with devices offers them in its Add menu. On iPad
-with room for two columns, that menu stays beside the sidebar's title while the list is empty too.
+The **Devices** tab keeps **Add remote device** (+) available even before the first device is saved.
+It offers scanning, link import and **SSH link**. The empty page shows only the two direct connection
+shortcuts. On iPad the button appears in the detail toolbar when the empty sidebar is hidden.
+**Scan QR code** accepts both a direct pairing code and an existing
+SSH code from `octoboardd connection`. **Import from Link** accepts either kind. An SSH link fills the SSH form.
+In **SSH link**, scan an SSH code, import a link or fill in the fields directly. When scanning is unavailable the scanner offers link import.
 
 On iPad with room for two columns, the sidebar initially selects the current device or the first one. The state icon keeps its
 color on the selected row. A sidebar row's **More actions** offers what the compact row's does except **Edit**, since
@@ -237,7 +279,7 @@ Tap the row or choose **Try again** in the banner to retry immediately. The app 
 connection needs, including a password or private key. If a failure stops automatic retries, tap the device row to reconnect.
 
 The first connection to a device on the local network makes iOS ask whether the app may use that network, explaining
-that the app connects over SSH to the remote devices the user adds there. The answer can be changed in the system's
+that the app connects to the remote devices the user adds there. The answer can be changed in the system's
 settings. The app does not look for devices itself, and it reports a connection that fails as a connection failure,
 without claiming that the permission was the cause.
 

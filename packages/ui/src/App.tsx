@@ -79,6 +79,7 @@ import { LoginPageOpener } from "./settings/accounts/AccountLogin";
 import { CallbackForwardReleaser } from "./remoteDaemons/callbackForwards";
 import { AgentCliUpdateAlerts } from "./settings/accounts/AgentCliUpdateAlerts";
 import { ConnectorSignInAlerts } from "./settings/extensions/ConnectorSignInAlerts";
+import { DirectPairingNotice } from "./settings/DirectPairingNotice";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { registerSettingsLauncher } from "./settings/settingsLauncher";
 import { registerDialogLauncher } from "./dialogs/dialogLauncher";
@@ -1176,6 +1177,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         </div>
       )}
       {settingsOpen && !offline && <SettingsDialog navigation={settingsNavigation} onClose={closeSettings} />}
+      {!offline && connectionState === "open" && <DirectPairingNotice openSettings={stableOpenSettingsAt} />}
       {dialogRequest && !offline && (
         <RequestedDialog
           dialog={dialogRequest}

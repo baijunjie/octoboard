@@ -1,6 +1,7 @@
 import { Plus, Server } from "lucide-react";
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
+import { useFocusHandoff } from "../components/focus/useFocusHandoff";
 import { focusLanding } from "../components/focus/regionFocus";
 import { MODAL_OPEN } from "../components/focus/selectors";
 import { ContentMain } from "../components/panel/ContentMain";
@@ -18,6 +19,7 @@ import { Button, Spinner } from "../primitives";
 import { SettingRow } from "../settings/SettingRow";
 import { CONNECTION_STATE_WORDS, connectionState } from "./connectionState";
 import { FormCard } from "../components/card/FormCard";
+import { AddRoutes, SavedRoutes } from "./DirectConnection";
 import { RemoteDaemonForm } from "./RemoteDaemonForm";
 import { userAtHost } from "./sshDestination";
 import { RemoteDeviceKeyCard } from "./RemoteDeviceKeyCard";
@@ -40,9 +42,12 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
   const guideUrl = useDocsUrl(DOCS_LINKS.connectOverSsh);
   // The page's scroller is a region named by what the page is of: the device it shows, or the new one's form.
   const titleId = useId();
-  const { entries, entriesRead, statuses, leftBehind, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove, lenderOf } = useRemoteDevices();
+  const { direct, entries, entriesRead, statuses, leftBehind, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove, lenderOf } = useRemoteDevices();
   const region = useFadeRegion({ labelledBy: entriesRead ? titleId : undefined });
   const pageRef = useRef<HTMLElement>(null);
+  const addSshRef = useRef<HTMLButtonElement>(null);
+  const [addingSsh, setAddingSsh] = useState<string>();
+  const handoff = useFocusHandoff(() => { if (pageRef.current) focusLanding(pageRef.current); });
   const entry = entries.find((one) => one.id === selectedId);
 
   // Opening the page moves focus into it, once the list has been read and so there is a control to land on; not over a
@@ -57,7 +62,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
     if (document.querySelector(MODAL_OPEN) || pageRef.current.contains(document.activeElement)) return;
     ringForAutomaticFocus();
     // A new device's form lands on its opening field, which its autofocus could not take under the drawer.
-    const opening = adding ? pageRef.current.querySelector<HTMLElement>("form input") : null;
+    const opening = adding ? pageRef.current.querySelector<HTMLElement>("input") : null;
     if (opening) opening.focus();
     else focusLanding(pageRef.current);
   }, [entriesRead, drawerOpen]);
@@ -68,7 +73,11 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
       body = (
         <>
           <h1 id={titleId} className="text-2xl font-semibold">{t("remoteDaemons.add")}</h1>
-          <RemoteDaemonForm key="new" autoFocus lenders={devicesWithKey(entries)} onSave={save} onCancel={cancelAdd} />
+          {direct ? (
+            <AddRoutes direct={direct} onCancel={cancelAdd}>
+              <RemoteDaemonForm lenders={devicesWithKey(entries)} onSave={save} onCancel={cancelAdd} />
+            </AddRoutes>
+          ) : <RemoteDaemonForm key="new" autoFocus lenders={devicesWithKey(entries)} onSave={save} onCancel={cancelAdd} />}
         </>
       );
     } else if (entries.length === 0) {
@@ -77,7 +86,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
       return (
         <ContentMain ref={pageRef} data-region="devices" className={`min-h-0 flex-col ${region.insetRing}`}>
           <FadedScroller region={region} className="flex min-h-0 flex-1 flex-col p-8">
-            <CenteredEmptyPanel icon={Server} headingLevel={1} headingId={titleId} message={t("remoteDaemons.empty")} description={t("remoteDaemons.empty.description")} action={{ label: t("remoteDaemons.add"), icon: Plus, onPress: startAdd }} linkAction={<ExternalLink href={guideUrl} appearance="button" size="sm">{t("remoteDaemons.empty.guide")}</ExternalLink>} />
+            <CenteredEmptyPanel icon={Server} headingLevel={1} headingId={titleId} message={t("remoteDaemons.empty")} description={t(direct ? "remoteDaemons.direct.empty" : "remoteDaemons.empty.description")} action={{ label: t("remoteDaemons.add"), icon: Plus, onPress: startAdd }} linkAction={<ExternalLink href={guideUrl} appearance="button" size="sm">{t("remoteDaemons.empty.guide")}</ExternalLink>} />
           </FadedScroller>
         </ContentMain>
       );
@@ -105,7 +114,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
                   <StatusBadge color="warning" variant="soft">{t("remoteDaemons.state.versionMismatch")}</StatusBadge>
                 )}
               </BadgeRow>
-              <p dir="ltr" className="align-match-parent font-mono text-sm text-app-muted [overflow-wrap:anywhere]">
+              {entry.host && <p dir="ltr" className="align-match-parent font-mono text-sm text-app-muted [overflow-wrap:anywhere]">
                 {userAtHost(entry)}
                 {/* A break opportunity before the port, which itself stays whole. */}
                 {entry.port !== null && (
@@ -114,16 +123,20 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
                     <span className="whitespace-nowrap">{`:${entry.port}`}</span>
                   </>
                 )}
-              </p>
+              </p>}
             </div>
             <Button size="sm" variant="primary" focusOnPress={false} className="shrink-0" pending={connecting === entry.id} disabled={connecting !== undefined && connecting !== entry.id} describedBy="" label={t(state ? "remoteDaemons.openLabel" : "remoteDaemons.connectLabel", { name: isolate(entry.name) })} onPress={() => connect(entry)}>
               {/* A connected one is only brought forward, or opened in the browser again. */}
               {t(state ? "remoteDaemons.open" : "remoteDaemons.connect")}
             </Button>
           </header>
-          <RemoteDaemonForm key={entry.id} entry={entry} lenders={devicesWithKey(entries)} lentBy={lenderOf(entry)?.id} onSave={save} />
+          {direct && <SavedRoutes key={`routes-${entry.id}`} entry={entry} direct={direct} status={status} addSshRef={addSshRef} onAddSsh={addingSsh === entry.id ? undefined : () => setAddingSsh(entry.id)} />}
+          {(entry.host || addingSsh === entry.id) && <RemoteDaemonForm key={entry.id} entry={entry} autoFocus={!entry.host} onCancel={entry.host ? undefined : () => {
+            setAddingSsh(undefined);
+            requestAnimationFrame(() => addSshRef.current?.focus());
+          }} lenders={devicesWithKey(entries)} lentBy={lenderOf(entry)?.id} onSave={save} />}
           {/* An entry that signs in automatically, or with a key file the host already accepts, is never offered this computer's key. */}
-          {entry.auth !== "auto" && entry.auth !== "key" && <RemoteDeviceKeyCard entry={entry} />}
+          {entry.host && entry.auth !== "auto" && entry.auth !== "key" && <RemoteDeviceKeyCard entry={entry} />}
           <FormCard>
             {/* The row's own padding is the card's. */}
             <div className="-my-4">
@@ -142,7 +155,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
   return (
     <ContentMain ref={pageRef} data-region="devices" className={`min-h-0 flex-col ${region.insetRing}`}>
       <FadedScroller region={region} className="flex min-h-0 flex-1 flex-col">
-        <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-4 pt-10 pb-10 sm:px-8 sm:pt-12">{body}</div>
+        <div {...handoff} className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-4 pt-10 pb-10 sm:px-8 sm:pt-12">{body}</div>
       </FadedScroller>
     </ContentMain>
   );

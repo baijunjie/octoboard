@@ -90,6 +90,7 @@ type SwitchChange = (value: boolean) => void | Promise<unknown>;
  * reply, which can arrive before the broadcast that updates `isSelected`, so the switch would briefly show the old
  * value again. */
 export function SettingSwitch({
+  inputRef,
   label,
   isSelected,
   onChange,
@@ -112,6 +113,7 @@ export function SettingSwitch({
   unavailable?: React.ReactNode;
   /** The switch is where the dialog around it puts focus on opening (see `openingFocus`). */
   opensFocused?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
 }): React.ReactElement {
   const saving = useRef(false);
   const change = (value: boolean) => {
@@ -125,6 +127,7 @@ export function SettingSwitch({
   };
   return (
     <Switch
+      inputRef={inputRef}
       label={label}
       describedBy={describedBy}
       unavailable={unavailable}

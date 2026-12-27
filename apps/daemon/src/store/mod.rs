@@ -34,6 +34,8 @@
 mod accounts;
 mod agents;
 mod branch_origins;
+pub(crate) mod direct;
+mod direct_keys;
 mod extension_rules;
 mod extensions;
 mod failure;
@@ -57,8 +59,9 @@ mod settings;
 mod test_support;
 mod workspaces;
 
+use octoboard_direct::CancellationToken;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use anyhow::Context;
 use rusqlite::Connection;
@@ -91,8 +94,17 @@ pub const LOCAL_HOST_ID: &str = "local";
 /// the same `WHERE` every other table uses.
 const SETTINGS_ID: &str = "singleton";
 
+#[cfg(test)]
+type BeforeWrite = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+#[derive(Clone)]
 pub struct Store {
-    conn: Mutex<Connection>,
+    conn: Arc<Mutex<Connection>>,
+    grant: Option<CancellationToken>,
+    #[cfg(test)]
+    before_commit: BeforeWrite,
+    #[cfg(test)]
+    before_access: BeforeWrite,
 }
 
 impl Store {
@@ -116,14 +128,80 @@ impl Store {
             tx.commit()?;
         }
         let store = Self {
-            conn: Mutex::new(conn),
+            conn: Arc::new(Mutex::new(conn)),
+            grant: None,
+            #[cfg(test)]
+            before_commit: Default::default(),
+            #[cfg(test)]
+            before_access: Default::default(),
         };
         store.ensure_local_host()?;
         store.ensure_settings_row()?;
         Ok(store)
     }
 
+    pub(crate) fn for_grant(&self, grant: CancellationToken) -> Self {
+        Self {
+            conn: self.conn.clone(),
+            grant: Some(grant),
+            #[cfg(test)]
+            before_commit: self.before_commit.clone(),
+            #[cfg(test)]
+            before_access: self.before_access.clone(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn before_paired_commit(&self, pause: impl FnOnce() + Send + 'static) {
+        *self.before_commit.lock().unwrap() = Some(Box::new(pause));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn before_paired_access(&self, pause: impl FnOnce() + Send + 'static) {
+        *self.before_access.lock().unwrap() = Some(Box::new(pause));
+    }
+
+    /// Owner jobs have no remote grant to lose. A paired login remains
+    /// cancellable even though the daemon must always publish its ending.
+    pub(crate) fn grant_lifetime(&self) -> CancellationToken {
+        self.grant.clone().unwrap_or_default()
+    }
+
+    pub(crate) fn check_grant(&self) -> anyhow::Result<()> {
+        if self
+            .grant
+            .as_ref()
+            .is_some_and(CancellationToken::is_cancelled)
+        {
+            anyhow::bail!("control admission ended");
+        }
+        Ok(())
+    }
+
+    /// The single connection serializes writes with durable revocation. Reinstall the caller's
+    /// policy on every checkout, including unrestricted checkouts. The SQLite hook covers both
+    /// explicit transactions and single-statement autocommit on detached blocking workers.
     fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.conn.lock().expect("store mutex poisoned")
+        #[cfg(test)]
+        if self.grant.is_some() {
+            if let Some(pause) = self.before_access.lock().unwrap().take() {
+                pause();
+            }
+        }
+        let conn = self.conn.lock().expect("store mutex poisoned");
+        if let Some(grant) = self.grant.clone() {
+            #[cfg(test)]
+            let pause = self.before_commit.clone();
+            conn.commit_hook(Some(move || {
+                #[cfg(test)]
+                if let Some(pause) = pause.lock().unwrap().take() {
+                    pause();
+                }
+                grant.is_cancelled()
+            }));
+        } else {
+            conn.commit_hook(None::<fn() -> bool>);
+        }
+        conn
     }
 }

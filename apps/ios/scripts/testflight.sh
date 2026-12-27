@@ -14,8 +14,9 @@ version=${IOS_VERSION:?Set IOS_VERSION, for example 0.3.0}
 build=${IOS_BUILD:?Set IOS_BUILD to a new positive integer}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $build =~ ^[1-9][0-9]{0,3}$ ]] || fail 'Invalid version or build number.'
 dir="$PWD/build/testflight/$version-$build"
-archive="$dir/Octoboard.xcarchive"
-ipa="$dir/export/Octoboard.ipa"
+name=$(node -p 'require("../../config/app.json").name')
+archive="$dir/$name.xcarchive"
+ipa="$dir/export/$name.ipa"
 digest="$dir/export.sha256"
 
 settings=$(node --input-type=module -e '
@@ -36,7 +37,9 @@ check_app() {
   [[ $(plutil -extract OctoboardPushEnvironment raw "$plist") == "$aps" ]] || fail 'OctoboardPushEnvironment mismatch.'
   [[ -s "$app/Acknowledgements.txt" ]] || fail 'Missing or empty Acknowledgements.txt.'
   [[ -s "$app/lucide-icons.txt" ]] || fail 'Missing or empty lucide-icons.txt.'
+  [[ -s "$app/DirectLicenses.txt" ]] || fail 'Missing or empty DirectLicenses.txt.'
   plutil -lint "$app/PrivacyInfo.xcprivacy" || fail 'Missing or invalid PrivacyInfo.xcprivacy.'
+  xcrun lipo "$app/$name" -verify_arch arm64 || fail 'Missing arm64 executable.'
 }
 
 require_key() {
@@ -74,13 +77,13 @@ case "$action" in
       -skipPackagePluginValidation -archivePath "$archive" MARKETING_VERSION="$version" \
       CURRENT_PROJECT_VERSION="$build" OCTOBOARD_PUSH_ENABLED="$push" OCTOBOARD_PUSH_ORIGIN="$origin" \
       OCTOBOARD_APS_ENVIRONMENT="$aps" CODE_SIGNING_ALLOWED="$signing" archive
-    check_app "$archive/Products/Applications/Octoboard.app"
+    check_app "$archive/Products/Applications/$name.app"
     exit 0
     ;;
   export)
     rm -f "$digest"
     [[ ! -e $ipa ]] || fail 'Move the previous export aside before exporting again.'
-    check_app "$archive/Products/Applications/Octoboard.app"
+    check_app "$archive/Products/Applications/$name.app"
     xcodebuild -exportArchive "${options[@]}" -archivePath "$archive" -exportPath "$dir/export" \
       -exportOptionsPlist scripts/TestFlightExport.plist
     ;;
@@ -92,7 +95,7 @@ esac
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 ditto -x -k "$ipa" "$scratch"
-app="$scratch/Payload/Octoboard.app"
+app="$scratch/Payload/$name.app"
 check_app "$app"
 codesign --verify --deep --strict "$app"
 codesign -d --entitlements - --der "$app" | derq query -x > "$scratch/signed.plist"

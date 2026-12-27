@@ -93,13 +93,13 @@ pub struct AccountLogins {
 /// unwinds through this, so the login is announced as failed instead of staying in the list for
 /// the rest of the daemon's life; one aborted by `stop_all` finds its login already gone.
 struct Ending {
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
     key: Key,
     outcome: Option<Outcome>,
 }
 
 impl Ending {
-    fn new(state: Arc<AppState>, key: Key) -> Self {
+    fn new(state: crate::state::DaemonState, key: Key) -> Self {
         Self {
             state,
             key,
@@ -455,13 +455,16 @@ impl AccountLogins {
         };
         let cancel = Arc::new(Notify::new());
         let task = {
-            let (state, key, cancel) = (state.clone(), key.clone(), cancel.clone());
+            let grant = state.store.grant_lifetime();
+            let (state, key, cancel) = (state.admit_job()?, key.clone(), cancel.clone());
             tokio::spawn(async move {
                 let progress = flows::Progress::new(state.clone(), key.clone());
-                let mut ending = Ending::new(state.clone(), key.clone());
+                let mut ending = Ending::new(state, key.clone());
                 let clock = login_clock(timeout, progress.question_open());
                 // Dropping the flow when the time is up kills the CLI's whole session.
                 ending.outcome = Some(tokio::select! {
+                    biased;
+                    () = grant.cancelled() => Outcome::Cancelled,
                     outcome = flow.run(&progress, &cancel) => outcome,
                     () = clock => Outcome::TimedOut,
                 });

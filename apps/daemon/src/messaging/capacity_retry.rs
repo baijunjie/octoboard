@@ -314,7 +314,7 @@ pub(crate) fn arm(
         return;
     }
     if owed {
-        let (state, session) = (state.clone(), (*pending.left).clone());
+        let (state, session) = (state.daemon_state(), (*pending.left).clone());
         let (attempt, seconds) = (pending.attempt, pending.delay.as_secs());
         // Delivery writes into the owner's PTY, which blocks.
         let notice = tokio::task::spawn_blocking(move || {
@@ -328,12 +328,16 @@ pub(crate) fn arm(
         });
         *pending.notice.lock().expect("notice lock poisoned") = Some(notice);
     }
-    tokio::spawn(wait_then_retry(state.clone(), id.to_string(), pending));
+    tokio::spawn(wait_then_retry(
+        state.daemon_state(),
+        id.to_string(),
+        pending,
+    ));
 }
 
 /// Waits out `pending`, then sends the retry if the session is still as the failure left it, and
 /// gives the owner the failed report if it is not, or if the wait was ended with [`Cause::Report`].
-async fn wait_then_retry(state: Arc<AppState>, id: String, pending: Pending) {
+async fn wait_then_retry(state: crate::state::DaemonState, id: String, pending: Pending) {
     tokio::select! {
         _ = tokio::time::sleep(pending.delay) => {}
         _ = pending.signal.woken.notified() => {}
@@ -449,7 +453,7 @@ fn give_up(
     if !owed {
         return;
     }
-    let (state, id) = (state.clone(), id.to_string());
+    let (state, id) = (state.daemon_state(), id.to_string());
     tokio::spawn(async move {
         if let Some(notice) = notice {
             let _ = notice.await;

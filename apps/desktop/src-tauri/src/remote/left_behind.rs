@@ -264,6 +264,9 @@ mod tests {
     #[test]
     fn a_daemon_saved_to_another_destination_loses_its_record_and_one_saved_otherwise_keeps_it() {
         let entry = |host: &str, port: u16, user: &str, name: &str| Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "a".into(),
             name: name.into(),
             host: host.into(),

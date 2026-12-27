@@ -394,3 +394,29 @@ private func daemon(_ version: String) -> DaemonVersion {
     client.stop()
   }
 }
+
+extension DeviceClientTests {
+  @Test func pairingNoticesIncludeUnselectedComputersWithoutNavigating() async {
+    let devices = ConnectedDevices()
+    let first = OrderedLink()
+    let second = OrderedLink()
+    devices.add(id: "a", name: "Studio", link: first, heartbeat: .idle)
+    devices.add(id: "b", name: "Laptop", link: second, heartbeat: .idle)
+    defer { devices.remove(id: "a"); devices.remove(id: "b") }
+    devices.selectedID = "a"
+    let event =
+      #"{"type":"direct_device_paired","device":{"device":"test","name":"Phone","kind":"phone","paired_at":1,"connected":true,"source":{"channel":"local"}}}"#
+    second.open(daemon("0.2.1")).deliver(event)
+    await eventually { devices.pairings.first?.computer == "Laptop" }
+    first.open(daemon("0.2.1")).deliver(event)
+    await eventually { devices.pairings.count == 2 }
+    #expect(devices.pairings.map(\.peer) == ["Phone", "Phone"])
+    devices.remove(id: "b")
+    let replacement = OrderedLink()
+    devices.add(id: "b", name: "Replacement", link: replacement, heartbeat: .idle)
+    replacement.open(daemon("0.2.1")).deliver(event)
+    await eventually { devices.pairings.count == 3 }
+    #expect(devices.pairings.last?.computer == "Replacement")
+    #expect(devices.selectedID == "a")
+  }
+}

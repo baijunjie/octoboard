@@ -11,6 +11,7 @@ use axum::Extension;
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{broadcast, mpsc};
 
+use crate::authority::{Authority, Principal};
 use crate::browse::budget;
 use crate::browse::lane::{Frame, Lane};
 use crate::coordinator::conversation_feed;
@@ -21,6 +22,8 @@ use crate::protocol::{
 use crate::server::access::Admission;
 use crate::state::{AppState, Stamp};
 
+#[cfg(test)]
+mod direct_tests;
 mod uploads;
 
 use uploads::{serve_upload, upload_request, ConnectionUploads, UploadFrame};
@@ -29,6 +32,8 @@ use uploads::{serve_upload, upload_request, ConnectionUploads, UploadFrame};
 /// these are state records, not terminal output, and a client this far behind is better served by
 /// the fresh snapshot a lagged broadcast receiver triggers.
 const OUTBOX_CAPACITY: usize = 256;
+/// Backpressure per paired control socket, independent of the browse lane.
+const PAIRED_REQUEST_LIMIT: usize = 16;
 
 /// The control socket's heartbeat (see "The heartbeat" in `apps/daemon/PROTOCOL.md`). The daemon
 /// pings every `interval` and counts any frame the client sends, a WebSocket pong included, as a
@@ -56,6 +61,9 @@ pub(super) async fn control_ws(
     State(state): State<Arc<AppState>>,
     Extension(admission): Extension<Admission>,
 ) -> impl IntoResponse {
+    if !admission.application() {
+        return axum::http::StatusCode::FORBIDDEN.into_response();
+    }
     ws.on_upgrade(move |socket| handle_control(socket, state, Heartbeat::STANDARD, admission))
 }
 
@@ -74,6 +82,13 @@ async fn handle_control(
     // every session until the clone finished — and a stall long enough to overrun the broadcast
     // channel costs the client its place in it. Replies are correlated by request id, so they do
     // not have to come back in the order they were asked.
+    let gone = octoboard_direct::CancellationToken::new();
+    let _close = gone.clone().drop_guard();
+    let caller = crate::server::direct::control_caller(admission.clone(), gone.clone());
+    let state = match &admission.grant {
+        Some(grant) => state.for_grant(grant.clone()),
+        None => state,
+    };
     let (sink, mut stream) = socket.split();
     let (outbound, outbox) = mpsc::channel::<Event>(OUTBOX_CAPACITY);
     let (content_tx, content) = mpsc::channel::<Frame>(CONTENT_QUEUE_CAPACITY);
@@ -88,13 +103,16 @@ async fn handle_control(
     // This connection's uploads, dropped with it, and with them their parts.
     let uploads = Arc::new(ConnectionUploads::new(&state));
 
-    let mut writer = tokio::spawn(write_frames(
-        sink,
-        outbox,
-        content,
-        WRITE_DEADLINE,
-        heartbeat.interval,
-    ));
+    let mut writing = admission.clone();
+    let direct = state.direct.get().cloned();
+    let principal = admission.principal;
+    let mut writer = tokio::spawn(async move {
+        tokio::select! {
+            biased;
+            () = writing.revoked() => {}
+            () = write_frames(sink, outbox, content, WRITE_DEADLINE, heartbeat.interval, principal, direct) => {}
+        }
+    });
 
     // The conversations this connection follows live with it: dropped, they are unsubscribed.
     let conversations = conversation_feed::Connection::start(state.clone(), outbound.clone());
@@ -153,6 +171,7 @@ async fn handle_control(
     // presumed dead, so nothing still queued for it would arrive, and a write into it could hang
     // until the write deadline.
     let mut writer_done = false;
+    let requests = Arc::new(tokio::sync::Semaphore::new(PAIRED_REQUEST_LIMIT));
     loop {
         let incoming = tokio::select! {
             incoming = tokio::time::timeout(heartbeat.timeout, stream.next()) => match incoming {
@@ -169,12 +188,15 @@ async fn handle_control(
                 break;
             }
             () = admission.revoked() => {
-                tracing::info!("a control client's owner key was rotated or the way in it came through closed; it is disconnected");
+                tracing::info!("control admission ended");
                 writer.abort();
                 writer_done = true;
                 break;
             }
         };
+        if !admission.application() {
+            break;
+        }
         let Some(incoming) = incoming else {
             break;
         };
@@ -183,7 +205,11 @@ async fn handle_control(
                 let kind = frame_type(&text);
                 match browse_request(&text, kind.as_deref()) {
                     Some(Ok(request)) => {
-                        submit_browse(&state, &lane, request).await;
+                        tokio::select! {
+                            biased;
+                            () = admission.revoked() => break,
+                            _ = submit_browse(&state, &lane, request) => {}
+                        }
                         continue;
                     }
                     Some(Err(detail)) => {
@@ -194,7 +220,11 @@ async fn handle_control(
                 }
                 match conversation_request(&text, kind.as_deref()) {
                     Some(Ok(request)) => {
-                        conversations.submit(request.id, request.body).await;
+                        tokio::select! {
+                            biased;
+                            () = admission.revoked() => break,
+                            _ = conversations.submit(request.id, request.body) => {}
+                        }
                         continue;
                     }
                     Some(Err(detail)) => {
@@ -205,7 +235,11 @@ async fn handle_control(
                 }
                 match upload_request(&text, kind.as_deref()) {
                     Some(UploadFrame::Serve(request)) => {
-                        serve_upload(&state, &uploads, &outbound, *request).await;
+                        tokio::select! {
+                            biased;
+                            () = admission.revoked() => break,
+                            _ = serve_upload(&state, &uploads, &outbound, *request) => {}
+                        }
                         continue;
                     }
                     // Answered as unreadable by the ordinary path below; the upload it names is
@@ -217,13 +251,48 @@ async fn handle_control(
                 }
                 let state = state.clone();
                 let outbound = outbound.clone();
-                let by_owner_key = admission.by_owner_key();
+                let slot = if principal == Principal::Paired {
+                    tokio::select! {
+                        biased;
+                        () = admission.revoked() => break,
+                        permit = requests.clone().acquire_owned() => permit.ok(),
+                    }
+                } else {
+                    None
+                };
+                let caller = caller.clone();
+                let dispatch = admission.grant.clone();
+                let mut delivery = admission.clone();
                 tokio::spawn(async move {
+                    let _slot = slot;
                     let (reply, followup) = answered(request_id(&text), async move {
-                        handle_request(&state, &text, by_owner_key).await
+                        if let Some(grant) = dispatch {
+                            // One request's accepted job never admits a sibling.
+                            let request = state.for_grant(grant.clone());
+                            let work = handle_request(&request, &text, principal, Some(&caller));
+                            tokio::pin!(work);
+                            tokio::select! {
+                                biased;
+                                () = grant.cancelled() => {
+                                    if request.owns_job() {
+                                        work.await
+                                    } else {
+                                        (Event::Ack { id: None }, None)
+                                    }
+                                }
+                                handled = &mut work => handled,
+                            }
+                        } else {
+                            // Rotation stops delivery and new owner admissions.
+                            handle_request(&state, &text, principal, Some(&caller)).await
+                        }
                     })
                     .await;
-                    let _ = outbound.send(reply).await;
+                    tokio::select! {
+                        biased;
+                        () = delivery.revoked() => return,
+                        _ = outbound.send(reply) => {}
+                    }
                     // After the reply is queued, never before: what the follow-up does (a launch
                     // that fails at once deletes the session just opened) is broadcast on a path
                     // of its own, and must not reach the client ahead of the reply that tells it
@@ -244,6 +313,7 @@ async fn handle_control(
         }
     }
 
+    gone.cancel();
     forwarder.abort();
     drop(conversations);
     lane.close();
@@ -264,6 +334,32 @@ const CONTENT_QUEUE_CAPACITY: usize = 16;
 /// connection; it is disconnected instead, and reconnects to a fresh `snapshot`.
 const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// Apply the same policy to initial and catch-up snapshots, private replies and broadcasts.
+/// In particular, the browser address embeds the owner credential.
+fn visible(event: &mut Event, principal: Principal) -> bool {
+    if !principal.allows(Authority::Application) {
+        return false;
+    }
+    if !principal.allows(Authority::DirectManagement) {
+        match event {
+            Event::Snapshot {
+                remote_access,
+                host,
+                ..
+            } => {
+                *remote_access = None;
+                host.direct_access = Some(false);
+            }
+            Event::ConnectionDetails { .. }
+            | Event::RemoteAccessUpdated { .. }
+            | Event::DirectAccessChanged { .. }
+            | Event::DirectResult { .. } => return false,
+            _ => {}
+        }
+    }
+    true
+}
+
 /// The one writer of a control socket. A control event (a broadcast, a reply to an ordinary
 /// request, any `error`) is always written before a browse reply that is waiting at the same
 /// moment, so a queue of file bodies delays a status change by at most the one frame already being
@@ -276,6 +372,8 @@ async fn write_frames<S>(
     mut content: mpsc::Receiver<Frame>,
     deadline: std::time::Duration,
     ping_every: std::time::Duration,
+    principal: Principal,
+    direct: Option<Arc<crate::coordinator::direct::host::Service>>,
 ) where
     S: futures_util::Sink<Message> + Unpin,
 {
@@ -293,9 +391,15 @@ async fn write_frames<S>(
             biased;
             _ = pings.tick() => Message::Ping(Vec::new()),
             event = control.recv() => match event {
-                Some(event) => Message::Text(
-                    serde_json::to_string(&event).expect("protocol events always serialize"),
-                ),
+                Some(mut event) => {
+                    if !visible(&mut event, principal) {
+                        continue;
+                    }
+                    if let Some(service) = &direct {
+                        service.refresh_connections(&mut event);
+                    }
+                    Message::Text(serde_json::to_string(&event).expect("protocol events always serialize"))
+                }
                 None => break,
             },
             frame = content.recv(), if content_open => match frame {
@@ -377,6 +481,7 @@ async fn submit_browse(state: &Arc<AppState>, lane: &Arc<Lane>, request: BrowseR
                 request.slot,
                 reservation,
                 move |cancel, stream| {
+                    state.store.check_grant()?;
                     crate::browse::search_content(
                         &state,
                         search,
@@ -399,6 +504,7 @@ async fn submit_browse(state: &Arc<AppState>, lane: &Arc<Lane>, request: BrowseR
         part_bytes,
         reservation,
         move |cancel| {
+            state.store.check_grant()?;
             crate::browse::serve(
                 &state,
                 id,
@@ -458,26 +564,46 @@ async fn pending_questions(state: &AppState) -> Vec<Event> {
     questions
 }
 
-/// Parses and runs one request, refusing one that changes remote access over a connection the owner
-/// key opened (`by_owner_key`), and returns what goes back on the asking socket, with what the
-/// request still has to do once that has been sent.
+/// Check the live connection's principal before passing a request to the coordinator.
 async fn handle_request(
     state: &Arc<AppState>,
     text: &str,
-    by_owner_key: bool,
+    principal: Principal,
+    caller: Option<&crate::coordinator::direct::host::Caller>,
 ) -> (Event, Option<Followup>) {
     let request: Request = match serde_json::from_str(text) {
         Ok(request) => request,
         Err(err) => return (Event::unreadable_request(&err.to_string()), None),
     };
     let id = request.id.clone();
-    if by_owner_key && request.body.changes_remote_access() {
-        let refusal = crate::coordinator::remote_access::refused_to_browser();
+    // SSH bootstrap details confer a way in and are private to owners.
+    let authority = match &request.body {
+        crate::protocol::RequestBody::ConnectionDetails { .. } => Authority::DirectManagement,
+        body => body.authority(),
+    };
+    if !principal.allows(authority) {
+        let refusal = if authority == Authority::LaunchOnly {
+            crate::coordinator::remote_access::refused_to_browser()
+        } else {
+            crate::coordinator::direct::Refusal::Forbidden.error()
+        };
         return (Event::from_error(id, &refusal), None);
     }
+    if let crate::protocol::RequestBody::Direct { operation } = request.body {
+        let result = match (state.direct.get(), caller) {
+            (Some(service), Some(caller)) => service.handle(state, caller, operation).await,
+            _ => Err(crate::coordinator::direct::Refusal::Unavailable),
+        };
+        return (
+            match result {
+                Ok(result) => Event::DirectResult { id, result },
+                Err(error) => Event::from_error(id, &error.error()),
+            },
+            None,
+        );
+    }
     match crate::coordinator::handle_deferred(state, request.id, request.body).await {
-        Ok((Some(event), followup)) => (event, followup),
-        Ok((None, followup)) => (Event::Ack { id }, followup),
+        Ok((event, followup)) => (event.unwrap_or(Event::Ack { id }), followup),
         Err(err) => (Event::from_error(id, &err), None),
     }
 }
@@ -545,10 +671,14 @@ fn snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
         agent_cli_statuses: state.agent_clis.statuses(),
         daemon_update: state.daemon_update.status().map(Box::new),
         home_dir: crate::paths::known_home_dir().map(|home| home.to_string_lossy().into_owned()),
-        host: crate::protocol::HostInfo::of(
-            crate::platform::HostFacts::current(),
-            state.follows_application(),
-        ),
+        host: {
+            let mut host = crate::protocol::HostInfo::of(
+                crate::platform::HostFacts::current(),
+                state.follows_application(),
+            );
+            host.direct_access = Some(state.direct.get().is_some());
+            host
+        },
         keep_awake_held: state.keep_awake_held(),
         shell_terminals: state.shell_terminals.list(),
         remote_access: state.remote_access.info(state),
@@ -675,7 +805,16 @@ mod tests {
             sent: sent.clone(),
             stalled: false,
         };
-        write_frames(sink, control, content, PATIENCE, PATIENCE).await;
+        write_frames(
+            sink,
+            control,
+            content,
+            PATIENCE,
+            PATIENCE,
+            Principal::LocalLaunch,
+            None,
+        )
+        .await;
         let sent = sent.lock().unwrap();
         assert!(sent[0].contains("\"control\""), "{sent:?}");
     }
@@ -692,7 +831,15 @@ mod tests {
         let deadline = std::time::Duration::from_millis(50);
         tokio::time::timeout(
             PATIENCE,
-            write_frames(sink, control, content, deadline, PATIENCE),
+            write_frames(
+                sink,
+                control,
+                content,
+                deadline,
+                PATIENCE,
+                Principal::LocalLaunch,
+                None,
+            ),
         )
         .await
         .expect("the writer ends at its deadline while the control queue is still open");
@@ -723,7 +870,7 @@ mod tests {
                 let state = served.clone();
                 async move {
                     ws.on_upgrade(move |socket| {
-                        handle_control(socket, state, heartbeat, Admission::default())
+                        handle_control(socket, state, heartbeat, Admission::local())
                     })
                 }
             }),
@@ -1054,9 +1201,43 @@ mod tests {
         assert_eq!(queues(&state), serde_json::json!([]), "emptied again");
     }
 
+    #[tokio::test]
+    async fn direct_requests_are_gated_on_the_connection_before_dispatch() {
+        let (state, _dir) = crate::test_support::app_state("control-direct");
+        let direct = r#"{"type":"direct","id":"d","operation":{"kind":"status"},"role":"launch"}"#;
+        let detached = r#"{"type":"direct","id":"d","operation":{"kind":"issue","revision":"r","detached":true}}"#;
+        let access = r#"{"type":"set_remote_access","id":"d","allowed":true}"#;
+        for (caller, frame, expected) in [
+            (Principal::Owner, direct, "direct_unavailable"),
+            (Principal::LocalLaunch, direct, "direct_unavailable"),
+            (Principal::Launch, direct, "direct_unavailable"),
+            (Principal::Paired, direct, "direct_forbidden"),
+            (Principal::LocalLaunch, detached, "direct_unavailable"),
+            (Principal::Launch, detached, "direct_forbidden"),
+            (Principal::Owner, detached, "direct_forbidden"),
+            (Principal::Paired, detached, "direct_forbidden"),
+            (
+                Principal::Paired,
+                access,
+                "remote_access_refused_to_browser",
+            ),
+            (Principal::Owner, access, "remote_access_refused_to_browser"),
+            (Principal::Anonymous, direct, "direct_forbidden"),
+            (Principal::Agent, direct, "direct_forbidden"),
+        ] {
+            let (reply, followup) = handle_request(&state, frame, caller, None).await;
+            let value = serde_json::to_value(reply).unwrap();
+            assert!(followup.is_none());
+            assert_eq!(value["id"], "d");
+            assert_eq!(value["type"], "error");
+            assert_eq!(value["code"], expected);
+        }
+    }
+
     /// `handle_request` for `body`, as the reply's JSON.
     async fn asked(state: &Arc<AppState>, body: serde_json::Value) -> serde_json::Value {
-        let (reply, _) = handle_request(state, &body.to_string(), false).await;
+        let (reply, _) =
+            handle_request(state, &body.to_string(), Principal::LocalLaunch, None).await;
         serde_json::to_value(reply).unwrap()
     }
 

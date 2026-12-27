@@ -50,6 +50,7 @@ export type UpdaterCheck = AvailableUpdate | "upToDate" | "pending" | { error: s
  * the page it shows exist only with this. A connection never ends unless `outcomes` says how, so pressing a Connect that has no
  * password to ask for leaves it connecting. */
 export interface RemoteDaemonsFixture {
+  pairing?: "sending" | "failed" | "official";
   /** The saved entries, in the order the page lists them. */
   entries: RemoteDaemonEntry[];
   /** The entries whose window is open; any other entry is not connected. */

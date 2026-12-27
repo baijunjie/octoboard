@@ -170,7 +170,9 @@ Outside the agents' configuration, the desktop application, the server form and 
   removed by **Launch at login** (see `docs/product/launch-at-login.md`); and, through the server form's install
   script, the `octoboardd` executable in its install directory and, with `--service`, the systemd user unit in the
   user's systemd configuration directory and lingering for the user, turned on with `loginctl enable-linger` (see
-  "Installing it as a service" in `docs/product/installing-the-server-form.md`); and a key of this computer's own on a
+  "Installing it as a service" in `docs/product/installing-the-server-form.md`); and Direct pairing credentials,
+  stored separately in the system credential store after approval on the target and removed when the
+  pairing or saved device is removed, or during clean-up before uninstalling (see [Remote daemons](remote-daemons.md)); and a key of this computer's own on a
   remote daemon's host, one line in the remote user's authorized keys, added after a password or pasted-key sign-in only
   once the owner answers **Add key** to the window's question, and taken back from the host, with its private half from
   the credential store, when it is turned off on the device's page, the saved daemon is removed, or the owner

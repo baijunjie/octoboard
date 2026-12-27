@@ -116,7 +116,10 @@ pub(super) async fn serve_upload(
             reply_off_loop(
                 outbound,
                 id,
-                move || uploads.images.create(&state, &session, size),
+                move || {
+                    state.store.check_grant()?;
+                    uploads.images.create(&state, &session, size)
+                },
                 |id, upload| Event::PastedImageUploadCreated { id, upload },
             );
             return;
@@ -152,6 +155,7 @@ pub(super) async fn serve_upload(
                             id,
                             // The bytes stay counted against the uploads' budget until written.
                             move || {
+                                state.store.check_grant()?;
                                 crate::session::pasted_image::save_bytes(
                                     &state,
                                     &session,
@@ -176,7 +180,10 @@ pub(super) async fn serve_upload(
             reply_off_loop(
                 outbound,
                 id,
-                move || attachments.create(&state, &session, &name, size),
+                move || {
+                    state.store.check_grant()?;
+                    attachments.create(&state, &session, &name, size)
+                },
                 |id, upload| Event::AttachmentUploadCreated { id, upload },
             );
             return;
@@ -187,11 +194,17 @@ pub(super) async fn serve_upload(
             data,
         } => {
             let attachments = uploads.attachments.clone();
-            tokio::task::spawn_blocking(move || attachments.write(&upload, offset, &data))
-                .await
-                .map_err(anyhow::Error::from)
-                .and_then(|written| written)
-                .map(|()| Event::Ack { id: id.clone() })
+            {
+                let state = state.clone();
+                tokio::task::spawn_blocking(move || {
+                    state.store.check_grant()?;
+                    attachments.write(&upload, offset, &data)
+                })
+            }
+            .await
+            .map_err(anyhow::Error::from)
+            .and_then(|written| written)
+            .map(|()| Event::Ack { id: id.clone() })
         }
         RequestBody::DeleteAttachmentUpload { upload } => {
             uploads.attachments.delete(&upload);
@@ -204,7 +217,10 @@ pub(super) async fn serve_upload(
                     reply_off_loop(
                         outbound,
                         id,
-                        move || crate::session::attachment::save(&state, &session, taken),
+                        move || {
+                            state.store.check_grant()?;
+                            crate::session::attachment::save(&state, &session, taken)
+                        },
                         saved_as(|id, path| Event::AttachmentSaved { id, path }),
                     );
                     return;

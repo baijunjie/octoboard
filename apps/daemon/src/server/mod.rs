@@ -26,6 +26,7 @@
 pub(crate) mod access;
 mod callbacks;
 mod control;
+pub(crate) mod direct;
 mod keys;
 pub(crate) mod relay;
 mod system_changes;

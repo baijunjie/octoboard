@@ -60,6 +60,7 @@ pub mod bindings;
 mod checked_write_tests;
 pub(crate) mod composer;
 pub mod conversation_feed;
+pub(crate) mod direct;
 pub(crate) mod early_exit;
 pub mod exit_watch;
 pub mod extension_rules;
@@ -508,6 +509,9 @@ async fn handle_inner(
                 started_at,
             }))
         }
+
+        // Only the control dispatcher holds the live admission needed to manage Direct.
+        RequestBody::Direct { .. } => Err(direct::Refusal::Unavailable.error()),
 
         RequestBody::SetRemoteAccess { allowed } => {
             let state = state.clone();

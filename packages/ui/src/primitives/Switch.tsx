@@ -12,7 +12,8 @@ import { UNAVAILABLE_FADE, useInputAriaDisabled, useUnavailable } from "./unavai
  * tooltip while it is available; the switch carries it itself, so the caller wraps it in no `Tooltip`. The tooltip and
  * the touch popover are placed against the track, which also takes the hover, not against the hidden input that takes
  * focus. `opensFocused` marks it as where its dialog's opening focus goes (`openingFocus`). */
-export function Switch({ label, describedBy, selected, onSelectedChange, unavailable, tooltip, tooltipPlacement, opensFocused, size, className }: {
+export function Switch({ inputRef, label, describedBy, selected, onSelectedChange, unavailable, tooltip, tooltipPlacement, opensFocused, size, className }: {
+  inputRef?: React.Ref<HTMLInputElement>;
   label: string;
   describedBy?: string;
   selected: boolean;
@@ -40,6 +41,7 @@ export function Switch({ label, describedBy, selected, onSelectedChange, unavail
   return (
     <HeroSwitch
       ref={root}
+      inputRef={inputRef}
       size={size}
       aria-label={label}
       aria-describedby={why.id ?? describedBy}

@@ -43,6 +43,13 @@ switch is owed for it. The server form's unit and lingering have no switch eithe
 
 ### The clean-up before uninstalling
 
+The clean-up turns off incoming Direct connections, forgets all grants and removes the private
+identity and registration keys of this computer. Without clean-up, deleting the application leaves
+the `dev.octoboard.direct.v1` entries in the login keychain, Credential Manager or Secret Service.
+On Linux without a credential store, private files remain under `~/.octoboard/direct-keys/`.
+If removal fails, unlock the store and repeat clean-up before deleting the data directory.
+Removing the data directory first loses the list of credential references.
+
 The clean-up before uninstalling removes all of the items above that are in effect at once and turns their features
 off, for the moment before Octoboard is uninstalled (see `docs/product/clean-up-before-uninstalling.md`). It is done on
 the machine itself, never from a browser or a remote window, and acts on the installation being uninstalled:

@@ -8,3 +8,5 @@
 # SwiftPM's state for the local packages.
 .swiftpm/
 .build/
+
+/Packages/OctoboardKit/Native/

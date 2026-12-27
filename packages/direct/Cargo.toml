@@ -1,0 +1,50 @@
+[package]
+name = "octoboard-direct"
+description = "Authenticated direct byte streams for Octoboard."
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+base64 = "0.22"
+boot-time = "0.1.3"
+bytes = "1"
+curve25519-dalek = { version = "5.1", default-features = false }
+ed25519 = { version = "3", default-features = false, features = ["pkcs8", "zeroize"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "pkcs8", "zeroize"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink", "std"] }
+http-body-util = "0.1"
+httpdate = "1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["ring", "zeroize"] }
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rustls-platform-verifier = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+tokio-tungstenite = { version = "=0.24.0", default-features = false, features = ["handshake"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+zeroize = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[features]
+worker-probe = []
+
+[[test]]
+name = "worker-probe"
+path = "src/worker_probe.rs"
+harness = false
+test = false
+required-features = ["worker-probe"]

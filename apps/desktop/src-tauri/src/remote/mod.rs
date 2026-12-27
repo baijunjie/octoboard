@@ -1,4 +1,8 @@
-//! Connecting to a daemon on another machine over SSH and showing it in a window of its own.
+//! Opening a remote daemon in its own window over a paired connection or SSH.
+//!
+//! A paired entry uses the shared Direct client first. Its local listener authenticates
+//! the window and carries control and terminal sockets over the same session. Only a
+//! reachability failure lets the owner choose an already configured SSH route.
 //!
 //! The application makes the SSH connection itself (`ssh`), finds `octoboardd` on the remote
 //! machine and reads the daemon's owner key, protocol generation and version through
@@ -20,7 +24,7 @@
 //! saved as one the key cannot serve, when its key is turned off, and for all of them at once before
 //! an uninstall (`key_removal`). The host's file is written from one place alone
 //! (`authorized_keys`), and the saved daemons are read and changed through one place too (`saved`).
-//! The user's OpenSSH configuration applies to every connection (`ssh_config`): a host alias is
+//! The user's OpenSSH configuration applies to every SSH connection (`ssh_config`): a host alias is
 //! connected to as the configuration says, and an entry that signs in automatically uses the SSH
 //! agent's keys and the key files, as `ssh` does.
 //!
@@ -43,6 +47,7 @@ mod browser;
 mod connect;
 mod credentials;
 mod device_key;
+mod direct;
 mod entries;
 pub mod files;
 mod forward;
@@ -91,6 +96,7 @@ pub use saved::SaveOutcome;
 /// What the application keeps of the remote windows it has open.
 #[derive(Default)]
 pub struct RemoteState {
+    direct: direct::State,
     /// Serializes the reads and writes of the entries' file.
     entries: Mutex<()>,
     /// The connection of each remote window, by the window's label.
@@ -112,7 +118,8 @@ struct Live {
     /// host key in between.
     identity: String,
     entry_id: String,
-    signed_in: SignedIn,
+    signed_in: Option<SignedIn>,
+    direct: Option<Arc<direct::Link>>,
     /// The entry's name, which the menu bar icon's menu shows the daemon by.
     name: String,
     /// When the connection was made, as a rank among the others (`NEXT_ORDER`): the menu bar icon's
@@ -120,7 +127,7 @@ struct Live {
     /// the windows in that order.
     order: u64,
     stop: watch::Sender<bool>,
-    /// Whether its SSH connection is up.
+    /// Whether its connection is up.
     connected: watch::Receiver<bool>,
     via: Via,
     /// The loopback ports of the daemon's machine its window forwards (`forward`); none for a
@@ -191,6 +198,9 @@ impl RemoteState {
     pub(crate) fn end(&self, label: &str) -> bool {
         match self.windows().remove(label) {
             Some(live) => {
+                if let Some(link) = live.direct {
+                    link.stop();
+                }
                 let _ = live.stop.send(true);
                 true
             }
@@ -400,7 +410,25 @@ pub fn remote_forward_stop(app: AppHandle, webview_window: tauri::WebviewWindow,
     }
 }
 
-/// Lets the calling remote window's next connection make the SSH connection again at once, whatever
+pub(crate) fn direct_window_failed(app: &AppHandle, label: &str) {
+    let id = app
+        .state::<RemoteState>()
+        .windows()
+        .get(label)
+        .map(|live| live.entry_id.clone());
+    if let Some(id) = id {
+        page::hand_over(
+            app,
+            id,
+            ConnectOutcome::DirectFailed {
+                reason: direct::Failure::Internal,
+                ssh_fallback: false,
+            },
+        );
+    }
+}
+
+/// Lets the calling remote window's next connection start again at once, whatever
 /// pause a failed attempt left: the window's Try again, which calls this before it connects.
 #[tauri::command]
 pub async fn remote_connection_retry(app: AppHandle, webview_window: tauri::WebviewWindow) {
@@ -408,7 +436,12 @@ pub async fn remote_connection_retry(app: AppHandle, webview_window: tauri::Webv
         .state::<RemoteState>()
         .windows()
         .get(webview_window.label())
-        .and_then(|live| live.link.clone());
+        .and_then(|live| {
+            if let Some(direct) = &live.direct {
+                direct.retry_now();
+            }
+            live.link.clone()
+        });
     if let Some(link) = link {
         link.retry_now().await;
     }
@@ -468,17 +501,27 @@ pub struct Listed {
     /// The user the entry signs in as, where it leaves the user to the SSH configuration: the one
     /// that resolves to (blank where none does), as the clean-up lists the entry's key.
     signs_in_as: String,
+    needs_pairing: bool,
 }
 
 /// The remote daemons the owner has added.
 #[tauri::command]
 pub fn remote_daemons_list(app: AppHandle) -> Result<Vec<Listed>, String> {
     let home = ssh::home_dir();
-    Ok(saved(&app)?
+    let saved = saved(&app)?;
+    direct::recover(&app, &saved);
+    Ok(saved
         .list()
         .into_iter()
         .map(|entry| Listed {
-            signs_in_as: ssh_config::user_of(home.as_deref(), &entry),
+            needs_pairing: entry.direct
+                && (entry.direct_block.is_some()
+                    || app.state::<RemoteState>().direct.needs_pairing(&entry.id)),
+            signs_in_as: if entry.host.is_empty() {
+                String::new()
+            } else {
+                ssh_config::user_of(home.as_deref(), &entry)
+            },
             entry,
         })
         .collect())
@@ -512,11 +555,12 @@ pub async fn remote_daemon_save(
     Ok(outcome)
 }
 
-/// Removes a remote daemon, its device key taken back first; a window open on it stays until it is
-/// closed.
+/// Removes the saved device and its local credentials. A Direct window is closed
+/// with the pairing. A live SSH connection may stay open until its owner closes it.
 #[tauri::command]
 pub async fn remote_daemon_remove(app: AppHandle, id: String) -> Result<KeyRemoval, String> {
     let removal = saved(&app)?.remove(&id).await?;
+    direct::end(&app, &id);
     left_behind::forget(&app, &id);
     entries_changed(&app);
     Ok(removal)
@@ -548,20 +592,77 @@ impl Exception for DeviceKeys {
 
     fn in_effect<'a>(&'a self, app: &'a AppHandle) -> Answer<'a, Change> {
         Box::pin(async move {
-            Ok(saved(app)?
-                .with_device_key()?
-                .iter()
-                .map(key_change)
-                .collect())
+            let saved = saved(app)?;
+            let mut items: Vec<_> = saved.with_device_key()?.iter().map(key_change).collect();
+            items.extend(
+                saved
+                    .read()?
+                    .iter()
+                    .filter(|entry| entry.direct)
+                    .map(direct_key),
+            );
+            Ok(items)
         })
     }
 
     fn clear_all<'a>(&'a self, app: &'a AppHandle) -> Answer<'a, Cleared> {
         Box::pin(async move {
-            let reports = saved(app)?.remove_all_device_keys().await?;
+            let saved = saved(app)?;
+            let mut cleared: Vec<_> = saved
+                .remove_all_device_keys()
+                .await?
+                .into_iter()
+                .map(key_cleared)
+                .collect();
+            cleared.extend(
+                clear_direct(&saved, |id| {
+                    direct::end(app, id);
+                    left_behind::forget(app, id);
+                })
+                .await?,
+            );
             entries_changed(app);
-            Ok(reports.into_iter().map(key_cleared).collect())
+            Ok(cleared)
         })
+    }
+}
+
+async fn clear_direct(
+    saved: &saved::Saved<'_>,
+    removed: impl Fn(&str),
+) -> Result<Vec<Cleared>, String> {
+    let mut cleared = Vec::new();
+    for entry in saved.read()?.into_iter().filter(|entry| entry.direct) {
+        let outcome = match direct::remove_route(saved, &entry.id, || removed(&entry.id)).await {
+            Ok(()) => Outcome::Cleared,
+            Err(reason) => Outcome::DeviceKeyLeft {
+                removal: KeyRemoval {
+                    line: LineRemoval::NotInstalled,
+                    private_key_left: Some(key_removal::PrivateKeyLeft {
+                        service: format!("{}.direct", saved.service),
+                        account: entry.id.clone(),
+                        host: entry.name.clone(),
+                        user: String::new(),
+                        detail: format!("direct.{reason:?}").to_ascii_lowercase(),
+                    }),
+                },
+            },
+        };
+        cleared.push(Cleared {
+            change: direct_key(&entry),
+            outcome,
+        });
+    }
+    Ok(cleared)
+}
+
+fn direct_key(entry: &Entry) -> Change {
+    Change::DeviceKey {
+        id: format!("direct:{}", entry.id),
+        name: entry.name.clone(),
+        host: entry.name.clone(),
+        user: String::new(),
+        on_server: false,
     }
 }
 
@@ -609,6 +710,15 @@ fn key_cleared(report: KeyReport) -> Cleared {
             Outcome::DeviceKeyLeft { removal }
         },
     }
+}
+
+/// Inspects a pairing link locally or advances the pending request for this page.
+#[tauri::command]
+pub async fn remote_direct(
+    app: AppHandle,
+    request: direct::Request,
+) -> Result<direct::Reply, direct::Failure> {
+    direct::run(&app, request).await
 }
 
 /// Connects to a remote daemon and opens its window, or says why it did not.
@@ -681,7 +791,8 @@ pub fn remote_daemons_status(app: AppHandle) -> Vec<Status> {
 /// has been removed, or names another account or server since, is no saved daemon's: opening that
 /// entry makes a connection of its own (`connect::showing`).
 fn statuses(state: &RemoteState, entries: &[Entry], home: Option<&Path>) -> Vec<Status> {
-    let held: Vec<(String, String, SignedIn, ViaName, ConnectionState)> = state
+    let state_ref = state;
+    let held: Vec<_> = state
         .windows()
         .values()
         .map(|live| {
@@ -690,6 +801,7 @@ fn statuses(state: &RemoteState, entries: &[Entry], home: Option<&Path>) -> Vec<
                 live.destination(),
                 live.signed_in.clone(),
                 match live.via {
+                    Via::Window if live.direct.is_some() => ViaName::Direct,
                     Via::Window => ViaName::Window,
                     Via::Browser { .. } => ViaName::Browser,
                 },
@@ -704,11 +816,21 @@ fn statuses(state: &RemoteState, entries: &[Entry], home: Option<&Path>) -> Vec<
     // The SSH configuration is read with the connections let go of.
     held.into_iter()
         .map(|(id, identity, signed_in, via, state)| {
-            let still_named = entries.iter().find(|one| one.id == id).is_some_and(|one| {
-                (one.identity() == identity && signed_in.agrees_with_pin_of(one))
-                    || signed_in.followed_by(one, home).is_some()
-            });
+            let still_named =
+                entries
+                    .iter()
+                    .find(|one| one.id == id)
+                    .is_some_and(|one| match signed_in {
+                        None => one.direct,
+                        Some(signed_in) => {
+                            (one.identity() == identity && signed_in.agrees_with_pin_of(one))
+                                || signed_in.followed_by(one, home).is_some()
+                        }
+                    });
             Status {
+                ssh_fallback: still_named
+                    && matches!(via, ViaName::Direct)
+                    && state_ref.direct.allow_ssh(&id),
                 id: still_named.then_some(id),
                 via,
                 state,
@@ -724,6 +846,7 @@ fn window_entries(app: &AppHandle) -> Vec<String> {
 
 /// Ends every remote window's connection, as the application quits.
 pub fn end_all(app: &AppHandle) {
+    app.state::<RemoteState>().direct.cancel(None);
     let all: Vec<Live> = app
         .state::<RemoteState>()
         .windows()
@@ -744,10 +867,11 @@ fn live(identity: &str, entry_id: &str, order: u64, via: Via) -> (Live, watch::R
         Live {
             identity: identity.into(),
             entry_id: entry_id.into(),
-            signed_in: SignedIn {
+            direct: None,
+            signed_in: Some(SignedIn {
                 user: "owner".into(),
                 fingerprint: "SHA256:held".into(),
-            },
+            }),
             name: entry_id.into(),
             order,
             stop,
@@ -845,6 +969,9 @@ mod tests {
                 .collect()
         };
         let entry = |host: &str, user: &str, fingerprint: Option<&str>| Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "e".into(),
             name: "n".into(),
             host: host.into(),
@@ -960,6 +1087,7 @@ mod tests {
             "remote_daemon_remove",
             "remote_daemon_device_key_set",
             "remote_daemon_connect",
+            "remote_direct",
             "remote_daemons_status",
             "remote_daemon_disconnect",
             "remote_connect_pending_take",
@@ -974,6 +1102,9 @@ mod tests {
         // this device's key (the owner's answer, the file and the mark of its line), never a
         // password, a passphrase, a device key or an owner key.
         let entry = Entry {
+            direct_block: None,
+            direct_preferences: false,
+            direct: false,
             id: "e".into(),
             name: "n".into(),
             host: "h".into(),

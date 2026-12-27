@@ -5947,6 +5947,493 @@ extension ControlOutput {
   }
 
 
+  public enum DirectChannel: RawRepresentable, Codable, Hashable, Sendable {
+    case local
+    case sharedOwner
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "local": self = .local
+      case "shared_owner": self = .sharedOwner
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .local: "local"
+      case .sharedOwner: "shared_owner"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// An authenticated pairing attempt on the current channel. The name is unverified.
+  public struct DirectClient: Codable, Equatable, Sendable {
+    public var exchange: String
+    public var device: String
+    public var name: String
+    public var kind: ControlOutput.DirectDeviceKind
+    /// Six ASCII digits, including leading zeroes.
+    public var code: String
+
+    public init(exchange: String, device: String, name: String, kind: ControlOutput.DirectDeviceKind, code: String) {
+      self.exchange = exchange
+      self.device = device
+      self.name = name
+      self.kind = kind
+      self.code = code
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case exchange
+      case device
+      case name
+      case kind
+      case code
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.exchange = try container.decode(String.self, forKey: .exchange)
+      self.device = try container.decode(String.self, forKey: .device)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.kind = try container.decode(ControlOutput.DirectDeviceKind.self, forKey: .kind)
+      self.code = try container.decode(String.self, forKey: .code)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(exchange, forKey: .exchange)
+      try container.encode(device, forKey: .device)
+      try container.encode(name, forKey: .name)
+      try container.encode(kind, forKey: .kind)
+      try container.encode(code, forKey: .code)
+    }
+  }
+
+
+  /// The public roster entry. Times are Unix milliseconds. The device name is unverified.
+  public struct DirectDevice: Codable, Equatable, Sendable {
+    public var device: String
+    public var name: String
+    public var kind: ControlOutput.DirectDeviceKind
+    /// Derived from live authenticated sessions, never persisted.
+    public var connected: Bool
+    public var pairedAt: Int
+    public var lastUsedAt: Int?
+    public var source: ControlOutput.DirectSource
+
+    public init(device: String, name: String, kind: ControlOutput.DirectDeviceKind, connected: Bool, pairedAt: Int, lastUsedAt: Int? = nil, source: ControlOutput.DirectSource) {
+      self.device = device
+      self.name = name
+      self.kind = kind
+      self.connected = connected
+      self.pairedAt = pairedAt
+      self.lastUsedAt = lastUsedAt
+      self.source = source
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case device
+      case name
+      case kind
+      case connected
+      case pairedAt = "paired_at"
+      case lastUsedAt = "last_used_at"
+      case source
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.device = try container.decode(String.self, forKey: .device)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.kind = try container.decode(ControlOutput.DirectDeviceKind.self, forKey: .kind)
+      self.connected = try container.decode(Bool.self, forKey: .connected)
+      self.pairedAt = try container.decode(Int.self, forKey: .pairedAt)
+      self.lastUsedAt = try container.decodeIfPresent(Int.self, forKey: .lastUsedAt)
+      self.source = try container.decode(ControlOutput.DirectSource.self, forKey: .source)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(device, forKey: .device)
+      try container.encode(name, forKey: .name)
+      try container.encode(kind, forKey: .kind)
+      try container.encode(connected, forKey: .connected)
+      try container.encode(pairedAt, forKey: .pairedAt)
+      try container.encodeNullable(lastUsedAt, forKey: .lastUsedAt)
+      try container.encode(source, forKey: .source)
+    }
+  }
+
+
+  /// Display data supplied by the client. It has no effect on admission or authorization.
+  public enum DirectDeviceKind: RawRepresentable, Codable, Hashable, Sendable {
+    case phone
+    case tablet
+    case computer
+    case unknown
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "phone": self = .phone
+      case "tablet": self = .tablet
+      case "computer": self = .computer
+      case "unknown": self = .unknown
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .phone: "phone"
+      case .tablet: "tablet"
+      case .computer: "computer"
+      case .unknown: "unknown"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  public enum DirectFailure: RawRepresentable, Codable, Hashable, Sendable {
+    case directOffline
+    case directKeyUnavailable
+    case directIncompatible
+    case serviceLimited
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "direct_offline": self = .directOffline
+      case "direct_key_unavailable": self = .directKeyUnavailable
+      case "direct_incompatible": self = .directIncompatible
+      case "service_limited": self = .serviceLimited
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .directOffline: "direct_offline"
+      case .directKeyUnavailable: "direct_key_unavailable"
+      case .directIncompatible: "direct_incompatible"
+      case .serviceLimited: "service_limited"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// The outcome of a Direct operation, visible only on the connection that asked.
+  public indirect enum DirectResult: Codable, Equatable, Sendable {
+    case status(Status)
+    case devices(Devices)
+    /// Secret. The QR rows encode the URI, one character (0 or 1) per module, no quiet zone.
+    case invitation(Invitation)
+    /// A null client means no authenticated exchange awaits a decision yet.
+    case pending(Pending)
+    case applied(Applied)
+    /// A `kind` this build does not know, which a newer daemon of the same generation may send: ignored.
+    case unrecognized(String)
+
+    private enum DiscriminatorKey: String, CodingKey {
+      case tag = "kind"
+    }
+
+    /// The `kind` this value is written with.
+    public var tag: String {
+      switch self {
+      case .status: "status"
+      case .devices: "devices"
+      case .invitation: "invitation"
+      case .pending: "pending"
+      case .applied: "applied"
+      case .unrecognized(let tag): tag
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
+      switch tag {
+      case "status": self = .status(try Status(from: decoder))
+      case "devices": self = .devices(try Devices(from: decoder))
+      case "invitation": self = .invitation(try Invitation(from: decoder))
+      case "pending": self = .pending(try Pending(from: decoder))
+      case "applied": self = .applied(try Applied(from: decoder))
+      default: self = .unrecognized(tag)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      switch self {
+      case .status(let value): try value.encode(to: encoder)
+      case .devices(let value): try value.encode(to: encoder)
+      case .invitation(let value): try value.encode(to: encoder)
+      case .pending(let value): try value.encode(to: encoder)
+      case .applied(let value): try value.encode(to: encoder)
+      default: break
+      }
+      var container = encoder.container(keyedBy: DiscriminatorKey.self)
+      try container.encode(tag, forKey: .tag)
+    }
+
+    public struct Status: Codable, Equatable, Sendable {
+      public var revision: String
+      public var origin: String
+      public var enabled: Bool
+      public var service: ControlOutput.DirectService
+      public var failure: ControlOutput.DirectFailure?
+
+      public init(revision: String, origin: String, enabled: Bool, service: ControlOutput.DirectService, failure: ControlOutput.DirectFailure? = nil) {
+        self.revision = revision
+        self.origin = origin
+        self.enabled = enabled
+        self.service = service
+        self.failure = failure
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+        case origin
+        case enabled
+        case service
+        case failure
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+        self.origin = try container.decode(String.self, forKey: .origin)
+        self.enabled = try container.decode(Bool.self, forKey: .enabled)
+        self.service = try container.decode(ControlOutput.DirectService.self, forKey: .service)
+        self.failure = try container.decodeIfPresent(ControlOutput.DirectFailure.self, forKey: .failure)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(origin, forKey: .origin)
+        try container.encode(enabled, forKey: .enabled)
+        try container.encode(service, forKey: .service)
+        try container.encodeNullable(failure, forKey: .failure)
+      }
+    }
+
+    public struct Devices: Codable, Equatable, Sendable {
+      public var revision: String
+      public var devices: [ControlOutput.DirectDevice]
+
+      public init(revision: String, devices: [ControlOutput.DirectDevice]) {
+        self.revision = revision
+        self.devices = devices
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+        case devices
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+        self.devices = try container.decode([ControlOutput.DirectDevice].self, forKey: .devices)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(devices, forKey: .devices)
+      }
+    }
+
+    /// Secret. The QR rows encode the URI, one character (0 or 1) per module, no quiet zone.
+    public struct Invitation: Codable, Equatable, Sendable {
+      public var pairing: String
+      public var expiresAt: Int
+      public var uri: String
+      public var qr: [String]
+
+      public init(pairing: String, expiresAt: Int, uri: String, qr: [String]) {
+        self.pairing = pairing
+        self.expiresAt = expiresAt
+        self.uri = uri
+        self.qr = qr
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case pairing
+        case expiresAt = "expires_at"
+        case uri
+        case qr
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pairing = try container.decode(String.self, forKey: .pairing)
+        self.expiresAt = try container.decode(Int.self, forKey: .expiresAt)
+        self.uri = try container.decode(String.self, forKey: .uri)
+        self.qr = try container.decode([String].self, forKey: .qr)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(pairing, forKey: .pairing)
+        try container.encode(expiresAt, forKey: .expiresAt)
+        try container.encode(uri, forKey: .uri)
+        try container.encode(qr, forKey: .qr)
+      }
+    }
+
+    /// A null client means no authenticated exchange awaits a decision yet.
+    public struct Pending: Codable, Equatable, Sendable {
+      public var expiresAt: Int
+      public var client: ControlOutput.DirectClient?
+
+      public init(expiresAt: Int, client: ControlOutput.DirectClient? = nil) {
+        self.expiresAt = expiresAt
+        self.client = client
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case expiresAt = "expires_at"
+        case client
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.expiresAt = try container.decode(Int.self, forKey: .expiresAt)
+        self.client = try container.decodeIfPresent(ControlOutput.DirectClient.self, forKey: .client)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(expiresAt, forKey: .expiresAt)
+        try container.encodeNullable(client, forKey: .client)
+      }
+    }
+
+    public struct Applied: Codable, Equatable, Sendable {
+      public var revision: String
+
+      public init(revision: String) {
+        self.revision = revision
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+      }
+    }
+  }
+
+
+  public enum DirectService: RawRepresentable, Codable, Hashable, Sendable {
+    case off
+    case connecting
+    case online
+    case offline
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "off": self = .off
+      case "connecting": self = .connecting
+      case "online": self = .online
+      case "offline": self = .offline
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .off: "off"
+      case .connecting: "connecting"
+      case .online: "online"
+      case .offline: "offline"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// Observed ingress, with ambiguous owner channels reported as shared.
+  public struct DirectSource: Codable, Equatable, Sendable {
+    public var channel: ControlOutput.DirectChannel
+
+    public init(channel: ControlOutput.DirectChannel) {
+      self.channel = channel
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case channel
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.channel = try container.decode(ControlOutput.DirectChannel.self, forKey: .channel)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(channel, forKey: .channel)
+    }
+  }
+
+
   /// Which directory a project is placed in. [`DirectoryChoice`] is the caller's pick of one, and
   /// this is the bare name that results report.
   public enum DirectoryChoiceKind: RawRepresentable, Codable, Hashable, Sendable {
@@ -6809,6 +7296,12 @@ extension ControlOutput {
 
 
   public indirect enum Event: Codable, Equatable, Sendable {
+    /// Private reply to `direct`. Never broadcast or included in a snapshot.
+    case directResult(DirectResult)
+    /// Broadcast to every application client after the grant commits.
+    case directDevicePaired(DirectDevicePaired)
+    /// Invalidate cached status and roster on management connections.
+    case directAccessChanged(DirectAccessChanged)
     /// The first frame on every control connection, before the `snapshot`. Its shape is frozen
     /// across generations so that a client of any generation can read it: fields may be added,
     /// never removed or given another meaning.
@@ -7270,6 +7763,9 @@ extension ControlOutput {
     /// The `type` this value is written with.
     public var tag: String {
       switch self {
+      case .directResult: "direct_result"
+      case .directDevicePaired: "direct_device_paired"
+      case .directAccessChanged: "direct_access_changed"
       case .hello: "hello"
       case .sessionInterrupted: "session_interrupted"
       case .sessionModelSet: "session_model_set"
@@ -7410,6 +7906,9 @@ extension ControlOutput {
     public init(from decoder: any Decoder) throws {
       let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
       switch tag {
+      case "direct_result": self = .directResult(try DirectResult(from: decoder))
+      case "direct_device_paired": self = .directDevicePaired(try DirectDevicePaired(from: decoder))
+      case "direct_access_changed": self = .directAccessChanged(try DirectAccessChanged(from: decoder))
       case "hello": self = .hello(try Hello(from: decoder))
       case "session_interrupted": self = .sessionInterrupted(try SessionInterrupted(from: decoder))
       case "session_model_set": self = .sessionModelSet(try SessionModelSet(from: decoder))
@@ -7549,6 +8048,9 @@ extension ControlOutput {
 
     public func encode(to encoder: any Encoder) throws {
       switch self {
+      case .directResult(let value): try value.encode(to: encoder)
+      case .directDevicePaired(let value): try value.encode(to: encoder)
+      case .directAccessChanged(let value): try value.encode(to: encoder)
       case .hello(let value): try value.encode(to: encoder)
       case .sessionInterrupted(let value): try value.encode(to: encoder)
       case .sessionModelSet(let value): try value.encode(to: encoder)
@@ -7686,6 +8188,80 @@ extension ControlOutput {
       }
       var container = encoder.container(keyedBy: DiscriminatorKey.self)
       try container.encode(tag, forKey: .tag)
+    }
+
+    /// Private reply to `direct`. Never broadcast or included in a snapshot.
+    public struct DirectResult: Codable, Equatable, Sendable {
+      public var id: String?
+      public var result: ControlOutput.DirectResult
+
+      public init(id: String? = nil, result: ControlOutput.DirectResult) {
+        self.id = id
+        self.result = result
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case id
+        case result
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decodeIfPresent(String.self, forKey: .id)
+        self.result = try container.decode(ControlOutput.DirectResult.self, forKey: .result)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeNullable(id, forKey: .id)
+        try container.encode(result, forKey: .result)
+      }
+    }
+
+    /// Broadcast to every application client after the grant commits.
+    public struct DirectDevicePaired: Codable, Equatable, Sendable {
+      public var device: ControlOutput.DirectDevice
+
+      public init(device: ControlOutput.DirectDevice) {
+        self.device = device
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case device
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.device = try container.decode(ControlOutput.DirectDevice.self, forKey: .device)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(device, forKey: .device)
+      }
+    }
+
+    /// Invalidate cached status and roster on management connections.
+    public struct DirectAccessChanged: Codable, Equatable, Sendable {
+      public var revision: String
+
+      public init(revision: String) {
+        self.revision = revision
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+      }
     }
 
     /// The first frame on every control connection, before the `snapshot`. Its shape is frozen
@@ -14340,8 +14916,10 @@ extension ControlOutput {
     /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     public var exportProjects: Bool
+    /// Offer Direct management only when true on this connection. Absent means unavailable.
+    public var directAccess: Bool?
 
-    public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool) {
+    public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool, directAccess: Bool? = nil) {
       self.os = os
       self.pathStyle = pathStyle
       self.fileLinks = fileLinks
@@ -14350,6 +14928,7 @@ extension ControlOutput {
       self.keepAwake = keepAwake
       self.application = application
       self.exportProjects = exportProjects
+      self.directAccess = directAccess
     }
 
     enum CodingKeys: String, CodingKey {
@@ -14361,6 +14940,7 @@ extension ControlOutput {
       case keepAwake = "keep_awake"
       case application
       case exportProjects = "export_projects"
+      case directAccess = "direct_access"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -14373,6 +14953,7 @@ extension ControlOutput {
       self.keepAwake = try container.decode(Bool.self, forKey: .keepAwake)
       self.application = try container.decode(Bool.self, forKey: .application)
       self.exportProjects = try container.decode(Bool.self, forKey: .exportProjects)
+      self.directAccess = try container.decodeIfPresent(Bool.self, forKey: .directAccess)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -14385,6 +14966,7 @@ extension ControlOutput {
       try container.encode(keepAwake, forKey: .keepAwake)
       try container.encode(application, forKey: .application)
       try container.encode(exportProjects, forKey: .exportProjects)
+      try container.encodeIfPresent(directAccess, forKey: .directAccess)
     }
   }
 

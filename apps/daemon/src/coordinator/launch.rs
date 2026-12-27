@@ -120,6 +120,9 @@ pub(crate) async fn relaunch_session_telling(
     // working (a Claude Code instruction given as the launch prompt is reported by its hook). On
     // Codex that is also the only correct value available: its `SessionStart` hook does not fire
     // until the first prompt submission, so an optimistic `working` would never be corrected.
+    // The optimistic Idle row and its rollback belong to the same launch.
+    let daemon = state.admit_job()?;
+    let state = &*daemon;
     session.status = SessionStatus::Idle;
     session.ended_at = None;
     // Marked only here, once the refusals are past and whether the agent is handed a prompt is
@@ -156,7 +159,7 @@ pub(crate) async fn relaunch_session_telling(
 
     // The snapshot the caller resolved something from is the one the launch must use.
     match start_process(
-        state,
+        &daemon,
         claim,
         &session,
         &cwd,
@@ -593,13 +596,14 @@ fn launch_git_workflow_settings(
 /// one tier down to repeat after an early exit (`super::early_exit`). The launch outlives this
 /// call if it is dropped before the holder has answered: see [`run_launch`].
 pub(super) async fn start_process(
-    state: &Arc<AppState>,
+    daemon: &crate::state::DaemonState,
     claim: &crate::state::LaunchClaim,
     session: &Session,
     cwd: &Path,
     asked: LaunchAsked,
     launch: impl FnOnce(term::LaunchRequest) -> Result<term::Launch> + Send + 'static,
 ) -> Result<()> {
+    let state = &**daemon;
     let task = asked.task.as_deref();
     let resume_agent_session_id = asked.resume_agent_session_id.as_deref();
     let terminal_appearance = asked.terminal_appearance;
@@ -735,7 +739,7 @@ pub(super) async fn start_process(
     // started whether or not anyone is still waiting for it.
     let (report, outcome) = tokio::sync::oneshot::channel();
     tokio::spawn(run_launch(
-        state.clone(),
+        state.daemon_state(),
         claim.share(),
         pending_launch,
         request,
@@ -770,7 +774,7 @@ impl Asked {
 /// and starts watching it, then hands the outcome to `report`. Holds `claim` and the
 /// ledger's reservation until it is done, whoever is left to hear the outcome.
 async fn run_launch(
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
     claim: crate::state::LaunchClaim,
     _pending_launch: PendingLaunch,
     request: term::LaunchRequest,
@@ -995,9 +999,14 @@ pub(crate) async fn relaunch_after_early_exit(
     asked.highest_tier = tier;
     asked.early_exit = Some(exit);
     let launch = relauncher(state);
-    start_process(state, claim, &session, &cwd, asked, move |request| {
-        launch(request)
-    })
+    start_process(
+        &state.daemon_state(),
+        claim,
+        &session,
+        &cwd,
+        asked,
+        move |request| launch(request),
+    )
     .await?;
     if previous_status != SessionStatus::Starting {
         if let Some(restored) = state.store.update_session_lifecycle_if(

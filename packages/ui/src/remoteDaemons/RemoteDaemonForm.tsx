@@ -147,7 +147,9 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
   const t = useT();
   const fromAnotherNetworkUrl = useDocsUrl(DOCS_LINKS.fromAnotherNetwork);
   const fingerprintLabelId = useId();
+  const addingSsh = !!entry?.direct && !entry.host;
   const saved = fieldsOf(entry, lentBy);
+  const [changedHost, setChangedHost] = useState<RemoteDaemonEntryInput>();
   const [draft, setDraft] = useState<Partial<Fields>>({});
   const [fillingIn, setFillingIn] = useState(false);
   // The fields that were edited and then left, which say what is wrong with them; and a Save pressed on a form that was
@@ -191,12 +193,19 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
   const dirty = (Object.keys(fields) as (keyof Fields)[]).some((key) => differs(key, fields, saved));
   const portNumber = fields.port.trim() ? parsePort(fields.port) : null;
   const portReference = <InlineReference>{t("remoteDaemons.form.port")}</InlineReference>;
-  const hostError = !fields.host.trim()
+  const linkError = (value: string) => value.includes("octoboard+direct://")
+    ? <Message id="remoteDaemons.direct.wrongField" params={{ direct: <InlineReference>{t("settings.direct.label")}</InlineReference> }} />
+    : undefined;
+  const nameError = linkError(fields.name);
+  const userError = linkError(fields.user);
+  const keyError = fields.auth === "key" ? linkError(fields.keyPath) : undefined;
+  const pathError = linkError(fields.octoboarddPath);
+  const hostError = linkError(fields.host) ?? (!fields.host.trim()
     ? t("remoteDaemons.form.host.required")
     : hostCarriesPort(fields.host)
       ? <Message id="remoteDaemons.form.host.withPort" params={{ port: portReference }} />
-      : undefined;
-  const portError = portNumber === undefined ? t("remoteDaemons.form.port.invalid") : undefined;
+      : undefined);
+  const portError = linkError(fields.port) ?? (portNumber === undefined ? t("remoteDaemons.form.port.invalid") : undefined);
   const lender = lenders.find((one) => one.id === fields.lentBy && hasProvenKey(one));
   const lenderError = fields.auth === "lent" && !lender ? t("remoteDaemons.lentKey.device.required") : undefined;
   const lenderOptions = lenders.map((one): Option<string> => {
@@ -205,7 +214,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
     const note = proven ? userAtHost({ host: one.host, user: signedInUser(one) }) : t("remoteDaemons.lentKey.device.notProven");
     return { value: one.id, label: one.name, detail: note, reason: { state: note }, isDisabled: !proven };
   });
-  const valid = !hostError && !portError && !lenderError;
+  const valid = !nameError && !userError && !keyError && !pathError && !hostError && !portError && !lenderError;
   const example = (value: string) => t("common.example", { example: value });
   const sshConfig = <InlineReference monospace>{SSH_CONFIG}</InlineReference>;
   const hostDescription = <Message id="remoteDaemons.form.host.description" params={{ config: sshConfig }} />;
@@ -227,7 +236,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
       octoboarddPath: parsed.octoboarddPath ?? "",
       // Details that carry no fingerprint leave a pinned one in place: a pin is removed only by Clear.
       ...(parsed.fingerprint ? { fingerprint: parsed.fingerprint } : {}),
-      ...(parsed.name ? { name: parsed.name } : {}),
+      ...(parsed.name && !addingSsh ? { name: parsed.name } : {}),
     });
   };
 
@@ -270,6 +279,10 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
       fingerprint: fields.fingerprint,
       octoboarddPath: fields.octoboarddPath.trim() || null,
     };
+    if (entry?.direct && entry.host && (entry.host !== input.host || entry.port !== input.port || entry.user !== input.user || entry.fingerprint !== input.fingerprint)) {
+      setChangedHost(input);
+      return;
+    }
     void run(() => save(input, undefined, fields.auth === "lent" ? fields.lentBy : null));
   };
 
@@ -293,6 +306,10 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
 
   return (
     <>
+      {changedHost && <ConfirmDialog title={t("remoteDaemons.direct.verifyHost")} message={t("remoteDaemons.direct.verifyMessage")} confirmLabel={t("common.save")} errorTitle={t("remoteDaemons.error.failed.title")} onCancel={() => setChangedHost(undefined)} onConfirm={async () => {
+        await save(changedHost, undefined, fields.auth === "lent" ? fields.lentBy : null);
+        setChangedHost(undefined);
+      }} />}
       <form
         ref={formRef}
         className="flex flex-col gap-6"
@@ -302,7 +319,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
         }}
       >
         <FormCard
-          title={t("remoteDaemons.form.section.connection")}
+          title={t(entry?.direct ? "remoteDaemons.direct.ssh" : "remoteDaemons.form.section.connection")}
           action={(
             <BareButton
               className="min-h-9 cursor-pointer rounded-sm px-3 text-sm text-(--tint-accent-fg) underline underline-offset-2 outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus md:min-h-8"
@@ -313,15 +330,15 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
             </BareButton>
           )}
         >
-          <TextInput label={t("remoteDaemons.form.name")} value={fields.name} onChange={(name) => change({ name })} placeholder={t("remoteDaemons.form.name.placeholder")} autoFocus={autoFocus} />
+          {!addingSsh && <TextInput label={t("remoteDaemons.form.name")} value={fields.name} errorMessage={marks.shown("name", nameError)} onBlur={() => marks.leave("name")} onChange={(name) => change({ name })} placeholder={t("remoteDaemons.form.name.placeholder")} autoFocus={autoFocus} />}
           {/* The address in the order it is written, user, host, port, in one row where it fits, and stacked where it does
               not; the row mirrors in right-to-left like any row of controls, the fields' own text staying left to right. */}
           <div className="flex flex-col gap-5 @md:flex-row">
             <div className="min-w-0 @md:w-40 @md:shrink-0">
-              <TextInput label={t("remoteDaemons.form.user")} value={fields.user} onChange={(user) => change({ user })} placeholder={t("remoteDaemons.form.user.placeholder")} ltrValue />
+              <TextInput label={t("remoteDaemons.form.user")} value={fields.user} errorMessage={marks.shown("user", userError)} onBlur={() => marks.leave("user")} onChange={(user) => change({ user })} placeholder={t("remoteDaemons.form.user.placeholder")} ltrValue />
             </div>
             <div className="min-w-0 flex-1">
-              <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} labelHelp={hostHelp} description={hostDescription} ltrValue errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
+              <TextInput autoFocus={addingSsh && autoFocus} label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} labelHelp={hostHelp} description={hostDescription} ltrValue errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
             </div>
             <div className="@md:w-28 @md:shrink-0">
               <TextInput label={t("remoteDaemons.form.port")} value={fields.port} onChange={(port) => change({ port })} placeholder={EXAMPLES.port} dir="ltr" errorMessage={marks.shown("port", portError)} onBlur={() => marks.leave("port")} />
@@ -355,7 +372,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
           {fields.auth === "key" && (
             <TextInput
               label={t("remoteDaemons.form.keyPath")}
-              value={fields.keyPath}
+              value={fields.keyPath} errorMessage={marks.shown("keyPath", keyError)} onBlur={() => marks.leave("keyPath")}
               onChange={(keyPath) => change({ keyPath })}
               placeholder={EXAMPLES.keyPath}
               dir="ltr"
@@ -370,7 +387,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
         <FormCard title={t("remoteDaemons.form.section.advanced")}>
           <TextInput
             label={t("remoteDaemons.form.octoboardd")}
-            value={fields.octoboarddPath}
+            value={fields.octoboarddPath} errorMessage={marks.shown("octoboarddPath", pathError)} onBlur={() => marks.leave("octoboarddPath")}
             onChange={(octoboarddPath) => change({ octoboarddPath })}
             placeholder={t("remoteDaemons.form.octoboardd.placeholder")}
             description={<Message id="remoteDaemons.form.octoboardd.description" params={{ octoboardd: <InlineReference monospace>octoboardd</InlineReference> }} />}

@@ -182,3 +182,36 @@ fn the_current_schema_holds_against_itself() {
     };
     assert_eq!(check(GENERATION, &current, &released), Vec::<String>::new());
 }
+
+/// Even a generation change must leave the initial frame readable and the public SSH code intact.
+#[test]
+fn hello_and_ssh_details_keep_their_released_shape_across_generations() {
+    fn shapes(schema: &Value) -> [&Value; 2] {
+        let defs = &schema["$defs"];
+        let hello = defs["Event"]["oneOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|event| event["properties"]["type"]["const"] == "hello")
+            .unwrap();
+        let details = &defs["ConnectionDetails"];
+        assert!(details.is_object());
+        [hello, details]
+    }
+    let released = read_released();
+    let name = "control-output.schema.json";
+    let current = super::schema::rendered_files()
+        .into_iter()
+        .find(|(file, _, _)| *file == name)
+        .unwrap()
+        .2;
+    for (old, new) in shapes(&released.files[name])
+        .into_iter()
+        .zip(shapes(&current))
+    {
+        assert_eq!(
+            compare(name, Direction::Output, old, new),
+            Vec::<String>::new()
+        );
+    }
+}

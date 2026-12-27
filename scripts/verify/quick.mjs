@@ -58,6 +58,7 @@ export const UI_DISK_TESTS_COVERED = [
   "src/sessions/order.test.ts",
   "src/sessions/sessionLabel.test.ts",
   "src/settings/commandLineTool.test.ts",
+  "src/settings/directOrigin.test.ts",
   "src/agents/modelFamilyCases.test.ts",
   "src/settings/extensions/connectorFieldCases.test.ts",
   "scripts/generate-licenses.test.mjs",
@@ -86,6 +87,7 @@ export const UI_READERS = [
   { match: "apps/desktop/src-tauri/src/command_line/macos.rs", tests: ["src/settings/commandLineTool.test.ts"] },
   { match: "apps/desktop/src-tauri/src/remote/ssh.rs", tests: ["src/remoteDaemons/sshDestination.test.ts"] },
   { match: "apps/desktop/src-tauri/src/remote/ssh_config.rs", tests: ["src/remoteDaemons/sshDestination.test.ts"] },
+  { match: "contracts/direct/v1/default-origin.txt", tests: ["src/settings/directOrigin.test.ts"] },
   { match: "LICENSE", tests: ["src/appConfig.test.ts"] },
 ];
 
@@ -119,7 +121,7 @@ export function uiTests(files, exists = () => true) {
 
 // The files that declare wire types, which derive `TS` and `JsonSchema` together.
 const WIRE_TYPE_FILES = [
-  "src/protocol/accounts.rs", "src/protocol/agent_cli.rs", "src/protocol/attachments.rs", "src/protocol/agents.rs", "src/protocol/browse.rs", "src/protocol/composer.rs", "src/protocol/configuration.rs", "src/protocol/conversation.rs", "src/protocol/daemon_update.rs", "src/protocol/events.rs", "src/protocol/extension_rules.rs",
+  "src/protocol/accounts.rs", "src/protocol/agent_cli.rs", "src/protocol/attachments.rs", "src/protocol/agents.rs", "src/protocol/browse.rs", "src/protocol/composer.rs", "src/protocol/configuration.rs", "src/protocol/conversation.rs", "src/protocol/daemon_update.rs", "src/protocol/direct/mod.rs", "src/protocol/events.rs", "src/protocol/extension_rules.rs",
   "src/protocol/extensions.rs",
   "src/protocol/git_workflow.rs", "src/protocol/history.rs", "src/protocol/host.rs", "src/protocol/interaction.rs", "src/protocol/mcp_inventory.rs", "src/protocol/memory.rs", "src/protocol/models.rs", "src/protocol/page_content/chart.rs",
   "src/protocol/page_content/mod.rs", "src/protocol/path_links.rs", "src/protocol/processes.rs",
@@ -145,6 +147,7 @@ export const CRATE_WIDE_TESTS = {
     { filter: "layering_tests::", test: "a_temporary_file_is_named_after_the_whole_name_of_the_file_it_becomes", why: "scans every source file for a temporary named with `with_extension` or `set_extension`", covers: ["src/layering_tests/source_rules.rs"] },
   ],
   native: [],
+  direct: [],
 };
 
 // Markdown a crate reads with `include_str!`, as the module filters of the files that read it (null for a file bound to
@@ -157,7 +160,7 @@ export const RUST_MARKDOWN_READERS = {
   "apps/daemon/src/extensions/built_in/orchestration/skills/orchestrate-child-sessions/SKILL.md": { crate: "daemon", filters: ["extensions::"] },
 };
 
-// `targets` selects every test target of the crate (the daemon is one binary; the desktop crate a library and its
+// `targets` selects every test target of an application crate (the daemon is one binary; the desktop crate a library and its
 // binary, with no doctests) while the whole workspace stays selected. Selecting the package with `-p` instead would
 // resolve the dependencies' features for that crate alone, which builds a second copy of every dependency whose
 // features differ and of the crate itself, beside the one the workspace runs use. `quick.test.mjs` fails when a crate
@@ -165,6 +168,9 @@ export const RUST_MARKDOWN_READERS = {
 export const CRATES = {
   daemon: { dir: "apps/daemon/", targets: ["--bin", "octoboardd"] },
   native: { dir: "apps/desktop/src-tauri/", targets: ["--lib", "--bin", "octoboard"] },
+  // Transport tests exercise several modules through the public API. Filtering
+  // by the changed module would skip the loopback tests in src/tests.rs.
+  direct: { dir: "packages/direct/", targets: ["-p", "octoboard-direct"], wholeCrate: true },
 };
 
 // The module a crate source file belongs to as a libtest filter, or null when the file is not
@@ -180,7 +186,7 @@ export function moduleFilter(relative) {
 
 // What each crate's tests need for `files`: null (nothing), "full" or the list of module filters.
 export function rustChanges(files, markdownReaders = RUST_MARKDOWN_READERS) {
-  const need = { daemon: null, native: null };
+  const need = Object.fromEntries(Object.keys(CRATES).map((name) => [name, null]));
   const add = (crate, change) => {
     if (need[crate] === "full") return;
     if (change === "full") need[crate] = "full";
@@ -193,7 +199,7 @@ export function rustChanges(files, markdownReaders = RUST_MARKDOWN_READERS) {
       continue;
     }
     const crate = Object.keys(CRATES).find((name) => file.startsWith(CRATES[name].dir));
-    const module = crate && file.endsWith(".rs") ? moduleFilter(file.slice(CRATES[crate].dir.length)) : null;
+    const module = crate && !CRATES[crate].wholeCrate && file.endsWith(".rs") ? moduleFilter(file.slice(CRATES[crate].dir.length)) : null;
     if (module) {
       add(crate, module);
       continue;
@@ -206,7 +212,7 @@ export function rustChanges(files, markdownReaders = RUST_MARKDOWN_READERS) {
 }
 
 // The Rust test run for `files`: `{ mode: "skip" }`, `{ mode: "full", why }` or `{ mode: "related", args }` with
-// the arguments for `scripts/cargo.mjs test`. The whole workspace stays selected, as in the full suite, so the
+// the arguments for `scripts/cargo.mjs test`. The application crates keep the workspace selected so the
 // crates share one feature set and one build; one crate alone is narrowed to its test targets. Module filters of a
 // crate come with its `CRATE_WIDE_TESTS`. A crate that needs its full tests next to filters for the other makes the
 // whole workspace's tests run, since one `cargo test` cannot apply filters to one crate only.

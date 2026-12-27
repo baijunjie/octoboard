@@ -17,7 +17,7 @@ import { SettingRow } from "./SettingRow";
 import { SettingsGroup } from "./SettingsGroup";
 
 /**
- * The Access section's This computer's browser group, only where the daemon has a browser port (`hasBrowserPort`): the
+ * The Access section's Browser group, only where the daemon has a browser port (`hasBrowserPort`): the
  * Allow browser access switch (its confirmation adds that another user of the computer can take the browser port while
  * the app is not running), why the port could not be opened, while it could not, the browser port with the action that
  * changes it (taking effect at once and disconnecting the pages open at the old port, which says so when the port is
@@ -25,18 +25,18 @@ import { SettingsGroup } from "./SettingsGroup";
  * Copy and an action that opens it in the default browser. `announce` is for a failure that appears after the section
  * has painted.
  */
-export function BrowserAccessGroup({ remoteAccess, announce }: { remoteAccess: BrowserPortAccess; announce: boolean }): React.ReactElement {
+export function BrowserAccessGroup({ remoteAccess, announce, children }: { remoteAccess: BrowserPortAccess; announce: boolean; children?: React.ReactNode }): React.ReactElement {
   const t = useT();
   const [changingPort, setChangingPort] = useState(false);
   const { browser_allowed: browserAllowed, browser_failure: browserFailure, browser_port: browserPort } = remoteAccess;
   const localAddress = servedBrowserAddress(remoteAccess);
 
   return (
-    <SettingsGroup title="settings.remoteAccess.group.browser">
+    <SettingsGroup title="settings.remoteAccess.group.browsers">
       <AccessSwitchRow
         searchId="remote-access.browser-allow"
         label={t("settings.remoteAccess.browserAccess.label")}
-        description={t(browserAllowed ? "settings.remoteAccess.browserAccess.on" : "settings.remoteAccess.browserAccess.off")}
+        description={t(browserAllowed ? "settings.remoteAccess.browserScopeOn" : "settings.remoteAccess.browserScope")}
         allowed={browserAllowed}
         setting="set_browser_access"
         failedTitle={t("settings.remoteAccess.browserAccess.failedTitle")}
@@ -57,7 +57,7 @@ export function BrowserAccessGroup({ remoteAccess, announce }: { remoteAccess: B
         label={t("settings.remoteAccess.port.label")}
         description={
           <>
-            {t("settings.browserAccess.port.description")}
+            {t("settings.remoteAccess.portChange")}
             <span className="block"><Message id="settings.remoteAccess.port.current" params={{ port: String(browserPort) }} /></span>
           </>
         }
@@ -69,7 +69,7 @@ export function BrowserAccessGroup({ remoteAccess, announce }: { remoteAccess: B
       {localAddress !== null && (
         <SettingRow
           searchId="remote-access.browser-local"
-          label={t("settings.remoteAccess.local.label")}
+          label={t("settings.remoteAccess.openHere")}
           description={t("settings.remoteAccess.local.description")}
           below={
             <CopyCommand
@@ -81,6 +81,7 @@ export function BrowserAccessGroup({ remoteAccess, announce }: { remoteAccess: B
           }
         />
       )}
+      {children}
       {changingPort && <PortDialog initialPort={browserPort} onClose={() => setChangingPort(false)} />}
     </SettingsGroup>
   );

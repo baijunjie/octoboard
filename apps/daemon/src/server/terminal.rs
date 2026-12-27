@@ -36,6 +36,9 @@ pub(super) async fn term_ws(
     State(state): State<Arc<AppState>>,
     Extension(admission): Extension<Admission>,
 ) -> impl IntoResponse {
+    if !admission.application() {
+        return axum::http::StatusCode::FORBIDDEN.into_response();
+    }
     ws.on_upgrade(move |socket| handle_term(socket, state, session_id, request.history, admission))
 }
 
@@ -337,7 +340,7 @@ struct Writing {
     carried: Carried,
 }
 
-fn start_input_write(terminal: Terminal, frame: InputFrame) -> Writing {
+fn start_input_write(terminal: Terminal, frame: InputFrame, admission: Admission) -> Writing {
     let carried = match &frame {
         InputFrame::User(data) => Carried {
             bytes: data.len(),
@@ -351,6 +354,15 @@ fn start_input_write(terminal: Terminal, frame: InputFrame) -> Writing {
         },
     };
     let task = tokio::task::spawn_blocking(move || {
+        if !admission.application() {
+            return (
+                frame,
+                Err(crate::platform::term::PartialWrite {
+                    written: 0,
+                    error: std::io::ErrorKind::PermissionDenied.into(),
+                }),
+            );
+        }
         let result = match &frame {
             InputFrame::User(data) => terminal.write_input(data),
             InputFrame::Reply(data) => terminal.write_reply(data),
@@ -484,8 +496,15 @@ async fn handle_term(
                 user_ready = false;
             }
             if let Some(frame) = deferred.next(user_ready) {
-                writing = Some(start_input_write(terminal.clone(), frame));
+                writing = Some(start_input_write(
+                    terminal.clone(),
+                    frame,
+                    admission.clone(),
+                ));
             }
+        }
+        if !admission.application() {
+            break;
         }
         tokio::select! {
             incoming = socket.recv(), if deferred.bytes < 64 * 1024 * 1024 => {

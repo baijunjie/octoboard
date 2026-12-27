@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:octoboard:direct:v1",
+  "title": "Octoboard Direct v1",
+  "description": "Validate against the indicated definition for the channel. Cross-field, canonical encoding, size, state and signature checks are required in addition to this schema.",
+  "oneOf": [
+    { "$ref": "#/$defs/invitation" },
+    { "$ref": "#/$defs/admission" },
+    { "$ref": "#/$defs/signal" },
+    { "$ref": "#/$defs/refusal" },
+    { "$ref": "#/$defs/peer" }
+  ],
+  "$defs": {
+    "v": { "const": 1 },
+    "time": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "bytes32": { "type": "string", "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" },
+    "signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]{85}[AQgw]$" },
+    "origin": { "type": "string", "maxLength": 267, "pattern": "^wss://[a-z0-9.-]+(:[1-9][0-9]{0,4})?$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$" },
+    "role": { "enum": ["computer", "client"] },
+    "mode": { "enum": ["pair", "reconnect"] },
+    "invitation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["v", "name", "origin", "room", "computer", "secret", "admission_seed", "issued_at", "expires_at", "ssh", "signature"],
+      "properties": {
+        "v": { "$ref": "#/$defs/v" },
+        "name": { "$ref": "#/$defs/name" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "room": { "$ref": "#/$defs/bytes32" },
+        "computer": { "$ref": "#/$defs/bytes32" },
+        "secret": { "$ref": "#/$defs/bytes32" },
+        "admission_seed": { "$ref": "#/$defs/bytes32" },
+        "issued_at": { "$ref": "#/$defs/time" },
+        "expires_at": { "$ref": "#/$defs/time" },
+        "ssh": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^octoboard\\+ssh://", "maxLength": 512 }] },
+        "signature": { "$ref": "#/$defs/signature" }
+      }
+    },
+    "admission": {
+      "type": "object", "additionalProperties": false,
+      "required": ["v", "role", "mode", "room", "origin", "client", "nonce", "expires_at", "signature"],
+      "properties": {
+        "v": { "$ref": "#/$defs/v" },
+        "role": { "$ref": "#/$defs/role" },
+        "mode": { "$ref": "#/$defs/mode" },
+        "room": { "$ref": "#/$defs/bytes32" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "client": { "$ref": "#/$defs/bytes32" },
+        "nonce": { "$ref": "#/$defs/bytes32" },
+        "expires_at": { "$ref": "#/$defs/time" },
+        "signature": { "$ref": "#/$defs/signature" }
+      }
+    },
+    "context": {
+      "type": "object", "additionalProperties": false,
+      "required": ["v", "mode", "room", "origin", "deadline", "attempt", "invitation"],
+      "properties": {
+        "v": { "$ref": "#/$defs/v" },
+        "mode": { "$ref": "#/$defs/mode" },
+        "room": { "$ref": "#/$defs/bytes32" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "deadline": { "$ref": "#/$defs/time" },
+        "attempt": { "$ref": "#/$defs/bytes32" },
+        "invitation": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/bytes32" }] }
+      },
+      "if": { "properties": { "mode": { "const": "pair" } } },
+      "then": { "properties": { "invitation": { "$ref": "#/$defs/bytes32" } } },
+      "else": { "properties": { "invitation": { "type": "null" } } }
+    },
+    "candidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ip", "port"],
+      "properties": {
+        "ip": { "type": "string", "pattern": "^([A-Za-z0-9_-]{5}[AQgw]|[A-Za-z0-9_-]{21}[AQgw])$" },
+        "port": { "type": "integer", "minimum": 1024, "maximum": 65535 }
+      }
+    },
+    "offer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "max_version", "identity", "challenge", "fingerprint", "candidates", "signature", "mac"],
+      "properties": {
+        "kind": { "const": "offer" },
+        "max_version": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "identity": { "$ref": "#/$defs/bytes32" },
+        "challenge": { "$ref": "#/$defs/bytes32" },
+        "fingerprint": { "$ref": "#/$defs/bytes32" },
+        "candidates": { "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": { "$ref": "#/$defs/candidate" } },
+        "signature": { "$ref": "#/$defs/signature" },
+        "mac": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/bytes32" }] }
+      }
+    },
+    "proof": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "exchange", "signature"],
+      "properties": {
+        "kind": { "const": "proof" },
+        "exchange": { "$ref": "#/$defs/bytes32" },
+        "signature": { "$ref": "#/$defs/signature" }
+      }
+    },
+    "signal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["context", "role", "body", "signature"],
+      "properties": {
+        "context": { "$ref": "#/$defs/context" },
+        "role": { "$ref": "#/$defs/role" },
+        "body": { "oneOf": [{ "$ref": "#/$defs/offer" }, { "$ref": "#/$defs/proof" }] },
+        "signature": { "$ref": "#/$defs/signature" }
+      },
+      "if": { "properties": { "body": { "properties": { "kind": { "const": "offer" } } } } },
+      "then": {
+        "if": { "properties": { "context": { "properties": { "mode": { "const": "pair" } } } } },
+        "then": { "properties": { "body": { "properties": { "mac": { "$ref": "#/$defs/bytes32" } } } } },
+        "else": { "properties": { "body": { "properties": { "mac": { "type": "null" } } } } }
+      }
+    },
+    "refusal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["v", "error"],
+      "properties": {
+        "v": { "$ref": "#/$defs/v" },
+        "error": { "enum": ["invalid", "expired", "replay", "busy", "offline", "limited", "disabled", "incompatible"] }
+      }
+    },
+    "peer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["v", "exchange", "body"],
+      "properties": {
+        "v": { "$ref": "#/$defs/v" },
+        "exchange": { "$ref": "#/$defs/bytes32" },
+        "body": {
+          "oneOf": [
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "profile", "client", "commitment"],
+              "properties": {
+                "kind": { "const": "enroll" },
+                "commitment": { "$ref": "#/$defs/bytes32" },
+                "profile": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["kind", "name"],
+                  "properties": {
+                    "name": { "$ref": "#/$defs/name" },
+                    "kind": { "type": "string", "maxLength": 8, "enum": ["phone", "tablet", "computer", "unknown"] }
+                  }
+                },
+                "client": { "$ref": "#/$defs/bytes32" }
+              }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "Ns"],
+              "properties": { "kind": { "const": "challenge" }, "Ns": { "$ref": "#/$defs/bytes32" } }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "Nc"],
+              "properties": { "kind": { "const": "reveal" }, "Nc": { "$ref": "#/$defs/bytes32" } }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind"],
+              "properties": { "kind": { "const": "committed" } }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "device", "room"],
+              "properties": {
+                "kind": { "const": "approved" },
+                "device": { "$ref": "#/$defs/bytes32" },
+                "room": { "$ref": "#/$defs/bytes32" }
+              }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "device"],
+              "properties": {
+                "kind": { "enum": ["resume", "ready"] },
+                "device": { "$ref": "#/$defs/bytes32" }
+              }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "code"],
+              "properties": {
+                "kind": { "const": "close" },
+                "code": { "enum": ["cancelled", "expired", "rejected", "replay", "revoked", "disabled", "busy", "incompatible", "failed"] }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

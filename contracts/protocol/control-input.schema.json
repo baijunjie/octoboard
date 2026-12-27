@@ -909,6 +909,202 @@
       ],
       "description": "Which release line the daemon's update check follows (`Settings.daemon_update_channel`)."
     },
+    "DirectOperation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "status"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "enable"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "origin"
+          ],
+          "description": "Set the WSS origin and turn on Direct after confirmation. A pinned origin cannot be moved."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "disable"
+            }
+          },
+          "required": [
+            "kind",
+            "revision"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "detached": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "issue"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "detached"
+          ],
+          "description": "A detached handle is available only on the local launch-key path for scripted pairing."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "pending"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "cancel"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "exchange": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "approve"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing",
+            "exchange",
+            "device",
+            "code"
+          ],
+          "description": "Echo the exact pending client and the code the owner compared."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "exchange": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "reject"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing",
+            "exchange",
+            "device",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "list"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "revoke"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "device"
+          ]
+        }
+      ],
+      "description": "A management operation. The daemon derives authority and source from the live connection."
+    },
     "DirectoryChoice": {
       "oneOf": [
         {
@@ -5317,6 +5513,23 @@
             "type"
           ],
           "description": "Restarts the daemon in place, the planned restart `octoboardd restart` makes: every session\nkeeps running under the daemon that takes over, on the same address. Answered with `ack`;\nthe connection then closes and comes back to the new daemon. Refused with\n`daemon_update_unavailable` where this daemon does not update itself,\n`daemon_update_running` while it downloads an update, `daemon_shutting_down` while a stop,\nrestart or handover is under way, `holders_in_service` where a service manager runs the\ndaemon and a holder running programs is inside the daemon's own systemd service, and\n`agent_update_running` while an update of an agent's CLI runs. A client that restarts after\nan update asks `handover_check` first, to tell the user which sessions the restart\ninterrupts."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "$ref": "#/$defs/DirectOperation"
+            },
+            "type": {
+              "type": "string",
+              "const": "direct"
+            }
+          },
+          "required": [
+            "type",
+            "operation"
+          ],
+          "description": "Manage Direct on an authorized owner connection. Answered privately with `direct_result`."
         },
         {
           "type": "object",

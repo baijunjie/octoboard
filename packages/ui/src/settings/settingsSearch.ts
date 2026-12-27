@@ -10,10 +10,10 @@ import { windowKind, type PlatformAdapter } from "../platform";
 import type { RemoteAccess, Settings } from "../protocol";
 import { SESSION_ORDER_WORDS } from "../sessions/orderWording";
 import { ALL_COMMANDS, clientCapabilities, isAvailable, SHORTCUT_GROUPS } from "../shortcuts/commands";
-import { anyServing, browserPortFailed, hasBrowserPort, servedBrowserAddress, servedConnection, servedForwardCommand } from "./accessState";
+import { anyServing, hasBrowserPort, servedBrowserAddress, servedConnection, servedForwardCommand } from "./accessState";
 import { COMMAND_LINE_DIRECTORIES, COMMAND_LINE_TOOL } from "./commandLineTool";
 import type { SettingsSectionId } from "./sections";
-import { sshServerNames, sshServerWords } from "./sshServerWords";
+import { sshServerWords } from "./sshServerWords";
 
 /** What decides which settings a section shows: the platform's capabilities, whether the daemon's host can be held
  * awake, whether the daemon is a desktop application's own, the daemon's settings, and what the reads of the system
@@ -30,6 +30,7 @@ export interface SettingsSearchContext {
   /** Where remote access and browser access stand, which decides what the Access section shows
    * beyond its switches (null where the daemon offers none, when the section is not listed at all). */
   remoteAccess: RemoteAccess | null;
+  direct?: boolean;
   /** What each read says of the settings that wait on it, as the section decides it (see `searchReads`): a row with
    * no capability to read from is never counted, and one with it is counted from the answer on. */
   reads: {
@@ -87,9 +88,16 @@ const REPOSITORY: PlainMessageKey = "settings.git.group.repository";
 const DEVELOPMENT: PlainMessageKey = "settings.git.group.development";
 const PROTECTION: PlainMessageKey = "settings.git.group.protection";
 const SORTING: PlainMessageKey = "settings.sort.group";
-const BROWSER: PlainMessageKey = "settings.remoteAccess.group.browser";
-const OTHER_COMPUTERS: PlainMessageKey = "settings.remoteAccess.group.others";
-const KEY: PlainMessageKey = "settings.remoteAccess.group.key";
+const browsers: PlainMessageKey = "settings.remoteAccess.group.browsers";
+const appGroup: PlainMessageKey = "settings.remoteAccess.group.app";
+const loginGroup: PlainMessageKey = "settings.remoteAccess.group.login";
+
+function desktopAccess<const Id extends string>(entries: SettingsSearchEntry<Id>[]): SettingsSearchEntry<Id>[] {
+  return entries.map((entry) => ({
+    ...entry,
+    shown: (context) => context.remoteAccess !== null && (context.platform.kind !== "browser" || windowKind() === "remote") && (entry.shown?.(context) ?? true),
+  }));
+}
 
 /** Whether sessions work on a branch of their own, without which the Git section hides the items that shape it. */
 const ownBranch = ({ settings }: SettingsSearchContext) => settings.git_workflow.development !== "in_place";
@@ -248,141 +256,121 @@ const INDEX = {
       shown: ({ platform, reads }) => platform.macosPermissions !== undefined && reads.macosPermissionsUnreadable,
     },
   ],
-  // Listed only in the application's windows for a daemon that offers it (`remoteAccessOffered`), so the section's own
-  // entries need no `shown` for that; the browser port decides the This computer's browser group and the Open in a
-  // browser block, and what the daemon is doing the rest. A remote window's read-only section (`windowKind`) has
-  // no browser group, SSH server row, switch, port or local address, and states the ways in instead.
+  // Direct depends on the authenticated capability. Browser and SSH rows are desktop-only.
+  // Remote windows replace the switches with states and omit the system and shared key controls.
   "remote-access": [
-    { id: "remote-access.browser-allow", label: "settings.remoteAccess.browserAccess.label", description: ["settings.remoteAccess.browserAccess.on", "settings.remoteAccess.browserAccess.off"], group: BROWSER, shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) },
-    // What the section says in place of the address when the browser port could not be served, found by its reasons.
-    {
-      id: "remote-access.browser-failed",
-      label: "settings.remoteAccess.failed.titleBrowser",
-      description: [
-        "settings.remoteAccess.failed.noUi",
-        "settings.remoteAccess.failed.ownerKeyFailed",
-        "settings.remoteAccess.failed.portInUse",
-        "settings.remoteAccess.failed.portIsDaemons",
-        "settings.remoteAccess.failed.portInUseThere",
-        "settings.remoteAccess.failed.portIsDaemonsThere",
-        "settings.remoteAccess.failed.portFailed",
-      ],
-      // Under the browser group's port in the window that has one, under Other computers in a remote window, which has not.
-      group: () => (windowKind() === "remote" ? OTHER_COMPUTERS : BROWSER),
-      shown: ({ remoteAccess }) => remoteAccess?.browser_failure != null,
-    },
-    // The current port is the row's value, not searched.
-    { id: "remote-access.browser-port", label: "settings.remoteAccess.port.label", description: ["settings.browserAccess.port.description"], group: BROWSER, shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) },
-    // The address for a browser on this computer, shown where the daemon serves the browser at its own port.
-    {
-      id: "remote-access.browser-local",
-      label: "settings.remoteAccess.local.label",
-      description: ["settings.remoteAccess.local.description"],
-      group: BROWSER,
-      shown: ({ remoteAccess }) => windowKind() !== "remote" && servedBrowserAddress(remoteAccess) !== null,
-    },
-    // Worded by the system's name for its SSH server; the daemon whose section it is runs on this computer.
-    {
-      id: "remote-access.remote-login",
-      label: (t) => t(sshServerWords(daemonOs()).label),
-      // Said for the application alone, or for the application and a browser where the daemon has a browser port.
-      description: [
-        (t) => t(sshServerWords(daemonOs()).description, sshServerNames((key) => t(key))),
-        (t) => t(sshServerWords(daemonOs()).descriptionBoth, sshServerNames((key) => t(key))),
-      ],
-      group: OTHER_COMPUTERS,
-      shown: () => windowKind() !== "remote",
-    },
-    { id: "remote-access.allow", label: "settings.remoteAccess.allow.label", description: ["settings.remoteAccess.allow.ways.on", "settings.remoteAccess.allow.ways.off"], group: OTHER_COMPUTERS, shown: () => windowKind() !== "remote" },
-    // The state of remote access in a remote window, in place of the switch.
-    {
-      id: "remote-access.remote-state",
-      label: "settings.remoteAccess.readOnly.remote.label",
-      description: ["settings.remoteAccess.readOnly.remote.on", "settings.remoteAccess.readOnly.remote.off", "settings.remoteAccess.readOnly.remote.always"],
-      group: OTHER_COMPUTERS,
-      shown: () => windowKind() === "remote",
-    },
-    // What the section says in place of the connection details when remote access could not serve, found by its reasons.
-    {
-      id: "remote-access.failed",
-      label: (t) => t(windowKind() === "remote" ? "settings.remoteAccess.failed.titleWaysThere" : "settings.remoteAccess.failed.titleWays"),
-      description: [
-        "settings.remoteAccess.failed.noUi",
-        "settings.remoteAccess.failed.notPrivateApp",
-        "settings.remoteAccess.failed.notPrivateThere",
-        "settings.remoteAccess.failed.socketFailedApp",
-        "settings.remoteAccess.failed.ownerKeyFailedApp",
-        "settings.remoteAccess.failed.pipeFailed",
-        "settings.remoteAccess.failed.pipeFailedThere",
-      ],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => remoteAccess?.failure != null,
-    },
-    {
-      id: "remote-access.connection",
-      label: "settings.remoteAccess.connection.label",
-      // Said with the host as a token to press, and without it for a daemon that cannot give the details at another host.
-      description: (["description", "descriptionPick"] as const).map((wording) => (t: Translate) => t(`settings.remoteAccess.connection.${wording}`, { addRemoteDaemon: t("remoteDaemons.add"), fillIn: t("remoteDaemons.form.details.fill") })),
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
-    },
-    {
-      id: "remote-access.password",
-      label: "settings.remoteAccess.password.label",
-      description: ["settings.remoteAccess.password.description", "settings.remoteAccess.password.descriptionThere"],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
-    },
-    // The state of browser access in a remote window, in place of its switch and port.
-    {
-      id: "remote-access.browser-state",
-      label: "settings.remoteAccess.readOnly.browser.label",
-      description: ["settings.remoteAccess.readOnly.browser.on", "settings.remoteAccess.readOnly.browser.off"],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => windowKind() === "remote" && hasBrowserPort(remoteAccess),
-    },
-    {
-      id: "remote-access.browser-forward",
-      label: "settings.remoteAccess.forward.label",
-      // Said with another address to press, and where there is none listed, with `<server>` to press.
-      description: ["settings.remoteAccess.forward.description", (t) => t("settings.remoteAccess.forward.descriptionNone", { server: "<server>" })],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => servedForwardCommand(remoteAccess) !== null,
-    },
-    // Step 2 points at the local address above rather than repeating it.
-    {
-      id: "remote-access.browser-address",
-      label: "settings.remoteAccess.address.labelAbove",
-      // A remote window has no Local address row to point at, so it words the step with the address itself.
-      description: [(t) => t("settings.remoteAccess.address.descriptionAbove", { localAddress: t("settings.remoteAccess.local.label") }), "settings.remoteAccess.address.descriptionHere"],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => servedBrowserAddress(remoteAccess) !== null,
-    },
-    // What the Browser tab says in place of the steps while browser access is on but its port is not open.
-    {
-      id: "remote-access.browser-closed",
-      label: "settings.remoteAccess.browserClosed.label",
-      description: [(t) => t("settings.remoteAccess.browserClosed.description", { allowBrowserAccess: t("settings.remoteAccess.browserAccess.label") })],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => windowKind() !== "remote" && browserPortFailed(remoteAccess),
-    },
-    // What the block says in place of the steps while browser access is off.
-    {
-      id: "remote-access.browser-off",
-      label: "settings.remoteAccess.openInBrowser.label",
-      description: [(t) => t("settings.remoteAccess.openInBrowser.off", { allowBrowserAccess: t("settings.remoteAccess.browserAccess.label") })],
-      group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) && remoteAccess?.browser_allowed === false,
-    },
-    // The owner key is shared by the two ways in, so the row is there while either serves.
-    {
-      id: "remote-access.rotate",
-      label: "settings.remoteAccess.rotate.label",
-      // Said for another computer's app alone where the daemon has no browser port.
-      description: ["settings.remoteAccess.rotate.descriptionShared", "settings.remoteAccess.rotate.descriptionApp"],
-      group: KEY,
-      shown: ({ remoteAccess }) => windowKind() !== "remote" && anyServing(remoteAccess),
-    },
+    { id: "remote-access.direct", group: "settings.direct.label", label: "settings.direct.allow", description: ["settings.direct.off", "settings.direct.on", "settings.direct.service", "settings.direct.pair", "settings.direct.devices"], shown: ({ direct }) => direct === true },
+    ...desktopAccess([
+      {
+        id: "remote-access.remote-login",
+        label: (t) => t(sshServerWords(daemonOs()).label),
+        // Said for the application alone, or for the application and a browser where the daemon has a browser port.
+        description: ["settings.remoteAccess.sshBoth", "settings.remoteAccess.sshApp"],
+        group: loginGroup,
+        shown: () => windowKind() !== "remote",
+      },
+      {
+        id: "remote-access.password",
+        label: "settings.remoteAccess.password.label",
+        description: ["settings.remoteAccess.password.description", "settings.remoteAccess.password.descriptionThere"],
+        group: loginGroup,
+        shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
+      },
+      { id: "remote-access.allow", label: "settings.remoteAccess.allow.label", description: ["settings.remoteAccess.allow.ways.on", "settings.remoteAccess.allow.ways.off"], group: appGroup, shown: () => windowKind() !== "remote" },
+      // The state of remote access in a remote window, in place of the switch.
+      {
+        id: "remote-access.remote-state",
+        label: "settings.remoteAccess.readOnly.remote.label",
+        description: ["settings.remoteAccess.readOnly.remote.on", "settings.remoteAccess.readOnly.remote.off", "settings.remoteAccess.readOnly.remote.always"],
+        group: appGroup,
+        shown: () => windowKind() === "remote",
+      },
+      // What the section says in place of the connection details when remote access could not serve, found by its reasons.
+      {
+        id: "remote-access.failed",
+        label: (t) => t(windowKind() === "remote" ? "settings.remoteAccess.failed.titleWaysThere" : "settings.remoteAccess.failed.titleWays"),
+        description: [
+          "settings.remoteAccess.failed.noUi",
+          "settings.remoteAccess.failed.notPrivateApp",
+          "settings.remoteAccess.failed.notPrivateThere",
+          "settings.remoteAccess.failed.socketFailedApp",
+          "settings.remoteAccess.failed.ownerKeyFailedApp",
+          "settings.remoteAccess.failed.pipeFailed",
+          "settings.remoteAccess.failed.pipeFailedThere",
+        ],
+        group: appGroup,
+        shown: ({ remoteAccess }) => remoteAccess?.failure != null,
+      },
+      {
+        id: "remote-access.connection",
+        label: "settings.remoteAccess.connection.label",
+        // Said with the host as a token to press, and without it for a daemon that cannot give the details at another host.
+        description: (["description", "descriptionPick"] as const).map((wording) => (t: Translate) => t(`settings.remoteAccess.connection.${wording}`, { addRemoteDaemon: t("remoteDaemons.add"), ssh: t("remoteDaemons.direct.ssh"), fillIn: t("remoteDaemons.form.details.fill") })),
+        group: appGroup,
+        shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
+      },
+      // The state of browser access in a remote window, in place of its switch and port.
+      {
+        id: "remote-access.browser-state",
+        label: "settings.remoteAccess.readOnly.browser.label",
+        description: ["settings.remoteAccess.readOnly.browser.on", "settings.remoteAccess.readOnly.browser.off"],
+        group: browsers,
+        shown: ({ remoteAccess }) => windowKind() === "remote" && hasBrowserPort(remoteAccess),
+      },
+      { id: "remote-access.browser-allow", label: "settings.remoteAccess.browserAccess.label", description: ["settings.remoteAccess.browserScopeOn", "settings.remoteAccess.browserScope"], group: browsers, shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) },
+      // What the section says in place of the address when the browser port could not be served, found by its reasons.
+      {
+        id: "remote-access.browser-failed",
+        label: "settings.remoteAccess.failed.titleBrowser",
+        description: [
+          "settings.remoteAccess.failed.noUi",
+          "settings.remoteAccess.failed.ownerKeyFailed",
+          "settings.remoteAccess.failed.portInUse",
+          "settings.remoteAccess.failed.portIsDaemons",
+          "settings.remoteAccess.failed.portInUseThere",
+          "settings.remoteAccess.failed.portIsDaemonsThere",
+          "settings.remoteAccess.failed.portFailed",
+        ],
+        group: browsers,
+        shown: ({ remoteAccess }) => remoteAccess?.browser_failure != null,
+      },
+      // The current port is the row's value, not searched.
+      { id: "remote-access.browser-port", label: "settings.remoteAccess.port.label", description: ["settings.remoteAccess.portChange", "settings.remoteAccess.port.label"], group: browsers, shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) },
+      // The address for a browser on this computer, shown where the daemon serves the browser at its own port.
+      {
+        id: "remote-access.browser-local",
+        label: "settings.remoteAccess.openHere",
+        description: ["settings.remoteAccess.local.description"],
+        group: browsers,
+        shown: ({ remoteAccess }) => windowKind() !== "remote" && servedBrowserAddress(remoteAccess) !== null,
+      },
+      {
+        id: "remote-access.browser-forward",
+        label: "settings.remoteAccess.openOther",
+        // Said with another address to press, and where there is none listed, with `<server>` to press.
+        description: ["settings.remoteAccess.forwardStep", "settings.remoteAccess.forward.copy", (t) => t(windowKind() === "remote" ? "settings.remoteAccess.stepTwoRemote" : "settings.remoteAccess.stepTwo"), (t) => t("settings.remoteAccess.forward.descriptionNone", { server: "<server>" })],
+        group: browsers,
+        shown: ({ remoteAccess }) => servedForwardCommand(remoteAccess) !== null,
+      },
+      // Step 2 points at the local address above rather than repeating it.
+      {
+        id: "remote-access.browser-address",
+        label: "settings.remoteAccess.address.labelAbove",
+        // A remote window has no Local address row to point at, so it words the step with the address itself.
+        description: [(t) => t("settings.remoteAccess.address.descriptionAbove", { localAddress: t("settings.remoteAccess.openHere") }), "settings.remoteAccess.address.descriptionHere"],
+        group: browsers,
+        shown: ({ remoteAccess }) => servedBrowserAddress(remoteAccess) !== null && servedForwardCommand(remoteAccess) === null,
+      },
+      // The owner key is shared by the two ways in, so the row is there while either serves.
+      {
+        id: "remote-access.rotate",
+        label: "settings.remoteAccess.rotate.label",
+        // Said for another computer's app alone where the daemon has no browser port.
+        description: ["settings.remoteAccess.rotate.descriptionShared", "settings.remoteAccess.rotate.descriptionApp"],
+        group: ({ remoteAccess }) => hasBrowserPort(remoteAccess) ? "settings.remoteAccess.group.key" : "settings.remoteAccess.group.sshKey",
+        shown: ({ remoteAccess }) => windowKind() !== "remote" && anyServing(remoteAccess),
+      },
+    ]),
   ],
   // Its description is where notifications stand, not what the setting does, so it is not searched.
   notifications: [

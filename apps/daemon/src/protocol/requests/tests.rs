@@ -1324,7 +1324,8 @@ fn only_the_remote_access_requests_change_remote_access() {
         serde_json::from_str::<Request>(json)
             .unwrap()
             .body
-            .changes_remote_access()
+            .authority()
+            == crate::authority::Authority::LaunchOnly
     };
     assert!(changes(r#"{"type":"set_remote_access","allowed":true}"#));
     assert!(changes(r#"{"type":"set_browser_access","allowed":true}"#));

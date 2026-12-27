@@ -22,6 +22,8 @@
   "uninstallCleanUp.accountSharing.left": "“{name}” hesabı ({agent}) ajanının saptanmış yapılandırmasını paylaşıyor. Hâlâ paylaşıyor: {message}",
   "uninstallCleanUp.accountSharing.inEffect": "“{name}” hesabı ({agent}) ajanının saptanmış yapılandırmasını paylaşıyor.",
   "uninstallCleanUp.accountSharing.handRestore": "Bir hesabın paylaşımı kapatılırken bu yarıda kaldıysa, dizini yarı değişmiş durumda kalmış olabilir: içindeki bazı girdiler hâlâ ajanının saptanmış dizinine bağlantı olabilir ve hesabın kendi girdileri yanlarında “<entry>.bak-<stamp>” adıyla durur. Böyle bir girdiyi elle geri yüklemek için bağlantıyı silin ve yedeğini yeniden “<entry>” olarak adlandırın.",
+  "uninstallCleanUp.directKeys.left": "Doğrudan bağlantı anahtarları kaldırılamadı. {message}",
+  "uninstallCleanUp.directKeys.inEffect": "Bu bilgisayardaki doğrudan bağlantı anahtarları",
   "uninstallCleanUp.connectorSecrets.left": "“{name}” bağlayıcısının gizli değerleri bu bilgisayarın kimlik bilgisi deposunda hâlâ duruyor (toplam {items}): {message}",
   "uninstallCleanUp.connectorSecrets.inEffect": "“{name}” bağlayıcısı: gizli değerleri ve yetkilendirmesi bu bilgisayarın kimlik bilgisi deposunda (toplam {items}).",
   "uninstallCleanUp.deviceKey.left": "“{name}” için bu bilgisayarın anahtarı: {parts}.",

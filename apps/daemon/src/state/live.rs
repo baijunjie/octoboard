@@ -220,7 +220,7 @@ impl AppState {
         }
         session.observe_titles(self);
         if let Some(transport) = &session.transport {
-            let (state, id) = (Arc::downgrade(self), session.id.clone());
+            let (state, id) = (Arc::downgrade(&self.daemon_state()), session.id.clone());
             let process = Arc::downgrade(&session);
             let (held_state, held_id) = (state.clone(), id.clone());
             let (released_state, released_id) = (state.clone(), id.clone());

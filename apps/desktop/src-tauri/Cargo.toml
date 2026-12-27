@@ -23,6 +23,13 @@ serde_json = "1"
 embed-resource = "3"
 
 [dependencies]
+octoboard-direct = { path = "../../../packages/direct" }
+getrandom = "0.4"
+subtle = "2"
+zeroize = "1"
+httparse = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+tokio-tungstenite = { version = "=0.24.0", default-features = false, features = ["handshake"] }
 # `macos-private-api` is what lets the window be transparent on macOS, which the native sidebar
 # material behind the page needs (`src/chrome/macos.rs`); `app.macOSPrivateApi` in
 # `tauri.conf.json` has to say the same, or `tauri-build` refuses the pair. The private API rules out

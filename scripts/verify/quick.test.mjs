@@ -36,15 +36,15 @@ test("crate roots, separate targets and files outside the sources are not bound 
 
 test("Rust changes become filters per crate, or the crate's full tests", () => {
   assert.deepEqual(rustChanges(["apps/daemon/src/coordinator.rs", "apps/daemon/src/processes/ledger/tests.rs", "apps/desktop/src-tauri/src/menu.rs"]), {
-    daemon: ["coordinator::", "processes::"], native: ["menu::"],
+    daemon: ["coordinator::", "processes::"], native: ["menu::"], direct: null,
   });
-  assert.deepEqual(rustChanges(["apps/daemon/src/main.rs", "apps/daemon/src/hooks.rs"]), { daemon: "full", native: null });
-  assert.deepEqual(rustChanges(["apps/daemon/testdata/a.bin"]), { daemon: "full", native: null });
-  assert.deepEqual(rustChanges(["apps/daemon/Cargo.toml"]), { daemon: "full", native: "full" });
-  assert.deepEqual(rustChanges(["apps/daemon/README.md", "docs/a.md", "packages/ui/src/App.tsx"]), { daemon: null, native: null });
+  assert.deepEqual(rustChanges(["apps/daemon/src/main.rs", "apps/daemon/src/hooks.rs"]), { daemon: "full", native: null, direct: null });
+  assert.deepEqual(rustChanges(["apps/daemon/testdata/a.bin"]), { daemon: "full", native: null, direct: null });
+  assert.deepEqual(rustChanges(["apps/daemon/Cargo.toml"]), { daemon: "full", native: "full", direct: "full" });
+  assert.deepEqual(rustChanges(["apps/daemon/README.md", "docs/a.md", "packages/ui/src/App.tsx"]), { daemon: null, native: null, direct: null });
   // A file the daemon's tests read, and one no rule knows.
-  assert.deepEqual(rustChanges(["packages/ui/src/i18n/languages.ts"]), { daemon: "full", native: null });
-  assert.deepEqual(rustChanges(["unknown/file.txt"]), { daemon: "full", native: "full" });
+  assert.deepEqual(rustChanges(["packages/ui/src/i18n/languages.ts"]), { daemon: "full", native: null, direct: null });
+  assert.deepEqual(rustChanges(["unknown/file.txt"]), { daemon: "full", native: "full", direct: "full" });
 });
 
 test("the Rust test run is skipped, narrowed to filters or one crate, or kept in full", () => {
@@ -61,6 +61,15 @@ test("the Rust test run is skipped, narrowed to filters or one crate, or kept in
   // The result is the caller's to change, never the crate's own list.
   assert.notEqual(rustTests(["apps/daemon/src/main.rs"]).args, CRATES.daemon.targets);
   assert.equal(rustTests(["Cargo.lock"]).mode, "full");
+});
+
+test("Direct runs its full loopback suite even for a single transport module", () => {
+  for (const file of ["packages/direct/src/path.rs", "packages/direct/src/tests/race.rs", "packages/direct/scripts/build.mjs", "apps/ios/project.yml", "packages/ui/scripts/generate-licenses.mjs"]) {
+    assert.deepEqual(rustChanges([file]), { daemon: null, native: null, direct: "full" }, file);
+    assert.deepEqual(rustTests([file]), { mode: "related", args: ["-p", "octoboard-direct"] }, file);
+  }
+  assert.equal(rustTests(["packages/direct/src/path.rs", "apps/daemon/src/server/mod.rs"]).mode, "full");
+  assert.equal(rustTests(["packages/direct/Cargo.toml"]).mode, "full");
 });
 
 test("UI changes are traced by their source and test files", () => {
@@ -85,6 +94,7 @@ test("a file outside the package that UI tests read runs those tests, and the pr
   assert.deepEqual(uiTests(["apps/daemon/src/providers/claude.rs"]), {
     mode: "related", files: ["src/daemonCodes.test.ts", "src/fixtures/fixtureProviders.test.ts", ...UI_DISK_TESTS],
   });
+  assert.deepEqual(uiTests(["contracts/direct/v1/default-origin.txt"]), { mode: "related", files: ["src/settings/directOrigin.test.ts", ...UI_DISK_TESTS] });
   assert.deepEqual(uiTests(["LICENSE"]), { mode: "related", files: ["src/appConfig.test.ts", ...UI_DISK_TESTS] });
   assert.deepEqual(uiTests(["apps/desktop/src-tauri/Info.template.plist"]), { mode: "related", files: ["src/i18n/bundleLocalizations.test.ts", ...UI_DISK_TESTS] });
   assert.deepEqual(uiTests(["apps/daemon/src/protocol/requests.rs"]), { mode: "skip" });
@@ -153,7 +163,7 @@ test("without known changed files both suites stay in full, minus the builds", (
   const { steps, notes } = quickSteps({ mode: "full", packages: [] }, null);
   assert.deepEqual(steps.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "push lint", "push tests", "rust clippy", "ui tests",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "push lint", "push tests", "direct contract dependencies", "direct contract lint", "direct contract tests", "direct worker lint", "direct worker tests", "rust clippy", "ui tests",
     "rust tests",
   ]);
   assert.equal(notes.length, 2);
@@ -189,11 +199,10 @@ test("a change to a wire type file runs the protocol contract tests: bindings, s
 });
 
 test("every crate-wide filter is the path of a module that defines the test it exists for", () => {
-  const crateDirs = { daemon: "apps/daemon", native: "apps/desktop/src-tauri" };
   const sources = (directory) => walk(directory).filter((file) => file.endsWith(".rs"));
   for (const [crate, tests] of Object.entries(CRATE_WIDE_TESTS)) {
     for (const { filter, test: name } of tests) {
-      const modulePath = path.posix.join(crateDirs[crate], "src", ...filter.split("::").filter(Boolean));
+      const modulePath = path.posix.join(CRATES[crate].dir, "src", ...filter.split("::").filter(Boolean));
       // A module is its file, its directory, or both.
       const files = [...(existsSync(path.join(root, modulePath)) ? sources(modulePath) : []), ...[`${modulePath}.rs`].filter((file) => existsSync(path.join(root, file)))];
       assert.notEqual(files.length, 0, `${filter} names no module of the ${crate} crate; the filter has to follow its test`);
@@ -257,9 +266,8 @@ test("a change that selects no UI or Rust tests adds no test step", () => {
 });
 
 test("every Markdown file a crate reads with include_str is mapped to the readers' modules", () => {
-  const crateDirs = { daemon: "apps/daemon/", native: "apps/desktop/src-tauri/" };
   const found = {};
-  for (const [crate, dir] of Object.entries(crateDirs)) {
+  for (const [crate, { dir }] of Object.entries(CRATES)) {
     for (const file of tracked(dir).filter((name) => name.endsWith(".rs"))) {
       for (const [, target] of read(file).matchAll(/include_str!\(\s*"([^"]+\.md)"/g)) {
         const entry = (found[path.posix.normalize(path.posix.join(path.posix.dirname(file), target))] ??= { crate, filters: [] });
@@ -273,7 +281,7 @@ test("every Markdown file a crate reads with include_str is mapped to the reader
 });
 
 test("a Markdown file read from a file bound to no module runs its crate in full", () => {
-  assert.deepEqual(rustChanges(["test/x.md"], { "test/x.md": { crate: "daemon", filters: [null] } }), { daemon: "full", native: null });
+  assert.deepEqual(rustChanges(["test/x.md"], { "test/x.md": { crate: "daemon", filters: [null] } }), { daemon: "full", native: null, direct: null });
 });
 
 // What `vitest related` cannot trace: a UI file reading a file outside the package from disk, or importing one. Each
@@ -316,14 +324,30 @@ test("every file outside the package that a UI file reads or imports selects the
 
 // A target the selection misses would never run in a quick run, so each crate's test targets are held to what the
 // manifest and the source tree declare.
-test("the targets a crate is narrowed to are all of its test targets", () => {
+test("the targets a crate is narrowed to cover all its automatic tests", () => {
   const manifest = (crate) => read(`${CRATES[crate].dir}Cargo.toml`);
   const has = (file) => existsSync(path.join(root, file));
   for (const crate of Object.keys(CRATES)) {
     const { dir } = CRATES[crate];
-    for (const kind of ["test", "bench", "example"]) assert.doesNotMatch(manifest(crate), new RegExp(`^\\[\\[${kind}\\]\\]`, "m"), `${dir}: [[${kind}]]`);
+    const manifestPath = `${dir}Cargo.toml`;
+    assert.ok(planScope([manifestPath]).packages.includes("verify"), manifestPath);
+    const contents = manifest(crate);
+    const testTargets = contents.split(/^(?=[ \t]*\[)/m).filter((table) => /^[ \t]*\[\[[ \t]*(?:test|"test"|'test')[ \t]*\]\]/.test(table));
+    // The feature-gated Worker probe needs a local service and runs only through its explicit command.
+    const expectedTargets = crate === "direct" ? [[
+      'name = "worker-probe"',
+      'path = "src/worker_probe.rs"',
+      "harness = false",
+      "test = false",
+      'required-features = ["worker-probe"]',
+    ].sort()] : [];
+    const targetFields = testTargets.map((table) => table.split(/\r?\n/).slice(1).map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).sort());
+    assert.deepEqual(targetFields, expectedTargets, `${manifestPath} test targets`);
+    assert.doesNotMatch(contents, /^[ \t]*\[\[[ \t]*(?:bench|"bench"|'bench'|example|"example"|'example')[ \t]*\]\]/m, `${manifestPath} bench or example targets`);
     for (const extra of ["tests", "src/bin", "examples", "benches"]) assert.ok(!has(`${dir}${extra}`), `${dir}${extra}`);
   }
+  assert.match(manifest("direct"), /^name = "octoboard-direct"$/m);
+  assert.deepEqual(CRATES.direct.targets, ["-p", "octoboard-direct"]);
   // One `[[bin]]` table, named `octoboardd` wherever the key sits in it.
   const bins = manifest("daemon").split(/^(?=\[)/m).filter((table) => table.startsWith("[[bin]]"));
   assert.deepEqual(bins.map((table) => table.match(/^name = "([^"]+)"/m)?.[1]), ["octoboardd"]);

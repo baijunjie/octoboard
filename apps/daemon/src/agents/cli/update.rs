@@ -128,6 +128,7 @@ pub(crate) fn start_update(
     output_dir: &Path,
 ) -> Result<()> {
     state.refuse_while_shutting_down()?;
+    let daemon = state.admit_job()?;
     let claim = state
         .agent_clis
         .begin_update(state, prepared.agent, timeout)?;
@@ -135,13 +136,12 @@ pub(crate) fn start_update(
         .agent_clis
         .record_update_started(state, prepared.found.clone());
     tracing::info!(agent = %prepared.agent, command = %prepared.command.display(), "updating the agent's CLI");
-    let state = state.clone();
     let output = output_dir.join(format!("{}.log", prepared.agent));
     // On the blocking pool, unlike other work that can run for minutes, which runs on a thread of
     // its own so a stop need not wait for it: a stop waits for an update rather than cut it off
     // (see the module doc of `super`). It is the only such work.
     tokio::task::spawn_blocking(move || {
-        run_update(&state, claim, prepared, timeout, sources, refresh, &output)
+        run_update(&daemon, claim, prepared, timeout, sources, refresh, &output)
     });
     Ok(())
 }
@@ -152,7 +152,7 @@ pub(crate) fn start_update(
 /// does none of that, and records the outcome on the status it holds. The tool's output goes to
 /// the file `output`, one per agent and overwritten by each run. Blocking.
 pub(super) fn run_update(
-    state: &Arc<AppState>,
+    daemon: &crate::state::DaemonState,
     claim: Claim,
     prepared: Prepared,
     timeout: Duration,
@@ -160,6 +160,7 @@ pub(super) fn run_update(
     refresh: Refresh,
     output: &Path,
 ) {
+    let state = &**daemon;
     let started_at = state
         .agent_clis
         .lock()

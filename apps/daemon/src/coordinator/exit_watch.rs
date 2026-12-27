@@ -58,7 +58,7 @@ pub(crate) fn end_process_for_test(state: &Arc<AppState>, id: &str) {
 /// change) left running. Once a planned stop begins to hand the terminals over, it stops
 /// watching and records nothing: the process is the next daemon's.
 pub fn watch_exit(state: &Arc<AppState>, live: Arc<LiveSession>) {
-    let state = state.clone();
+    let state = state.daemon_state();
     // The record as this process runs under it: an account switch records the session on its
     // target once the process is down, and what the process left belongs to the account it ran as.
     let ran_as = state.store.get_session(&live.id).ok().flatten();

@@ -20,7 +20,7 @@ test("affected consumers are combined without unrelated checks, light steps firs
 
 test("any Rust change runs the combined Rust checks, since the tests always cover the workspace", () => {
   const pair = [["cargo", "fmt", "--all", "--", "--check"], ["pnpm", "clippy:rust"], ["pnpm", "test:rust"]];
-  for (const file of ["apps/daemon/src/main.rs", "apps/desktop/src-tauri/src/lib.rs", "Cargo.lock"]) {
+  for (const file of ["apps/daemon/src/main.rs", "apps/desktop/src-tauri/src/lib.rs", "packages/direct/src/lib.rs", "Cargo.lock"]) {
     assert.deepEqual(steps([file]).filter((step) => /rust/.test(step.label)).map((step) => step.cmd), pair, file);
   }
   assert.deepEqual(labels(["packages/ui/src/App.tsx"]).filter((label) => /rust/.test(label)), []);
@@ -54,6 +54,27 @@ test("an iOS change checks only the app, and a change to the UI's catalogs selec
   assert.deepEqual(labels(["apps/ios/README.md"]), []);
   for (const file of ["packages/ui/src/i18n/messages/de.ts", "packages/ui/src/providers/codex.ts"]) assert.ok(labels([file]).includes("ios tests"), file);
   assert.ok(!labels(["packages/ui/src/App.tsx"]).includes("ios tests"));
+});
+
+test("Direct checks its scripts, iOS and the Rust workspace when the transport or its packaging inputs change", () => {
+  const direct = steps(["packages/direct/src/path.rs"]).slice(3);
+  assert.deepEqual(direct.map((step) => step.label), ["direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "rust clippy", "rust tests", "ios tests"]);
+  assert.equal(direct[0].cmd.at(-1), "packages/direct/scripts");
+  for (const file of ["packages/direct/scripts/build.mjs", "packages/ui/scripts/generate-licenses.mjs", "apps/ios/project.yml"]) {
+    const selected = labels([file]);
+    assert.ok(selected.includes("direct lint") && selected.includes("rust tests") && selected.includes("ios tests"), file);
+  }
+  assert.ok(checkSteps({ mode: "release" }).find((step) => step.label === "application lint").cmd.includes("packages/direct/scripts"));
+});
+
+test("Direct contracts use the workspace install and run independently of unrelated clients", () => {
+  const direct = steps(["contracts/direct/v1/vectors.test.mjs"]).slice(3);
+  assert.deepEqual(direct.map((step) => step.label), ["direct contract dependencies", "direct contract lint", "direct contract tests"]);
+  assert.deepEqual(direct[0].cmd, ["pnpm", "--filter", "@octoboard/direct-contracts", "check:install"]);
+  assert.equal(direct[1].cmd.at(-1), "contracts/direct");
+  assert.deepEqual(direct[2].cmd, ["pnpm", "--filter", "@octoboard/direct-contracts", "test"]);
+  assert.ok(labels(["contracts/direct/v1/management.json"]).includes("rust tests"));
+  assert.ok(labels(["contracts/protocol/control-output.schema.json"]).includes("direct contract tests"));
 });
 
 test("web builds precede output tests", () => {
@@ -95,7 +116,7 @@ test("--full lists every consumer's steps, light steps before heavy ones", () =>
   const full = checkSteps({ mode: "full" });
   assert.deepEqual(full.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "push lint", "push tests", "ui tests", "web build",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "push lint", "push tests", "direct contract dependencies", "direct contract lint", "direct contract tests", "direct worker lint", "direct worker tests", "ui tests", "web build",
     "web tests", "docs build", "docs tests", "rust clippy", "rust tests", "ios tests",
   ]);
   const firstHeavy = full.findIndex((step) => step.heavy);
@@ -116,7 +137,7 @@ test("UI reruns remain narrowed and release checks exclude website and gallery s
   const ui = steps(["packages/ui/src/App.tsx"]).find((step) => step.label === "ui tests");
   assert.deepEqual(ui.rerun(["packages/ui/src/a/X.test.tsx"]), [["pnpm", "--filter", "@octoboard/ui", "test", "src/a/X.test.tsx"]]);
   const release = checkSteps({ mode: "release" });
-  assert.deepEqual(release.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "application lint", "application type check", "desktop script tests", "daemon node tests", "rustfmt check", "application UI tests", "rust clippy", "rust tests", "windows cross-check"]);
+  assert.deepEqual(release.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "direct contract dependencies", "direct contract lint", "direct contract tests", "application lint", "application type check", "desktop script tests", "daemon node tests", "rustfmt check", "application UI tests", "rust clippy", "rust tests", "windows cross-check"]);
   assert.ok(release.find((step) => step.label === "application lint").cmd.includes("**/src/gallery/**"));
   assert.ok(release.find((step) => step.label === "application lint").cmd.includes("**/src/fixtures/**"));
   assert.ok(release.find((step) => step.label === "application type check").cmd.includes("typecheck:app"));
@@ -136,13 +157,13 @@ test("release groups together run every release check with identical commands an
   const windows = checkSteps({ mode: "release", group: "windows" });
   const commands = (items) => [...new Set(items.map((step) => JSON.stringify(step.cmd)))].sort();
   assert.deepEqual(commands([...frontend, ...native, ...windows]), commands(all));
-  assert.deepEqual(frontend.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "application lint", "application type check", "application UI tests"]);
+  assert.deepEqual(frontend.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "direct contract dependencies", "direct contract lint", "direct contract tests", "application lint", "application type check", "application UI tests"]);
   assert.deepEqual(native.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "desktop script tests", "daemon node tests", "rustfmt check", "rust clippy", "rust tests"]);
   assert.deepEqual(windows.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "windows cross-check"]);
   assert.throws(() => checkSteps({ mode: "release", group: "unknown" }), /Unknown release check group/);
 });
 
-test("the complete release plan cross-checks both crates for Windows, a heavy step no hosted group runs", () => {
+test("the complete release plan cross-checks all crates for Windows, a heavy step no hosted group runs", () => {
   const step = checkSteps({ mode: "release" }).find((item) => item.label === "windows cross-check");
   assert.deepEqual(step.cmd, ["pnpm", "check:windows"]);
   assert.equal(step.heavy, true);

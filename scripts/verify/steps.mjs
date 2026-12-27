@@ -1,6 +1,6 @@
 // Read-only checks for affected consumers; tests, builds and Rust lint acquire the machine-wide heavy slot.
 import path from "node:path";
-import { ALL_PACKAGES } from "./scope.mjs";
+import { ALL_PACKAGES, RUST_PACKAGES } from "./scope.mjs";
 
 const VERIFY_TESTS = { label: "verify tests", cmd: ["node", "--test", "scripts/**/*.test.mjs"] };
 // The `node:test` files beside the JavaScript the daemon compiles in and an agent's CLI loads in its own process (an
@@ -21,16 +21,27 @@ const uiTestFiles = (files) => files.length === 0 ? [] : [
   ["pnpm", "--filter", "@octoboard/ui", "test", ...files.map((file) => path.relative("packages/ui", file))],
 ];
 
+const DIRECT_WORKER_STEPS = [
+  lint("direct worker lint", ["apps/direct-worker"]),
+  pnpm("direct worker tests", ["--filter", "@octoboard/direct-worker", "test"]),
+];
+
+const DIRECT_CONTRACT_STEPS = [
+  pnpm("direct contract dependencies", ["--filter", "@octoboard/direct-contracts", "check:install"]),
+  lint("direct contract lint", ["contracts/direct"]),
+  pnpm("direct contract tests", ["--filter", "@octoboard/direct-contracts", "test"]),
+];
+
 // Light steps come first, heavy ones last, so a cheap failure does not wait for a long suite.
 const lightFirst = (steps) => [...steps.filter((step) => !step.heavy), ...steps.filter((step) => step.heavy)];
-// Both crates are checked together whatever changed: the test and clippy scripts cover the workspace.
+// The Rust crates are checked together: the test and clippy scripts cover the workspace.
 const RUST_STEPS = [
   { label: "rustfmt check", cmd: ["cargo", "fmt", "--all", "--", "--check"] },
   pnpm("rust clippy", ["clippy:rust"], { heavy: true }),
   pnpm("rust tests", ["test:rust"], { heavy: true }),
 ];
 
-// The `cargo xwin` cross-check of both crates for Windows. It runs only in the local release plan, as its own
+// The `cargo xwin` cross-check of the workspace for Windows. It runs only in the local release plan, as its own
 // group: the hosted `native` group's macOS runner has no cargo-xwin, and `quality.yml` checks Windows natively.
 const WINDOWS_STEP = pnpm("windows cross-check", ["check:windows"], { heavy: true });
 export const RELEASE_GROUPS = ["frontend", "native", "windows"];
@@ -38,7 +49,8 @@ export const RELEASE_GROUPS = ["frontend", "native", "windows"];
 export function checkSteps(scope) {
   if (scope.mode === "release") {
     const frontend = [
-      lint("application lint", ["packages/ui", "apps/desktop/scripts", "scripts/lib/env.mjs", "scripts/lib/git.mjs", "scripts/lib/windows-toolchain.mjs", "scripts/verify/environment.mjs"], ["**/src/gallery/**", "**/src/fixtures/**", "**/src/website-preview/**", "**/scripts/gallery*", "**/scripts/wkbench/**"]),
+      ...DIRECT_CONTRACT_STEPS,
+      lint("application lint", ["packages/ui", "packages/direct/scripts", "apps/desktop/scripts", "scripts/lib/env.mjs", "scripts/lib/git.mjs", "scripts/lib/windows-toolchain.mjs", "scripts/verify/environment.mjs"], ["**/src/gallery/**", "**/src/fixtures/**", "**/src/website-preview/**", "**/scripts/gallery*", "**/scripts/wkbench/**"]),
       pnpm("application type check", ["--filter", "@octoboard/ui", "typecheck:app"]),
       pnpm("application UI tests", ["--filter", "@octoboard/ui", "test:app"], { heavy: true }),
     ];
@@ -81,7 +93,8 @@ export function checkSteps(scope) {
   // Every daemon change runs them, not only one to the scripts and their tests: the step costs seconds, and a narrower
   // rule would have to name each directory a provider keeps such a script in.
   if (packages.includes("daemon")) steps.push(DAEMON_NODE_TESTS);
-  if (packages.includes("daemon") || packages.includes("native")) steps.push(...RUST_STEPS);
+  if (packages.includes("direct")) steps.push(lint("direct lint", ["packages/direct/scripts"]));
+  if (RUST_PACKAGES.some((name) => packages.includes(name))) steps.push(...RUST_STEPS);
   // The app's tests build it and run on a simulator; the script fails, naming what to install, without Xcode.
   if (packages.includes("ios")) steps.push(
     lint("ios lint", ["apps/ios"]),
@@ -90,6 +103,8 @@ export function checkSteps(scope) {
     pnpm("ios tests", ["--filter", "@octoboard/ios", "test"], { heavy: true }),
   );
   if (packages.includes("push")) steps.push(lint("push lint", ["apps/push-worker"]), PUSH_TESTS);
+  if (packages.includes("direct-contracts")) steps.push(...DIRECT_CONTRACT_STEPS);
+  if (packages.includes("direct-worker")) steps.push(...DIRECT_WORKER_STEPS);
   if (scope.builds?.includes("ui")) steps.push(pnpm("ui build", ["--filter", "@octoboard/ui", "build"], { heavy: true }));
   return lightFirst(steps);
 }

@@ -142,6 +142,33 @@ const SEND_WAIT: Duration = Duration::from_secs(3);
 
 pub struct AppState {
     pub store: Store,
+    shared: Arc<SharedState>,
+    daemon: Option<Arc<AppState>>,
+    committed_job: AtomicBool,
+}
+
+/// Only the original daemon state can cross a committed job's handoff.
+pub(crate) struct DaemonState(Arc<AppState>);
+
+impl std::ops::Deref for DaemonState {
+    type Target = Arc<AppState>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::Deref for AppState {
+    type Target = SharedState;
+    fn deref(&self) -> &SharedState {
+        &self.shared
+    }
+}
+
+/// Shared across admissions. A request's store handle carries its live grant all the way
+/// into blocking workers, which can outlive their originating socket and Tokio task.
+pub struct SharedState {
+    pub(crate) direct_data: std::path::PathBuf,
+    pub(crate) direct: std::sync::OnceLock<Arc<crate::coordinator::direct::host::Service>>,
     pub port: u16,
     /// The secret every connection to the daemon has to carry (see `crate::server::access`).
     /// Generated at start and kept in memory; handed to the clients the daemon starts the way it
@@ -203,6 +230,10 @@ pub struct AppState {
     /// claim, per session, for that operation to relaunch one tier down
     /// (`crate::coordinator::restart::came_up_under_claim`).
     early_exits: Mutex<HashMap<String, crate::session::relaunch::EarlyExitRelaunch>>,
+    /// A model change can restart through a stand-in without enabling the
+    /// separate early-exit recovery path in a control socket test.
+    #[cfg(test)]
+    pub(crate) model_launcher: Mutex<Option<crate::session::term::Relauncher>>,
     /// What a launch one tier down after an early exit starts its agent with, in place of
     /// `crate::session::term::launch`, which cannot start an agent in a test.
     #[cfg(test)]
@@ -523,8 +554,12 @@ impl AppState {
         process_ledger: Arc<crate::processes::ledger::ProcessLedger>,
     ) -> Self {
         let (events, _) = broadcast::channel(1024);
-        Self {
-            store,
+        let shared = SharedState {
+            direct_data: secrets_path
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new(""))
+                .to_owned(),
+            direct: Default::default(),
             port,
             key,
             owner_key: Arc::default(),
@@ -546,6 +581,8 @@ impl AppState {
             early_exits: Mutex::new(HashMap::new()),
             #[cfg(test)]
             relauncher: Mutex::new(None),
+            #[cfg(test)]
+            model_launcher: Mutex::new(None),
             request_hands: Mutex::new(HashMap::new()),
             ended_turns: Mutex::new(HashMap::new()),
             background_tasks: Mutex::new(HashMap::new()),
@@ -654,7 +691,62 @@ impl AppState {
             unresolved_removals: Default::default(),
             process_ledger,
             display_fallback: Default::default(),
+        };
+        Self {
+            store,
+            shared: Arc::new(shared),
+            daemon: None,
+            committed_job: AtomicBool::new(false),
         }
+    }
+
+    /// Cloning a request keeps the grant on every commit, including on blocking
+    /// workers. Only jobs that own an already accepted change may outlive it.
+    /// Hand them daemon_state() at the job boundary so bookkeeping never depends
+    /// on a request, a client connection or the continued existence of a grant.
+    pub(crate) fn for_grant(
+        self: &Arc<Self>,
+        grant: octoboard_direct::CancellationToken,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            store: self.store.for_grant(grant),
+            shared: self.shared.clone(),
+            daemon: Some(self.daemon_state().0),
+            committed_job: AtomicBool::new(false),
+        })
+    }
+
+    /// For registration without a preceding durable change. After this
+    /// admission, a job must settle its own result even if the caller goes away.
+    pub(crate) fn admit_job(self: &Arc<Self>) -> anyhow::Result<DaemonState> {
+        self.store.check_grant()?;
+        Ok(self.commit_job())
+    }
+
+    /// The request crossed an irreversible boundary. Its dispatcher must
+    /// finish the job or its rollback even when delivery has been cancelled.
+    /// The request store remains guarded for any unrelated work.
+    pub(crate) fn commit_job(self: &Arc<Self>) -> DaemonState {
+        self.committed_job.store(true, Ordering::Release);
+        self.daemon_state()
+    }
+
+    pub(crate) fn owns_job(&self) -> bool {
+        self.committed_job.load(Ordering::Acquire)
+    }
+
+    /// A message already written into a session must not be replayed after
+    /// restart, even when the request that triggered the drain was revoked.
+    pub(crate) fn forget_delivered_messages(&self, rows: &[i64]) -> crate::store::Result<()> {
+        self.daemon
+            .as_deref()
+            .unwrap_or(self)
+            .store
+            .delete_kept_messages(rows)
+    }
+
+    pub(crate) fn daemon_state(self: &Arc<Self>) -> DaemonState {
+        DaemonState(self.daemon.as_ref().unwrap_or(self).clone())
     }
 
     /// The composer directory of the session `id`, which holds the images and files of its queued
@@ -762,6 +854,16 @@ impl AppState {
             ),
             "form-edited records are published through publish_settings, publish_workspace and publish_project"
         );
+        // Direct roster events are ordered by the roster lock. Neither event
+        // needs field versions or push observations. Session publication can
+        // be waiting for the very store connection publishing this change.
+        if matches!(
+            event,
+            Event::DirectAccessChanged { .. } | Event::DirectDevicePaired { .. }
+        ) {
+            let _ = self.events.send(event);
+            return;
+        }
         let _publication = self
             .session_publication
             .lock()

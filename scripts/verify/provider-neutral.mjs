@@ -161,6 +161,9 @@ export function productionSource(source, rust = false, structureOnly = false, cs
         while (tokenIndex < tokens.length && tokens[tokenIndex].end <= i) tokenIndex++;
         const token = tokens[tokenIndex]?.start <= i ? tokens[tokenIndex] : undefined;
         if (token) { i = token.end - 1; continue; }
+        // A test-only field can end at its enclosing struct's brace. Never
+        // consume the next production item while looking for its terminator.
+        if (source[i] === "}" && depth === 0) break;
         if (source[i] === "{") { depth++; opened = true; }
         if (source[i] === "}" && --depth === 0 && opened) { i++; break; }
         if (source[i] === ";" && !opened) { i++; break; }

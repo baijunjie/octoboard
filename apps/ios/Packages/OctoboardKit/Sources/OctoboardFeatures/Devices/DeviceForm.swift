@@ -98,13 +98,15 @@ struct DeviceDraft: Equatable {
       return trimmed.isEmpty ? nil : trimmed
     }
     let pin = fingerprint == (base?.fingerprint ?? "") && base != nil ? saved?.fingerprint : clean(fingerprint)
-    return Device(
+    var result = Device(
       id: base?.id ?? .make(), name: clean(name) ?? "",
       user: user.trimmingCharacters(in: .whitespacesAndNewlines),
       host: host.trimmingCharacters(in: .whitespacesAndNewlines), port: portNumber, fingerprint: pin,
       octoboarddPath: clean(octoboarddPath),
       authentication: saved?.authentication == .deviceKey ? .deviceKey : authentication,
       deviceKey: saved?.deviceKey ?? DeviceKeyRecord())
+    result.direct = saved?.direct
+    return result
   }
 }
 
@@ -115,6 +117,7 @@ private enum SignInChoice: Hashable {
 
 /// The form that adds a device or edits a saved one.
 struct DeviceForm: View {
+  var attach: (() -> Void)? = nil
   @State var draft: DeviceDraft
   /// Saves the device, with what the user confirmed where the change gives its key up, or the key a new device borrows.
   var onSave: (Device, KeyGiveUp?, BorrowedKey?) -> Void
@@ -122,7 +125,9 @@ struct DeviceForm: View {
 
   var body: some View {
     NavigationStack {
-      DeviceEditor(draft: $draft, onSave: onSave, onCancel: onCancel) { EmptyView() }
+      DeviceEditor(draft: $draft, onSave: onSave, onCancel: onCancel) {
+        if let attach { DirectAttach(changed: draft.hasChanges, action: attach).disabled(draft.hasChanges) }
+      }
     }
   }
 }
@@ -137,7 +142,11 @@ struct DeviceEditor<Header: View>: View {
   @ViewBuilder var header: () -> Header
   @Environment(\.localizer) private var l
   @Environment(\.savedDevices) private var saved
-  @State private var pasting = false
+  private enum ImportMethod: Identifiable {
+    case scan, link
+    var id: Self { self }
+  }
+  @State private var importing: ImportMethod?
   @State private var attempted = false
   @State private var confirmingKeyOff = false
   @State private var confirmingPinCleared = false
@@ -146,6 +155,16 @@ struct DeviceEditor<Header: View>: View {
   @State private var lenders: [Device] = []
   /// The chosen device whose key could not be read when the new one was to be saved.
   @State private var unreadableLender: Device?
+
+  private func applyDetails(_ details: ConnectionDetails) {
+    var imported = DeviceDraft(details)
+    imported.authentication = draft.authentication
+    imported.borrows = draft.borrows
+    imported.lender = draft.lender
+    draft = imported
+    attempted = false
+    importing = nil
+  }
 
   private var isEditing: Bool { draft.base != nil }
 
@@ -157,6 +176,16 @@ struct DeviceEditor<Header: View>: View {
   var body: some View {
     Form {
       header()
+      if !isEditing {
+        Section {
+          Button(l.app("devices.scanQR"), lucide: .scanQrCode) {
+            importing = .scan
+          }
+          Button(l.app("devices.importFromLink"), lucide: .link) {
+            importing = .link
+          }
+        }
+      }
       Section {
         LabelledField(title: l.shared("remoteDaemons.form.name")) {
           TextField(
@@ -175,11 +204,7 @@ struct DeviceEditor<Header: View>: View {
           l.shared("remoteDaemons.form.user"), text: $draft.user, valid: draft.userIsValid,
           error: "report.invalid.required")
       } header: {
-        FormSectionHeader(
-          title: l.shared("remoteDaemons.form.section.connection"),
-          action: isEditing
-            ? nil : .init(title: l.app("devices.importFromLink"), lucide: .link) { pasting = true }
-        )
+        FormSectionHeader(title: l.shared("remoteDaemons.form.section.connection"))
       }
       if let device = savedDevice, device.authentication == .deviceKey {
         Section {
@@ -265,18 +290,16 @@ struct DeviceEditor<Header: View>: View {
       }
     }
     .scrollEdgeFade()
-    .sheet(isPresented: $pasting) {
-      PasteView(
-        onDetails: { details in
-          var imported = DeviceDraft(details)
-          imported.authentication = draft.authentication
-          imported.borrows = draft.borrows
-          imported.lender = draft.lender
-          draft = imported
-          attempted = false
-          pasting = false
-        }, onCancel: { pasting = false }
-      )
+    .sheet(item: $importing) { method in
+      Group {
+        if method == .scan {
+          ScanView(
+            canImportLink: true, onDetails: applyDetails, onManual: { importing = .link },
+            onCancel: { importing = nil })
+        } else {
+          PasteView(onDetails: applyDetails, onCancel: { importing = nil })
+        }
+      }
       .appAccent()
     }
     .alert(

@@ -1429,6 +1429,22 @@ impl Pty {
     }
 }
 
+/// Discard queued keystrokes before asking for a security decision.
+pub(crate) fn flush_terminal_input() -> io::Result<()> {
+    use windows_sys::Win32::System::Console::{
+        FlushConsoleInputBuffer, GetStdHandle, STD_INPUT_HANDLE,
+    };
+    // SAFETY: the input handle is borrowed from this process for the duration of the call.
+    if unsafe { FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE)) } == 0 {
+        let error = io::Error::last_os_error();
+        return Err(io::Error::new(
+            error.kind(),
+            format!("{error}. Use a Windows console window. Git Bash may not work."),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -41,7 +41,7 @@ Copy the whole line starting with <code dir="ltr">{commands.connectionScheme}</c
 
 <Connect address="Keep the prefilled values unless you use a different address or port to sign in to the server." />
 
-Once connected, <strong>Settings › Access</strong> in the window connected to the host shows the host’s access settings read-only, with its connection details and QR code. Copy the details there to connect another computer without going back to the host.
+Once connected, <strong>Settings › Access › Browser and SSH</strong> in the window connected to the host shows the host’s access settings read-only, with its connection details and QR code. Copy the details there to connect another computer without going back to the host.
 
 ## From another network
 
@@ -50,3 +50,9 @@ If the local address is unreachable, [connect over Tailscale](../app-over-tailsc
 ## Turn off password sign-in
 
 Verify that key sign-in works first, then follow the [security instructions](../remote-security/#turn-off-password-sign-in).
+
+## Direct connection
+
+In **Settings › Access › Direct connection**, turn on **Allow direct connections** and choose **Pair device**. Scan the QR code or paste the link on your other device. Allow pairing only if both codes match. A paired device can run commands and access files as you.
+
+The connection service can read the signed offers sent over WSS. It sees both IP addresses, connection times, room IDs, candidate addresses, public identity keys and temporary certificate fingerprints. The stable computer key links reconnects across rooms and devices. The address lookup service (STUN) sees source addresses and times. Neither needs display names, private keys, approval codes, session content or files. This also applies to self-hosted services.

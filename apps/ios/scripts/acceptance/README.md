@@ -47,7 +47,7 @@ filled first. The scratch directory cannot lie below `/Users`.
 |---|---|
 | `daemon start`, `daemon stop` | The daemon alone |
 | `daemon refresh` | Reads the port and key again, after the app started the daemon |
-| `remote-access on`, `remote-access off` | Allow remote access of an `--application` daemon |
+| `remote-access on`, `remote-access off` | Allow apps to connect over SSH of an `--application` daemon |
 | `connection-link` | What `octoboardd connection` prints for this host |
 | `ssh down`, `ssh up` | Drops every connection and stops listening; listens again on the same port |
 | `throttle <down kbit/s> <up kbit/s> <latency ms>`, `throttle off` | The speed of the link, shared by its connections |

@@ -6,6 +6,7 @@
 mod accounts;
 mod adapter;
 mod agents;
+mod authority;
 mod blocking_pass;
 mod branch_cleanup;
 mod branch_origin;
@@ -231,6 +232,9 @@ fn init_logging() -> log_file::LogFile {
                 .with_ansi(false)
                 .log_internal_errors(false),
         )
+        .with(tracing_subscriber::filter::filter_fn(|meta| {
+            octoboard_direct::public_log_target(meta.target())
+        }))
         .with(EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into()))
         .init();
     log_file
@@ -654,6 +658,9 @@ async fn run_daemon(
             .remote_access
             .serve_clients(server::browser_router(state.clone()));
     }
+    if state.does(StartWork::ServingOthers) {
+        server::direct::start(&state, paths::data_dir());
+    }
     let serve = axum::serve(listener, server::router(state.clone()));
     // The listener goes with `serve` once this ends, and the browser socket's with `browser`
     // below: the daemon accepts no more connections, and the browser socket is free for a
@@ -663,6 +670,7 @@ async fn run_daemon(
         result = serve => {
             state.request_shutdown();
             if let Err(err) = result {
+                server::direct::stop(&state).await;
                 tracing::error!(%err, "the server stopped with an error");
                 accounts::shared_config::close_changes_on_disk(&state);
                 stop_all_processes(&state).await;
@@ -684,6 +692,7 @@ async fn run_daemon(
             kind
         }
     };
+    server::direct::stop(&state).await;
     // From here on no change of an account's sharing begins on disk; one at work there is
     // awaited below, alongside the stop's own steps.
     accounts::shared_config::close_changes_on_disk(&state);

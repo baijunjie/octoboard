@@ -8,6 +8,7 @@ import type { Language } from "../i18n/languages";
  * translation of the guide carries it as an element before the heading (the English heading's own slug is the same),
  * since a translated heading's slug is not known here. */
 export const DOCS_LINKS = {
+  directPrivacy: { page: "remote-connections", anchor: "direct-connection" },
   connectOverSsh: { page: "remote-connections" },
   fromAnotherNetwork: { page: "remote-connections", anchor: "from-another-network" },
   turnOffPasswordSignIn: { page: "remote-connections", anchor: "turn-off-password-sign-in" },

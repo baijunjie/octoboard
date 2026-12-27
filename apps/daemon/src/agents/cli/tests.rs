@@ -1087,8 +1087,10 @@ async fn an_update_runs_the_native_command_and_announces_the_new_versions() {
     let prepared = prepare(AgentId::CODEX, cli.env.clone()).unwrap();
     let env = cli.env.clone();
 
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = cli.state.for_grant(grant.clone());
     start_update(
-        &cli.state,
+        &paired,
         prepared,
         UPDATE_TIMEOUT,
         &LATEST_0_170,
@@ -1097,6 +1099,8 @@ async fn an_update_runs_the_native_command_and_announces_the_new_versions() {
     )
     .unwrap();
 
+    assert!(paired.owns_job());
+    grant.cancel();
     let running = next_status(&mut events, |status| status.update.is_some()).await;
     assert_eq!(
         running.update.as_ref().map(|update| update.state),
@@ -1169,7 +1173,7 @@ async fn an_update_that_ends_during_shutdown_records_its_outcome_and_checks_noth
         .agent_clis
         .record_update_started(&cli.state, prepared.found.clone());
     cli.state.stop_all_sessions().await;
-    let state = cli.state.clone();
+    let state = cli.state.daemon_state();
     let output = cli.dir.join("update.log");
     tokio::task::spawn_blocking(move || {
         update::run_update(

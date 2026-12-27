@@ -26,6 +26,7 @@ export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];
 export interface SettingsRequestOptions {
   addAgent?: boolean;
   account?: string;
+  accessTab?: "direct" | "ssh";
 }
 
 /** What the settings dialog is asked to show: the section (none for its first), whether to put its Add agent dialog in
@@ -36,4 +37,5 @@ export interface SettingsNavigation {
   section: SettingsSectionId | undefined;
   addAgent: boolean;
   account?: string;
+  accessTab?: "direct" | "ssh";
 }

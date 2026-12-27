@@ -121,3 +121,18 @@ test("only certain refusals refund user quota and a repeated occurrence consumes
   assert.equal((await d.send(daemon, binding)).error, "daily_limit");
   assert.equal(d.alerts.length, 3);
 });
+
+test("none and the legacy empty block list are explicit, missing or mixed values fail closed", async () => {
+  const { env, phones } = await open();
+  for (const PUSH_MODE of ["on", "drain"]) {
+    for (const BLOCKED_KEYS of ["none", "  none\r\n", "\tnone  ", ""]) {
+      const config = readConfig({ ...env, PUSH_MODE, BLOCKED_KEYS });
+      assert.equal(config.mode, PUSH_MODE);
+      assert.equal(config.blocked.size, 0);
+    }
+    for (const BLOCKED_KEYS of [undefined, null, 1, "NONE", " none " + phones[0].key + " "]) {
+      assert.equal(readConfig({ ...env, PUSH_MODE, BLOCKED_KEYS }).mode, "off");
+    }
+    assert.equal(readConfig({ ...env, PUSH_MODE, DAEMON_ADMISSION: "allowlist", DAEMON_KEYS: "none" }).mode, "off");
+  }
+});

@@ -73,7 +73,7 @@ import HostBrowserAddress from "../../../snippets/zh-CN/host-browser-address.mdx
 
 ## 连不上时
 
-- <strong>映射显示已连接，但页面打不开：</strong>请依次检查。映射的<strong>目标端口</strong>要与主机上<strong>设置 › 访问</strong>里的<strong>浏览器端口</strong>一致。主机上的 {productName} 正在运行，并且<strong>允许浏览器访问</strong>已开启。复制的地址能在主机自己的浏览器中打开：如果在那里也打不开，请重新复制地址。
+- <strong>映射显示已连接，但页面打不开：</strong>请依次检查。映射的<strong>目标端口</strong>要与主机上<strong>设置 › 访问 › 浏览器和 SSH</strong>里的<strong>浏览器端口</strong>一致。主机上的 {productName} 正在运行，并且<strong>允许浏览器访问</strong>已开启。复制的地址能在主机自己的浏览器中打开：如果在那里也打不开，请重新复制地址。
 - <strong>映射无法保存或连不上：</strong>这台电脑上的本地端口可能已被占用。请换一个，并在浏览器地址中也改成这个端口。
 - <strong>页面被拒绝或一片空白：</strong>请确认打开的是 <code dir="ltr">{tunnel.loopback}</code> 开头的地址。
 
@@ -81,7 +81,7 @@ import HostBrowserAddress from "../../../snippets/zh-CN/host-browser-address.mdx
 
 - <strong>在访问端电脑上：</strong>在 UU 远程的端口映射面板中停用或删除这条映射。关闭面板或断开连接也会让映射停止。
 - <strong>在主机上，</strong>不再需要时请关闭<strong>允许浏览器访问</strong>。这会关闭浏览器端口，并断开所有用该密钥打开的页面。
-- <strong>如果地址可能已泄露，</strong>在<strong>设置 › 访问</strong>点击<strong>轮换密钥</strong>给它换一个新密钥。用旧地址打开的页面会被断开。
+- <strong>如果地址可能已泄露，</strong>在<strong>设置 › 访问 › 浏览器和 SSH</strong>点击<strong>轮换密钥</strong>给它换一个新密钥。用旧地址打开的页面会被断开。
 
 ## 安全
 

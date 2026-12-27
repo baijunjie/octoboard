@@ -422,10 +422,10 @@ describe("the Access section", () => {
   it("finds the browser's rows, the app's rows and the steps in the one section, each row by its own words", () => {
     expect(idsOf("browser port")).toEqual(expect.arrayContaining(["remote-access.browser-port"]));
     expect(idsOf("allow browser access")).toContain("remote-access.browser-allow");
-    expect(idsOf("ssh forward")).toEqual(expect.arrayContaining(["remote-access.browser-forward", "remote-access.browser-port"]));
+    expect(idsOf("ssh command")).toContain("remote-access.browser-forward");
     // Step 2 names the local address it points at.
-    expect(idsOf("local address")).toEqual(["remote-access.browser-local", "remote-access.browser-address"]);
-    expect(idsOf("allow remote access")).toContain("remote-access.allow");
+    expect(idsOf("local address")).toContain("remote-access.browser-forward");
+    expect(idsOf("allow apps to connect over SSH")).toContain("remote-access.allow");
     expect(idsOf("connection details")).toEqual(["remote-access.connection"]);
   });
 
@@ -436,16 +436,21 @@ describe("the Access section", () => {
     expect(idsOf("password sign-in", remoteAccessOf())).not.toContain("remote-access.password");
   });
 
-  it("finds a whole group by its heading", () => {
-    expect(idsOf("this computer’s browser")).toEqual(expect.arrayContaining(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]));
-    expect(idsOf("this computer's browser")).toEqual(expect.arrayContaining(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]));
-    expect(idsOf("other computers")).toEqual(expect.arrayContaining(["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.browser-forward", "remote-access.browser-address"]));
-    expect(find("remote-access", "this computer’s browser", context({ platform: DESKTOP, remoteAccess: serving })).groups).toContain("settings.remoteAccess.group.browser");
+  it("matches the visible group headings and limits a browser to Direct", () => {
+    expect(idsOf("browser")).toEqual(expect.arrayContaining(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]));
+    expect(idsOf("SSH sign-in")).toEqual(expect.arrayContaining(["remote-access.remote-login", "remote-access.password"]));
+    const browser = context({ platform: BROWSER, remoteAccess: serving, direct: true });
+    expect([...find("remote-access", "paired devices", browser).ids]).toEqual(["remote-access.direct"]);
+    expect(find("remote-access", "browser port", browser).ids.size).toBe(0);
+    expect(idsOf("paired devices")).toEqual([]);
+    const desktop = context({ platform: DESKTOP, remoteAccess: serving, direct: true });
+    expect([...find("remote-access", "paired devices", desktop).ids]).toEqual(["remote-access.direct"]);
+    expect(find("remote-access", "rotate key", desktop).groups).toContain("settings.remoteAccess.group.key");
   });
 
   it("finds Rotate key, by the words that say the key is shared, under its own group", () => {
     expect(idsOf("rotate key")).toEqual(["remote-access.rotate"]);
-    expect(idsOf("other computers’ apps")).toEqual(["remote-access.rotate"]);
+    expect(idsOf("share one key")).toEqual(["remote-access.rotate"]);
     expect(find("remote-access", "key", context({ platform: DESKTOP, remoteAccess: serving })).groups).toContain("settings.remoteAccess.group.key");
   });
 
@@ -453,19 +458,18 @@ describe("the Access section", () => {
     const taken = remoteAccessOf({ ...serving, browser_state: "failed", browser_failure: { reason: "port_in_use", detail: "d" } });
     const off = remoteAccessOf({ browser_port: 3369 });
     expect(shownIds(serving)).toEqual([
+      "remote-access.remote-login",
+      "remote-access.password",
+      "remote-access.allow",
+      "remote-access.connection",
       "remote-access.browser-allow",
       "remote-access.browser-port",
       "remote-access.browser-local",
-      "remote-access.remote-login",
-      "remote-access.allow",
-      "remote-access.connection",
-      "remote-access.password",
       "remote-access.browser-forward",
-      "remote-access.browser-address",
       "remote-access.rotate",
     ]);
-    expect(shownIds(taken)).toEqual(["remote-access.browser-allow", "remote-access.browser-failed", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.password", "remote-access.browser-closed", "remote-access.rotate"]);
-    expect(shownIds(off)).toEqual(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.browser-off"]);
+    expect(shownIds(taken)).toEqual(["remote-access.remote-login", "remote-access.password", "remote-access.allow", "remote-access.connection", "remote-access.browser-allow", "remote-access.browser-failed", "remote-access.browser-port", "remote-access.rotate"]);
+    expect(shownIds(off)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.browser-allow", "remote-access.browser-port"]);
   });
 
   it("lists nothing of the browser where the daemon has no browser port", () => {
@@ -499,12 +503,11 @@ describe("the Access section in a remote device's window", () => {
 
   it("lists the states of the ways in, the connection details and the steps, and none of the rows that change the access or the computer's own SSH server", () => {
     expect(shownIds(serving)).toEqual([
+      "remote-access.password",
       "remote-access.remote-state",
       "remote-access.connection",
-      "remote-access.password",
       "remote-access.browser-state",
       "remote-access.browser-forward",
-      "remote-access.browser-address",
     ]);
     for (const hidden of ["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.remote-login", "remote-access.allow", "remote-access.rotate"]) {
       expect(shownIds(serving)).not.toContain(hidden);
@@ -517,8 +520,8 @@ describe("the Access section in a remote device's window", () => {
   });
 
   it("finds the state rows by their names and words, and not the rows a remote window does not show", () => {
-    expect(idsOf("remote access")).toContain("remote-access.remote-state");
-    expect(idsOf("allow remote access")).toEqual([]);
+    expect(idsOf("app connections over SSH")).toContain("remote-access.remote-state");
+    expect(idsOf("allow apps to connect over SSH")).toEqual([]);
     expect(idsOf("browser access")).toContain("remote-access.browser-state");
     expect(idsOf("can do everything you can there")).toEqual(expect.arrayContaining(["remote-access.remote-state", "remote-access.browser-state"]));
     expect(idsOf("browser port")).not.toContain("remote-access.browser-port");
@@ -535,22 +538,22 @@ describe("the Access section in a remote device's window", () => {
 
   it("finds the connection details row by the sentence about pressing the host, and the step for the address as it is said in a remote window", () => {
     expect(idsOf("press the host to use another address")).toEqual(["remote-access.connection"]);
-    expect(idsOf("signs the browser in")).toContain("remote-access.browser-address");
+    expect(idsOf("key signs you in")).toContain("remote-access.browser-forward");
     const off = remoteAccessOf({ browser_port: 3369 });
     expect(idsOf("until browser access is enabled on that computer", off)).toEqual(["remote-access.browser-state"]);
     expect(idsOf("turn on allow browser access above", off)).toEqual([]);
   });
 
-  it("puts the failure of the browser port in the group it renders in: Other computers here, where there is no browser group", () => {
+  it("puts the failure of the browser port in the group it renders in: Browser in both windows", () => {
     const failed = remoteAccessOf({ browser_port: 3369, browser_allowed: true, browser_state: "failed", browser_failure: { reason: "port_failed", detail: "denied" } });
-    expect(find("remote-access", "could not listen on the browser port", given(failed)).groups).toEqual(new Set(["settings.remoteAccess.group.others"]));
+    expect(find("remote-access", "could not listen on the browser port", given(failed)).groups).toEqual(new Set(["settings.remoteAccess.group.browsers"]));
     vi.unstubAllGlobals();
-    expect(find("remote-access", "could not listen on the browser port", context({ platform: DESKTOP, remoteAccess: failed })).groups).toEqual(new Set(["settings.remoteAccess.group.browser"]));
+    expect(find("remote-access", "could not listen on the browser port", context({ platform: DESKTOP, remoteAccess: failed })).groups).toEqual(new Set(["settings.remoteAccess.group.browsers"]));
   });
 
-  it("is found by the group of the ways in from other computers", () => {
-    expect(idsOf("other computers")).toEqual(expect.arrayContaining(["remote-access.remote-state", "remote-access.connection", "remote-access.browser-state"]));
-    expect(find("remote-access", "this computer's browser", given(serving)).groups).not.toContain("settings.remoteAccess.group.browser");
+  it("is found by the group of the ways in from other devices", () => {
+    expect(idsOf("app")).toEqual(expect.arrayContaining(["remote-access.remote-state", "remote-access.connection"]));
+    expect(find("remote-access", "this computer's browser", given(serving)).groups).not.toContain("settings.remoteAccess.group.browsers");
   });
 });
 

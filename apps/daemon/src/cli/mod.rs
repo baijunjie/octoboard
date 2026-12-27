@@ -15,6 +15,8 @@ mod browser;
 pub(crate) mod channel;
 mod cleanup;
 mod connection;
+mod control;
+mod direct;
 mod holder;
 pub(crate) mod hook;
 mod installation;
@@ -240,6 +242,7 @@ pub(crate) enum Command {
         /// Replace the owner key first, so the address printed is the new one's and an earlier
         /// address stops working. Where no daemon runs, or the running one takes no owner key,
         /// the file alone is replaced, for the next daemon that serves the browser.
+        /// Rotate only browser and SSH access. Paired devices keep Direct connection access.
         #[arg(long)]
         rotate: bool,
         /// Print instead, for a program to read, one line of JSON with the owner key
@@ -252,6 +255,8 @@ pub(crate) enum Command {
         #[arg(long, conflicts_with = "rotate")]
         json: bool,
     },
+    /// Manage Direct connection on this computer as the running daemon's user.
+    Direct(direct::Options),
     /// Turn the running daemon's browser access on or off, or say where it stands: the setting
     /// Settings changes, so a change is made through the running daemon and applies at once. With
     /// no daemon running, it says so and changes nothing.
@@ -554,6 +559,7 @@ pub(crate) fn run(command: Command) -> Result<()> {
         } else {
             address::print_address(rotate)?
         }),
+        Command::Direct(options) => std::process::exit(direct::run(options)),
         Command::Browser { action } => std::process::exit(browser::run(&action)?),
         Command::Uninstall {
             yes,

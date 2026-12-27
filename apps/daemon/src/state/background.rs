@@ -300,7 +300,7 @@ impl AppState {
             (changed, deferred, saved_changed)
         };
         if let Some(ticket) = deferred {
-            let state = self.clone();
+            let state = self.daemon_state();
             let id = id.to_string();
             tokio::spawn(async move {
                 tokio::time::sleep(EMPTY_TASKS_DELAY).await;
@@ -397,7 +397,7 @@ impl AppState {
     /// such a task. It holds the state weakly, so a test or a shutdown can release it. `marker_of`
     /// says what marks a task's processes, from the task's agent.
     pub fn spawn_service_check(self: &Arc<Self>, marker_of: TaskMarker) {
-        let state: Weak<Self> = Arc::downgrade(self);
+        let state: Weak<Self> = Arc::downgrade(&self.daemon_state());
         tokio::spawn(async move {
             let mut ticks = tokio::time::interval(SCAN_INTERVAL);
             ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -441,7 +441,7 @@ impl AppState {
     /// leaves the entry alone, so it cannot bring a removed entry back. Where there is no runtime
     /// the entry is removed at once.
     pub(super) fn forget_saved_background(self: &Arc<Self>, id: &str) {
-        let state = self.clone();
+        let state = self.daemon_state();
         let id = id.to_string();
         let remove = move || state.drop_saved_background_unless_live(&id);
         match tokio::runtime::Handle::try_current() {

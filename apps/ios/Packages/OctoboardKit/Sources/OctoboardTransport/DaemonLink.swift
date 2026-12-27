@@ -1,13 +1,13 @@
 import Foundation
 import OctoboardProtocol
 
-/// The interface the rest of the app reaches a device's daemon through, whatever carries the connection (SSH today, a
-/// relay later). A store holds one `DaemonLink` per connected device, reads its states, takes each control connection
-/// it hands out, and asks it for terminal connections; nothing outside the transport knows how the bytes travel.
-
-/// One device's link to its daemon. The link keeps itself connected once started: after a drop it reconnects with a
-/// backoff, reading the owner key again, and hands out a new control connection each time it has one.
+/// A device's control and terminal connections over Direct or SSH. A link owns its retry policy
+/// and supplies a fresh control stream after each reconnect.
 public protocol DaemonLink: AnyObject, Sendable {
+  var usesDirect: Bool { get }
+  func suspendDirect(_ value: Bool, revision: UInt64) async
+  func networkChanged() async
+
   /// The device this link reaches.
   var deviceID: Device.ID { get }
 
@@ -26,6 +26,9 @@ public protocol DaemonLink: AnyObject, Sendable {
   /// Starts connecting, or retries at once when the link is waiting to retry or has stopped on a failure.
   func connect()
 
+  /// An explicit retry may lift a remote delay. Launch, resume and network changes use ordinary connection attempts.
+  func retry()
+
   /// Closes every connection and stops reconnecting until `connect()` is called again.
   func disconnect()
 
@@ -39,6 +42,13 @@ public protocol DaemonLink: AnyObject, Sendable {
 
   /// Connects to `port` of the machine's own `host`; throws a `LoopbackFailure`. The link is not connected again for it.
   func openLoopback(_ host: LoopbackHost, port: Int) async throws -> any LoopbackChannel
+}
+
+extension DaemonLink {
+  public func retry() { connect() }
+  public var usesDirect: Bool { false }
+  public func suspendDirect(_ value: Bool, revision: UInt64) async {}
+  public func networkChanged() async {}
 }
 
 /// Where a link stands.
@@ -76,6 +86,7 @@ public enum LinkFailure: Error, Equatable, Sendable {
     case deviceKey(fallback: Device.Authentication)
   }
 
+  case direct(DirectFailure)
   /// The host did not answer, or the network is down.
   case unreachable(detail: String)
   /// The host's key is not the one pinned for the device: the connection is refused.

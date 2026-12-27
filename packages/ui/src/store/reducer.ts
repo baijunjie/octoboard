@@ -401,6 +401,7 @@ function reduce(state: State, action: Action): State {
             pagesListing: new Set(),
             listedPages: new Set(),
             snapshotEpoch: state.snapshotEpoch + 1,
+            directNoticeSkip: undefined,
             scheduledTasksListing: undefined,
             scheduledTaskRunListings: new Map(),
             trustPrompts: [],
@@ -759,6 +760,11 @@ function reduce(state: State, action: Action): State {
           return state.keepAwakeHeld === event.keep_awake_held ? state : { ...state, keepAwakeHeld: event.keep_awake_held };
         case "daemon_update_status_updated":
           return sameValue(state.daemonUpdate, event.status) && !state.daemonUpdateStale ? state : { ...state, daemonUpdate: event.status, daemonUpdateStale: false };
+        case "direct_access_changed":
+          return { ...state, directEpoch: state.directEpoch + 1 };
+        case "direct_device_paired":
+          if (state.directNoticeSkip === event.device.device) return { ...state, directEpoch: state.directEpoch + 1, directNoticeSkip: undefined };
+          return { ...state, directEpoch: state.directEpoch + 1, directNotices: [...state.directNotices.slice(-31), event.device] };
         case "remote_access_updated":
           return sameValue(state.remoteAccess, event.remote_access) ? state : { ...state, remoteAccess: event.remote_access };
         case "agent_availability_updated":

@@ -88,7 +88,7 @@ pub(crate) fn report_accepted(
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
         return;
     };
-    let (state, session_id) = (state.clone(), session_id.to_string());
+    let (state, session_id) = (state.daemon_state(), session_id.to_string());
     runtime.spawn(async move {
         let mut idle_since = None;
         loop {

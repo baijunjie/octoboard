@@ -174,6 +174,7 @@ export function CallbackAddressInput({ submission, callback, paste, sendButton =
   announced?: boolean;
 }): React.ReactElement {
   const t = useT();
+  const direct = useOptionalPlatform()?.remoteConnection?.direct;
   return (
     <div className="flex flex-col gap-1">
       <TextInput
@@ -181,7 +182,7 @@ export function CallbackAddressInput({ submission, callback, paste, sendButton =
         // An address reads left to right; the placeholder, prose in the UI's language, follows the UI's direction.
         dir={submission.address ? "ltr" : undefined}
         placeholder={t("common.example", { example: isolate(`${callbackAddress(callback)}?code=…`) })}
-        description={t(paste === "prompt" ? "settings.signInCallback.prompt" : "settings.signInCallback.ifNotOpened")}
+        description={t(direct ? "remoteDaemons.direct.callback" : paste === "prompt" ? "settings.signInCallback.prompt" : "settings.signInCallback.ifNotOpened")}
         errorMessage={submission.error}
         value={submission.address}
         onChange={submission.setAddress}

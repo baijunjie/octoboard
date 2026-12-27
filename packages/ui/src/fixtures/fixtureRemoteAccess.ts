@@ -1,4 +1,5 @@
 // What the fixture daemon answers for the Access section: the connection details at a host the client chose.
+import { directReply } from "./fixtureDirect";
 import type { ConnectionDetails } from "../protocol";
 import { DEFAULT_SSH_PORT } from "../remoteDaemons/sshDestination";
 import { QR_ROWS_A, QR_ROWS_B } from "./connectionQr";
@@ -18,8 +19,10 @@ export function connectionAt(details: ConnectionDetails | null, host: string, po
 
 /** The replies about the access to the computer: the details at another host, made from the ones the daemon holds, or a
  * refusal for a host the scenario names (`connectionDetailsErrors`). */
-export function createRemoteAccessReplies({ scenario, store, fail }: FixtureContext): Handlers {
+export function createRemoteAccessReplies(context: FixtureContext): Handlers {
+  const { scenario, store, fail } = context;
   return {
+    direct: directReply(context),
     connection_details: ({ host, ssh_port }) => {
       const refusal = Object.entries(scenario.connectionDetailsErrors ?? {}).find(([failing]) => failing.toLowerCase() === host.toLowerCase());
       if (refusal) fail(refusal[1]);

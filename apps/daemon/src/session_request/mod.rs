@@ -414,6 +414,9 @@ pub async fn answer(
     approve: bool,
     edits: Edits,
 ) -> Result<Option<Session>> {
+    // Taking the answer consumes the request and owes the caller an outcome.
+    let daemon = state.admit_job()?;
+    let state = &*daemon;
     answer_with(
         state,
         request_id,

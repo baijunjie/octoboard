@@ -50,6 +50,7 @@ export function useSettingsDialog({
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<SettingsSectionId>();
   const [addAgent, setAddAgent] = useState(false);
+  const [accessTab, setAccessTab] = useState<SettingsNavigation["accessTab"]>();
   const [account, setAccount] = useState<string>();
   const [nonce, setNonce] = useState(0);
   const { appMenu, statusItem, launchAtLogin, macosPermissions } = usePlatform();
@@ -110,6 +111,7 @@ export function useSettingsDialog({
   const openSettingsAt: OpenSettings = (target, options) => {
     setSection(target);
     setAddAgent(options?.addAgent ?? false);
+    setAccessTab(options?.accessTab);
     setAccount(options?.account);
     setNonce((count) => count + 1);
     show();
@@ -144,13 +146,14 @@ export function useSettingsDialog({
 
   return {
     settingsOpen: open,
-    settingsNavigation: { nonce, section, addAgent, account },
+    settingsNavigation: { nonce, section, addAgent, account, accessTab },
     openSettings: show,
     openSettingsAt,
     closeSettings: () => {
       setSection(undefined);
       setAddAgent(false);
       setAccount(undefined);
+      setAccessTab(undefined);
       setOpen(false);
     },
   };

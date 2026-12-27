@@ -176,10 +176,12 @@ async fn a_session_opened_by_a_caller_that_waits_reports_a_failed_launch_as_its_
         .await
         .expect("recorded");
     let id = starting.session.id.clone();
-    let err = finish_open(&state, starting, |_| Err(anyhow::anyhow!("no binary")))
-        .await
-        .map_err(OpenError::into_error)
-        .expect_err("refused");
+    let err = finish_open(&state.daemon_state(), starting, |_| {
+        Err(anyhow::anyhow!("no binary"))
+    })
+    .await
+    .map_err(OpenError::into_error)
+    .expect_err("refused");
     assert_eq!(format!("{err}"), "no binary");
     assert!(state.store.get_session(&id).unwrap().is_none());
     while let Ok(event) = events.try_recv() {

@@ -169,6 +169,22 @@ pub(super) fn command(home: &Path, arguments: &str) -> CommandChild {
     ))
 }
 
+/// Run a command with terminal input and prompts and a private stdout pipe.
+pub(super) fn terminal_command(
+    home: &Path,
+    arguments: &str,
+    terminal: std::fs::File,
+) -> CommandChild {
+    CommandChild(Some(
+        in_home(home, "cli::background_tests::command_child")
+            .env(ARGUMENTS, arguments)
+            .stdin(terminal.try_clone().unwrap())
+            .stderr(terminal)
+            .spawn()
+            .unwrap(),
+    ))
+}
+
 /// A stand-in daemon running with `home` as its home directory.
 pub(super) struct StandIn {
     child: Child,
@@ -303,7 +319,7 @@ impl StandIn {
         stand_in
     }
 
-    fn await_line(&mut self, expected: &str) {
+    pub(super) fn await_line(&mut self, expected: &str) {
         let deadline = Instant::now() + PATIENCE;
         loop {
             match self

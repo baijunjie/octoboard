@@ -52,6 +52,8 @@ function reportForwardFailure(t: Translate, failure: LinkForwardError): void {
   // The port and the daemon's name are chips in the alert's body; the message keeps them as text for the report.
   const chips = { port: <InlineReference monospace dir="ltr">{params.port}</InlineReference>, name: <InlineReference dir="auto" wrap>{remoteDaemonName() ?? ""}</InlineReference> };
   switch (failure.kind) {
+    case "direct":
+      return raiseError(new ActionableError(t("remoteDaemons.direct.loopback"), "none"), { title });
     case "nothing_listening":
       return raiseError(new ActionableError(t("remoteForward.nothingListening", params), "none", { cause: failure }), { title, content: <Message id="remoteForward.nothingListening" params={chips} /> });
     case "forwarding_refused":

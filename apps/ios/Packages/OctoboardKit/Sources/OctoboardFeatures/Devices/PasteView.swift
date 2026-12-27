@@ -1,7 +1,7 @@
 import OctoboardTransport
 import SwiftUI
 
-/// Adds a device from connection details pasted from the clipboard or into the field.
+/// Adds a device from connection details entered in the field.
 struct PasteView: View {
   var onDetails: (ConnectionDetails) -> Void
   var onCancel: () -> Void
@@ -15,28 +15,21 @@ struct PasteView: View {
     NavigationStack {
       Form {
         Section {
-          VStack(alignment: .leading, spacing: 4) {
+          LinkInputRow(text: $text) {
             MultilineInput(
               name: l.shared("remoteDaemons.form.details"), text: $text,
-              prompt: "octoboard+ssh://…", height: .lines(3...8)
+              prompt: "octoboard+ssh://…", height: .lines(1...8)
             )
             .plainTextInput()
-            .font(.body.monospaced())
             .onChange(of: text) { invalid = false }
-            if invalid {
-              FormError(text: l.shared("remoteDaemons.form.details.invalid", l.isolated(Self.command)))
-            }
           }
-          // The system's paste button reads the clipboard on the person's own tap, so no paste prompt is raised.
-          PasteButton(payloadType: String.self) { strings in
-            guard let pasted = strings.first else { return }
-            Task { @MainActor in text = pasted }
-          }
-          .frame(maxWidth: .infinity, alignment: .trailing)
         } header: {
           Text(verbatim: l.shared("remoteDaemons.form.details"))
         } footer: {
-          Text(verbatim: l.shared("remoteDaemons.form.details.description", l.isolated(Self.command)))
+          VStack(alignment: .leading, spacing: 6) {
+            if invalid { FormError(text: l.shared("remoteDaemons.form.details.invalid", l.isolated(Self.command))) }
+            SectionHint(l.shared("remoteDaemons.form.details.description", l.isolated(Self.command)))
+          }
         }
       }
       .scrollEdgeFade()
@@ -63,5 +56,58 @@ struct PasteView: View {
         l.shared("remoteDaemons.form.details.invalid", l.isolated(Self.command))
       ).post()
     }
+  }
+}
+
+/// The button's hit area fits inside a normal form row, without extra vertical cell padding.
+struct LinkInputRow<Field: View>: View {
+  @Binding var text: String
+  @ViewBuilder let field: () -> Field
+
+  var body: some View {
+    HStack {
+      field()
+      LinkPasteButton(text: $text).layoutPriority(1)
+    }
+    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+  }
+}
+
+/// Request text only when the user taps Paste. Never preview the clipboard in the form.
+private struct LinkPasteButton: View {
+  @Binding var text: String
+  @Environment(\.scenePhase) private var phase
+  @State private var hasText = false
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    #if os(iOS)
+      Button {
+        let board = PasteClipboard.board
+        hasText = board.hasStrings
+        guard hasText, let value = board.string else { return }
+        text = value
+      } label: {
+        Text(verbatim: l.shared("common.paste"))
+          .frame(minWidth: touchTargetSide, minHeight: touchTargetSide, alignment: .trailing)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.borderless)
+      .accessibilityIdentifier("link-paste")
+      .disabled(!hasText)
+      .onChange(of: phase, initial: true) {
+        if phase == .active { hasText = PasteClipboard.board.hasStrings }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+        if phase == .active { hasText = PasteClipboard.board.hasStrings }
+      }
+    #else
+      PasteButton(payloadType: String.self) { values in
+        guard let value = values.first else { return }
+        Task { @MainActor in text = value }
+      }
+      .labelStyle(.titleOnly)
+      .buttonStyle(.borderless)
+    #endif
   }
 }

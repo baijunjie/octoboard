@@ -6,7 +6,7 @@ import { AccessFailureAlert } from "./AccessFailureAlert";
 import { remoteIsAlwaysOn } from "./accessState";
 import { ReadOnlyAccessRow } from "./ReadOnlyAccessRow";
 
-/** The first rows of the application's tab in a remote window, where the section is read-only: the state of remote access
+/** The first rows of the App group in a remote window, where the section is read-only: the state of remote access
  * of the computer the window is connected to as a badge (or, where remote access is no setting there and it is always on,
  * no badge), what it allows, and the alert that says why it is on but not served while it is not. `announce` is for a
  * failure that appears after the section has painted. */
@@ -27,7 +27,7 @@ export function ReadOnlyAppRows({ remoteAccess, announce }: { remoteAccess: Remo
   );
 }
 
-/** The first rows of the Browser tab in a remote window: the state of browser access of the computer the window is
+/** The first rows of the Browser group in a remote window: the state of browser access of the computer the window is
  * connected to as a badge, what it allows with the port it is at, and the alert that says why the port is not open while
  * it is not. */
 export function ReadOnlyBrowserRows({ remoteAccess, announce }: { remoteAccess: RemoteAccess; announce: boolean }): React.ReactElement {

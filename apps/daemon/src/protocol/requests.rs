@@ -2121,6 +2121,10 @@ pub enum RequestBody {
     /// an update asks `handover_check` first, to tell the user which sessions the restart
     /// interrupts.
     RestartDaemon,
+    /// Manage Direct on an authorized owner connection. Answered privately with `direct_result`.
+    Direct {
+        operation: super::DirectOperation,
+    },
     /// Turns Allow remote access on or off for the desktop application's daemon: whether another
     /// computer reaches it over its owner socket (on Windows, its owner pipe), apart from Allow
     /// browser access. Answered with `ack` once it has taken effect, and broadcast as
@@ -2551,15 +2555,36 @@ pub enum RequestBody {
     },
 }
 
-impl RequestBody {
-    /// Whether the request changes remote access, which a connection the owner key opened may not
-    /// do. Every request is named, so a new one is decided on here.
-    pub fn changes_remote_access(&self) -> bool {
+impl super::DirectOperation {
+    pub fn authority(&self) -> crate::authority::Authority {
+        use crate::authority::Authority;
         match self {
+            Self::Issue { detached: true, .. } => Authority::DetachedPairing,
+            Self::Status
+            | Self::Enable { .. }
+            | Self::Disable { .. }
+            | Self::Issue {
+                detached: false, ..
+            }
+            | Self::Pending { .. }
+            | Self::Cancel { .. }
+            | Self::Approve { .. }
+            | Self::Reject { .. }
+            | Self::List
+            | Self::Revoke { .. } => Authority::DirectManagement,
+        }
+    }
+}
+
+impl RequestBody {
+    /// Every new request must choose who can send it.
+    pub fn authority(&self) -> crate::authority::Authority {
+        match self {
+            Self::Direct { operation } => operation.authority(),
             Self::SetRemoteAccess { .. }
             | Self::SetBrowserAccess { .. }
             | Self::RotateOwnerKey
-            | Self::SetRemoteAccessPort { .. } => true,
+            | Self::SetRemoteAccessPort { .. } => crate::authority::Authority::LaunchOnly,
             Self::CreateWorkspace { .. }
             | Self::UpdateWorkspace { .. }
             | Self::DeleteWorkspace { .. }
@@ -2730,7 +2755,7 @@ impl RequestBody {
             | Self::CreateAttachmentUpload { .. }
             | Self::WriteAttachmentPart { .. }
             | Self::SaveAttachment { .. }
-            | Self::DeleteAttachmentUpload { .. } => false,
+            | Self::DeleteAttachmentUpload { .. } => crate::authority::Authority::Application,
         }
     }
 }

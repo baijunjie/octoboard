@@ -59,7 +59,7 @@ fn judge(state: &Arc<AppState>, id: &str, live: &Arc<crate::session::LiveSession
         live.usage_limit.judged(judgement, false);
         return;
     };
-    let (state, id, live) = (state.clone(), id.to_string(), live.clone());
+    let (state, id, live) = (state.daemon_state(), id.to_string(), live.clone());
     tokio::spawn(async move {
         let stopped = stopped_on_usage_limit(&session)
             .await
@@ -129,7 +129,7 @@ pub(crate) fn after_quota_reading(
     {
         return switching;
     }
-    let state = state.clone();
+    let state = state.daemon_state();
     Some(tokio::spawn(async move {
         if let Some(switching) = switching {
             let _ = switching.await;

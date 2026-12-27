@@ -1,0 +1,57 @@
+{
+  "name": "octoboard-direct",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-09-21",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DIRECT",
+        "class_name": "Rendezvous"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Rendezvous"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "BURST",
+      "namespace_id": "27001",
+      "simple": {
+        "limit": 5,
+        "period": 10
+      }
+    },
+    {
+      "name": "MINUTE",
+      "namespace_id": "27002",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "WIDE",
+      "namespace_id": "27003",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "DIRECT_ORIGIN": "wss://direct.octoboard.dev",
+    "DIRECT_DAILY": "4500"
+  },
+  "keep_vars": true
+}

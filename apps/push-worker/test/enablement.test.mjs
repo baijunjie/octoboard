@@ -41,7 +41,7 @@ test("any missing or malformed setting keeps the service off and is named withou
   const logged = mock.method(console, "error", () => {});
   const deployment = await createDeployment({ shipped: true });
   const malformed = {
-    DAEMON_ADMISSION: "automatic", PUSH_ORIGIN: "http://push.example.test", DAEMON_KEYS: "not-a-key", TOKEN_KEY: "short-secret", APNS_ENVIRONMENT: "staging", APNS_TOPIC: "a topic",
+    BLOCKED_KEYS: "bad", REGISTRATION: "invalid", DAEMON_ADMISSION: "automatic", PUSH_ORIGIN: "http://push.example.test", DAEMON_KEYS: "not-a-key", TOKEN_KEY: "short-secret", APNS_ENVIRONMENT: "staging", APNS_TOPIC: "a topic",
     APNS_TEAM_ID: "team", APNS_KEY_ID: "key", APNS_KEY: "private-material", PUSH_STATE: {}, RATE_LIMITER: {},
   };
   const complete = { ...deployment.env };

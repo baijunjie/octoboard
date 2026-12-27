@@ -19,7 +19,7 @@ pub(super) fn installed(state: &Arc<AppState>, package: &ExtensionPackage) {
         if cfg!(test) && !url.starts_with("http://127.0.0.1:") {
             return;
         }
-        let state = state.clone();
+        let state = state.daemon_state();
         let subject = Subject::new(&package.id, server.map(str::to_owned));
         tokio::spawn(async move {
             if let Err(err) = connection_test::test_with_default(

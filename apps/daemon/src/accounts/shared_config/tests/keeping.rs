@@ -914,6 +914,7 @@ async fn the_clean_up_lists_the_accounts_that_share_and_clears_them_all() {
     before.sort_by_key(|change| match change {
         SystemChange::AccountSharing { account, .. } => account.clone(),
         SystemChange::ConnectorSecrets { extension, .. } => extension.clone(),
+        SystemChange::DirectKeys => panic!("no Direct key was staged"),
     });
     assert_eq!(
         before,

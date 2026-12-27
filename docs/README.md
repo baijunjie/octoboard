@@ -377,7 +377,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   page whose key is refused, `--port`, and the example systemd user unit.
 - [Running in the background from the command line](product/daemon-command-line.md) — the
   `octoboardd start/stop/restart/status/address` commands (on Windows too, and against the desktop app's daemon),
-  `address --rotate`, `proxy` and `address --json` for another device reaching the daemon over SSH, and `connection`:
+  `direct` for Direct connection and scripted pairing, `browser`, `address --rotate`, `proxy`, `address --json` and `connection`:
   how they find the daemon, waiting out a planned restart caught half-way, exit statuses, and how a successor is
   recognised.
 - [Planned restart and planned stop](product/planned-restart-and-planned-stop.md) — handing sessions and shell
@@ -474,6 +474,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
 
 ## Reference
 
+- [Workers Builds rollout](worker-builds.md) — production builds, runtime controls and rollback for Push and Direct.
+- [APNs probe results](push-probes.md) — Worker transport, signing, rotation and simulator delivery measurements.
 - [Shipping Octoboard for iOS](ios-testflight.md) — desktop beta pairing, data compatibility, signing, push, privacy, TestFlight and App Review.
 
 - [App Store assets](store-screenshots.md) — generate and review localized iPhone and iPad screenshots, store copy and storefront coverage.

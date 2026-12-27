@@ -30,6 +30,7 @@ use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
+use crate::authority::Principal;
 use crate::browser::WayClosed;
 use crate::owner_key::{OwnerKey, Revocation};
 use crate::request_guard::{headers_allowed, key_matches};
@@ -79,21 +80,76 @@ pub const REFUSED_AT_PORT: &str = if crate::browser::port::USED {
 /// key admitted closes once that key is rotated away or let go ([`Admission::revoked`]), the
 /// launch key lasts as long as the daemon, and one made through a way in for the browser closes
 /// with that way in. Every request past the guard carries one, as a request extension.
-#[derive(Clone, Default)]
-pub struct Admission(Option<Revocation>, Option<WayClosed>);
+#[derive(Clone)]
+pub struct Admission {
+    pub principal: Principal,
+    key: Option<Revocation>,
+    port: Option<WayClosed>,
+    pub(super) grant: Option<octoboard_direct::CancellationToken>,
+    pub(super) connection: Option<octoboard_direct::CancellationToken>,
+}
 
 impl Admission {
-    /// Whether the owner key admitted the request, as a browser's are: such a connection may not
-    /// change remote access or rotate the key.
-    pub fn by_owner_key(&self) -> bool {
-        self.0.is_some()
+    pub(super) fn paired(grant: octoboard_direct::CancellationToken) -> Self {
+        Self {
+            principal: Principal::Paired,
+            key: None,
+            port: None,
+            grant: Some(grant),
+            connection: None,
+        }
+    }
+
+    pub(super) fn application(&self) -> bool {
+        self.connection.as_ref().is_none_or(|c| !c.is_cancelled())
+            && self
+                .principal
+                .allows(crate::authority::Authority::Application)
+            && match self.principal {
+                Principal::Paired => self
+                    .grant
+                    .as_ref()
+                    .is_some_and(|grant| !grant.is_cancelled()),
+                _ => true,
+            }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn owner(key: Revocation) -> Self {
+        Self {
+            principal: Principal::Owner,
+            key: Some(key),
+            port: None,
+            grant: None,
+            connection: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn local() -> Self {
+        Self {
+            principal: Principal::LocalLaunch,
+            key: None,
+            grant: None,
+            connection: None,
+            port: None,
+        }
     }
 
     /// Resolves when the owner key that admitted the request has been rotated since, or the way in
     /// it came through has been closed, and never for a request the launch key admitted that came
     /// by neither.
     pub async fn revoked(&mut self) {
-        let Self(key, port) = self;
+        if let Some(grant) = &self.grant {
+            if let Some(connection) = &self.connection {
+                return tokio::select! {
+                    _ = grant.cancelled() => (),
+                    _ = connection.cancelled() => (),
+                };
+            }
+            return grant.cancelled().await;
+        }
+        let Self { key, port, .. } = self;
         let key = async {
             match key {
                 Some(revocation) => revocation.revoked().await,
@@ -135,14 +191,30 @@ pub async fn guard(State(access): State<Access>, mut request: Request, next: Nex
     let query = request.uri().query();
     let port = request.extensions().get::<WayClosed>().cloned();
     let admission = if key_matches(query, &access.key) {
-        Admission(None, port)
+        Admission {
+            principal: if access.owner_key.is_some() {
+                Principal::Launch
+            } else {
+                Principal::LocalLaunch
+            },
+            key: None,
+            grant: None,
+            connection: None,
+            port,
+        }
     } else {
         match access
             .owner_key
             .as_ref()
             .and_then(|owner| owner.admit(query))
         {
-            Some(revocation) => Admission(Some(revocation), port),
+            Some(revocation) => Admission {
+                principal: Principal::Owner,
+                key: Some(revocation),
+                grant: None,
+                connection: None,
+                port,
+            },
             None => return (StatusCode::UNAUTHORIZED, access.refusal()).into_response(),
         }
     };
@@ -171,8 +243,14 @@ mod tests {
     async fn only_what_the_owner_key_admitted_is_revoked_by_a_rotation() {
         let (held, key, _dir) = held_key("access-admission");
         let query = format!("key={key}");
-        let mut owners = Admission(held.admit(Some(&query)), None);
-        let mut launch = Admission::default();
+        let mut owners = Admission {
+            principal: Principal::Owner,
+            key: held.admit(Some(&query)),
+            grant: None,
+            connection: None,
+            port: None,
+        };
+        let mut launch = Admission::local();
 
         held.rotate().unwrap();
         tokio::time::timeout(PATIENCE, owners.revoked())

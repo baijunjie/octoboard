@@ -5,7 +5,7 @@ import { useT } from "../../i18n/react";
 import { focusAfterModalCloses } from "../focus/modalFocus";
 import { useStableHandler } from "../hooks/useLatest";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { createUnsavedChangesGuard, type GuardSnapshot, type UnsavedChangesGuard } from "./unsavedChangesGuard";
+import { createUnsavedChangesGuard, type GuardSnapshot, type LeaveQuestion, type UnsavedChangesGuard } from "./unsavedChangesGuard";
 
 const GuardContext = createContext<UnsavedChangesGuard | undefined>(undefined);
 
@@ -46,13 +46,13 @@ export function useUnsavedChangesGuard(): {
 } {
   const t = useT();
   const [guard] = useState(createUnsavedChangesGuard);
-  const { dirty, asking }: GuardSnapshot = useSyncExternalStore(guard.subscribe, guard.getSnapshot);
+  const { dirty, asking, question, alsoDiscardsChanges }: GuardSnapshot = useSyncExternalStore(guard.subscribe, guard.getSnapshot);
   const confirmation = asking ? (
     <ConfirmDialog
-      title={t("unsavedChanges.title")}
-      message={t("unsavedChanges.message")}
-      confirmLabel={t("unsavedChanges.discard")}
-      cancelLabel={t("unsavedChanges.keep")}
+      title={t(question?.title ?? "unsavedChanges.title")}
+      message={t(question?.message ?? "unsavedChanges.message") + (alsoDiscardsChanges ? t("common.sentenceSeparator") + t("unsavedChanges.message") : "")}
+      confirmLabel={t(question?.confirm ?? "unsavedChanges.discard")}
+      cancelLabel={t(question?.keep ?? "unsavedChanges.keep")}
       destructive
       // Discarding only gives up what is on screen, and the leave reports its own failure.
       errorTitle={t("unsavedChanges.failedTitle")}
@@ -80,19 +80,20 @@ export function useHeldGuard(): UnsavedChangesGuard | undefined {
  * makes a leave pressed meanwhile do nothing; `discard` gives up the changes, as the form's Revert does, and is called
  * when the user answers Discard. Nothing outside a provider.
  */
-export function useUnsavedChanges({ unsaved, saving, discard }: { unsaved: boolean; saving: boolean; discard: () => void }): void {
+export function useUnsavedChanges({ unsaved, saving, discard, question, scope }: { unsaved: boolean; saving: boolean; discard: () => void; question?: LeaveQuestion; scope?: object }): void {
   const guard = useContext(GuardContext);
-  const [key] = useState(() => ({}));
+  const [ownKey] = useState(() => ({}));
+  const key = scope ?? ownKey;
   const stableDiscard = useStableHandler(discard);
   useEffect(() => {
     if (!guard || !unsaved) return;
-    guard.hold(key, { saving, discard: stableDiscard });
+    guard.hold(key, { saving, discard: stableDiscard, question });
     return () => guard.release(key);
   }, [guard, key, unsaved]);
   // A save starting or ending replaces the held form in place: releasing it first would flip the guard's `dirty` twice.
   useEffect(() => {
-    if (guard && unsaved) guard.hold(key, { saving, discard: stableDiscard });
-  }, [saving]);
+    if (guard && unsaved) guard.hold(key, { saving, discard: stableDiscard, question });
+  }, [saving, question]);
 }
 
 const LEAVE_FREELY = (leave: () => void): void => leave();

@@ -16,7 +16,7 @@ final class ControlSocket: ControlConnection, @unchecked Sendable {
   let daemon: DaemonVersion
   let events: AsyncThrowingStream<ControlOutput.Event, any Error>
   private let continuation: AsyncThrowingStream<ControlOutput.Event, any Error>.Continuation
-  private var reader: Task<Void, Never>?
+  private var reader: Task<DirectFailure?, Never>?
   /// Whether the snapshot came after the `hello`, which `ended()` tells the link.
   private let carried = Flag()
 
@@ -68,8 +68,10 @@ final class ControlSocket: ControlConnection, @unchecked Sendable {
           continuation.yield(event)
         }
         continuation.finish()
+        return nil
       } catch {
         continuation.finish(throwing: error)
+        return error as? DirectFailure
       }
     }
   }
@@ -107,9 +109,11 @@ final class ControlSocket: ControlConnection, @unchecked Sendable {
   /// Returns once the connection has ended, without reading its events: the link waits on this to reconnect, while the
   /// client is the one reader of `events`. True when it carried the snapshot: the connection worked.
   func ended() async -> Bool {
-    await reader?.value
+    _ = await reader?.value
     return carried.value
   }
+
+  func directFailure() async -> DirectFailure? { await reader?.value }
 
   deinit { reader?.cancel() }
 }

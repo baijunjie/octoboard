@@ -9,6 +9,7 @@ struct FailureMessage: Equatable {
   var detail: String?
   /// Whether the failure is cured by setting where `octoboardd` is.
   var offersPath = false
+  var direct: DirectFailure?
 
   /// The explanation without the title: each paragraph, then the transport's detail.
   var text: String {
@@ -21,6 +22,12 @@ extension Localizer {
   func failureMessage(_ failure: LinkFailure, name: String, address: String) -> FailureMessage {
     let name = isolated(name)
     switch failure {
+    case .direct(let failure):
+      let key = "direct." + failure.messageKey
+      return FailureMessage(
+        title: app(key),
+        paragraphs: [app(key + "Body", failure == .clock ? number(DirectInvitation.clockTolerance) : name)],
+        direct: failure)
     case .unreachable(let detail):
       return FailureMessage(
         title: shared("remoteDaemons.error.unreachable.title"),

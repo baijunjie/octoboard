@@ -15,6 +15,13 @@
 // with the rest.
 import PackageDescription
 
+// Project generation stages the checked iOS slices. Host tests only need the C declarations.
+let binary = "Native/OctoboardDirect.xcframework"
+let direct: [Target.Dependency] = [
+  .target(name: "DirectHeaders", condition: .when(platforms: [.macOS])),
+  .target(name: "OctoboardDirect", condition: .when(platforms: [.iOS])),
+]
+
 let package = Package(
   name: "OctoboardKit",
   defaultLocalization: "en",
@@ -50,7 +57,9 @@ let package = Package(
   ],
   targets: [
     .target(name: "OctoboardProtocol"),
-    .target(name: "OctoboardTransport", dependencies: ["OctoboardProtocol"]),
+    .systemLibrary(name: "DirectHeaders"),
+    .binaryTarget(name: "OctoboardDirect", path: binary),
+    .target(name: "OctoboardTransport", dependencies: ["OctoboardProtocol"] + direct),
     .target(
       name: "OctoboardSSH",
       dependencies: [
@@ -73,7 +82,8 @@ let package = Package(
     // What every test target shares (a hand-moved clock); a target of its own so no test target depends on another.
     .target(name: "OctoboardTestSupport", path: "Tests/OctoboardTestSupport"),
     .testTarget(name: "OctoboardClientTests", dependencies: ["OctoboardClient", "OctoboardTestSupport"]),
-    .testTarget(name: "OctoboardTransportTests", dependencies: ["OctoboardTransport", "OctoboardTestSupport"]),
+    .testTarget(
+      name: "OctoboardTransportTests", dependencies: ["OctoboardTransport", "OctoboardTestSupport"] + direct),
     .testTarget(
       name: "OctoboardSSHTests",
       dependencies: [

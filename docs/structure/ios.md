@@ -282,7 +282,7 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
 
 ## Devices and the transport
 
-- **A device is a saved remote daemon** (`OctoboardTransport/Device.swift`), with the desktop application's fields:
+- **A device is a saved remote daemon** (`OctoboardTransport/Device.swift`), with optional Direct and SSH routes. SSH stores the following fields:
   name, user, host, port, the pinned host key fingerprint, the `octoboardd` path, and whether it signs in with a
   password, a pasted private key or its device key. `DeviceRepository` keeps the list as JSON in Application Support, with no secret in it.
   A device is added from the connection details a QR code carries (`ConnectionDetails`, the same reading as the
@@ -291,9 +291,19 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   connection per connection made (the `hello` already checked, its version carried as `ControlConnection.daemon`),
   terminal connections, connections to a port of the machine's own loopback (`probeLoopback`, `openLoopback`),
   `connect()` and `disconnect()`, and a `LinkPrompter` the app supplies for the password or pasted key, a host key to
-  confirm and an offer to start the daemon. Nothing outside the transport knows the link runs over SSH, so a relay can
-  replace it.
-- **`ManagedDaemonLink` is the link's logic, the desktop remote window's** (`apps/desktop/src-tauri/src/remote/`,
+  confirm and an offer to start the daemon.
+- **Direct connection** uses `Direct.swift` for invitation lifetime, the protected spent-link ledger and typed errors.
+  `DirectBridge.swift` owns native callbacks and handles. `DirectKeychain.swift` keeps each grant and its keys
+  together, including protected version updates and revocation. Project generation stages the locked Rust
+  XCFramework and notices. The manifest always declares the binary. The host test script stages it before
+  SwiftPM validation and uses the declarations in `DirectHeaders` and scripted peers at runtime.
+  `PairDeviceView` routes both kinds of codes to the observable `DirectPairing` flow. `SavedDevices` removes
+  orphaned keys after a successful list load, installs approved grants and starts a new SSH link
+  only on explicit fallback. `ManagedDaemonLink` opens control and terminal WebSockets on authenticated streams,
+  with no SSH owner key. `DirectNotices` observes network changes, suspension and notices from every connected computer.
+  Each link ignores stale lifecycle revisions. Network recovery and foregrounding restart exhausted
+  reachability retries, while identity failures and revocation remain stopped.
+- **`ManagedDaemonLink` follows the desktop remote window for SSH** (`apps/desktop/src-tauri/src/remote/`,
   which it follows step for step):
   - sign in with the device key, else a password or pasted key and optional passphrase held for this link's reconnections only;
   - check the host key against the pinned fingerprint, or, at the first connection, stop at the key exchange before
@@ -516,7 +526,7 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
 | `Packages/OctoboardKit/Sources/OctoboardClient/Composer/`, `OctoboardFeatures/Composer/` | The session composer below the terminal (see "The session composer"): the draft and its chips (`ComposerDraft`), attachments and uploads (`SessionComposer`, `AttachmentUpload`, `UploadSlots`), the pickers' logic (`Mentions`, `MentionPicker`), live Markdown (the syntax tree `MarkdownTree` with its parser in `MarkdownTree+Parser.swift`, the inline parser `MarkdownInline`, `LiveMarkdown`, `MarkdownLists` with `MarkdownListDocument`, what its commands read from the tree), the composer queue, transferring a queued message and its VoiceOver hand-off (`ComposerQueue`, `QueueTransfer`, `QueueHandoff`); `ComposerBar` with the attach control and send-mode menu, its text view `ComposerEditor`, `MentionPickerView`, `QueuedMessageList`, and `ComposerInput`, through which Files and the viewer write into the selected session's composer |
 | `Packages/OctoboardKit/Sources/OctoboardClient/ScheduledTasks/`, `Memory/`, `OctoboardFeatures/ScheduledTasks/`, `Memory/` | The scheduled tasks page and the memory screens with their state (see "Scheduled tasks and memory") |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/` | The screens: `DevicesRoot` (the four tabs and the error alert), `DeviceScreen` (connection screens, the Sessions navigation stack and its compact panel pages and adaptive iPad columns), `SidebarView` (workspace switcher, session and project rows at the root), `PanelViews`, `StatusGlyph`, `SideSwipeGesture` (a UIKit pan recognizer), `RowTapStyle.swift` (the tap of a list row's button and of the controls beside it), `ConnectionViews`, `Localizer` with `DaemonErrorWording.swift` (its daemon failure wording), `NoticeToast` (a daemon notice about a session as a toast), `DialogFailures.swift` (a dialog's failure alert, its remedies, the failures a sheet hands up, and the queue a page steered away from stops saying), the shared small views and modifiers (`pendingLabel`, `SoftBadge`, `BadgedTitle`, `CopyBox`, `TypeToConfirm`, `UnsavedChanges`, `FittingLabeledContent`, `ConfirmSheet`, `PlainTextInput.swift`, `AccessibilityModifiers.swift`, `GroupedSections.swift`, see "Where new code goes"), and `DemoDevices` with `Demo/`, the scripted daemon's answers per area (debug builds only) |
-| `Packages/OctoboardKit/` | The local Swift package with the app's code outside the app target, one library per responsibility: `OctoboardProtocol` (the wire types), `OctoboardTransport` (the SSH transport and the connections over it), `OctoboardClient` (the client state of each device) and `OctoboardFeatures` (the screens) |
+| `Packages/OctoboardKit/` | The local Swift package with the app's code outside the app target, one library per responsibility: `OctoboardProtocol` (the wire types), `OctoboardTransport` (Direct and SSH transport), `OctoboardClient` (the client state of each device) and `OctoboardFeatures` (the screens) |
 | `protocol-baseline/` | The protocol baseline the generator holds the wire types to: the output schemas and `release.json` of the first release of the current protocol generation, and under `later/<version>/` those of each later release of it (see "Wire types") |
 | `Localization/shared-keys.json` | The UI catalog keys the app takes, besides the providers' labels |
 | `scripts/` | `generate.mjs`, `protocol-bindings.mjs`, `shared-strings.mjs`, `variant-rules.mjs` (a daemon code's variant rule as data), `brand-assets.mjs`, `launch-logo.mjs` and `launch-taglines.mjs` (the launch screen's images, see "Brand"), `code-theme.mjs`, `xcode.mjs` (build, test and UI test), `swift-format.mjs` (the Swift lint), `toolchain.mjs`, with their Node tests beside them, and `settings-search-index.json` with its parity test, `status-glyphs.mjs` (the session status glyphs, see "Brand") and the tests that hold the app's copies to the desktop's sources (`session-order.test.mjs` with the case table `session-order-cases.json`, `context-usage-cases.test.mjs` with the case table `context-usage-cases.json` its generator `context-usage-cases.mjs` writes, `account-usage-cases.test.mjs` with the case table `account-usage-cases.json` its generator `account-usage-cases.mjs` writes from the desktop's modules in `account-usage-port.ts`, `markdown-cases.test.mjs` with the case table `markdown-cases.json` its generator `markdown-cases.mjs` writes, `queue-cases.test.mjs` with the case table `queue-cases.json` its generator `queue-cases.mjs` writes, `terminal-link-cases.test.mjs` with the case table `terminal-link-cases.json` its generator `terminal-link-cases.mjs` writes, `error-cases.mjs` writing the failure classification's and issue report's tables, `error-cases.test.mjs` holding them to a fresh run, the desktop's modules loaded as one graph through `error-ports.ts`, `apple-localization.test.mjs`, `language-names.test.mjs`); `acceptance/` ([README](../../apps/ios/scripts/acceptance/README.md)) holds the scratch hosts for checking the app against a real daemon |

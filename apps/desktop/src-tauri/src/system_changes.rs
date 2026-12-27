@@ -42,6 +42,8 @@ use crate::remote::{self, KeyRemoval};
     rename_all_fields = "camelCase"
 )]
 pub enum Change {
+    /// The local daemon’s Direct identity and registration keys.
+    DirectKeys,
     /// This device's key for the saved remote daemon `id`. With `on_server`, it is installed: a
     /// line in the authorized keys of `user` on `host`, and its private half in the system's
     /// credential store. Without, only a private half is left in the credential store, from a key
@@ -92,20 +94,33 @@ pub struct DaemonFailure {
     rename_all_fields = "camelCase"
 )]
 pub enum Outcome {
+    DirectKeysLeft {
+        failure: DaemonFailure,
+    },
     /// Nothing of it is left.
     Cleared,
     /// A device key of which a part stays: its line on the host, its private key in the credential
     /// store, or both, as `removal` names them.
-    DeviceKeyLeft { removal: KeyRemoval },
+    DeviceKeyLeft {
+        removal: KeyRemoval,
+    },
     /// The login entry is still there; `detail` is the system's own text.
-    LaunchAtLoginLeft { detail: String },
+    LaunchAtLoginLeft {
+        detail: String,
+    },
     /// The command-line link is still there, as `error` says (`command_line::Error`).
-    CommandLineLeft { error: command_line::Error },
+    CommandLineLeft {
+        error: command_line::Error,
+    },
     /// The account still shares, as the daemon's refusal `failure` says (an account in use, say).
-    AccountSharingLeft { failure: DaemonFailure },
+    AccountSharingLeft {
+        failure: DaemonFailure,
+    },
     /// The connector still has secrets in the credential store, as the daemon's refusal `failure`
     /// says.
-    ConnectorSecretsLeft { failure: DaemonFailure },
+    ConnectorSecretsLeft {
+        failure: DaemonFailure,
+    },
 }
 
 /// A modification and what clearing it came to.

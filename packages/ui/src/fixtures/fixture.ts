@@ -1,3 +1,4 @@
+import type { DirectFixture } from "./fixtureDirect";
 import type { ComposerAttachment } from "../composer/composerDrafts";
 import type { ErrorRecovery } from "../errors/errorRecovery";
 import type { Translate } from "../i18n/catalog";
@@ -183,6 +184,7 @@ export interface ConfigurationFixture {
 /** What the fixture daemon and the platform around it answer: the state the app starts from and the replies and
  * refusals it is given. `createFixtureDaemon` reads exactly these fields. */
 export interface Fixture {
+  direct?: DirectFixture;
   state?: Partial<State>;
   notifications?: NotificationFixture[];
   /** How a session's terminal behaves: `output` draws scrolling sample output (default), `native` a quiet screen of the agent's own CLI, `mouse`

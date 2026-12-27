@@ -569,6 +569,48 @@ END;
     };
 }
 
+/// Only durable public metadata goes into SQLite. Keys live in the platform store or
+/// private headless files. A NULL origin selects the build's default until first enable.
+macro_rules! direct_tables {
+    () => {
+        r#"
+-- Record a reference before its first protected write. After a crash or
+-- failed removal, unreferenced keys can be retried without listing secrets.
+CREATE TABLE direct_keys (reference TEXT PRIMARY KEY NOT NULL);
+CREATE TABLE direct_host (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL CHECK (enabled IN (0,1)),
+    origin TEXT,
+    computer BLOB CHECK (length(computer) = 32),
+    identity_ref TEXT,
+    CHECK ((computer IS NULL) = (identity_ref IS NULL)),
+    CHECK (enabled = 0 OR (computer IS NOT NULL AND origin IS NOT NULL))
+);
+INSERT INTO direct_host (id, enabled) VALUES (1, 0);
+CREATE TABLE direct_devices (
+    device BLOB PRIMARY KEY NOT NULL CHECK (length(device) = 32),
+    client BLOB NOT NULL UNIQUE CHECK (length(client) = 32),
+    admission BLOB NOT NULL UNIQUE CHECK (length(admission) = 32),
+    room BLOB NOT NULL UNIQUE CHECK (length(room) = 32),
+    room_ref TEXT NOT NULL UNIQUE,
+    origin TEXT NOT NULL,
+    client_max INTEGER NOT NULL,
+    computer_max INTEGER NOT NULL,
+    version INTEGER NOT NULL,
+    profile TEXT NOT NULL,
+    paired_at INTEGER NOT NULL,
+    last_used_at INTEGER,
+    shared_owner INTEGER NOT NULL CHECK (shared_owner IN (0,1))
+);
+CREATE TRIGGER direct_capacity BEFORE INSERT ON direct_devices
+WHEN (SELECT count(*) FROM direct_devices) >= 32
+BEGIN
+    SELECT RAISE(ABORT, 'direct device limit');
+END;
+"#
+    };
+}
+
 /// The steps that bring a database up to [`SCHEMA_VERSION`]: `MIGRATIONS[n - 1]` takes a database
 /// at version `n` to version `n + 1`. Each is a batch of SQL that runs in the one transaction of
 /// the whole migration, with foreign keys off, and leaves exactly the shape `SCHEMA` creates (a
@@ -783,6 +825,7 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
     // parents aside. Foreign keys are off for the whole migration. Columns are in v14 order
     // in each replacement, including providers this build does not register.
     concat!(
+        direct_tables!(),
         "PRAGMA legacy_alter_table = ON;
      DROP TRIGGER delete_console_memory;
      DROP TRIGGER delete_rule_without_consoles;
@@ -828,6 +871,7 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
 
 /// Every table, index and trigger of the current schema.
 pub(super) const SCHEMA: &str = concat!(
+    direct_tables!(),
     r#"
 CREATE TABLE hosts (
     id          TEXT PRIMARY KEY,
@@ -1230,7 +1274,12 @@ impl super::Store {
             );
         }
         Ok(Self {
-            conn: std::sync::Mutex::new(conn),
+            conn: std::sync::Arc::new(std::sync::Mutex::new(conn)),
+            grant: None,
+            #[cfg(test)]
+            before_commit: Default::default(),
+            #[cfg(test)]
+            before_access: Default::default(),
         })
     }
 

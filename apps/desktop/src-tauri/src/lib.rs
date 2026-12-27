@@ -183,6 +183,7 @@ pub fn run() {
             remote::remote_daemon_remove,
             remote::remote_daemon_device_key_set,
             remote::remote_daemon_connect,
+            remote::remote_direct,
             remote::remote_daemons_status,
             remote::remote_daemon_disconnect,
             remote::page::remote_connect_pending_take,

@@ -156,7 +156,7 @@ pub(crate) async fn use_reset_credit(
     ) {
         quotas.make_due(agent, account.as_deref());
         let (state, shell, scope) = (
-            state.clone(),
+            state.daemon_state(),
             shell_for_reading,
             Scope {
                 agent: Some(agent),

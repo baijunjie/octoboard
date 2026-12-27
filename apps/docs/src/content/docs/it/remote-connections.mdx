@@ -54,3 +54,11 @@ Se non raggiungi l’indirizzo locale dell’host, [usa Tailscale](../app-over-t
 ## Disattivare l’accesso con password
 
 Verifica che l’accesso con chiave funzioni, poi segui le istruzioni in [Impostazioni di sicurezza](../remote-security/#disattivare-laccesso-con-password).
+
+<span id="direct-connection"></span>
+
+## Connessione diretta
+
+In **Impostazioni › Accesso › Connessione diretta**, attiva **Consenti connessioni dirette** e scegli **Abbina dispositivo**. Scansiona il codice QR o incolla il link sull’altro dispositivo. Accetta solo se i codici coincidono. Il dispositivo può eseguire comandi e accedere ai file con i tuoi permessi.
+
+Il servizio di connessione vede entrambi gli IP, gli orari, gli ID delle stanze, gli indirizzi candidati, le chiavi pubbliche di identità e le impronte dei certificati temporanei. Riconosce le connessioni di diversi dispositivi a questo computer. STUN vede IP di origine e orari. Nessuno dei due inoltra sessioni o file.

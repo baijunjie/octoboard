@@ -145,6 +145,10 @@ pub(super) async fn test_with_default(
             .await
             .unwrap_or_default()
     };
+    // A refresh may invalidate the previous token on the server. Once
+    // admitted, finish recording the replacement even after revocation.
+    let daemon = state.admit_job()?;
+    let state = &*daemon;
     let outcome = tokio::time::timeout(
         TEST_TIMEOUT + Duration::from_secs(5),
         run(state, &subject, package, env),
@@ -192,7 +196,11 @@ async fn tested_package(
 /// already read it is outdated first, so neither this test nor a request after the change takes
 /// its result. Called once the change is stored and before it is announced, so no client can see
 /// the change and still join a test of the server as it was.
-pub(crate) fn test_in_background(state: &Arc<AppState>, extension: &str, server: Option<&str>) {
+pub(crate) fn test_in_background(
+    state: crate::state::DaemonState,
+    extension: &str,
+    server: Option<&str>,
+) {
     state.outdate_connection_test(&crate::extensions::oauth::target_key(extension, server));
     // The unit tests of a request run the test themselves where they want it: one started behind
     // them would announce the listing and reach their stand-in servers at times they do not expect.
@@ -201,7 +209,6 @@ pub(crate) fn test_in_background(state: &Arc<AppState>, extension: &str, server:
         let _ = (state, extension, server);
         return;
     }
-    let state = state.clone();
     let (extension, server) = (extension.to_string(), server.map(str::to_string));
     // Every caller is on the daemon's runtime or on a thread of the daemon's own that holds a
     // handle to it (the sign-in's callback runs in a `spawn_blocking`).
@@ -223,7 +230,7 @@ pub(crate) fn test_in_background(state: &Arc<AppState>, extension: &str, server:
 /// claim on a server it has not come to, and a server that got a result while the pass waited is
 /// left out.
 pub fn spawn_start_tests(state: &Arc<AppState>) {
-    let state = state.clone();
+    let state = state.daemon_state();
     tokio::spawn(async move {
         let listed = state.clone();
         let extensions =

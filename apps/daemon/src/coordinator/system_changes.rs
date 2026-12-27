@@ -52,6 +52,7 @@ pub struct Exception {
 
 /// Every registered exception of the daemon's that has something to undo.
 pub const EXCEPTIONS: &[Exception] = &[
+    crate::coordinator::direct::host::cleanup::EXCEPTION,
     account_sharing::EXCEPTION,
     super::extensions::CONNECTOR_SECRETS_EXCEPTION,
 ];

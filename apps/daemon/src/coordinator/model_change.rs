@@ -52,6 +52,21 @@ pub async fn set_session_model(
     reapply: bool,
     terminal_appearance: Option<TerminalAppearance>,
 ) -> Result<ModelChange> {
+    #[cfg(test)]
+    let relauncher = state.model_launcher.lock().unwrap().clone();
+    #[cfg(test)]
+    let snapshot = if relauncher.is_some() {
+        || Ok(crate::test_support::shell_env())
+    } else {
+        env_shell::launch_snapshot
+    };
+    #[cfg(test)]
+    let launch = move |request| match relauncher {
+        Some(start) => start(request),
+        None => term::launch(request),
+    };
+    #[cfg(not(test))]
+    let (snapshot, launch) = (env_shell::launch_snapshot, term::launch);
     set_session_model_with(
         state,
         id,
@@ -62,8 +77,8 @@ pub async fn set_session_model(
         },
         ModelAsker::User { reapply },
         terminal_appearance,
-        env_shell::launch_snapshot,
-        term::launch,
+        snapshot,
+        launch,
     )
     .await
 }
@@ -265,6 +280,8 @@ pub(crate) async fn set_session_model_with(
     // that only records the model, above, it takes.
     state.admit_launch()?;
     let admission = state.admit_change()?;
+    let daemon = state.admit_job()?;
+    let state = &*daemon;
     // Committed to the restart from here: a quota recovery waiting to resume the session would
     // only be cut off by it.
     state.cancel_recoveries(id);
@@ -273,7 +290,7 @@ pub(crate) async fn set_session_model_with(
     let claim_held = &claim;
     // From the process being down, a failure that follows is the restart's, whatever it was.
     let restarted = restart::run_admitted(
-        state,
+        &daemon,
         admission,
         id,
         |err| {

@@ -31,6 +31,9 @@ const QUESTIONS: ReadonlySet<RemoteDaemonConnectOutcome["outcome"]> = new Set([
 
 /** What the Remote devices page's sidebar and content area share. */
 export interface RemoteDevicesState {
+  direct: RemoteDaemonsCapability["direct"];
+  switchToSsh: (entry: RemoteDaemonEntry) => void;
+  paired: (id: string) => Promise<void>;
   entries: RemoteDaemonEntry[];
   entriesRead: boolean;
   statuses: RemoteDaemonStatus[];
@@ -116,7 +119,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
   const t = useT();
   const { entries, entriesRead, statuses, leftBehind, reload } = list;
   const loans = useKeyLoans(entries);
-  const { connecting, connect, resume, idle: connectIdle, dialogs } = useRemoteDaemonConnect(capability, reload, loans, onAttention);
+  const { connecting, connect, resume, switchToSsh, idle: connectIdle, dialogs } = useRemoteDaemonConnect(capability, reload, loans, onAttention);
   const guard = useHeldGuard();
   const leaveForm = useLeaveGuard();
   // Counts what ends or replaces the form of a new device, however it ends, so that a save that is answered after it
@@ -167,6 +170,13 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
   const othersKeepKeys = (entry: RemoteDaemonEntry) => (devicesWithKey(entries).some((one) => one.id !== entry.id) ? t("common.sentenceSeparator") + t("remoteDaemons.lentKey.othersKeep") : "");
 
   const state: RemoteDevicesState = {
+    direct: capability.direct,
+    switchToSsh,
+    paired: async (id) => {
+      const epoch = addEpoch.current;
+      await reload();
+      if (adding && epoch === addEpoch.current) onSelect(id);
+    },
     entries,
     entriesRead,
     statuses,
@@ -217,7 +227,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
           title={t("remoteDaemons.removeTitle")}
           errorTitle={t("remoteDaemons.removeFailedTitle")}
           subject={<Message id="remoteDaemons.removeSubject" params={{ name: <InlineReference dir="auto" wrap>{removing.name}</InlineReference> }} />}
-          message={t("remoteDaemons.removeMessage") + (removing.auth === "device" ? t("common.sentenceSeparator") + t("remoteDaemons.removeMessage.deviceKey") + othersKeepKeys(removing) : "")}
+          message={t("remoteDaemons.removeMessage") + (removing.direct ? t("common.sentenceSeparator") + t("remoteDaemons.direct.removeKeys") : "") + (removing.auth === "device" ? t("common.sentenceSeparator") + t("remoteDaemons.removeMessage.deviceKey") + othersKeepKeys(removing) : "")}
           confirmLabel={t("common.remove")}
           destructive
           resetKey={removing.id}

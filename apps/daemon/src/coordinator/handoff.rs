@@ -41,7 +41,7 @@ use crate::protocol::{
 use crate::session::term;
 use crate::session_tools::catalogue::qualified_tool_name;
 use crate::state::refusals::ensure_unlocked;
-use crate::state::{AppState, OutboxHold};
+use crate::state::{AppState, DaemonState, OutboxHold};
 
 /// What a handoff is asked for. The receiving session is another agent's; `account`, `model` and
 /// `effort` are as in [`OpenRequest`].
@@ -62,6 +62,32 @@ pub struct Handoff {
     pub asked_by: Option<String>,
     /// The appearance of the terminal the receiving session will be shown in.
     pub terminal_appearance: Option<TerminalAppearance>,
+}
+
+/// Created on the writer thread so even an uncollected blocking result owns
+/// cleanup. A successful receiver takes responsibility through its session id.
+struct PendingPackage(Option<(DaemonState, String)>);
+
+impl PendingPackage {
+    fn discard(&mut self) -> Option<tokio::task::JoinHandle<()>> {
+        let (state, key) = self.0.take()?;
+        Some(tokio::task::spawn_blocking(move || {
+            if let Err(error) = crate::handoff::remove(&state, &key) {
+                tracing::warn!(%error, "removing an unclaimed handoff package failed");
+            }
+        }))
+    }
+}
+
+impl Drop for PendingPackage {
+    fn drop(&mut self) {
+        drop(self.discard());
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static PACKAGE_WRITTEN: std::cell::RefCell<Option<Box<dyn FnOnce() + Send>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Hands `request.session` off and returns what moved: the receiving session, running in the
@@ -104,21 +130,35 @@ pub(crate) async fn handoff_session_with(
 
     // The original's brief is not kept anywhere, so the package has none; the first user message in
     // its conversation is the same text.
-    let path = {
-        let (state, original, key) = (state.clone(), original.clone(), key.clone());
-        tokio::task::spawn_blocking(move || crate::handoff::prepare(&state, &original, None, &key))
-            .await??
+    let (path, mut package) = {
+        let (state, original) = (state.clone(), original.clone());
+        #[cfg(test)]
+        let written = PACKAGE_WRITTEN.with(|hook| hook.take());
+        tokio::task::spawn_blocking(move || {
+            let path = crate::handoff::prepare(&state, &original, None, &key)?;
+            let package = PendingPackage(Some((state.daemon_state(), key)));
+            #[cfg(test)]
+            if let Some(hook) = written {
+                hook();
+            }
+            Ok::<_, anyhow::Error>((path, package))
+        })
+        .await??
     };
     let receiving = match super::open::open_session_with(state, open, launch).await {
         Ok(receiving) => receiving,
         Err(err) => {
-            if let Err(remove_err) = crate::handoff::remove(state, &key) {
-                tracing::warn!(%remove_err, "removing the package of a handoff that did not start failed");
+            if let Some(cleanup) = package.discard() {
+                let _ = cleanup.await;
             }
             return Err(err);
         }
     };
+    package.0.take();
 
+    // The receiver now exists. Complete the move under the same ownership.
+    let daemon = state.commit_job();
+    let state = &*daemon;
     let moved = move_place(state, &original, &receiving, &hold).await?;
     // Archive clears kept messages, so take them before it runs without starting the successor.
     let forwarded = take_forwarded(state, &original.id, &receiving.id);

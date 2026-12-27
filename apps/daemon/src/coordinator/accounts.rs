@@ -646,7 +646,7 @@ pub(super) fn refresh_account_quotas(
         (None, None) => quotas::Scope::default(),
     };
     // The readings take seconds; each is announced as it lands.
-    let state = state.clone();
+    let state = state.admit_job()?;
     tokio::spawn(async move { quotas::refresh_requested(&state, &scope).await });
     Ok(())
 }

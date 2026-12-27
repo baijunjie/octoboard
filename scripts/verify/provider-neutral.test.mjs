@@ -226,6 +226,11 @@ test("multiline ids, template strings and production cfg branches remain checked
   assert.equal(violations(DAEMON, "/* #[cfg(test)] */ let agent = AgentId::CODEX;").length, 1);
 });
 
+test("a test-only field leaves the production implementation visible", () => {
+  const source = "struct Store { #[cfg(test)] pause: BeforeWrite, } impl Store { fn open() { let agent = AgentId::CODEX; } }";
+  assert.equal(violations(DAEMON, source).length, 1);
+});
+
 test("CSS URLs do not turn following selectors into line comments", () => {
   const source = '.safe { background: url(http://localhost/image); } [data-agent="codex"] { color: red; }';
   assert.equal(violations("packages/ui/src/styles/example.css", source).length, 1);

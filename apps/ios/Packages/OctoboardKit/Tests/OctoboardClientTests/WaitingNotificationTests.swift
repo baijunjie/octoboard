@@ -82,6 +82,28 @@ private let project = F.project(id: "p1", workspace: "c1", name: "api")
     return (DeviceClient(id: id, name: name, link: link, errors: ErrorCenter()), link)
   }
 
+  @Test func replacingAClientResetsItsBadgeAndStartsANewWaitingBaseline() async {
+    let recorder = Recorder()
+    let watcher = WaitingWatcher(sink: recorder)
+    let waiting = F.session(id: "before", workspace: "c1", title: "Old", status: "waiting_user")
+    let baseline = F.session(id: "after", workspace: "c1", title: "New", status: "waiting_user")
+    let (old, previous) = device("d1", name: "Before", sessions: [waiting])
+    let (new, current) = device("d1", name: "After", sessions: [baseline])
+    defer { old.stop(); new.stop() }
+    watcher.follow([old])
+    old.start()
+    await eventually { recorder.badges.last == 1 }
+    watcher.follow([new])
+    #expect(recorder.badges.last == 0)
+    new.start()
+    await eventually { recorder.badges.last == 1 }
+    #expect(recorder.notices.isEmpty)
+    previous.current?.deliver(F.sessionUpserted(baseline))
+    current.current?.deliver(F.sessionUpserted(waiting))
+    await eventually { recorder.badges.last == 2 }
+    #expect(recorder.notices.map(\.deviceName) == ["After"])
+  }
+
   @Test func aSessionAlreadyWaitingAtConnectNotifiesNobody() async {
     let recorder = Recorder()
     let watcher = WaitingWatcher(sink: recorder)

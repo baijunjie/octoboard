@@ -92,7 +92,7 @@ pub(crate) struct CheckStart {
 /// or an update is installed, and returns once it is known whether it started, not when it ends.
 pub(crate) async fn check_requested(state: &Arc<AppState>) -> Result<CheckStart> {
     let setup = setup_of(state)?;
-    let state = state.clone();
+    let state = state.daemon_state();
     let (told, start) = tokio::sync::oneshot::channel();
     // On the check's own thread all the way, the look at the disk before the claim included; the
     // reply waits only for the claim, not for the check.
@@ -202,6 +202,7 @@ pub(crate) async fn update_requested(
     };
     // Looked at again: the stop may have begun while the lock and the executable were looked at.
     state.refuse_while_shutting_down()?;
+    let daemon = state.admit_job()?;
     let (claim, release) = state
         .daemon_update
         .begin_install(state, target)
@@ -213,12 +214,11 @@ pub(crate) async fn update_requested(
         .and_then(|status| status.install)
         .map_or_else(now_millis, |install| install.started_at);
     tracing::info!(version = %release.version, "updating the daemon");
-    let state = state.clone();
     // A thread of its own, not the runtime's blocking pool, whose end the runtime waits for: a
     // download that stalls must not hold the daemon's exit. A stop that begins meanwhile keeps the
     // executable from being replaced (`Sources::stopping`).
     std::thread::spawn(move || {
-        run_install(&state, &setup, claim, &release, version.is_some(), lock)
+        run_install(&daemon, &setup, claim, &release, version.is_some(), lock)
     });
     Ok(started_at)
 }
@@ -341,13 +341,14 @@ fn run_check(state: &Arc<AppState>, setup: &Setup, claim: Claim) {
 /// The download and replacement, under `claim` and the update's `lock`, which is held until the end
 /// is recorded. Blocking.
 fn run_install(
-    state: &Arc<AppState>,
+    daemon: &crate::state::DaemonState,
     setup: &Setup,
     claim: Claim,
     release: &super::manifest::Release,
     targeted: bool,
     lock: std::fs::File,
 ) {
+    let state = &**daemon;
     // A given version is installed as it is: no newer release stands in for it.
     let release = &if targeted {
         release.clone()
@@ -491,7 +492,7 @@ pub(super) async fn scheduled_check(state: &Arc<AppState>, forced: bool) {
     let Some(setup) = state.daemon_update.setup() else {
         return;
     };
-    let state = state.clone();
+    let state = state.daemon_state();
     let (done, ended) = tokio::sync::oneshot::channel::<()>();
     // Blocking all the way: the look at the disk and the store's reads come before the check.
     spawn_check(move || {

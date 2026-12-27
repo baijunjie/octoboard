@@ -13,13 +13,19 @@ use super::ssh_config::Unresolved;
 #[serde(rename_all = "lowercase")]
 pub enum ConnectionState {
     Connected,
-    /// The SSH connection dropped and is made again at the window's next connection.
+    /// The window is waiting for its transport to recover.
     Reconnecting,
 }
 
 /// The state of one connection held to a remote daemon, for the UI.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Status {
+    #[serde(
+        rename = "sshFallback",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub ssh_fallback: bool,
     /// The saved daemon it is a connection to; `None` where the one it was made for has been
     /// removed, or names another account or server since.
     pub id: Option<String>,
@@ -32,6 +38,7 @@ pub struct Status {
 #[serde(rename_all = "lowercase")]
 pub enum ViaName {
     Window,
+    Direct,
     Browser,
 }
 
@@ -39,6 +46,8 @@ pub enum ViaName {
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectRequest {
+    #[serde(default)]
+    pub switch_to_ssh: bool,
     pub id: String,
     /// The password (`Auth::Password`), or for a pasted key (`Auth::KeyText`) its text; for
     /// `Auth::Device`, either, as the entry signed in before the key, to sign in again; `None` for
@@ -116,6 +125,10 @@ pub enum Action {
     rename_all_fields = "camelCase"
 )]
 pub enum ConnectOutcome {
+    DirectFailed {
+        reason: super::direct::Failure,
+        ssh_fallback: bool,
+    },
     Opened,
     /// The connection is held for the browser, which the shell has opened at the tunnel's loopback
     /// address with the owner key, as `octoboardd address` prints a browser's address. The address
@@ -541,6 +554,7 @@ mod tests {
     fn the_status_is_named_for_the_ui() {
         assert_eq!(
             serde_json::to_value(Status {
+                ssh_fallback: false,
                 id: Some("e".into()),
                 state: ConnectionState::Reconnecting,
                 via: ViaName::Browser,
@@ -724,6 +738,7 @@ mod tests {
     fn the_connection_states_and_the_places_a_daemon_is_shown_are_named_for_the_ui() {
         let status = |state, via| {
             serde_json::to_value(Status {
+                ssh_fallback: false,
                 id: Some("e".into()),
                 state,
                 via,

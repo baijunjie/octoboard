@@ -48,16 +48,33 @@ pub(super) enum Found {
 /// daemon whose handover the command waited through, if any, which it has asked nothing: whether
 /// the one found is that daemon's successor is the caller's to judge ([`succession`]).
 pub(super) fn find_daemon(wait: Duration, through_unrecorded: bool) -> Result<Found> {
-    find_daemon_looking(wait, through_unrecorded, instance_lock::is_running)
+    find_daemon_looking(
+        wait,
+        through_unrecorded,
+        instance_lock::is_running,
+        Found::NotRunning { waited: true },
+    )
 }
 
-/// [`find_daemon`] creating nothing, `daemon.lock` included where it is not there: for
-/// `uninstall --dry-run`, which changes nothing of the data directory.
+/// [`find_daemon`] creating nothing, `daemon.lock` included where it is not there: for commands
+/// such as `direct` and `uninstall --dry-run` that leave the data directory alone during lookup.
 pub(super) fn find_daemon_unchanged(wait: Duration, through_unrecorded: bool) -> Result<Found> {
     find_daemon_looking(
         wait,
         through_unrecorded,
         instance_lock::is_running_unchanged,
+        Found::NotRunning { waited: true },
+    )
+}
+
+/// A command that reports stopped separately from an unsettled handover must preserve the
+/// difference between a successor that never came and one that may still arrive at the deadline.
+pub(super) fn find_for_direct(wait: Duration) -> Result<Found> {
+    find_daemon_looking(
+        wait,
+        false,
+        instance_lock::is_running_unchanged,
+        Found::Unrecorded,
     )
 }
 
@@ -66,6 +83,7 @@ fn find_daemon_looking(
     wait: Duration,
     through_unrecorded: bool,
     is_running: fn() -> Result<bool>,
+    pending_at_deadline: Found,
 ) -> Result<Found> {
     let deadline = Instant::now() + wait;
     let mut waited = false;
@@ -118,7 +136,7 @@ fn find_daemon_looking(
                 return Ok(Found::NotRunning { waited });
             }
             if Instant::now() >= deadline {
-                return Ok(Found::NotRunning { waited: true });
+                return Ok(pending_at_deadline);
             }
         }
         waited = true;

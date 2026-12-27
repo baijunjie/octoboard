@@ -12,7 +12,8 @@ final class RemoteDeviceUITests: UITestCase {
       throw XCTSkip("Set TEST_RUNNER_OCTOBOARD_E2E_PORT to a scratch SSH server's port to run this test.")
     }
     launch(demo: false)
-    tap("Enter manually")
+    tap("Add remote device")
+    tap("SSH link")
     replaceText(in: field("Same as the host"), with: "Scratch")
     replaceText(in: field("Host"), with: "127.0.0.1")
     replaceText(in: field("SSH port"), with: port)

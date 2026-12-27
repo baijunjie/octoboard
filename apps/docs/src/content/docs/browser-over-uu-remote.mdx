@@ -74,7 +74,7 @@ You'll know it worked when {productName} opens in the browser tab without asking
 
 ## If it doesn't work
 
-- <strong>The mapping shows as connected, but the page doesn't load:</strong> check these in order. The mapping's <strong>Target port</strong> is the host's <strong>Browser port</strong> in <strong>Settings › Access</strong>. {productName} is running on the host, and <strong>Allow browser access</strong> is on. The address you copied opens in a browser on the host itself: if it doesn't open there either, copy it again.
+- <strong>The mapping shows as connected, but the page doesn't load:</strong> check these in order. The mapping's <strong>Target port</strong> is the host's <strong>Browser port</strong> in <strong>Settings › Access › Browser and SSH</strong>. {productName} is running on the host, and <strong>Allow browser access</strong> is on. The address you copied opens in a browser on the host itself: if it doesn't open there either, copy it again.
 - <strong>The mapping won't save or connect:</strong> the local port may be taken on this computer. Pick another one, and change the port in the browser address too.
 - <strong>The page is refused or blank:</strong> check that you opened the address at <code dir="ltr">{tunnel.loopback}</code>.
 
@@ -82,7 +82,7 @@ You'll know it worked when {productName} opens in the browser tab without asking
 
 - <strong>On the computer you browsed from:</strong> switch the mapping off in UU Remote's port mapping panel, or delete it. Closing the panel or disconnecting also stops it.
 - <strong>On the host,</strong> turn off <strong>Allow browser access</strong> when you no longer need it. This closes the browser port and disconnects every page opened with the key.
-- <strong>If the address may have leaked,</strong> give it a new key with <strong>Rotate key</strong> in <strong>Settings › Access</strong>. Pages open with the old address are disconnected.
+- <strong>If the address may have leaked,</strong> give it a new key with <strong>Rotate key</strong> in <strong>Settings › Access › Browser and SSH</strong>. Pages open with the old address are disconnected.
 
 ## Security
 

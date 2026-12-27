@@ -327,7 +327,7 @@ pub(crate) fn check_requested(state: &Arc<AppState>, agent: Option<AgentId>) {
         let Some(claim) = state.agent_clis.begin_check(state, agent) else {
             continue;
         };
-        let state = state.clone();
+        let state = state.daemon_state();
         tokio::task::spawn_blocking(move || match check_shell() {
             Ok(shell_env) => {
                 let status = check(agent, &shell_env, version_sources());

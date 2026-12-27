@@ -54,6 +54,16 @@ and every file below it inherits it.
 | `~/.octoboard/process-ledger.json` | The launch identities, attributed processes and user keeps used for background-process cleanup across daemon restarts (see "Automatic stopping and its boundaries" in `docs/product/background-processes.md`). It records the boot ID of the system it was written in (on Linux), and records from before the system last started are ignored. An unreadable file is moved aside as `process-ledger.json.unreadable`; processes identified only by their launch tag are kept rather than stopped without knowing the user's choices. A file whose boot ID cannot be compared with the running system's (it records none, written before boot IDs were recorded, on a system that has one, or the daemon cannot read the system's) is treated as unreadable but not moved aside. |
 | `~/.octoboard/secrets.json` | The connectors' secrets, and those given to plugins' MCP servers, that the system's credential store does not keep, in plain text (see "In the secrets file, the daemon's items the store does not keep" below for when): a JSON object whose `items` map each secret's reference to its value, one entry per reference. Owner-only: mode 0600 on Linux and macOS, and on Windows through the data directory's access control list; nothing else guards what it holds. Replaced whole at each change, and removed once it holds nothing; never created where no secret went to it. A write cut short by a crash can leave a hidden copy beside it, `.secrets.json.octoboard-<pid>`, holding the same secrets in plain text; each daemon start removes one whose process is gone and that is older than a write takes. |
 
+## Direct connection keys
+
+The daemon keeps one identity key and one private registration key per approved device. Each uses
+a random reference under the service `dev.octoboard.direct.v1` in the macOS login keychain,
+Windows Credential Manager or Linux Secret Service. On Linux without a credential store, new
+keys go in owner-only files in `~/.octoboard/direct-keys/`. A stored reference fixes its backend.
+The daemon never recreates missing keys for existing pins. The database records references before
+writing keys so startup can remove uncommitted or retired items after a crash. Direct keys and
+authorizations stay on this computer and are excluded from configuration export.
+
 ## The desktop application's own files
 
 The desktop application keeps the main window's size, position and maximized state in

@@ -25,6 +25,7 @@ pub const REMOTE_LABEL_PREFIX: &str = "daemon-";
 /// A daemon other than the local one, as its window is opened on it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteDaemon {
+    pub direct: bool,
     /// What the window remembers of the daemon (its size and position here, its preferences in the
     /// page's storage) is kept under; stable across connections to the same daemon.
     pub identity: String,
@@ -119,9 +120,10 @@ const DAEMON_PARAM: &str = "daemon";
 /// what it remembers is kept under, and `remote`, the name to show, both percent-encoded.
 pub fn remote_params(remote: &RemoteDaemon) -> String {
     format!(
-        "{DAEMON_PARAM}={}&remote={}",
+        "{DAEMON_PARAM}={}&remote={}{}",
         crate::percent_encode_query_value(&remote.identity),
-        crate::percent_encode_query_value(&remote.name)
+        crate::percent_encode_query_value(&remote.name),
+        if remote.direct { "&route=direct" } else { "" }
     )
 }
 
@@ -147,6 +149,7 @@ mod tests {
     #[test]
     fn a_remote_window_is_told_its_daemon_s_identity_and_name() {
         let remote = RemoteDaemon {
+            direct: false,
             identity: "me@host:22".into(),
             name: "host & co".into(),
             port: 1,
@@ -165,6 +168,7 @@ mod tests {
             |query: &str| Url::parse(&format!("http://localhost:1420/index.html?{query}")).unwrap();
         // Whatever `remote_params` encodes comes back whole.
         let remote = RemoteDaemon {
+            direct: false,
             identity: "me@host:22/a b&c=d%".into(),
             name: "host & co".into(),
             port: 1,
@@ -367,6 +371,7 @@ mod tests {
             "remote_daemon_remove",
             "remote_daemon_device_key_set",
             "remote_daemon_connect",
+            "remote_direct",
             "remote_daemons_status",
             "remote_daemon_disconnect",
             "remote_connect_pending_take",

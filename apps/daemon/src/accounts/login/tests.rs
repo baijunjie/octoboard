@@ -354,7 +354,7 @@ async fn a_login_task_that_is_dropped_without_an_outcome_ends_the_login_as_faile
     setup.start(AgentId::CLAUDE, None, LOGIN_TIMEOUT).unwrap();
     // What a panic in the task unwinds through.
     drop(Ending::new(
-        setup.state.clone(),
+        setup.state.daemon_state(),
         Key {
             agent: AgentId::CLAUDE,
             account: None,
@@ -1681,4 +1681,23 @@ async fn a_pasted_callback_address_reaches_the_logins_listener() {
         .unwrap_err();
     assert_eq!(refusal(&refused).0, error_code::SIGN_IN_CALLBACK_MISMATCH);
     setup.state.account_logins.stop_all().await;
+}
+
+#[tokio::test]
+async fn revocation_ends_a_paired_login_before_it_can_save_credentials() {
+    let waiting = GROK_SIGNS_IN.replace(
+        "sleep 0.4",
+        &crate::test_support::records_pid_then_waits("\"$HOME/pid\""),
+    );
+    let mut setup = setup("login-revoked", AgentId::GROK, &waiting);
+    let mut events = setup.state.subscribe();
+    let grant = octoboard_direct::CancellationToken::new();
+    setup.state = setup.state.for_grant(grant.clone());
+    setup.start(AgentId::GROK, None, LOGIN_TIMEOUT).unwrap();
+    let pid = until_pid(&setup.dir.join("bin/pid")).await;
+    grant.cancel();
+    let ended = until_ended(&mut events).await.pop().unwrap();
+    assert_eq!(ended.status, LoginStatus::Cancelled);
+    until_gone(pid).await;
+    assert!(!setup.dir.join("grok-home/auth.json").exists());
 }

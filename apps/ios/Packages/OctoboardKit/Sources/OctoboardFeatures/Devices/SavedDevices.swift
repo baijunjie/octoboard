@@ -87,6 +87,7 @@ public final class SavedDevices {
   public private(set) var devices: [Device] = []
   private(set) var prompts: [PendingPrompt] = []
   var problem: StorageProblem?
+  var cleanupWarning: UUID?
   /// What taking keys back left behind, told one at a time.
   var keyNotices: [KeyRemovalNotice] = []
   /// The keys that were not added after a sign-in with another device's, told one at a time.
@@ -116,6 +117,9 @@ public final class SavedDevices {
   @ObservationIgnored private var linkRevision: UInt64 = 0
   @ObservationIgnored private var links: [Device.ID: ManagedDaemonLink] = [:]
   /// The application's name, which names the desktop application's bundle among the places `octoboardd` is looked for.
+  @ObservationIgnored var directClient: (any DirectClient)? = DirectBridge.available
+  @ObservationIgnored let directStore: any DirectKeyStore
+  @ObservationIgnored private let pruneDirect: Bool
   @ObservationIgnored private let appName: String
 
   #if DEBUG && targetEnvironment(simulator)
@@ -125,7 +129,7 @@ public final class SavedDevices {
   public init(
     connected: ConnectedDevices, repository: DeviceRepository? = nil,
     connector: any RemoteHostConnector = CitadelConnector(), keyMaker: any DeviceKeyMaker = Ed25519KeyMaker(),
-    appName: String
+    appName: String, directStore: (any DirectKeyStore)? = nil
   ) {
     self.connected = connected
     var store = repository ?? .standard
@@ -137,6 +141,8 @@ public final class SavedDevices {
         transport = DemoDevices.OfflineConnector()
       }
     #endif
+    self.directStore = directStore ?? DirectKeychain.shared
+    pruneDirect = directStore != nil || (repository == nil && store.file == DeviceRepository.defaultFile)
     self.repository = store
     self.connector = transport
     self.keyMaker = keyMaker
@@ -152,6 +158,14 @@ public final class SavedDevices {
   /// The saved device a client belongs to.
   func device(clientID: String) -> Device? {
     devices.first { $0.id.rawValue == clientID }
+  }
+
+  /// A saved record owns its own push binding even without SSH. Aliases need matching verified accounts.
+  func sameAccount(_ first: String, _ second: String) -> Bool {
+    guard !first.isEmpty, let a = device(clientID: first) else { return false }
+    if first == second { return true }
+    guard let b = device(clientID: second), let left = a.fingerprint, let right = b.fingerprint else { return false }
+    return a.user == b.user && Fingerprint.same(left, right)
   }
 
   /// Where the device is reached, as the failure messages name it.
@@ -170,6 +184,11 @@ public final class SavedDevices {
     guard commit(kind, { try repository.load() }) else { return false }
     isLoaded = true
     problem = nil
+    if pruneDirect {
+      do { try directStore.prune(keeping: Set(devices.compactMap { $0.direct?.device })) } catch {
+        cleanupWarning = UUID()
+      }
+    }
     return true
   }
 
@@ -264,6 +283,11 @@ public final class SavedDevices {
     var key: Data?
     guard !hasKey || readKeyToTakeBack(of: device, for: .remove, into: &key) else { return }
     guard commit(.remove, { try repository.remove(device.id, from: devices) }) else { return }
+    if let grant = device.direct {
+      do { try directStore.delete(for: grant) } catch {
+        cleanupWarning = UUID()
+      }
+    }
     disconnect(device)
     onRemove?(device.id.rawValue)
     if hasKey && (device.mayHaveKeyLine || key != nil) { takeBack(device, key: key) }
@@ -412,7 +436,7 @@ public final class SavedDevices {
   func connect(_ device: Device) -> DeviceClient {
     let device = devices.first { $0.id == device.id } ?? device
     if let existing = client(of: device) {
-      if case .disconnected = existing.state { existing.retry() }
+      if case .disconnected = existing.state { existing.retry(manual: false) }
       return existing
     }
     #if DEBUG && targetEnvironment(simulator)
@@ -438,7 +462,90 @@ public final class SavedDevices {
     cancelPrompts(for: device.id)
   }
 
-  private func link(for device: Device) -> ManagedDaemonLink {
+  @ObservationIgnored private var suspensionRevision: UInt64 = 0
+
+  func directNetworkChanged() {
+    for link in links.values where link.usesDirect { Task { await link.networkChanged() } }
+  }
+
+  func suspendDirect(_ value: Bool) {
+    suspensionRevision += 1
+    let revision = suspensionRevision
+    for link in links.values where link.usesDirect {
+      Task { await link.suspendDirect(value, revision: revision) }
+    }
+  }
+
+  func finishPairing(
+    _ grant: DirectGrant, target: DirectTarget, existing: Device?,
+    session: any DirectSession, deadline: ContinuousClock.Instant
+  ) async throws -> Device {
+    do {
+      try Task.checkCancellation()
+      guard ContinuousClock.now < deadline else { throw DirectFailure.expired }
+      return try installDirect(grant, target: target, existing: existing, session: session)
+    } catch {
+      do { try directStore.delete(for: grant) } catch {
+        cleanupWarning = UUID()
+      }
+      await session.close()
+      throw error
+    }
+  }
+
+  func pairingRecord(_ selected: Device) -> Device? {
+    devices.first { $0.id == selected.id && $0.identity == selected.identity && $0.direct == selected.direct }
+  }
+
+  func installDirect(
+    _ grant: DirectGrant, target: DirectTarget, existing: Device?,
+    session: any DirectSession
+  ) throws -> Device {
+    guard loadIfNeeded(for: .save) else { throw DirectFailure.keyUnavailable }
+    guard grant.valid, grant.computer == target.computer, grant.origin == target.origin else {
+      throw DirectFailure.mismatch
+    }
+    let current = existing.flatMap(pairingRecord)
+    if existing != nil && current == nil { throw DirectFailure.deviceChanged }
+    if devices.contains(where: { $0.direct?.computer == grant.computer && $0.id != current?.id }) {
+      throw DirectFailure.duplicate
+    }
+    if let pin = current?.direct {
+      guard pin.computer == grant.computer, pin.device != grant.device else { throw DirectFailure.mismatch }
+    }
+    var device =
+      current ?? target.ssh.flatMap(ConnectionDetails.init)?.device()
+      ?? Device(name: target.name, user: "", host: "")
+    if existing == nil {
+      device.name = target.name
+      // An invitation is not a previously verified SSH host.
+      device.fingerprint = nil
+    }
+    device.direct = grant
+    guard commit(.save, { try repository.save(device, in: devices) }) else { throw DirectFailure.keyUnavailable }
+    if let existing = current {
+      disconnect(existing)
+      if let pin = existing.direct {
+        do { try directStore.delete(for: pin) } catch {
+          cleanupWarning = UUID()
+        }
+      }
+    }
+    connected.add(id: device.id.rawValue, name: device.displayName, link: link(for: device, approved: session))
+    return device
+  }
+
+  func switchToSSH(_ device: Device) -> DeviceClient? {
+    guard devices.contains(device), device.hasSSH, device.direct != nil,
+      let current = client(of: device), current.directFailure?.offersSSH == true
+    else { return nil }
+    disconnect(device)
+    return connected.add(id: device.id.rawValue, name: device.displayName, link: link(for: device, overSSH: true))
+  }
+
+  private func link(for device: Device, overSSH: Bool = false, approved: (any DirectSession)? = nil)
+    -> ManagedDaemonLink
+  {
     if let link = links[device.id] { return link }
     let events = LinkEvents(saved: self)
     var environment = ManagedDaemonLink.Environment(
@@ -447,6 +554,7 @@ public final class SavedDevices {
       deviceChanged: { previous, changed in
         Task { @MainActor in events.current(for: previous)?.linkChanged(from: previous, to: changed) }
       })
+    environment.directClient = directClient
     environment.keyAdditions = keyAdditions
     environment.endedLoans = endedLoans
     environment.savedDevice = { id in
@@ -462,7 +570,9 @@ public final class SavedDevices {
           KeyNotAddedNotice(device: device, borrowed: false, lock: lock))
       }
     }
-    let link = ManagedDaemonLink(device: device, borrowing: borrowings[device.id], environment: environment)
+    let link = ManagedDaemonLink(
+      device: device, borrowing: borrowings[device.id], environment: environment, userSelectedSSH: overSSH,
+      approved: approved)
     events.link = link
     links[device.id] = link
     return link
@@ -526,7 +636,7 @@ public final class SavedDevices {
     }
   }
 
-  private var deviceName: String {
+  var deviceName: String {
     #if canImport(UIKit)
       UIDevice.current.name
     #else

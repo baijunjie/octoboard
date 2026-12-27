@@ -682,9 +682,15 @@
     }
 
     #if os(iOS)
-      /// Puts an image on the demo clipboard when a UI test posts the Darwin notification.
+      /// Changes only the private demo clipboard, including while an import sheet is open.
       private static func followClipboardEvents() {
         var token: Int32 = 0
+        notify_register_dispatch("dev.octoboard.demo.clipboard.empty", &token, .main) { _ in
+          PasteClipboard.demo?.items = []
+        }
+        notify_register_dispatch("dev.octoboard.demo.clipboard.link", &token, .main) { _ in
+          PasteClipboard.demo?.string = "octoboard+ssh://ops@build.invalid:2200"
+        }
         notify_register_dispatch("dev.octoboard.demo.clipboard.image", &token, .main) { _ in
           let size = CGSize(width: 8, height: 8)
           PasteClipboard.demo?.image = UIGraphicsImageRenderer(size: size).image { context in

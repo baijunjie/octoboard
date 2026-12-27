@@ -53,7 +53,7 @@ jobs:
 
   linux-check:
     # The desktop shell gates its macOS-only code, and the daemon is meant to run on Linux; the macOS
-    # job above cannot notice either one breaking, so this compiles both crates there. The daemon's
+    # job above cannot notice either one breaking, so this compiles all workspace crates there. The daemon's
     # Linux lint and tests are `linux-daemon` below.
     runs-on: ubuntu-latest
     steps:
@@ -94,16 +94,16 @@ jobs:
         with:
           profile: windows-check
       # `scripts/cargo.mjs` empties the sidecar list `tauri-build` insists on; compiling never starts it.
-      # With `-p` it checks just that crate, tests and other targets included.
-      - run: node scripts/cargo.mjs check --locked -p octoboard
+      # With `-p` it checks the selected crates, tests and other targets included.
+      - run: node scripts/cargo.mjs check --locked -p octoboard -p octoboard-direct
       # With `clippy` the script adds `--all-targets` and `-D warnings`.
       - run: node scripts/cargo.mjs clippy --locked -p octoboard
       - run: node scripts/cargo.mjs test --locked -p octoboard
-      # The daemon gates too, its tests included. They run on the bundled ConPTY, which the daemon
+      # The daemon and Direct both gate. The daemon tests use the bundled ConPTY, which the daemon
       # loads from beside its executable.
-      - run: node scripts/cargo.mjs clippy --locked -p octoboardd
+      - run: node scripts/cargo.mjs clippy --locked -p octoboardd -p octoboard-direct
       - run: node scripts/fetch-conpty.mjs --arch x64
-      - run: node scripts/cargo.mjs test --locked -p octoboardd
+      - run: node scripts/cargo.mjs test --locked -p octoboardd -p octoboard-direct
 
   windows-bundle:
     # The unsigned installer of each architecture, built as the release builds it (`WINDOWS_SIGNING=none`, no update

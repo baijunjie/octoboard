@@ -482,6 +482,7 @@ pub(super) async fn refresh_with(
         readings.spawn(async move {
             let kicks = trigger != Trigger::Demand;
             if let Some(kick) = read_account(&state, &shell, claim, kicks).await {
+                let state = state.daemon_state();
                 tokio::spawn(async move { kick_and_read(&state, &shell, kick).await });
             }
         });
@@ -494,14 +495,14 @@ pub(super) async fn refresh_with(
 /// returns at once. Run when the setting that starts quota windows is turned on, so that the
 /// readings already held count without waiting for the next one.
 pub fn kick_held(state: &Arc<AppState>) {
-    let state = state.clone();
+    let state = state.daemon_state();
     tokio::spawn(async move { kick_held_with(&state, background_shell()).await });
 }
 
 /// Reads the accounts of `scope` that are due, as [`refresh`] does, in the background. Run when an
 /// account is turned back on.
 pub fn refresh_in_background(state: &Arc<AppState>, scope: Scope) {
-    let state = state.clone();
+    let state = state.daemon_state();
     tokio::spawn(
         async move { refresh_with(&state, &scope, Trigger::Poll, background_shell()).await },
     );

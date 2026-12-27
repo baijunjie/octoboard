@@ -185,3 +185,24 @@ describe("getSnapshot and subscribe", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+it("can leave one pending action without dropping a draft in a sibling panel", () => {
+  const guard = createUnsavedChangesGuard();
+  const scope = {};
+  const question = { title: "remoteDaemons.direct.cancelTitle", message: "remoteDaemons.direct.cancelMessage", confirm: "remoteDaemons.direct.cancel", keep: "remoteDaemons.direct.keep" } as const;
+  const pending = form({ question });
+  const draft = form();
+  guard.hold({}, draft);
+  guard.hold(scope, pending);
+  expect(guard.run(vi.fn())).toBe("asked");
+  expect(guard.getSnapshot()).toMatchObject({ question, alsoDiscardsChanges: true });
+  guard.answer(false);
+  const leave = vi.fn();
+  expect(guard.run(leave, scope)).toBe("asked");
+  expect(guard.getSnapshot().alsoDiscardsChanges).toBeFalsy();
+  guard.answer(true)?.();
+  expect(leave).toHaveBeenCalledOnce();
+  expect(pending.discard).toHaveBeenCalledOnce();
+  expect(draft.discard).not.toHaveBeenCalled();
+  expect(guard.isDirty()).toBe(true);
+});

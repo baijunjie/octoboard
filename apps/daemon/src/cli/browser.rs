@@ -6,17 +6,18 @@
 //! Windows its owner pipe), is a setting of its own that this command never touches.
 
 use std::net::TcpStream;
-use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use clap::Subcommand;
 use serde_json::{json, Value};
-use tokio_tungstenite::tungstenite::{self, Message, WebSocket};
+use tokio_tungstenite::tungstenite::{Message, WebSocket};
 
 use crate::owner_record::Owner;
 
 use super::background::{not_running, NOT_RUNNING, RESTART_WAIT};
+use super::control::{read_frame, WAIT};
 use super::succession::{find_daemon, Found};
+use std::time::Instant;
 
 /// What `browser` does.
 #[derive(Subcommand)]
@@ -36,9 +37,6 @@ pub(crate) enum Action {
     /// Say whether browser access is on and where.
     Status,
 }
-
-/// How long the daemon is given for each frame it sends: it applies a change before it answers.
-const WAIT: Duration = Duration::from_secs(15);
 
 /// Why a daemon that has no browser access setting has none.
 const NO_SETTING: &str = "this daemon serves no browser, so it has no browser access setting: its \
@@ -203,19 +201,10 @@ impl Control {
     /// Opens a control connection to the daemon on loopback `port` with `key` and reads its
     /// snapshot.
     fn open(port: u16, key: &str) -> Result<Self> {
-        let stream = crate::loopback::connect(port, WAIT)
-            .with_context(|| format!("connecting to port {port}"))?;
-        let url = format!("ws://127.0.0.1:{port}/ws/control?key={key}");
-        let (mut socket, _) = tungstenite::client(url, stream).map_err(|err| match err {
-            tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response))
-                if response.status() == 401 =>
-            {
-                anyhow::anyhow!("the daemon refused its key")
-            }
-            err => anyhow::anyhow!("opening the control connection failed: {err}"),
-        })?;
+        let mut socket = super::control::open(port, key)?;
+        let deadline = Instant::now() + WAIT;
         let remote_access = loop {
-            let frame = read_frame(&mut socket)?;
+            let frame = read_frame(&mut socket, deadline)?;
             if frame["type"] == "snapshot" {
                 break match &frame["remote_access"] {
                     Value::Null => None,
@@ -239,8 +228,9 @@ impl Control {
         self.socket
             .send(Message::text(request.to_string()))
             .context("sending the request failed")?;
+        let deadline = Instant::now() + WAIT;
         loop {
-            let frame = read_frame(&mut self.socket)?;
+            let frame = read_frame(&mut self.socket, deadline)?;
             if frame["id"] != id.as_str() {
                 continue;
             }
@@ -257,21 +247,6 @@ impl Control {
                 }
                 _ => {}
             }
-        }
-    }
-}
-
-/// The next text frame of `socket`, read as JSON.
-fn read_frame(socket: &mut WebSocket<TcpStream>) -> Result<Value> {
-    loop {
-        match socket.read() {
-            Ok(Message::Text(text)) => {
-                return serde_json::from_str(&text)
-                    .context("the daemon sent a frame that is no JSON");
-            }
-            Ok(Message::Close(_)) => bail!("the daemon closed the connection"),
-            Ok(_) => {}
-            Err(err) => bail!("reading from the daemon failed: {err}"),
         }
     }
 }
@@ -418,7 +393,7 @@ mod tests {
         std::thread::spawn(move || {
             for _ in 0..connections {
                 let stream = crate::test_support::accept_past_probes(&listener);
-                let Ok(mut socket) = tungstenite::accept(stream) else {
+                let Ok(mut socket) = tokio_tungstenite::tungstenite::accept(stream) else {
                     continue;
                 };
                 let hello = json!({ "type": "hello" }).to_string();

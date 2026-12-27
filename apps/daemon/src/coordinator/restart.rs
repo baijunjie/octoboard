@@ -96,7 +96,7 @@ impl<E: Into<anyhow::Error>> From<E> for Failed {
 /// ([`give_up_what_a_restart_held`]), kept when `after_stop` failed after the process had been
 /// ended. `did_not_stop` words the failure of the wait for the process to be down.
 pub(crate) async fn run<T, Fut>(
-    state: &Arc<AppState>,
+    state: &crate::state::DaemonState,
     id: &str,
     did_not_stop: impl FnOnce(anyhow::Error) -> anyhow::Error,
     after_stop: impl FnOnce(bool, Vec<ProcessTree>) -> Fut,
@@ -116,7 +116,7 @@ where
 /// for the whole restart rather than leave the session down, and handed back with a failure that
 /// left it down, for the restore.
 pub(crate) async fn run_admitted<T, Fut>(
-    state: &Arc<AppState>,
+    state: &crate::state::DaemonState,
     admission: ChangeAdmission,
     id: &str,
     did_not_stop: impl FnOnce(anyhow::Error) -> anyhow::Error,

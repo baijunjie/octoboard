@@ -24,11 +24,11 @@ Everything revolves around one daemon; every client reaches it only through the 
 
 The repository root is two workspace roots at once:
 
-- The **pnpm workspace** (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`): the `apps/*` and `packages/*`
+- The **pnpm workspace** (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`): the `apps/*`, `contracts/direct` and `packages/*`
   directories that have a `package.json`, namely `apps/daemon/` (only a build wrapper, see below), `apps/desktop/`,
-  `apps/web/`, `apps/docs/`, `apps/ios/` (the scripts that generate, build and test the Xcode project) and `packages/ui/`.
-- The **Cargo workspace** (`Cargo.toml`, `Cargo.lock`): the daemon (`apps/daemon/`) and the desktop shell's Tauri crate
-  (`apps/desktop/src-tauri/`), built into one `target/` directory.
+  `apps/web/`, `apps/docs/`, `apps/ios/` (the scripts that generate, build and test the Xcode project), `apps/direct-worker/`, `packages/ui/`, `packages/direct/` and `contracts/direct/`.
+- The **Cargo workspace** (`Cargo.toml`, `Cargo.lock`): the daemon (`apps/daemon/`), the desktop shell's Tauri crate
+  (`apps/desktop/src-tauri/`) and the Direct library (`packages/direct/`), built into one `target/` directory.
 
 The daemon's pnpm package (`@octoboard/daemon`) depends on `@octoboard/ui`. Running `pnpm --filter @octoboard/daemon... build` builds the UI first, then compiles it into the daemon with the `embedded-ui` feature. The [daemon structure](structure/daemon.md) describes the separate listeners for remote access and browser access.
 
@@ -49,6 +49,7 @@ applies.
 - [Daemon](structure/daemon.md) — `apps/daemon/` ([README](../apps/daemon/README.md)): `octoboardd`, the core of the
   system; owns every agent process and all of Octoboard's data, the library of skills, plugins and connectors (standalone MCP servers) it hands to sessions included. The provider map covers native record readers,
   account operations and session delivery, including the [OpenCode adapter](../apps/daemon/src/adapter/opencode/README.md).
+- [Direct transport](../packages/direct/README.md) — `packages/direct/` owns signed introductions, STUN, authenticated QUIC, pairing decisions and the iOS static library. The daemon and desktop use its Rust interface. Swift uses the versioned C bridge. [Direct v1](../contracts/direct/v1/README.md) defines the signed records and peer fixtures.
 - [UI](structure/ui.md) — `packages/ui/` ([README](../packages/ui/README.md)) provides the React interface shared by desktop windows and browsers, the component wrappers, the state gallery, fixtures and the website preview build.
 - [Desktop shell](structure/desktop.md) — `apps/desktop/` ([README](../apps/desktop/README.md)): the Tauri 2 shell for macOS and Windows
   with its build, install and release scripts (which also build the daemon's Linux server archive); loads the UI and starts the daemon as a sidecar.
@@ -58,8 +59,8 @@ applies.
   17 languages, served under `/docs/` and deployed with the website.
 - [iOS app](structure/ios.md) — `apps/ios/` ([README](../apps/ios/README.md)): the native SwiftUI client for iPhone
   and iPad, a client of a remote daemon; its strings, daemon failure wording, accent colour, agent marks, session status glyphs and code colours are generated from the UI's sources.
-- Push service — `apps/push-worker/` ([README](../apps/push-worker/README.md)): the Cloudflare Worker that would submit
-  alerts for suspended phones to Apple. It is switched off in code, and outside both workspaces.
+- [Direct rendezvous](../apps/direct-worker/README.md) — `apps/direct-worker/` runs signed introductions on Cloudflare Workers with a SQLite Durable Object. The [Direct v1 contract](../contracts/direct/v1/README.md) defines admission and peer records.
+- Push service — `apps/push-worker/` ([README](../apps/push-worker/README.md)): the dependency-free Cloudflare Worker for Apple notifications. Both Workers use package-local `wrangler.jsonc` files for independent Workers Builds deployments and keep their runtime controls in Cloudflare.
 - [Tooling](structure/tooling.md) — `scripts/`, `.githooks/`, `.github/`, `config/`, `patches/`, `eslint.config.mjs`,
   `rustfmt.toml` and the other repository configuration: verification, hooks, CI, release (macOS, Windows and Linux).
 

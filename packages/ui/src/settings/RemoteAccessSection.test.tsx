@@ -2,8 +2,18 @@
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { MODAL_CLOSE_SETTLE_MS } from "../components/focus/modalFocus";
+import { press } from "../components/hint/tooltipTestSupport";
+import { CodedError } from "../errors/codedError";
+import { looseRequestSender } from "../requests";
+import { ErrorAlerts } from "../shell/ErrorAlerts";
+import { SettingsFocusContext } from "./useSectionRefocus";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { remoteAccessOf } from "../fixtures/builders";
+import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
+import examples from "../../../../contracts/direct/v1/management.json";
+import { MACOS_MACHINE, remoteAccessOf } from "../fixtures/builders";
+import { fakeTimers } from "../test/clock";
+import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter } from "../platform";
@@ -14,6 +24,9 @@ import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { hasBrowserPort } from "./accessState";
 import { remoteAccessOffered } from "./remoteAccessOffered";
+import { OFFICIAL_ORIGIN } from "./directManager";
+import { DirectPairingNotice } from "./DirectPairingNotice";
+import { applyDaemonEvent } from "../store";
 import { RemoteAccessSection } from "./RemoteAccessSection";
 import { SettingsSearchProvider } from "./settingsSearchFilter";
 
@@ -98,25 +111,22 @@ const PORT_TAKEN = remoteAccessOf({
   browser_failure: { reason: "port_in_use", detail: "listening on 127.0.0.1:3369: address in use" },
 });
 
-async function mount(remoteAccess: RemoteAccess, platform: PlatformAdapter = DESKTOP, matches?: ComponentProps<typeof SettingsSearchProvider>["matches"]) {
+async function mount(remoteAccess: RemoteAccess & { direct?: boolean }, platform: PlatformAdapter = DESKTOP, matches?: ComponentProps<typeof SettingsSearchProvider>["matches"], initialTab?: "direct" | "ssh") {
   if (platform.remoteConnection) inRemoteWindow();
   else leaveRemoteWindow();
-  const daemon = testDaemon({ request, state: { connectionState: "open", remoteAccess } });
+  const daemon = "direct" in remoteAccess ? createFixtureDaemon({
+    state: { connectionState: "open", remoteAccess, host: { ...MACOS_MACHINE.host, direct_access: true } },
+    direct: { enabled: !!remoteAccess.direct, devices: [], client: { ...examples.pending.result.client, code: "000123" } },
+  }) : testDaemon({ request, state: { connectionState: "open", remoteAccess } });
   let container!: HTMLElement;
   await act(async () => {
-    container = mountHost(<LanguageProvider><SettingsSearchProvider matches={matches}><RemoteAccessSection /></SettingsSearchProvider></LanguageProvider>, { platform, daemon });
+    container = mountHost(<LanguageProvider><SettingsSearchProvider matches={matches}><RemoteAccessSection initialTab={initialTab} /></SettingsSearchProvider></LanguageProvider>, { platform, daemon });
   });
   return { container, daemon };
 }
 
 const tabNamed = (container: HTMLElement, name: string) =>
   Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]')).find((tab) => tab.textContent?.trim() === name)!;
-/** Mounts the section and selects its Browser tab, which holds the steps. */
-async function mountBrowserTab(remoteAccess: RemoteAccess, platform: PlatformAdapter = DESKTOP, matches?: ComponentProps<typeof SettingsSearchProvider>["matches"]) {
-  const mounted = await mount(remoteAccess, platform, matches);
-  await click(tabNamed(mounted.container, "Browser"));
-  return mounted;
-}
 const switchIn = (container: HTMLElement, searchId: string) => container.querySelector<HTMLInputElement>(`[data-settings-search-id='${searchId}'] input[type=checkbox]`)!;
 const switchOf = (container: HTMLElement) => switchIn(container, "remote-access.allow");
 const browserSwitch = (container: HTMLElement) => switchIn(container, "remote-access.browser-allow");
@@ -220,19 +230,19 @@ it("turns remote access off without asking", async () => {
 it("puts the SSH server first, then the switch, then the connection details and Rotate key while remote access serves", async () => {
   const { container } = await mount(WITH_DETAILS);
   expect(container.querySelector('[role="tab"]')).toBeNull();
-  expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.password", "remote-access.rotate"]);
+  expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.password", "remote-access.allow", "remote-access.connection", "remote-access.rotate"]);
 });
 
-it("leads with a sentence about another computer's app that does not mention the browser", async () => {
+it("leads with a sentence about another device's app that does not mention the browser", async () => {
   const { container } = await mount(WITH_DETAILS);
   const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer’s app"))!;
-  expect(lead.textContent).toContain("another computer’s own app");
+  expect(lead.textContent).toContain("another device’s own app");
   expect(lead.textContent).not.toMatch(/browser/i);
 });
 
 it("holds nothing about the browser's own groups, rows or steps where the daemon has no browser port", async () => {
   const { container } = await mount(WITH_DETAILS);
-  expect(groupsOf(container).map(([key]) => key)).toEqual(["settings.remoteAccess.group.others", "settings.remoteAccess.group.key"]);
+  expect(groupsOf(container).map(([key]) => key)).toEqual(["settings.remoteAccess.group.login", "settings.remoteAccess.group.app", "settings.remoteAccess.group.sshKey"]);
   expect(container.textContent).not.toContain("Step 1");
   expect(container.textContent).not.toContain("Browser port");
   expect(container.textContent).not.toContain("Allow browser access");
@@ -249,7 +259,7 @@ it("shows the connection details as text and a QR code", async () => {
   expect(qr.querySelectorAll("path")).toHaveLength(1);
 });
 
-it("shows the connection details as the single line another computer pastes, with no key in it", async () => {
+it("shows the connection details as the single line another device pastes, with no key in it", async () => {
   const { container } = await mount(WITH_DETAILS);
   const shown = [...container.querySelectorAll("pre")].map((pre) => pre.textContent);
   expect(shown).toContain(DETAILS);
@@ -265,18 +275,17 @@ it("shows no connection details when the daemon gives none, or while off", async
   expect(rowsOf(off.container)).toEqual(["remote-access.remote-login", "remote-access.allow"]);
 });
 
-it("names the Add remote device and Fill in from connection details buttons as references", async () => {
+it("names the device action, SSH tab and fill button in order as references", async () => {
   const { container } = await mount(WITH_DETAILS);
-  expect(chipsOf(container)).toEqual(expect.arrayContaining(["Add remote device", "Fill in from connection details…"]));
   const description = [...container.querySelectorAll("[data-settings-search-id='remote-access.connection'] *")].find((node) => node.textContent?.startsWith("On the other device"));
-  expect(description?.querySelectorAll("[data-inline-reference]")).toHaveLength(2);
+  expect(chipsOf(description!)).toEqual(["Add remote device", "SSH", "Fill in from connection details…"]);
 });
 
 it("offers the connection details and no more when a search finds only them", async () => {
   const found = { ids: new Set(["remote-access.connection" as const]), groups: new Set<never>() };
   const { container } = await mount(WITH_DETAILS, DESKTOP, found);
   const hidden = [...container.querySelectorAll("[data-settings-search-id][hidden]")].map((row) => row.getAttribute("data-settings-search-id"));
-  expect(hidden).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.password", "remote-access.rotate"]);
+  expect(hidden).toEqual(["remote-access.remote-login", "remote-access.password", "remote-access.allow", "remote-access.rotate"]);
 });
 
 it("offers Rotate key while either way in serves, and not while nothing does", async () => {
@@ -288,21 +297,21 @@ it("offers Rotate key while either way in serves, and not while nothing does", a
   expect(buttonNamed((await mount(BROWSER_OFF)).container, "Rotate key")).toBeUndefined();
 });
 
-it("words Rotate key as shared with browser access where there is a browser port and for other computers' apps alone where there is none, and rotates once confirmed", async () => {
+it("words Rotate key as shared with browser access where there is a browser port and for other devices' apps alone where there is none, and rotates once confirmed", async () => {
   const appOnly = await mount(SERVING);
-  expect(appOnly.container.textContent).toContain("A new key disconnects the apps of other computers");
+  expect(appOnly.container.textContent).toContain("A new key disconnects the apps of other devices");
   expect(appOnly.container.textContent).not.toMatch(/browser/i);
   await act(async () => buttonNamed(appOnly.container, "Rotate key")!.click());
-  expect(dialog()?.textContent).toContain("The key that other computers’ apps use is replaced.");
+  expect(dialog()?.textContent).toContain("The key that other devices’ apps use is replaced.");
   expect(dialog()?.textContent).not.toMatch(/browser/i);
   await act(async () => buttonNamed(dialog()!, "Cancel")!.click());
   appOnly.container.remove();
 
   const { container } = await mount(BROWSER_SERVING);
-  expect(container.textContent).toContain("Browser access and remote access share one key.");
+  expect(container.textContent).toContain("Browser and SSH access share one key.");
   await act(async () => buttonNamed(container, "Rotate key")!.click());
   expect(request).not.toHaveBeenCalled();
-  expect(dialog()?.textContent).toContain("share is replaced");
+  expect(dialog()?.textContent).toContain("Browser pages and apps connected over SSH");
   expect(dialog()?.textContent).toContain("reconnect with the new key by themselves");
   await act(async () => buttonNamed(dialog()!, "Rotate")!.click());
   expect(request).toHaveBeenCalledWith({ type: "rotate_owner_key" });
@@ -325,10 +334,10 @@ it("says why the Windows named pipe could not be opened", async () => {
   expect(buttonNamed(container, "Rotate key")).toBeUndefined();
 });
 
-it("words a key failure and a socket failure for another computer's app, not a browser", async () => {
+it("words a key failure and a socket failure for another device's app, not a browser", async () => {
   for (const reason of ["socket_failed", "owner_key_failed"]) {
     const { container } = await mount(remoteAccessOf({ allowed: true, state: "failed", failure: { reason, detail: "d" } }));
-    expect(container.textContent).toContain("another computer’s app");
+    expect(container.textContent).toContain("another device’s app");
     expect(container.textContent).not.toMatch(/a browser/i);
     container.remove();
   }
@@ -338,9 +347,9 @@ it("says why remote access is not served, beside the daemon's own words", async 
   const { container } = await mount(
     remoteAccessOf({ allowed: true, state: "failed", failure: { reason: "not_private", detail: "/Users/me/.octoboard is not private" } }),
   );
-  expect(container.textContent).toContain("Remote access is on, but this computer cannot be reached");
+  expect(container.textContent).toContain("App access over SSH is on, but apps cannot connect");
   expect(container.textContent).toContain("is not private to your account");
-  expect(container.textContent).toContain("another computer’s app connects through");
+  expect(container.textContent).toContain("another device’s app connects through");
   expect(container.textContent).not.toMatch(/browser/i);
   // The daemon's own words are behind the alert's Details button.
   await act(async () => buttonNamed(container, "Details")!.click());
@@ -351,13 +360,13 @@ it("shows only the daemon's own words for a failure reason this build does not k
   const { container } = await mount(
     remoteAccessOf({ allowed: true, state: "failed", failure: { reason: "from_a_newer_daemon", detail: "the socket could not be served for a new reason" } }),
   );
-  expect(container.textContent).toContain("Remote access is on, but this computer cannot be reached");
+  expect(container.textContent).toContain("App access over SSH is on, but apps cannot connect");
   for (const known of ["is not private to your account", "could not open the named pipe"]) expect(container.textContent).not.toContain(known);
   await act(async () => buttonNamed(container, "Details")!.click());
   expect(document.body.textContent).toContain("the socket could not be served for a new reason");
 });
 
-it("shows Remote Login on, or off with the way to System Settings, worded for another computer's app only", async () => {
+it("shows Remote Login on, or off with the way to System Settings, worded for another device's app only", async () => {
   loginStatus.mockResolvedValue(true);
   const on = await mount(SERVING);
   expect(on.container.textContent).toContain("On");
@@ -367,7 +376,7 @@ it("shows Remote Login on, or off with the way to System Settings, worded for an
   const off = await mount(SERVING);
   const offRow = off.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
   expect(offRow.textContent).toMatch(/^Remote Login\s*Off\..*go to General > Sharing, then turn on Remote Login\./s);
-  expect(offRow.textContent).toContain("Access from another computer through the app requires an SSH connection to this computer.");
+  expect(offRow.textContent).toContain("Apps on other devices need SSH sign-in");
   expect(offRow.textContent).not.toMatch(/browser/i);
   expect(offRow.textContent).not.toContain("macOS");
   await act(async () => buttonNamed(off.container, "Open System Settings")!.click());
@@ -378,12 +387,12 @@ it("words the SSH server row for the app alone without a browser port, and for t
   loginStatus.mockResolvedValue(true);
   const app = await mount(SERVING);
   const appRow = app.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
-  expect(appRow.textContent).toContain("through the app requires an SSH connection");
+  expect(appRow.textContent).toContain("Apps on other devices need SSH sign-in");
   expect(appRow.textContent).not.toMatch(/browser/i);
   app.container.remove();
   const both = await mount(BROWSER_OFF);
   const bothRow = both.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
-  expect(bothRow.textContent).toContain("through the app or a browser requires an SSH connection to this computer.");
+  expect(bothRow.textContent).toContain("Apps and browsers on other devices need SSH sign-in");
 });
 
 it("names OpenSSH Server on Windows, with the way to Settings while it is not running", async () => {
@@ -391,7 +400,7 @@ it("names OpenSSH Server on Windows, with the way to Settings while it is not ru
   const { container } = await mount(remoteAccessOf({ ...SERVING, browser_port: 3369 }), WINDOWS);
   expect(container.textContent).toContain("OpenSSH Server");
   expect(container.textContent).toContain("add OpenSSH Server under System > Optional features");
-  expect(container.textContent).toContain("Both another computer’s app and a browser log in to this one over SSH");
+  expect(container.textContent).toContain("Apps and browsers on other devices need SSH sign-in");
   expect(container.textContent).not.toContain("Remote Login");
   await act(async () => buttonNamed(container, "Open Settings")!.click());
   expect(openLoginSettings).toHaveBeenCalled();
@@ -436,7 +445,7 @@ it("raises an alert, and keeps showing the daemon's own state, when turning remo
   const { container } = await mount(SERVING);
   await act(async () => switchOf(container).click());
   await act(async () => {});
-  expect(alertWords()).toContain("Could not change remote access");
+  expect(alertWords()).toContain("Could not change app access over SSH");
   expect(switchOf(container).checked).toBe(true);
 });
 
@@ -447,7 +456,7 @@ it("stays on the confirmation and says why when the daemon refuses turning remot
   await act(async () => buttonNamed(dialog()!, "Allow")!.click());
   await act(async () => {});
   expect(dialog()).not.toBeNull();
-  expect(alertWords()).toContain("Could not change remote access");
+  expect(alertWords()).toContain("Could not change app access over SSH");
   expect(switchOf(container).checked).toBe(false);
 });
 
@@ -483,65 +492,22 @@ it("draws the QR code from the rows the daemon sent", async () => {
   expect(svg.getAttribute("viewBox")).toBe("0 0 10 10");
 });
 
-it("leads with a sentence that names the browser, then the browser's group, the other computers' group and, last, the key's, where the daemon has a browser port", async () => {
+it("groups SSH login, app, browser and key without tabs when direct is unavailable", async () => {
   const { container } = await mount(BROWSER_SERVING, WINDOWS);
-  const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer’s app in a browser"))!;
-  expect(lead.textContent).toContain("that computer’s own app");
-  expect(groupsOf(container).map(([key]) => key)).toEqual(["settings.remoteAccess.group.browser", "settings.remoteAccess.group.others", "settings.remoteAccess.group.key"]);
-  expect([...container.querySelectorAll("[data-settings-search-group] h3[id]")].map((heading) => heading.textContent)).toEqual(["This computer’s browser", "Other computers", "Key"]);
-  expect(tabLabels(container)).toEqual(["App", "Browser"]);
-  expect(tabNamed(container, "App").getAttribute("aria-selected")).toBe("true");
-});
-
-it("puts the switch, the port and the local address in the browser's group, the SSH server above the tabs in the other computers', then Rotate key in the key's", async () => {
-  const serving = await mount(BROWSER_SERVING, WINDOWS);
-  expect(groupsOf(serving.container)).toEqual([
-    ["settings.remoteAccess.group.browser", ["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]],
-    ["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.allow"]],
+  expect(tabLabels(container)).toEqual([]);
+  expect(groupsOf(container)).toEqual([
+    ["settings.remoteAccess.group.login", ["remote-access.remote-login"]],
+    ["settings.remoteAccess.group.app", ["remote-access.allow"]],
+    ["settings.remoteAccess.group.browsers", ["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.browser-forward"]],
     ["settings.remoteAccess.group.key", ["remote-access.rotate"]],
   ]);
-  await click(tabNamed(serving.container, "Browser"));
-  expect(groupsOf(serving.container)[1]).toEqual(["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.browser-forward", "remote-access.browser-address"]]);
-  serving.container.remove();
-  const off = await mount(BROWSER_OFF, WINDOWS);
-  expect(groupsOf(off.container)).toEqual([
-    ["settings.remoteAccess.group.browser", ["remote-access.browser-allow", "remote-access.browser-port"]],
-    ["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.allow"]],
-  ]);
-  await click(tabNamed(off.container, "Browser"));
-  expect(groupsOf(off.container)[1]).toEqual(["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.browser-off"]]);
-  expect(browserSwitch(off.container).checked).toBe(false);
-  expect(off.container.textContent).toContain("Port 3369");
+  expect([...container.querySelectorAll("[data-settings-search-group] h3[id]")].map((heading) => heading.textContent)).toEqual(["SSH sign-in", "App", "Browser", "Browser and SSH access key"]);
 });
 
-it("keeps the remote switch above the tabs of neither way: it is the application tab's, with the failure and the connection details", async () => {
+it("puts the password warning with SSH login even when the browser port is closed", async () => {
   const { container } = await mount({ ...BROWSER_OFF, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } });
-  expect(tabNamed(container, "App").getAttribute("aria-selected")).toBe("true");
-  expect(groupsOf(container)[1]).toEqual(["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.password"]]);
-  expect(switchOf(container)).not.toBeNull();
-});
-
-it("keeps the Browser tab open while browser access is on but its port is not, with a line that points at the alert", async () => {
-  const { container } = await mountBrowserTab(PORT_TAKEN);
-  expect(tabNamed(container, "Browser").getAttribute("aria-disabled")).toBeNull();
-  const row = container.querySelector("[data-settings-search-id='remote-access.browser-closed']")!;
-  expect(row.textContent).toContain("The browser port is not open");
-  expect(row.textContent).toContain("The alert under Allow browser access above says why.");
-  expect(chipsOf(row)).toEqual(["Allow browser access"]);
-  expect(container.textContent).not.toContain("Step 1");
-});
-
-it("shows the tab that holds what a search found, whichever was selected", async () => {
-  const step = { ids: new Set(["remote-access.browser-forward" as const]), groups: new Set<never>() };
-  const found = await mount(BROWSER_SERVING, WINDOWS, step);
-  expect(tabNamed(found.container, "Browser").getAttribute("aria-selected")).toBe("true");
-  expect(tabNamed(found.container, "App").getAttribute("aria-disabled")).toBe("true");
-  expect(rowsOf(found.container)).toContain("remote-access.browser-forward");
-  found.container.remove();
-  const allow = { ids: new Set(["remote-access.allow" as const]), groups: new Set<never>() };
-  const other = await mountBrowserTab(BROWSER_SERVING, WINDOWS, allow);
-  expect(tabNamed(other.container, "App").getAttribute("aria-selected")).toBe("true");
-  expect(tabNamed(other.container, "Browser").getAttribute("aria-disabled")).toBe("true");
+  expect(groupsOf(container)[0]).toEqual(["settings.remoteAccess.group.login", ["remote-access.remote-login", "remote-access.password"]]);
+  expect(groupsOf(container)[1]).toEqual(["settings.remoteAccess.group.app", ["remote-access.allow", "remote-access.connection"]]);
 });
 
 it("shows no tabs when a search finds only the SSH server", async () => {
@@ -550,12 +516,9 @@ it("shows no tabs when a search finds only the SSH server", async () => {
   expect(container.querySelector('[role="tab"]')).toBeNull();
 });
 
-it("says to turn on Allow browser access above, as a reference, in place of the steps while browser access is off", async () => {
-  const { container } = await mountBrowserTab(BROWSER_OFF);
-  const row = container.querySelector("[data-settings-search-id='remote-access.browser-off']")!;
-  expect(row.textContent).toContain("Browser access is off");
-  expect(row.textContent).toContain("Turn on Allow browser access above to open this app in a browser on another computer.");
-  expect(chipsOf(row)).toEqual(["Allow browser access"]);
+it("omits browser instructions when the browser switch is off", async () => {
+  const { container } = await mount(BROWSER_OFF);
+  expect(groupsOf(container)[2]).toEqual(["settings.remoteAccess.group.browsers", ["remote-access.browser-allow", "remote-access.browser-port"]]);
   expect(container.textContent).not.toContain("Step 1");
 });
 
@@ -600,24 +563,17 @@ it("raises an alert when turning browser access off fails, and keeps the daemon'
   expect(browserSwitch(container).checked).toBe(true);
 });
 
-it("shows the local address, the SSH server, the numbered forward and address in the Browser tab, then Rotate key, while the port serves", async () => {
-  const { container } = await mountBrowserTab(BROWSER_SERVING, WINDOWS);
-  expect(rowsOf(container)).toEqual(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.remote-login", "remote-access.browser-forward", "remote-access.browser-address", "remote-access.rotate"]);
-  expect(container.querySelector("h3:not([id])")).toBeNull();
-  expect(container.textContent).toContain("Step 1: SSH forward");
-  expect(container.textContent).toContain("Step 2: Open the address");
-});
-
-it("says in Browser port that a browser here and an SSH forward from another computer reach the app at it", async () => {
-  const { container } = await mount(BROWSER_OFF);
-  const row = container.querySelector("[data-settings-search-id='remote-access.browser-port']")!;
-  expect(row.textContent).toContain("The port a browser on this computer, and an SSH forward from another computer, reach the app at.");
-  expect(row.textContent).toContain("disconnects the pages open at the old port");
+it("groups both forwarding steps in a single row and explains the cost of a port change", async () => {
+  const { container } = await mount(BROWSER_SERVING, WINDOWS);
+  const steps = container.querySelector("[data-settings-search-id='remote-access.browser-forward']")!;
+  expect(steps.textContent).toContain("Step 1.");
+  expect(steps.textContent).toContain("Step 2.");
+  expect(container.textContent).toContain("Changing the port disconnects pages open at the old port.");
 });
 
 it("opens the local address in the default browser, copies it, and has Step 2 point at it", async () => {
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab({ ...BROWSER_SERVING, address: "http://127.0.0.1:4000/?key=abc", browser_port: 4000 }, { ...DESKTOP, clipboard: { writeText } });
+  const { container } = await mount({ ...BROWSER_SERVING, address: "http://127.0.0.1:4000/?key=abc", browser_port: 4000 }, { ...DESKTOP, clipboard: { writeText } });
   const local = container.querySelector("[data-settings-search-id='remote-access.browser-local']")!;
   expect(local.textContent).toContain("http://127.0.0.1:4000/?key=abc");
   expect(local.querySelector("[aria-label='Copy local address']")).not.toBeNull();
@@ -628,10 +584,9 @@ it("opens the local address in the default browser, copies it, and has Step 2 po
   expect(openLink).toHaveBeenCalledWith("http://127.0.0.1:4000/?key=abc");
   await act(async () => local.querySelector<HTMLButtonElement>("[aria-label='Copy local address']")!.click());
   expect(writeText).toHaveBeenLastCalledWith("http://127.0.0.1:4000/?key=abc");
-  const step2 = container.querySelector("[data-settings-search-id='remote-access.browser-address']")!;
-  expect(step2.textContent).toContain("Step 2: Open the address");
-  expect(step2.textContent).toContain("Open the Local address above");
-  expect(chipsOf(step2)).toEqual(["Local address"]);
+  const step2 = container.querySelector("[data-settings-search-id='remote-access.browser-forward']")!;
+  expect(step2.textContent).toContain("Step 2. Open the local address above");
+
   expect(step2.textContent).not.toContain("http://127.0.0.1");
 });
 
@@ -652,7 +607,7 @@ it("opens the local address once for a press made while the opening is out, and 
 
 it("offers no local address, forward or step 2 where the port is not open, not even the socket's forward", async () => {
   const { container } = await mount(PORT_TAKEN);
-  expect(rowsOf(container)).toEqual(["remote-access.browser-allow", "remote-access.browser-failed", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.rotate"]);
+  expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.browser-allow", "remote-access.browser-failed", "remote-access.browser-port", "remote-access.rotate"]);
   expect(container.textContent).not.toContain("browser.sock");
   expect(container.textContent).not.toContain("Browser access is off");
   expect(container.textContent).not.toContain("Browser address");
@@ -663,7 +618,7 @@ it("says that the port could not be opened, beside the daemon's own words", asyn
   const { container } = await mount(PORT_TAKEN);
   expect(container.textContent).toContain("Browser access is on, but the browser port is not open");
   expect(container.textContent).toContain("The browser port is already in use");
-  expect(container.textContent).not.toContain("Remote access is on, but this computer cannot be reached");
+  expect(container.textContent).not.toContain("App access over SSH is on, but apps cannot connect");
   await act(async () => buttonNamed(container, "Details")!.click());
   expect(document.body.textContent).toContain("listening on 127.0.0.1:3369: address in use");
 });
@@ -680,14 +635,10 @@ it("rules the failure alert with the flat hairline the rows round it take, never
   expect(ruled.at(-1)!.className).not.toContain("groove");
 });
 
-it("rules the App and Browser tab strip, shown once there is a browser port, with the flat hairline, never the groove", async () => {
-  const { container } = await mount(remoteAccessOf({ ...SERVING, browser_port: 3369 }));
-  const tablist = container.querySelector('[role="tablist"]')!;
-  expect(tablist).not.toBeNull();
-  const strip = tablist.parentElement!.closest<HTMLElement>("[class*='h-10']")!;
-  expect(strip.classList.contains("hairline-b")).toBe(true);
-  expect(strip.className).not.toContain("groove");
-  expect(container.querySelectorAll("[class*='groove']")).toHaveLength(0);
+it("rules the top-level tabs with a hairline when both panels are available", async () => {
+  const { container } = await mount({ ...BROWSER_SERVING, direct: true });
+  expect(container.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+  expect(container.querySelector('[role="tablist"]')?.parentElement?.closest("[class*='h-10']")?.classList.contains("hairline-b")).toBe(true);
 });
 
 it("words a key failure for a browser", async () => {
@@ -695,12 +646,11 @@ it("words a key failure for a browser", async () => {
   expect(container.textContent).toContain("The key that signs a browser in could not be created or read.");
 });
 
-it("keeps browser access off, with its own line in the Browser tab, when only remote access serves, on Windows or macOS", async () => {
+it("keeps browser access off, without forwarding steps, when only remote access serves, on Windows or macOS", async () => {
   const windows = await mount(remoteAccessOf({ allowed: true, state: "serving", browser_port: 3369 }), WINDOWS);
-  expect(rowsOf(windows.container)).toEqual(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.rotate"]);
+  expect(rowsOf(windows.container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.browser-allow", "remote-access.browser-port", "remote-access.rotate"]);
   expect(browserSwitch(windows.container).checked).toBe(false);
-  await click(tabNamed(windows.container, "Browser"));
-  expect(rowsOf(windows.container)).toContain("remote-access.browser-off");
+
 });
 
 it("changes the browser port once a port is typed and saved, refusing what is no port", async () => {
@@ -738,7 +688,7 @@ it("sends nothing for the port when the dialog is cancelled", async () => {
   expect(request).not.toHaveBeenCalled();
 });
 
-it.each(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.browser-forward", "remote-access.browser-address", "remote-access.rotate"] as const)(
+it.each(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.browser-forward", "remote-access.rotate"] as const)(
   "shows only the row a search found: %s",
   async (id) => {
     const found = { ids: new Set([id]), groups: new Set<never>() };
@@ -758,10 +708,10 @@ const commandWith = (address: string) => BROWSER_SERVING.forward_command?.replac
 
 it("shows the forward command with its placeholder as the token where the daemon lists no address, whose menu only enters one, and copies it", async () => {
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(BROWSER_SERVING, withClipboard(writeText));
+  const { container } = await mount(BROWSER_SERVING, withClipboard(writeText));
   expect(tokenOf(container)?.textContent).toBe("<server>");
   expect(container.textContent).toContain("Press <server> to enter the address of the computer the command connects to.");
-  expect(container.textContent).not.toContain("Press the address to use another one.");
+  expect(container.textContent).not.toContain("Select the address to change it.");
   expect(container.textContent).toContain(BROWSER_SERVING.forward_command);
   await act(async () => copyButton(container, "Copy forward command").click());
   expect(writeText).toHaveBeenLastCalledWith(BROWSER_SERVING.forward_command);
@@ -771,25 +721,25 @@ it("shows the forward command with its placeholder as the token where the daemon
 
 it("treats a daemon that sends no list of addresses as one that lists none", async () => {
   const { server_addresses: _omitted, ...older } = BROWSER_SERVING;
-  const { container } = await mountBrowserTab(older as RemoteAccess);
+  const { container } = await mount(older as RemoteAccess);
   expect(tokenOf(container)?.textContent).toBe("<server>");
   expect(container.textContent).toContain(BROWSER_SERVING.forward_command);
 });
 
 it("puts the computer's name, the first address listed, in the command as a token that names itself, and copies it", async () => {
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(WITH_ADDRESSES, withClipboard(writeText));
+  const { container } = await mount(WITH_ADDRESSES, withClipboard(writeText));
   expect(tokenOf(container)?.textContent).toBe("my-mac.local");
   expect(withoutIsolates(tokenOf(container)?.getAttribute("aria-label"))).toBe("Address: my-mac.local, change");
   expect(container.textContent).toContain(commandWith("my-mac.local"));
-  expect(container.textContent).toContain("Press the address to use another one.");
+  expect(container.textContent).toContain("Select the address to change it.");
   await act(async () => copyButton(container, "Copy forward command").click());
   expect(writeText).toHaveBeenLastCalledWith(commandWith("my-mac.local"));
 });
 
 it("opens a menu of the addresses and a last item to enter it yourself, and shows and copies the command with the one chosen", async () => {
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(WITH_ADDRESSES, withClipboard(writeText));
+  const { container } = await mount(WITH_ADDRESSES, withClipboard(writeText));
   await click(tokenOf(container));
   expect(menuItems().map((item) => item.textContent)).toEqual(["my-mac.local", "192.168.1.20", "fd00::20", "Enter the address yourself"]);
   expect(menuItems()[0].getAttribute("aria-checked")).toBe("true");
@@ -809,7 +759,7 @@ const saveDialog = () => act(async () => buttonNamed(document.body, "Save")!.cli
 
 it("asks for an address in a dialog from the last item, and puts it in the command and its copy once saved, the last item checked", async () => {
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(WITH_ADDRESSES, withClipboard(writeText));
+  const { container } = await mount(WITH_ADDRESSES, withClipboard(writeText));
   await enterForwardAddress(container);
   expect(textField().value).toBe("my-mac.local");
   await typeInto(textField(), "  box.example.com ");
@@ -829,7 +779,7 @@ it("asks for an address in a dialog from the last item, and puts it in the comma
 });
 
 it("refuses a blank address and one over 253 characters under the field, and leaves the command alone when the dialog is cancelled", async () => {
-  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container } = await mount(WITH_ADDRESSES);
   await enterForwardAddress(container);
   for (const wrong of ["   ", "a".repeat(254)]) {
     await typeInto(textField(), wrong);
@@ -847,7 +797,7 @@ it("refuses a blank address and one over 253 characters under the field, and lea
 });
 
 it("refuses a space or a character a shell reads as its own under the field, since the command is run as typed", async () => {
-  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container } = await mount(WITH_ADDRESSES);
   await enterForwardAddress(container);
   for (const wrong of ["my mac", "box;reboot", "$(id)", "a|b", "box.example.com'", "a&b", "a\\b", "box>x"]) {
     await typeInto(textField(), wrong);
@@ -862,7 +812,7 @@ it("refuses a space or a character a shell reads as its own under the field, sin
 });
 
 it("takes the brackets off an IPv6 address typed in the dialog, so that the command carries it bare", async () => {
-  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container } = await mount(WITH_ADDRESSES);
   await enterForwardAddress(container);
   await typeInto(textField(), " [fd00::99] ");
   await saveDialog();
@@ -871,13 +821,13 @@ it("takes the brackets off an IPv6 address typed in the dialog, so that the comm
 });
 
 it("starts the dialog empty where the command still has its placeholder", async () => {
-  const { container } = await mountBrowserTab(BROWSER_SERVING);
+  const { container } = await mount(BROWSER_SERVING);
   await enterForwardAddress(container);
   expect(textField().value).toBe("");
 });
 
 it("opens its menu from the keyboard on the token", async () => {
-  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container } = await mount(WITH_ADDRESSES);
   await act(async () => {
     tokenOf(container)!.focus();
     tokenOf(container)!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
@@ -887,7 +837,7 @@ it("opens its menu from the keyboard on the token", async () => {
 });
 
 it("falls back to the first address when the one chosen is no longer listed", async () => {
-  const { container, daemon } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container, daemon } = await mount(WITH_ADDRESSES);
   await click(tokenOf(container));
   await click(menuItems().find((item) => item.textContent === "192.168.1.20"));
   await act(async () => {
@@ -897,7 +847,7 @@ it("falls back to the first address when the one chosen is no longer listed", as
 });
 
 it("keeps an address typed when the daemon's list changes, and marks the last item as the one chosen", async () => {
-  const { container, daemon } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container, daemon } = await mount(WITH_ADDRESSES);
   await enterForwardAddress(container);
   await typeInto(textField(), "box.example.com");
   await saveDialog();
@@ -911,7 +861,7 @@ it("keeps an address typed when the daemon's list changes, and marks the last it
 });
 
 it("keeps the address chosen while the list grows", async () => {
-  const { container, daemon } = await mountBrowserTab(WITH_ADDRESSES);
+  const { container, daemon } = await mount(WITH_ADDRESSES);
   await click(tokenOf(container));
   await click(menuItems().find((item) => item.textContent === "192.168.1.20"));
   await act(async () => {
@@ -922,7 +872,7 @@ it("keeps the address chosen while the list grows", async () => {
 
 it("shows a command with no placeholder in it as it is, whatever addresses are listed", async () => {
   const plain = "ssh -N -L 127.0.0.1:3369:127.0.0.1:3369 me@host.example";
-  const { container } = await mountBrowserTab({ ...WITH_ADDRESSES, forward_command: plain });
+  const { container } = await mount({ ...WITH_ADDRESSES, forward_command: plain });
   expect(tokenOf(container)).toBeNull();
   expect(container.textContent).toContain(plain);
 });
@@ -943,7 +893,11 @@ const hostSelect = (container: HTMLElement) => container.querySelector<HTMLEleme
 it("shows a remote window the access read-only: the states, no switch, no SSH server, no Rotate key, and the connection details", async () => {
   const { container } = await mount(BOTH_SERVING, REMOTE);
   expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
-  expect(groupsOf(container)).toEqual([["settings.remoteAccess.group.others", ["remote-access.remote-state", "remote-access.connection", "remote-access.password"]]]);
+  expect(groupsOf(container)).toEqual([
+    ["settings.remoteAccess.group.login", ["remote-access.password"]],
+    ["settings.remoteAccess.group.app", ["remote-access.remote-state", "remote-access.connection"]],
+    ["settings.remoteAccess.group.browsers", ["remote-access.browser-state", "remote-access.browser-forward"]],
+  ]);
   expect(container.textContent).toContain("shown here for reading only");
   expect(container.textContent).toContain("Change it on that computer");
   expect(container.querySelector("[data-settings-search-id='remote-access.remote-state']")?.textContent).toContain("On");
@@ -952,12 +906,12 @@ it("shows a remote window the access read-only: the states, no switch, no SSH se
   expect(container.querySelector("[data-settings-search-id='remote-access.connection'] svg, [data-settings-search-id='remote-access.connection'] [aria-label='QR code of the connection details']")).not.toBeNull();
 });
 
-it("gives a remote window's Browser tab the browser's state, the forward command and the address itself with Copy, not a pointer to a Local address row", async () => {
+it("gives a remote window's Browser group the browser's state, the forward command and the address itself with Copy, not a pointer to a Local address row", async () => {
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } } as PlatformAdapter);
-  expect(rowsOf(container)).toEqual(expect.arrayContaining(["remote-access.browser-state", "remote-access.browser-forward", "remote-access.browser-address"]));
+  const { container } = await mount(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } } as PlatformAdapter);
+  expect(rowsOf(container)).toEqual(expect.arrayContaining(["remote-access.browser-state", "remote-access.browser-forward"]));
   expect(rowsOf(container)).not.toContain("remote-access.browser-local");
-  const step = container.querySelector("[data-settings-search-id='remote-access.browser-address']")!;
+  const step = container.querySelector("[data-settings-search-id='remote-access.browser-forward']")!;
   expect(step.textContent).toContain("http://127.0.0.1:3369/?key=abc");
   expect(step.textContent).not.toContain("Local address");
   expect(step.querySelector('button[aria-label="Open in browser"]')).toBeNull();
@@ -965,7 +919,7 @@ it("gives a remote window's Browser tab the browser's state, the forward command
 });
 
 it("says a remote window's browser access is off in its state row alone, with no row that points at a switch above", async () => {
-  const off = await mountBrowserTab(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
+  const off = await mount(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
   expect(rowsOf(off.container)).not.toContain("remote-access.browser-off");
   const row = off.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
   expect(row.textContent).toContain("until browser access is enabled on that computer");
@@ -983,9 +937,9 @@ it("states a remote window's failed way in with the reason, and its off state", 
 it("says a server's remote access is always reachable over SSH and how its browser access is changed there", async () => {
   const { container } = await mount(remoteAccessOf({ remote_setting: false, browser_port: 3369, connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
   const row = container.querySelector("[data-settings-search-id='remote-access.remote-state']")!;
-  expect(row.textContent).toContain("Remote access");
-  expect(row.textContent).not.toContain("Allow remote access");
-  expect(row.textContent).toContain("always connect there over SSH");
+  expect(row.textContent).toContain("App connections over SSH");
+  expect(row.textContent).not.toContain("Allow apps to connect over SSH");
+  expect(row.textContent).toContain("always connect to this server");
   expect(row.textContent).not.toMatch(/\bOn\b|\bOff\b/);
   // Said in the row, not again in the lead.
   expect(container.textContent!.match(/over SSH/g)).toHaveLength(1);
@@ -1141,26 +1095,26 @@ it("shows a remote window's remote access as Off, with no connection details, wh
   const { container } = await mount(remoteAccessOf({ browser_port: 3369 }), REMOTE);
   const row = container.querySelector("[data-settings-search-id='remote-access.remote-state']")!;
   expect(row.textContent).toContain("Off");
-  expect(row.textContent).toContain("Another computer’s app cannot connect there.");
-  expect(rowsOf(container)).toEqual(["remote-access.remote-state"]);
+  expect(row.textContent).toContain("Another device’s app cannot connect there.");
+  expect(rowsOf(container)).toEqual(["remote-access.remote-state", "remote-access.browser-state"]);
   expect(buttonNamed(container, "Rotate key")).toBeUndefined();
 });
 
-it("gives a remote window's Browser tab the state of browser access as On or Off, with the port it is open at while on", async () => {
-  const on = await mountBrowserTab(BOTH_SERVING, REMOTE);
+it("gives a remote window's Browser group the state of browser access as On or Off, with the port it is open at while on", async () => {
+  const on = await mount(BOTH_SERVING, REMOTE);
   const onRow = on.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
   expect(onRow.textContent).toContain("On");
   expect(onRow.textContent).toContain("3369");
   expect(on.container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
   on.container.remove();
-  const off = await mountBrowserTab(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
+  const off = await mount(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
   const offRow = off.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
   expect(offRow.textContent).toContain("Off");
   expect(offRow.textContent).not.toContain("3369");
 });
 
 it("shows a remote window's browser access that could not open its port as Not working, with the reason as an alert worded for that computer and no line that points at a switch", async () => {
-  const { container } = await mountBrowserTab(PORT_TAKEN, REMOTE);
+  const { container } = await mount(PORT_TAKEN, REMOTE);
   expect(container.querySelector("[data-settings-search-id='remote-access.browser-state']")?.textContent).toContain("Not working");
   expect(container.querySelector("[data-settings-search-id='remote-access.browser-failed']")).not.toBeNull();
   expect(container.querySelector("[data-settings-search-id='remote-access.browser-closed']")).toBeNull();
@@ -1168,25 +1122,12 @@ it("shows a remote window's browser access that could not open its port as Not w
   expect(rowsOf(container)).not.toContain("remote-access.browser-allow");
 });
 
-it("has no browser group, port or key group in a remote window, but keeps them in the local one", async () => {
+it("keeps the same groups in remote windows except for the shared key", async () => {
   const remote = await mount(BOTH_SERVING, REMOTE);
-  expect(groupsOf(remote.container).map(([group]) => group)).toEqual(["settings.remoteAccess.group.others"]);
-  remote.container.remove();
+  const groups = groupsOf(remote.container).map(([group]) => group);
+  expect(groups).toEqual(["settings.remoteAccess.group.login", "settings.remoteAccess.group.app", "settings.remoteAccess.group.browsers"]);
   const local = await mount(BOTH_SERVING);
-  expect(groupsOf(local.container).map(([group]) => group)).toEqual(["settings.remoteAccess.group.browser", "settings.remoteAccess.group.others", "settings.remoteAccess.group.key"]);
-});
-
-it("shows only the tab that holds what a search found in a remote window", async () => {
-  const state = { ids: new Set(["remote-access.browser-state" as const]), groups: new Set<never>() };
-  const found = await mount(BOTH_SERVING, REMOTE, state);
-  expect(tabNamed(found.container, "Browser").getAttribute("aria-selected")).toBe("true");
-  expect(tabNamed(found.container, "App").getAttribute("aria-disabled")).toBe("true");
-  expect(rowsOf(found.container)).toContain("remote-access.browser-state");
-  found.container.remove();
-  const remote = { ids: new Set(["remote-access.remote-state" as const]), groups: new Set<never>() };
-  const other = await mount(BOTH_SERVING, REMOTE, remote);
-  expect(tabNamed(other.container, "App").getAttribute("aria-selected")).toBe("true");
-  expect(tabNamed(other.container, "Browser").getAttribute("aria-disabled")).toBe("true");
+  expect(groupsOf(local.container).map(([group]) => group)).toEqual([...groups, "settings.remoteAccess.group.key"]);
 });
 
 it("asks for the details of the host a remote window connects to even where it is the only one offered", async () => {
@@ -1259,6 +1200,7 @@ it("words the connection details row for pressing the host where the daemon offe
   expect(text(await mount(BOTH_SERVING, REMOTE))).toContain("Press the host to use another address.");
   const { remote_setting: _omitted, ...older } = BOTH_SERVING;
   const legacy = text(await mount(older as RemoteAccess));
+  expect(legacy).toContain("SSH");
   expect(legacy).toContain("paste these details.");
   expect(legacy).not.toContain("Press the host");
 });
@@ -1310,7 +1252,7 @@ it("offers the host menu and the details of a server's owner socket in a remote 
 it("defaults a remote window's forward command to the host its SSH connection goes to, then the daemon's addresses, as the connection details do", async () => {
   target.mockResolvedValue({ host: "10.1.2.3", port: 22 });
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } });
+  const { container } = await mount(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } });
   expect(tokenOf(container)?.textContent).toBe("10.1.2.3");
   expect(withoutIsolates(tokenOf(container)?.getAttribute("aria-label"))).toBe("Address: 10.1.2.3, change");
   await click(tokenOf(container));
@@ -1324,7 +1266,7 @@ it("defaults a remote window's forward command to the host its SSH connection go
 it("draws a remote window's forward command only once the shell has said which host the connection goes to, so that its address does not jump", async () => {
   let settle!: (answer: { host: string; port: number }) => void;
   target.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
-  const { container } = await mountBrowserTab(BOTH_SERVING, REMOTE);
+  const { container } = await mount(BOTH_SERVING, REMOTE);
   expect(tokenOf(container)).toBeNull();
   expect(container.textContent).not.toContain("<server>");
   await act(async () => settle({ host: "10.1.2.3", port: 22 }));
@@ -1334,13 +1276,276 @@ it("draws a remote window's forward command only once the shell has said which h
 it("reaches the SSH port a remote window's connection goes to in the forward command, and leaves the default port out", async () => {
   target.mockResolvedValue({ host: "10.1.2.3", port: 2200 });
   const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } });
+  const { container } = await mount(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } });
   const reaching = BROWSER_SERVING.forward_command?.replace("<server>", "10.1.2.3").replace(/^ssh /, "ssh -p 2200 ");
   expect(container.textContent).toContain(reaching);
   await act(async () => copyButton(container, "Copy forward command").click());
   expect(writeText).toHaveBeenLastCalledWith(reaching);
   container.remove();
   target.mockResolvedValue({ host: "10.1.2.3", port: 22 });
-  const plain = await mountBrowserTab(BOTH_SERVING, REMOTE);
+  const plain = await mount(BOTH_SERVING, REMOTE);
   expect(plain.container.textContent).not.toContain("ssh -p");
+});
+
+const pairing = { ...BROWSER_SERVING, direct: true };
+
+it.each([
+  ["local", DESKTOP, "this computer"],
+  ["remote", REMOTE, "server"],
+  ["browser", BROWSER, "Studio"],
+] as const)("names the correct computer for the %s owner", async (_, platform, expected) => {
+  const { container, daemon } = await mount({ ...pairing, server_addresses: ["studio.local"] }, platform);
+  await act(async () => {
+    daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "Studio", ssh_config: null }]]) });
+  });
+  await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+  expect(withoutIsolates(dialog()!.textContent!)).toContain(`All direct connections to ${expected} will close`);
+  expect(chipsOf(dialog()!)).toEqual(platform === DESKTOP ? [] : [expected]);
+  await click(buttonNamed(dialog()!, "Cancel")!);
+});
+
+it("omits an unknown browser target from the lead and never identifies it by the loopback URL or placeholder", async () => {
+  const { container, daemon } = await mount({ ...pairing, server_addresses: [] }, BROWSER);
+  await act(async () => {
+    daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "This machine", ssh_config: null }]]) });
+  });
+  expect(container.textContent).toContain("Manage direct connections.");
+  expect(container.textContent).not.toContain("This machine");
+  await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+  expect(withoutIsolates(dialog()!.textContent!)).toContain("All direct connections will close");
+  await click(buttonNamed(dialog()!, "Cancel")!);
+  await act(async () => {
+    daemon.store.setState({ remoteAccess: { ...pairing, server_addresses: ["studio.local"] } });
+  });
+  expect(withoutIsolates(container.textContent!)).toContain("Manage direct connections to studio.local.");
+});
+
+it.each([
+  ["official", DESKTOP, OFFICIAL_ORIGIN, false, false],
+  ["self-hosted", DESKTOP, "wss://custom.example.org", false, true],
+  ["offline", DESKTOP, OFFICIAL_ORIGIN, true, true],
+  ["remote", REMOTE, OFFICIAL_ORIGIN, false, true],
+] as const)("shows the service origin only where needed (%s)", async (_, platform, origin, unavailable, visible) => {
+  if (platform.remoteConnection) inRemoteWindow();
+  const daemon = createFixtureDaemon({
+    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, direct_access: true } },
+    direct: { enabled: true, devices: [], origin, unavailable },
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><RemoteAccessSection /></LanguageProvider>, { platform, daemon });
+  });
+  expect(container.textContent).toContain("Connection service");
+  expect(container.textContent?.includes(origin)).toBe(visible);
+});
+
+it("keeps the shared key off Direct and shows only one level of tabs", async () => {
+  const { container } = await mount(pairing);
+  expect(container.textContent).toContain("Allow direct connections");
+  expect(container.textContent).not.toContain("Rotate key");
+  await click(tabNamed(container, "Browser and SSH"));
+  expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+  expect(container.textContent).toContain("Rotate key");
+  expect(container.textContent).not.toContain("Allow direct connections");
+});
+
+it("shows only Direct without tabs in a browser", async () => {
+  const { container } = await mount(pairing, BROWSER);
+  expect(container.querySelector('[role="tab"]')).toBeNull();
+  expect(container.textContent).toContain("Allow direct connections");
+  expect(container.textContent).not.toContain("Rotate key");
+});
+
+it("opens SSH for a targeted navigation or a search for the browser key", async () => {
+  const linked = await mount(pairing, DESKTOP, undefined, "ssh");
+  expect(linked.container.textContent).toContain("Rotate key");
+  const filtered = await mount(pairing, DESKTOP, { ids: new Set(["remote-access.rotate"]), groups: new Set(["settings.remoteAccess.group.key"]) });
+  expect(filtered.container.textContent).toContain("Rotate key");
+});
+
+it("keeps the SSH browser steps with the browser switch even when app connections are off", async () => {
+  const { container } = await mount(pairing, DESKTOP, undefined, "ssh");
+  expect(groupsOf(container)).toEqual([
+    ["settings.remoteAccess.group.login", ["remote-access.remote-login"]],
+    ["settings.remoteAccess.group.app", ["remote-access.allow"]],
+    ["settings.remoteAccess.group.browsers", ["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.browser-forward"]],
+    ["settings.remoteAccess.group.key", ["remote-access.rotate"]],
+  ]);
+  expect(container.textContent).toContain("Allow apps to connect over SSH");
+  expect(container.textContent).toContain("Open on another device");
+  expect(container.textContent).toContain("Step 2.");
+});
+
+it("leaves out both browser instructions when browser access is off", async () => {
+  const { container } = await mount({ ...pairing, ...BROWSER_OFF }, DESKTOP, undefined, "ssh");
+  expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.browser-allow", "remote-access.browser-port"]);
+});
+
+it.each([["local", DESKTOP], ["remote", REMOTE], ["browser", BROWSER]] as const)("lets the %s owner compare the exact digits and reject without a text field", async (_, platform) => {
+  const { container } = await mount(pairing, platform);
+  await click(buttonNamed(container, "Pair device")!);
+  expect(dialog()?.textContent).toContain("Blue client");
+  expect(dialog()?.textContent).toContain("000 123");
+  const code = dialog()?.querySelector('[role="group"][aria-label="0 0 0 1 2 3"]');
+  expect(code?.getAttribute("dir")).toBe("ltr");
+  expect(code?.querySelector("[aria-hidden=true]")?.textContent).toBe("000 123");
+  expect(dialog()?.querySelector("input")).toBeNull();
+  expect(document.activeElement).not.toBe(buttonNamed(dialog()!, "Allow pairing"));
+  await click(buttonNamed(dialog()!, "Reject")!);
+  expect(dialog()).toBeNull();
+  expect(container.textContent).not.toContain("Blue client");
+  if (platform === REMOTE) {
+    await click(tabNamed(container, "Browser and SSH"));
+    expect(container.querySelector("input[type=checkbox]")).toBeNull();
+  }
+});
+
+it("keeps all eight combinations of direct, app and browser access independent", async () => {
+  for (const direct of [false, true]) for (const allowed of [false, true]) for (const browser of [false, true]) {
+    const { container } = await mount({ ...(browser ? BROWSER_SERVING : BROWSER_OFF), allowed, state: allowed ? "serving" : "off", direct });
+    expect(container.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(direct);
+    await click(tabNamed(container, "Browser and SSH"));
+    expect(switchOf(container).checked).toBe(allowed);
+    expect(browserSwitch(container).checked).toBe(browser);
+    expect(container.textContent.includes("Open on another device")).toBe(browser);
+    await click(tabNamed(container, "Direct connection"));
+    expect(container.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(direct);
+  }
+});
+
+it("announces service readiness after focus settles and keeps the code out of the status region", async () => {
+  fakeTimers();
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  try {
+    const { container } = await mount(pairing);
+    await act(async () => { await vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS); });
+    const statuses = () => Array.from(container.querySelectorAll("[role=status]"), (node) => node.textContent).join(" ");
+    expect(statuses()).toContain("Connection service Connected");
+    await click(buttonNamed(container, "Pair device")!);
+    expect(statuses()).not.toContain("000 123");
+    await act(async () => {
+      dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    expect(dialog()).toBeNull();
+    expect(container.textContent).not.toContain("000 123");
+  } finally {
+    focus.mockRestore();
+  }
+});
+
+it.each([DESKTOP, REMOTE, BROWSER])("preserves pairing notices across reconnect and opens only the direct tab for owners ($kind)", async (platform) => {
+  if (platform.remoteConnection) inRemoteWindow();
+  const daemon = testDaemon({ state: { connectionState: "open", host: { ...MACOS_MACHINE.host, direct_access: true } } });
+  const open = vi.fn();
+  await act(async () => {
+    mountHost(<LanguageProvider><DirectPairingNotice openSettings={open} /></LanguageProvider>, { platform, daemon });
+    applyDaemonEvent(daemon.store, { type: "direct_device_paired", device: { ...examples.paired.device, name: "\u202Ebad" } });
+  });
+  expect(dialog()?.textContent).toContain("Unknown device");
+  expect(dialog()?.textContent).toContain("Remote window or browser");
+  await act(async () => { daemon.store.setState({ connectionState: "reconnecting" }); });
+  await act(async () => { daemon.store.setState({ connectionState: "open", snapshotEpoch: 2 }); });
+  await click(buttonNamed(dialog()!, "View paired devices")!);
+  expect(open).toHaveBeenCalledWith("remote-access", { accessTab: "direct" });
+  await act(async () => {
+    daemon.store.setState({ host: { ...MACOS_MACHINE.host, direct_access: false } });
+    applyDaemonEvent(daemon.store, { type: "direct_device_paired", device: examples.paired.device });
+  });
+  expect(dialog()?.textContent).toContain("New device paired");
+  expect(buttonNamed(dialog()!, "View paired devices")).toBeUndefined();
+  await click(buttonNamed(dialog()!, "Close")!);
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a malformed device revocable and names it neutrally in both confirmations", async () => {
+  const device = { ...examples.paired.device, connected: true, name: "\u202Ebad" };
+  const daemon = createFixtureDaemon({
+    state: { connectionState: "open", host: { ...MACOS_MACHINE.host, direct_access: true } },
+    direct: { enabled: true, devices: [device] },
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><RemoteAccessSection /></LanguageProvider>, { platform: DESKTOP, daemon });
+  });
+  expect(container.textContent).toContain("Unknown device");
+  expect(container.textContent).not.toContain("bad");
+  await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+  expect(dialog()?.textContent).toContain("Unknown device");
+  await click(buttonNamed(dialog()!, "Cancel")!);
+  await click(buttonNamed(container, "Revoke")!);
+  expect(dialog()?.textContent).toContain("Unknown device");
+  await click(buttonNamed(dialog()!, "Revoke")!);
+  expect(container.textContent).not.toContain("Unknown device");
+});
+
+async function mountDirectFocus(fail?: "enable" | "disable" | "revoke" | "issue" | "approve") {
+  fakeTimers();
+  const daemon = createFixtureDaemon({
+    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, direct_access: true } },
+    direct: { enabled: fail !== "enable", devices: fail === "revoke" ? [examples.paired.device] : [], client: examples.pending.result.client },
+  });
+  const send = daemon.request;
+  daemon.request = looseRequestSender(async (body) => {
+    if (body.type === "direct" && body.operation.kind === fail) throw new CodedError("Stale", "direct_stale", {});
+    return send(body);
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(
+      <LanguageProvider>
+        <button data-section-entry>Access</button>
+        <SettingsFocusContext.Provider value={() => container.querySelector("[data-section-entry]")}>
+          <RemoteAccessSection />
+        </SettingsFocusContext.Provider>
+        <ErrorAlerts />
+      </LanguageProvider>, { daemon, platform: DESKTOP });
+  });
+  act(() => container.querySelector<HTMLButtonElement>("[data-section-entry]")!.focus());
+  return container;
+}
+
+async function settleDirectFocus() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(MODAL_CLOSE_SETTLE_MS); });
+}
+
+async function acknowledgeDirectFailure() {
+  expect(errorAlerts.getSnapshot()).toHaveLength(1);
+  await click(buttonNamed(dialog()!, "OK")!);
+  await settleDirectFocus();
+  expect(dialog()).toBeNull();
+}
+
+it.each([
+  ["enable", "mouse", "Turn on"],
+  ["disable", "touch", "Turn off and disconnect"],
+] as const)("restores the switch after a failed %s from a %s press", async (operation, pointer, action) => {
+  const container = await mountDirectFocus(operation);
+  const toggle = container.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  press(container.querySelector(".switch__control")!, pointer);
+  await click(buttonNamed(dialog()!, action)!);
+  await acknowledgeDirectFailure();
+  expect(document.activeElement).toBe(toggle);
+});
+
+it.each([
+  ["revoke", "Revoke", "Revoke"],
+  ["issue", "Pair device", null],
+  ["approve", "Pair device", "Allow pairing"],
+] as const)("restores the initiating button after a failed %s", async (operation, label, action) => {
+  const container = await mountDirectFocus(operation);
+  const button = buttonNamed(container, label)!;
+  await click(button);
+  if (action) await click(buttonNamed(dialog()!, action)!);
+  await acknowledgeDirectFailure();
+  expect(document.activeElement).toBe(button);
+});
+
+it("returns to Pair device when approval adds the first device, even with a section fallback", async () => {
+  const container = await mountDirectFocus();
+  const button = buttonNamed(container, "Pair device")!;
+  await click(button);
+  await click(buttonNamed(dialog()!, "Allow pairing")!);
+  await settleDirectFocus();
+  expect(buttonNamed(container, "Revoke")).toBeDefined();
+  expect(document.activeElement).toBe(button);
 });

@@ -498,7 +498,7 @@ async fn a_clean_up_run_refuses_a_restart_before_it_ends_the_session_s_process()
     let running = idle_session(&fixture, "idle", AgentId::CLAUDE);
     fixture.state.set_clean_up_run();
     let failed = crate::coordinator::restart::run(
-        &fixture.state,
+        &fixture.state.daemon_state(),
         "idle",
         |err| err,
         |_, _| async { anyhow::bail!("the restart went on to its relaunch") as Result<()> },
@@ -2354,6 +2354,40 @@ fn phases(states: &[crate::protocol::AccountSharing]) -> Vec<crate::protocol::Sh
         }
     }
     phases
+}
+
+#[tokio::test]
+async fn paired_sharing_relaunch_records_exit_even_after_revocation() {
+    let fixture = Fixture::new();
+    let _dirs = claude_setup(&fixture);
+    let first = idle_session(&fixture, "idle", AgentId::CLAUDE);
+    let launches = Launches::default();
+    launches.resume_through(&fixture.state, false);
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = fixture.state.for_grant(grant.clone());
+    handle(
+        &paired,
+        None,
+        RequestBody::SetAccountSharing {
+            account: Some(account_id(AgentId::CLAUDE).into()),
+            share: true,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(first.poll_exit());
+    assert_eq!(launches.started.lock().unwrap().len(), 1);
+    grant.cancel();
+    launches.started.lock().unwrap().clear();
+    tokio::time::timeout(test_support::PATIENCE, async {
+        while fixture.state.live_session("idle").is_some()
+            || fixture.state.session_record("idle").unwrap().status != SessionStatus::Interrupted
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test]

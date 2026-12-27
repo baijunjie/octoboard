@@ -2,12 +2,17 @@ import OctoboardTransport
 import SwiftUI
 
 #if canImport(UIKit)
+  import AVFoundation
   import VisionKit
 #endif
 
 /// Adds a device by scanning the QR code of its connection details. Where the camera cannot scan (the simulator, no
 /// camera, camera access off) it says so and offers manual entry.
 struct ScanView: View {
+  var directOnly = false
+  var canImportLink = false
+  var onDirect: ((String) -> Void)? = nil
+  var openSSH: (() -> Void)?
   var onDetails: (ConnectionDetails) -> Void
   var onManual: () -> Void
   var onCancel: () -> Void
@@ -36,8 +41,20 @@ struct ScanView: View {
         icon: "qrcode.viewfinder", title: Text(verbatim: l.app("devices.scan.unavailable.title")),
         message: Text(verbatim: l.app("devices.scan.unavailable.message"))
       ) {
-        EmptyStateActionButton(action: onManual) {
-          Text(verbatim: l.app("devices.enterManually"))
+        VStack(spacing: 12) {
+          if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
+            DirectSettingsButton()
+          }
+          EmptyStateActionButton(action: onManual) {
+            Text(verbatim: l.app(canImportLink || onDirect != nil ? "devices.importFromLink" : "devices.enterManually"))
+          }
+          .accessibilityIdentifier("scanner-fallback")
+          if let openSSH {
+            Button(l.app("direct.sshLink"), action: openSSH)
+              .buttonStyle(.borderless)
+              .font(.subheadline)
+              .frame(minHeight: 44)
+          }
         }
       }
     }
@@ -56,13 +73,17 @@ struct ScanView: View {
       ZStack(alignment: .bottom) {
         QRScanner(onPayload: handle)
           .ignoresSafeArea(edges: .bottom)
-        Text(verbatim: rejected ? l.app("devices.scan.invalid") : l.app("devices.scan.hint"))
-          .font(.subheadline)
-          .multilineTextAlignment(.center)
-          .padding(.horizontal, 16)
-          .padding(.vertical, 10)
-          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-          .padding()
+        Text(
+          verbatim: rejected
+            ? l.app(directOnly ? "direct.invalidCode" : "devices.scan.invalid")
+            : l.app(directOnly ? "direct.aimDirect" : onDirect == nil ? "devices.scan.hint" : "direct.aim")
+        )
+        .font(.subheadline)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding()
       }
     #endif
   }
@@ -70,7 +91,10 @@ struct ScanView: View {
   /// The first payload that is connection details fills the form; any other is hinted at and scanning goes on.
   private func handle(_ payload: String) {
     guard !accepted else { return }
-    if let details = ConnectionDetails(payload) {
+    if let onDirect, payload.hasPrefix(DirectInvitation.scheme), payload.utf8.count <= DirectInvitation.maxBytes {
+      accepted = true
+      onDirect(payload)
+    } else if !directOnly, let details = ConnectionDetails(payload) {
       accepted = true
       onDetails(details)
     } else {

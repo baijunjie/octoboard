@@ -26,7 +26,7 @@ description takes from window to window (see `docs/product/searching-settings.md
 The clean-up is run only on the machine itself, never from another one, so the action exists in one window alone:
 
 - **The desktop application's main window**: the row with its status and its action (see "The row" below), for the
-  application's own items and those of this computer's daemon, the accounts that share its agent's default
+  application's own items and those of this computer's daemon, its Direct keys, the accounts that share an agent's default
   configuration and the connectors' items in the system's credential store or the daemon's secrets file. The window asks the desktop application for both, which answers them in one list and clears them in
   one go; the window sends the daemon no request of its own for this. The application asks its own daemon for the
   daemon's items on two local routes, with the launch key it already holds (`POST /system-changes`, and
@@ -133,11 +133,12 @@ Where an item is and how it is undone alone are not on its line; they are stated
 | **This computer's key**, private key only, one per saved remote device | the saved daemon no longer signs in with this computer's key, but the credential store still holds the key's private half, which it did not remove when the key was taken back | `user@host`, with the qualifier **Private key only** | this computer's credential store, kept for the saved daemon's user on its host | nothing: it has no switch of its own |
 | **Launch at login** | the system holds the login entry: on, waiting for approval, or (Windows) turned off in Task Manager's Startup apps with its entry still there | none; the qualifier **Turned off, still there** where it is turned off in the system's own list | the system's list of apps opened at login | General > Launch at login (see `docs/product/launch-at-login.md`); an entry turned off in the system's own list by turning the switch on and then off |
 | **Command-line tool** | a link of the application's is there, whatever copy it leads to | the link's path | the link's path | Remove in General > Command-line tool (see "Command-line tool" in `docs/product/general-settings.md`) |
+| **Direct connection keys on this computer** | the daemon has a reference to an identity or registration key, including one whose removal failed | none | the credential store or a private file under `~/.octoboard/direct-keys/` (see "Direct connection keys" in `docs/product/files-octoboard-owns.md`) | turning Direct off stops access and keeps the keys for later use. Cleanup turns Direct off and clears the device list. The running daemon can enable it again. A key that could not be removed stays on the list for another attempt |
 | **Shared default configuration**, one per account | the account shares its agent's default configuration, or its last change of sharing is incomplete | the account's agent and the account's name | the account's directory, whose entries link into the default account's directory | the account's Share default configuration switch in Agent accounts (see `docs/product/sharing-the-default-configuration.md`) |
 | **Connector secrets and sign-in**, one per connector | the connector has an item in the system's credential store or the daemon's secrets file: a secret that is set, an OAuth client secret, or the tokens of an OAuth sign-in | the connector's name, with the qualifier of how many items it has in either (**N secrets**) | the system's credential store, under the service `dev.octoboard.connector-secret`, or, for an item the store did not keep, the daemon's secrets file, `secrets.json` in its data directory (see "In the system's credential store, the daemon's own items" and "In the secrets file, the daemon's items the store does not keep" in `docs/product/files-octoboard-owns.md`) | clearing each secret in the connector's editor and signing out on its row (see "The connector editor" and "The Connectors tab" in `docs/product/skills-and-plugins-settings.md`); not undone as a whole |
 
 The first four are the desktop application's (the command-line tool only in the macOS application, which alone has
-it); the last two are this computer's daemon's, which the application asks that daemon to list and clear.
+it); the last three are this computer's daemon's, which the application asks that daemon to list and clear.
 
 The credential store is asked about each saved remote device, so a private key it kept for a remote device that is no
 longer saved (one removed while the store refused to delete its key) is neither listed nor removed; `docs/product/what-remains-after-uninstalling.md` says
@@ -171,6 +172,8 @@ as follows:
 - **sharing is turned off for each listed account**, one after another, each as its switch turns it off: refused while
   the account's sessions work (see "When a change is carried out" in
   `docs/product/sharing-the-default-configuration.md`);
+- **the daemon stops Direct**, forgets every approval and removes its identity and registration keys. It keeps
+  references to keys it could not remove so cleanup can retry them.
 - **each connector's items are removed from the credential store or the secrets file**, one connector after another:
   its secrets then read as not set and its sign-in as signed out, the connector itself staying; the secrets file goes
   once it holds nothing. An item the store refuses to remove (a locked keychain, a dismissed prompt), or that the file
@@ -231,6 +234,8 @@ For an item not removed, the sentence and what its Details hold are:
   row says it (see "Command-line tool" in `docs/product/general-settings.md`), where that names more than that the
   change could not be made. Its Details hold the system's own words; for a link that leads elsewhere there are none,
   the explanation naming its target.
+- **Direct connection keys on this computer** says that the daemon could not remove its keys. Unlock the credential
+  store or restore write access to the private directory and repeat cleanup on this computer.
 - **Connector secrets and sign-in**: the sentence is the daemon's reason: that the system's credential store could not
   remove the connector's secrets (a locked store, a dismissed prompt), and that it is to be unlocked, or access allowed
   when it asks, and tried again; or that the secrets file, named by its path, could not give them up, and that the file and its
@@ -302,7 +307,7 @@ clears what **Remove all** clears, in the same order and each as described in "O
    still saved (one kept for a remote device since removed stays, as "Remove all" leaves it);
 2. Launch at login;
 3. the command-line link, which the Windows application never has;
-4. this computer's daemon's items, the accounts that share their agent's default configuration and the connectors'
+4. this computer's daemon's items, its Direct keys, the accounts that share their agent's default configuration and the connectors'
    items in the credential store or the secrets file. The bundled daemon is
    started for this, for a clean-up run (below), and stopped again afterwards with an ordinary stop, so nothing of
    Octoboard runs on once the uninstall is through; sessions an ended application left running in their holders end

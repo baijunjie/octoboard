@@ -137,7 +137,7 @@ Windows 重启后仍会保留转发。用完后请按下方步骤删除。
 
    <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
 2. 在主机运行 Tailscale Serve 的窗口按 <kbd>Ctrl</kbd>+<kbd>C</kbd>。用前面的状态命令检查，如果仍列出该端口，运行 <code dir="ltr">{tunnel.serveBrowserPortOff}</code>。Mac 的 App Store 版请运行 <code dir="ltr">{tunnel.serveBrowserPortOffMac}</code>。
-3. 如果不再需要浏览器访问，在主机的<strong>设置 › 访问</strong>里关闭<strong>允许浏览器访问</strong>。Linux 主机请运行 <code dir="ltr">{commands.browserOff}</code>。这会断开已连接的浏览器。
+3. 如果不再需要浏览器访问，在主机的<strong>设置 › 访问 › 浏览器和 SSH</strong>里关闭<strong>允许浏览器访问</strong>。Linux 主机请运行 <code dir="ltr">{commands.browserOff}</code>。这会断开已连接的浏览器。
 
 ## 换用其他端口
 
@@ -202,7 +202,7 @@ Windows 重启后仍会保留转发。用完后请按下方步骤删除。
 - <strong>页面被拒绝或一片空白：</strong>请确认打开的是 <code dir="ltr">{tunnel.loopback}</code> 开头的地址，而不是主机的 Tailscale 名称或 <code dir="ltr">100.x.y.z</code> 地址。
 - <strong>你电脑上的转发程序打印“Connection refused”，或打开时页面被拒绝：</strong><strong>允许浏览器访问</strong>没有开启，另一个程序占用了浏览器端口（设置里会提示），或主机上的 {productName} 没有运行（Linux 上是 octoboardd 没有运行，或没有运行过 <code dir="ltr">{commands.browserOn}</code>）。
 
-- <strong>如果地址可能已泄露，</strong>在<strong>设置 › 访问</strong>点击<strong>轮换密钥</strong>给它换一个新密钥，Linux 上运行 <code dir="ltr">{tunnel.rotate}</code>。用旧地址打开的页面会被断开。
+- <strong>如果地址可能已泄露，</strong>在<strong>设置 › 访问 › 浏览器和 SSH</strong>点击<strong>轮换密钥</strong>给它换一个新密钥，Linux 上运行 <code dir="ltr">{tunnel.rotate}</code>。用旧地址打开的页面会被断开。
 
 ## 安全
 

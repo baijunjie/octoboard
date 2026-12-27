@@ -477,7 +477,11 @@ async fn a_background_process_keeps_a_shell_busy_until_it_ends() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_shell_that_exits_leaves_its_terminal_exited_with_its_output_until_closed() {
     let (state, _dir, _project) = with_project("shell-exit");
-    let created = start(&state, "p1").await.unwrap();
+    let grant = octoboard_direct::CancellationToken::new();
+    let paired = state.for_grant(grant.clone());
+    let created = start(&paired, "p1").await.unwrap();
+    assert!(paired.owns_job());
+    grant.cancel();
     let shell = process(&state, &created);
     let attached = shell.attach(0);
     let client = attached.answering.as_ref().expect("a live client").client;

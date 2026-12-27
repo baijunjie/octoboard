@@ -115,7 +115,7 @@ pub fn refresh(state: &Arc<AppState>, projects: Vec<Project>) {
         let Some(claim) = claim_if_due(state, &project) else {
             continue;
         };
-        tokio::spawn(run_when_placed(state.clone(), project, claim));
+        tokio::spawn(run_when_placed(state.daemon_state(), project, claim));
     }
 }
 
@@ -181,7 +181,11 @@ async fn wait_for_place(
 /// A sweep's check, waiting for a place before it runs. A manual pull or a re-check that arrives
 /// while it waits ends the wait and makes this the check it asked for, with no place of its own,
 /// so the request is one fetch and does not queue behind the sweep.
-async fn run_when_placed(state: Arc<AppState>, project: Project, mut claim: GitCheckClaim) {
+async fn run_when_placed(
+    state: crate::state::DaemonState,
+    project: Project,
+    mut claim: GitCheckClaim,
+) {
     let Some((slot, owed, project)) = wait_for_place(&state, &project, &mut claim).await else {
         return;
     };
@@ -456,7 +460,7 @@ impl DelayedChecking {
     fn start(state: &Arc<AppState>, blank: GitStatus, delay: Duration) -> Self {
         let cancelled = Arc::new(Mutex::new(false));
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            let (state, cancelled) = (state.clone(), cancelled.clone());
+            let (state, cancelled) = (state.daemon_state(), cancelled.clone());
             runtime.spawn(async move {
                 tokio::time::sleep(delay).await;
                 // Held across the publish, so a `cancel` that returns has left nothing of this
@@ -522,7 +526,12 @@ pub fn pull_behind_projects(state: &Arc<AppState>) {
         let Some(claim) = state.claim_git_check_queued(&project.id) else {
             continue;
         };
-        tokio::spawn(pull_when_placed(state.clone(), project, status, claim));
+        tokio::spawn(pull_when_placed(
+            state.daemon_state(),
+            project,
+            status,
+            claim,
+        ));
     }
 }
 
@@ -534,7 +543,7 @@ pub fn pull_behind_projects(state: &Arc<AppState>) {
 /// that arrives while the fast-forward runs is owed its check, which runs before the claim is let
 /// go.
 async fn pull_when_placed(
-    state: Arc<AppState>,
+    state: crate::state::DaemonState,
     project: Project,
     status: GitStatus,
     mut claim: GitCheckClaim,

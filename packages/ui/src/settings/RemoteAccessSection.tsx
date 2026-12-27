@@ -1,4 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
+
+import { TextTabStrip } from "../components/tabs/TextTabStrip";
+import { Tabs } from "../primitives";
+import { SettingsTabPanel } from "./SettingsTabPanel";
+import { useSettingsSearchFilter } from "./settingsSearchFilter";
 
 import { AttendedStatusAnnouncer } from "../components/announce/AttendedStatusAnnouncer";
 import { useHasPainted } from "../components/motion/useHasPainted";
@@ -8,31 +13,25 @@ import { daemonOs } from "../i18n/platformTerms";
 import { windowKind } from "../platform";
 import { useDaemonStore } from "../store";
 import { anyServing, hasBrowserPort, remoteIsAlwaysOn, servedBrowserAddress, servedConnection } from "./accessState";
-import { BrowserAccessGroup } from "./BrowserAccessGroup";
-import { OtherComputersGroup } from "./OtherComputersGroup";
-import { RotateKeyRow } from "./RotateKeyRow";
-import { SettingsGroup } from "./SettingsGroup";
+import { BrowserAndSshPanel } from "./BrowserAndSshPanel";
+import { usePlatform } from "../platform/react";
+import { useDirectHost } from "./directHost";
+import { DirectAccessGroup } from "./DirectAccessGroup";
 import { SettingsLead } from "./SettingsLead";
 import { sshServerWords } from "./sshServerWords";
 import { useRemoteLogin } from "./useRemoteLogin";
 import { useSectionRefocus } from "./useSectionRefocus";
 
-/**
- * Access to this computer's own daemon, in three groups by where it is used: `BrowserAccessGroup` (This computer's
- * browser, only where the daemon has a browser port), `OtherComputersGroup` (the SSH server and the ways in from another
- * computer) and Key, Rotate key, shown while either way in serves, since the one owner key is shared (`RotateKeyRow`).
- * Listed only in the application's windows (`remoteAccessOffered`). The switches are not settings of the configuration
- * document: the daemon keeps them apart (`AccessSwitchRow`). In a remote daemon's window the section is read-only: it
- * shows the access of the computer the window is connected to (its lead says it is changed there, in its app's Settings
- * or, for a daemon with no setting of remote access, with `octoboardd browser on` or `off`), with the state of each way
- * in in place of its switch and with no SSH server row, browser group, port, local address or Key group, since the owner
- * key the window is connected with may change none of it and turning access off would cut the window itself. The
- * section holds what the groups share: the lead, which
- * speaks of the browser only where the daemon has a browser port, whether Remote Login is on (a change of it, which
- * the user makes in System Settings, is announced when the user returns to the window), and the focus handoff for the
- * controls that go away with the daemon's state.
- */
-export function RemoteAccessSection(): React.ReactElement {
+import type { SettingsNavigation } from "./sections";
+
+export function AccessContent({ navigation }: { navigation?: SettingsNavigation }): React.ReactElement {
+  return <RemoteAccessSection key={navigation?.nonce} initialTab={navigation?.section === "remote-access" ? navigation.accessTab : undefined} />;
+}
+
+/** Access in a browser is limited to direct pairing. Remote windows may also inspect SSH settings. */
+export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "direct" | "ssh" } = {}): React.ReactElement {
+  const [tab, setTab] = useState(initialTab);
+  const { shows, showsGroup } = useSettingsSearchFilter();
   const t = useT();
   const remoteAccess = useDaemonStore((s) => s.remoteAccess);
   // In the local window the daemon whose section it is runs on this computer; a remote window shows no SSH server row.
@@ -45,25 +44,42 @@ export function RemoteAccessSection(): React.ReactElement {
   // browser group's local address controls when the port stops serving, and the connection details' with remote access.
   useSectionRefocus([anyServing(remoteAccess), loginOn, servedBrowserAddress(remoteAccess) !== null, servedConnection(remoteAccess) !== null]);
 
-  if (!remoteAccess) return <></>;
+  const browser = usePlatform().kind === "browser" && !readOnly;
+  const direct = useDaemonStore((s) => s.host?.direct_access === true);
+  const host = useDirectHost();
   const browserPort = hasBrowserPort(remoteAccess);
 
+  const directLead = direct ? (
+    <SettingsLead>{host.local ? t("settings.direct.lead") : host.name
+      ? <Message id={browser ? "settings.direct.browser" : "settings.direct.remote"} params={{ host: <InlineReference>{host.name}</InlineReference> }} />
+      : t("settings.direct.unnamed")}</SettingsLead>
+  ) : null;
+  const directRows = direct && <DirectAccessGroup host={host} />;
+  if (browser || !remoteAccess) return <>{directLead}{directRows}</>;
+  const directShown = shows("remote-access.direct");
+  const sshShown = showsGroup("settings.remoteAccess.group.browsers") || showsGroup("settings.remoteAccess.group.login") || showsGroup("settings.remoteAccess.group.app") || showsGroup("settings.remoteAccess.group.key") || showsGroup("settings.remoteAccess.group.sshKey");
+  const selected = !directShown ? "ssh" : !sshShown ? "direct" : tab;
+  const accessRows = <BrowserAndSshPanel remoteAccess={remoteAccess} loginOn={loginOn} announce={hasPainted} readOnly={readOnly} />;
   return (
     <>
-      <SettingsLead>
+      {directLead ?? <SettingsLead>
         {readOnly
           ? remoteIsAlwaysOn(remoteAccess)
             ? <Message id="settings.remoteAccess.leadRemoteServer" params={{ on: <InlineReference monospace>octoboardd browser on</InlineReference>, off: <InlineReference monospace>octoboardd browser off</InlineReference> }} />
             : <Message id="settings.remoteAccess.leadRemoteApp" />
           : <Message id={browserPort ? "settings.remoteAccess.lead" : "settings.remoteAccess.leadApp"} />}
-      </SettingsLead>
-      {!readOnly && hasBrowserPort(remoteAccess) && <BrowserAccessGroup remoteAccess={remoteAccess} announce={hasPainted} />}
-      <OtherComputersGroup remoteAccess={remoteAccess} loginOn={loginOn} announce={hasPainted} readOnly={readOnly} />
-      {!readOnly && anyServing(remoteAccess) && (
-        <SettingsGroup title="settings.remoteAccess.group.key">
-          <RotateKeyRow browser={browserPort} />
-        </SettingsGroup>
-      )}
+      </SettingsLead>}
+      {direct ? (
+        <Tabs variant="underline" selectedKey={selected} disabledKeys={!directShown ? ["direct"] : !sshShown ? ["ssh"] : []}
+          onSelectionChange={(key) => setTab(key === "ssh" ? "ssh" : "direct")} className="gap-0">
+          <TextTabStrip label={t("settings.section.access")} underline="hairline" tabs={[
+            { id: "direct", label: t("settings.direct.label") },
+            { id: "ssh", label: t("settings.direct.ssh") },
+          ]} />
+          <SettingsTabPanel id="direct">{directRows}</SettingsTabPanel>
+          <SettingsTabPanel id="ssh">{accessRows}</SettingsTabPanel>
+        </Tabs>
+      ) : accessRows}
       {/* Announce changes made in System Settings when the user returns to the window. */}
       <AttendedStatusAnnouncer text={loginOn === undefined ? undefined : t(loginOn ? sshServer.announcedOn : sshServer.announcedOff)} />
     </>

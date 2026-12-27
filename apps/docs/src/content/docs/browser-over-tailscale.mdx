@@ -137,7 +137,7 @@ Paste the complete address you copied from the host into your browser, including
 
    <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
 2. On the host, press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the window running Tailscale Serve. If the status command still lists the port, run <code dir="ltr">{tunnel.serveBrowserPortOff}</code>. For the Mac App Store app, run <code dir="ltr">{tunnel.serveBrowserPortOffMac}</code>.
-3. When you no longer need browser access, turn off <strong>Allow browser access</strong> in <strong>Settings › Access</strong> on the host. On a Linux host, run <code dir="ltr">{commands.browserOff}</code>. This disconnects open browser sessions.
+3. When you no longer need browser access, turn off <strong>Allow browser access</strong> in <strong>Settings › Access › Browser and SSH</strong> on the host. On a Linux host, run <code dir="ltr">{commands.browserOff}</code>. This disconnects open browser sessions.
 
 ## Use another port
 
@@ -202,7 +202,7 @@ For example, with host port <code dir="ltr">{commands.defaultPort}</code> and lo
 - <strong>The page is rejected or blank:</strong> Open the address starting with <code dir="ltr">{tunnel.loopback}</code>, rather than the host's Tailscale name or its <code dir="ltr">100.x.y.z</code> address.
 - <strong>The local forwarder reports “Connection refused”, or the page is rejected:</strong> <strong>Allow browser access</strong> is off, another program is using the browser port (shown in Settings), or {productName} is not running on the host. On Linux, check that octoboardd is running and that you ran <code dir="ltr">{commands.browserOn}</code>.
 
-- <strong>If the address may have leaked,</strong> select <strong>Rotate key</strong> in <strong>Settings › Access</strong>, or run <code dir="ltr">{tunnel.rotate}</code> on Linux. Pages using the old address are disconnected.
+- <strong>If the address may have leaked,</strong> select <strong>Rotate key</strong> in <strong>Settings › Access › Browser and SSH</strong>, or run <code dir="ltr">{tunnel.rotate}</code> on Linux. Pages using the old address are disconnected.
 
 ## Security
 

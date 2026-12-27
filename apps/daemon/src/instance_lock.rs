@@ -113,8 +113,8 @@ pub fn is_running() -> Result<bool> {
 }
 
 /// [`is_running`] creating nothing, `daemon.lock` included where it is not there (none having
-/// run, or it was deleted, in which case no daemon holds it): for `uninstall --dry-run`, which
-/// changes nothing of the data directory.
+/// run, or it was deleted, in which case no daemon holds it): for commands that must
+/// leave the data directory alone during lookup.
 pub fn is_running_unchanged() -> Result<bool> {
     is_running_unchanged_at(&lock_path())
 }

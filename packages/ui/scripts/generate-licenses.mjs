@@ -120,12 +120,13 @@ function isProcMacro(crate) {
 /** The crates the workspace's members are built from on `target`, as `cargo metadata` describes them: what
  * their normal (not build or dev) dependencies reach, the members themselves left out. A procedural macro is
  * not reached, so what only it depends on is not either. */
-export function cratesFromMetadata(metadata) {
+export function cratesFromMetadata(metadata, member) {
   const members = new Set(metadata.workspace_members);
   const byId = new Map(metadata.packages.map((crate) => [crate.id, crate]));
   const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
   const reached = new Set();
-  const queue = [...members];
+  const queue = [...members].filter((id) => !member || byId.get(id).name === member);
+  if (!queue.length) throw new Error(`Unknown Cargo workspace member ${member}`);
   while (queue.length > 0) {
     const id = queue.pop();
     for (const dependency of nodes.get(id)?.deps ?? []) {
@@ -138,10 +139,10 @@ export function cratesFromMetadata(metadata) {
   return [...reached].filter((id) => !members.has(id)).map((id) => byId.get(id));
 }
 
-/** Every Cargo crate that ships in the application, for all of `CARGO_TARGETS`. */
-export function collectCargoCrates(repository) {
+/** Collect the whole application by default, or one independently built workspace member. */
+export function collectCargoCrates(repository, { targets = CARGO_TARGETS, member } = {}) {
   const crates = new Map();
-  for (const target of CARGO_TARGETS) {
+  for (const target of targets) {
     let output;
     try {
       output = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", target], {
@@ -154,7 +155,13 @@ export function collectCargoCrates(repository) {
       if (error.code === "ENOENT") throw new Error("cargo was not found on PATH; the Rust crates' licenses are read through it, so install a Rust toolchain", { cause: error });
       throw new Error(`cargo metadata failed for ${target}: ${error.stderr || error.message}`, { cause: error });
     }
-    for (const crate of cratesFromMetadata(JSON.parse(output))) {
+    // Metadata unifies features across the workspace. Intersect it with the selected
+    // build so optional dependencies enabled only by other applications stay out.
+    const linked = member && new Set(execFileSync("cargo", [
+      "tree", "--locked", "-p", member, "--target", target, "--edges", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}",
+    ], { cwd: repository, encoding: "utf8" }).trimEnd().split("\n").map((line) => line.split(" ", 2).join(" ")));
+    for (const crate of cratesFromMetadata(JSON.parse(output), member)) {
+      if (linked && !linked.has(`${crate.name} v${crate.version}`)) continue;
       if (crates.has(crate.id)) continue;
       const directory = path.dirname(crate.manifest_path);
       crates.set(crate.id, {

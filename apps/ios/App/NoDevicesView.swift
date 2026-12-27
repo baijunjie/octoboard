@@ -6,12 +6,15 @@ struct NoDevicesView: View {
 
   var body: some View {
     EmptyStateView(lucide: .server, title: Text("placeholder.title"), message: Text("placeholder.message")) {
-      VStack(spacing: 12) {
+      VStack(spacing: 8) {
         EmptyStateActionButton(action: actions.scan) {
           Label(LocalizedStringKey("devices.scanQR"), lucide: .scanQrCode)
         }
-        EmptyStateActionButton(prominent: false, action: actions.manual) {
-          Label(LocalizedStringKey("devices.enterManually"), lucide: .squarePen)
+        if let importLink = actions.importLink {
+          Button("devices.importFromLink", action: importLink)
+            .buttonStyle(.borderless)
+            .font(.subheadline)
+            .frame(minHeight: 44)
         }
       }
     }
@@ -19,5 +22,5 @@ struct NoDevicesView: View {
 }
 
 #Preview {
-  NoDevicesView(actions: DeviceAddActions(scan: {}, manual: {}))
+  NoDevicesView(actions: DeviceAddActions(scan: {}, importLink: {}))
 }

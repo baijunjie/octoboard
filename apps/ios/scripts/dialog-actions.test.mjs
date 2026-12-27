@@ -85,6 +85,7 @@ const screenQuestions = {
 const otherQuestions = {
   "Devices/ConnectionPrompts.swift": { alert: 2 },
   "Devices/DeviceForm.swift": { alert: 3 },
+  "Devices/PairDeviceView.swift": { alert: 1 },
   // One of its alerts only tells where a device's own settings are changed; the file is entered once, here.
   "Devices/DeviceListView.swift": { alert: 5, confirmationDialog: 1 },
   "Memory/MemoryScreen.swift": { confirmationDialog: 1 },
@@ -96,6 +97,7 @@ const otherQuestions = {
 /** The alerts that only tell something. */
 const notices = {
   "DevicesRoot.swift": { alert: 1 },
+  "Devices/DirectNotices.swift": { alert: 1 },
   "DialogFailures.swift": { alert: 1 },
   "Questions/QuestionsPanel.swift": { alert: 1 },
   "Viewer/FileViewerScreen.swift": { alert: 1 },
@@ -106,6 +108,7 @@ const confirmingPages = {
   "ConfirmSheet.swift": { decisions: 1 },
   "Devices/ConnectionPrompts.swift": { decisions: 1, forms: 2 },
   "Devices/DeviceForm.swift": { forms: 1 },
+  "Devices/PairDeviceView.swift": { forms: 1 },
   "Devices/PasteView.swift": { forms: 1 },
   "Memory/MemoryScreen.swift": { forms: 1 },
   "Projects/WorkspaceDialogs.swift": { forms: 1 },

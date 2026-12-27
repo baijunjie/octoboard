@@ -24,9 +24,6 @@ export const SSH_SERVER_NAMES = {
 const WORDS = {
   macos: {
     label: "settings.remoteAccess.remoteLogin.label",
-    description: "settings.remoteAccess.remoteLogin.accessRequirementApp",
-    // Where the daemon also serves a browser, which logs in over SSH too.
-    descriptionBoth: "settings.remoteAccess.remoteLogin.accessRequirement",
     off: "settings.remoteAccess.remoteLogin.off",
     unknown: "settings.remoteAccess.remoteLogin.unknown",
     openFailed: "settings.remoteAccess.remoteLogin.openFailed",
@@ -41,8 +38,6 @@ const WORDS = {
   },
   windows: {
     label: "settings.remoteAccess.openSsh.label",
-    description: "settings.remoteAccess.openSsh.descriptionApp",
-    descriptionBoth: "settings.remoteAccess.openSsh.description",
     off: "settings.remoteAccess.openSsh.off",
     unknown: "settings.remoteAccess.openSsh.unknown",
     openFailed: "settings.remoteAccess.openSsh.openFailed",
@@ -62,7 +57,7 @@ export function sshServerWords(os: PlatformHost["os"]): (typeof WORDS)[keyof typ
 }
 
 /** The names of `SSH_SERVER_NAMES`, each made by `name` from the message that holds it (plain text for a sentence read
- * out or searched, a chip for one shown). */
+ * out, a chip for one shown). */
 export function sshServerNames<V>(name: (key: PlainMessageKey) => V): Record<keyof typeof SSH_SERVER_NAMES, V> {
   return {
     remoteLogin: name(SSH_SERVER_NAMES.remoteLogin),

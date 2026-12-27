@@ -37,9 +37,10 @@ export function readConfig(env) {
   const keys = (value) => typeof value === "string" && value.split(/\s+/).filter(Boolean).every((key) => fromBase64Url(key, 32));
   if (admission === "allowlist") need("DAEMON_KEYS", keys);
   if (admission === "open" && env.DAEMON_KEYS) problems.push("DAEMON_KEYS");
-  if (env.BLOCKED_KEYS !== undefined) need("BLOCKED_KEYS", keys);
-  if (env.REGISTRATION !== undefined) need("REGISTRATION", matches(/^(on|off)$/));
-  const config = { mode: requested, origin, registration: env.REGISTRATION !== "off" };
+  const blocked = typeof env.BLOCKED_KEYS === "string" ? env.BLOCKED_KEYS.trim() : undefined;
+  if (blocked !== "none" && !keys(blocked)) problems.push("BLOCKED_KEYS");
+  need("REGISTRATION", matches(/^(on|off)$/));
+  const config = { mode: requested, origin, registration: env.REGISTRATION === "on" };
   const daily = (name, base) => {
     if (env[name] === undefined) return base;
     return { ...base, max: Number(need(name, matches(/^[1-9][0-9]{0,5}$/))) };
@@ -57,6 +58,6 @@ export function readConfig(env) {
   }
   if (problems.length > 0) return { mode: "off", problems };
   config.daemons = admission === "open" ? null : new Set(env.DAEMON_KEYS.split(/\s+/).filter(Boolean));
-  config.blocked = new Set((env.BLOCKED_KEYS ?? "").split(/\s+/).filter(Boolean));
+  config.blocked = new Set(blocked === "none" ? [] : blocked.split(/\s+/).filter(Boolean));
   return config;
 }

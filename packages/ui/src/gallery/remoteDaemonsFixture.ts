@@ -44,7 +44,7 @@ function giveUpReason(previous: RemoteDaemonEntry, next: RemoteDaemonEntry): Rem
  * the owner's no, and the removal is what the scenario's `keyRemovals` says for it, otherwise the line removed. A
  * connection asked again with the answer to the question about the key (`deviceKey`) never ends either. The shell's
  * windows are not drawn here: opening one does nothing. */
-export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, updates = {}, leftBehind = [], keyRemovals = {} }: RemoteDaemonsFixture): RemoteDaemonsCapability {
+export function fixtureRemoteDaemons({ entries, pairing, status = [], outcomes = {}, updates = {}, leftBehind = [], keyRemovals = {} }: RemoteDaemonsFixture): RemoteDaemonsCapability {
   let list: RemoteDaemonEntry[] = entries.map((entry) => ({ ...entry, deviceKey: { ...entry.deviceKey } }));
   const states: RemoteDaemonStatus[] = status.map((one) => ({ ...one }));
   const listeners = new Set<() => void>();
@@ -59,6 +59,26 @@ export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, upda
     deviceKey: { declined: entry.deviceKey.declined, file: null, mark: null },
   });
   return {
+    direct: async (request) => {
+      switch (request.kind) {
+        case "inspect": return { kind: "target", name: "Studio Mac", origin: pairing === "official" ? "wss://direct.octoboard.dev" : "wss://connect.example.org", expiresAt: Date.now() + 120000 };
+        case "start":
+          if (pairing === "failed") return Promise.reject("rejected");
+          if (pairing === "sending") return NEVER;
+          return { kind: "waiting", code: "582914" };
+        case "wait": return NEVER;
+        case "rename":
+          list = list.map((item) => item.id === request.id ? { ...item, name: request.name } : item);
+          changed();
+          return { kind: "changed" };
+        case "remove":
+          list = list.map((item) => item.id === request.id ? { ...item, direct: false } : item);
+          changed();
+          return { kind: "changed" };
+        case "retry": return { kind: "changed" };
+        case "cancel": return { kind: "cancelled" };
+      }
+    },
     list: async () => list.map((entry) => ({ ...entry })),
     status: async () => states.filter(({ id }) => list.some((entry) => entry.id === id)).map((one) => ({ ...one })),
     onChanged: (listener) => {
@@ -71,6 +91,7 @@ export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, upda
       const host = input.host.trim();
       const entry: RemoteDaemonEntry = {
         ...input,
+        direct: previous?.direct,
         id: previous?.id ?? `remote-new-${++created}`,
         name: input.name.trim() || host,
         host,
@@ -109,7 +130,12 @@ export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, upda
       changed();
       return keyRemoval;
     },
-    connect: async ({ id, browser, action, deviceKey }) => {
+    connect: async ({ id, browser, action, deviceKey, switchToSsh }) => {
+      if (switchToSsh && list.some((one) => one.id === id && one.host && one.direct)) {
+        states.push({ id, state: "connected", via: "window" });
+        changed();
+        return { outcome: "opened" };
+      }
       if (browser || states.some((one) => one.id === id && one.via === "browser")) {
         if (!states.some((one) => one.id === id)) states.push({ id, state: "connected", via: "browser" });
         changed();

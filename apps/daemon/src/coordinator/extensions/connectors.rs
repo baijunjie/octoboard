@@ -166,7 +166,7 @@ fn create_with(
     {
         super::auto_oauth::installed(state, &package);
     } else {
-        super::connection_test::test_in_background(state, &package.id, None);
+        super::connection_test::test_in_background(state.daemon_state(), &package.id, None);
     }
     announce(state);
     Ok(package)
@@ -273,7 +273,7 @@ fn update_blocking(
     if !sign_in::same_sign_in(&current, &planned.server) {
         sign_in::drop_sign_in(state, extension);
     }
-    super::connection_test::test_in_background(state, extension, None);
+    super::connection_test::test_in_background(state.daemon_state(), extension, None);
     announce(state);
     Ok(())
 }

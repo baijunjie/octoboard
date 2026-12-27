@@ -1,32 +1,58 @@
 # Access settings
 
-Settings' **Access** section (see "Access" in `docs/product/settings.md`) is
-where the owner opens the desktop application's own daemon to others: to a browser on this computer, at the loopback
-browser port; to a browser on another computer, and to another computer's application (see
-`docs/product/remote-daemons.md`), both through an SSH login to this computer. It holds two switches, **Allow browser
-access** and **Allow remote access**, which are independent: either can be on without the other. What turning each on
-opens, and to whom, is in "Remote access to the desktop application's daemon" in
-`docs/product/who-can-reach-the-daemon.md`.
+Settings → **Access** lets the owner manage three independent ways to reach the daemon. The desktop
+application can serve browsers on its loopback port and accept applications over SSH. A separate capability
+lets the owner manage direct connections. See also [who can reach the daemon](who-can-reach-the-daemon.md).
 
-**The main window of the macOS and Windows applications has the section**, for the daemon the application runs itself,
-and everything below is about it unless said otherwise. **A remote window has it too, read-only**, for the access of
-the remote device it is connected to, where that device's daemon reports its access (the desktop application's daemon
-and the server form do): see "In a remote window" below. A browser never has it, since it would be changing the very
-access it came in through, and the daemon refuses such a change from a browser anyway. The iOS app has no Access
-section either: its connection is opened with the owner key, and the daemon refuses every change to remote access made
-over such a connection, so the section could change nothing there.
+## Direct connection
 
-Its opening paragraph says that the section lets the owner use this computer's application in a browser on this
-computer, or from another computer through an SSH connection to this one, in a browser or in that computer's own
-application, and that it works only while the application runs here: quitting it ends that use. Where the daemon has no
-browser port (it is the macOS and Windows applications' that has one), the paragraph speaks of another computer's
-application alone and does not mention the browser, and the section has no This computer's browser group and no tabs below.
+Only an authenticated snapshot with `host.direct_access === true` offers management, including on a Linux
+server. This is the first tab in a main or remote window with SSH settings. A browser shows only direct
+connection controls, without tabs. No platform can infer authority from a saved connection or a previous snapshot.
 
-The rows are in three groups, by where they are used (headings as in "Settings pages" in
-`docs/standards/ui.md`): **This computer's browser**, **Other computers** and **Key**. Searching in Settings
-finds each row under the section's name and its group's heading.
+The switch starts off. Enabling requires confirmation of the target computer, command and file access,
+the connection service origin, the metadata visible to the services and restoration of previous pairings.
+The confirmation links to the full metadata list in the remote connections guide. The status row shows the
+service address for custom deployments, failures and remote windows. When the service is online, activation
+requests one short-lived invitation. On later visits **Pair device**
+requests a new one explicitly. Scan the QR code or copy the same link to another device. Only the issuing
+window shows it. Compare the six digits and device name before allowing or rejecting the request.
+Closing the dialog, leaving the panel, a new snapshot, disconnection and expiry clear the invitation.
+The local time limit is two minutes from receipt. An earlier expiry reported by the daemon takes precedence.
+After a disconnect the owner waits for the new snapshot before querying the daemon. No invitation is
+included in SSH connection details.
 
-## This computer's browser
+The approving window refreshes its roster. Other connected windows show a public pairing notice, even
+when they cannot manage pairings. An owner can open **Paired devices** from the
+notice or revisit Access after reconnecting. The list shows name, device kind, current connection, pairing
+time, last use and source. The owner can revoke a pairing even while the service is offline or switched
+off. Turning off direct connection lists the devices that will disconnect and retains pairings. Revoking
+one device removes its pairing. Changes to the affected devices require fresh confirmation. Neither action
+changes SSH or browser access. See the [management protocol](../../apps/daemon/PROTOCOL.md#direct-connection).
+
+## Browser and SSH
+
+On a host offering Direct, these controls occupy the **Browser and SSH** tab. A remote window shows them read-only.
+A browser has no Browser and SSH tab. Search selects the tab containing the matching rows.
+The controls retain the behavior described below, in the following groups, without an inner tab strip.
+
+- **SSH sign-in** shows Remote Login on macOS or OpenSSH Server on Windows. Both applications and browsers on
+  other devices need it for SSH. Local browsers and Direct work without it. The password sign-in guidance is here
+  whenever connection details are available. A remote window omits the system control.
+- **App** holds **Allow apps to connect over SSH** and the connection details and QR code. In a remote window
+  **App connections over SSH** shows the status, or explains that connections are always allowed on a Linux server.
+- **Browser** holds **Allow browser access** and the port. While the port serves, **Open on this computer** gives
+  the local address and **Open on another device** gives both SSH forwarding steps. A remote window shows the
+  address in the second step. With browser access off the steps disappear. No browser group appears without a port.
+- **Browser and SSH access key** offers rotation in the main window while either service is available.
+  Where there is no browser port the heading is **SSH access key**.
+
+Hosts without Direct use these same groups with no tab strip. A browser on such a host has no Access
+section. The introduction describes how to reach the app on this computer and explains that quitting it
+ends access. A remote window explains where to change the settings. Search matches rows by their group and
+section headings as well as row text.
+
+## Browser controls
 
 Only where the daemon has a browser port. In order: the Allow browser access switch, why the port could not be opened
 (while it could not), the browser port, and, while the port is open, the local address.
@@ -34,10 +60,8 @@ Only where the daemon has a browser port. In order: the Allow browser access swi
 ### Allow browser access
 
 A switch, **off to begin with** (on Windows, a store from before the setting began with the value remote access had, so
-an update changes nothing a user had on). While it is off its description says what turning it on allows, that a
-browser on this computer can open the application at the browser port with no SSH connection; while it is on, that a
-browser that reaches the port with the key can do everything the owner can on this computer. It opens the loopback
-browser port and nothing else.
+an update changes nothing a user had on). The description covers both browsers on this computer and browsers
+on other devices that forward the browser port over SSH. The switch opens only the loopback port.
 
 **Turning it on asks first**, in a confirmation saying that whoever reaches the address with its key can do everything
 the owner can on this computer, running any command included; that the key lasts until it is rotated and travels with
@@ -79,19 +103,10 @@ row: the address `http://127.0.0.1:<port>/?key=<owner key>` in a field that carr
 in browser**, which opens it in the user's default browser as every link the application shows is opened, and Copy. Its
 description says to open the address in a browser on this computer and that the key in it signs the browser in.
 
-## Other computers
+## SSH sign-in and app connections
 
-The SSH server comes first, above the tabs, since both ways in from another computer log in over it. Under it, where
-the daemon has a browser port, two tabs, one per way in, in the underline strip every Settings page's tabs take (see
-"Settings pages" in `docs/standards/ui.md`): **App**, selected to begin with, and
-**Browser**. The tab chosen is not remembered when Settings is opened again. Where the daemon has no browser port there
-are no tabs, just the application's rows. A search in Settings that finds rows in one tab only shows that tab, whichever
-was selected, and the other tab cannot be chosen until the search is over or finds something in both; while it finds
-only the SSH server or rows of other groups, there are no tabs.
-
-The **App** tab holds the Allow remote access switch, why remote access could not be served (while it could
-not), and, while remote access serves, the connection details and SSH password sign-in. The **Browser** tab holds the steps for a browser on
-another computer, or the line to turn browser access on (see "The Browser tab").
+The login group precedes the app group. The app switch controls app connections only. Browser forwarding
+uses the browser switch and requires the same system SSH server.
 
 ### The SSH server
 
@@ -113,7 +128,7 @@ Turning it on needs an administrator, which the application never asks for itsel
 and again whenever the window gets the focus back, and a change of it is read out. A system settings app that does not
 open is an error alert saying where to go by hand.
 
-### Allow remote access
+### Allow apps to connect over SSH
 
 A switch, **off to begin with**. While it is off its description says what turning it on allows, that another computer's
 application can use the application through an SSH connection to this one; while it is on, that such an application can
@@ -169,7 +184,7 @@ network**, to the documentation site's guide on it (see "Links from the applicat
 **The host in the line is an address token** (see "The address token" below), and the description adds that the host is
 pressed to use another address. Its menu lists the machine's names and addresses as the daemon lists them (this
 computer's name first, then its IPv4 and then its IPv6 addresses, with the same exclusions as the forward command's, see
-"The Browser tab"), the first chosen to begin with; with none listed it holds **Enter the address yourself** alone. The
+"Browser forwarding"), the first chosen to begin with; with none listed it holds **Enter the address yourself** alone. The
 line and the QR code shown are always those of the host the token shows:
 
 - **Choosing another host asks the daemon** for the details at that host (the `connection_details` request: a blank host
@@ -193,7 +208,7 @@ documentation site's steps for that (see "Links from the application" in `docs/p
 application neither reads nor changes the SSH server's password setting. Searching in Settings finds the row, by its
 label and description, only while it is shown.
 
-### The Browser tab
+### Browser forwarding
 
 Only where the daemon has a browser port. It depends on Allow browser access:
 
@@ -211,19 +226,15 @@ Only where the daemon has a browser port. It depends on Allow browser access:
     address to use another one. With none listed the token shows `<server>` itself, its menu holds **Enter the address
     yourself** alone, and the description says to press `<server>` to enter the address of the computer the command
     connects to.
-  - **Step 2: Open the address**: it does not repeat the address, and says to open the address above, the local
-    address of This computer's browser, in a browser on the other computer once step 1 is running.
-- **While Allow browser access is off**, one row, **Browser access is off**, saying to turn on Allow browser access above
-  to open the application in a browser on another computer.
-- **While it is on but the port could not be opened**, one row, **The browser port is not open**, saying that the alert
-  under Allow browser access above says why; the tab can be chosen. The section offers no forward to the socket Allow
-  remote access opens, on either system.
+  - **Step 2** asks the user to open the local address above in a browser on the other device.
+- When the switch is off or the port cannot be opened, the two steps disappear. A failure alert under
+  the switch gives the reason when the port is unavailable.
 
-Running the command needs this computer's SSH server on, the first row of the group.
+Running the command needs this computer's SSH server to be running.
 
-## Key
+## Browser and SSH access key
 
-**Rotate key**, a button shown while either way in serves (Allow remote access or Allow browser access): the daemon
+**Rotate key**, a button shown while either way in serves (Allow apps to connect over SSH or Allow browser access): the daemon
 holds one owner key for both. Its description says that browser access and remote access share one key, that a new key
 disconnects the browser pages and the other computers' applications that use the old one, that the applications
 reconnect with the new key by themselves, and that the pages have to be opened again at the new address. It asks first,
@@ -247,19 +258,11 @@ Cancel changes nothing.
 
 ## In a remote window
 
-A remote window shows the access of the remote device it is connected to, for reading only. **Nothing in it changes
-that access**: the window is connected with that daemon's owner key, over which the daemon refuses any change of the
-access and a rotation of the key (see "The owner key" in `docs/product/who-can-reach-the-daemon.md`), and turning
-remote access off would cut the window itself. The opening paragraph says that this is the access of the computer the
-window is connected to, shown for reading only, and that it is changed on that computer in its application's Settings;
-for a daemon whose remote access is always on (the Linux server form, below), that browser access is changed there with
-`octoboardd browser on` or `off` in a terminal (see `docs/product/daemon-command-line.md`).
+A remote window can manage direct connections when authorized. Its SSH and browser settings are read-only.
+It omits the SSH server control, switches, port editor, local address and key rotation. On Linux, terminal
+commands `octoboardd browser on` and `octoboardd browser off` change browser access on the target.
 
-Only the **Other computers** group is shown: no This computer's browser group, no SSH server row (the window's own
-connection is one), no switch, browser port or local address, and no Key group. Where the daemon has a browser port it
-has the App and Browser tabs as in the main window, searched the same way.
-
-**The App tab** opens with a **Remote access** row whose badge is the daemon's state in place of the switch: **On**,
+**The App group** opens with an **App connections over SSH** row whose badge is the daemon's state in place of the switch: **On**,
 **Off** or **Not working** (a state this build does not know shows no badge). Its description says, while it is on, that
 another computer's application can do everything the owner can there, and, while it is off, that such an application
 cannot connect there. While it is not working the row has no description, and the alert under it, titled that remote
@@ -277,7 +280,7 @@ configuration resolves the saved device's host, chosen to begin with, then the a
 where that connection's SSH port is not 22, the details at every host carry that port. The token is offered once the
 window has learnt that host.
 
-**The Browser tab** opens with a **Browser access** row, its badge the daemon's browser state as above. Its description
+**The Browser group** opens with a **Browser access** row, its badge the daemon's browser state as above. Its description
 says, while it is on, that a browser that reaches the browser port with the key can do everything the owner can there,
 with the port, and, while it is off, that a browser cannot open the application there until browser access is turned on
 on that computer. While the port could not be opened the row has no description, and the alert under it gives the

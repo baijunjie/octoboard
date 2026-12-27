@@ -618,7 +618,7 @@ fn update_locked(
             recheck_addresses(state, &env, AddressChangedThrough::Variable);
         }
     }
-    super::connection_test::test_in_background(state, extension, Some(server));
+    super::connection_test::test_in_background(state.daemon_state(), extension, Some(server));
     announce(state);
     Ok(())
 }

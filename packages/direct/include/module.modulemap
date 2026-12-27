@@ -1,0 +1,4 @@
+module OctoboardDirect {
+    header "octoboard_direct.h"
+    export *
+}

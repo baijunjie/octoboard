@@ -320,23 +320,18 @@ their cascade order does not depend on which screen opened first.
   shown only where the platform has the capability, the power one where the daemon's host can be held awake (`host.keep_awake`));
   `LaunchAtLoginSetting.tsx`, `MenuBarIconSetting.tsx` and `BackgroundRunSetting.tsx` are its native-backed rows,
   `SessionComposerSetting.tsx` its Message composer switch, `ComposerSendKeySetting.tsx` its Send key choice, `KeepAwakeSetting.tsx` its daemon-backed Prevent sleep row, with its choices of when, and what each says, in `configuration/keepAwakeWhen.ts`;
-  `RemoteAccessSection.tsx` the Access section, which composes three `SettingsGroup`s by where it is used and holds what they share
-  (the lead, whether Remote Login is on, the focus handoff for the controls the daemon's state unmounts): `BrowserAccessGroup.tsx`
-  (This computer's browser, only where the daemon has a browser port: the switch, the browser port with its change dialog and, while the
-  port is open, the local address, whose open button goes through `useExternalLinkAction().activate`), `OtherComputersGroup.tsx` (first
-  whether the SSH server is on (`useRemoteLogin.ts`, `sshServerWords.ts`), then, with a browser port, two tabs (`SettingsTabPanel.tsx`
-  being a tab's panel): the application's, with the switch and, while served, the connection details with copy and QR, and the browser's,
-  with the numbered steps from another computer while the port is open, `ForwardCommand.tsx` being the SSH forward with its address as a
-  token that opens a menu of this computer's names and addresses (`AddressToken.tsx`, with `useAddressChoice` and the typed-address
-  dialog `AddressDialog.tsx`, which `ConnectionDetailsRow.tsx` uses for the host in the connection details too, asking the daemon for
-  the details at it through `useConnectionDetails.ts`; `connectionTarget.ts` gives the host and port a remote window's SSH connection
-  goes to); with no browser port the application's rows alone) and Key
-  (`RotateKeyRow.tsx`, the row and confirmation that rotate the one owner key). The two switches are `AccessSwitchRow.tsx` (the
-  confirmation before turning on, the request), a way's failure `AccessFailureAlert.tsx`, and what the daemon is doing is read through
-  `accessState.ts` (`hasBrowserPort`, `servedBrowserAddress`, `servedConnection`, `anyServing`, ...), which the search index uses too;
-  the section is offered, in the application's own window and in a remote window, for a daemon that offers it (`remoteAccessOffered.ts`), and a daemon's failure is worded through `remoteAccessFailure.ts`. In a
-  remote window (`windowKind`) the section is read-only: the state rows of each tab are `ReadOnlyAccessRows.tsx` (`ReadOnlyAppRows`, `ReadOnlyBrowserRows`) over `ReadOnlyAccessRow.tsx`, with
-  no SSH server row, switches, browser group or Key group;
+  `RemoteAccessSection.tsx` the Access section. `remoteAccessOffered.ts` checks the desktop surface and the daemon's
+  per-connection Direct capability separately. Where both panels exist, `SettingsTabPanel.tsx` shows either
+  `DirectAccessGroup.tsx` or `BrowserAndSshPanel.tsx`. The former owns a `directManager.ts` instance for private
+  invitations, polling, confirmation and roster refresh. `directHost.ts` names the target. `DirectPairingNotice.tsx`
+  shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
+  `SshLoginGroup.tsx` shows the SSH server state from `useRemoteLogin.ts` in `sshServerWords.ts` terms and the password
+  guidance. `AccessSwitchRow.tsx` confirms app and browser access. `ConnectionDetailsRow.tsx` obtains app details from
+  `useConnectionDetails.ts`. `BrowserAccessGroup.tsx` holds browser access, port and local address. `ForwardCommand.tsx`
+  and the connection details share `AddressToken.tsx`, `useAddressChoice` and `AddressDialog.tsx`. `connectionTarget.ts`
+  supplies a remote window's SSH destination. `ReadOnlyAccessRows.tsx` replaces its switches with status rows.
+  `RotateKeyRow.tsx` rotates the shared browser and SSH key in the main window. `accessState.ts` supplies both the
+  panel and the search index. `AccessFailureAlert.tsx` presents failures worded through `remoteAccessFailure.ts`;
   `CommandLineSetting.tsx` the General section's command-line row (macOS only, `PlatformAdapter.commandLine`): the state in the row, a
   pending button for the change out, and a failed change as an alert in the row worded by the shell's `CommandLineError` code
   (`src/platform/commandLineError.ts`), its outcome announced through `AttendedStatusAnnouncer`;
@@ -403,7 +398,7 @@ their cascade order does not depend on which screen opened first.
 
 ### Dev-only and website-facing
 
-- [`src/fixtures/`](../../packages/ui/src/fixtures/README.md) — the fixtures runtime (fixture daemon with its per-domain reply modules, among them `fixtureMemory.ts` for the memory requests, `fixtureCallbacks.ts` for the daemon's refusal of a pasted sign-in callback address, `fixtureRemoteAccess.ts` for the Access section's connection details at a chosen host (with the sample QR codes in `connectionQr.ts`) `fixtureComposer.ts` for the composer queue's and the skill listing's (its sample is `sampleSkills.ts`) and `fixtureQuestions.ts` for the question set requests, fake terminal,
+- [`src/fixtures/`](../../packages/ui/src/fixtures/README.md) — the fixtures runtime (fixture daemon with its per-domain reply modules, among them `fixtureMemory.ts` for the memory requests, `fixtureCallbacks.ts` for the daemon's refusal of a pasted sign-in callback address, `fixtureDirect.ts` for pairing and the device roster, `fixtureRemoteAccess.ts` for the Access section's connection details at a chosen host (with the sample QR codes in `connectionQr.ts`) `fixtureComposer.ts` for the composer queue's and the skill listing's (its sample is `sampleSkills.ts`) and `fixtureQuestions.ts` for the question set requests, fake terminal,
   builders, `memoryBuilders.ts` for memory entries and changes, step driver, sample data) shared by the gallery, the website preview and the application tests.
 - [`src/gallery/`](../../packages/ui/src/gallery/README.md) — the UI state gallery: pages, the `Scenario` type and the
   scenarios under `fixtures/` (the memory dialogs' are `workspaceMemory.ts` and `projectMemory.ts`); its README also holds the conventions for writing scenarios, sweeping the gallery and
@@ -591,6 +586,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/standa
 | A button that confirms its action by turning to a done state (a tooltip text and glyph change, announced) | `FeedbackButton` with `useDoneFeedback` (`src/components/controls/FeedbackButton.tsx`), as `CopyButton` and `PasteButton` use it |
 | Read the clipboard's text on a user's press | `PasteButton` (`src/components/controls/PasteButton.tsx`) over the platform's `clipboard.readText` |
 | A block of code shown as text | `CodeBlock`, or `SurfaceCodeBlock` for a wrapping block on its own surface (`src/components/text/CodeBlock.tsx`); a flush `CodeBlock` built on a surface of its own, such as inside a scroller as `DiagnosticBlock` does, puts `CODE_SURFACE_CLASS` (the classes of the secondary `Surface` it sits on) on that surface |
+| Show the six digits to compare when pairing devices | `PairingCode` (`src/components/text/PairingCode.tsx`) groups the digits in threes, reads them individually and scales to fit the available width |
 | Open an external address with the platform adapter and shared failure handling | `ExternalLink` (`src/components/text/ExternalLink.tsx`) for application links; `useExternalLinkAction` from the same module for document-owned link markup, and, through its `activate`, for a control that is not an anchor (an icon button) and wants the same open, double-press guard and failure alert |
 | Words that say where keyboard shortcuts apply (the desktop app or this browser) | `useShortcutScopeDescription` (`src/components/hooks/useShortcutScopeDescription.ts`), from the platform adapter's `kind`, independently of where sessions run |
 | A settings section's lead paragraph and the rows under it | `SettingsLead` and `LeadRows` (`src/settings/SettingsLead.tsx`) |

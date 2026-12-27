@@ -95,7 +95,15 @@ pub fn open_remote_window(app: &AppHandle, label: String, remote: RemoteDaemon) 
         ) {
             Ok(window) => arm_reveal_safety_net(&handle, window),
             Err(err) => {
-                diagnostic!("cannot open the window of {}: {err}", remote.name);
+                if remote.direct {
+                    diagnostic!(
+                        "cannot open Direct window ({:?})",
+                        std::mem::discriminant(&err)
+                    );
+                    remote::direct_window_failed(&handle, &label);
+                } else {
+                    diagnostic!("cannot open the window of {}: {err}", remote.name);
+                }
                 window_lost(&handle, &label);
             }
         }
@@ -260,6 +268,7 @@ mod tests {
     #[test]
     fn a_remote_window_s_query_says_where_its_daemon_is_and_what_to_show_it_as() {
         let remote = RemoteDaemon {
+            direct: false,
             identity: "ssh:me@host:22".into(),
             name: "Build & Test".into(),
             port: 4100,

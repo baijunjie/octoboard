@@ -88,6 +88,6 @@ extension AppModel {
     }
     spendLaunch()
     homeTab = .devices
-    if let client { openDevice(client) } else if let device { openDevice(device) }
+    if let client { openDevice(client, manualRetry: false) } else if let device { openDevice(device) }
   }
 }

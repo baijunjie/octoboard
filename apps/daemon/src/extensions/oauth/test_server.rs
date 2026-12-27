@@ -34,6 +34,8 @@ pub struct Seen {
     pub issued: u32,
     /// Whether a refresh is refused.
     pub refuse_refresh: bool,
+    /// Revoke the requesting grant just as the server rotates its token.
+    pub revoke_on_refresh: Option<octoboard_direct::CancellationToken>,
     /// The `expires_in` of the tokens issued.
     pub expires_in: i64,
     /// Whether the registration endpoint is offered.
@@ -150,6 +152,9 @@ async fn token(
             }
         }
         Some("refresh_token") => {
+            if let Some(grant) = seen.revoke_on_refresh.take() {
+                grant.cancel();
+            }
             if seen.refuse_refresh
                 || form.get("refresh_token").map(String::as_str) != Some("the-refresh")
             {

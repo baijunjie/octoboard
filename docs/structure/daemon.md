@@ -86,7 +86,11 @@ a daemon by (Windows), `stop` asks it over loopback instead, and `restart` asks 
 key is recorded, so that a refusal comes back with its reason, with the key the key record (`daemon.key`) holds; the
 loopback request is `request_over_loopback` in `src/cli/background.rs`, which `address --rotate` uses too); `browser`
 (`src/cli/browser.rs`) changes and reports browser access by sending the running daemon the requests Settings sends, over
-a control connection opened with the launch key); `stop` first asks the running daemon what a stop would interrupt
+a control connection opened with the launch key (`src/cli/control.rs`). `direct` (`src/cli/direct/`) uses the same
+control socket helper for Direct connection status, enablement, pairing and revocation. Its `client.rs` checks the
+generation and capability and reads correlated replies. Its `pairing.rs` keeps interactive comparisons on the
+issuing connection and takes scripted decisions over private stdin. Both `direct pair` and `connection` render
+terminal QR codes with `src/cli/connection.rs`'s `qr_lines`. `stop` first asks the running daemon what a stop would interrupt
 (`POST /stop-check`, answered by `coordinator/stop_check.rs`, which counts what the application's quit confirmation
 counts and mirrors the UI's `quitHolders`; the asking and the refusal's wording are `src/cli/stop_guard.rs`) and refuses
 without `--force`; the desktop application's own copy of `octoboardd` (macOS) starts and quits the application instead of
@@ -250,6 +254,15 @@ rule that the stop check (`coordinator/stop_check.rs`) and the UI's quit confirm
 which the Linux release archive ships and the website's `install.sh` installs with `--service`).
 
 ### Wire and server
+
+[`packages/direct`](../../packages/direct/README.md) owns peer authentication, discovery and QUIC.
+`src/coordinator/direct/host/` owns registration, invitation decisions, session lifetime and cleanup.
+`src/server/direct/` supplies the control credential check and the restricted router for paired
+control and terminal upgrades. `src/store/direct.rs` persists the roster. Each row binds to a
+protected record in `src/coordinator/direct/host/keys.rs`. The request's `AppState` shares the daemon but
+carries the live grant into SQLite commit checks, including work sent to a blocking thread.
+Revocation cancels the grant under the roster lock before waiting for durable deletion.
+The control writer filters every snapshot and broadcast for the receiving principal.
 
 - `src/server/` — the router of `PROTOCOL.md`, built twice by `mod.rs`: `router` for the loopback TCP port (the launch
   key alone, and no UI on a host with browser sockets) and `browser_router` for the browser's way in (the browser
@@ -437,7 +450,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   catches up at start what was missed and then runs each enabled task as it comes due, woken early by
   `AppState::scheduler_wake` when a task changes; its first pass waits, for at most a minute, for `accounts/quotas/`'s
   `first_readings_taken`, so that a run does not choose an account before the accounts are known) and `remote_access/` (`mod.rs`: `RemoteAccess`,
-  `AppState::remote_access`: Allow remote access and, on Windows and macOS, Allow browser access with its browser port beside it, two settings of their own, offered in a
+  `AppState::remote_access`: Allow apps to connect over SSH and, on Windows and macOS, Allow browser access with its browser port beside it, two settings of their own, offered in a
   daemon that follows the application, and, as browser access and its port alone, in the server form's daemon
   (`begin_server`: its socket and owner key are its own, so applying the setting opens or closes the port and leaves them); applying them opens or closes each way in apart, remote access's owner socket (macOS, Linux) or owner pipe (Windows) and browser access's browser port, each a `Way` whose connections are told when it closes (`browser::WayClosed`), holds the owner key while either is open (the server form's, whose owner socket serves a remote window, sends its connection details and server addresses while it holds it) and refuses it, closing what it admitted, once neither is, writes the owner
   record's `owner-key` and `browser-port=` tokens again and broadcasts `remote_access_updated`, all under one `changing`
@@ -1379,7 +1392,7 @@ same scan.
 
 | Layer | Modules |
 |---|---|
-| foundation | `blocking_pass`, `interface_language`, `loopback`, `platform`, `request_body`, `request_guard`, `text`, `time`, `wire_path` |
+| foundation | `authority`, `blocking_pass`, `interface_language`, `loopback`, `platform`, `request_body`, `request_guard`, `text`, `time`, `wire_path` |
 | providers | `providers` |
 | wire | `protocol` |
 | host | `browser`, `connection_details`, `env_shell`, `git`, `holder`, `host_open`, `hostfs`, `http_client`, `instance_lock`, `key_file`, `log_file`, `owner_key`, `owner_record`, `paths`, `processes`, `sign_in_callback` |
@@ -1606,6 +1619,7 @@ helpers' doc comments.
 | Write the daemon's own paste or key into a terminal | `platform::term` (`Pty::write_input` with `Input`), which a held terminal answers over the link (`holder::client::HeldTerminal`) |
 | Give a helper process the launch key | a file for the `octoboardd` helpers that take `--key-file` (`src/key_file.rs`: `write` makes it owner-only, `read` reads it), the same file for the git hook helpers, whose path the `OCTOBOARD_DAEMON_CREDENTIAL_PATH` variable carries (`src/session_git_hooks/`); Claude Code's own HTTP hook URL carries the key inside the owner-only settings file (`src/adapter/claude/`); where the key may not be is in `docs/standards/daemon-processes-and-io.md`, "Processes" |
 | Read a request's body before any answer goes out, the body limit and its `413` | `src/request_body.rs` (`drain_unread`, outermost; `buffer`, inside the guard); the daemon's router and a holder's listener layer them |
+| Classify control rights and check the Direct route allowlist | `src/authority.rs` holds principals and rights. `src/protocol/requests.rs` classifies every request, `src/server/control/mod.rs` checks admission and `src/coordinator/direct/` owns the pairing claim. |
 | Check a request's Origin and Host, compare a key, make a key | `src/request_guard.rs` (`headers_allowed`, `key_matches`, `same_secret`, `generate_key`); the daemon's guard is `src/server/access.rs`, and a holder's helper routes use it too |
 | Run an agent's CLI as an account for a short query | `src/adapter/account_cli.rs`: `query` (admits the run, held to `Bounds::agent_query`), `admitted_command_in` asks the provider for a background run home inside the admission. `admitted_command_in_home` uses the same command builder for a home the caller already holds, and always admits the account's own directory; `AdmittedCommand::run`, `run_leaving_descendants` for a CLI that hands its work to an application that must outlive it, and `run_query` only where the account's directory is already held (a sign-in); `failure_detail` words a failure |
 | An account's directory | `adapter::account_dir` (the pinned directory, else the agent's default; `src/adapter/account_cli.rs`) |

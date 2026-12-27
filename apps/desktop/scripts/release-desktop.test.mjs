@@ -11,6 +11,16 @@ import { assertRepositoryEnvironmentCleared } from "../../../scripts/verify/envi
 
 assertRepositoryEnvironmentCleared();
 
+function workspaceMetadata(root) {
+  const version = JSON.parse(readFileSync(path.join(root, "apps/desktop/package.json"), "utf8")).version;
+  const names = ["octoboard", "octoboardd", "octoboard-direct", "future-member"];
+  return { status: 0, stdout: JSON.stringify({ packages: names.map((name) => ({ id: name, name, version })), workspace_members: names }) };
+}
+
+function prepareVersion(root, version) {
+  return versionFiles(root, version, () => workspaceMetadata(root));
+}
+
 function fixture(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "desktop-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -24,7 +34,7 @@ function fixture(t) {
   writeFileSync(path.join(root, ".git/info/exclude"), ".worktrees/\n");
   writeFileSync(path.join(root, "apps/desktop/package.json"), '{\n  "name": "desktop",\n  "version": "0.1.0-beta.1"\n}\n');
   writeFileSync(path.join(root, "Cargo.toml"), '[workspace]\nresolver = "2"\n[workspace.package]\nversion = "0.1.0-beta.1"\n');
-  writeFileSync(path.join(root, "Cargo.lock"), '# Lockfile\nversion = 4\n\n[[package]]\nname = "octoboard"\nversion = "0.1.0-beta.1"\n\n[[package]]\nname = "octoboardd"\nversion = "0.1.0-beta.1"\n\n[[package]]\nname = "external"\nversion = "0.1.0-beta.1"\n');
+  writeFileSync(path.join(root, "Cargo.lock"), '# Lockfile\nversion = 4\n\n[[package]]\nname = "octoboard"\nversion = "0.1.0-beta.1"\n\n[[package]]\nname = "octoboardd"\nversion = "0.1.0-beta.1"\n\n[[package]]\nname = "octoboard-direct"\nversion = "0.1.0-beta.1"\n\n[[package]]\nname = "future-member"\nversion = "0.1.0-beta.1"\n\n[[package]]\nname = "external"\nversion = "0.1.0-beta.1"\n');
   mkdirSync(path.dirname(path.join(root, HOLDER_FLOOR_FILE)), { recursive: true });
   writeFileSync(path.join(root, HOLDER_FLOOR_FILE), "0.0.0\n");
   // The protocol schema of generation 3, and the snapshot of the last release, which carried generation 2 and no schema.
@@ -39,6 +49,10 @@ function fixture(t) {
   git("--git-dir", remote, "fetch", "-q", root, "main:main");
   const calls = [];
   const options = { root, version: "0.1.0-beta.2", notes: "## Fixes\n\n- Keep # headings.\n", log: () => {}, toolchainProblems: () => [], run: (name, args, config) => {
+    if (name === "cargo" && args.includes("--no-deps")) {
+      assert.deepEqual(args, ["metadata", "--locked", "--no-deps", "--format-version", "1"]);
+      return workspaceMetadata(config.cwd);
+    }
     calls.push({ name, args, cwd: config.cwd });
     if (name === "pnpm" && args[0] === "test:rust" && args.includes("--exact")) return { status: 0, stdout: "test result: ok. 0 passed; 0 failed\ntest result: ok. 1 passed; 0 failed\n" };
     if (name !== "git") return { status: 0 };
@@ -49,11 +63,13 @@ function fixture(t) {
 
 test("updates both version sources and only the workspace records in the lockfile", (t) => {
   const { root } = fixture(t);
-  const { current, files } = versionFiles(root, "0.1.0-beta.2");
+  const { current, files } = prepareVersion(root, "0.1.0-beta.2");
   assert.equal(current, "0.1.0-beta.1");
   assert.equal(JSON.parse(files["apps/desktop/package.json"]).version, "0.1.0-beta.2");
   assert.match(files["Cargo.toml"], /version = "0.1.0-beta.2"/);
-  assert.equal(files["Cargo.lock"].split("0.1.0-beta.2").length - 1, 2);
+  assert.equal(files["Cargo.lock"].split("0.1.0-beta.2").length - 1, 4);
+  assert.match(files["Cargo.lock"], /name = "octoboard-direct"\nversion = "0.1.0-beta.2"/);
+  assert.match(files["Cargo.lock"], /name = "future-member"\nversion = "0.1.0-beta.2"/);
   assert.match(files["Cargo.lock"], /name = "external"\nversion = "0.1.0-beta.1"/);
   assert.match(readFileSync(path.join(root, "Cargo.toml"), "utf8"), /beta\.1/);
 });
@@ -147,9 +163,9 @@ test("writes the record as readable JSON ending in a line break", (t) => {
 test("rejects nonincreasing, invalid and metadata-only versions before writing", (t) => {
   const { root } = fixture(t);
   for (const version of ["0.1.0-beta.1", "0.0.9", "01.1.0", "0.1.0-beta.02", "0.1.0-beta..2", "0.1.0+build.2", "v0.1.0", "--force"]) {
-    assert.throws(() => versionFiles(root, version), Error, version);
+    assert.throws(() => prepareVersion(root, version), Error, version);
   }
-  for (const version of ["0.1.0", "0.1.0-beta.10", "0.1.0-rc.1", "1.0.0-alpha-1"]) assert.doesNotThrow(() => versionFiles(root, version));
+  for (const version of ["0.1.0", "0.1.0-beta.10", "0.1.0-rc.1", "1.0.0-alpha-1"]) assert.doesNotThrow(() => prepareVersion(root, version));
 });
 
 test("refuses inconsistent source and lock versions", (t) => {
@@ -157,11 +173,11 @@ test("refuses inconsistent source and lock versions", (t) => {
   const cargo = path.join(root, "Cargo.toml");
   const original = readFileSync(cargo, "utf8");
   writeFileSync(cargo, original.replace("beta.1", "beta.0"));
-  assert.throws(() => versionFiles(root, "0.1.0-beta.2"), /disagree/);
+  assert.throws(() => prepareVersion(root, "0.1.0-beta.2"), /disagree/);
   writeFileSync(cargo, original);
   const lock = path.join(root, "Cargo.lock");
   writeFileSync(lock, readFileSync(lock, "utf8").replace('name = "octoboard"', 'name = "other"'));
-  assert.throws(() => versionFiles(root, "0.1.0-beta.2"), /Cargo.lock/);
+  assert.throws(() => prepareVersion(root, "0.1.0-beta.2"), /Cargo.lock/);
 });
 
 test("requires one explicit version and one nonempty source of release notes", (t) => {
@@ -256,7 +272,7 @@ test("release dry runs use the same floor for a series' prereleases and patches"
   const { root, remote, git, calls, options } = fixture(t);
   const floorFile = path.join(root, HOLDER_FLOOR_FILE);
   git("tag", "desktop-v0.1.0-beta.1");
-  for (const [file, content] of Object.entries(versionFiles(root, "0.1.0").files)) {
+  for (const [file, content] of Object.entries(prepareVersion(root, "0.1.0").files)) {
     writeFileSync(path.join(root, file), content);
   }
   git("commit", "-qam", "release 0.1.0");
@@ -266,7 +282,7 @@ test("release dry runs use the same floor for a series' prereleases and patches"
     "refs/tags/desktop-v0.1.0-beta.1:refs/tags/desktop-v0.1.0-beta.1");
   git("tag", "-d", "desktop-v0.1.0");
 
-  for (const [file, content] of Object.entries(versionFiles(root, "0.2.1").files)) {
+  for (const [file, content] of Object.entries(prepareVersion(root, "0.2.1").files)) {
     writeFileSync(path.join(root, file), content);
   }
   writeFileSync(floorFile, "0.2.0\n");

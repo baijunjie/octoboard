@@ -1,5 +1,6 @@
 {
   "about": "The bodies of the daemon's local clean-up routes, POST /system-changes and POST /system-changes/clear, as the daemon writes them: apps/daemon/src/coordinator/system_changes/wire.rs serializes its types into exactly these, and apps/desktop/src-tauri/src/system_changes/daemon.rs reads them, so the shell's copy of the shapes cannot drift from the daemon's.",
+  "direct_keys": { "change": { "kind": "direct_keys" } },
   "listed": {
     "changes": [
       {
