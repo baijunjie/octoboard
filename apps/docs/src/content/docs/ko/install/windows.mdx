@@ -3,7 +3,7 @@ title: "Windows"
 description: "Windows 10 버전 21H2 이상을 쓰는 Intel 또는 AMD 프로세서 PC(거의 모든 Windows PC)용입니다. Arm 기반 Windows 11에서는 릴리스에 네이티브 arm64 설치 프로그램이 있으면 그것을 쓰세요. 없으면 이 x64 앱이 에뮬레이션으로 실행됩니다."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/ko/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/ko/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Windows 10 버전 21H2 이상이 필요합니다. 대부분의 컴퓨터는 첫 
 
 <LinkButton href={downloads.windows}>Windows용 다운로드</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Arm 기반 Windows용 다운로드</LinkButton>
-
-<Aside>Windows 앱은 베타 버전입니다.</Aside>
 
 ## 설치
 

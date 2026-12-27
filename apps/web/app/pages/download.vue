@@ -82,7 +82,6 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", onHashChange));
   <main id="main-content" class="download-page wrap">
     <header class="page-heading">
       <h1>{{ t("downloadPageTitle") }}</h1>
-      <p class="page-intro">{{ t("downloadPageSummary") }}</p>
     </header>
     <div
       v-if="enhanced"

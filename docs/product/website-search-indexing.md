@@ -106,16 +106,16 @@ Agent-readable files are published at the deployment root and are crawlable:
   privacy page `privacy.md`. Another language's homepage is `<route code>.md`, so Simplified Chinese is `zh-CN.md`. Its
   other pages use the same filenames within the locale directory, such as `zh-CN/download.md`.
 - `llms.txt`, in English. Its notes state that Octoboard is free and open source under the MIT License, and cover
-  the supported systems and processors (macOS on Apple silicon and Intel, Windows on x64, and on arm64 once a release
-  carries its installer, as the homepage's platform line says too, the Linux server on x86_64 and aarch64), beta status, each platform's availability, the pointer to the download page, the newest macOS and
-  Windows downloads (with the arm64 Windows installer's link once a release carries one), each followed by a link to that app's English installation guide on the documentation site, the
-  Linux server's description, supported architectures, install command under its "Install on the server" heading,
+  the same systems, processors and platform labels as the homepage (see `docs/product/website.md`,
+  "Homepage and navigation" and "Platform availability"). The notes point to the download page and list the newest
+  macOS and Windows downloads, including the Windows arm64 installer when available. Each desktop app's downloads
+  are followed by a link to its English installation guide. The notes also cover the Linux server's description,
+  supported architectures, install command under its "Install on the server" heading,
   archive links, and links to the documentation site's English Linux server guide and direct SSH guide (as on the
   download page's Linux panel, without the panel's title), a link to the documentation site's English home, the link to
   all releases, local data handling,
   all 22 feature descriptions, the nine questions and answers, the support email, and the
-  repository. Platform availability is described in `docs/product/website.md`, "Platform availability".
-  It then lists every language and links to each language's full-content bundle and to non-English homepage
+  repository. The file then lists every language and links to each language's full-content bundle and to non-English homepage
   Markdown. The page list links to the three English pages with their SEO titles and descriptions, including the
   English homepage. The file also links to the all-language bundle and `sitemap.md`, directing
   readers to a single-language bundle unless they need all languages. When a download falls back to the releases
@@ -143,13 +143,14 @@ sample-data explanation, followed by all six feature groups with their 22 titles
 that Octoboard is free and open source under the MIT License. The developer's motivation
 follows the remote connections overview in the homepage Markdown, including its title, opening, three subsections,
 the role of native terminals and MCP tools, product purpose, invitation, and byline. The embedded application's
-sample screens are omitted. The homepage copy gives the systems and beta status where the hero does, links the download page's Markdown after the platform
-availability note, and ends with the closing section's Download heading, its sentence and a link to the download page's
-Markdown, then the closing note. The download page copy gives the page's heading and introduction, then for macOS and
-Windows a heading, a link to the newest download, the requirements and the link to that system's installation guide,
-then the Linux server's heading and panel text with the install command as a shell code block under its "Install on
-the server" heading, the archive links and the links to the Linux server guide and the direct SSH guide, and last
-the link to all releases; the guide links name the documentation site's pages in that language. It omits the tabs, the
+sample screens are omitted. The homepage copy lists the same systems and processors as the hero and links to the
+download page's Markdown after the platform availability note. It ends with the closing section's Download heading,
+its sentence, a link to the download page's Markdown and the MIT License note. The download page copy opens with
+the page heading followed by the macOS and Windows sections. Each has a heading, a link to the newest download,
+the requirements and a link to that system's installation guide. The Linux server section follows with the panel
+text, the install command as a shell code block under "Install on the server", the archive links and links to
+the Linux server and direct SSH guides. The last link opens all releases. The guide links open the documentation
+site's pages in that language. The download page copy omits the tabs, the
 Copy button and the terminal demonstration. The workflow is
 identified as an illustration. The copies omit the header, the footer, decorative art, the labels and numbers that mark
 a section, the scroll cue, the MIT badge, and interactive controls. The brand slogan stays, and the homepage Markdown

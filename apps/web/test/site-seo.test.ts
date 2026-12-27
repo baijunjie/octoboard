@@ -38,6 +38,16 @@ const downloads: Downloads = {
   "linux-aarch64": `${releaseBase}/desktop-v1.2.3/octoboardd_1.2.3_linux_aarch64.tar.gz`,
 };
 
+const englishPlatformStatuses = [
+  ["macOS", "Desktop app"],
+  ["Windows", "Desktop app"],
+  ["Linux", "Server"],
+  ["iOS", "TestFlight"],
+  ["Android", "Planned"],
+];
+const englishPlatformLine = "macOS on Apple silicon and Intel · Windows on x64 · Linux server on x86_64 and aarch64";
+const englishPlatformLineWithArm = englishPlatformLine.replace("Windows on x64", "Windows on x64 and arm64");
+
 test("page paths keep the English home unprefixed and the other pages as sibling files", () => {
   for (const [path, kind, file] of [
     ["/", "home", "index.md"],
@@ -273,6 +283,34 @@ test(
   },
 );
 
+test(
+  "the generated website shows the platform roles and license without the old beta notice",
+  {
+    skip: !existsSync(generatedSitemap)
+      ? "run pnpm --filter @octoboard/web build first"
+      : false,
+  },
+  () => {
+    const home = readFileSync(new URL("index.html", generatedSitemap), "utf8");
+    const platformLine = home.match(/<p\b[^>]*class="hero-note"[^>]*>([^<]*)<\/p>/)?.[1];
+    assert.ok(platformLine === englishPlatformLine || platformLine === englishPlatformLineWithArm, platformLine);
+    const platformList = home.match(/<ul\b[^>]*class="platform-list"[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? "";
+    const statuses = [...platformList.matchAll(/<h4\b[^>]*>([^<]+)<\/h4>\s*<p\b[^>]*>([^<]+)<\/p>/g)]
+      .map(([, name, status]) => [name, status]);
+    assert.deepEqual(statuses, englishPlatformStatuses);
+    assert.match(home, /<p\b[^>]*class="cta-note"[^>]*>MIT License<\/p>/);
+    assert.doesNotMatch(home, /The macOS and Windows apps and the Linux server are in beta\./);
+
+    for (const { code } of locales) {
+      const file = localizedPath(code, "download/index.html");
+      const download = readFileSync(new URL(file, generatedSitemap), "utf8");
+      const heading = download.match(/<header\b[^>]*class="page-heading"[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? "";
+      assert.match(heading, /<h1\b/, file);
+      assert.doesNotMatch(heading, /<p\b/, file);
+    }
+  },
+);
+
 test("each locale has a 1200 by 630 share image", () => {
   for (const locale of locales) {
     const bytes = readFileSync(
@@ -416,11 +454,13 @@ test("agent documents follow the pages and carry the download and install inform
   const home = files["index.md"];
   const llms = files["llms.txt"];
   assert.match(home, /Canonical: https:\/\/octoboard\.dev\//);
-  assert.match(home, /macOS on Apple silicon and Intel · Windows on x64 and arm64 · Linux server on x86_64 and aarch64 · Beta/);
-  assert.match(home, /- macOS: Beta/);
-  assert.match(home, /- Windows: Beta/);
-  assert.match(home, /- Linux: Server · Beta/);
-  assert.equal(home.includes("Windows: Planned"), false);
+  assert.ok(home.split("\n").includes(englishPlatformLineWithArm));
+  assert.match(home, /\nMIT License\n$/);
+  assert.doesNotMatch(home, /The macOS and Windows apps and the Linux server are in beta\./);
+  for (const [name, status] of englishPlatformStatuses) {
+    assert.ok(home.split("\n").includes(`- ${name}: ${status}`), name);
+    assert.ok(llms.split("\n").includes(`${name}: ${status}`), name);
+  }
   assert.ok(home.includes("[Download](https://octoboard.dev/download.md)"));
   const page = files["download.md"];
   assert.match(page, /Canonical: https:\/\/octoboard\.dev\/download\//);
@@ -450,6 +490,7 @@ test("agent documents follow the pages and carry the download and install inform
     const body = files[markdownFile(locale.code === "en" ? "/" : `/${locale.code}/`)];
     const catalog = messages[locale.code];
     const download = files[markdownFile(locale.code === "en" ? "/download/" : `/${locale.code}/download/`)];
+    assert.equal(download.split("\n\n")[2], "## macOS", `${locale.code}: first download section`);
     for (const key of ["downloadMacosRequirements", "downloadWindowsArmRequirements"]) {
       assert.ok(download.includes(catalog[key]), `${locale.code}: missing requirements: ${key}`);
     }
@@ -475,6 +516,12 @@ test("agent documents follow the pages and carry the download and install inform
       assert.ok(body.includes(value.replaceAll("{appName}", "Octoboard")), `${locale.code}: missing ${key}`);
     }
     assert.ok(body.includes(catalog.platformsIntroduction));
+    const lines = body.split("\n");
+    assert.ok(lines.includes(catalog.heroPlatformsWindowsArm), locale.code);
+    assert.ok(lines.includes(`- macOS: ${catalog.platformsDesktopStatus}`), locale.code);
+    assert.ok(lines.includes(`- Windows: ${catalog.platformsDesktopStatus}`), locale.code);
+    assert.ok(lines.includes(`- Linux: ${catalog.platformsServerStatus}`), locale.code);
+    assert.ok(body.endsWith(`\n${catalog.ctaNote}\n`), locale.code);
     assert.ok(body.includes("- iOS: TestFlight"));
     assert.ok(body.includes(`- Android: ${catalog.remoteBadge}`));
     const privacy = files[markdownFile(locale.code === "en" ? "/privacy/" : `/${locale.code}/privacy/`)];
@@ -550,12 +597,9 @@ test("agent documents follow the pages and carry the download and install inform
   assert.match(llms, /Support: support@octoboard\.dev/);
   assert.match(llms, /https:\/\/octoboard\.dev\/index\.md/);
   assert.match(llms, /https:\/\/octoboard\.dev\/ja\.md/);
-  assert.match(llms, /macOS on Apple silicon and Intel · Windows on x64 and arm64 · Linux server on x86_64 and aarch64 · Beta/);
-  assert.match(llms, /macOS: Beta/);
-  assert.match(llms, /Windows: Beta/);
+  assert.ok(llms.split("\n").includes(englishPlatformLineWithArm));
   assert.match(llms, /See the download page for macOS, Windows and Linux requirements and installation guides\./);
   assert.equal(llms.includes("installation steps for each system are on the download page"), false);
-  assert.match(llms, /Linux: Server · Beta/);
   assert.ok(llms.includes("curl --proto '=https' --tlsv1.2 -fsSL https://octoboard.dev/install.sh | sh"));
   assert.ok(llms.includes(downloads["linux-aarch64"]));
   assert.ok(llms.includes("[Read the installation guide](https://octoboard.dev/docs/install/linux/)"));
@@ -574,9 +618,6 @@ test("agent documents follow the pages and carry the download and install inform
     ),
   );
   assert.ok(llms.includes("[Docs](https://octoboard.dev/docs/)"));
-  assert.equal(llms.includes("Windows: Planned"), false);
-  assert.match(llms, /iOS: TestFlight/);
-  assert.match(llms, /Android: Planned/);
   assert.match(llms, /\[All releases\]\(https:\/\/github\.com\/baijunjie\/octoboard\/releases\)/);
   assert.match(llms, /\[all languages\]\(https:\/\/octoboard\.dev\/llms-full\.txt\)/);
   assert.match(files["sitemap.md"], /https:\/\/octoboard\.dev\/zh-CN\/privacy\.md/);
@@ -608,8 +649,9 @@ test("agent documents name Windows on arm64 only once a release carries its inst
     messages,
   });
   for (const name of ["index.md", "llms.txt"]) {
-    assert.match(files[name], /macOS on Apple silicon and Intel · Windows on x64 · Linux server on x86_64 and aarch64 · Beta/);
-    assert.equal(files[name].includes("arm64 ·"), false, name);
+    const lines = files[name].split("\n");
+    assert.ok(lines.includes(englishPlatformLine), name);
+    assert.equal(lines.includes(englishPlatformLineWithArm), false, name);
   }
 });
 

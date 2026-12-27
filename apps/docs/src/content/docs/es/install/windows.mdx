@@ -3,7 +3,7 @@ title: "Windows"
 description: "Para PC con procesador Intel o AMD (casi todos los PC con Windows), con Windows 10 versión 21H2 o posterior. En Windows 11 en Arm, usa el instalador arm64 nativo cuando la publicación lo ofrezca; si no, esta app x64 se ejecuta allí mediante emulación."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/es/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/es/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Se necesita Windows 10 21H2 o posterior. El primer botón sirve para la mayoría
 
 <LinkButton href={downloads.windows}>Descargar para Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Descargar para Windows en Arm</LinkButton>
-
-<Aside>La app para Windows está en fase beta.</Aside>
 
 ## Instalar
 

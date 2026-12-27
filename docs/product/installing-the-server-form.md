@@ -1,7 +1,7 @@
 # Installing the server form
 
 How the server form — the daemon `octoboardd` alone, on a Linux server, reached from a browser on another machine (see
-`docs/product/server-form.md`) — is published, installed and upgraded. It is in beta, as the desktop application is.
+`docs/product/server-form.md`) — is published, installed and upgraded.
 The desktop application's own installation is in `docs/product/installing-the-desktop-app.md`.
 
 ## What it runs on

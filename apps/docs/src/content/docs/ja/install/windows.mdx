@@ -3,7 +3,7 @@ title: "Windows"
 description: "Intel または AMD プロセッサ搭載の PC（ほとんどの Windows PC）に対応。Windows 10 バージョン 21H2 以降で使えます。Arm 版 Windows 11 では、リリースにネイティブの arm64 版インストーラーがあればそれを使います。ない場合は、この x64 版アプリがエミュレーションで動きます。"
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/ja/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/ja/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Windows 10 バージョン 21H2 以降が必要です。ほとんどの PC で�
 
 <LinkButton href={downloads.windows}>Windows 版をダウンロード</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Windows Arm64 版をダウンロード</LinkButton>
-
-<Aside>Windows 版アプリはベータ版です。</Aside>
 
 ## インストール
 

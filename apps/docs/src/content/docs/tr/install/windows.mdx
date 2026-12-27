@@ -3,7 +3,7 @@ title: "Windows"
 description: "Intel veya AMD işlemcili bilgisayarlar için (neredeyse tüm Windows bilgisayarları), Windows 10 sürüm 21H2 veya sonrasında. Arm tabanlı Windows 11’de, sürüm sunuyorsa yerel arm64 yükleyicisini kullanın; sunmuyorsa bu x64 uygulaması orada öykünme altında çalışır."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/tr/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/tr/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Windows 10 21H2 veya üzeri gerekir. Çoğu bilgisayarda ilk düğmeyi seçin. E
 
 <LinkButton href={downloads.windows}>Windows için indir</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Arm tabanlı Windows için indir</LinkButton>
-
-<Aside>Windows uygulaması beta aşamasındadır.</Aside>
 
 ## Kurulum
 

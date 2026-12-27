@@ -3,7 +3,7 @@ title: "Windows"
 description: "Untuk PC dengan prosesor Intel atau AMD (hampir semua PC Windows), di Windows 10 versi 21H2 atau lebih baru. Di Windows 11 pada Arm, gunakan penginstal arm64 native jika rilisnya menyediakannya; jika tidak, aplikasi x64 ini berjalan di sana melalui emulasi."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/id/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/id/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Memerlukan Windows 10 versi 21H2 atau lebih baru. Kebanyakan komputer menggunaka
 
 <LinkButton href={downloads.windows}>Unduh untuk Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Unduh untuk Windows pada Arm</LinkButton>
-
-<Aside>Aplikasi Windows masih dalam versi beta.</Aside>
 
 ## Instal
 

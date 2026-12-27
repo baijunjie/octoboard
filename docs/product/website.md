@@ -242,11 +242,13 @@ receive a hover background; an expanded question and its answer share a uniform 
   through the original CLI; an additional account requires using that account's configuration directory.
 
 The primary action in the header, hero, and closing section is the same localized Download label and opens the
-localized download page (see `docs/product/website-download-page.md`). The hero identifies macOS on Apple silicon and
-Intel, Windows on x64 and arm64 and the Linux server on x86_64 and aarch64, all as beta. The closing section, under the slogan's
-meaning, says that the macOS or Windows app can be downloaded or the Linux server installed with one command, shows
-three platform links — macOS, Windows and Linux server, each with its icon — that open the download page at that
-platform's tab, then the Download button, and a closing note that repeats the beta status beside the MIT License. Other
+localized download page (see `docs/product/website-download-page.md`). The hero lists macOS on Apple silicon and
+Intel, Windows on x64 and the Linux server on x86_64 and aarch64. It also lists Windows on arm64 when the download
+page offers the native installer.
+
+Below the slogan's meaning, the closing section offers the macOS and Windows apps and a one-command Linux server
+installation. Three links with platform icons open the macOS, Windows and Linux server tabs on the download page.
+The Download button follows, with a note naming only the MIT License. Other
 repository links open GitHub; the footer links to the developer's motivation at the localized homepage's
 `#developer-intent`, to the documentation site's Choose how to connect page under the Remote connections label, to the
 documentation site's home under the Docs label, and to the localized privacy page, explicitly names the MIT License in
@@ -326,8 +328,8 @@ application behavior is described in `docs/product/remote-daemons.md`.
 
 Platform availability appears within the local-data and open-source section, before the questions. Its five entries have
 equal visual weight in a desktop row and become a compact list of icons and text on small screens, in the order macOS,
-Windows, Linux, iOS, Android. The macOS, Windows, Linux and iOS entries use brighter text. The first three
-identify the desktop apps and Linux server as betas. The introduction describes reaching the Linux server over SSH
+Windows, Linux, iOS, Android. The macOS, Windows, Linux and iOS entries use brighter text. The list identifies
+macOS and Windows as desktop apps and Linux as a server. The introduction describes reaching the Linux server over SSH
 from a desktop app or browser. Linux is the server form (see `docs/product/server-form.md`).
 
 The iOS entry says TestFlight. The introduction explains that testing starts with version 0.3.0. Android alone

@@ -181,7 +181,6 @@ function downloadMarkdown(copy: AgentCopy, locale: SiteLocale): string {
   return document([
     heading(1, text("downloadPageTitle")),
     `Canonical: ${canonical}`,
-    text("downloadPageSummary"),
     ...appDownloads.flatMap((target) => [
       heading(2, target.name),
       link(text("downloadButton", { platform: target.name }), copy.downloads[target.id]),

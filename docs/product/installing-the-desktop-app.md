@@ -1,8 +1,8 @@
 # Installing the desktop app
 
-What the desktop application runs on, how it is distributed and how it is installed, on macOS and on Windows. Both are
-in beta. Once installed, the application updates itself from the project's releases, on the user's request: on macOS in
-place, on Windows by running the new version's installer (see `docs/product/in-app-updates.md`). How the application
+This guide covers system requirements, distribution and installation on macOS and Windows. On request, the desktop
+app updates itself from the project's releases. It updates in place on macOS and runs the new version's installer
+on Windows (see `docs/product/in-app-updates.md`). How the application
 starts and quits is in `docs/product/application-lifecycle.md`, the files it keeps are in
 `docs/product/files-octoboard-owns.md`, and uninstalling is under "Uninstalling" below.
 

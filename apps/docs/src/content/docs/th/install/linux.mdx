@@ -3,7 +3,7 @@ title: "เซิร์ฟเวอร์ Linux"
 description: "ติดตั้ง octoboardd ซึ่งเป็นโปรแกรมเซิร์ฟเวอร์ของ Octoboard บนเซิร์ฟเวอร์ Linux โดยไม่ต้องใช้สิทธิ์ root เข้าถึงได้จากแอป macOS หรือ Windows หรือจากเบราว์เซอร์ หน้านี้อธิบายการเชื่อมต่อผ่าน SSH"
 ---
 
-import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import { Code, LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/th/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/th/linux-uninstall.mdx";
@@ -11,8 +11,6 @@ import LinuxUninstall from "../../../../snippets/th/linux-uninstall.mdx";
 ติดตั้ง octoboardd ซึ่งเป็นโปรแกรมเซิร์ฟเวอร์ของ {productName} (แอปเรียกว่า “ดีมอน”) บนเซิร์ฟเวอร์ Linux โดยไม่ต้องใช้สิทธิ์ root เข้าถึงได้จากแอป macOS หรือ Windows หรือจากเบราว์เซอร์ หน้านี้อธิบายการเชื่อมต่อผ่าน SSH
 
 รองรับ x86_64 และ aarch64 บนดิสทริบิวชันใดก็ได้
-
-<Aside>โปรแกรมเซิร์ฟเวอร์ Linux อยู่ในช่วงเบต้า</Aside>
 
 ## ก่อนเริ่ม
 

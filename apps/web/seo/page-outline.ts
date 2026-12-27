@@ -76,8 +76,8 @@ export function homeQuestionAnswerKey(question: typeof homeQuestions[number]): s
 }
 
 export const availablePlatforms = [
-  { name: "macOS", icon: "apple-logo", status: "platformsBetaStatus" },
-  { name: "Windows", icon: "windows-logo", status: "platformsBetaStatus" },
+  { name: "macOS", icon: "apple-logo", status: "platformsDesktopStatus" },
+  { name: "Windows", icon: "windows-logo", status: "platformsDesktopStatus" },
   { name: "Linux", icon: "linux-logo", status: "platformsServerStatus" },
   { name: "iOS", icon: "apple-logo", status: "platformsIosStatus" },
 ] as const;

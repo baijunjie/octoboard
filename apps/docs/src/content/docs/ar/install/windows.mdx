@@ -3,7 +3,7 @@ title: "Windows"
 description: "لأجهزة الكمبيوتر بمعالج Intel أو AMD (معظم أجهزة Windows)، على Windows 10 الإصدار 21H2 أو أحدث. وعلى Windows 11 لأجهزة Arm استخدم مثبّت arm64 الأصلي حين يوفّره الإصدار، وإلا فإن تطبيق x64 هذا يعمل عليه بالمحاكاة."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/ar/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/ar/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ import WindowsUninstaller from "../../../../snippets/ar/windows-uninstaller.mdx"
 
 <LinkButton href={downloads.windows}>تنزيل لنظام Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">تنزيل لنظام Windows لأجهزة Arm</LinkButton>
-
-<Aside>تطبيق Windows في مرحلة النسخة التجريبية.</Aside>
 
 ## التثبيت
 

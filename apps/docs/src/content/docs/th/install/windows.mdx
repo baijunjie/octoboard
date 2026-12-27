@@ -3,7 +3,7 @@ title: "Windows"
 description: "สำหรับพีซีที่ใช้ตัวประมวลผล Intel หรือ AMD (เกือบทุกเครื่อง) บน Windows 10 เวอร์ชัน 21H2 ขึ้นไป สำหรับ Windows 11 บน Arm ให้ใช้ตัวติดตั้ง arm64 แบบเนทีฟเมื่อรุ่นที่เผยแพร่นั้นมีให้ หากไม่มี แอป x64 นี้จะทำงานผ่านการจำลอง"
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/th/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/th/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ import WindowsUninstaller from "../../../../snippets/th/windows-uninstaller.mdx"
 
 <LinkButton href={downloads.windows}>ดาวน์โหลดสำหรับ Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">ดาวน์โหลดสำหรับ Windows บน Arm</LinkButton>
-
-<Aside>แอป Windows อยู่ในช่วงเบต้า</Aside>
 
 ## ติดตั้ง
 

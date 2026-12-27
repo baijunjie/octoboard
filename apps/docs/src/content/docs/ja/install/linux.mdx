@@ -3,7 +3,7 @@ title: "Linux サーバー"
 description: "Octoboard のサーバー用プログラム octoboardd を、root 権限なしで Linux サーバーにインストールします。macOS や Windows のアプリ、またはブラウザから接続できます。このページでは SSH で接続する手順を説明します。"
 ---
 
-import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import { Code, LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/ja/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/ja/linux-uninstall.mdx";
@@ -11,8 +11,6 @@ import LinuxUninstall from "../../../../snippets/ja/linux-uninstall.mdx";
 {productName} のサーバー用プログラム octoboardd（アプリでは「デーモン」と呼びます）を、root 権限なしで Linux サーバーにインストールします。macOS や Windows のアプリ、またはブラウザから接続できます。このページでは SSH で接続する手順を説明します。
 
 x86_64 と aarch64 に対応し、ディストリビューションは問いません。
-
-<Aside>Linux サーバー用プログラムはベータ版です。</Aside>
 
 ## 始める前に
 

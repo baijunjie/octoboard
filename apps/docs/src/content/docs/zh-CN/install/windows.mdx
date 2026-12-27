@@ -3,7 +3,7 @@ title: "Windows"
 description: "适用于 Intel 或 AMD 处理器的电脑（绝大多数 Windows 电脑），需要 Windows 10 版本 21H2 或更高版本。在 Arm 版 Windows 11 上，发布版本提供原生 arm64 安装程序时请使用它；否则这个 x64 应用会以仿真方式运行。"
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/zh-CN/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/zh-CN/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ import WindowsUninstaller from "../../../../snippets/zh-CN/windows-uninstaller.m
 
 <LinkButton href={downloads.windows}>下载 Windows 版</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">下载 Arm 版 Windows 安装程序</LinkButton>
-
-<Aside>Windows 应用仍处于 Beta 阶段。</Aside>
 
 ## 安装
 

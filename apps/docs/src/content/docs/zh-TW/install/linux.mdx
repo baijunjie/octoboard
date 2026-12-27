@@ -3,7 +3,7 @@ title: "Linux 伺服器"
 description: "不需要 root 權限，就能在 Linux 伺服器上安裝 octoboardd（Octoboard 的伺服器程式）。可從 macOS 或 Windows 應用程式連線，也可在瀏覽器中開啟，本頁介紹如何透過 SSH 連線。"
 ---
 
-import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import { Code, LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/zh-TW/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/zh-TW/linux-uninstall.mdx";
@@ -11,8 +11,6 @@ import LinuxUninstall from "../../../../snippets/zh-TW/linux-uninstall.mdx";
 不需要 root 權限，就能在 Linux 伺服器上安裝 octoboardd（{productName} 的伺服器程式，應用程式裡稱它為「背景服務」）。可從 macOS 或 Windows 應用程式連線，也可在瀏覽器中開啟，本頁介紹如何透過 SSH 連線。
 
 支援 x86_64 和 aarch64，不限發行版。
-
-<Aside>Linux 伺服器程式仍處於 Beta 階段。</Aside>
 
 ## 準備工作
 

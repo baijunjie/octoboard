@@ -9,8 +9,7 @@ release holds is in `docs/product/installing-the-desktop-app.md` and `docs/produ
 The download page is `/download/` in English and `/<locale>/download/` in every other language, with the route codes in
 `docs/product/website.md`, "Pages and languages"; it is translated into all 17 languages. It shares the site's header,
 footer and analytics consent prompt (see `docs/product/website-privacy.md`, "Analytics consent"), and has no page
-directory. Its heading names the download of Octoboard, and its introduction says that the macOS and Windows apps and
-the Linux server are in beta.
+directory. The platform choices follow the Octoboard download heading directly.
 
 **Tabs.** The page has three panels, macOS, Windows and Linux (the last titled as the Linux server), each with its
 platform icon. Without JavaScript all three are shown one after another, each under its own heading, so every panel is

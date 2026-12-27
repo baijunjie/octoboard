@@ -3,7 +3,7 @@ title: "Windows"
 description: "Intel या AMD प्रोसेसर वाले PC के लिए (लगभग सभी Windows PC), Windows 10 वर्शन 21H2 या उसके बाद के वर्शन पर। Arm पर Windows 11 में, जहाँ रिलीज़ नेटिव arm64 इंस्टॉलर देती है, वही इस्तेमाल करें; नहीं तो यह x64 ऐप वहाँ एमुलेशन में चलता है।"
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/hi/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/hi/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Windows 10 वर्शन 21H2 या इसके बाद का वर्�
 
 <LinkButton href={downloads.windows}>Windows के लिए डाउनलोड करें</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Arm पर Windows के लिए डाउनलोड करें</LinkButton>
-
-<Aside>Windows ऐप बीटा में है।</Aside>
 
 ## इंस्टॉल करें
 

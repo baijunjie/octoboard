@@ -3,7 +3,7 @@ title: "Windows"
 description: "Dành cho máy tính dùng bộ xử lý Intel hoặc AMD (hầu hết máy Windows), chạy Windows 10 phiên bản 21H2 trở lên. Trên Windows 11 dành cho Arm, hãy dùng trình cài đặt arm64 gốc khi bản phát hành có; nếu không, ứng dụng x64 này chạy ở đó qua giả lập."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/vi/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/vi/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ Cần Windows 10 phiên bản 21H2 trở lên. Phần lớn máy chọn nút đ�
 
 <LinkButton href={downloads.windows}>Tải xuống cho Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Tải xuống bản Windows dành cho Arm</LinkButton>
-
-<Aside>Ứng dụng Windows đang ở giai đoạn beta.</Aside>
 
 ## Cài đặt
 

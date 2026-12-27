@@ -3,7 +3,7 @@ title: "Windows"
 description: "Для компьютеров с процессором Intel или AMD (почти все компьютеры с Windows), Windows 10 версии 21H2 или новее. В Windows 11 на Arm используйте нативный установщик arm64, если он есть в выпуске; иначе это приложение x64 работает там через эмуляцию."
 ---
 
-import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import { LinkButton, Steps } from "@astrojs/starlight/components";
 import AgentInstallLinks from "../../../../snippets/ru/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/ru/windows-uninstaller.mdx";
@@ -12,8 +12,6 @@ import WindowsUninstaller from "../../../../snippets/ru/windows-uninstaller.mdx"
 
 <LinkButton href={downloads.windows}>Скачать для Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Скачать для Windows на Arm</LinkButton>
-
-<Aside>Приложение для Windows находится на стадии беты.</Aside>
 
 ## Установка
 
