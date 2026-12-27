@@ -77,6 +77,12 @@ and body logging off. Changing the token secret also changes the keyed token and
 
 ## Production with Workers Builds
 
+After connecting the repository, reopen **Settings → Builds** and verify that **Include paths** contains only
+`apps/push-worker/*`. Setting the root directory alone leaves the default `*` filter in place.
+Check the dedicated build token under **My Profile → API Tokens** before the first push. Keep Workers Scripts
+edit access on the intended account and the required read permissions only. Check the actual permission list
+even if the dashboard created the token automatically.
+
 Start the [shared checklist and rollback procedure](../../docs/worker-builds.md) with the existing `octoboard-push`. Before connection verify `push.octoboard.dev`, the `PUSH_STATE` namespace ID, class `PushStateObject`, SQLite migration `v1` and rate namespace 20261. Stop on any mismatch. Never recreate the Worker or object. Preserve `PUSH_MODE`, `REGISTRATION`, `BLOCKED_KEYS`, `APNS_TEAM_ID`, `APNS_KEY_ID` and runtime secrets `APNS_KEY` and `TOKEN_KEY`.
 
 | Setting | Value |
