@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: client to daemon",
   "description": "One text frame a client sends on `/ws/control`: a request, or a browse request, told apart by `type`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 8,
+    "generation": 9,
     "channel": "control",
     "direction": "input"
   },
@@ -775,28 +775,6 @@
       ],
       "description": "The value of one environment variable or request header of a connector's server, as a client\nsends it in `create_connector` and `update_connector`. A [`ConnectorValue`] read from the daemon\nreads as one, keeping what it says."
     },
-    "ConsoleSessionColour": {
-      "type": "string",
-      "enum": [
-        "red",
-        "orange",
-        "amber",
-        "yellow",
-        "lime",
-        "green",
-        "teal",
-        "cyan",
-        "sky",
-        "blue",
-        "indigo",
-        "violet",
-        "fuchsia",
-        "pink",
-        "brown",
-        "gray"
-      ],
-      "description": "A console session's badge colour, one of a fixed palette of sixteen colour families, in hue\norder around the colour wheel and then the muted ones, assigned on creation and changed\nafterwards only by the user (see `Session.colour`). The daemon only ever hands the label\naround; what each one looks like in the light and the dark appearance is the UI's own\n(`packages/ui/src/sessions/sessionColours.ts`), not here. A stored label must stay readable,\nso once a release has stored it, one is renamed or removed only together with a schema version\nstep (`SCHEMA_VERSION` in `apps/daemon/src/store/schema.rs`)."
-    },
     "ContentSearchRequest": {
       "type": "object",
       "properties": {
@@ -931,6 +909,202 @@
       ],
       "description": "Which release line the daemon's update check follows (`Settings.daemon_update_channel`)."
     },
+    "DirectOperation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "status"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "enable"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "origin"
+          ],
+          "description": "Set the WSS origin and turn on Direct after confirmation. A pinned origin cannot be moved."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "disable"
+            }
+          },
+          "required": [
+            "kind",
+            "revision"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "detached": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "issue"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "detached"
+          ],
+          "description": "A detached handle is available only on the local launch-key path for scripted pairing."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "pending"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "cancel"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "exchange": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "approve"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing",
+            "exchange",
+            "device",
+            "code"
+          ],
+          "description": "Echo the exact pending client and the code the owner compared."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pairing": {
+              "type": "string"
+            },
+            "exchange": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "reject"
+            }
+          },
+          "required": [
+            "kind",
+            "pairing",
+            "exchange",
+            "device",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "list"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "revoke"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "device"
+          ]
+        }
+      ],
+      "description": "A management operation. The daemon derives authority and source from the live connection."
+    },
     "DirectoryChoice": {
       "oneOf": [
         {
@@ -988,7 +1162,7 @@
       ],
       "description": "The choice made for one project when applying."
     },
-    "ExportedConsoles": {
+    "ExportedWorkspaces": {
       "oneOf": [
         {
           "type": "string",
@@ -1000,20 +1174,20 @@
         {
           "type": "string",
           "const": "one",
-          "description": "The console the request names."
+          "description": "The workspace the request names."
         }
       ],
-      "description": "Which consoles an export holds. On the wire it is the request's `consoles` field."
+      "description": "Which workspaces an export holds. On the wire it is the request's `workspaces` field."
     },
     "ExtensionRule": {
       "type": "object",
       "properties": {
-        "console_ids": {
+        "workspace_ids": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "The consoles whose sessions the rule matches, so that the package stays invisible to every\nother console; absent for every console. A list names each console once and is never\nempty. A console is taken out of the rule when it is deleted, and the rule goes with its\nlast one."
+          "description": "The workspaces whose sessions the rule matches, so that the package stays invisible to every\nother workspace; absent for every workspace. A list names each workspace once and is never\nempty. A workspace is taken out of the rule when it is deleted, and the rule goes with its\nlast one."
         },
         "session_kinds": {
           "$ref": "#/$defs/ExtensionSessionKinds",
@@ -1036,8 +1210,8 @@
       "oneOf": [
         {
           "type": "string",
-          "const": "console",
-          "description": "Console sessions only."
+          "const": "hub",
+          "description": "Hub sessions only."
         },
         {
           "type": "string",
@@ -1047,7 +1221,7 @@
         {
           "type": "string",
           "const": "both",
-          "description": "Console and project sessions."
+          "description": "Hub and project sessions."
         }
       ],
       "description": "Which kind of session a rule matches."
@@ -1206,6 +1380,28 @@
       },
       "description": "A change to the application-wide values: an item left `None` is left alone."
     },
+    "HubSessionColour": {
+      "type": "string",
+      "enum": [
+        "red",
+        "orange",
+        "amber",
+        "yellow",
+        "lime",
+        "green",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "indigo",
+        "violet",
+        "fuchsia",
+        "pink",
+        "brown",
+        "gray"
+      ],
+      "description": "A hub session's badge colour, one of a fixed palette of sixteen colour families, in hue\norder around the colour wheel and then the muted ones, assigned on creation and changed\nafterwards only by the user (see `Session.colour`). The daemon only ever hands the label\naround; what each one looks like in the light and the dark appearance is the UI's own\n(`packages/ui/src/sessions/sessionColours.ts`), not here. A stored label must stay readable,\nso once a release has stored it, one is renamed or removed only together with a schema version\nstep (`SCHEMA_VERSION` in `apps/daemon/src/store/schema.rs`)."
+    },
     "KeepAwakeWhen": {
       "oneOf": [
         {
@@ -1216,7 +1412,7 @@
         {
           "type": "string",
           "const": "working",
-          "description": "While a session is working: starting, working or dormant, or idle with work left running in\nthe background (any console's, any project's)."
+          "description": "While a session is working: starting, working or dormant, or idle with work left running in\nthe background (any workspace's, any project's)."
         }
       ],
       "description": "When Prevent sleep holds the daemon's host awake (`Settings.keep_awake`)."
@@ -1437,7 +1633,7 @@
           "required": [
             "kind"
           ],
-          "description": "Take the console's reference for the agent. What a project that was never given one, and\none whose account was deleted, says."
+          "description": "Take the workspace's reference for the agent. What a project that was never given one, and\none whose account was deleted, says."
         },
         {
           "type": "object",
@@ -1450,7 +1646,7 @@
           "required": [
             "kind"
           ],
-          "description": "The agent's default account, even where the console references a named account: pin\nnothing, so the agent uses whatever the login shell exports, else its own config\ndirectory."
+          "description": "The agent's default account, even where the workspace references a named account: pin\nnothing, so the agent uses whatever the login shell exports, else its own config\ndirectory."
         },
         {
           "type": "object",
@@ -1470,12 +1666,12 @@
           "description": "The account with this id, which belongs to the agent the setting is for."
         }
       ],
-      "description": "What a project says about one agent's account, which is one more state than a console's\nreference has: a console's is an account or the agent's default account, while a project can\nalso decline to say and leave the choice to its console."
+      "description": "What a project says about one agent's account, which is one more state than a workspace's\nreference has: a workspace's is an account or the agent's default account, while a project can\nalso decline to say and leave the choice to its workspace."
     },
     "ProjectResolution": {
       "type": "object",
       "properties": {
-        "console": {
+        "workspace": {
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -1490,11 +1686,11 @@
         }
       },
       "required": [
-        "console",
+        "workspace",
         "project",
         "choice"
       ],
-      "description": "The choice for the project at `project` of the document's console at `console`, both indexes\ninto the document as it was sent."
+      "description": "The choice for the project at `project` of the document's workspace at `workspace`, both indexes\ninto the document as it was sent."
     },
     "ProjectSource": {
       "oneOf": [
@@ -1682,7 +1878,7 @@
           "$ref": "#/$defs/RequestBody"
         }
       ],
-      "description": "One control-socket frame from the client: an optional request id the daemon echoes back, plus\nthe request itself. The id lets the UI pair a reply with the request that caused it; state\nchanges are broadcast to every client instead and carry no id.\n\n`id` belongs to the envelope alone. Inside a request, what it acts on is named for its kind —\n`console`, `project`, `session` — because one flattened object carries both: a request field\nnamed `id` would collide with the envelope's and silently lose one of the two, leaving the\ndaemon acting on the request id as if it were a record id."
+      "description": "One control-socket frame from the client: an optional request id the daemon echoes back, plus\nthe request itself. The id lets the UI pair a reply with the request that caused it; state\nchanges are broadcast to every client instead and carry no id.\n\n`id` belongs to the envelope alone. Inside a request, what it acts on is named for its kind —\n`workspace`, `project`, `session` — because one flattened object carries both: a request field\nnamed `id` would collide with the envelope's and silently lose one of the two, leaving the\ndaemon acting on the request id as if it were a record id."
     },
     "RequestBody": {
       "oneOf": [
@@ -1720,7 +1916,7 @@
               "additionalProperties": {
                 "$ref": "#/$defs/Launch"
               },
-              "description": "Each agent's model and reasoning effort for the console's console sessions; an agent\nor a field left out, or blank, means the agent's own default."
+              "description": "Each agent's model and reasoning effort for the workspace's hub sessions; an agent\nor a field left out, or blank, means the agent's own default."
             },
             "project_session_launch": {
               "type": "object",
@@ -1730,18 +1926,18 @@
               "additionalProperties": {
                 "$ref": "#/$defs/Launch"
               },
-              "description": "Each agent's model and reasoning effort for the console's project sessions whose\nproject and session name none, with the same rule as `launch`."
+              "description": "Each agent's model and reasoning effort for the workspace's project sessions whose\nproject and session name none, with the same rule as `launch`."
             },
             "icon": {
               "type": "string"
             },
-            "console_session_prompt": {
+            "hub_session_prompt": {
               "type": "string",
-              "description": "Absent or blank means no addition to the console session's instructions."
+              "description": "Absent or blank means no addition to the hub session's instructions."
             },
             "type": {
               "type": "string",
-              "const": "create_console"
+              "const": "create_workspace"
             }
           },
           "required": [
@@ -1753,7 +1949,7 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string"
             },
             "name": {
@@ -1794,7 +1990,7 @@
               "additionalProperties": {
                 "$ref": "#/$defs/LaunchChange"
               },
-              "description": "Each agent's console session model and effort: an agent or a field left out is left\nalone; an explicit `null` (or a blank string) clears it back to the agent's own\ndefault."
+              "description": "Each agent's hub session model and effort: an agent or a field left out is left\nalone; an explicit `null` (or a blank string) clears it back to the agent's own\ndefault."
             },
             "project_session_launch": {
               "type": "object",
@@ -1813,7 +2009,7 @@
               ],
               "description": "Absent leaves the avatar alone; an explicit `null` (or a blank string) clears it back\nto the default glyph."
             },
-            "console_session_prompt": {
+            "hub_session_prompt": {
               "type": [
                 "string",
                 "null"
@@ -1831,34 +2027,34 @@
             },
             "type": {
               "type": "string",
-              "const": "update_console"
+              "const": "update_workspace"
             }
           },
           "required": [
             "type",
-            "console"
+            "workspace"
           ]
         },
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string"
             },
             "type": {
               "type": "string",
-              "const": "delete_console"
+              "const": "delete_workspace"
             }
           },
           "required": [
             "type",
-            "console"
+            "workspace"
           ]
         },
         {
           "type": "object",
           "properties": {
-            "console_id": {
+            "workspace_id": {
               "type": "string"
             },
             "source": {
@@ -1891,7 +2087,7 @@
                   }
                 ]
               },
-              "description": "Each agent's account as a [`ProjectAccount`]; an agent left out, or `null`, inherits\nthe console's reference. An account that names none of that agent's is refused with\n`unknown_account`."
+              "description": "Each agent's account as a [`ProjectAccount`]; an agent left out, or `null`, inherits\nthe workspace's reference. An account that names none of that agent's is refused with\n`unknown_account`."
             },
             "launch": {
               "type": "object",
@@ -1905,7 +2101,7 @@
             },
             "detect_default_agent": {
               "type": "boolean",
-              "description": "Whether an absent `default_agent` is filled in from the directory's marker files. Absent\nis true; a client that has already shown the user the detection, and so sends what it\nshowed, sends false to have \"inherit from console\" kept as chosen."
+              "description": "Whether an absent `default_agent` is filled in from the directory's marker files. Absent\nis true; a client that has already shown the user the detection, and so sends what it\nshowed, sends false to have \"inherit from workspace\" kept as chosen."
             },
             "tags": {
               "type": "array",
@@ -1936,7 +2132,7 @@
           },
           "required": [
             "type",
-            "console_id",
+            "workspace_id",
             "source"
           ]
         },
@@ -1958,7 +2154,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Absent leaves the project's default agent alone; an explicit `null` clears it, which is\nhow the project goes back to following the console's project session agent (else its\n`default_agent`). The attribute is what keeps those two apart: serde otherwise reads a\npresent `null` into the outer `Option` as `None`, exactly as if the field had not been\nsent."
+              "description": "Absent leaves the project's default agent alone; an explicit `null` clears it, which is\nhow the project goes back to following the workspace's project session agent (else its\n`default_agent`). The attribute is what keeps those two apart: serde otherwise reads a\npresent `null` into the outer `Option` as `None`, exactly as if the field had not been\nsent."
             },
             "accounts": {
               "type": "object",
@@ -1975,7 +2171,7 @@
                   }
                 ]
               },
-              "description": "Each agent's account as a [`ProjectAccount`]: an agent left out is left alone; an\nexplicit `null` puts it back to inheriting the console's reference. An account that\nnames none of that agent's is refused with `unknown_account`."
+              "description": "Each agent's account as a [`ProjectAccount`]: an agent left out is left alone; an\nexplicit `null` puts it back to inheriting the workspace's reference. An account that\nnames none of that agent's is refused with `unknown_account`."
             },
             "launch": {
               "type": "object",
@@ -2055,7 +2251,7 @@
             },
             "delete_memory": {
               "type": "boolean",
-              "description": "Deletes the memory of the project's place as well (see `list_memories`). Refused with\n`memory_place_in_use` while another project, of any console, is at the same place.\nAbsent is false, which keeps it: `list_orphaned_memories` finds it afterwards."
+              "description": "Deletes the memory of the project's place as well (see `list_memories`). Refused with\n`memory_place_in_use` while another project, of any workspace, is at the same place.\nAbsent is false, which keeps it: `list_orphaned_memories` finds it afterwards."
             },
             "type": {
               "type": "string",
@@ -2181,11 +2377,11 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string"
             },
-            "consoles": {
-              "$ref": "#/$defs/ExportedConsoles"
+            "workspaces": {
+              "$ref": "#/$defs/ExportedWorkspaces"
             },
             "projects": {
               "type": "array",
@@ -2216,7 +2412,7 @@
           "required": [
             "type"
           ],
-          "description": "The configuration document, answered with `configuration_exported`: the regions picked by\n`consoles` (`one`, the console `console`; `all`; or `none`), `settings_sections` (the\napplication settings of those sections of Settings, written in one `settings` region) and\n`include_accounts` (the account structure, never a credential). Absent fields keep their\nolder meaning: `consoles` is `one` when `console` is given and `all` otherwise,\n`settings_sections` is every section exactly when every console is exported (none\notherwise; an empty list writes no `settings` region), and `include_accounts` is false.\nA section is written with the keys the daemon holds, so General carries only\n`interface_language`, and only when the daemon holds one. A request that would export\nnothing is refused with `export_empty`, `consoles: \"one\"` without a `console` with\n`field_required`, and a console that does not exist with `unknown_console`. `console` is\nread only for `one`. Reads what is stored; touches no session, runs no `git`.\n`projects`, read only for `one`, lists the ids of the console's projects to export; absent\nis every one of them, empty is none, and an id that is not a project of that console is\nrefused with `unknown_project`.\n`include_paths` says whether each project's absolute directory path is written; absent is\ntrue. False writes only the directory's name, and a remote that cannot be cloned from (a\nlocal path) is left out, so the file reveals no project path of this machine. An account\ndirectory is always written, whatever it says.\n`include_connectors` says whether the extension library's connectors are written, each\nwith its definition, on/off state and rules, a secret only as one that is not set and no\nsign-in; absent is false."
+          "description": "The configuration document, answered with `configuration_exported`: the regions picked by\n`workspaces` (`one`, the workspace `workspace`; `all`; or `none`), `settings_sections` (the\napplication settings of those sections of Settings, written in one `settings` region) and\n`include_accounts` (the account structure, never a credential). Absent fields keep their\nolder meaning: `workspaces` is `one` when `workspace` is given and `all` otherwise,\n`settings_sections` is every section exactly when every workspace is exported (none\notherwise; an empty list writes no `settings` region), and `include_accounts` is false.\nA section is written with the keys the daemon holds, so General carries only\n`interface_language`, and only when the daemon holds one. A request that would export\nnothing is refused with `export_empty`, `workspaces: \"one\"` without a `workspace` with\n`field_required`, and a workspace that does not exist with `unknown_workspace`. `workspace` is\nread only for `one`. Reads what is stored; touches no session, runs no `git`.\n`projects`, read only for `one`, lists the ids of the workspace's projects to export; absent\nis every one of them, empty is none, and an id that is not a project of that workspace is\nrefused with `unknown_project`.\n`include_paths` says whether each project's absolute directory path is written; absent is\ntrue. False writes only the directory's name, and a remote that cannot be cloned from (a\nlocal path) is left out, so the file reveals no project path of this machine. An account\ndirectory is always written, whatever it says.\n`include_connectors` says whether the extension library's connectors are written, each\nwith its definition, on/off state and rules, a secret only as one that is not set and no\nsign-in; absent is false."
         },
         {
           "type": "object",
@@ -2271,13 +2467,13 @@
               },
               "description": "The choices for document accounts; one that names an account the document lacks,\nnames one twice, gives both or neither of `directory` and `leave_out`, or gives a\n`directory` that is neither an absolute path nor starts with `~/`, is refused with\n`import_resolution_invalid`."
             },
-            "apply_consoles": {
+            "apply_workspaces": {
               "type": "boolean",
-              "description": "Whether to create the document's consoles and projects; absent means true. Without\nthem no console or project is created and `resolutions` are not read."
+              "description": "Whether to create the document's workspaces and projects; absent means true. Without\nthem no workspace or project is created and `resolutions` are not read."
             },
             "apply_connectors": {
               "type": "boolean",
-              "description": "Whether to create the document's connectors in the extension library, after the\nconsoles; absent means false. A connector whose name the library has already is kept\nas it is. Asking for them of a document that carries none is refused with\n`import_connectors_missing`."
+              "description": "Whether to create the document's connectors in the extension library, after the\nworkspaces; absent means false. A connector whose name the library has already is kept\nas it is. Asking for them of a document that carries none is refused with\n`import_connectors_missing`."
             },
             "import_id": {
               "type": [
@@ -2308,19 +2504,19 @@
             "type",
             "document"
           ],
-          "description": "Applies a configuration document and answers with `configuration_imported`: creates a new\nconsole for each console in it, and associates each project with the directory its\n`resolutions` entry chooses. A project with no entry is left out. The document is refused\nas `inspect_configuration` refuses it, and a resolution naming a console or project the\ndocument does not have, naming one twice, or choosing a `directory` that is neither an\nabsolute path nor starts with `~/`, is refused with `import_resolution_invalid`; all of\nthat before anything is created.\n\nWith `apply_accounts` the document's accounts are created first, so the consoles' and\nprojects' account references bind to them, then the consoles and projects, then the\nsettings. `account_resolutions` give a document account another directory or leave it out."
+          "description": "Applies a configuration document and answers with `configuration_imported`: creates a new\nworkspace for each workspace in it, and associates each project with the directory its\n`resolutions` entry chooses. A project with no entry is left out. The document is refused\nas `inspect_configuration` refuses it, and a resolution naming a workspace or project the\ndocument does not have, naming one twice, or choosing a `directory` that is neither an\nabsolute path nor starts with `~/`, is refused with `import_resolution_invalid`; all of\nthat before anything is created.\n\nWith `apply_accounts` the document's accounts are created first, so the workspaces' and\nprojects' account references bind to them, then the workspaces and projects, then the\nsettings. `account_resolutions` give a document account another directory or leave it out."
         },
         {
           "type": "object",
           "properties": {
-            "console_id": {
+            "workspace_id": {
               "type": "string"
             },
             "project_id": {
               "type": "string"
             },
             "agent": {
-              "description": "The session's agent; absent takes the project's default, else the console's project\nsession agent, else its `default_agent`.",
+              "description": "The session's agent; absent takes the project's default, else the workspace's project\nsession agent, else its `default_agent`.",
               "$ref": "#/$defs/Agent"
             },
             "account": {
@@ -2328,14 +2524,14 @@
                 "string",
                 "null"
               ],
-              "description": "The account this session's agent reads, by id. Absent leaves the choice to the\nproject's reference for that agent, else the console's, else the default account; an\nexplicit `null` chooses the default account outright, whatever the project or console\nrefers to. A reference that names no account of the session's agent is refused with\n`unknown_account`."
+              "description": "The account this session's agent reads, by id. Absent leaves the choice to the\nproject's reference for that agent, else the workspace's, else the default account; an\nexplicit `null` chooses the default account outright, whatever the project or workspace\nrefers to. A reference that names no account of the session's agent is refused with\n`unknown_account`."
             },
             "model": {
               "type": [
                 "string",
                 "null"
               ],
-              "description": "Absent inherits the project's (or console's) current setting; null or blank uses the\nagent's own default. A string is trimmed and kept for every later launch."
+              "description": "Absent inherits the project's (or workspace's) current setting; null or blank uses the\nagent's own default. A string is trimmed and kept for every later launch."
             },
             "effort": {
               "type": [
@@ -2351,7 +2547,7 @@
                   "null"
                 ]
               },
-              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the console's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
+              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the workspace's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
             },
             "task": {
               "type": "string"
@@ -2365,7 +2561,7 @@
             },
             "bound_to": {
               "type": "string",
-              "description": "The session this (project) session should report to. Absent means none: a session the\nuser opens by hand stays outside the orchestration unless they choose one. Ignored for\nthe console session itself, which is never bound. Must name a console session of\n`console_id`, or an unbound project session of `project_id`, or the request is refused\nwith `unknown_session`."
+              "description": "The session this (project) session should report to. Absent means none: a session the\nuser opens by hand stays outside the orchestration unless they choose one. Ignored for\nthe hub session itself, which is never bound. Must name a hub session of\n`workspace_id`, or an unbound project session of `project_id`, or the request is refused\nwith `unknown_session`."
             },
             "resume_agent_session_id": {
               "type": "string",
@@ -2382,7 +2578,7 @@
           },
           "required": [
             "type",
-            "console_id"
+            "workspace_id"
           ]
         },
         {
@@ -2496,7 +2692,7 @@
                   "null"
                 ]
               },
-              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the console's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
+              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the workspace's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
             },
             "reapply": {
               "type": "boolean",
@@ -2552,7 +2748,7 @@
                   "null"
                 ]
               },
-              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the console's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
+              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the workspace's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
             },
             "terminal_appearance": {
               "description": "See `OpenSession::terminal_appearance`. Applied to the receiving session's launch.",
@@ -2568,7 +2764,7 @@
             "session",
             "agent"
           ],
-          "description": "Hands a session off to a new session of another agent, which takes its whole place: kind,\nproject or console, role, owner, the branches it is responsible for and the sessions it\nowns. `agent` is required and must differ from the session's own (moving to another account\nof the same agent is `switch_session_account`). `account`, `model` and `effort` are as in\n`open_session`. The session must exist, not be archived, locked or starting, and not be busy:\nin the middle of a turn, waiting for the user (a usage-limit dialog is not a wait) or\nshowing its background agents (`session_working`). Work left running in the background, and\nsessions it owns that are at work, do not stop it: the receiving session is told of the\ntasks, and the owned sessions report to it from then on. Answered with `session_opened` for\nthe receiving session once it is running and the place has moved. See\n`crate::coordinator::handoff`."
+          "description": "Hands a session off to a new session of another agent, which takes its whole place: kind,\nproject or workspace, role, owner, the branches it is responsible for and the sessions it\nowns. `agent` is required and must differ from the session's own (moving to another account\nof the same agent is `switch_session_account`). `account`, `model` and `effort` are as in\n`open_session`. The session must exist, not be archived, locked or starting, and not be busy:\nin the middle of a turn, waiting for the user (a usage-limit dialog is not a wait) or\nshowing its background agents (`session_working`). Work left running in the background, and\nsessions it owns that are at work, do not stop it: the receiving session is told of the\ntasks, and the owned sessions report to it from then on. Answered with `session_opened` for\nthe receiving session once it is running and the place has moved. See\n`crate::coordinator::handoff`."
         },
         {
           "type": "object",
@@ -2754,7 +2950,7 @@
           "required": [
             "type"
           ],
-          "description": "How many process trees each project and each console session has: running sessions' trees,\nleftovers and kept trees alike. See `crate::coordinator::processes`."
+          "description": "How many process trees each project and each hub session has: running sessions' trees,\nleftovers and kept trees alike. See `crate::coordinator::processes`."
         },
         {
           "type": "object",
@@ -2837,13 +3033,13 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string"
             },
             "project": {
               "type": "string"
             },
-            "console_session": {
+            "hub_session": {
               "type": "string"
             },
             "trash_agent_records": {
@@ -2871,9 +3067,9 @@
           },
           "required": [
             "type",
-            "console"
+            "workspace"
           ],
-          "description": "Removes every archived session of `project`, or every archived session under\n`console_session` (bound to it, or to an archived coordinator bound to it), or, with\nneither, every archived console session of `console`. Naming both is refused as\nunreadable."
+          "description": "Removes every archived session of `project`, or every archived session under\n`hub_session` (bound to it, or to an archived coordinator bound to it), or, with\nneither, every archived hub session of `workspace`. Naming both is refused as\nunreadable."
         },
         {
           "type": "object",
@@ -2922,7 +3118,7 @@
               "type": "string"
             },
             "colour": {
-              "$ref": "#/$defs/ConsoleSessionColour"
+              "$ref": "#/$defs/HubSessionColour"
             },
             "type": {
               "type": "string",
@@ -3202,7 +3398,7 @@
             "message",
             "to"
           ],
-          "description": "Moves a queued message to the end of another session's queue, as a new message: `to` must\nbe a different session that is not archived and of the same level as `session`: a project\nsession's message goes only to another session of the same project, a console session's\nonly to another console session of the same console. The new message keeps the mode, is\n`waiting` with no `failure`, and has an id of its own; the images and files it has in\n`session`'s composer directory are copied into\n`to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message\nwritten already), any other path kept as it is. Answered with `queued_message_created`\n(`message` the new id); both queues are broadcast. Refused, with nothing changed, with\n`unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a\nmessage whose content changed while it was copied), `queued_message_sending`,\n`unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of\nits project or console, (`field: segments`) for a file gone meanwhile, `field_required`,\n`provider_unsupported` as `create_queued_message` is for the agent of `to`, and\n`limit_exceeded` (`queued_messages`) for a full queue of `to`."
+          "description": "Moves a queued message to the end of another session's queue, as a new message: `to` must\nbe a different session that is not archived and of the same level as `session`: a project\nsession's message goes only to another session of the same project, a hub session's\nonly to another hub session of the same workspace. The new message keeps the mode, is\n`waiting` with no `failure`, and has an id of its own; the images and files it has in\n`session`'s composer directory are copied into\n`to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message\nwritten already), any other path kept as it is. Answered with `queued_message_created`\n(`message` the new id); both queues are broadcast. Refused, with nothing changed, with\n`unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a\nmessage whose content changed while it was copied), `queued_message_sending`,\n`unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of\nits project or workspace, (`field: segments`) for a file gone meanwhile, `field_required`,\n`provider_unsupported` as `create_queued_message` is for the agent of `to`, and\n`limit_exceeded` (`queued_messages`) for a full queue of `to`."
         },
         {
           "type": "object",
@@ -3517,7 +3713,7 @@
             "session",
             "owner"
           ],
-          "description": "Binds an unbound project session to an owner at the user's request: a console session of\nits console or a coordinator of its project (see\n`crate::coordinator::bindings::bind_session`)."
+          "description": "Binds an unbound project session to an owner at the user's request: a hub session of\nits workspace or a coordinator of its project (see\n`crate::coordinator::bindings::bind_session`)."
         },
         {
           "type": "object",
@@ -3534,18 +3730,18 @@
             "type",
             "session"
           ],
-          "description": "The pages a session pushed. `session` is the session that pushed them, a console session\nor a project session."
+          "description": "The pages a session pushed. `session` is the session that pushed them, a hub session\nor a project session."
         },
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string",
-              "description": "The console whose memory this is; exactly one of `console` and `project` is given."
+              "description": "The workspace whose memory this is; exactly one of `workspace` and `project` is given."
             },
             "project": {
               "type": "string",
-              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `console` and `project` is given."
+              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `workspace` and `project` is given."
             },
             "type": {
               "type": "string",
@@ -3555,18 +3751,18 @@
           "required": [
             "type"
           ],
-          "description": "The index of a memory, a console's (`console`) or a project's place's (`project`): every\nentry without its content, the most recently updated first. Answered with `memory_list`.\nNeither or both of `console` and `project` is refused with `field_required` (`field`\n`console`) or `unreadable_request`."
+          "description": "The index of a memory, a workspace's (`workspace`) or a project's place's (`project`): every\nentry without its content, the most recently updated first. Answered with `memory_list`.\nNeither or both of `workspace` and `project` is refused with `field_required` (`field`\n`workspace`) or `unreadable_request`."
         },
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string",
-              "description": "The console whose memory this is; exactly one of `console` and `project` is given."
+              "description": "The workspace whose memory this is; exactly one of `workspace` and `project` is given."
             },
             "project": {
               "type": "string",
-              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `console` and `project` is given."
+              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `workspace` and `project` is given."
             },
             "memory": {
               "type": "string",
@@ -3586,13 +3782,13 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string",
-              "description": "The console whose memory this is; exactly one of `console` and `project` is given."
+              "description": "The workspace whose memory this is; exactly one of `workspace` and `project` is given."
             },
             "project": {
               "type": "string",
-              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `console` and `project` is given."
+              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `workspace` and `project` is given."
             },
             "memory": {
               "type": "string",
@@ -3608,7 +3804,7 @@
             },
             "local": {
               "type": "boolean",
-              "description": "Whether a console's entry holds only on this machine: absent is false for a new entry\nand keeps the entry's value on an update. Ignored for project memory, which is never exported."
+              "description": "Whether a workspace's entry holds only on this machine: absent is false for a new entry\nand keeps the entry's value on an update. Ignored for project memory, which is never exported."
             },
             "version": {
               "type": "integer",
@@ -3630,13 +3826,13 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string",
-              "description": "The console whose memory this is; exactly one of `console` and `project` is given."
+              "description": "The workspace whose memory this is; exactly one of `workspace` and `project` is given."
             },
             "project": {
               "type": "string",
-              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `console` and `project` is given."
+              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `workspace` and `project` is given."
             },
             "memory": {
               "type": "string",
@@ -3656,13 +3852,13 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string",
-              "description": "The console whose memory this is; exactly one of `console` and `project` is given."
+              "description": "The workspace whose memory this is; exactly one of `workspace` and `project` is given."
             },
             "project": {
               "type": "string",
-              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `console` and `project` is given."
+              "description": "A project whose place's memory this is (its host and stored path, shared by every\nproject there); exactly one of `workspace` and `project` is given."
             },
             "type": {
               "type": "string",
@@ -4118,7 +4314,7 @@
             "extension",
             "rules"
           ],
-          "description": "Replaces the assignment rules of the package `extension` with `rules`, in order; an empty\nlist leaves the package reaching no session. Reaches new and restarted sessions only.\nRefused with `unknown_extension`, `unknown_console` for a rule naming a console there is\nnone of, `limit_exceeded` (`limit` `extension_rules`) past `max_rules` (of the\n`extension_rules` event) rules, and `extension_rules_changed` when `base_revision` is given\nand the rules are no longer at it. Answered with `extension_rules`; every client hears of\nthe change from an `extension_rules` broadcast."
+          "description": "Replaces the assignment rules of the package `extension` with `rules`, in order; an empty\nlist leaves the package reaching no session. Reaches new and restarted sessions only.\nRefused with `unknown_extension`, `unknown_workspace` for a rule naming a workspace there is\nnone of, `limit_exceeded` (`limit` `extension_rules`) past `max_rules` (of the\n`extension_rules` event) rules, and `extension_rules_changed` when `base_revision` is given\nand the rules are no longer at it. Answered with `extension_rules`; every client hears of\nthe change from an `extension_rules` broadcast."
         },
         {
           "type": "object",
@@ -4537,7 +4733,7 @@
                   "null"
                 ]
               },
-              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the console's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
+              "description": "The compatibility switches (provider settings declaring `compatibility_with`) the\nsession holds its own value for, by setting id, with the rule `effort` has: absent for a\nswitch leaves what the session has, `true` or `false` holds that value, `null` goes back\nto following the project's (else the workspace's, else the agent's). An unknown setting,\nor one a launch cannot hold, is refused with `unreadable_request`."
             },
             "type": {
               "type": "string",
@@ -4746,7 +4942,7 @@
             "type",
             "account"
           ],
-          "description": "Clears the reference of every console that refers to this account, which puts each one back\non its agent's default account, then removes the account. A session holding it is left\nalone — it already carries its own copy of the directory it launches with. Broadcasts\n`settings_updated`, and a `console_upserted` for every console whose reference was cleared.\n\nWith `trash_directory`, the account's config directory is moved to the system Trash first\n(never deleted outright), and the account removed only if that worked. Judged once before\nanything is changed, and again once the account is locked, after its sharing was turned\noff, so a refusal from the second judgement leaves sharing turned off. Refused with\n`account_has_running_sessions` while a session of the account has a process or is being\nlaunched, resumed or switched, `account_directory_protected` and `account_directory_shared`\nfor a directory that must stay, and `account_directory_trash_failed` when it cannot be\nlooked at or the account's sign-in does not end in time; a move that fails keeps the\naccount. While it runs, a sign-in for the account is refused with `account_being_removed`.\nA directory that does not exist is skipped."
+          "description": "Clears the reference of every workspace that refers to this account, which puts each one back\non its agent's default account, then removes the account. A session holding it is left\nalone — it already carries its own copy of the directory it launches with. Broadcasts\n`settings_updated`, and a `workspace_upserted` for every workspace whose reference was cleared.\n\nWith `trash_directory`, the account's config directory is moved to the system Trash first\n(never deleted outright), and the account removed only if that worked. Judged once before\nanything is changed, and again once the account is locked, after its sharing was turned\noff, so a refusal from the second judgement leaves sharing turned off. Refused with\n`account_has_running_sessions` while a session of the account has a process or is being\nlaunched, resumed or switched, `account_directory_protected` and `account_directory_shared`\nfor a directory that must stay, and `account_directory_trash_failed` when it cannot be\nlooked at or the account's sign-in does not end in time; a move that fails keeps the\naccount. While it runs, a sign-in for the account is refused with `account_being_removed`.\nA directory that does not exist is skipped."
         },
         {
           "type": "object",
@@ -4797,7 +4993,7 @@
             "type",
             "agent"
           ],
-          "description": "Takes an agent off `Settings.added_agents`; its accounts, and the consoles, projects and\nsessions that use it, are left as they are. An undecided list is first filled, as for\n`add_agent`, and the request is refused with `added_agents_undecided` while it stays\nundecided. Answered with `ack` and no `settings_updated` of its own when the agent is not\non the list; otherwise broadcasts `settings_updated`."
+          "description": "Takes an agent off `Settings.added_agents`; its accounts, and the workspaces, projects and\nsessions that use it, are left as they are. An undecided list is first filled, as for\n`add_agent`, and the request is refused with `added_agents_undecided` while it stays\nundecided. Answered with `ack` and no `settings_updated` of its own when the agent is not\non the list; otherwise broadcasts `settings_updated`."
         },
         {
           "type": "object",
@@ -5321,6 +5517,23 @@
         {
           "type": "object",
           "properties": {
+            "operation": {
+              "$ref": "#/$defs/DirectOperation"
+            },
+            "type": {
+              "type": "string",
+              "const": "direct"
+            }
+          },
+          "required": [
+            "type",
+            "operation"
+          ],
+          "description": "Manage Direct on an authorized owner connection. Answered privately with `direct_result`."
+        },
+        {
+          "type": "object",
+          "properties": {
             "allowed": {
               "type": "boolean"
             },
@@ -5464,6 +5677,23 @@
             },
             "type": {
               "type": "string",
+              "const": "get_push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "binding"
+          ],
+          "description": "Reads the binding and delivery status without reporting a token or revoking the binding.\nAnswered with `push_binding`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
               "const": "revoke_push_binding"
             }
           },
@@ -5497,7 +5727,7 @@
         {
           "type": "object",
           "properties": {
-            "console": {
+            "workspace": {
               "type": "string"
             },
             "type": {
@@ -5507,9 +5737,9 @@
           },
           "required": [
             "type",
-            "console"
+            "workspace"
           ],
-          "description": "Checks every project of this console's current git status against its remote, concurrently.\nAnswered with `ack` at once; the statuses follow as `project_git_status` broadcasts, one per\nproject as its check finishes. A project already being checked — by an earlier call this\nclient raced ahead of, or one from another client — is not checked again."
+          "description": "Checks every project of this workspace's current git status against its remote, concurrently.\nAnswered with `ack` at once; the statuses follow as `project_git_status` broadcasts, one per\nproject as its check finishes. A project already being checked — by an earlier call this\nclient raced ahead of, or one from another client — is not checked again."
         },
         {
           "type": "object",
@@ -5546,7 +5776,7 @@
             "type",
             "project"
           ],
-          "description": "Checks one project's git status against its remote right now, as `refresh_git_status` does\nfor each project of a console, but ignoring the one-minute floor, looking once more for a\n`git` the cached shell snapshot does not find, and never fast-forwarding, whether or not\n`auto_pull_repositories` is on. Answered with `project_git_rechecked` once that check has\nended, its statuses broadcast as `project_git_status` meanwhile. A project already being\nchecked gets the check once the one under way ends."
+          "description": "Checks one project's git status against its remote right now, as `refresh_git_status` does\nfor each project of a workspace, but ignoring the one-minute floor, looking once more for a\n`git` the cached shell snapshot does not find, and never fast-forwarding, whether or not\n`auto_pull_repositories` is on. Answered with `project_git_rechecked` once that check has\nended, its statuses broadcast as `project_git_status` meanwhile. A project already being\nchecked gets the check once the one under way ends."
         },
         {
           "type": "object",
@@ -5554,7 +5784,7 @@
             "project": {
               "type": "string"
             },
-            "console": {
+            "workspace": {
               "type": "string"
             },
             "worktree": {
@@ -5583,7 +5813,7 @@
           "required": [
             "type"
           ],
-          "description": "Starts a shell terminal for exactly one of `project` and `console` (both, or neither, is\nrefused: `conflicting_fields`, `field_required`). With `console` it is a console-level\nterminal, started in the home directory; `worktree` and a non-empty `path` are refused\nwith `conflicting_fields`, and an unknown console with `unknown_console`. With `project`\nit starts in the project's directory, or with `worktree` in the project's\nplace in that worktree of its repository (the same scoped root as browsing). A non-empty\n`path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below\nthere instead; a path that is not a folder is refused with `path_not_a_directory`. Answered\nwith `shell_terminal_created`, and broadcast as `shell_terminal_upserted`. `cols` and\n`rows`, given together, are the grid the client will show it at, which the shell starts\nat instead of the daemon's default; a size out of the supported range, or only one of the\ntwo, is ignored (a value outside `u16` fails to read, refusing the request)."
+          "description": "Starts a shell terminal for exactly one of `project` and `workspace` (both, or neither, is\nrefused: `conflicting_fields`, `field_required`). With `workspace` it is a workspace-level\nterminal, started in the home directory; `worktree` and a non-empty `path` are refused\nwith `conflicting_fields`, and an unknown workspace with `unknown_workspace`. With `project`\nit starts in the project's directory, or with `worktree` in the project's\nplace in that worktree of its repository (the same scoped root as browsing). A non-empty\n`path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below\nthere instead; a path that is not a folder is refused with `path_not_a_directory`. Answered\nwith `shell_terminal_created`, and broadcast as `shell_terminal_upserted`. `cols` and\n`rows`, given together, are the grid the client will show it at, which the shell starts\nat instead of the daemon's default; a size out of the supported range, or only one of the\ntwo, is ignored (a value outside `u16` fails to read, refusing the request)."
         },
         {
           "type": "object",
@@ -5869,12 +6099,12 @@
         {
           "type": "object",
           "properties": {
-            "console_id": {
+            "workspace_id": {
               "type": "string"
             },
             "project_id": {
               "type": "string",
-              "description": "Absent makes a task that starts a console session of `console_id`; a project must be\none of that console's."
+              "description": "Absent makes a task that starts a hub session of `workspace_id`; a project must be\none of that workspace's."
             },
             "launch": {
               "$ref": "#/$defs/ScheduledTaskLaunch",
@@ -5912,7 +6142,7 @@
           },
           "required": [
             "type",
-            "console_id",
+            "workspace_id",
             "prompt",
             "schedule"
           ],
@@ -5924,16 +6154,16 @@
             "task": {
               "type": "string"
             },
-            "console_id": {
+            "workspace_id": {
               "type": "string",
-              "description": "Present moves the task to that console; its project stays only when `project_id` is\nabsent and the project belongs to the new console, else `unknown_project`."
+              "description": "Present moves the task to that workspace; its project stays only when `project_id` is\nabsent and the project belongs to the new workspace, else `unknown_project`."
             },
             "project_id": {
               "type": [
                 "string",
                 "null"
               ],
-              "description": "Absent leaves the project alone; an explicit `null` makes a console task; a value makes\na task of that project, which must belong to the resulting console."
+              "description": "Absent leaves the project alone; an explicit `null` makes a workspace task; a value makes\na task of that project, which must belong to the resulting workspace."
             },
             "launch": {
               "$ref": "#/$defs/ScheduledTaskLaunch"
@@ -6306,7 +6536,7 @@
           "description": "The started session's title; absent or blank names it as `open_session` does by default."
         },
         "agent": {
-          "description": "Absent, with no `account` either, leaves it to each run: the project's default agent, else\nthe console's, or the next added agent when none of its accounts can be used. Absent beside\nan account, it is that account's agent.",
+          "description": "Absent, with no `account` either, leaves it to each run: the project's default agent, else\nthe workspace's, or the next added agent when none of its accounts can be used. Absent beside\nan account, it is that account's agent.",
           "$ref": "#/$defs/Agent"
         },
         "account": {
@@ -6314,14 +6544,14 @@
             "string",
             "null"
           ],
-          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run, or another account of the agent when that one cannot be used; an\nexplicit `null` chooses the default account. A run keeps to the account named here."
+          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nworkspace's, at each run, or another account of the agent when that one cannot be used; an\nexplicit `null` chooses the default account. A run keeps to the account named here."
         },
         "model": {
           "type": [
             "string",
             "null"
           ],
-          "description": "Absent inherits the project's (or console's) setting at each run; an explicit `null`\nleaves the choice to the agent; a value pins the model."
+          "description": "Absent inherits the project's (or workspace's) setting at each run; an explicit `null`\nleaves the choice to the agent; a value pins the model."
         },
         "effort": {
           "type": [
@@ -6335,11 +6565,11 @@
           "additionalProperties": {
             "type": "boolean"
           },
-          "description": "The compatibility switches the session holds its own value for, by setting id; one left\nout follows the project's, else the console's, else the agent's value. Absent in a request\nholds none."
+          "description": "The compatibility switches the session holds its own value for, by setting id; one left\nout follows the project's, else the workspace's, else the agent's value. Absent in a request\nholds none."
         },
         "bound_to": {
           "type": "string",
-          "description": "The console session a project task's session reports to; absent for none. Ignored for a\nconsole task."
+          "description": "The hub session a project task's session reports to; absent for none. Ignored for a\nworkspace task."
         }
       },
       "description": "The launch settings of a scheduled task's session, with the rules `open_session` gives the same\nfields: each is checked as `open_session` checks it when the task is saved, and read again at\nevery run."

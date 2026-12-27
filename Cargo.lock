@@ -3868,7 +3868,7 @@ dependencies = [
 
 [[package]]
 name = "octoboard"
-version = "0.2.9"
+version = "0.3.0-beta.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3911,7 +3911,7 @@ dependencies = [
 
 [[package]]
 name = "octoboard-direct"
-version = "0.2.9"
+version = "0.3.0-beta.1"
 dependencies = [
  "base64 0.22.1",
  "boot-time",
@@ -3942,7 +3942,7 @@ dependencies = [
 
 [[package]]
 name = "octoboardd"
-version = "0.2.9"
+version = "0.3.0-beta.1"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
