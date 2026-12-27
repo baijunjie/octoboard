@@ -10,7 +10,11 @@
 
 ## Archive and upload
 
-Use a clean checkout with the [iOS prerequisites](../apps/ios/README.md) and Xcode 26 or newer. Use the existing explicit App ID and paid team. Set `DEVELOPMENT_TEAM` in ignored `apps/ios/project.local.yml`. Have the signing identities and matching push-enabled profiles installed locally before archiving and exporting. Run `pnpm --filter @octoboard/ios test:distribution` to check release guards, license coverage and localized purposes. Resolve missing signing assets separately with the owner. These commands do not request provisioning updates. Keep the App Store Connect team API key separate from the APNs key. Load `ASC_KEY_ID`, `ASC_ISSUER_ID` and absolute `ASC_KEY_PATH` from private local configuration for upload only.
+Use a clean checkout with the [iOS prerequisites](../apps/ios/README.md) and Xcode 26 or newer. Use the existing explicit App ID and paid team. Set `DEVELOPMENT_TEAM` in ignored `apps/ios/project.local.yml`. Run `pnpm --filter @octoboard/ios test:distribution` to check release guards, license coverage and localized purposes.
+
+For archive, export and upload, load `ASC_KEY_ID`, `ASC_ISSUER_ID` and an absolute, readable `ASC_KEY_PATH` from private local configuration. Use an App Store Connect team API key with access to provisioning and cloud signing. Keep it separate from the APNs key. The unsigned check needs no key.
+
+Archive and export pass `-allowProvisioningUpdates` to Xcode. Confirm the local Apple Development identity, the team's existing cloud-managed Apple Distribution certificate and the push capability before starting. Automatic signing can change provisioning assets on Apple's servers, including creating a missing App Store profile. Obtain approval for these changes first. The archive can use development signing. Export signs for App Store Connect using the cloud certificate when its private key is absent locally. If access is denied, check permissions with the account holder before retrying. Export writes a local IPA and leaves the build number available until upload.
 
 ### Desktop companion
 
@@ -33,7 +37,7 @@ pnpm --filter @octoboard/ios testflight export
 
 `check` creates an unsigned device archive with push off by default. It reads only explicit environment settings for push. Keep at least 10 GiB free. Pause on critical memory pressure and resume with `IOS_JOBS=2` after recovery (default 4).
 
-Inspect `apps/ios/build/testflight/0.3.0-1/`. Preserve the signed archive and dSYMs privately. Confirm the IPA's signature, production APNs entitlement, push settings, version and checksum. Development signing on an intermediate archive can differ from the exported IPA. Check the Xcode privacy report and confirm the identity and export answers below. After explicit upload approval, run only for that export:
+Inspect `apps/ios/build/testflight/0.3.0-1/`. Preserve the signed archive and dSYMs privately. Confirm the IPA's signature, production APNs entitlement, push settings, version and checksum. Development signing on an intermediate archive can differ from the exported IPA. Check the Xcode privacy report and confirm the identity and export answers below. After explicit upload approval, run only for that export: Xcode's export logs, `export/Packaging.log` and `$TMPDIR/Octoboard_*.xcdistributionlogs`, contain the Key ID and Issuer ID. Keep them private and share only the IPA.
 
 ```sh
 pnpm --filter @octoboard/ios testflight upload --confirm-upload
