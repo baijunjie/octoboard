@@ -35,7 +35,7 @@ useSeoMeta({
         :key="section"
         class="privacy-section"
       >
-        <span class="privacy-number">0{{ index + 1 }}</span>
+        <span class="privacy-number">{{ String(index + 1).padStart(2, "0") }}</span>
         <div>
           <h2>{{ t(`privacy${section}Title`) }}</h2>
           <p class="preserve-lines">

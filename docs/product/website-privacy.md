@@ -5,8 +5,8 @@
 The privacy page identifies the project's shared author as the operator, using the same name as the developer's
 statement and footer copyright in every language without translating it, and gives `support@octoboard.dev` for
 privacy questions.
-Its last-updated date is the policy revision date, December 27, 2026, displayed in the page's language; it does not
-change with the build time, visit time or visitor's time zone. Its disclosures distinguish:
+The page and its Markdown version show the policy revision date, December 28, 2026, in all 17 languages.
+The date stays the same across builds, visits and time zones. The policy covers the following topics.
 
 - settings stored locally and session data on the computer running the agents. The app does not upload code or conversations
   to servers operated by the project;
@@ -21,7 +21,7 @@ change with the build time, visit time or visitor's time zone. Its disclosures d
   its Google Analytics cookies (see "Analytics consent"); GitHub Pages also logs visitor IP
   addresses for security, with a link to GitHub's privacy statement;
 - information voluntarily supplied through email or GitHub Issues, including the visibility of public issues;
-- desktop SSH connections and the data they leave on the host and the client, described under "Remote connections and data";
+- SSH and direct connections, including what the pairing service can see and retain (see "Remote connections and data").
 - the iPhone and iPad app and its optional push service, including how to request deletion.
 
 The local-data explanation is not a promise that all workflow data remains on one device. There is no separate
@@ -92,7 +92,7 @@ A development build of the site never loads Google Analytics, whatever the answe
 
 ## Remote connections and data
 
-The privacy page describes remote use of a Linux server or another computer the user manages. Sessions and their data
+When a user connects over SSH to a Linux server or another computer they manage, sessions and their data
 stay on the host and the interface travels directly over SSH. The desktop app keeps its saved remote devices and
 downloaded file copies locally. After the user signs in, it asks before adding a key of the device's own: only if the
 user agrees does it keep the device's private SSH key in the macOS login keychain or Windows Credential Manager and add
@@ -100,3 +100,12 @@ the public key to the remote user's authorized keys on the host, and turning tha
 device or changing its host, port or user removes both; if the host cannot be reached then, the page says the app tells
 the user that the public key may still be on it. It does not store the SSH password. See
 `docs/product/remote-daemons.md` and `docs/product/links-and-files-in-a-remote-window.md`.
+
+For direct connections, session traffic passes between the devices. During pairing and reconnection,
+`direct.octoboard.dev` can see IP addresses, timing, room IDs, public keys, candidate addresses and certificate
+fingerprints. Reusing a public key can link attempts. Cloudflare provides the infrastructure and sees the public
+address of each device that uses STUN to discover it.
+
+The service stores no messages or raw addresses. A registration retains room IDs, public keys and hashes for up
+to 24 hours. Abuse prevention counters use rolling windows and UTC calendar days. The service clears expired
+records hourly. Cloudflare can recover deleted records for up to 30 days.

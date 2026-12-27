@@ -242,6 +242,37 @@ test(
   },
 );
 
+function assertDirectPrivacyDisclosure(text: string, language: string, source: string) {
+  for (const term of ["direct.octoboard.dev", "STUN", "Cloudflare"]) {
+    assert.ok(text.includes(term), `${source}: missing ${term}`);
+  }
+  const number = new Intl.NumberFormat(language);
+  for (const duration of [24, 30]) {
+    const digits = number.format(duration);
+    assert.match(text, new RegExp(`(?<!\\p{Nd})${digits}(?!\\p{Nd})`, "u"), `${source}: missing ${digits}`);
+  }
+}
+
+test(
+  "the generated privacy pages disclose direct connections in order and number the tenth section 10",
+  {
+    skip: !existsSync(generatedSitemap)
+      ? "run pnpm --filter @octoboard/web build first"
+      : false,
+  },
+  () => {
+    for (const { code, language } of locales) {
+      const file = localizedPath(code, "privacy/index.html");
+      const page = readFileSync(new URL(file, generatedSitemap), "utf8");
+      const sections = [...page.matchAll(/<section\b[^>]*class="privacy-section"[^>]*>([\s\S]*?)<\/section>/g)]
+        .map(([, section]) => section);
+      assertDirectPrivacyDisclosure(sections[3] ?? "", language, file);
+      assert.ok(sections[4]?.includes("push.octoboard.dev"), file);
+      assert.match(sections[9] ?? "", /class="privacy-number"[^>]*>10<\//, file);
+    }
+  },
+);
+
 test("each locale has a 1200 by 630 share image", () => {
   for (const locale of locales) {
     const bytes = readFileSync(
@@ -452,8 +483,17 @@ test("agent documents follow the pages and carry the download and install inform
     assert.ok(privacy.includes(catalog.privacyRemoteHostsBody));
     assert.ok(privacy.includes(catalog.privacyMobileBody));
     assert.ok(privacy.includes("push.octoboard.dev"));
+    const mobileHeading = `## ${catalog.privacyMobileTitle}\n`;
+    const directHeading = `## ${catalog.privacyDirectTitle}\n`;
+    const pushHeading = `## ${catalog.privacyPushTitle}\n`;
+    const mobileStart = privacy.indexOf(mobileHeading);
+    const directStart = privacy.indexOf(directHeading);
+    const pushStart = privacy.indexOf(pushHeading);
+    assert.ok(mobileStart >= 0 && mobileStart < directStart && directStart < pushStart, locale.code);
+    const direct = privacy.slice(directStart, pushStart);
+    assertDirectPrivacyDisclosure(direct, locale.language, locale.code);
     const values: Record<string, string> = privacyValues(locale.language);
-    for (const key of ["privacyPushBody", "privacyRetentionBody"]) {
+    for (const key of ["privacyDirectBody", "privacyPushBody", "privacyRetentionBody"]) {
       const paragraphs = catalog[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
       assert.doesNotMatch(paragraphs, /[{}]/);
       assert.ok(privacy.includes(paragraphs), `${locale.code}: missing ${key}`);
@@ -632,13 +672,13 @@ test("privacy retention periods match the push service", () => {
   assert.equal(PURGE_INTERVAL, 3600);
 });
 
-test("the policy revision date stays on December 27 across time zones", () => {
+test("the policy revision date stays on December 28 across time zones", () => {
   const previous = process.env.TZ;
   try {
     for (const zone of ["Pacific/Honolulu", "Asia/Tokyo", "UTC"]) {
       process.env.TZ = zone;
-      assert.equal(formatPrivacyDate("en"), "December 27, 2026");
-      assert.equal(formatPrivacyDate("zh-CN"), "2026年12月27日");
+      assert.equal(formatPrivacyDate("en"), "December 28, 2026");
+      assert.equal(formatPrivacyDate("zh-CN"), "2026年12月28日");
     }
   } finally {
     if (previous === undefined) delete process.env.TZ;

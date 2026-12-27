@@ -137,6 +137,7 @@ export const privacySections = [
   "Local",
   "RemoteHosts",
   "Mobile",
+  "Direct",
   "Push",
   "Retention",
   "Agents",
@@ -148,6 +149,7 @@ export const privacySections = [
 export function privacyValues(language: string) {
   const numbers = new Intl.NumberFormat(language);
   return {
+    directHost: "direct.octoboard.dev",
     host: "push.octoboard.dev",
     days: numbers.format(30),
     recoveryDays: numbers.format(30),

@@ -1,5 +1,5 @@
 // A policy revision date, not the time at which a page is built or opened.
-export const privacyUpdatedDate = "2026-12-27";
+export const privacyUpdatedDate = "2026-12-28";
 
 export function formatPrivacyDate(language: string): string {
   return new Intl.DateTimeFormat(language, {
