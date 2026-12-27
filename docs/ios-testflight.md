@@ -8,6 +8,29 @@
 4. Make the desktop beta available on **Settings → Updates → Beta** by the time the TestFlight group receives its matching build. The upload can process privately first. On the computer install the beta and verify the running daemon version. On the phone install with TestFlight. With separate server installations, update the actual SSH target as well. Start with the owner on a real device. Verify foreground, background and locked delivery, generic alerts, tap through app lock, reconnect, revocation and refresh. Confirm ordinary SSH use with notifications denied. Then invite a small external group after Beta App Review.
 5. When both pass, ship desktop 0.3.0 to Stable and Beta, coordinate the approved iOS release with desktop availability and keep the reviewer host running throughout review. Switching back to Stable does not downgrade an upgraded database.
 
+## Direct connection checks before beta distribution
+
+Record results against the same desktop and iOS candidates. Keep missing coverage explicit. A QUIC echo
+test measures reachability. A simulator using substitute storage cannot verify device Keychain behavior.
+
+- Check a fresh install with Direct off and an upgrade from 0.2.9 with existing sessions and SSH devices.
+  Verify protocol mismatch handling and the [caller matrix](../apps/daemon/PROTOCOL.md#caller-matrix).
+  Block distribution if identity checks, invitation expiry and single use, replay protection, owner approval,
+  authorization, revocation, abuse limits or metadata safeguards fail.
+- Pair a signed iPhone with the actual daemon over Wi-Fi and cellular. Test terminal input and output,
+  file transfer, lock and unlock, a network change and a cold start with saved credentials. Record the
+  route, address family, phase, elapsed time and outcome without addresses, identifiers or usable invitations.
+- Check desktop pairing, sleep and wake, firewall and local network permission denial and retry on macOS
+  and Windows. Test a headless Linux host across service restart and SSH logout. Exercise restricted egress,
+  IPv6-only networks, blocked UDP and strict NAT. Verify explicit SSH recovery for reachability failures
+  and no fallback after an identity failure.
+- Confirm that established traffic continues without signaling. Rehearse shutdown using the
+  [service runbook](../apps/direct-worker/README.md) in isolation. Verify online and offline revocation
+  independently of the browser and SSH key. Preserve other devices, SSH and push during recovery.
+- Check the review notes and privacy answers against the [published disclosures](product/website-privacy.md)
+  and actual logging settings. Cover peer addresses, public STUN, self-hosting, retention and how persistent
+  public keys can associate attempts across rooms. Use inert pairing data in screenshots.
+
 ## Archive and upload
 
 Use a clean checkout with the [iOS prerequisites](../apps/ios/README.md) and Xcode 26 or newer. Use the existing explicit App ID and paid team. Set `DEVELOPMENT_TEAM` in ignored `apps/ios/project.local.yml`. Run `pnpm --filter @octoboard/ios test:distribution` to check release guards, license coverage and localized purposes.
