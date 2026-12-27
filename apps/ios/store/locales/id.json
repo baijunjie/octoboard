@@ -4,8 +4,8 @@
     "subtitle": "Kelola agen pemrograman",
     "keywords": "terminal,akses jarak jauh,otomatisasi,tinjauan kode,proyek,SSH",
     "promotionalText": "Tugaskan satu sesi untuk membuat antarmuka dan sesi lain untuk menulis pengujian. Tinjau perubahan dan jawab pertanyaan dari iPhone atau iPad.",
-    "description": "Aplikasi ini memerlukan Octoboard yang berjalan di komputer Anda.\n\nDi komputer Anda, Octoboard menyatukan proyek dan agen pemrograman Anda dalam satu ruang kerja. Beri sesi hub sebuah tujuan. Sesi hub dapat membagi pekerjaan ke beberapa sesi proyek yang berjalan paralel dan mengumpulkan hasilnya. Setiap sesi bisa bekerja di cabangnya sendiri.\n\nGunakan antarmuka terminal asli agen dengan kolom pesan tersendiri, lampiran, dan pintasan. Pantau penggunaan kuota.\n\nJelajahi file dan tinjau perubahan di setiap cabang baris demi baris.\n\nBandingkan kelebihan dan kekurangan di kartu pertanyaan lalu tambahkan syarat Anda.\n\nBandingkan versi melalui metrik, grafik, dan tabel.\n\nHubungkan beberapa komputer melalui SSH. Anda memerlukan komputer yang menjalankan Octoboard dengan agen yang sudah dikonfigurasi dan akses SSH aktif. Aplikasi terhubung langsung ke komputer tersebut. Kode dan percakapan tidak melewati server Octoboard. Agen tetap berkomunikasi dengan penyedia layanan sesuai konfigurasi.",
-    "whatsNew": "Versi perdana iOS mendukung koordinasi agen, terminal asli, pemeriksaan perubahan file, kartu pertanyaan, dan laporan visual melalui SSH."
+    "description": "Aplikasi ini memerlukan Octoboard yang berjalan di komputer Anda.\n\nDi komputer Anda, Octoboard menyatukan proyek dan agen pemrograman Anda dalam satu ruang kerja. Beri sesi hub sebuah tujuan. Sesi hub dapat membagi pekerjaan ke beberapa sesi proyek yang berjalan paralel dan mengumpulkan hasilnya. Setiap sesi bisa bekerja di cabangnya sendiri.\n\nGunakan antarmuka terminal asli agen dengan kolom pesan tersendiri, lampiran, dan pintasan. Pantau penggunaan kuota.\n\nJelajahi file dan tinjau perubahan di setiap cabang baris demi baris.\n\nBandingkan kelebihan dan kekurangan di kartu pertanyaan lalu tambahkan syarat Anda.\n\nBandingkan versi melalui metrik, grafik, dan tabel.\n\nJalankan Octoboard dan siapkan agen di setiap komputer. Untuk terhubung langsung, pindai kode QR dan cocokkan kode di kedua perangkat. Anda juga dapat menggunakan SSH. Kode dan percakapan tidak melewati server Octoboard. Agen tetap berkomunikasi dengan penyedia layanan sesuai konfigurasi.",
+    "whatsNew": "Versi perdana iOS mendukung koordinasi agen, terminal asli, pemeriksaan perubahan file, kartu pertanyaan, dan laporan visual."
   },
   "headlines": [
     "Atur kerja agen\ndi berbagai proyek",
@@ -13,7 +13,7 @@
     "Lihat file dan\nperubahannya sekilas",
     "Bandingkan pilihan\nagar mudah memutuskan",
     "Laporan visual untuk\nmembandingkan hasil",
-    "SSH ke banyak komputer\nTiap PC perlu Octoboard"
+    "Langsung atau via SSH\nTiap PC perlu Octoboard"
   ],
   "demo": {
     "titles": {

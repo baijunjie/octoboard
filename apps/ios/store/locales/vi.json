@@ -4,8 +4,8 @@
     "subtitle": "Quản lý tác tử lập trình",
     "keywords": "lập trình,điều khiển từ xa,kiểm thử,dự án,nhánh,SSH",
     "promotionalText": "Giao một phiên xây dựng giao diện và phiên khác viết bài kiểm thử. Xem lại thay đổi và trả lời câu hỏi ngay trên iPhone hoặc iPad.",
-    "description": "Bạn cần chạy Octoboard trên máy tính để dùng ứng dụng này.\n\nTrên máy tính, Octoboard tập hợp các dự án và tác tử lập trình trong một không gian làm việc. Đặt mục tiêu cho phiên trung tâm để phiên này phân công cho các phiên dự án chạy song song và tổng hợp kết quả. Các phiên có thể làm việc trên những nhánh riêng.\n\nDùng giao diện dòng lệnh gốc của tác tử với ô nhập riêng, tệp đính kèm và phím tắt. Theo dõi hạn mức tài khoản.\n\nDuyệt tệp và xem từng dòng thay đổi trên mỗi nhánh.\n\nSo sánh ưu nhược điểm trong thẻ câu hỏi rồi thêm điều kiện của bạn.\n\nSo sánh các phiên bản qua số liệu, biểu đồ và bảng.\n\nKết nối nhiều máy tính qua SSH. Bạn cần một máy tính đang chạy Octoboard, đã thiết lập tác tử và cho phép truy cập qua SSH. Ứng dụng kết nối trực tiếp với máy tính đó. Mã và nội dung trò chuyện không đi qua máy chủ của Octoboard. Các tác tử vẫn liên lạc với nhà cung cấp theo cấu hình của bạn.",
-    "whatsNew": "Bản iOS đầu tiên cho phép điều phối tác tử, dùng giao diện dòng lệnh gốc, xem thay đổi trong tệp, trả lời câu hỏi và đọc báo cáo trực quan qua SSH."
+    "description": "Bạn cần chạy Octoboard trên máy tính để dùng ứng dụng này.\n\nTrên máy tính, Octoboard tập hợp các dự án và tác tử lập trình trong một không gian làm việc. Đặt mục tiêu cho phiên trung tâm để phiên này phân công cho các phiên dự án chạy song song và tổng hợp kết quả. Các phiên có thể làm việc trên những nhánh riêng.\n\nDùng giao diện dòng lệnh gốc của tác tử với ô nhập riêng, tệp đính kèm và phím tắt. Theo dõi hạn mức tài khoản.\n\nDuyệt tệp và xem từng dòng thay đổi trên mỗi nhánh.\n\nSo sánh ưu nhược điểm trong thẻ câu hỏi rồi thêm điều kiện của bạn.\n\nSo sánh các phiên bản qua số liệu, biểu đồ và bảng.\n\nChạy Octoboard và thiết lập tác tử trên mỗi máy tính. Để kết nối trực tiếp, hãy quét mã QR rồi đối chiếu mã trên hai thiết bị. Bạn cũng có thể kết nối qua SSH. Mã và nội dung trò chuyện không đi qua máy chủ của Octoboard. Các tác tử vẫn liên lạc với nhà cung cấp theo cấu hình của bạn.",
+    "whatsNew": "Bản iOS đầu tiên cho phép điều phối tác tử, dùng giao diện dòng lệnh gốc, xem thay đổi trong tệp, trả lời câu hỏi và đọc báo cáo trực quan."
   },
   "headlines": [
     "Điều phối tác tử\ntrên nhiều dự án",
@@ -13,7 +13,7 @@
     "Xem nhanh các tệp\nvà thay đổi trong dự án",
     "So sánh các phương án\nđể dễ quyết định",
     "Báo cáo trực quan\ngiúp so sánh kết quả",
-    "SSH tới nhiều máy tính\nMỗi máy chạy Octoboard"
+    "Trực tiếp hoặc qua SSH\nMỗi máy chạy Octoboard"
   ],
   "demo": {
     "titles": {

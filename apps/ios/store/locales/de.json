@@ -4,8 +4,8 @@
     "subtitle": "Coding-Agenten verwalten",
     "keywords": "Terminal,Fernzugriff,Programmierung,Automatisierung,Codeprüfung,Projekte,SSH",
     "promotionalText": "Eine Sitzung baut die Oberfläche, eine andere schreibt Tests. Auf deinem iPhone oder iPad kannst du unterwegs Änderungen prüfen und Fragen beantworten.",
-    "description": "Die App setzt voraus, dass Octoboard auf deinem Computer läuft.\n\nMit Octoboard hast du auf deinem Computer deine Projekte und Coding-Agenten in einem Arbeitsbereich. Gib der Hub-Sitzung ein Ziel. Sie kann die Arbeit auf parallel laufende Projektsitzungen verteilen und die Ergebnisse zusammentragen. Jede Sitzung kann auf einem eigenen Branch arbeiten.\n\nNutze die Original-Terminaloberfläche des Agenten mit eigenem Eingabefeld, Anhängen und Kurzbefehlen. Behalte dein Kontingent im Blick.\n\nDurchsuche Dateien und prüfe Änderungen pro Branch Zeile für Zeile.\n\nVergleiche Vor- und Nachteile auf der Fragekarte und ergänze deine Bedingungen.\n\nVergleiche Versionen anhand von Kennzahlen, Diagrammen und Tabellen.\n\nVerbinde mehrere Rechner per SSH. Du brauchst einen Rechner mit laufendem Octoboard, eingerichteten Agenten und SSH-Zugang. Die App verbindet sich direkt mit ihm. Code und Gespräche laufen über keinen Server von Octoboard. Die Agenten kommunizieren je nach Konfiguration mit ihren Anbietern.",
-    "whatsNew": "Die erste iOS-Version bietet projektübergreifende Koordination, native Agenten-Terminals, Dateiänderungen, Fragekarten und visuelle Berichte über SSH."
+    "description": "Die App setzt voraus, dass Octoboard auf deinem Computer läuft.\n\nMit Octoboard hast du auf deinem Computer deine Projekte und Coding-Agenten in einem Arbeitsbereich. Gib der Hub-Sitzung ein Ziel. Sie kann die Arbeit auf parallel laufende Projektsitzungen verteilen und die Ergebnisse zusammentragen. Jede Sitzung kann auf einem eigenen Branch arbeiten.\n\nNutze die Original-Terminaloberfläche des Agenten mit eigenem Eingabefeld, Anhängen und Kurzbefehlen. Behalte dein Kontingent im Blick.\n\nDurchsuche Dateien und prüfe Änderungen pro Branch Zeile für Zeile.\n\nVergleiche Vor- und Nachteile auf der Fragekarte und ergänze deine Bedingungen.\n\nVergleiche Versionen anhand von Kennzahlen, Diagrammen und Tabellen.\n\nStarte Octoboard auf jedem Rechner und richte deine Agenten ein. Scanne für eine direkte Verbindung den QR-Code und vergleiche die Codes auf beiden Geräten. Du kannst auch SSH verwenden. Code und Gespräche laufen über keinen Server von Octoboard. Die Agenten kommunizieren je nach Konfiguration mit ihren Anbietern.",
+    "whatsNew": "Die erste iOS-Version bietet projektübergreifende Koordination, native Agenten-Terminals, Dateiänderungen, Fragekarten und visuelle Berichte."
   },
   "headlines": [
     "Agenten über Projekte\nhinweg koordinieren",
@@ -13,7 +13,7 @@
     "Dateien und Änderungen\nauf einen Blick",
     "Vorschläge vergleichen\nund leichter entscheiden",
     "Visuelle Berichte\nzeigen Trends",
-    "Mehrere Rechner per SSH\nJeweils mit Octoboard"
+    "Direkt oder per SSH\nJeweils mit Octoboard"
   ],
   "demo": {
     "titles": {

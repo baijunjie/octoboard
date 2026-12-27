@@ -4,8 +4,8 @@
     "subtitle": "Agenti di programmazione",
     "keywords": "terminale,sviluppo,accesso remoto,revisione,codice,automazione,progetti,SSH",
     "promotionalText": "Affida a una sessione lo sviluppo dell’interfaccia e a un’altra la scrittura dei test. Controlla le modifiche e rispondi alle domande da iPhone o iPad.",
-    "description": "Per usare l’app devi avviare Octoboard sul computer.\n\nSul computer, Octoboard riunisce progetti e agenti di programmazione in un’unica area di lavoro. Indica un obiettivo alla sessione centrale. Può dividere il lavoro tra le sessioni di progetto che lavorano in parallelo e raccogliere i risultati. Ogni sessione può lavorare su un branch separato.\n\nUsa l’interfaccia nativa dell’agente nel terminale con un campo di testo dedicato, allegati e scorciatoie. Controlla la quota disponibile.\n\nEsplora i file ed esamina le modifiche di ogni branch riga per riga.\n\nConfronta pro e contro nella scheda delle domande e aggiungi le tue condizioni.\n\nConfronta le versioni con indicatori, grafici e tabelle.\n\nCollega più computer via SSH. Serve un computer accessibile via SSH con Octoboard in esecuzione e gli agenti configurati. L’app si collega direttamente al computer. Il codice e le conversazioni non passano dai server di Octoboard. Gli agenti comunicano con i rispettivi fornitori in base alla configurazione.",
-    "whatsNew": "La prima versione per iOS consente di coordinare gli agenti, usare il terminale nativo, verificare file e modifiche, rispondere alle domande e leggere i report via SSH."
+    "description": "Per usare l’app devi avviare Octoboard sul computer.\n\nSul computer, Octoboard riunisce progetti e agenti di programmazione in un’unica area di lavoro. Indica un obiettivo alla sessione centrale. Può dividere il lavoro tra le sessioni di progetto che lavorano in parallelo e raccogliere i risultati. Ogni sessione può lavorare su un branch separato.\n\nUsa l’interfaccia nativa dell’agente nel terminale con un campo di testo dedicato, allegati e scorciatoie. Controlla la quota disponibile.\n\nEsplora i file ed esamina le modifiche di ogni branch riga per riga.\n\nConfronta pro e contro nella scheda delle domande e aggiungi le tue condizioni.\n\nConfronta le versioni con indicatori, grafici e tabelle.\n\nAvvia Octoboard e configura gli agenti su ogni computer. Per connetterti direttamente, scansiona il codice QR e confronta i codici sui due dispositivi. Puoi anche usare SSH. Il codice e le conversazioni non passano dai server di Octoboard. Gli agenti comunicano con i rispettivi fornitori in base alla configurazione.",
+    "whatsNew": "La prima versione per iOS consente di coordinare gli agenti, usare il terminale nativo, verificare file e modifiche, rispondere alle domande e leggere i report."
   },
   "headlines": [
     "Coordina gli agenti\nsu più progetti",
@@ -13,7 +13,7 @@
     "File e modifiche\na colpo d’occhio",
     "Confronta le proposte\ne scegli con facilità",
     "Report visivi per\nconfrontare i risultati",
-    "Più computer via SSH\nOctoboard su ciascuno"
+    "Connessione diretta o SSH\nOctoboard su ciascuno"
   ],
   "demo": {
     "titles": {

@@ -4,8 +4,8 @@
     "subtitle": "Manage your coding agents",
     "keywords": "terminal,remote,development,automation,code review,branches,ssh,projects",
     "promotionalText": "Have one session build the interface and another write tests. Review their changes and answer questions from your iPhone or iPad.",
-    "description": "This app requires Octoboard running on your computer.\n\nOn your computer, Octoboard brings your coding agents and projects into one workspace. Give a hub session a goal. It can split the work across parallel project sessions and collect the results. Each session can work on its own branch.\n\nUse your agent’s native terminal UI with a separate composer, attachments and shortcuts. Check account usage as you work.\n\nBrowse files, see additions and deletions on each branch and inspect diffs line by line.\n\nCompare trade-offs on a question card. Pick the recommended option or add your own conditions.\n\nCompare releases using metrics, charts and tables.\n\nConnect to multiple computers over SSH. You need a computer running Octoboard with your coding agents set up and SSH access enabled. The app connects directly to it. Your code and conversations do not pass through Octoboard servers. Agents still communicate with their providers as configured.",
-    "whatsNew": "The first iOS release brings project coordination, native agent terminals, file changes, decision cards and visual reports to iPhone and iPad over SSH."
+    "description": "This app requires Octoboard running on your computer.\n\nOn your computer, Octoboard brings your coding agents and projects into one workspace. Give a hub session a goal. It can split the work across parallel project sessions and collect the results. Each session can work on its own branch.\n\nUse your agent’s native terminal UI with a separate composer, attachments and shortcuts. Check account usage as you work.\n\nBrowse files, see additions and deletions on each branch and inspect diffs line by line.\n\nCompare trade-offs on a question card. Pick the recommended option or add your own conditions.\n\nCompare releases using metrics, charts and tables.\n\nRun Octoboard on each computer and configure your coding agents. To pair directly, scan the QR code and compare the codes on both devices. You can also connect over SSH. Your code and conversations do not pass through Octoboard servers. Agents still communicate with their providers as configured.",
+    "whatsNew": "The first iOS release brings project coordination, native agent terminals, file changes, decision cards and visual reports to iPhone and iPad."
   },
   "headlines": [
     "Coordinate agents\nacross projects",
@@ -13,7 +13,7 @@
     "Project files and changes\nat a glance",
     "Compare agent proposals\nand decide with ease",
     "Visual reports reveal\ntrends and results",
-    "SSH to multiple computers\nRun Octoboard on each"
+    "Direct pairing or SSH\nRun Octoboard on each"
   ],
   "demo": {
     "titles": {

@@ -4,8 +4,8 @@
     "subtitle": "Kodlama ajanlarını yönetin",
     "keywords": "terminal,uzaktan erişim,geliştirme,kod inceleme,otomasyon,proje,SSH",
     "promotionalText": "Bir oturuma arayüzü, diğerine testleri yazma görevini verin. iPhone veya iPad’inizden değişiklikleri inceleyin ve soruları yanıtlayın.",
-    "description": "Uygulamayı kullanmak için bilgisayarınızda Octoboard çalışmalıdır.\n\nBilgisayarınızda Octoboard, kodlama ajanlarınızı ve projelerinizi tek bir çalışma alanında toplar. Hedefinizi merkez oturumuna iletin. Bu oturum görevleri paralel çalışan proje oturumlarına dağıtıp sonuçları toplayabilir. Her oturum kendi dalında çalışabilir.\n\nAjanın kendi terminal arayüzünü ayrı bir giriş alanı, ekler ve kısayollarla kullanın. Kota kullanımını izleyin.\n\nDosyalara göz atın ve her daldaki değişiklikleri satır satır inceleyin.\n\nSoru kartında seçeneklerin artı ve eksilerini karşılaştırıp koşullarınızı ekleyin.\n\nÖlçümler, grafikler ve tablolarla sürümleri karşılaştırın.\n\nSSH ile birden çok bilgisayara bağlanın. Octoboard’un çalıştığı, ajanların yapılandırıldığı ve SSH erişiminin açık olduğu bir bilgisayar gerekir. Uygulama doğrudan bu bilgisayara bağlanır. Kodunuz ve konuşmalarınız Octoboard sunucularından geçmez. Ajanlar ayarlarına göre hizmet sağlayıcılarıyla iletişim kurar.",
-    "whatsNew": "İlk iOS sürümü SSH üzerinden ajanları koordine etmeyi, yerel terminali kullanmayı, dosya değişikliklerini incelemeyi, soruları yanıtlamayı ve görsel raporları okumayı destekler."
+    "description": "Uygulamayı kullanmak için bilgisayarınızda Octoboard çalışmalıdır.\n\nBilgisayarınızda Octoboard, kodlama ajanlarınızı ve projelerinizi tek bir çalışma alanında toplar. Hedefinizi merkez oturumuna iletin. Bu oturum görevleri paralel çalışan proje oturumlarına dağıtıp sonuçları toplayabilir. Her oturum kendi dalında çalışabilir.\n\nAjanın kendi terminal arayüzünü ayrı bir giriş alanı, ekler ve kısayollarla kullanın. Kota kullanımını izleyin.\n\nDosyalara göz atın ve her daldaki değişiklikleri satır satır inceleyin.\n\nSoru kartında seçeneklerin artı ve eksilerini karşılaştırıp koşullarınızı ekleyin.\n\nÖlçümler, grafikler ve tablolarla sürümleri karşılaştırın.\n\nHer bilgisayarda Octoboard’u çalıştırıp ajanları ayarlayın. Doğrudan bağlanmak için QR kodunu tarayın ve iki cihazdaki kodları karşılaştırın. SSH ile de bağlanabilirsiniz. Kodunuz ve konuşmalarınız Octoboard sunucularından geçmez. Ajanlar ayarlarına göre hizmet sağlayıcılarıyla iletişim kurar.",
+    "whatsNew": "İlk iOS sürümü ajanları koordine etmeyi, yerel terminali kullanmayı, dosya değişikliklerini incelemeyi, soruları yanıtlamayı ve görsel raporları okumayı destekler."
   },
   "headlines": [
     "Birden çok projede\najanları koordine edin",
@@ -13,7 +13,7 @@
     "Dosyalar ve değişiklikler\ntek bakışta",
     "Seçenekleri kıyaslayın\nkolay karar verin",
     "Görsel raporlarla\nsonuçları karşılaştırın",
-    "SSH ile birden çok PC\nHer birinde Octoboard"
+    "Doğrudan veya SSH ile\nHer birinde Octoboard"
   ],
   "demo": {
     "titles": {
