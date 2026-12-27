@@ -14,36 +14,24 @@ Use a clean checkout with the [iOS prerequisites](../apps/ios/README.md) and Xco
 
 ### Desktop companion
 
-Set five public repository variables for the macOS and Windows release workflows (including SignPath).
-Use the same values in the shell when building locally. Leave all five unset for a push-off desktop build.
-A partial set, a nonproduction environment or disagreement fails validation before packaging.
+The macOS and Windows beta and stable workflows (including SignPath) set `OCTOBOARD_RELEASE_PUSH=1` to load [.env.production](../.env.production) from the release tag. TestFlight archive, export and upload load the same file from their checkout. No GitHub push variables or local push exports are required. For a manual macOS or Windows release, run `OCTOBOARD_RELEASE_PUSH=1 pnpm release` in `apps/desktop` (Bash). Plain `pnpm release` defaults to push off. Linux server builds remain operator-configured.
 
-| Variable | Source |
-|---|---|
-| `OCTOBOARD_PUSH_ENABLED` | `YES` |
-| `OCTOBOARD_PUSH_ORIGIN` | `https://push.octoboard.dev` |
-| `IOS_PRODUCTION_PUSH_ORIGIN` | `https://push.octoboard.dev` |
-| `OCTOBOARD_PUSH_TOPIC` | `dev.octoboard.ios`, matching the app bundle ID and Worker `APNS_TOPIC` |
-| `OCTOBOARD_APS_ENVIRONMENT` | `production`, matching Worker `APNS_ENVIRONMENT` |
+The file contains only public settings. Distribution requires `OCTOBOARD_PUSH_ENABLED=YES`, a canonical lowercase HTTPS `OCTOBOARD_PUSH_ORIGIN` without a path or trailing slash, and `OCTOBOARD_APS_ENVIRONMENT=production`. The topic comes from the Octoboard app's bundle ID in [project.yml](../apps/ios/project.yml). Distribution rejects nonempty environment values that disagree with the file or an explicit `OCTOBOARD_PUSH_TOPIC` that differs from the bundle ID. Change the checked-in settings for a new deployment.
 
-Both beta and stable desktop tags use these variables. TestFlight and App Store archives take the same origins, enable flag and APNs environment from the local shell. The iOS topic comes from the bundle ID.
-The desktop build passes only origin, topic and environment to Rust. Linux server builds remain
-operator-configured. The build checks declared inputs. Verify the actual IPA and deployment separately.
-Keep the provider key and token secret in the service. See [local identity and overrides](product/daemon-command-line.md#push-identity).
+Missing or invalid settings stop packaging. The desktop build passes only origin, topic and environment to Rust. Verify the actual IPA and deployment separately, including the Worker's `APNS_TOPIC` and `APNS_ENVIRONMENT`. Keep the provider key and token secret in the service. See [local identity and overrides](product/daemon-command-line.md#push-identity).
 
 ### TestFlight commands
 
-From the repository root, after loading the independently approved `IOS_PRODUCTION_PUSH_ORIGIN` and the deployment's `OCTOBOARD_PUSH_ORIGIN` into the environment, run each step separately.
+Run each step separately from the repository root.
 
 ```sh
 export IOS_VERSION=0.3.0 IOS_BUILD=1
-export OCTOBOARD_PUSH_ENABLED=YES OCTOBOARD_APS_ENVIRONMENT=production
 pnpm --filter @octoboard/ios testflight check
 pnpm --filter @octoboard/ios testflight archive
 pnpm --filter @octoboard/ios testflight export
 ```
 
-`check` creates an unsigned device archive. With push variables unset it also supports the project's default push-off configuration. Distribution requires both origins to match exactly, as a lowercase HTTPS origin without a path or trailing slash. Verify the actual production deployment separately. A string comparison cannot attest to the server's environment. Keep at least 10 GiB free. Pause on critical memory pressure and resume with `IOS_JOBS=2` after recovery (default 4).
+`check` creates an unsigned device archive with push off by default. It reads only explicit environment settings for push. Keep at least 10 GiB free. Pause on critical memory pressure and resume with `IOS_JOBS=2` after recovery (default 4).
 
 Inspect `apps/ios/build/testflight/0.3.0-1/`. Preserve the signed archive and dSYMs privately. Confirm the IPA's signature, production APNs entitlement, push settings, version and checksum. Development signing on an intermediate archive can differ from the exported IPA. Check the Xcode privacy report and confirm the identity and export answers below. After explicit upload approval, run only for that export:
 

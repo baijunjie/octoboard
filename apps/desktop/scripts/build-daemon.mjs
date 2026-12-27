@@ -26,7 +26,7 @@ import {
 
 import { pushConfig } from "./push-config.mjs";
 
-process.env.OCTOBOARD_DAEMON_PUSH = pushConfig(process.env);
+process.env.OCTOBOARD_DAEMON_PUSH = pushConfig();
 
 const binariesDir = path.join(appDir, "src-tauri", "binaries");
 

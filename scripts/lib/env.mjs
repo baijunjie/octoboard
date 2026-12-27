@@ -4,8 +4,8 @@
 // expansion. Files are read from this checkout's root, in the order given, later ones overriding earlier ones.
 //
 // An empty value counts as unset, in a file and in the real environment alike: a template's `KEY=` must not
-// turn into an empty credential. A real environment variable always wins over a file value, so CI, which sets
-// the variables directly, needs no file.
+// turn into an empty credential. loadEnv and localValue prefer nonempty environment variables. readEnvFile
+// returns only the required file's values so callers can reject conflicting environment settings.
 //
 // Which files a caller reads is the safety mechanism: `.env.secret` holds credentials, so a caller names it
 // only if it needs them. A release-path caller likewise names no file with a `VITE_` entry, since vite inlines
@@ -21,11 +21,14 @@ import { gitWith } from "./git.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+export function readEnvFile(name) {
+  return parse(readFileSync(path.join(repoRoot, name), "utf8"));
+}
+
 export function loadEnv(...names) {
   const fromFiles = {};
   for (const name of names) {
-    const file = path.join(repoRoot, name);
-    if (existsSync(file)) Object.assign(fromFiles, parse(readFileSync(file, "utf8")));
+    if (existsSync(path.join(repoRoot, name))) Object.assign(fromFiles, readEnvFile(name));
   }
   for (const [key, value] of Object.entries(fromFiles)) {
     if (!process.env[key]) process.env[key] = value;

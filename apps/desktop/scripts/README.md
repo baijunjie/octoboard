@@ -15,9 +15,7 @@ in the environment wins.
   `bundle.macOS.infoPlist` in `tauri.macos.conf.json`; the ignored `src-tauri/generated-localizations/` holds the `.lproj/InfoPlist.strings` files
   mapped into bundle resources by `src-tauri/tauri.macos.conf.json`. Its exported `generateNativeLocalizations` is tested by
   `native-localizations.test.mjs`.
-- `push-config.mjs` validates the five [public release settings](../../../docs/ios-testflight.md#desktop-companion)
-  with the TestFlight origin validator and iOS bundle ID. The desktop build passes only the public
-  service JSON in `OCTOBOARD_DAEMON_PUSH` to Cargo. An empty value disables the default.
+- `push-config.mjs` loads the [public release settings](../../../docs/ios-testflight.md#desktop-companion) from `.env.production` when the macOS or Windows workflow sets `OCTOBOARD_RELEASE_PUSH=1`. It shares validation and bundle ID lookup with TestFlight. Local builds read only explicit environment settings and default to push off. The desktop build passes only the public service JSON in `OCTOBOARD_DAEMON_PUSH` to Cargo. An empty value disables the default.
 - `build-daemon.mjs` (`pnpm build:daemon`) — builds `apps/daemon/` in release mode with the UI build embedded
   (building `packages/ui` first when `packages/ui/dist` is missing) and copies it into
   `src-tauri/binaries/` as `octoboardd-<target triple>` (with `.exe` for a Windows target, which Tauri's
@@ -292,8 +290,7 @@ Windows and Linux releases in parallel on their own runners (with Linux, also ru
 the update files in a job of its own, publishes them from another, then starts the website's deployment. Application
 quality checks run locally before creating the tag; release CI does not repeat them, except that a release with Linux
 in it runs the daemon's Linux checks (`.github/workflows/linux-daemon.yml`) and is signed and published only once they
-pass. The manual `pnpm release` and
-`publish-release` path stays available.
+pass. For a manual macOS or Windows release, run `OCTOBOARD_RELEASE_PUSH=1 pnpm release` in Bash before `pnpm publish-release`. Plain `pnpm release` defaults to push off. The release build rejects environment settings that conflict with the checked-in service. Leave `OCTOBOARD_RELEASE_PUSH` unset or empty for local builds with custom push settings. Any other nonempty value besides `1` fails.
 
 By default a tag releases all three platforms. Two things select some: `release:version --platforms <list>` (such as
 `macos` or `macos,linux`) ends the tag's message with a line `Platforms: macos,linux`, which `validate` reads and
@@ -383,8 +380,8 @@ The workflow:
    on `main`, that the repository secrets below are set (the Apple ones, only for macOS; the update key is an
    environment secret `validate` cannot see, so `sign` checks it), and that `Cargo.lock` matches the manifests (`cargo metadata --locked`), which the `--locked` build would otherwise
    find after the build starts. With Windows it checks the signing mode too: the repository variable
-   `WINDOWS_SIGNING` (`none`, `command` or `signpath`; unset is `none`) and what that mode needs. A manual run checks
-   out the tag it names, and every job builds that tag.
+   `WINDOWS_SIGNING` (`none`, `command` or `signpath`; unset is `none`) and what that mode needs. With macOS or Windows it
+   checks the push settings in `.env.production`, skipping a tag older than them with a notice. A manual run checks out the tag it names, and every job builds that tag.
 2. After `validate` passes, the Windows build, `macos` (`macos-26`) and `linux` run in parallel, each only when its
    platform is selected; none waits for another. The Windows build follows `WINDOWS_SIGNING`, which `validate` hands on as
    an output:

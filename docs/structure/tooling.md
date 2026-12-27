@@ -38,11 +38,12 @@ scripts, the checks and the dependencies are in `docs/standards/tooling.md`.
   editable author source, and after changing it or `copyrightYear`, run `pnpm identity:sync`; builds and installation do
   not rewrite these outputs.
 - [`config/holder-floor.txt`](../../config/holder-floor.txt) — the oldest process holder version this build can adopt. The [daemon](../../apps/daemon/src/holder/README.md) and `packages/ui/vite.config.ts` compile it in. The [release scripts](../../apps/desktop/scripts/README.md) validate it and publish it in the update manifests.
+- [`.env.production`](../../.env.production) — public [desktop and TestFlight release settings](../ios-testflight.md#desktop-companion), loaded through `scripts/lib/env.mjs` by `apps/ios/scripts/push-config.mjs`.
 - `config/launchable-extensions.json` — the lists of file extensions the system launches or acts on rather than shows, the one
   source of that security judgement: read by the daemon (`apps/daemon/src/platform/open/mod.rs`), the desktop shell
   (`apps/desktop/src-tauri/src/remote/files/mod.rs`) and the UI (`packages/ui/src/launchable.ts`).
 - `.env.local.example`, `.env.secret.example` — the templates of the gitignored machine-local and release-credential
-  files. `scripts/lib/env.mjs` is the reader; it reads `.env.secret` and `.env.local`.
+  files. `scripts/lib/env.mjs` gives environment values priority for these files. Its `readEnvFile` reads the required public push settings separately so distribution can reject conflicts.
 - `assets/branding/` — brand source artwork that no app serves. `.claude/` holds the agent skills and subagent
   definitions of the repository's workflow.
 
@@ -83,8 +84,8 @@ in the [desktop scripts README](../../apps/desktop/scripts/README.md).
 
 The rules behind these edges are in `docs/standards/tooling.md`, "Scripts".
 
-- Repository scripts depend on nothing in the product code. The desktop scripts (`apps/desktop/scripts/`) import
-  `scripts/lib/env.mjs` and `scripts/lib/git.mjs`, the UI's gallery sweep and the docs' screenshot script import `scripts/verify/lock.mjs` (and through it
+- Repository scripts depend on nothing in the product code. Desktop and iOS scripts import `scripts/lib/env.mjs` and `scripts/lib/git.mjs`. Desktop releases share the TestFlight validator in `apps/ios/scripts/push-config.mjs`.
+  The UI's gallery sweep and the docs' screenshot script import `scripts/verify/lock.mjs` (and through it
   `scripts/verify/process-group.mjs`), and the
   UI's test scripts run `scripts/verify/heavy.mjs`.
 - Reads across package boundaries are declared in `scripts/verify/scope.mjs`, which the verification README explains;
@@ -117,7 +118,7 @@ The rules behind these edges are in `docs/standards/tooling.md`, "Scripts".
 | Need | Entry point |
 |---|---|
 | Run `git` or another command from a script | `scripts/lib/git.mjs` (`git` probes and answers null; `gitChecked` and `gitCheckedWith` require an answer; `gitResult` returns the exit status) |
-| Read env files with environment precedence | `scripts/lib/env.mjs` |
+| Read env files | `scripts/lib/env.mjs` (`loadEnv` for environment precedence, `readEnvFile` for required file values alone) |
 | Update or check generated author fields | `pnpm identity:sync` writes the tracked outputs; `pnpm identity:check` checks for drift without writing |
 | Run the checks a change calls for | `pnpm verify` ([`scripts/verify/`](../../scripts/verify/README.md)) |
 | `pnpm verify` fails with `unregistered write` after a new file write in Rust | The verification README's "Registered writes" and the crate's `registered_writes.json` (beside its path helpers) |

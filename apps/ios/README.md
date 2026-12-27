@@ -190,7 +190,9 @@ set, it signs in to App Store Connect with that API key instead of an Xcode acco
 The default build leaves `CODE_SIGN_ENTITLEMENTS` empty and names no push service. The simulator demo and tests use
 synthetic inputs. No signing changes are needed for the default build.
 
-A future device build needs a signing team, an explicit App ID with Push Notifications enabled and a matching
+TestFlight archive, export and upload read the [public release settings](../../.env.production) shared with desktop releases. The topic comes from the app bundle ID. Conflicting nonempty environment settings stop distribution. The unsigned `testflight check` leaves push off by default. See [distribution steps](../../docs/ios-testflight.md#testflight-commands).
+
+A push-enabled device build needs a signing team, an explicit App ID with Push Notifications enabled and a matching
 profile. The app target's build settings are `OCTOBOARD_PUSH_ENABLED=YES` (selects `Push.entitlements`),
 `OCTOBOARD_PUSH_ORIGIN` (one approved canonical HTTPS origin) and `OCTOBOARD_APS_ENVIRONMENT` (`development` for
 sandbox or `production` for distribution). Verify the signed entitlement against that environment. The daemon

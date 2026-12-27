@@ -49,11 +49,6 @@ on:
         default: all
 
 env:
-  OCTOBOARD_PUSH_ORIGIN: ${{ vars.OCTOBOARD_PUSH_ORIGIN }}
-  IOS_PRODUCTION_PUSH_ORIGIN: ${{ vars.IOS_PRODUCTION_PUSH_ORIGIN }}
-  OCTOBOARD_PUSH_TOPIC: ${{ vars.OCTOBOARD_PUSH_TOPIC }}
-  OCTOBOARD_APS_ENVIRONMENT: ${{ vars.OCTOBOARD_APS_ENVIRONMENT }}
-  OCTOBOARD_PUSH_ENABLED: ${{ vars.OCTOBOARD_PUSH_ENABLED }}
   # The tag the run releases, whichever way it started.
   TAG: ${{ inputs.tag || github.ref_name }}
 
@@ -86,8 +81,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-      - name: Validate desktop push settings against TestFlight
-        run: node --input-type=module -e 'import { pushConfig } from "./apps/desktop/scripts/push-config.mjs"; pushConfig(process.env)'
       # Such as `macos` or `macos,windows,linux`: the input of a manual run, else the tag message's `Platforms:` line.
       # Also the Windows signing mode, which the next step checks.
       - name: Read the platforms
@@ -108,6 +101,14 @@ jobs:
           esac
           echo "Releasing $TAG for $platforms"
           echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+      - name: Validate desktop push settings against TestFlight
+        if: steps.platforms.outputs.platforms != 'linux'
+        run: |
+          if [[ ! -f apps/ios/scripts/push-config.mjs ]]; then
+            echo "::notice::Skipping push validation for a tag without the release push script."
+            exit 0
+          fi
+          node --input-type=module -e 'import { releasePushConfig } from "./apps/ios/scripts/push-config.mjs"; releasePushConfig()'
       - name: Check the tag and the secrets
         env:
           PLATFORMS: ${{ steps.platforms.outputs.platforms }}
@@ -216,6 +217,7 @@ jobs:
       # when one is chosen.
       - name: Build and sign
         env:
+          OCTOBOARD_RELEASE_PUSH: "1"
           WINDOWS_SIGN_COMMAND: ${{ vars.WINDOWS_SIGN_COMMAND }}
         run: pnpm --filter @octoboard/desktop release --arch ${{ matrix.arch }} --no-sign-update
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -311,6 +313,7 @@ jobs:
       # `--no-sign-update` leaves the update archive unsigned, for `sign`.
       - name: Build, sign and notarize
         env:
+          OCTOBOARD_RELEASE_PUSH: "1"
           # Apply the Finder background and icon layout on the macOS release runner.
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}

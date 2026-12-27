@@ -18,23 +18,17 @@ archive="$dir/Octoboard.xcarchive"
 ipa="$dir/export/Octoboard.ipa"
 digest="$dir/export.sha256"
 
-# A generic Release check can omit push. Every distribution step must agree with the approved deployment.
-push=${OCTOBOARD_PUSH_ENABLED-NO}
-origin=${OCTOBOARD_PUSH_ORIGIN-}
-aps=${OCTOBOARD_APS_ENVIRONMENT-production}
-if [[ $action != check || $push != NO || -n $origin ]]; then
-  [[ $push == YES && $aps == production ]] || fail 'Distribution requires push enabled and production APNs.'
-  [[ -n $origin && $origin == "${IOS_PRODUCTION_PUSH_ORIGIN:-}" ]] || fail 'Missing or unapproved production push origin.'
-  node --input-type=module -e '
-    import { checkPushOrigin } from "./scripts/push-origin.mjs";
-    checkPushOrigin(process.argv[1], process.argv[2] === "check");
-  ' "$origin" "$action" || fail 'Expected a canonical production HTTPS origin.'
-fi
+settings=$(node --input-type=module -e '
+  import { releasePushConfig, validatedPushConfig } from "./scripts/push-config.mjs";
+  const config = process.argv[1] === "check" ? validatedPushConfig(process.env, true) : releasePushConfig();
+  console.log(config.enabled, config.environment, config.topic, config.origin);
+' "$action") || fail 'Invalid push configuration.'
+read -r push aps topic origin <<< "$settings"
 
 check_app() {
   local app=$1
   local plist="$app/Info.plist"
-  [[ $(plutil -extract CFBundleIdentifier raw "$plist") == dev.octoboard.ios ]]
+  [[ $(plutil -extract CFBundleIdentifier raw "$plist") == "$topic" ]]
   [[ $(plutil -extract CFBundleShortVersionString raw "$plist") == "$version" ]]
   [[ $(plutil -extract CFBundleVersion raw "$plist") == "$build" ]]
   [[ $(plutil -extract OctoboardPushEnabled raw "$plist") == "$push" ]]

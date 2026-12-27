@@ -10,13 +10,14 @@ const source = (file) => new URL(file, import.meta.url);
 test("distribution refuses missing, nonproduction or inconsistent push configuration before invoking Xcode", (t) => {
   const root = mkdtempSync(path.join(tmpdir(), "testflight-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(path.join(root, "scripts"));
-  copyFileSync(source("push-origin.mjs"), path.join(root, "scripts/push-origin.mjs"));
-  copyFileSync(source("testflight.sh"), path.join(root, "scripts/testflight.sh"));
+  const ios = path.join(root, "apps/ios");
+  const copy = (file) => copyFileSync(source(`../../../${file}`), path.join(root, file));
+  for (const dir of ["apps/ios/scripts", "scripts/lib"]) mkdirSync(path.join(root, dir), { recursive: true });
+  for (const file of ["apps/ios/scripts/testflight.sh", "apps/ios/scripts/push-config.mjs", "apps/ios/project.yml", "scripts/lib/env.mjs", "scripts/lib/git.mjs"]) copy(file);
   const origin = "https://relay.example.org";
   const run = (args, env) => {
     const result = spawnSync("bash", ["scripts/testflight.sh", ...args], {
-      cwd: root,
+      cwd: ios,
       env: { PATH: process.env.PATH, IOS_VERSION: "0.3.0", IOS_BUILD: "1", ...env },
       encoding: "utf8",
     });
@@ -24,25 +25,34 @@ test("distribution refuses missing, nonproduction or inconsistent push configura
     return result.stderr;
   };
   assert.match(run(["upload"], {}), /--confirm-upload/);
-  assert.match(run(["archive"], {}), /requires push/);
+  assert.match(run(["archive"], {}), /ENOENT.*\.env\.production/);
   assert.match(run(["archive"], { IOS_VERSION: "0.3.0-beta.1" }), /Invalid version/);
-  const enabled = { OCTOBOARD_PUSH_ENABLED: "YES", OCTOBOARD_APS_ENVIRONMENT: "production" };
-  assert.match(run(["archive"], enabled), /unapproved/);
-  assert.match(run(["archive"], { ...enabled, OCTOBOARD_APS_ENVIRONMENT: "development" }), /production APNs/);
-  assert.match(run(["export"], { ...enabled, OCTOBOARD_PUSH_ORIGIN: origin }), /unapproved/);
+  const stopBeforeBuild = { IOS_JOBS: "0" };
+  assert.match(run(["check"], stopBeforeBuild), /Set IOS_JOBS/);
+  assert.match(run(["check"], { ...stopBeforeBuild, OCTOBOARD_PUSH_ENABLED: "", OCTOBOARD_APS_ENVIRONMENT: "", OCTOBOARD_PUSH_ORIGIN: "" }), /Set IOS_JOBS/);
+  copy(".env.production");
+  const file = path.join(root, ".env.production");
+  const settings = readFileSync(file, "utf8");
+  assert.match(run(["archive"], stopBeforeBuild), /Set IOS_JOBS/);
+  assert.match(run(["archive"], { OCTOBOARD_APS_ENVIRONMENT: "development" }), /OCTOBOARD_APS_ENVIRONMENT.*development.*production/);
+  assert.match(run(["export"], { OCTOBOARD_PUSH_TOPIC: "other" }), /bundle ID/);
   for (const address of [
     origin, "http://relay.example.dev", "https://localhost", "https://sandbox.example.dev",
     "https://relay.example.dev/path", "https://relay.example.dev:0",
     `https://${"a".repeat(64)}.example.dev`, `https://${"x.".repeat(125)}example.dev`,
   ]) {
-    assert.match(run(["archive"], { ...enabled, OCTOBOARD_PUSH_ORIGIN: address, IOS_PRODUCTION_PUSH_ORIGIN: address }), /canonical production/);
+    writeFileSync(file, settings.replace(/^OCTOBOARD_PUSH_ORIGIN=.*/m, `OCTOBOARD_PUSH_ORIGIN=${address}`));
+    assert.match(run(["archive"], {}), /canonical production/);
   }
-  const dir = path.join(root, "build/testflight/0.3.0-1");
+  copy(".env.production");
+  const dir = path.join(ios, "build/testflight/0.3.0-1");
   mkdirSync(path.join(dir, "export"), { recursive: true });
   writeFileSync(path.join(dir, "export.sha256"), "old digest");
   writeFileSync(path.join(dir, "export/Octoboard.ipa"), "changed");
-  const approved = "https://relay.example.dev";
-  assert.match(run(["upload", "--confirm-upload"], { ...enabled, OCTOBOARD_PUSH_ORIGIN: approved, IOS_PRODUCTION_PUSH_ORIGIN: approved }), /Export missing or changed/);
+  assert.match(run(["upload", "--confirm-upload"], {}), /Export missing or changed/);
+  writeFileSync(file, "OCTOBOARD_PUSH_ENABLED=YES\n");
+  assert.match(run(["archive"], { ...stopBeforeBuild, OCTOBOARD_APS_ENVIRONMENT: "production", OCTOBOARD_PUSH_ORIGIN: "https://relay.example.dev" }), /requires push/);
+  assert.match(run(["check"], stopBeforeBuild), /Set IOS_JOBS/);
 });
 
 test("the distribution notices identify each Swift package pin", () => {
