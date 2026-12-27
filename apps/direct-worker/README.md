@@ -48,6 +48,12 @@ The 4,096-socket guard leaves at least 512 slots for clients, allowing 3,584 idl
 
 ## Production with Workers Builds
 
+After connecting the repository, reopen **Settings → Builds** and verify that **Include paths** contains only
+`apps/direct-worker/*`. Setting the root directory alone leaves the default `*` filter in place.
+Check the dedicated build token under **My Profile → API Tokens** before the first push. Keep Workers Scripts
+edit access on the intended account and the required read permissions only. Check the actual permission list
+even if the dashboard created the token automatically.
+
 After Push passes, follow the [shared checklist and rollback procedure](../../docs/worker-builds.md). Use `octoboard-direct` on Free. For initial provisioning use a placeholder with no public URL. Deploy runtime `DIRECT_MODE=off` and a dedicated random 32-byte lowercase hex secret `DIRECT_RATE_KEY` before connecting. Reserve rate namespaces 27001–27003.
 
 | Setting | Value |
