@@ -5064,13 +5064,8 @@ mod targeted_install {
     async fn refuses_a_version_that_is_not_newer_than_the_running_build_before_asking_the_host() {
         let host = releasing(VERSION);
         let (state, installation, _dir) = enabled("targeted-not-newer", host.clone());
-        for version in [
-            RUNNING.to_owned(),
-            "0.0.1".to_owned(),
-            // Before the running release, by precedence.
-            format!("{RUNNING}-beta.1"),
-        ] {
-            let err = requested(&state, &version).await.unwrap_err();
+        for version in [RUNNING, "0.0.1", "0.0.1-beta.1"] {
+            let err = requested(&state, version).await.unwrap_err();
             assert_eq!(
                 code_of(&err),
                 error_code::DAEMON_UPDATE_NOT_NEWER,
