@@ -122,7 +122,14 @@ toolbar too, so it stays available with the sidebar hidden.
 
 Edit a saved device directly in that column. **Save** validates the fields and **Discard** restores the saved
 values. Switching devices with pending edits asks whether to discard them or keep editing. A demo connection
-without a saved device shows connection controls only. In compact layouts use **More actions** to edit in a sheet.
+without a saved device shows connection controls only. In compact layouts choose **More actions** →
+**Edit** to open the same form in a sheet.
+
+A device paired only through Direct shows just its current name. Enter a name that is nonempty after
+trimming. A device with SSH also offers its SSH fields. Renaming changes the saved device on this
+iPhone or iPad alone. The pairing, keys and connection stay intact. If saving the device fails, the
+app shows an alert and keeps the draft open for another attempt.
+
 In either layout, remove a saved device from **More actions** or by swiping its row left. In two columns **More actions**
 removes the device shown, with the sidebar hidden too.
 **Accounts** in that menu is available once the device is connected and its accounts have loaded.
@@ -396,7 +403,7 @@ device is not offered this.
 
 ### The key in the device's form
 
-Editing a saved device shows **This app's key** with a switch and a footer explaining the key's state: that it is added for
+Editing a saved device with SSH shows **This app's key** with a switch and a footer explaining the key's state: that it is added for
 `user@host` (the address it was added at) and connections sign in with it, that it is not added yet and the next connection asks before adding it,
 or, while off, that turning it on makes the next connection ask. The switch is unavailable while the key is being
 turned off.

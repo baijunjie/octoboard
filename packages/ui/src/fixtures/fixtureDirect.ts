@@ -59,6 +59,25 @@ export function directReply({ scenario, store, fail }: FixtureContext): Handlers
         applyDaemonEvent(store, { type: "direct_device_paired", device });
         break;
       }
+      case "rename": {
+        if (!store.getState().host?.direct_device_rename) {
+          return fail({ code: "direct_forbidden", params: {}, message: "This connection does not have permission to manage direct connection." });
+        }
+        const name = operation.name.trim();
+        // The registration name rule in packages/direct/src/wire.rs.
+        if (!name || [...name].length > 64 || new TextEncoder().encode(name).length > 128 || /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(name)) {
+          return fail({
+            code: "unreadable_request",
+            params: { detail: "Expected a display name of 1 to 64 characters and at most 128 UTF-8 bytes without control characters." },
+            message: "Invalid Direct device name.",
+          });
+        }
+        if (!devices.some(({ device }) => device === operation.device)) {
+          return fail({ code: "direct_unknown_device", params: {}, message: "The device is no longer paired." });
+        }
+        devices = devices.map((device) => device.device === operation.device ? { ...device, name } : device);
+        break;
+      }
       case "revoke": devices = devices.filter((device) => device.device !== operation.device); break;
     }
     revision = "revision-" + ++sequence;

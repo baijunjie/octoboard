@@ -19,7 +19,7 @@ pub(super) fn field_required(field: &str) -> anyhow::Error {
 }
 
 /// A name or title as stored: trimmed, and refused as a missing `field` if that leaves nothing.
-pub(super) fn required_text(field: &str, text: &str) -> Result<String> {
+pub(crate) fn required_text(field: &str, text: &str) -> Result<String> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Err(field_required(field));
@@ -40,7 +40,7 @@ pub(super) fn required_prompt(field: &str, text: &str) -> Result<String> {
 pub(super) const PROJECT_NAME_LIMIT: usize = 100;
 pub(super) const PROJECT_DESCRIPTION_LIMIT: usize = 2_000;
 
-pub(super) fn check_text_length(field: &str, text: &str, limit: usize) -> Result<()> {
+pub(crate) fn check_text_length(field: &str, text: &str, limit: usize) -> Result<()> {
     if text.chars().count() > limit {
         return Err(CodedError::raised(
             error_code::FIELD_TOO_LONG,

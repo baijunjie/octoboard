@@ -29,6 +29,14 @@ pub(in crate::mcp) async fn list_project_branches(
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let project = readable_project(state, caller, arguments)?;
+    list_project_branches_in(state, project, arguments).await
+}
+
+pub(in crate::mcp) async fn list_project_branches_in(
+    state: &Arc<AppState>,
+    project: crate::protocol::Project,
+    arguments: &Map<String, Value>,
+) -> Result<Value> {
     let limit = optional_count(arguments, "limit", 1, MAX_BRANCHES_LIMIT)?
         .unwrap_or(DEFAULT_BRANCHES_LIMIT);
     let offset = optional_count(arguments, "offset", 0, usize::MAX)?.unwrap_or(0);

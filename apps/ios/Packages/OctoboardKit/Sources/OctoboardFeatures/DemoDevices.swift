@@ -30,6 +30,20 @@
   /// Debug builds only.
   public enum DemoDevices {
     #if targetEnvironment(simulator)
+      // A display-only route for the isolated, scripted laptop. It never has keys or contacts a real host.
+      private static func directLaptop() -> Device {
+        var device = Device(id: .init(rawValue: "laptop"), name: "MacBook Pro", user: "", host: "")
+        let record: [String: Any] = [
+          "origin": "wss://demo.invalid", "version": 1, "computerMax": 1, "clientMax": 1,
+          "computer": Data(repeating: 1, count: 32).base64EncodedString(),
+          "device": Data(repeating: 2, count: 32).base64EncodedString(),
+          "room": Data(repeating: 3, count: 32).base64EncodedString(),
+        ]
+        device.direct = try? JSONDecoder().decode(
+          DirectGrant.self, from: JSONSerialization.data(withJSONObject: record))
+        return device
+      }
+
       // Reset-based tests deliberately exercise the ordinary repository on the following non-demo launch.
       static var isolatedLaptop: Bool {
         let defaults = UserDefaults.standard
@@ -286,7 +300,9 @@
       #if targetEnvironment(simulator)
         // Give the scripted client a saved counterpart for the next launch's password prompt.
         if isolatedLaptop { model.saved.demoLaptop = laptop }
-        if isolatedLaptop, let names = StoreDemo.computers {
+        if isolatedLaptop, defaults.bool(forKey: "demoDirectLaptop") {
+          model.saved.save(directLaptop())
+        } else if isolatedLaptop, let names = StoreDemo.computers {
           for (id, name, host) in [("laptop", names[0], "orbit.local"), ("server", names[1], "forge.local")] {
             model.saved.save(
               Device(

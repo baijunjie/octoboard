@@ -1,6 +1,6 @@
 # Access settings
 
-Settings → **Access** covers three independent ways to reach the daemon. Only the desktop application's
+Settings → **Access** covers Direct, browser, SSH and local MCP access. Only the desktop application's
 main window can change these settings. Remote windows and browsers can inspect the settings available
 to them. The owner can also use commands on the target computer (see "Direct connection" and "Browser
 access" in `docs/product/daemon-command-line.md`).
@@ -10,7 +10,8 @@ access" in `docs/product/daemon-command-line.md`).
 The current authenticated snapshot must report `host.direct_access === true` to show this view. The
 flag grants visibility. The window determines which controls appear.
 
-- The main window offers the switch, pairing and revocation.
+- The main window offers the switch, pairing and revocation. Renaming is available when the host
+  also reports `host.direct_device_rename === true`.
 - An SSH window or a browser, even one on the target computer, shows **On** or **Off** in place of the
   switch, the service state while enabled, and any paired devices even while disabled. It identifies the
   target when known and directs the owner there to make changes. Settings search covers the status,
@@ -36,8 +37,16 @@ included in SSH connection details.
 The approving window refreshes its roster. Other connected windows show a public pairing notice.
 Where Direct status is available, the notice can open **Paired devices** with the same permissions as
 a visit to **Access**. A window connected through Direct can only dismiss the notice.
-The list shows name, device kind, current connection, pairing time, last use and source. In the main
-window the owner can revoke a pairing even while the service is offline or switched off.
+The table shows the device name and kind, current connection, pairing time, last use and source.
+In the main window, the row menu offers **Rename** and **Revoke** even while the service is offline
+or switched off.
+
+Renaming changes the label on this computer alone. The pairing and current connection stay intact.
+The name must be nonempty after trimming and fit both 64 Unicode characters and 128 UTF-8 bytes.
+Line breaks, control characters and bidirectional formatting controls are invalid. If the pairing
+has disappeared or the list is stale, the dialog closes and the list refreshes. A failed save
+keeps the name available for another attempt.
+
 Turning off Direct lists the devices that will disconnect and retains pairings. Revoking
 one device removes its pairing. Changes to the affected devices require fresh confirmation. Neither action
 changes SSH or browser access.
@@ -60,9 +69,16 @@ prefix length 8 to 30) and a port of 1024 or higher. Local packets have a TTL of
 The local route gets a 100 ms head start, then public routes compete within the same time limit.
 If the local route is unavailable or unsupported, Direct can still connect over a public route.
 
+## MCP
+
+The main desktop window offers the **MCP** tab when the host reports `host.external_mcp === true`.
+Remote windows, browsers and the iOS app have no MCP controls. See "Access tokens" and
+"Connecting an app" in `docs/product/external-mcp.md`.
+
 ## Browser and SSH
 
-On a host offering Direct, these controls occupy the **Browser and SSH** tab. A remote window shows them read-only.
+When Direct or MCP is also available, these controls occupy the **Browser and SSH** tab.
+A remote window shows them read-only.
 A browser has no Browser and SSH tab. Search selects the tab containing the matching rows.
 The controls retain the behavior described below, in the following groups, without an inner tab strip.
 
@@ -77,7 +93,7 @@ The controls retain the behavior described below, in the following groups, witho
 - **Browser and SSH access key** offers rotation in the main window while either service is available.
   Where there is no browser port the heading is **SSH access key**.
 
-Hosts without Direct use these same groups with no tab strip. A browser on such a host has no Access
+With neither Direct nor MCP available, these groups appear without tabs. A browser without Direct has no Access
 section. The introduction describes how to reach the app on this computer and explains that quitting it
 ends access. A remote window explains where to change the settings. Search matches rows by their group and
 section headings as well as row text.

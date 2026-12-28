@@ -141,8 +141,11 @@ starts it once more binding the port itself: a client that sends the key to the 
 another user who took the port, and that user could then open the next daemon with it. Where a service manager starts
 the next daemon, that one makes a new launch key, and the old one opens nothing.
 
-**On the local HTTP interface**, every request and every
-WebSocket upgrade, passes two checks in turn — except a read of a file of the UI the daemon serves, which passes the
+External MCP clients use a separate loopback port and access tokens. See "Connecting an app" in
+`docs/product/external-mcp.md`.
+
+**On the local HTTP interface** for the app and session helpers, every request and every
+WebSocket upgrade passes two checks in turn — except a read of a file of the UI the daemon serves, which passes the
 first alone (see "The UI the daemon serves" in `docs/product/server-form.md`):
 
 - **Where it comes from.** When a browser makes a request on behalf of a page, the daemon answers `403` unless that page
@@ -180,7 +183,9 @@ on Windows, one whose way in could not be opened — never reads, makes or accep
 The browser port, browser socket and owner pipe accept the owner key or the launch key. With either key
 the client can request SSH connection details and, where supported, Direct status and the paired device
 list. On those shared listeners the daemon refuses other Direct operations with `direct_forbidden`, including issuing or inspecting
-a pending invitation, approving a device and revoking a pairing. It refuses changes to browser or SSH
+a pending invitation, approving a device, renaming a paired device and revoking a pairing.
+External MCP settings and token management are also unavailable on these connections.
+The daemon refuses changes to browser or SSH
 access, browser port changes and owner key rotation over the control connection with
 `remote_access_refused_to_browser`. HTTP requests to rotate the owner key or list or perform the clean-up
 before uninstalling receive `401`. To change access settings, rotate the key or use the clean-up routes,

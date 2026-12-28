@@ -496,6 +496,163 @@ async fn rotating_the_owner_key_revokes_remote_reads_and_preserves_local_pairing
 }
 
 #[tokio::test]
+async fn rename_changes_only_the_named_devices_display_profile_after_commit() {
+    let (state, mut dir) = app_state_for_sockets("direct-device-rename");
+    let keys = Keys::new(dir.to_path_buf(), &state.store);
+    let row = pair_row(&state, &keys);
+    let other = pair_row(&state, &keys);
+    let last_used_at = row.paired_at + 1;
+    state
+        .store
+        .try_direct_write(|db| {
+            db.reconnect_direct(
+                &row.grant,
+                &row.grant,
+                &row.reference,
+                &row.reference,
+                last_used_at,
+            )
+        })
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    install(&state, dir.to_path_buf(), Arc::new(Local::default())).unwrap();
+    let service = state.direct.get().unwrap();
+    let live_grant = service.live.lock().unwrap().rooms[&row.grant.device]
+        .live
+        .clone();
+    let local = control_caller(Admission::local(), CancellationToken::new());
+    let owner = &state.owner_key;
+    owner.enable(&crate::owner_key::path_in(&dir)).unwrap();
+    let query = format!("key={}", owner.current().unwrap());
+    let remote = control_caller(
+        Admission::owner(owner.admit(Some(&query)).unwrap()),
+        CancellationToken::new(),
+    );
+    let list = || async {
+        let DirectResult::Devices { revision, devices } = service
+            .handle(&state, &local, DirectOperation::List)
+            .await
+            .unwrap()
+        else {
+            panic!("a list of paired devices");
+        };
+        (revision, devices)
+    };
+    let (before, original) = list().await;
+    let device = encode(row.grant.device);
+    let rename = |revision: &str, name: &str| DirectOperation::Rename {
+        revision: revision.into(),
+        device: device.clone(),
+        name: name.into(),
+    };
+
+    for (caller, operation, expected) in [
+        (
+            &remote,
+            rename(&before, "Remote rename"),
+            Refusal::Forbidden,
+        ),
+        (&local, rename("stale", "Stale rename"), Refusal::Stale),
+        (&local, rename(&before, " \t"), Refusal::InvalidName),
+        (
+            &local,
+            rename(&before, &"x".repeat(65)),
+            Refusal::InvalidName,
+        ),
+        (
+            &local,
+            rename(&before, &"\u{540d}".repeat(43)),
+            Refusal::InvalidName,
+        ),
+        (
+            &local,
+            rename(&before, "Name\ncontinued"),
+            Refusal::InvalidName,
+        ),
+    ] {
+        let refused = service.handle(&state, caller, operation).await.unwrap_err();
+        assert_eq!(refused, expected);
+    }
+
+    let db = rusqlite::Connection::open(dir.join("octoboard.db")).unwrap();
+    db.execute_batch(
+        "CREATE TRIGGER refuse_profile_change BEFORE UPDATE OF profile ON direct_devices
+         BEGIN SELECT RAISE(ABORT, 'refuse profile change'); END;",
+    )
+    .unwrap();
+    let failed = service
+        .handle(&state, &local, rename(&before, "Write refused"))
+        .await;
+    assert!(matches!(failed, Err(Refusal::Storage(_))), "{failed:?}");
+    let (unchanged, devices) = list().await;
+    assert_eq!(unchanged, before);
+    assert_eq!(
+        serde_json::to_value(devices).unwrap(),
+        serde_json::to_value(original).unwrap()
+    );
+    assert!(state
+        .store
+        .direct_host()
+        .unwrap()
+        .devices
+        .iter()
+        .all(|saved| saved.profile.name == row.profile.name));
+    db.execute_batch("DROP TRIGGER refuse_profile_change")
+        .unwrap();
+    drop(db);
+
+    let mut events = state.subscribe();
+    let DirectResult::Applied { revision } = service
+        .handle(&state, &local, rename(&before, " Travel laptop "))
+        .await
+        .unwrap()
+    else {
+        panic!("an applied rename");
+    };
+    assert_ne!(revision, before);
+    assert!(std::iter::from_fn(|| events.try_recv().ok()).any(
+        |event| matches!(event, Event::DirectAccessChanged { revision: announced } if announced == revision)
+    ));
+
+    let (listed, devices) = list().await;
+    assert_eq!(listed, revision);
+    let renamed = devices.iter().find(|entry| entry.device == device).unwrap();
+    assert_eq!(renamed.name, "Travel laptop");
+    assert_eq!(renamed.paired_at, row.paired_at);
+    assert_eq!(renamed.last_used_at, Some(last_used_at));
+    assert_eq!(
+        devices
+            .iter()
+            .find(|entry| entry.device == encode(other.grant.device))
+            .unwrap()
+            .name,
+        other.profile.name
+    );
+    assert!(!live_grant.is_cancelled());
+
+    stop(&state).await;
+    let reopened = app_state_again(&mut dir);
+    let saved = reopened
+        .store
+        .direct_host()
+        .unwrap()
+        .devices
+        .into_iter()
+        .find(|saved| saved.grant.device == row.grant.device)
+        .unwrap();
+    assert_eq!(saved.profile.name, "Travel laptop");
+    assert!(saved.profile.kind == row.profile.kind);
+    assert!(saved.grant == row.grant);
+    assert_eq!(saved.client, row.client);
+    assert_eq!(saved.admission, row.admission);
+    assert_eq!(saved.reference, row.reference);
+    assert_eq!(saved.shared_owner, row.shared_owner);
+    assert_eq!(saved.paired_at, row.paired_at);
+    assert_eq!(saved.last_used_at, Some(last_used_at));
+}
+
+#[tokio::test]
 async fn retiring_a_corrupt_room_cannot_delete_another_record() {
     let (state, dir) = app_state_for_sockets("direct-key-reference");
     let keys = Keys::new(dir.to_path_buf(), &state.store);

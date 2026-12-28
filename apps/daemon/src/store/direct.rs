@@ -209,6 +209,23 @@ impl DirectWrite<'_> {
         Ok(self.0.commit()?)
     }
 
+    /// Display metadata can change without exchanging the grant or touching its use history.
+    pub(crate) fn rename_direct(self, device: &Device, profile: &Profile) -> Result<()> {
+        valid(Registration::validate_display(&profile.name).is_ok())?;
+        valid(
+            self.0.execute(
+                "UPDATE direct_devices SET profile=?1 WHERE device=?2 AND client=?3 AND room=?4",
+                params![
+                    serde_json::to_string(profile)?,
+                    device.grant.device,
+                    device.client,
+                    device.grant.room
+                ],
+            )? == 1,
+        )?;
+        Ok(self.0.commit()?)
+    }
+
     pub(crate) fn reconnect_direct(
         self,
         previous: &Grant,

@@ -4,7 +4,9 @@
 //! with one scope, and the tools every session shares information and asks the user for a session
 //! with no owner through.
 //!
-//! **Transport is a stdio child process, not an HTTP endpoint the agent connects to.** Each adapter
+//! External connectors use a separate opt-in Streamable HTTP listener with user authority
+//! ([`external`]). For sessions launched by Octoboard the transport is a stdio child process.
+//! Each adapter
 //! registers `octoboardd mcp --session … --kind … --port … --key-file … --token …` as a
 //! `command`-type MCP server, and that child ([`stdio`]) speaks MCP on its stdin/stdout while
 //! forwarding every call to the daemon over loopback HTTP, where [`dispatch`] runs it against the
@@ -22,6 +24,7 @@
 
 pub mod connector_bridge;
 pub(crate) mod dispatch;
+pub(crate) mod external;
 mod legacy;
 mod lookup;
 pub mod stdio;

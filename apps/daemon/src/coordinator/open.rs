@@ -99,7 +99,7 @@ struct StartingSession {
 /// Opens a session and returns it once it has launched: running, or with the launch's refusal
 /// as the error and nothing left behind. For a caller that has nothing to show before the agent
 /// is up — an agent's `open_session` tool, or the approval of a session request — which
-/// would otherwise be told of a session that may yet vanish. The user's own request is
+/// would otherwise be told of a session that may yet vanish. The user's window uses
 /// [`open_session_detached`].
 pub async fn open_session(state: &Arc<AppState>, request: OpenRequest) -> Result<Session> {
     open_session_with(state, request, term::launch).await
@@ -114,6 +114,18 @@ pub(crate) async fn open_session_with(
 ) -> Result<Session> {
     let starting = begin_open(state, request, AccountGate::SignedIn).await?;
     finish_open(&state.commit_job(), starting, launch)
+        .await
+        .map_err(OpenError::into_error)
+}
+
+/// Wait for the launch result as in [`open_session`], with the same sign-in policy
+/// as a user opening a session from a window.
+pub(super) async fn open_for_connector(
+    state: &Arc<AppState>,
+    request: OpenRequest,
+) -> Result<Session> {
+    let starting = begin_open(state, request, AccountGate::OwnOpen).await?;
+    finish_open(&state.commit_job(), starting, term::launch)
         .await
         .map_err(OpenError::into_error)
 }

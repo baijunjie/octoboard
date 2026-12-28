@@ -153,6 +153,8 @@ pub mod error_code {
 
     /// A request that is not valid JSON of a known shape.
     pub const UNREADABLE_REQUEST: Code = Code("unreadable_request");
+    /// A token was revoked before the window could save its new name.
+    pub const EXTERNAL_MCP_TOKEN_REVOKED: Code = Code("external_mcp_token_revoked");
     // Direct management refusals carry no invitation, handle or remote diagnostic.
     pub const DIRECT_UNAVAILABLE: Code = Code("direct_unavailable");
     pub const DIRECT_FORBIDDEN: Code = Code("direct_forbidden");

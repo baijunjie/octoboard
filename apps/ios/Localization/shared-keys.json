@@ -563,6 +563,7 @@
     "dialog.project.gitWorkflow.description",
     "dialog.project.gitWorkflow.sameAsGlobal",
     "dialog.project.gitWorkflow.title",
+    "settings.direct.namePlaceholder",
     "settings.gitWorkflow.delivery.ask",
     "settings.gitWorkflow.delivery.label",
     "settings.gitWorkflow.delivery.merge",

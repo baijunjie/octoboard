@@ -1673,6 +1673,8 @@ extension ControlInput {
     case approve(Approve)
     case reject(Reject)
     case list
+    /// Change only the name the host displays for this pairing.
+    case rename(Rename)
     case revoke(Revoke)
     /// A `kind` this build does not know, which a newer daemon of the same generation may send: ignored.
     case unrecognized(String)
@@ -1693,6 +1695,7 @@ extension ControlInput {
       case .approve: "approve"
       case .reject: "reject"
       case .list: "list"
+      case .rename: "rename"
       case .revoke: "revoke"
       case .unrecognized(let tag): tag
       }
@@ -1710,6 +1713,7 @@ extension ControlInput {
       case "approve": self = .approve(try Approve(from: decoder))
       case "reject": self = .reject(try Reject(from: decoder))
       case "list": self = .list
+      case "rename": self = .rename(try Rename(from: decoder))
       case "revoke": self = .revoke(try Revoke(from: decoder))
       default: self = .unrecognized(tag)
       }
@@ -1724,6 +1728,7 @@ extension ControlInput {
       case .cancel(let value): try value.encode(to: encoder)
       case .approve(let value): try value.encode(to: encoder)
       case .reject(let value): try value.encode(to: encoder)
+      case .rename(let value): try value.encode(to: encoder)
       case .revoke(let value): try value.encode(to: encoder)
       default: break
       }
@@ -1925,6 +1930,39 @@ extension ControlInput {
         try container.encode(exchange, forKey: .exchange)
         try container.encode(device, forKey: .device)
         try container.encode(code, forKey: .code)
+      }
+    }
+
+    /// Change only the name the host displays for this pairing.
+    public struct Rename: Codable, Equatable, Sendable {
+      public var revision: String
+      public var device: String
+      public var name: String
+
+      public init(revision: String, device: String, name: String) {
+        self.revision = revision
+        self.device = device
+        self.name = name
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case revision
+        case device
+        case name
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.revision = try container.decode(String.self, forKey: .revision)
+        self.device = try container.decode(String.self, forKey: .device)
+        self.name = try container.decode(String.self, forKey: .name)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(device, forKey: .device)
+        try container.encode(name, forKey: .name)
       }
     }
 
@@ -3403,6 +3441,12 @@ extension ControlInput {
 
 
   public indirect enum RequestBody: Codable, Equatable, Sendable {
+    case getExternalMcp
+    case setExternalMcp(SetExternalMcp)
+    case issueExternalMcpToken(IssueExternalMcpToken)
+    /// Rename just the grant's display name, keeping the same key and use history.
+    case renameExternalMcpToken(RenameExternalMcpToken)
+    case revokeExternalMcpToken(RevokeExternalMcpToken)
     case createWorkspace(CreateWorkspace)
     case updateWorkspace(UpdateWorkspace)
     case deleteWorkspace(DeleteWorkspace)
@@ -4531,6 +4575,11 @@ extension ControlInput {
     /// The `type` this value is written with.
     public var tag: String {
       switch self {
+      case .getExternalMcp: "get_external_mcp"
+      case .setExternalMcp: "set_external_mcp"
+      case .issueExternalMcpToken: "issue_external_mcp_token"
+      case .renameExternalMcpToken: "rename_external_mcp_token"
+      case .revokeExternalMcpToken: "revoke_external_mcp_token"
       case .createWorkspace: "create_workspace"
       case .updateWorkspace: "update_workspace"
       case .deleteWorkspace: "delete_workspace"
@@ -4714,6 +4763,11 @@ extension ControlInput {
     public init(from decoder: any Decoder) throws {
       let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
       switch tag {
+      case "get_external_mcp": self = .getExternalMcp
+      case "set_external_mcp": self = .setExternalMcp(try SetExternalMcp(from: decoder))
+      case "issue_external_mcp_token": self = .issueExternalMcpToken(try IssueExternalMcpToken(from: decoder))
+      case "rename_external_mcp_token": self = .renameExternalMcpToken(try RenameExternalMcpToken(from: decoder))
+      case "revoke_external_mcp_token": self = .revokeExternalMcpToken(try RevokeExternalMcpToken(from: decoder))
       case "create_workspace": self = .createWorkspace(try CreateWorkspace(from: decoder))
       case "update_workspace": self = .updateWorkspace(try UpdateWorkspace(from: decoder))
       case "delete_workspace": self = .deleteWorkspace(try DeleteWorkspace(from: decoder))
@@ -4896,6 +4950,10 @@ extension ControlInput {
 
     public func encode(to encoder: any Encoder) throws {
       switch self {
+      case .setExternalMcp(let value): try value.encode(to: encoder)
+      case .issueExternalMcpToken(let value): try value.encode(to: encoder)
+      case .renameExternalMcpToken(let value): try value.encode(to: encoder)
+      case .revokeExternalMcpToken(let value): try value.encode(to: encoder)
       case .createWorkspace(let value): try value.encode(to: encoder)
       case .updateWorkspace(let value): try value.encode(to: encoder)
       case .deleteWorkspace(let value): try value.encode(to: encoder)
@@ -5063,6 +5121,100 @@ extension ControlInput {
       }
       var container = encoder.container(keyedBy: DiscriminatorKey.self)
       try container.encode(tag, forKey: .tag)
+    }
+
+    public struct SetExternalMcp: Codable, Equatable, Sendable {
+      public var enabled: Bool
+
+      public init(enabled: Bool) {
+        self.enabled = enabled
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case enabled
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.enabled = try container.decode(Bool.self, forKey: .enabled)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(enabled, forKey: .enabled)
+      }
+    }
+
+    public struct IssueExternalMcpToken: Codable, Equatable, Sendable {
+      public var name: String
+
+      public init(name: String) {
+        self.name = name
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case name
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+      }
+    }
+
+    /// Rename just the grant's display name, keeping the same key and use history.
+    public struct RenameExternalMcpToken: Codable, Equatable, Sendable {
+      public var tokenId: String
+      public var name: String
+
+      public init(tokenId: String, name: String) {
+        self.tokenId = tokenId
+        self.name = name
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case tokenId = "token_id"
+        case name
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.tokenId = try container.decode(String.self, forKey: .tokenId)
+        self.name = try container.decode(String.self, forKey: .name)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tokenId, forKey: .tokenId)
+        try container.encode(name, forKey: .name)
+      }
+    }
+
+    public struct RevokeExternalMcpToken: Codable, Equatable, Sendable {
+      public var tokenId: String
+
+      public init(tokenId: String) {
+        self.tokenId = tokenId
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case tokenId = "token_id"
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.tokenId = try container.decode(String.self, forKey: .tokenId)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tokenId, forKey: .tokenId)
+      }
     }
 
     public struct CreateWorkspace: Codable, Equatable, Sendable {

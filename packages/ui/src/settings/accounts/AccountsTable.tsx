@@ -1,14 +1,13 @@
 import { GripVertical } from "lucide-react";
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useRef } from "react";
 
 import { hasPlanQuota, providerLabel } from "../../agents/providers";
-import { useListMotion } from "../../components/motion/useListMotion";
+import { ACTIONS_CELL, CELL, HEADER, SettingsTable } from "../SettingsTable";
 import { ActionMenu } from "../../components/menus/ActionMenu";
 import type { ActionMenuEntry } from "../../components/menus/menuEntries";
 import { FadeOverflow } from "../../components/text/FadeOverflow";
 import { HelpTip } from "../../components/hint/HelpTip";
 import { DotStatusBadge } from "../../components/status/DotStatusBadge";
-import { FadedScroller, useFadeRegion } from "../../components/scroll/scrollFade";
 import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import type { Account, Agent } from "../../protocol";
@@ -25,12 +24,6 @@ import { AccountSignInHelp } from "./AccountSignInHelp";
 import { useAccountDisabled } from "./useAccountDisabled";
 import { useProviders } from "../../store";
 
-/** The pinned cell's start edge while the table scrolls: the hairline the rows' dividers take, as a shadow since a
- * cell's border is the row divider's. */
-const PINNED_EDGE = "group-data-[overflowing]/accounts:shadow-[inset_var(--hairline-width)_0_0_var(--panel-hairline)] group-data-[overflowing]/accounts:rtl:shadow-[inset_calc(-1*var(--hairline-width))_0_0_var(--panel-hairline)]";
-
-const HEADER = "px-2 py-2 align-middle text-start text-xs font-medium whitespace-nowrap text-app-muted hairline-b";
-
 /** One agent's accounts as a table, a row for each account (`AccountTableRow`, as `children`) under column headers said
  * once: the account (name, plan and email), its usage (left out for a provider that declares no plan quota), its status
  * (login state, with the Log in icon while it is signed out, or "Disabled" while it is turned off), whether it is turned off (the Disable switch), and an actions column that
@@ -43,44 +36,25 @@ export function AccountsTable({ agent, children }: { agent: Agent; children: Rea
   const providers = useProviders();
   // A provider that declares no plan quota has no usage to show, so no Usage column.
   const usage = hasPlanQuota(providers, agent);
-  const region = useFadeRegion({ label: t("settings.accounts.table.scrollLabel", { agent: isolate(providerLabel(t, providers, agent)) }) });
-  const motion = useListMotion<HTMLTableSectionElement>();
-  const pinned = useRef<HTMLTableCellElement>(null);
-  const [pinnedWidth, setPinnedWidth] = useState(0);
-  useLayoutEffect(() => {
-    const cell = pinned.current;
-    if (!cell) return;
-    const measure = () => setPinnedWidth(cell.offsetWidth);
-    const resize = new ResizeObserver(measure);
-    resize.observe(cell);
-    measure();
-    return () => resize.disconnect();
-  }, []);
+  const agentName = isolate(providerLabel(t, providers, agent));
   return (
-    <div className={`group/accounts rounded-lg ${region.ring}`} data-overflowing={region.overflows ? "" : undefined}>
-      <FadedScroller orientation="horizontal" region={region} fade={false} endInset={pinnedWidth}>
-        <table aria-label={t("settings.accounts.table.label", { agent: isolate(providerLabel(t, providers, agent)) })} className={`w-full ${usage ? "min-w-[38rem]" : "min-w-[30rem]"} border-separate border-spacing-0 text-sm`}>
-          <thead>
-            <tr>
-              <th aria-hidden="true" className={`${HEADER} w-px`} />
-              <th scope="col" className={HEADER}>{t("settings.accounts.table.account")}</th>
-              {usage && <th scope="col" className={HEADER}>{t("settings.accounts.table.usage")}</th>}
-              <th scope="col" className={HEADER}>{t("settings.accounts.table.status")}</th>
-              <th scope="col" className={HEADER}>
-                <span className="flex w-max items-center gap-1">
-                  {t("settings.accounts.disable")}
-                  <HelpTip label={t("settings.accounts.disableHelp")}>{t("settings.accounts.disableHiddenExplanationInUse")}</HelpTip>
-                </span>
-              </th>
-              <th ref={pinned} scope="col" className={`${HEADER} ${PINNED_EDGE} sticky end-0 z-1 bg-overlay`}>
-                <span className="sr-only">{t("settings.accounts.table.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody ref={motion}>{children}</tbody>
-        </table>
-      </FadedScroller>
-    </div>
+    <SettingsTable label={t("settings.accounts.table.label", { agent: agentName })}
+      scrollLabel={t("settings.accounts.table.scrollLabel", { agent: agentName })}
+      minWidth={usage ? "min-w-[38rem]" : "min-w-[30rem]"}
+      head={<>
+        <th aria-hidden="true" className={`${HEADER} w-px`} />
+        <th scope="col" className={HEADER}>{t("settings.accounts.table.account")}</th>
+        {usage && <th scope="col" className={HEADER}>{t("settings.accounts.table.usage")}</th>}
+        <th scope="col" className={HEADER}>{t("settings.accounts.table.status")}</th>
+        <th scope="col" className={HEADER}>
+          <span className="flex w-max items-center gap-1">
+            {t("settings.accounts.disable")}
+            <HelpTip label={t("settings.accounts.disableHelp")}>{t("settings.accounts.disableHiddenExplanationInUse")}</HelpTip>
+          </span>
+        </th>
+      </>}>
+      {children}
+    </SettingsTable>
   );
 }
 
@@ -89,8 +63,6 @@ export function AccountsTable({ agent, children }: { agent: Agent; children: Rea
 export function rowActionsTrigger(row: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-account-row="${CSS.escape(row)}"] [data-row-actions] button`);
 }
-
-const CELL = "px-2 py-3 align-middle hairline-b group-last/row:border-b-0";
 
 /** One account's row (`account` null for the agent's default account): its `name` with the plan and, under them, the
  * email it is signed in with (the row's header cell, with the name muted while its quota is used up), a compact usage
@@ -145,7 +117,7 @@ export function AccountTableRow({ agent, account, name, menu, onLogin, onDragSta
         </div>
       </td>
       <td className={CELL}><AccountDisableSwitch agent={agent} account={id} name={name} /></td>
-      <td className={`${CELL} ${PINNED_EDGE} sticky end-0 z-1 bg-overlay`}>
+      <td className={ACTIONS_CELL}>
         <div ref={actions} data-row-actions="" className="flex items-center justify-end gap-1">
           <ActionMenu label={t("settings.accounts.actionsLabel", { name: isolate(name), agent: isolate(providerLabel(t, providers, agent)) })} items={menu} />
         </div>

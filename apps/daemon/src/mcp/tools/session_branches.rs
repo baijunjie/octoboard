@@ -30,6 +30,10 @@ pub(in crate::mcp) async fn list_session_branches(
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let target = session_or_caller(state, caller, arguments)?;
+    for_session(state, target).await
+}
+
+pub(in crate::mcp) async fn for_session(state: &Arc<AppState>, target: Session) -> Result<Value> {
     let (read, inspected) = {
         let (state, target) = (state.clone(), target.clone());
         tokio::task::spawn_blocking(move || {

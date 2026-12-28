@@ -1091,6 +1091,31 @@
             "device": {
               "type": "string"
             },
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "rename"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "device",
+            "name"
+          ],
+          "description": "Change only the name the host displays for this pairing."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
             "kind": {
               "type": "string",
               "const": "revoke"
@@ -1882,6 +1907,87 @@
     },
     "RequestBody": {
       "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "get_external_mcp"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_external_mcp"
+            }
+          },
+          "required": [
+            "type",
+            "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "issue_external_mcp_token"
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "token_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "rename_external_mcp_token"
+            }
+          },
+          "required": [
+            "type",
+            "token_id",
+            "name"
+          ],
+          "description": "Rename just the grant's display name, keeping the same key and use history."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "token_id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "revoke_external_mcp_token"
+            }
+          },
+          "required": [
+            "type",
+            "token_id"
+          ]
+        },
         {
           "type": "object",
           "properties": {

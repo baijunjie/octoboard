@@ -1736,3 +1736,66 @@ async fn a_session_record_says_whether_it_is_idle_after_its_report() {
         .unwrap();
     assert_eq!(get("coordinator").await, false, "coordinator has no parent");
 }
+
+/// A coordinator can follow its child's record on the same tool it already uses to read it.
+#[tokio::test(start_paused = true)]
+async fn get_session_waits_for_the_target_child_and_ignores_another_sessions_change() {
+    let (state, _dir) = peer_state("child-revision-wait");
+    let caller = state.session_record("starter").unwrap();
+    let target = "mine";
+    let first = get_session(&state, &caller, &arguments(json!({ "session": target })))
+        .await
+        .unwrap();
+    assert_eq!(first["yours"], true);
+    assert_eq!(first["timed_out"], false);
+    assert!(first["revision"].as_str().is_some());
+
+    const WAIT_SECONDS: u64 = 4;
+    let args = arguments(json!({
+        "session": target, "since": first["revision"], "timeout_seconds": WAIT_SECONDS
+    }));
+    let waiting = get_session(&state, &caller, &args);
+    tokio::pin!(waiting);
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+    let mut unrelated = state.session_record("loose").unwrap();
+    unrelated.title = "A different session changed".into();
+    state.save_session(&unrelated).unwrap();
+    // Give the awaited child time to remain unchanged before it moves.
+    tokio::time::advance(std::time::Duration::from_secs(WAIT_SECONDS / 2)).await;
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+
+    let mut child = state.session_record(target).unwrap();
+    child.status = SessionStatus::Working;
+    state.save_session(&child).unwrap();
+    let updated = waiting.await.unwrap();
+    assert_eq!(updated["session"], target);
+    assert_eq!(updated["status"], "working");
+    assert_eq!(updated["timed_out"], false);
+    assert_ne!(updated["revision"], first["revision"]);
+}
+
+/// A finite wait returns the record with its original revision if its deadline is reached.
+#[tokio::test(start_paused = true)]
+async fn get_session_marks_an_unchanged_revision_after_the_requested_timeout() {
+    const WAIT_SECONDS: u64 = 2;
+    let (state, _dir) = peer_state("child-revision-timeout");
+    let caller = state.session_record("starter").unwrap();
+    let target = "mine";
+    let initial = get_session(&state, &caller, &arguments(json!({ "session": target })))
+        .await
+        .unwrap();
+    let args = arguments(json!({
+        "session": target, "since": initial["revision"], "timeout_seconds": WAIT_SECONDS
+    }));
+    let waiting = get_session(&state, &caller, &args);
+    tokio::pin!(waiting);
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+    let half_window = std::time::Duration::from_secs(WAIT_SECONDS / 2);
+    tokio::time::advance(half_window).await;
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+    tokio::time::advance(half_window).await;
+    let waited = waiting.await.unwrap();
+    assert_eq!(waited["timed_out"], true);
+    assert_eq!(waited["revision"], initial["revision"]);
+    assert_eq!(waited["status"], initial["status"]);
+}

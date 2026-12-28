@@ -31,6 +31,7 @@ export interface SettingsSearchContext {
    * beyond its switches (null where the daemon offers none, when the section is not listed at all). */
   remoteAccess: RemoteAccess | null;
   direct?: boolean;
+  externalMcp?: boolean;
   /** What each read says of the settings that wait on it, as the section decides it (see `searchReads`): a row with
    * no capability to read from is never counted, and one with it is counted from the answer on. */
   reads: {
@@ -259,6 +260,11 @@ const INDEX = {
   // Direct depends on the authenticated capability. Browser and SSH rows are desktop-only.
   // Remote windows replace the switches with states and omit the system and shared key controls.
   "remote-access": [
+    {
+      id: "remote-access.mcp", group: "settings.externalMcp.label", label: "settings.externalMcp.allow",
+      description: ["settings.externalMcp.lead", "settings.externalMcp.access", "settings.externalMcp.on", "settings.externalMcp.off", "settings.externalMcp.address", "settings.externalMcp.issue", "settings.externalMcp.copyConfig", "settings.externalMcp.tokens"],
+      shown: ({ externalMcp, platform }) => externalMcp === true && platform.kind !== "browser" && windowKind() !== "remote",
+    },
     {
       id: "remote-access.direct", group: "settings.direct.label", label: "settings.direct.allow",
       description: ["settings.direct.off", "settings.direct.on", "settings.direct.service", "settings.direct.pair", "settings.direct.devices"],

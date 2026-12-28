@@ -179,6 +179,7 @@ pub struct SharedState {
     /// The owner key the guard accepts beside `key`, held only by a daemon that runs on its own;
     /// see [`crate::owner_key`]. Never handed to anything the daemon starts.
     pub owner_key: Arc<crate::owner_key::OwnerKey>,
+    pub external_mcp: crate::mcp::external::Access,
     /// Remote access to a daemon that follows the application (Allow remote access): the owner
     /// socket it opens while the setting is on. Offers nothing in any other daemon.
     pub remote_access: crate::coordinator::remote_access::RemoteAccess,
@@ -563,6 +564,7 @@ impl AppState {
             port,
             key,
             owner_key: Arc::default(),
+            external_mcp: Default::default(),
             remote_access: Default::default(),
             remote_push: Default::default(),
             self_exe,

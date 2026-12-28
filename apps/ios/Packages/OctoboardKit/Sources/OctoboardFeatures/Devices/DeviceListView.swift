@@ -20,12 +20,47 @@ private enum DeviceSheet: Identifiable {
   case direct(Device?, scan: Bool = false, paste: Bool = false)
   case form(DeviceDraft)
 
+  var isEditing: Bool {
+    if case .form(let draft) = self { return draft.base != nil }
+    return false
+  }
+
   var id: String {
     switch self {
     case .direct: "direct"
     case .scan: "scan"
     case .form(let draft): "form-\(draft.base?.id.rawValue ?? "new")"
     }
+  }
+}
+
+/// Present a failed edit on the sheet that holds the draft, so the user can retry it.
+private struct StorageProblemAlert: ViewModifier {
+  let saved: SavedDevices
+  let active: Bool
+  @Environment(\.localizer) private var l
+
+  private var problemTitle: String {
+    switch saved.problem?.kind {
+    case .list: l.shared("remoteDaemons.listFailedTitle")
+    case .save: l.shared("remoteDaemons.form.saveFailedTitle")
+    case .remove: l.shared("remoteDaemons.removeFailedTitle")
+    case nil: ""
+    }
+  }
+
+  func body(content: Content) -> some View {
+    content
+      .alert(
+        problemTitle,
+        isPresented: Binding(
+          get: { active && saved.problem != nil }, set: { if active && !$0 { saved.problem = nil } }),
+        presenting: saved.problem
+      ) { _ in
+        Button(l.shared("error.acknowledge"), role: .cancel) {}
+      } message: { problem in
+        Text(verbatim: problem.detail)
+      }
   }
 }
 
@@ -300,14 +335,7 @@ struct DeviceListView<Empty: View>: View {
       } message: { detail in
         Text(verbatim: detail.message.text)
       }
-      .alert(
-        problemTitle, isPresented: Binding(get: { saved.problem != nil }, set: { if !$0 { saved.problem = nil } }),
-        presenting: saved.problem
-      ) { _ in
-        Button(l.shared("error.acknowledge"), role: .cancel) {}
-      } message: { problem in
-        Text(verbatim: problem.detail)
-      }
+      .modifier(StorageProblemAlert(saved: saved, active: sheet?.isEditing != true))
   }
 
   @ToolbarContentBuilder private var addButton: some ToolbarContent {
@@ -374,7 +402,7 @@ struct DeviceListView<Empty: View>: View {
 
   private func detail(_ row: DeviceRowItem, title: String) -> some View {
     Group {
-      if let device = row.device, device.hasSSH {
+      if let device = row.device, device.hasSSH || device.direct != nil {
         DeviceEditor(
           draft: Binding(
             get: {
@@ -525,15 +553,6 @@ struct DeviceListView<Empty: View>: View {
     }
   }
 
-  private var problemTitle: String {
-    switch saved.problem?.kind {
-    case .list: l.shared("remoteDaemons.listFailedTitle")
-    case .save: l.shared("remoteDaemons.form.saveFailedTitle")
-    case .remove: l.shared("remoteDaemons.removeFailedTitle")
-    case nil: ""
-    }
-  }
-
   @ViewBuilder private func sheetContent(_ current: DeviceSheet) -> some View {
     switch current {
     case .direct(let device, let scan, let paste):
@@ -560,9 +579,10 @@ struct DeviceListView<Empty: View>: View {
         onSave: {
           let done = saved.save($0, confirmed: $1, borrowing: $2)
           if draft.base == nil, done { addedDevice = $0 }
-          // A failure is told over the list; a confirmation that no longer holds leaves the form as it is.
-          if done || saved.problem != nil { sheet = nil }
-        }, onCancel: { sheet = nil })
+          if done || (!current.isEditing && saved.problem != nil) { sheet = nil }
+        }, onCancel: { sheet = nil }
+      )
+      .modifier(StorageProblemAlert(saved: saved, active: current.isEditing))
     }
   }
 
@@ -733,7 +753,7 @@ struct DeviceListView<Empty: View>: View {
 
   private func deviceMenu(_ row: DeviceRowItem, place: MenuPlace) -> some View {
     Menu {
-      if place == .row, let device = row.device, device.hasSSH {
+      if place == .row, let device = row.device, device.hasSSH || device.direct != nil {
         Button(l.shared("common.edit"), lucide: .pencil) { sheet = .form(DeviceDraft(device)) }
       }
       Button(l.app("settings.accountsAccess.title"), lucide: .accounts) {

@@ -74,7 +74,7 @@ clap = { version = "4", features = ["derive"] }
 anyhow = "1"
 futures-util = { version = "0.3", default-features = false }
 rusqlite = { version = "0.32", features = ["bundled", "hooks"] }
-rmcp = { version = "3.5", features = ["server", "transport-io"] }
+rmcp = { version = "3.5", features = ["server", "transport-io", "transport-streamable-http-server"] }
 toml = { version = "1.1.6", default-features = false, features = ["parse", "display", "serde"] }
 # Format-preserving edits of a shared Grok `config.toml`. The `toml` crate above parses and
 # compares; it does not keep comments.

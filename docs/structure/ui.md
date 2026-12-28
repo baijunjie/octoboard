@@ -325,7 +325,10 @@ their cascade order does not depend on which screen opened first.
   per-connection Direct capability separately. Where both panels exist, `SettingsTabPanel.tsx` shows either
   `DirectAccessGroup.tsx` or `BrowserAndSshPanel.tsx`. `directHost.ts` identifies the target and whether the surface
   is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for the read-only status and passes the same
-  read-only setting to `directManager.ts`, which handles invitations, polling, confirmation and roster refresh.
+  read-only setting to `directManager.ts`, which handles invitations, polling, confirmation, device renaming and
+  roster refresh. `RemoteAccessSection.tsx` offers `ExternalMcpPanel.tsx` in local desktop windows whose connection
+  advertises `host.external_mcp`. The panel reads the private listener and token status on a current connection snapshot
+  and keeps the issuance secret in its result dialog.
   `DirectPairingNotice.tsx` shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
   `SshLoginGroup.tsx` shows the SSH server state from `useRemoteLogin.ts` in `sshServerWords.ts` terms and the password
   guidance. `AccessSwitchRow.tsx` confirms app and browser access. `ConnectionDetailsRow.tsx` obtains app details from
@@ -592,6 +595,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/standa
 | Open an external address with the platform adapter and shared failure handling | `ExternalLink` (`src/components/text/ExternalLink.tsx`) for application links; `useExternalLinkAction` from the same module for document-owned link markup, and, through its `activate`, for a control that is not an anchor (an icon button) and wants the same open, double-press guard and failure alert |
 | Words that say where keyboard shortcuts apply (the desktop app or this browser) | `useShortcutScopeDescription` (`src/components/hooks/useShortcutScopeDescription.ts`), from the platform adapter's `kind`, independently of where sessions run |
 | A settings section's lead paragraph and the rows under it | `SettingsLead` and `LeadRows` (`src/settings/SettingsLead.tsx`) |
+| A table in Settings with a pinned actions column | `SettingsTable` (`src/settings/SettingsTable.tsx`) gives the account, paired device and MCP token lists shared scrolling and row motion. The caller supplies the columns and rows. |
 | A new row, or a block of a section's own, in Settings | `SettingRow` / `SwitchSettingRow` with a `searchId`, or `SettingsSearchBlock` around the block, and its entry in `SETTINGS_SEARCH_INDEX` (`src/settings/settingsSearch.ts`); a group's `SettingsGroup` `title` is a message key; `LeadRows` takes `hidden`. `src/settings/settingsSearch.test.tsx` fails when a row and the index drift apart; what the entry must carry is in `docs/standards/ui-components.md`, "Shared components to reuse" |
 | An on/off switch in Settings that saves | `SettingSwitch` or `SwitchSettingRow` (`src/settings/SettingRow.tsx`); the `onChange` may return the save, so the switch ignores presses until it settles; `DaemonSwitchSetting` and `GitSection` return nothing and rely on `useSettingsWrite`'s version guard instead |
 | Pin and lock buttons of a session row; its derived state | `PinButton`, `LockButton` and `SessionMarkButtons` (`src/sidebar/MarkButtons.tsx`); `sessionRowModel` (`src/sessions/sessionRowModel.ts`) with the `useSessionRowModel` hook (`src/sidebar/`) |

@@ -299,7 +299,7 @@ confirmations, settings and sessions would each need an owner and an authorizati
 |---|---|---|
 | Daemon | Rust + `tokio` | A single binary that can be deployed straight to a Linux server, which is the whole server form. |
 | PTY | `portable-pty` to open the PTY on Unix, the process started on it by the daemon itself; a pseudoconsole (ConPTY) backend of the daemon's own on Windows | `portable-pty` is from the WezTerm project. On Unix it runs nothing of the caller's in the child before the program, so a launch's process could not enter its cgroup group before its first instruction; the daemon opens the slave and starts the process itself. On Windows it gives no process handle before the process runs and takes no second thread attribute, so the process could not be placed in its job before its first instruction (see "Running on more than one operating system"). |
-| MCP server | `rmcp` | A stdio child process per session, bridging to the daemon over loopback HTTP; see below. |
+| MCP server | `rmcp` | A stdio bridge for each session and a separate, optional Streamable HTTP listener for local user connectors. |
 | Desktop application | Tauri 2 | The daemon ships as a sidecar; native macOS and Windows APIs are callable from the Rust side. |
 | Frontend | React + HeroUI + Tailwind CSS + TypeScript, state in a Zustand store | One component library for the whole UI; a vanilla Zustand store can be read and subscribed to outside React. |
 | Terminal | `xterm.js` | macOS cannot embed a Terminal.app or iTerm window in another application; PTY + `xterm.js` is the standard approach and terminal compatibility is its job. |
@@ -452,14 +452,19 @@ Claude Code alike, and the agent still took input and gave output through the ho
   `config.toml` and `trusted_folders.toml` copies and `hooks/`). Every session starts with the project directory as its
   cwd, so the project's own instruction file, skills, hooks and permissions apply as they normally would. The mechanism
   differs per agent ("Injecting Octoboard into each agent" in `docs/agent-cli-reference.md`).
-- **The MCP server is a child process, not an endpoint the agent dials.** The daemon binary doubles as it
+- **Each Octoboard session runs its own MCP child process.** The daemon binary doubles as that process
   (`octoboardd mcp`), speaking MCP on stdin/stdout and forwarding each call to the daemon over loopback HTTP. A
-  Streamable HTTP endpoint in the daemon was ruled out by the original Codex and Grok Build integrations: Codex's verified MCP injection takes
+  Streamable HTTP endpoint would not work for every session. Codex's verified MCP injection takes
   a `command` and `args`, and Grok's SSRF protection rejects plain HTTP and private addresses alike (also why Grok's
   hooks cannot be HTTP). The session's identity travels in argv
   because Codex exports nothing to an MCP child and Grok's `{{session_id}}` templating does not work; a token issued per
   launch and dropped with the process means a local process that guesses the port cannot reach the tools, and the
   daemon resolves the calling session from the token rather than from an argument.
+- **External connectors act as the user.** They have no session or parent to identify them. A separate, optional
+  Streamable HTTP listener on IPv4 loopback accepts tokens issued by the local user. Keeping this listener separate
+  lets the user stop access or revoke a grant without affecting running sessions. Its catalogue selects user actions
+  and shares session reads with the internal tools, including waiting for progress. Only the local control connection
+  can manage grants. See `apps/daemon/PROTOCOL.md`, "`POST /mcp` on the local connector port".
 - **Structure in tool arguments, natural language in content** (`docs/standards/protocol-and-contracts.md`, "Wire
   types and generated files"). JSON in reply text mixes with prose and code fences, while tool arguments are validated
   against a schema by the agent runtime. Fields a program acts on (status, open items) are arguments; what an agent must

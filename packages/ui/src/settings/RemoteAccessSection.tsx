@@ -16,6 +16,7 @@ import { anyServing, hasBrowserPort, remoteIsAlwaysOn, servedBrowserAddress, ser
 import { BrowserAndSshPanel } from "./BrowserAndSshPanel";
 import { usePlatform } from "../platform/react";
 import { useDirectHost } from "./directHost";
+import { ExternalMcpPanel } from "./ExternalMcpPanel";
 import { DirectAccessGroup } from "./DirectAccessGroup";
 import { SettingsLead } from "./SettingsLead";
 import { sshServerWords } from "./sshServerWords";
@@ -30,7 +31,7 @@ export function AccessContent({ navigation }: { navigation?: SettingsNavigation 
 
 /** Browsers can inspect Direct. Remote windows can also inspect browser and SSH settings. */
 export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "direct" | "ssh" } = {}): React.ReactElement {
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState<"direct" | "ssh" | "mcp">(initialTab);
   const { shows, showsGroup } = useSettingsSearchFilter();
   const t = useT();
   const remoteAccess = useDaemonStore((s) => s.remoteAccess);
@@ -46,6 +47,7 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
 
   const browser = usePlatform().kind === "browser" && !readOnly;
   const direct = useDaemonStore((s) => s.host?.direct_access === true);
+  const mcp = useDaemonStore((s) => s.host?.external_mcp === true) && !browser && !readOnly;
   const host = useDirectHost();
   const browserPort = hasBrowserPort(remoteAccess);
 
@@ -55,29 +57,33 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
       : t("settings.direct.unnamed")}</SettingsLead>
   ) : null;
   const directRows = direct && <DirectAccessGroup readOnly={!host.local} />;
-  if (browser || !remoteAccess) return <>{directLead}{directRows}</>;
+  const mcpRows = mcp && <ExternalMcpPanel />;
+  if (browser || !remoteAccess) return <>{directLead}{directRows}{mcpRows}</>;
   const directShown = shows("remote-access.direct");
   const sshShown = showsGroup("settings.remoteAccess.group.browsers") || showsGroup("settings.remoteAccess.group.login") || showsGroup("settings.remoteAccess.group.app") || showsGroup("settings.remoteAccess.group.key") || showsGroup("settings.remoteAccess.group.sshKey");
-  const selected = !directShown ? "ssh" : !sshShown ? "direct" : tab;
+  const tabs = [
+    ...(direct ? [{ id: "direct", label: t("settings.direct.label"), shown: directShown }] : []),
+    { id: "ssh", label: t("settings.direct.ssh"), shown: sshShown },
+    ...(mcp ? [{ id: "mcp", label: t("settings.externalMcp.label"), shown: shows("remote-access.mcp") }] : []),
+  ];
+  const selected = tabs.find((item) => item.id === tab && item.shown)?.id ?? tabs.find((item) => item.shown)?.id ?? tabs[0].id;
   const accessRows = <BrowserAndSshPanel remoteAccess={remoteAccess} loginOn={loginOn} announce={hasPainted} readOnly={readOnly} />;
   return (
     <>
-      {directLead ?? <SettingsLead>
+      {selected === "mcp" ? <SettingsLead>{t("settings.externalMcp.lead")}</SettingsLead> : directLead ?? <SettingsLead>
         {readOnly
           ? remoteIsAlwaysOn(remoteAccess)
             ? <Message id="settings.remoteAccess.leadRemoteServer" params={{ on: <InlineReference monospace>octoboardd browser on</InlineReference>, off: <InlineReference monospace>octoboardd browser off</InlineReference> }} />
             : <Message id="settings.remoteAccess.leadRemoteApp" />
           : <Message id={browserPort ? "settings.remoteAccess.lead" : "settings.remoteAccess.leadApp"} />}
       </SettingsLead>}
-      {direct ? (
-        <Tabs variant="underline" selectedKey={selected} disabledKeys={!directShown ? ["direct"] : !sshShown ? ["ssh"] : []}
-          onSelectionChange={(key) => setTab(key === "ssh" ? "ssh" : "direct")} className="gap-0">
-          <TextTabStrip label={t("settings.section.access")} underline="hairline" tabs={[
-            { id: "direct", label: t("settings.direct.label") },
-            { id: "ssh", label: t("settings.direct.ssh") },
-          ]} />
-          <SettingsTabPanel id="direct">{directRows}</SettingsTabPanel>
+      {direct || mcp ? (
+        <Tabs variant="underline" selectedKey={selected} disabledKeys={tabs.filter((item) => !item.shown).map((item) => item.id)}
+          onSelectionChange={(key) => setTab(key === "mcp" ? "mcp" : key === "ssh" ? "ssh" : "direct")} className="gap-0">
+          <TextTabStrip label={t("settings.section.access")} underline="hairline" tabs={tabs} />
+          {direct && <SettingsTabPanel id="direct">{directRows}</SettingsTabPanel>}
           <SettingsTabPanel id="ssh">{accessRows}</SettingsTabPanel>
+          {mcp && <SettingsTabPanel id="mcp">{mcpRows}</SettingsTabPanel>}
         </Tabs>
       ) : accessRows}
       {/* Announce changes made in System Settings when the user returns to the window. */}

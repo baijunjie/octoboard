@@ -6,6 +6,16 @@
 
 use serde::Serialize;
 
+/// Public metadata for one user-issued MCP credential. The ID cannot authenticate a request.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize)]
+pub struct ExternalMcpToken {
+    pub id: String,
+    pub name: String,
+    pub created_at: i64,
+    pub last_used_at: Option<i64>,
+}
+
 /// Where remote access and browser access to a daemon that follows the desktop application stand
 /// (`snapshot.remote_access`, `remote_access_updated`), and, in the server form's daemon, where
 /// browser access stands.

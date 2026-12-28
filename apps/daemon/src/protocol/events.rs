@@ -62,6 +62,20 @@ use super::skills::SessionSkill;
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    /// Only the requesting local window receives this reply. Only issuance includes the secret.
+    ExternalMcpStatus {
+        id: Option<String>,
+        enabled: bool,
+        address: Option<String>,
+        /// The saved port when the listener cannot serve there. Never a URL to connect to.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        unavailable_port: Option<u16>,
+        tokens: Vec<super::ExternalMcpToken>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        secret: Option<String>,
+    },
     /// Private reply to `direct`. Never broadcast or included in a snapshot.
     #[allow(dead_code)]
     DirectResult {

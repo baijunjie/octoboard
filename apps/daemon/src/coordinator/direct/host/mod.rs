@@ -510,6 +510,34 @@ impl Service {
         match &op {
             Enable { origin, .. } => self.enable(state, caller, &op, origin).await,
             Issue { detached, .. } => self.issue(state, caller, &op, *detached).await,
+            Rename { .. } => {
+                let service = self.clone();
+                let caller = caller.clone();
+                write_roster(state, move |db, state| {
+                    let mut live = service.live.lock().unwrap();
+                    live.check(&caller, &op)?;
+                    let Rename { device, name, .. } = op else {
+                        unreachable!()
+                    };
+                    let name = name.trim();
+                    Registration::validate_display(name).map_err(|_| Refusal::InvalidName)?;
+                    let row = live
+                        .host
+                        .devices
+                        .iter_mut()
+                        .find(|row| encode(row.grant.device) == device)
+                        .ok_or(Refusal::UnknownDevice)?;
+                    let revision = random()?;
+                    let mut profile = row.profile.clone();
+                    profile.name = name.to_owned();
+                    db.rename_direct(row, &profile).map_err(Refusal::storage)?;
+                    row.profile = profile;
+                    live.revision = revision;
+                    live.notify(state);
+                    live.applied()
+                })
+                .await
+            }
             Approve { .. } | Reject { .. } => self.decide(caller, op).await,
             _ => unreachable!(),
         }

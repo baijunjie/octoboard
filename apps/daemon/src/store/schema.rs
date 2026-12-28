@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 15;
+pub(super) const SCHEMA_VERSION: i64 = 16;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -611,6 +611,26 @@ END;
     };
 }
 
+macro_rules! external_mcp_tables {
+    () => {
+        r#"
+CREATE TABLE external_mcp (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL CHECK (enabled IN (0,1)),
+    port INTEGER CHECK (port BETWEEN 1 AND 65535)
+);
+INSERT INTO external_mcp (id, enabled) VALUES (1, 0);
+CREATE TABLE external_mcp_tokens (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    digest BLOB UNIQUE NOT NULL CHECK (length(digest) = 32),
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+);
+"#
+    };
+}
+
 /// The steps that bring a database up to [`SCHEMA_VERSION`]: `MIGRATIONS[n - 1]` takes a database
 /// at version `n` to version `n + 1`. Each is a batch of SQL that runs in the one transaction of
 /// the whole migration, with foreign keys off, and leaves exactly the shape `SCHEMA` creates (a
@@ -867,10 +887,13 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
      DROP TABLE console_providers;
      DROP TABLE consoles;"
     ),
+    // 15 to 16: user-issued credentials for the external MCP listener.
+    external_mcp_tables!(),
 ];
 
 /// Every table, index and trigger of the current schema.
 pub(super) const SCHEMA: &str = concat!(
+    external_mcp_tables!(),
     direct_tables!(),
     r#"
 CREATE TABLE hosts (
@@ -1749,6 +1772,7 @@ mod tests {
         include_str!("schema/v12.sql"),
         include_str!("schema/v13.sql"),
         include_str!("schema/v14.sql"),
+        include_str!("schema/v15.sql"),
     ];
 
     fn past_database(path: &Path, version: usize) -> Connection {
@@ -1827,6 +1851,21 @@ mod tests {
             drop(Store::open(&path).unwrap_or_else(|e| panic!("v{version}: {e:#}")));
             assert_eq!(master(&path), master(&fresh), "v{version}");
         }
+    }
+
+    #[test]
+    fn migrating_v15_keeps_browser_settings_and_starts_with_no_mcp_access() {
+        let path = temp_db("v15-to-external-mcp");
+        past_database(&path, 15)
+            .execute(
+                "INSERT INTO settings (id, allow_browser_access) VALUES ('singleton', 1)",
+                [],
+            )
+            .unwrap();
+        let store = Store::open(&path).unwrap();
+        assert!(store.allow_browser_access().unwrap());
+        assert_eq!(store.external_mcp_settings().unwrap(), (false, None));
+        assert!(store.external_mcp_tokens().unwrap().is_empty());
     }
 
     #[test]

@@ -659,6 +659,7 @@ async fn run_daemon(
             .serve_clients(server::browser_router(state.clone()));
     }
     if state.does(StartWork::ServingOthers) {
+        mcp::external::restore(&state).await;
         server::direct::start(&state, paths::data_dir());
     }
     let serve = axum::serve(listener, server::router(state.clone()));

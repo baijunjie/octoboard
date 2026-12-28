@@ -44,6 +44,12 @@ pub enum DirectOperation {
         code: String,
     },
     List,
+    /// Change only the name the host displays for this pairing.
+    Rename {
+        revision: String,
+        device: String,
+        name: String,
+    },
     Revoke {
         revision: String,
         device: String,

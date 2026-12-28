@@ -379,8 +379,9 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   becomes active), and takes a change, retires a link and deletes a key only after the repository saved the list.
   A change of sign-in method replaces the link. Its `LinkEvents` accepts prompts and device
   changes only from the current link, and the end of a loan from a retired one too. The iPad sidebar selects a device independently of the workspace. The detail
-  shares `DeviceEditor` with the sheet and holds pending edits across selection confirmations. Its connection
-  action reuses the client. In compact layouts the progress badge shares the row’s tap
+  shares `DeviceEditor` from `DeviceForm.swift` with the sheet and holds pending edits across selection confirmations.
+  Edits to SSH details and Direct-only names use `DeviceDraft` and share the save path in `SavedDevices`.
+  The detail’s connection action reuses the client. In compact layouts the progress badge shares the row’s tap
   target, which asks for confirmation while connecting. Only the current confirmation can stop the attempt.
   Cancellation retires the saved device’s link and closes its prompts.
   A separate button anchored beside the failure reason opens Details. Adding selects the device in columns or opens it in compact layouts.

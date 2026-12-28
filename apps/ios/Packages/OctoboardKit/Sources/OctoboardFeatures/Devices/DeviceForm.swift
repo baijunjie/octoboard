@@ -1,8 +1,8 @@
 import OctoboardTransport
 import SwiftUI
 
-/// The fields of the add and edit form, as typed, with the desktop's validation: the host and the user are required
-/// and hold no whitespace, the port is from 1 to 65535.
+/// The shared add and edit form. A Direct-only record has just its local name to edit.
+/// SSH requires a host and user without whitespace and a port from 1 to 65535.
 struct DeviceDraft: Equatable {
   var name = ""
   var host = ""
@@ -85,14 +85,26 @@ struct DeviceDraft: Equatable {
   /// The key a new device borrows for its first connection.
   var borrowing: BorrowedKey? { borrows ? lender?.lendableKey : nil }
 
-  var isValid: Bool { hostIsValid && userIsValid && portNumber != nil }
+  var directOnly: Bool { base?.direct != nil && base?.hasSSH == false }
+  var isValid: Bool {
+    if directOnly { return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    return hostIsValid && userIsValid && portNumber != nil
+  }
+
+  func device() -> Device? { device(current: base) }
 
   /// The device the fields describe, or nil while they are invalid. An edit keeps the device's id, and how it signs in
   /// and what it keeps about its key as `current`, the device as saved now, has them (as the form opened on, without
   /// it): a key turned off or added while the form was open is not undone by saving it.
-  func device(current: Device? = nil) -> Device? {
-    let saved = current ?? base
-    guard isValid, let portNumber else { return nil }
+  func device(current saved: Device?) -> Device? {
+    guard isValid, base?.id == saved?.id else { return nil }
+    if directOnly {
+      // Keep any route updates made while editing. A removed device or pairing cannot be restored by saving.
+      guard var device = saved, device.direct != nil else { return nil }
+      device.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+      return device
+    }
+    guard let portNumber else { return nil }
     func clean(_ text: String) -> String? {
       let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
       return trimmed.isEmpty ? nil : trimmed
@@ -190,104 +202,32 @@ struct DeviceEditor<Header: View>: View {
         LabelledField(title: l.shared("remoteDaemons.form.name")) {
           TextField(
             l.shared("remoteDaemons.form.name"), text: $draft.name,
-            prompt: Text(verbatim: l.shared("remoteDaemons.form.name.placeholder"))
+            prompt: Text(
+              verbatim: draft.directOnly
+                ? l.shared("settings.direct.namePlaceholder") : l.shared("remoteDaemons.form.name.placeholder"))
           )
           .fieldName(l.shared("remoteDaemons.form.name"))
-        }
-        field(
-          l.shared("remoteDaemons.form.host"), text: $draft.host, valid: draft.hostIsValid,
-          error: "remoteDaemons.form.host.required", keyboard: .url)
-        field(
-          l.shared("remoteDaemons.form.port"), text: $draft.port, valid: draft.portNumber != nil,
-          error: "remoteDaemons.form.port.invalid", keyboard: .number)
-        field(
-          l.shared("remoteDaemons.form.user"), text: $draft.user, valid: draft.userIsValid,
-          error: "report.invalid.required")
-      } header: {
-        FormSectionHeader(title: l.shared("remoteDaemons.form.section.connection"))
-      }
-      if let device = savedDevice, device.authentication == .deviceKey {
-        Section {
-          Text(
-            verbatim: l.app(
-              device.authenticationWithoutDeviceKey == .privateKeyText
-                ? "devices.signIn.deviceKey.keyText" : "devices.signIn.deviceKey"))
-        } header: {
-          Text(verbatim: l.app("devices.signIn.title"))
-        }
-      } else {
-        Section {
-          Picker(l.app("devices.signIn.title"), selection: signInChoice) {
-            Text(l.app("devices.signIn.password")).tag(SignInChoice.password)
-            Text(l.app("devices.signIn.keyText")).tag(SignInChoice.privateKeyText)
-            if !isEditing, draft.borrows || !lenders.isEmpty {
-              Text(l.app("devices.borrow.option")).tag(SignInChoice.otherDeviceKey)
-            }
+          if draft.directOnly, attempted, !draft.isValid {
+            FormError(text: l.shared("dialog.nameRequired"))
           }
-          .pickerStyle(.inline)
-          .systemPickerTint()
-          .labelsHidden()
-          if draft.borrows {
-            LabeledPicker(selection: $draft.lender) {
-              ForEach(lenders) { device in
-                pickerOption(name: device.displayName, detail: keyAccount(device)).tag(Optional(device))
-              }
-            } label: {
-              Text(verbatim: l.app("devices.borrow.source")).foregroundStyle(.primary)
-            }
-            if attempted, let problem = draft.lenderProblem {
-              FormError(text: message(problem))
-            } else if let unreadableLender, unreadableLender == draft.lender {
-              FormError(text: unavailable(unreadableLender))
-            }
-          }
-        } header: {
-          Text(verbatim: l.app("devices.signIn.title"))
-        } footer: {
-          Text(verbatim: signInDescription)
         }
-      }
-      Section {
-        LabelledField(title: l.shared("remoteDaemons.form.octoboardd")) {
-          TextField(
-            l.shared("remoteDaemons.form.octoboardd"), text: $draft.octoboarddPath,
-            prompt: Text(verbatim: l.shared("remoteDaemons.form.octoboardd.placeholder"))
-          )
-          .fieldName(l.shared("remoteDaemons.form.octoboardd"))
-          .plainTextInput()
+        if !draft.directOnly {
+          field(
+            l.shared("remoteDaemons.form.host"), text: $draft.host, valid: draft.hostIsValid,
+            error: "remoteDaemons.form.host.required", keyboard: .url)
+          field(
+            l.shared("remoteDaemons.form.port"), text: $draft.port, valid: draft.portNumber != nil,
+            error: "remoteDaemons.form.port.invalid", keyboard: .number)
+          field(
+            l.shared("remoteDaemons.form.user"), text: $draft.user, valid: draft.userIsValid,
+            error: "report.invalid.required")
         }
       } header: {
-        Text(verbatim: l.shared("remoteDaemons.form.section.advanced"))
-      } footer: {
-        Text(verbatim: l.shared("remoteDaemons.form.octoboardd.description", l.isolated("octoboardd")))
-      }
-      if let device = savedDevice {
-        deviceKeySection(device)
-      }
-      Section {
-        if draft.fingerprint.isEmpty {
-          Text(verbatim: l.app("devices.hostKey.notPinned")).foregroundStyle(.secondary)
-        } else {
-          Text(verbatim: draft.fingerprint)
-            .font(.footnote.monospaced())
-            .textSelection(.enabled)
-          Button(l.shared("common.clear"), role: .destructive) { confirmingPinCleared = true }
-            .alert(l.app("devices.hostKey.clear.title"), isPresented: $confirmingPinCleared) {
-              Button(l.shared("common.clear"), role: .destructive) { draft.fingerprint = "" }
-              Button(l.shared("common.cancel"), role: .cancel) {}
-            } message: {
-              Text(verbatim: l.app("devices.hostKey.clear.message"))
-            }
-        }
-      } header: {
-        Text(verbatim: l.shared("remoteDaemons.form.fingerprint"))
-      } footer: {
-        if draft.fingerprint.isEmpty {
-          Text(verbatim: l.app("devices.hostKey.pinDescription"))
-        } else {
-          Text(verbatim: l.shared("remoteDaemons.form.fingerprint.description"))
+        if !draft.directOnly {
+          FormSectionHeader(title: l.shared("remoteDaemons.form.section.connection"))
         }
       }
+      if !draft.directOnly { sshSections }
     }
     .scrollEdgeFade()
     .sheet(item: $importing) { method in
@@ -356,6 +296,91 @@ struct DeviceEditor<Header: View>: View {
         ToolbarItem(placement: .confirmationAction) {
           Button(isEditing ? l.shared("common.save") : l.shared("common.add"), action: save)
         }
+      }
+    }
+  }
+
+  @ViewBuilder private var sshSections: some View {
+    if let device = savedDevice, device.authentication == .deviceKey {
+      Section {
+        Text(
+          verbatim: l.app(
+            device.authenticationWithoutDeviceKey == .privateKeyText
+              ? "devices.signIn.deviceKey.keyText" : "devices.signIn.deviceKey"))
+      } header: {
+        Text(verbatim: l.app("devices.signIn.title"))
+      }
+    } else {
+      Section {
+        Picker(l.app("devices.signIn.title"), selection: signInChoice) {
+          Text(l.app("devices.signIn.password")).tag(SignInChoice.password)
+          Text(l.app("devices.signIn.keyText")).tag(SignInChoice.privateKeyText)
+          if !isEditing, draft.borrows || !lenders.isEmpty {
+            Text(l.app("devices.borrow.option")).tag(SignInChoice.otherDeviceKey)
+          }
+        }
+        .pickerStyle(.inline)
+        .systemPickerTint()
+        .labelsHidden()
+        if draft.borrows {
+          LabeledPicker(selection: $draft.lender) {
+            ForEach(lenders) { device in
+              pickerOption(name: device.displayName, detail: keyAccount(device)).tag(Optional(device))
+            }
+          } label: {
+            Text(verbatim: l.app("devices.borrow.source")).foregroundStyle(.primary)
+          }
+          if attempted, let problem = draft.lenderProblem {
+            FormError(text: message(problem))
+          } else if let unreadableLender, unreadableLender == draft.lender {
+            FormError(text: unavailable(unreadableLender))
+          }
+        }
+      } header: {
+        Text(verbatim: l.app("devices.signIn.title"))
+      } footer: {
+        Text(verbatim: signInDescription)
+      }
+    }
+    Section {
+      LabelledField(title: l.shared("remoteDaemons.form.octoboardd")) {
+        TextField(
+          l.shared("remoteDaemons.form.octoboardd"), text: $draft.octoboarddPath,
+          prompt: Text(verbatim: l.shared("remoteDaemons.form.octoboardd.placeholder"))
+        )
+        .fieldName(l.shared("remoteDaemons.form.octoboardd"))
+        .plainTextInput()
+      }
+    } header: {
+      Text(verbatim: l.shared("remoteDaemons.form.section.advanced"))
+    } footer: {
+      Text(verbatim: l.shared("remoteDaemons.form.octoboardd.description", l.isolated("octoboardd")))
+    }
+    if let device = savedDevice {
+      deviceKeySection(device)
+    }
+    Section {
+      if draft.fingerprint.isEmpty {
+        Text(verbatim: l.app("devices.hostKey.notPinned")).foregroundStyle(.secondary)
+      } else {
+        Text(verbatim: draft.fingerprint)
+          .font(.footnote.monospaced())
+          .textSelection(.enabled)
+        Button(l.shared("common.clear"), role: .destructive) { confirmingPinCleared = true }
+          .alert(l.app("devices.hostKey.clear.title"), isPresented: $confirmingPinCleared) {
+            Button(l.shared("common.clear"), role: .destructive) { draft.fingerprint = "" }
+            Button(l.shared("common.cancel"), role: .cancel) {}
+          } message: {
+            Text(verbatim: l.app("devices.hostKey.clear.message"))
+          }
+      }
+    } header: {
+      Text(verbatim: l.shared("remoteDaemons.form.fingerprint"))
+    } footer: {
+      if draft.fingerprint.isEmpty {
+        Text(verbatim: l.app("devices.hostKey.pinDescription"))
+      } else {
+        Text(verbatim: l.shared("remoteDaemons.form.fingerprint.description"))
       }
     }
   }
@@ -465,7 +490,8 @@ struct DeviceEditor<Header: View>: View {
 
   /// The messages of the fields a save found invalid, in the form's order.
   private var invalidMessages: [String] {
-    [
+    if draft.directOnly { return [l.shared("dialog.nameRequired")] }
+    return [
       draft.hostIsValid ? nil : "remoteDaemons.form.host.required",
       draft.portNumber != nil ? nil : "remoteDaemons.form.port.invalid",
       draft.userIsValid ? nil : "report.invalid.required",
@@ -473,7 +499,12 @@ struct DeviceEditor<Header: View>: View {
   }
 
   private func save() {
-    guard draft.lenderProblem == nil, let device = draft.device(current: savedDevice) else {
+    let current = savedDevice
+    if isEditing && current == nil || draft.directOnly && current?.direct == nil {
+      cancel()
+      return
+    }
+    guard draft.lenderProblem == nil, let device = draft.device(current: current) else {
       attempted = true
       // The messages appear under their fields, which VoiceOver focus may be nowhere near.
       AccessibilityNotification.Announcement(l.sentences(invalidMessages)).post()

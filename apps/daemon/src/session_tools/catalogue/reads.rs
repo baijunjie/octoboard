@@ -93,6 +93,9 @@ macro_rules! session_record_fields {
 pub(super) const GET_SESSION: ToolDef = ToolDef {
     name: "get_session",
     description: concat!(
+        "Returns a `revision`. Pass it as `since` to wait for a change to the session record, \
+         up to `timeout_seconds` (default 20). Returns the current record with `timed_out` true \
+         if unchanged. New terminal output alone does not end a wait. ",
         "The session's status, plus a tail of what it has printed (the last 8 KiB, or \
          `output_bytes` of it; a session that has ended keeps its last output; `null` if none was \
          kept). With `session` left out it reads this session itself, which is how a session \
@@ -129,6 +132,8 @@ pub(super) const GET_SESSION: ToolDef = ToolDef {
                     "type": "string",
                     "description": "The session's id. Defaults to this session.",
                 },
+                "since": { "type": "string", "description": "The revision from a previous get_session." },
+                "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 60 },
                 "output_bytes": {
                     "type": "integer",
                     "minimum": 1,

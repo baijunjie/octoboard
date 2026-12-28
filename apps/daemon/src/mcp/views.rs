@@ -76,7 +76,7 @@ pub(super) fn describe_session(
     branches: &HashMap<String, Vec<String>>,
     owned: &HashMap<String, usize>,
 ) -> Result<Value> {
-    Ok(describe_session_shown(state, session, caller, branches, owned)?.0)
+    Ok(describe_session_shown(state, session, Some(caller), branches, owned)?.0)
 }
 
 /// [`describe_session`], with the status the description shows, for a caller that decides more
@@ -84,7 +84,7 @@ pub(super) fn describe_session(
 pub(super) fn describe_session_shown(
     state: &Arc<AppState>,
     session: &Session,
-    caller: &Session,
+    caller: Option<&Session>,
     branches: &HashMap<String, Vec<String>>,
     owned: &HashMap<String, usize>,
 ) -> Result<(Value, SessionStatus)> {
@@ -161,7 +161,6 @@ pub(super) fn describe_session_shown(
         // The sessions bound to this one in any status, archived ones included, as the rules on
         // who can own a session and on transferring one count them.
         "owned_sessions": owned.get(&session.id).copied().unwrap_or(0),
-        "yours": session.bound_to.as_deref() == Some(caller.id.as_str()),
         "started_at": session.started_at,
         "ended_at": session.ended_at,
         // Messages sent to this session that are waiting to be written into it, including what is
@@ -181,6 +180,14 @@ pub(super) fn describe_session_shown(
             held
         }),
     });
+    if let Some(caller) = caller {
+        description["yours"] = json!(session.bound_to.as_deref() == Some(caller.id.as_str()));
+    } else {
+        let visible = state.wire_session(session.clone());
+        description["status"] = json!(visible.status);
+        description["interaction"] = json!(visible.interaction);
+        description["pending_question_set"] = json!(visible.pending_question_set);
+    }
     insert_own_launch(&mut description, session);
     Ok((description, shown))
 }
@@ -287,7 +294,7 @@ fn describe_git_status(state: &Arc<AppState>, project: &Project) -> Value {
 }
 
 /// `text` with the credential of any URL in it removed.
-fn without_credentials_in(text: &str) -> String {
+pub(super) fn without_credentials_in(text: &str) -> String {
     text.split(' ')
         .map(|word| {
             let url = word.trim_matches(|c: char| c.is_whitespace() || "'\"`(),".contains(c));

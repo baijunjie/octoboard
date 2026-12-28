@@ -262,6 +262,8 @@ control and terminal upgrades. `src/store/direct.rs` persists the roster. Each r
 protected record in `src/coordinator/direct/host/keys.rs`. The request's `AppState` shares the daemon but
 carries the live grant into SQLite commit checks, including work sent to a blocking thread.
 Revocation cancels the grant under the roster lock before waiting for durable deletion.
+Roster renaming uses the checked write in `src/coordinator/direct/host/mod.rs` and updates the profile through
+`rename_direct` in `src/store/direct.rs`.
 The control writer filters every snapshot and broadcast for the receiving principal. The request classifier in
 `src/protocol/requests.rs` assigns Direct reads and management requests separate rights from `src/authority.rs`.
 
@@ -1338,7 +1340,13 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   memory as a session is given it at launch, which both of those embed, `page_guide.rs` the
   topics of the `page_guide` tool (the component schemas from `protocol/page_content/` and the tool-only
   image file bindings; its `forms` topic says a page takes no form and points to `ask_questions`), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
-- `src/mcp/` — the Octoboard MCP server a session drives Octoboard with, over the catalogue in `src/session_tools/`:
+- `src/mcp/` — the MCP servers for sessions and external connectors. The session server uses the catalogue in
+  `src/session_tools/`.
+  - `external/` serves the independent loopback Streamable HTTP `/mcp` endpoint with user authority. `mod.rs` owns
+    the listener and token lifecycle. `restore` runs at daemon startup and `manage` handles the private management
+    requests admitted by `src/server/control/mod.rs`. `src/store/external_mcp.rs` persists the listener settings
+    and token digests. `catalogue.rs` explicitly selects the user tools, and `tools.rs` uses the shared MCP reads
+    and sends user operations through `coordinator::handle_for_connector`, which can wait for an agent launch to finish.
   - `dispatch.rs` checks and runs one call through the same coordinator and reporting functions the control socket uses.
   - `tools/` has one file per tool or small group of related tools, named for it — for example `sessions.rs`,
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
@@ -1350,9 +1358,10 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
     scheduled task tools of a hub session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads
-    (`reads.rs`, `project_changes.rs`, `project_branches.rs`, `session_branches.rs`). Two files are shared wording and
-    helpers rather than tools: `relaunch.rs` (what the tools that relaunch a session tell the caller) and
-    `project_browse.rs` (which project a repository read may touch, and running its browse request).
+    (`reads.rs`, `project_changes.rs`, `project_branches.rs`, `session_branches.rs`). `reads::session_details`
+    shares session revision and progress waiting between the internal and external `get_session` tools.
+    `relaunch.rs` supplies the wording of relaunch results. `project_browse.rs` resolves the project a repository
+    read may touch and runs its browse request.
   - `lookup.rs` reads the arguments of a call (including the per-agent ones) and finds the records they name,
     `resolve_account` and `page_bounds` among them; `views.rs` describes a session, project or workspace back to the
     agent and holds the result fields tools share.
@@ -1479,6 +1488,9 @@ them is `docs/README.md`, "Coding conventions".
   conventions". The body of an HTTP route that only the daemon's own subcommands read (`POST /restart-check`,
   `POST /revert-gate/:session`, `POST /git-ref/:session`) is defined in the module that handles it, without the `TS` and
   `JsonSchema` derives, and is documented in `apps/daemon/PROTOCOL.md`.
+  `src/mcp/external/catalogue.rs` embeds `contracts/protocol/control-input.schema.json` at compile time for tools backed
+  by control requests. After regenerating that schema, use a separate `pnpm test:rust -p octoboardd mcp::external`
+  invocation to check `tools/list` with the updated inputs.
 - A new code the daemon names a failure or notice by: a `pub const` of the matching module in `src/protocol/codes.rs`
   (the only place a core `Code` is made); a code only one provider raises is a `ProviderCode` const in
   `src/providers/<id>.rs`, listed in that descriptor's `codes`. The UI's record and wording go in the same change (the
@@ -1534,7 +1546,7 @@ them is `docs/README.md`, "Coding conventions".
   on a connector's field is held in the daemon, the UI and the iOS app by `testdata/connector_field_cases.json`. A secret's value
   is never in a database column, a wire type, a tool's result or a configuration document: only a reference to the credential
   store's item (or the secrets file's entry), and whether it is set.
-- A new MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in
+- A new internal session MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in
   a file of `src/mcp/tools/` (the rules: `docs/standards/protocol-and-contracts.md`, "MCP tools and the MCP
   contract").
 - A new kind of report-page component: a type and a row of `KINDS` in `src/protocol/page_content/` (with its arms in

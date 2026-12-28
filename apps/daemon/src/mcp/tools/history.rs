@@ -34,10 +34,18 @@ pub(in crate::mcp) async fn read_session_history(
     caller: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
-    let limit = optional_count(arguments, "limit", 1, MAX_LIMIT)?.unwrap_or(DEFAULT_LIMIT);
-    let before = optional_count(arguments, "before", 0, usize::MAX)?;
     // Left out, the caller itself, as for `get_session`.
     let session = session_or_caller(state, caller, arguments)?;
+    for_session(state, session, arguments).await
+}
+
+pub(in crate::mcp) async fn for_session(
+    state: &Arc<AppState>,
+    session: Session,
+    arguments: &Map<String, Value>,
+) -> Result<Value> {
+    let limit = optional_count(arguments, "limit", 1, MAX_LIMIT)?.unwrap_or(DEFAULT_LIMIT);
+    let before = optional_count(arguments, "before", 0, usize::MAX)?;
     let messages = history::of_session_blocking(state, session.clone()).await?;
     let Some(messages) = messages else {
         return Ok(json!({

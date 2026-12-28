@@ -179,7 +179,7 @@ pub struct Workspace {
     /// glyph.
     pub icon: Option<String>,
     /// The user's own text added after the hub session's built-in instructions, inside user
-    /// tags; `None` adds nothing. Never reachable through the MCP tools.
+    /// tags; `None` adds nothing. Hidden from session tools. User connectors can read and edit it.
     pub hub_session_prompt: Option<String>,
     pub created_at: i64,
     /// The version of each field a form edits, by path (`crate::state::FieldVersions`): always

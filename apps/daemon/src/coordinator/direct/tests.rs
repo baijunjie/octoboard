@@ -53,6 +53,7 @@ fn only_local_connections_can_manage_direct_despite_forged_client_claims() {
         decision("approve"),
         decision("reject"),
         json!({"kind":"list"}),
+        json!({"kind":"rename","revision":"r","device":"client","name":"Renamed device"}),
         json!({"kind":"revoke","revision":"r","device":"client"}),
     ] {
         let kind = operation["kind"].clone();

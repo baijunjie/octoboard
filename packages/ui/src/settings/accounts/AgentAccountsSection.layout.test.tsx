@@ -142,11 +142,23 @@ describe("the accounts table's dividers", () => {
     const headers = [...table.querySelectorAll("thead th")];
     expect(headers).toHaveLength(6);
     for (const header of headers) expect(header.classList.contains("hairline-b")).toBe(true);
-    const cells = [...table.querySelectorAll("tbody td, tbody th")];
-    expect(cells.length).toBeGreaterThan(0);
-    for (const cell of cells) {
-      expect(cell.classList.contains("hairline-b")).toBe(true);
-      expect(cell.classList.contains("group-last/row:border-b-0")).toBe(true);
+    const body = table.tBodies[0]!;
+    const rows = [...body.rows];
+    expect(rows).toHaveLength(2);
+    // An exit visual follows the last row without belonging to the collection.
+    const exit = body.appendChild(document.createElement("div"));
+    exit.setAttribute("aria-hidden", "true");
+    exit.setAttribute("inert", "");
+    for (const [index, row] of rows.entries()) {
+      expect(row.cells).toHaveLength(headers.length);
+      for (const cell of row.cells) {
+        expect(cell.classList.contains("hairline-b")).toBe(true);
+        // jsdom does not load Tailwind's stylesheet. Check the selector declared by the cell's group variant.
+        const reset = [...cell.classList].map((name) => /^group-\[(.+)\]\/([^:]+):border-b-0$/.exec(name)).find(Boolean);
+        expect(reset).toBeDefined();
+        const [, condition, group] = reset!;
+        expect(cell.matches(`.${CSS.escape(`group/${group}`)}${condition} *`)).toBe(index === rows.length - 1);
+      }
     }
     expect(table.querySelectorAll("[class*='groove']")).toHaveLength(0);
   });

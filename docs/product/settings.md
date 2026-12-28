@@ -335,10 +335,10 @@ section shows and what each row offers are in `docs/product/macos-privacy-permis
 
 ## Access
 
-The main window manages how other devices reach this computer. An SSH window shows the target's
-settings read-only. A browser can inspect Direct only. A window connected through Direct omits this
-section. See "Direct connection" and "Browser and SSH" in `docs/product/remote-access-settings.md` for
-the available controls, tabs and search results.
+The main window manages how other devices and local MCP clients reach this computer. An SSH window
+shows the target's Direct, browser and SSH settings read-only. A browser can inspect Direct only.
+A window connected through Direct omits this section. See "Direct connection", "MCP" and "Browser
+and SSH" in `docs/product/remote-access-settings.md` for the available controls, tabs and search results.
 
 ## Notifications
 

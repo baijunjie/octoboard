@@ -7296,6 +7296,8 @@ extension ControlOutput {
 
 
   public indirect enum Event: Codable, Equatable, Sendable {
+    /// Only the requesting local window receives this reply. Only issuance includes the secret.
+    case externalMcpStatus(ExternalMcpStatus)
     /// Private reply to `direct`. Never broadcast or included in a snapshot.
     case directResult(DirectResult)
     /// Broadcast to every application client after the grant commits.
@@ -7763,6 +7765,7 @@ extension ControlOutput {
     /// The `type` this value is written with.
     public var tag: String {
       switch self {
+      case .externalMcpStatus: "external_mcp_status"
       case .directResult: "direct_result"
       case .directDevicePaired: "direct_device_paired"
       case .directAccessChanged: "direct_access_changed"
@@ -7906,6 +7909,7 @@ extension ControlOutput {
     public init(from decoder: any Decoder) throws {
       let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
       switch tag {
+      case "external_mcp_status": self = .externalMcpStatus(try ExternalMcpStatus(from: decoder))
       case "direct_result": self = .directResult(try DirectResult(from: decoder))
       case "direct_device_paired": self = .directDevicePaired(try DirectDevicePaired(from: decoder))
       case "direct_access_changed": self = .directAccessChanged(try DirectAccessChanged(from: decoder))
@@ -8048,6 +8052,7 @@ extension ControlOutput {
 
     public func encode(to encoder: any Encoder) throws {
       switch self {
+      case .externalMcpStatus(let value): try value.encode(to: encoder)
       case .directResult(let value): try value.encode(to: encoder)
       case .directDevicePaired(let value): try value.encode(to: encoder)
       case .directAccessChanged(let value): try value.encode(to: encoder)
@@ -8188,6 +8193,55 @@ extension ControlOutput {
       }
       var container = encoder.container(keyedBy: DiscriminatorKey.self)
       try container.encode(tag, forKey: .tag)
+    }
+
+    /// Only the requesting local window receives this reply. Only issuance includes the secret.
+    public struct ExternalMcpStatus: Codable, Equatable, Sendable {
+      public var id: String?
+      public var enabled: Bool
+      public var address: String?
+      /// The saved port when the listener cannot serve there. Never a URL to connect to.
+      public var unavailablePort: Int?
+      public var tokens: [ControlOutput.ExternalMcpToken]
+      public var secret: String?
+
+      public init(id: String? = nil, enabled: Bool, address: String? = nil, unavailablePort: Int? = nil, tokens: [ControlOutput.ExternalMcpToken], secret: String? = nil) {
+        self.id = id
+        self.enabled = enabled
+        self.address = address
+        self.unavailablePort = unavailablePort
+        self.tokens = tokens
+        self.secret = secret
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case id
+        case enabled
+        case address
+        case unavailablePort = "unavailable_port"
+        case tokens
+        case secret
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decodeIfPresent(String.self, forKey: .id)
+        self.enabled = try container.decode(Bool.self, forKey: .enabled)
+        self.address = try container.decodeIfPresent(String.self, forKey: .address)
+        self.unavailablePort = try container.decodeIfPresent(Int.self, forKey: .unavailablePort)
+        self.tokens = try container.decode([ControlOutput.ExternalMcpToken].self, forKey: .tokens)
+        self.secret = try container.decodeIfPresent(String.self, forKey: .secret)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeNullable(id, forKey: .id)
+        try container.encode(enabled, forKey: .enabled)
+        try container.encodeNullable(address, forKey: .address)
+        try container.encodeIfPresent(unavailablePort, forKey: .unavailablePort)
+        try container.encode(tokens, forKey: .tokens)
+        try container.encodeIfPresent(secret, forKey: .secret)
+      }
     }
 
     /// Private reply to `direct`. Never broadcast or included in a snapshot.
@@ -14155,6 +14209,45 @@ extension ControlOutput {
   }
 
 
+  /// Public metadata for one user-issued MCP credential. The ID cannot authenticate a request.
+  public struct ExternalMcpToken: Codable, Equatable, Sendable {
+    public var id: String
+    public var name: String
+    public var createdAt: Int
+    public var lastUsedAt: Int?
+
+    public init(id: String, name: String, createdAt: Int, lastUsedAt: Int? = nil) {
+      self.id = id
+      self.name = name
+      self.createdAt = createdAt
+      self.lastUsedAt = lastUsedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case id
+      case name
+      case createdAt = "created_at"
+      case lastUsedAt = "last_used_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.id = try container.decode(String.self, forKey: .id)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.createdAt = try container.decode(Int.self, forKey: .createdAt)
+      self.lastUsedAt = try container.decodeIfPresent(Int.self, forKey: .lastUsedAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(id, forKey: .id)
+      try container.encode(name, forKey: .name)
+      try container.encode(createdAt, forKey: .createdAt)
+      try container.encodeNullable(lastUsedAt, forKey: .lastUsedAt)
+    }
+  }
+
+
   /// A radio button or checkbox. The Questions card uses recommendations as defaults when the field has none.
   public struct FieldOption: Codable, Equatable, Sendable {
     public var value: String
@@ -14919,8 +15012,12 @@ extension ControlOutput {
     /// True when this connection can read Direct status and devices. Only the local daemon
     /// listener with the launch key permits changes. Absent means unavailable.
     public var directAccess: Bool?
+    /// This local management connection can rename devices in the Direct roster.
+    public var directDeviceRename: Bool?
+    /// Only present on a local management connection that can issue MCP tokens.
+    public var externalMcp: Bool?
 
-    public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool, directAccess: Bool? = nil) {
+    public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool, directAccess: Bool? = nil, directDeviceRename: Bool? = nil, externalMcp: Bool? = nil) {
       self.os = os
       self.pathStyle = pathStyle
       self.fileLinks = fileLinks
@@ -14930,6 +15027,8 @@ extension ControlOutput {
       self.application = application
       self.exportProjects = exportProjects
       self.directAccess = directAccess
+      self.directDeviceRename = directDeviceRename
+      self.externalMcp = externalMcp
     }
 
     enum CodingKeys: String, CodingKey {
@@ -14942,6 +15041,8 @@ extension ControlOutput {
       case application
       case exportProjects = "export_projects"
       case directAccess = "direct_access"
+      case directDeviceRename = "direct_device_rename"
+      case externalMcp = "external_mcp"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -14955,6 +15056,8 @@ extension ControlOutput {
       self.application = try container.decode(Bool.self, forKey: .application)
       self.exportProjects = try container.decode(Bool.self, forKey: .exportProjects)
       self.directAccess = try container.decodeIfPresent(Bool.self, forKey: .directAccess)
+      self.directDeviceRename = try container.decodeIfPresent(Bool.self, forKey: .directDeviceRename)
+      self.externalMcp = try container.decodeIfPresent(Bool.self, forKey: .externalMcp)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -14968,6 +15071,8 @@ extension ControlOutput {
       try container.encode(application, forKey: .application)
       try container.encode(exportProjects, forKey: .exportProjects)
       try container.encodeIfPresent(directAccess, forKey: .directAccess)
+      try container.encodeIfPresent(directDeviceRename, forKey: .directDeviceRename)
+      try container.encodeIfPresent(externalMcp, forKey: .externalMcp)
     }
   }
 
@@ -25637,7 +25742,7 @@ extension ControlOutput {
     /// glyph.
     public var icon: String?
     /// The user's own text added after the hub session's built-in instructions, inside user
-    /// tags; `None` adds nothing. Never reachable through the MCP tools.
+    /// tags; `None` adds nothing. Hidden from session tools. User connectors can read and edit it.
     public var hubSessionPrompt: String?
     public var createdAt: Int
     /// The version of each field a form edits, by path (`crate::state::FieldVersions`): always

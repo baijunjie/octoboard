@@ -27,6 +27,7 @@ import { questionsScenarios } from "./questions";
 import { quotaGatingScenarios } from "./quotaGating";
 import { railQuotaScenarios } from "./railQuota";
 import { directConnectionScenarios } from "./directConnection";
+import { externalMcpScenarios } from "./externalMcp";
 import { remoteAccessScenarios } from "./remoteAccess";
 import { remoteDaemonsScenarios } from "./remoteDaemons";
 import { remoteWindowScenarios } from "./remoteWindow";
@@ -84,6 +85,7 @@ export const SCENARIOS: Scenario[] = [
   ...extensionsScenarios,
   ...remoteAccessScenarios,
   ...directConnectionScenarios,
+  ...externalMcpScenarios,
   ...aboutScenarios,
   ...shortcutsScenarios,
   ...dialogScenarios,

@@ -340,6 +340,16 @@ fn visible(event: &mut Event, principal: Principal) -> bool {
     if !principal.allows(Authority::Application) {
         return false;
     }
+    if let Event::Snapshot { host, .. } = event {
+        host.direct_device_rename = (host.direct_access == Some(true)
+            && principal.allows(Authority::DirectManagement))
+        .then_some(true);
+        host.external_mcp = principal.allows(Authority::LaunchOnly).then_some(true);
+    }
+    if matches!(event, Event::ExternalMcpStatus { .. }) && !principal.allows(Authority::LaunchOnly)
+    {
+        return false;
+    }
     if !principal.allows(Authority::DirectRead) {
         match event {
             Event::Snapshot {
@@ -584,6 +594,21 @@ async fn handle_request(
             crate::coordinator::direct::Refusal::Forbidden.error()
         };
         return (Event::from_error(id, &refusal), None);
+    }
+    use crate::protocol::RequestBody;
+    if matches!(
+        request.body,
+        RequestBody::GetExternalMcp
+            | RequestBody::SetExternalMcp { .. }
+            | RequestBody::IssueExternalMcpToken { .. }
+            | RequestBody::RenameExternalMcpToken { .. }
+            | RequestBody::RevokeExternalMcpToken { .. }
+    ) {
+        let reply = crate::mcp::external::manage(state, id.clone(), request.body).await;
+        return (
+            reply.unwrap_or_else(|err| Event::from_error(id, &err)),
+            None,
+        );
     }
     if let crate::protocol::RequestBody::Direct { operation } = request.body {
         let result = match (state.direct.get(), caller) {
@@ -1203,6 +1228,7 @@ mod tests {
         let direct = r#"{"type":"direct","id":"d","operation":{"kind":"status"},"role":"launch"}"#;
         let list = r#"{"type":"direct","id":"d","operation":{"kind":"list"}}"#;
         let disable = r#"{"type":"direct","id":"d","operation":{"kind":"disable","revision":"r"},"role":"launch"}"#;
+        let rename = r#"{"type":"direct","id":"d","operation":{"kind":"rename","revision":"r","device":"device","name":"Laptop"}}"#;
         let detached = r#"{"type":"direct","id":"d","operation":{"kind":"issue","revision":"r","detached":true}}"#;
         let access = r#"{"type":"set_remote_access","id":"d","allowed":true}"#;
         for (caller, frame, expected) in [
@@ -1217,6 +1243,10 @@ mod tests {
             (Principal::Owner, disable, "direct_forbidden"),
             (Principal::Launch, disable, "direct_forbidden"),
             (Principal::Paired, disable, "direct_forbidden"),
+            (Principal::LocalLaunch, rename, "direct_unavailable"),
+            (Principal::Owner, rename, "direct_forbidden"),
+            (Principal::Launch, rename, "direct_forbidden"),
+            (Principal::Paired, rename, "direct_forbidden"),
             (Principal::LocalLaunch, detached, "direct_unavailable"),
             (Principal::Launch, detached, "direct_forbidden"),
             (Principal::Owner, detached, "direct_forbidden"),
@@ -1244,11 +1274,148 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn only_a_local_manager_sees_direct_device_rename_when_direct_is_supported() {
+        let (state, _dir) = crate::test_support::app_state("control-direct-rename-capability");
+        let mut unavailable = snapshot(&state).unwrap();
+        assert!(visible(&mut unavailable, Principal::LocalLaunch));
+        let value = serde_json::to_value(unavailable).unwrap();
+        assert!(value["host"].get("direct_device_rename").is_none());
+
+        for principal in [
+            Principal::LocalLaunch,
+            Principal::Launch,
+            Principal::Owner,
+            Principal::Paired,
+        ] {
+            let mut supported = snapshot(&state).unwrap();
+            let Event::Snapshot { host, .. } = &mut supported else {
+                panic!("a control snapshot");
+            };
+            host.direct_access = Some(true);
+            assert!(visible(&mut supported, principal));
+            let value = serde_json::to_value(supported).unwrap();
+            let flag = value["host"].get("direct_device_rename");
+            if principal == Principal::LocalLaunch {
+                assert_eq!(flag.and_then(serde_json::Value::as_bool), Some(true));
+            } else {
+                assert!(flag.is_none());
+            }
+        }
+    }
+
     /// `handle_request` for `body`, as the reply's JSON.
     async fn asked(state: &Arc<AppState>, body: serde_json::Value) -> serde_json::Value {
         let (reply, _) =
             handle_request(state, &body.to_string(), Principal::LocalLaunch, None).await;
         serde_json::to_value(reply).unwrap()
+    }
+
+    #[tokio::test]
+    async fn only_local_launch_can_manage_external_mcp_tokens_or_receive_the_secret() {
+        use serde_json::json;
+
+        let (state, _dir) = crate::test_support::app_state("control-external-mcp");
+        for principal in [Principal::Launch, Principal::Owner, Principal::Paired] {
+            for request in [
+                json!({"type":"get_external_mcp"}),
+                json!({"type":"set_external_mcp","enabled":true}),
+                json!({"type":"issue_external_mcp_token","name":"Refused"}),
+                json!({"type":"rename_external_mcp_token","token_id":"test","name":"Refused"}),
+                json!({"type":"revoke_external_mcp_token","token_id":"test"}),
+            ] {
+                let (reply, _) =
+                    handle_request(&state, &request.to_string(), principal, None).await;
+                let refused = serde_json::to_value(reply).unwrap();
+                assert_eq!(
+                    refused["code"], "remote_access_refused_to_browser",
+                    "{refused}"
+                );
+            }
+            let mut event = snapshot(&state).unwrap();
+            assert!(visible(&mut event, principal));
+            assert!(serde_json::to_value(event).unwrap()["host"]
+                .get("external_mcp")
+                .is_none());
+        }
+
+        let launch = Principal::LocalLaunch;
+        let mut event = snapshot(&state).unwrap();
+        assert!(visible(&mut event, launch));
+        assert_eq!(
+            serde_json::to_value(event).unwrap()["host"]["external_mcp"],
+            true
+        );
+        let initial = asked(&state, json!({"type":"get_external_mcp"})).await;
+        assert_eq!(initial["enabled"], false);
+        assert_eq!(initial["tokens"], json!([]));
+
+        let (issued, _) = handle_request(
+            &state,
+            &json!({"type":"issue_external_mcp_token","id":"issue","name":" Local "}).to_string(),
+            launch,
+            None,
+        )
+        .await;
+        for principal in [Principal::Launch, Principal::Owner, Principal::Paired] {
+            assert!(!visible(&mut issued.clone(), principal));
+        }
+        let issued = serde_json::to_value(issued).unwrap();
+        assert_eq!(issued["id"], "issue");
+        assert_eq!(issued["type"], "external_mcp_status");
+        assert!(issued["secret"].as_str().is_some());
+        assert_eq!(issued["tokens"][0]["name"], "Local");
+        let listed = asked(&state, json!({"type":"get_external_mcp"})).await;
+        assert!(listed.get("secret").is_none());
+        assert_eq!(listed["tokens"], issued["tokens"]);
+    }
+
+    #[tokio::test]
+    async fn a_local_rename_enforces_name_limits_and_cannot_restore_a_revoked_token() {
+        use serde_json::json;
+
+        let (state, _dir) = crate::test_support::app_state("control-external-mcp-rename");
+        let issued = asked(
+            &state,
+            json!({"type":"issue_external_mcp_token","name":"Before"}),
+        )
+        .await;
+        let id = issued["tokens"][0]["id"].as_str().expect("a token ID");
+        let rename = |name: &str| {
+            json!({
+                "type": "rename_external_mcp_token", "id": "rename", "token_id": id, "name": name,
+            })
+        };
+        let max_name = "\u{540d}".repeat(100);
+        for (name, code) in [
+            (" \t".to_owned(), "field_required"),
+            (format!("{max_name}x"), "field_too_long"),
+        ] {
+            let refused = asked(&state, rename(&name)).await;
+            assert_eq!(refused["type"], "error");
+            assert_eq!(refused["code"], code);
+            assert_eq!(refused["params"]["field"], "name");
+        }
+        let listed = asked(&state, json!({"type":"get_external_mcp"})).await;
+        assert_eq!(listed["tokens"], issued["tokens"]);
+
+        let renamed = asked(&state, rename(&format!(" {max_name} "))).await;
+        assert_eq!(renamed["id"], "rename");
+        assert_eq!(renamed["type"], "external_mcp_status");
+        assert_eq!(renamed["tokens"][0]["id"], id);
+        assert_eq!(renamed["tokens"][0]["name"], max_name);
+        assert!(renamed.get("secret").is_none());
+
+        asked(
+            &state,
+            json!({"type":"revoke_external_mcp_token","token_id":id}),
+        )
+        .await;
+        let refused = asked(&state, rename("Another name")).await;
+        assert_eq!(refused["type"], "error");
+        assert_eq!(refused["code"], "external_mcp_token_revoked", "{refused}");
+        let listed = asked(&state, json!({"type":"get_external_mcp"})).await;
+        assert_eq!(listed["tokens"], json!([]));
     }
 
     /// A daemon with no push service configured, as every one is by default, says nothing of it in

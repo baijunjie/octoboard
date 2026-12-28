@@ -3,9 +3,9 @@ import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { MODAL_CLOSE_SETTLE_MS } from "../components/focus/modalFocus";
-import { press } from "../components/hint/tooltipTestSupport";
+import { press, tap } from "../components/hint/tooltipTestSupport";
 import { CodedError } from "../errors/codedError";
-import { looseRequestSender } from "../requests";
+import { looseRequestSender, type RequestHandler } from "../requests";
 import { ErrorAlerts } from "../shell/ErrorAlerts";
 import { SettingsFocusContext } from "./useSectionRefocus";
 import { errorAlerts } from "../components/alerts/errorAlerts";
@@ -15,9 +15,10 @@ import { MACOS_MACHINE, remoteAccessOf } from "../fixtures/builders";
 import { fakeTimers } from "../test/clock";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
+import { translatorFor } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter } from "../platform";
-import type { Event, RemoteAccess } from "../protocol";
+import type { DirectDevice, Event, RemoteAccess } from "../protocol";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { daemonError } from "../test/daemonError";
 import { click, withoutIsolates } from "../test/dom";
@@ -1350,9 +1351,10 @@ it.each([
   ["browser", BROWSER, false, "Studio"],
 ] as const)("shows read-only direct access in a %s", async (_, platform, hasTabs, targetName) => {
   if (platform.remoteConnection) inRemoteWindow();
+  const device = { ...examples.paired.device, connected: true };
   const daemon = createFixtureDaemon({
-    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, direct_access: true } },
-    direct: { enabled: true, devices: [examples.paired.device] },
+    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, direct_access: true, direct_device_rename: true } },
+    direct: { enabled: true, devices: [device] },
   });
   await act(async () => {
     daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "Studio", ssh_config: null }]]) });
@@ -1367,8 +1369,17 @@ it.each([
   expect(tabLabels(container)).toEqual(hasTabs ? ["Direct connection", "Browser and SSH"] : []);
   expect(directBadge(container)?.textContent).toBe("On");
   expect(container.textContent).toContain("Connection service");
-  expect(container.textContent).toContain("Connected");
-  expect(container.textContent).toContain("Blue client");
+  const table = container.querySelector('table[aria-label="Paired devices"]');
+  expect(table).not.toBeNull();
+  expect([...table!.querySelectorAll("thead th[scope=col]")].map((cell) => cell.textContent)).toEqual(["Device", "Paired", "Last used", "Paired via"]);
+  const row = table!.querySelector("tbody tr");
+  expect(row?.querySelector("th[scope=row]")?.textContent).toContain("Blue client");
+  expect(row!.querySelector("th[scope=row]")?.textContent).toContain("Connected");
+  const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+  expect([...row!.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual([
+    date.format(device.paired_at), "Never", "Remote window or browser",
+  ]);
+  expect(row!.querySelector("button")).toBeNull();
   expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
   expect(buttonNamed(container, "Pair device")).toBeUndefined();
   expect(buttonNamed(container, "Revoke")).toBeUndefined();
@@ -1513,10 +1524,177 @@ it("keeps a malformed device revocable and names it neutrally in both confirmati
   await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
   expect(dialog()?.textContent).toContain("Unknown device");
   await click(buttonNamed(dialog()!, "Cancel")!);
-  await click(buttonNamed(container, "Revoke")!);
+  const deviceRow = container.querySelector('table[aria-label="Paired devices"] tbody tr');
+  expect(deviceRow?.querySelector("th[scope=row]")?.textContent).toContain("Unknown device");
+  expect(deviceRow!.querySelectorAll("button")).toHaveLength(1);
+  expect(withoutIsolates(deviceRow!.querySelector("button")?.getAttribute("aria-label"))).toBe("Revoke pairing for Unknown device");
+  await click(buttonNamed(deviceRow!, "Revoke")!);
   expect(dialog()?.textContent).toContain("Unknown device");
   await click(buttonNamed(dialog()!, "Revoke")!);
   expect(container.textContent).not.toContain("Unknown device");
+});
+
+const directCopy = translatorFor("en");
+const DIRECT_DEVICE = examples.paired.device;
+const DIRECT_REVISION = examples.status.result.revision;
+const RENAMED_REVISION = "revision-after-rename";
+
+async function mountDirectDeviceManagement(renameError?: CodedError) {
+  let nextRenameError = renameError;
+  let device: DirectDevice | undefined = DIRECT_DEVICE;
+  let revision = DIRECT_REVISION;
+  const send = vi.fn<RequestHandler>(async (body) => {
+    if (body.type !== "direct") return acknowledge(body);
+    const { operation } = body;
+    switch (operation.kind) {
+      case "status":
+        return { type: "direct_result", id: null, result: { ...examples.status.result, kind: "status", revision } };
+      case "list":
+        return { type: "direct_result", id: null, result: { kind: "devices", revision, devices: device ? [device] : [] } };
+      case "rename":
+        if (nextRenameError) {
+          const refusal = nextRenameError;
+          nextRenameError = undefined;
+          if (refusal.code === "direct_unknown_device") device = undefined;
+          throw refusal;
+        }
+        device = { ...DIRECT_DEVICE, name: operation.name };
+        revision = RENAMED_REVISION;
+        break;
+      case "revoke":
+        device = undefined;
+        break;
+      default:
+        throw new Error(`Unexpected Direct operation: ${operation.kind}`);
+    }
+    // Answer the write without a broadcast so the test proves the UI reloads after the reply.
+    return { type: "direct_result", id: null, result: { kind: "applied", revision } };
+  });
+  const daemon = testDaemon({
+    request: send,
+    state: { connectionState: "open", host: { ...MACOS_MACHINE.host, direct_access: true, direct_device_rename: true } },
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><RemoteAccessSection /><ErrorAlerts /></LanguageProvider>, { platform: DESKTOP, daemon });
+  });
+  const renameElsewhere = (name: string) => act(async () => {
+    device = { ...DIRECT_DEVICE, name };
+    revision = RENAMED_REVISION;
+    applyDaemonEvent(daemon.store, { type: "direct_access_changed", revision });
+  });
+  return { container, send, renameElsewhere };
+}
+
+function chooseDeviceAction(container: HTMLElement, name: string, itemName: string) {
+  const triggerName = directCopy("settings.externalMcp.actions", { name });
+  const buttons = [...container.querySelectorAll("tbody button")];
+  const trigger = buttons.find((button) => withoutIsolates(button.getAttribute("aria-label")) === triggerName);
+  expect(trigger, `Expected a menu for "${name}" among ${buttons.map((button) => button.getAttribute("aria-label")).join(", ")}`).toBeDefined();
+  press(trigger!, "mouse");
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((entry) =>
+    (withoutIsolates(entry.getAttribute("aria-label")) ?? entry.textContent) === itemName);
+  expect(item, `Expected a menu item named "${itemName}"`).toBeDefined();
+  act(() => item!.focus());
+  tap(item!, "Enter");
+}
+
+const renameDialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+it("renames a paired device from its row menu and refreshes the name after the daemon applies it", async () => {
+  const { container, send } = await mountDirectDeviceManagement();
+  const renamed = "Blue travel computer";
+  const name = DIRECT_DEVICE.name;
+  chooseDeviceAction(container, name, directCopy("settings.accounts.renameDefault"));
+  expect(renameDialog()?.textContent).toContain(directCopy("settings.direct.renameTitle"));
+  expect(renameDialog()?.textContent).toContain(directCopy("common.name"));
+  const field = renameDialog()?.querySelector("input");
+  expect(field).toHaveProperty("value", name);
+  expect(container.querySelector("tbody th")?.textContent).toContain(name);
+  const save = () => buttonNamed(renameDialog()!, directCopy("common.save"));
+
+  for (const [invalid, message] of [["   ", "dialog.nameRequired"], ["\u202Ebad", "settings.direct.invalidName"]] as const) {
+    await typeInto(field!, invalid);
+    await click(save());
+    expect(renameDialog()?.textContent).toContain(directCopy(message));
+    expect(send).not.toHaveBeenCalledWith({ type: "direct", operation: expect.objectContaining({ kind: "rename" }) });
+  }
+
+  await typeInto(field!, `  ${renamed}  `);
+  await click(save());
+  expect(send).toHaveBeenCalledWith({ type: "direct", operation: { kind: "rename", device: DIRECT_DEVICE.device, revision: DIRECT_REVISION, name: renamed } });
+  expect(renameDialog()).toBeNull();
+  expect(container.querySelector("tbody th")?.textContent).toContain(renamed);
+  expect(container.querySelector("tbody th")?.textContent).not.toContain(name);
+
+  chooseDeviceAction(container, renamed, directCopy("settings.direct.revokeName", { device: renamed }));
+  expect(dialog()?.textContent).toContain(renamed);
+  expect(send).not.toHaveBeenCalledWith({ type: "direct", operation: expect.objectContaining({ kind: "revoke" }) });
+  await click(buttonNamed(dialog()!, directCopy("settings.direct.revoke"))!);
+  expect(send).toHaveBeenCalledWith({ type: "direct", operation: { kind: "revoke", device: DIRECT_DEVICE.device, revision: RENAMED_REVISION } });
+  expect(container.textContent).not.toContain(renamed);
+});
+
+it.each(["direct_stale", "direct_unknown_device", "direct_forbidden"])("closes the rename form after a %s refusal", async (code) => {
+  const refusal = daemonError(code, {});
+  const { container, send } = await mountDirectDeviceManagement(refusal);
+  const name = DIRECT_DEVICE.name;
+  const proposed = "New device name";
+  chooseDeviceAction(container, name, directCopy("settings.accounts.renameDefault"));
+  await typeInto(renameDialog()!.querySelector("input")!, proposed);
+  await click(buttonNamed(renameDialog()!, directCopy("common.save"))!);
+
+  expect(send.mock.calls.map(([body]) => body).filter((body) => body.type === "direct" && body.operation.kind === "rename")).toEqual([
+    { type: "direct", operation: { kind: "rename", device: DIRECT_DEVICE.device, revision: DIRECT_REVISION, name: proposed } },
+  ]);
+  expect(alertWords()).toContain(directCopy("remoteDaemons.direct.renameFailed"));
+  expect(alertWords()).toContain(refusal.message);
+  expect(renameDialog()).toBeNull();
+  if (code === "direct_unknown_device") {
+    expect(container.querySelector("tbody th")).toBeNull();
+  } else {
+    expect(container.querySelector("tbody th")?.textContent).toContain(name);
+    expect(container.querySelector("tbody th")?.textContent).not.toContain(proposed);
+  }
+});
+
+it("keeps the proposed name after a storage error and retries it when the user saves again", async () => {
+  const failure = daemonError("store_write_failed", { cause: "other", detail: "Direct connection data is unavailable." });
+  const { container, send } = await mountDirectDeviceManagement(failure);
+  const name = DIRECT_DEVICE.name;
+  const proposed = "Office laptop";
+  chooseDeviceAction(container, name, directCopy("settings.accounts.renameDefault"));
+  await typeInto(renameDialog()!.querySelector("input")!, proposed);
+  const save = () => buttonNamed(renameDialog()!, directCopy("common.save"));
+  await click(save());
+
+  expect(alertWords()).toContain(directCopy("remoteDaemons.direct.renameFailed"));
+  expect(alertWords()).toContain(failure.message);
+  expect(container.querySelector("tbody th")?.textContent).toContain(name);
+  expect(renameDialog()?.querySelector("input")).toHaveProperty("value", proposed);
+  await click(buttonNamed(dialog()!, directCopy("error.acknowledge"))!);
+  expect(dialog()).toBeNull();
+
+  await click(save());
+  const rename = { type: "direct", operation: { kind: "rename", device: DIRECT_DEVICE.device, revision: DIRECT_REVISION, name: proposed } };
+  expect(send.mock.calls.map(([body]) => body).filter((body) => body.type === "direct" && body.operation.kind === "rename")).toEqual([rename, rename]);
+  expect(renameDialog()).toBeNull();
+  expect(container.querySelector("tbody th")?.textContent).toContain(proposed);
+});
+
+it("withdraws an open rename when a newer revision arrives before saving", async () => {
+  const { container, send, renameElsewhere } = await mountDirectDeviceManagement();
+  const name = DIRECT_DEVICE.name;
+  const current = "Office computer";
+  chooseDeviceAction(container, name, directCopy("settings.accounts.renameDefault"));
+  expect(renameDialog()?.textContent).toContain(directCopy("settings.direct.renameTitle"));
+
+  await renameElsewhere(current);
+  expect(renameDialog()).toBeNull();
+  expect(container.querySelector("tbody th")?.textContent).toContain(current);
+  expect(send).not.toHaveBeenCalledWith({ type: "direct", operation: expect.objectContaining({ kind: "rename" }) });
+  expect(alertWords()).toContain(directCopy("remoteDaemons.direct.renameFailed"));
+  expect(alertWords()).toContain(daemonError("direct_stale", {}).message);
 });
 
 async function mountDirectFocus(fail?: "enable" | "disable" | "revoke" | "issue" | "approve") {

@@ -78,6 +78,14 @@ pub struct HostInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub direct_access: Option<bool>,
+    /// This local management connection can rename devices in the Direct roster.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub direct_device_rename: Option<bool>,
+    /// Only present on a local management connection that can issue MCP tokens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub external_mcp: Option<bool>,
 }
 
 impl HostInfo {
@@ -107,6 +115,8 @@ impl HostInfo {
             application,
             export_projects: true,
             direct_access: Some(false),
+            direct_device_rename: None,
+            external_mcp: None,
         }
     }
 }

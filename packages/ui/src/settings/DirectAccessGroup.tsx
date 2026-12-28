@@ -1,5 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Laptop, MonitorSmartphone, Smartphone, Tablet } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Ban, Laptop, MonitorSmartphone, Pencil, Smartphone, Tablet } from "lucide-react";
 
 import { AttendedStatusAnnouncer } from "../components/announce/AttendedStatusAnnouncer";
 import { errorAlerts } from "../components/alerts/errorAlerts";
@@ -23,23 +23,26 @@ import { FailureAlert } from "../components/alerts/FailureAlert";
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { focusAfterModalCloses } from "../components/focus/modalFocus";
 import { useDocsUrl } from "../components/hooks/useDocsUrl";
-import { useListMotion } from "../components/motion/useListMotion";
+import { ACTIONS_CELL, CELL, HEADER, SettingsTable } from "./SettingsTable";
 import { PairingCode } from "../components/text/PairingCode";
 import { ExternalLink } from "../components/text/ExternalLink";
 import { errorPresentation } from "../errors/errorPresentation";
 import { DOCS_LINKS } from "../format/docsLinks";
 import { windowKind } from "../platform";
 import { type Change, DirectManager, OFFICIAL_ORIGIN, serviceProblem, validName } from "./directManager";
-import { DeviceDetails } from "./DeviceDetails";
-import { useRefocusIfLost } from "../components/dialog/dialogHooks";
+import { deviceSourceLabel } from "./DeviceDetails";
+import { TextInput } from "../components/form/TextInput";
+import { ActionMenu } from "../components/menus/ActionMenu";
+import { useRefocusIfLost, useSubmitValidation } from "../components/dialog/dialogHooks";
 
 export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
   const daemon = useDaemon();
   const privacy = useDocsUrl(DOCS_LINKS.directPrivacy);
-  const list = useListMotion<HTMLDivElement>();
+  const date = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
   const displayName = (name: string) => validName(name) ? name : t("settings.direct.unknownDevice");
+  const canRename = useDaemonStore((s) => s.host?.direct_device_rename === true);
   const online = useDaemonStore((s) => s.connectionState === "open");
   const manager = useMemo(() => new DirectManager(daemon, readOnly), [daemon, readOnly]);
   const { overview, busy, question, loadError, expired, issuing, retrying } = useSyncExternalStore(manager.subscribe, manager.snapshot);
@@ -104,24 +107,48 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
             below={problem && <ErrorAlert announce title={t("settings.direct.unavailable")}>{t(problem)}</ErrorAlert>}>
             {!readOnly && <Button ref={pairButton} size="sm" variant="secondary" pending={issuing} unavailable={!ready || busy} onPress={() => { rememberOpener(pairButton.current); void manager.issue(); }}>{t("settings.direct.pair")}</Button>}
           </SettingRow>}
-          {devices.length > 0 && <div ref={list} className="relative pb-1">
+          {devices.length > 0 && <div className="pb-1">
             <h4 className="pt-4 pb-1 text-sm font-medium">{t("settings.direct.devices")}</h4>
-            {devices.map((device) => {
-              const Icon = device.kind === "phone" ? Smartphone : device.kind === "tablet" ? Tablet : device.kind === "computer" ? Laptop : MonitorSmartphone;
-              return <div key={device.device} data-list-motion={device.device} className="flex items-start gap-2 py-3 hairline-b [&:not(:has(~[data-list-motion]))]:border-b-0">
-                <Icon size={16} aria-hidden className="mt-1 shrink-0 text-app-muted" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <BadgeRow><bdi dir="auto" className="text-sm font-medium [overflow-wrap:anywhere]">{displayName(device.name)}</bdi>{enabled && device.connected && <StatusBadge color="success" variant="soft">{t("settings.direct.ready")}</StatusBadge>}</BadgeRow>
-                    {!readOnly && <RevokeButton name={displayName(device.name)} busy={busy} onRevoke={(button) => ask(device, button)} />}
-                  </div>
-                  <DeviceDetails device={device} />
-                </div>
-              </div>;
-            })}
+            <SettingsTable label={t("settings.direct.devices")} actions={!readOnly} minWidth="min-w-[36rem]"
+              head={<>
+                <th scope="col" className={HEADER}>{t("settings.direct.deviceColumn")}</th>
+                <th scope="col" className={HEADER}>{t("settings.direct.pairedColumn")}</th>
+                <th scope="col" className={HEADER}>{t("settings.direct.usedColumn")}</th>
+                <th scope="col" className={HEADER}>{t("settings.direct.sourceColumn")}</th>
+              </>}>
+              {devices.map((device) => {
+                const Icon = device.kind === "phone" ? Smartphone : device.kind === "tablet" ? Tablet : device.kind === "computer" ? Laptop : MonitorSmartphone;
+                return <tr key={device.device} data-list-motion={device.device} className="group/row bg-overlay">
+                  <th scope="row" className={`${CELL} text-start font-medium`}>
+                    <div className="flex min-w-24 items-center gap-2">
+                      <Icon size={16} aria-hidden className="shrink-0 text-app-muted" />
+                      <BadgeRow>
+                        <bdi dir="auto" className="[overflow-wrap:anywhere]">{displayName(device.name)}</bdi>
+                        {enabled && device.connected && <StatusBadge color="success" variant="soft">{t("settings.direct.ready")}</StatusBadge>}
+                      </BadgeRow>
+                    </div>
+                  </th>
+                  <td className={`${CELL} whitespace-nowrap text-app-muted`}>{date.format(device.paired_at)}</td>
+                  <td className={`${CELL} whitespace-nowrap text-app-muted`}>{device.last_used_at === null ? t("settings.direct.never") : date.format(device.last_used_at)}</td>
+                  <td className={`${CELL} whitespace-nowrap text-app-muted`}>{t(deviceSourceLabel(device))}</td>
+                  {!readOnly && <td className={ACTIONS_CELL}>
+                    <div className="flex justify-end">
+                      {canRename ? <ActionMenu label={t("settings.externalMcp.actions", { name: isolate(displayName(device.name)) })} items={[
+                        { label: t("settings.accounts.renameDefault"), icon: Pencil, onClick: () => manager.askRename(device) },
+                        "separator",
+                        { label: t("settings.direct.revoke"), ariaLabel: t("settings.direct.revokeName", { device: isolate(displayName(device.name)) }),
+                          icon: Ban, destructive: true, onClick: () => manager.ask(device) },
+                      ]} /> : <RevokeButton name={displayName(device.name)} busy={busy} onRevoke={(button) => ask(device, button)} />}
+                    </div>
+                  </td>}
+                </tr>;
+              })}
+            </SettingsTable>
           </div>}
         </>}
       </SettingsSearchBlock>
+      {question?.kind === "rename" && <RenameDeviceDialog initial={validName(question.device.name) ? question.device.name : ""}
+        busy={busy} onClose={close} onSave={manager.rename} />}
       {change === "enable" && <ConfirmDialog {...confirmation} destructive title={t("settings.direct.enableTitle")}
         subject={t("settings.direct.authorityLocal")}
         message={<div className="flex flex-col gap-3"><p><Message id="settings.direct.network" params={{ origin: <InlineReference monospace wrap dir="ltr">{overview?.status.origin}</InlineReference> }} />{" "}<ExternalLink href={privacy}>{t("remoteDaemons.prompt.learnMore")}</ExternalLink></p><p>{t("settings.direct.limits")}</p>{devices.length > 0 && <p>{t("settings.direct.restore")}</p>}</div>}
@@ -155,6 +182,21 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
         message={<p><Message id={change.connected ? "settings.direct.revokeBody" : "settings.direct.revokeOffline"} params={{ device: <InlineReference wrap dir="auto">{displayName(change.name)}</InlineReference> }} /></p>}
         confirmLabel={t("settings.direct.revoke")} />}
     </>
+  );
+}
+
+function RenameDeviceDialog({ initial, busy, onClose, onSave }: {
+  initial: string; busy?: boolean; onClose: () => void; onSave: (name: string) => Promise<void>;
+}): React.ReactElement {
+  const t = useT();
+  const [name, setName] = useState(initial);
+  const { shown, attempt } = useSubmitValidation();
+  const message = !name ? t("dialog.nameRequired") : !validName(name) ? t("settings.direct.invalidName") : undefined;
+  return (
+    <Dialog size="sm" title={t("settings.direct.renameTitle")} onClose={onClose} busy={busy} submitLabel={t("common.save")}
+      onSubmit={() => { if (attempt(message)) void onSave(name); }}>
+      <TextInput label={t("common.name")} autoFocus value={name} onChange={setName} placeholder={t("settings.direct.namePlaceholder")} characterLimit={64} errorMessage={shown(message)} />
+    </Dialog>
   );
 }
 

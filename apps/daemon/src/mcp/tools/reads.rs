@@ -146,10 +146,76 @@ pub(in crate::mcp) async fn get_session(
 ) -> Result<Value> {
     // Left out, the caller itself: the way a session learns its own Octoboard id and record.
     let target = session_or_caller(state, caller, arguments)?;
+    session_details(state, target, Some(caller), arguments).await
+}
+
+/// Snapshot the session fields that generate session upserts. Terminal bytes alone never wake a wait.
+fn revision(state: &AppState, target: &Session) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    // Freshly loaded maps can have a different iteration order without a change to the record.
+    let mut record = serde_json::to_value(state.wire_session(target.clone()))?;
+    record.sort_all_objects();
+    let bytes = serde_json::to_vec(&record)?;
+    Ok(format!("{:x}", Sha256::digest(bytes)))
+}
+
+async fn changed_session(
+    state: &AppState,
+    mut target: Session,
+    since: Option<&str>,
+    timeout: usize,
+) -> Result<(Session, String)> {
+    use tokio::sync::broadcast::error::RecvError;
+    use tokio::time::{timeout_at, Duration, Instant};
+    let Some(since) = since else {
+        let version = revision(state, &target)?;
+        return Ok((target, version));
+    };
+    let deadline = Instant::now() + Duration::from_secs(timeout as u64);
+    // Subscribe before re-reading so a change between discovery and the wait cannot be lost.
+    let mut events = state.subscribe();
+    loop {
+        target = state.session_record(&target.id)?;
+        let version = revision(state, &target)?;
+        if version != since || Instant::now() >= deadline {
+            return Ok((target, version));
+        }
+        loop {
+            if Instant::now() >= deadline {
+                break;
+            }
+            match timeout_at(deadline, events.recv()).await {
+                Ok(Ok(crate::protocol::Event::SessionUpserted { session }))
+                    if session.id == target.id =>
+                {
+                    break
+                }
+                Ok(Ok(crate::protocol::Event::SessionDeleted { session }))
+                    if session == target.id =>
+                {
+                    break
+                }
+                Ok(Ok(_)) => continue,
+                Ok(Err(RecvError::Closed)) => bail!("the daemon stopped"),
+                Ok(Err(RecvError::Lagged(_))) | Err(_) => break,
+            }
+        }
+    }
+}
+
+pub(in crate::mcp) async fn session_details(
+    state: &Arc<AppState>,
+    target: Session,
+    caller: Option<&Session>,
+    arguments: &Map<String, Value>,
+) -> Result<Value> {
     // Refused outside the bounds rather than clamped, so a caller that asked for more than it can
     // have is not left believing it read it all.
     let tail = optional_count(arguments, "output_bytes", 1, MAX_OUTPUT_TAIL)?
         .unwrap_or(DEFAULT_OUTPUT_TAIL);
+    let since = crate::mcp::lookup::optional_text(arguments, "since")?;
+    let timeout = optional_count(arguments, "timeout_seconds", 1, 60)?.unwrap_or(20);
+    let (target, version) = changed_session(state, target, since.as_deref(), timeout).await?;
     let output = recent_output(state, &target.id, tail).await;
     let branches = branch_names_of(state, vec![target.clone()]).await?;
     let owned = owned_count_of(state, &target)?;
@@ -160,10 +226,12 @@ pub(in crate::mcp) async fn get_session(
         let resumable = resumable_of(state, vec![target.clone()]).await?;
         description["resumable"] = json!(resumable[&target.id]);
     }
+    description["timed_out"] = json!(since.as_ref() == Some(&version));
+    description["revision"] = json!(version);
     description["recent_output"] = json!(output);
     description["processes"] = json!(processes_of(state, &target.id).await);
     match status {
-        SessionStatus::WaitingUser => {
+        SessionStatus::WaitingUser if caller.is_some() => {
             description["note"] = json!(
                 "This session is waiting for the user, not for you. Leave it be until they have \
                  answered."
@@ -272,14 +340,17 @@ impl SessionFilters {
     /// A `project` named beside a `workspace` is looked for in that workspace.
     fn parse(
         state: &Arc<AppState>,
-        caller: &Session,
+        caller: Option<&Session>,
         arguments: &Map<String, Value>,
     ) -> Result<Self> {
         let workspace = optional_string(arguments, "workspace")
             .map(|wanted| find_workspace(state, &wanted))
             .transpose()?;
         let project = optional_string(arguments, "project")
-            .map(|wanted| find_project_in(state, caller, workspace.as_ref(), &wanted))
+            .map(|wanted| match caller {
+                Some(caller) => find_project_in(state, caller, workspace.as_ref(), &wanted),
+                None => Ok(state.store.require_project(&wanted)?),
+            })
             .transpose()?;
         let owner = optional_string(arguments, "owner")
             .map(|wanted| resolve_session(state, &wanted))
@@ -304,7 +375,7 @@ impl SessionFilters {
     }
 
     /// Whether `session` passes the filters, with `yours` judged against `caller`.
-    fn matches(&self, session: &Session, caller: &Session) -> bool {
+    fn matches(&self, session: &Session, caller: Option<&Session>) -> bool {
         self.workspace
             .as_ref()
             .is_none_or(|workspace| session.workspace_id == workspace.id)
@@ -317,9 +388,9 @@ impl SessionFilters {
                 .as_ref()
                 .is_none_or(|owner| session.bound_to.as_deref() == Some(&owner.id))
             && self.kind.is_none_or(|kind| session.kind == kind)
-            && self
-                .yours
-                .is_none_or(|yours| (session.bound_to.as_deref() == Some(&caller.id)) == yours)
+            && self.yours.is_none_or(|yours| {
+                caller.is_some_and(|c| session.bound_to.as_deref() == Some(&c.id)) == yours
+            })
     }
 
     /// Keeps of `sessions` those responsible for the `branch` filter's branch, when there is one,
@@ -356,7 +427,7 @@ impl SessionFilters {
 /// session it was taken from.
 pub(in crate::mcp) async fn list_archived_sessions(
     state: &Arc<AppState>,
-    caller: &Session,
+    caller: Option<&Session>,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let filters = SessionFilters::parse(state, caller, arguments)?;
@@ -414,7 +485,8 @@ pub(in crate::mcp) async fn list_archived_sessions(
     let sessions = archived
         .iter()
         .map(|session| {
-            let mut description = describe_session(state, session, caller, &branches, &owned)?;
+            let mut description =
+                describe_session_shown(state, session, caller, &branches, &owned)?.0;
             if let Some(resumable) = &resumable {
                 description["resumable"] = json!(resumable[&session.id]);
             }
@@ -469,7 +541,7 @@ fn parse_archive_cursor(token: &str) -> Option<(Option<i64>, String)> {
 /// hold, so they combine as AND.
 pub(in crate::mcp) async fn list_sessions(
     state: &Arc<AppState>,
-    caller: &Session,
+    caller: Option<&Session>,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let filters = SessionFilters::parse(state, caller, arguments)?;
@@ -484,7 +556,7 @@ pub(in crate::mcp) async fn list_sessions(
         .list_sessions()?
         .into_iter()
         .filter(|session| {
-            session.id != caller.id
+            caller.is_none_or(|c| session.id != c.id)
                 && match state.shown_status(session) {
                     SessionStatus::Archived => false,
                     SessionStatus::Interrupted => interrupted,
@@ -498,12 +570,18 @@ pub(in crate::mcp) async fn list_sessions(
     let sessions = running
         .iter()
         .map(|session| {
-            let mut description = describe_session(state, session, caller, &branches, &owned)?;
-            description["your_owner"] = json!(caller.bound_to.as_deref() == Some(&session.id));
+            let mut description =
+                describe_session_shown(state, session, caller, &branches, &owned)?.0;
+            if let Some(caller) = caller {
+                description["your_owner"] = json!(caller.bound_to.as_deref() == Some(&session.id));
+            }
             Ok(description)
         })
         .collect::<Result<Vec<Value>>>()?;
-    Ok(json!({ "your_owner": caller.bound_to, "sessions": sessions }))
+    Ok(match caller {
+        Some(caller) => json!({ "your_owner": caller.bound_to, "sessions": sessions }),
+        None => json!({ "sessions": sessions }),
+    })
 }
 
 /// Makes raw PTY output readable: escape sequences and the cursor-control bytes an agent's

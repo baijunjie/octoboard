@@ -236,6 +236,71 @@ final class DevicesUITests: UITestCase {
   }
 
   @MainActor
+  func testRenameDirectDevice() {
+    launch(["-demoSavedLaptop", "YES", "-demoDirectLaptop", "YES", "-demoLanguage", "zh-CN"], reset: false)
+    let devices = homeTab("设备").waitOrFail()
+    if !devices.isSelected { devices.tap() }
+
+    let columns = usesHomeColumns
+    let sidebar = app.descendants(matching: .any)["device-sidebar-laptop"].firstMatch
+    func expectConnectedDevice(named name: String) {
+      if columns {
+        sidebar.waitOrFail()
+        eventually("The sidebar should name the connected device \(name)") {
+          sidebar.label == name && (sidebar.value as? String)?.contains("已连接") == true
+        }
+      } else {
+        let row = button(startingWith: name).waitOrFail()
+        eventually("The device \(name) should be connected") { row.label.contains("已连接") }
+      }
+    }
+
+    func keepScreenshot(named name: String) {
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      shot.name = name
+      shot.lifetime = .keepAlways
+      add(shot)
+    }
+
+    let original = "MacBook Pro"
+    expectConnectedDevice(named: original)
+    if columns {
+      sidebar.tap()
+    } else {
+      tap("device-actions-laptop")
+      let edit = showMenuItem("编辑")
+      XCTAssertFalse(button("重命名").exists)
+      keepScreenshot(named: "Direct device menu")
+      edit.tap()
+    }
+
+    let title = columns ? original : "编辑远程设备"
+    let bar = app.navigationBars[title].waitOrFail()
+    let name = field("名称").waitOrFail()
+    XCTAssertEqual(name.value as? String, original)
+    XCTAssertEqual(name.placeholderValue, "输入设备名称")
+    for label in ["主机", "SSH 端口", "用户"] {
+      XCTAssertFalse(field(label).exists, "The Direct device editor should omit \(label)")
+    }
+    keepScreenshot(named: columns ? "Direct device detail" : "Direct device editor")
+
+    let updated = "Editing Mac"
+    replaceText(in: name, with: updated)
+    tapSheetAction("保存", in: title)
+    bar.waitGone()
+    expectConnectedDevice(named: updated)
+
+    if columns {
+      app.navigationBars[updated].waitOrFail()
+      XCTAssertEqual(name.value as? String, updated)
+      tap("device-sidebar-actions-laptop")
+      button("账户").waitOrFail()
+      XCTAssertFalse(button("编辑").exists)
+      XCTAssertFalse(button("重命名").exists)
+    }
+  }
+
+  @MainActor
   func testColdLaunchConnectsTheLastSavedDeviceOnce() {
     launch(["-demoSavedLaptop", "YES", "-demoDevice", "0"])
     expectShown("Coordinate the iOS app")
@@ -841,7 +906,7 @@ final class DevicesUITests: UITestCase {
     cancelPassword()
     let row = button(startingWith: "Studio,")
     row.waitOrFail()
-    text("dev@studio.local").waitOrFail()
+    text("SSH · \(isolated("dev@studio.local"))").waitOrFail()
     expectHomeTabs()
 
     button(startingWith: "More actions").waitOrFail().tap()

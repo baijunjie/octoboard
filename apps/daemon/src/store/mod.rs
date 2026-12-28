@@ -38,6 +38,7 @@ pub(crate) mod direct;
 mod direct_keys;
 mod extension_rules;
 mod extensions;
+mod external_mcp;
 mod failure;
 mod held_terminals;
 mod hosts;

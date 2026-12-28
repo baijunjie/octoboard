@@ -2016,6 +2016,12 @@ export type DirectOperation = {
   "kind": "list"
 }
 | {
+  "kind": "rename",
+  revision: string,
+  device: string,
+  name: string,
+}
+| {
   "kind": "revoke",
   revision: string,
   device: string,
@@ -2457,6 +2463,18 @@ export type DocumentWorkspace = {
 export type EntryKind = "file" | "directory" | "symlink" | "other";
 
 export type Event = {
+  "type": "external_mcp_status",
+  id: string | null,
+  enabled: boolean,
+  address: string | null,
+  /**
+   * The saved port when the listener cannot serve there. Never a URL to connect to.
+   */
+  unavailable_port?: number,
+  tokens: Array<ExternalMcpToken>,
+  secret?: string,
+}
+| {
   "type": "direct_result",
   id: string | null,
   result: DirectResult,
@@ -4064,6 +4082,16 @@ export type ExtensionVersion = {
 };
 
 /**
+ * Public metadata for one user-issued MCP credential. The ID cannot authenticate a request.
+ */
+export type ExternalMcpToken = {
+  id: string,
+  name: string,
+  created_at: number,
+  last_used_at: number | null,
+};
+
+/**
  * A radio button or checkbox. The Questions card uses recommendations as defaults when the field has none.
  */
 export type FieldOption = {
@@ -4343,6 +4371,14 @@ export type HostInfo = {
    * listener with the launch key permits changes. Absent means unavailable.
    */
   direct_access?: boolean,
+  /**
+   * This local management connection can rename devices in the Direct roster.
+   */
+  direct_device_rename?: boolean,
+  /**
+   * Only present on a local management connection that can issue MCP tokens.
+   */
+  external_mcp?: boolean,
 };
 
 export type HostKind = "local" | "ssh";
@@ -6413,6 +6449,26 @@ export type RemoteAccessState = "off" | "serving" | "failed";
 export type Request = {
   id?: string,
 } & ({
+  "type": "get_external_mcp"
+}
+  | {
+  "type": "set_external_mcp",
+  enabled: boolean,
+}
+  | {
+  "type": "issue_external_mcp_token",
+  name: string,
+}
+  | {
+  "type": "rename_external_mcp_token",
+  token_id: string,
+  name: string,
+}
+  | {
+  "type": "revoke_external_mcp_token",
+  token_id: string,
+}
+  | {
   "type": "create_workspace",
   name: string,
   default_agent: Agent,
@@ -7960,6 +8016,26 @@ export type Request = {
 });
 
 export type RequestBody = {
+  "type": "get_external_mcp"
+}
+| {
+  "type": "set_external_mcp",
+  enabled: boolean,
+}
+| {
+  "type": "issue_external_mcp_token",
+  name: string,
+}
+| {
+  "type": "rename_external_mcp_token",
+  token_id: string,
+  name: string,
+}
+| {
+  "type": "revoke_external_mcp_token",
+  token_id: string,
+}
+| {
   "type": "create_workspace",
   name: string,
   default_agent: Agent,
@@ -11199,7 +11275,7 @@ export type Workspace = {
   icon: string | null,
   /**
    * The user's own text added after the hub session's built-in instructions, inside user
-   * tags; `None` adds nothing. Never reachable through the MCP tools.
+   * tags; `None` adds nothing. Hidden from session tools. User connectors can read and edit it.
    */
   hub_session_prompt: string | null,
   created_at: number,

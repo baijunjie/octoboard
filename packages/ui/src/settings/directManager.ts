@@ -1,6 +1,7 @@
 import { startPolling } from "../components/hooks/usePoll";
 import { raiseError } from "../components/alerts/raiseError";
 import { t } from "../i18n/language";
+import { appDataRecovery } from "../errors/errorRecovery";
 import { CodedError } from "../errors/codedError";
 import type { PlainMessageKey } from "../i18n/catalog";
 import type { DirectClient, DirectDevice, DirectOperation, DirectResult } from "../protocol";
@@ -19,6 +20,7 @@ export interface Overview {
 export type Change = "enable" | "disable" | DirectDevice;
 export type Question =
   | { kind: "change"; change: Change; overview: Overview }
+  | { kind: "rename"; device: DirectDevice; revision: string }
   | Invitation
   | { kind: "approve"; client: DirectClient };
 
@@ -103,7 +105,8 @@ export class DirectManager {
         }
         return;
       }
-      if (snapshot || state.host?.direct_access !== previous.host?.direct_access) {
+      if (snapshot || state.host?.direct_access !== previous.host?.direct_access ||
+          state.host?.direct_device_rename !== previous.host?.direct_device_rename) {
         this.reset();
         if (snapshot) this.waitingForSnapshot = false;
         void this.refresh();
@@ -164,6 +167,11 @@ export class DirectManager {
         this.update({ question: undefined });
         this.report(refusal("direct_stale"), question.change);
       }
+      if (question?.kind === "rename" && !busy && (question.revision !== status.revision ||
+          !overview.devices.some((d) => d.device === question.device.device && d.name === question.device.name))) {
+        this.update({ question: undefined });
+        this.report(refusal("direct_stale"), "rename");
+      }
       const ready = status.enabled && status.service === "online" && status.failure === null;
       if (this.pairing && !ready) this.dismiss();
       this.update({ overview, retrying: false, loadError: undefined, ...(clear && { expired: false }) });
@@ -187,12 +195,40 @@ export class DirectManager {
     this.update({ question: { kind: "change", change, overview }, loadError: undefined, expired: false, issuing: false });
   }
 
-  private report(error: unknown, operation: Change | "pair" | "approve" | "reject" | "cancel") {
-    const title = typeof operation === "object" ? "settings.direct.revokeFailed" as const : `settings.direct.${operation}Failed` as const;
-    raiseError(error, { title: t(title) });
+  askRename(device: DirectDevice) {
+    const { overview, busy, question } = this.view;
+    if (this.readOnly || !overview || busy || question || !this.available() ||
+        !this.daemon.store.getState().host?.direct_device_rename || !overview.devices.includes(device)) return;
+    this.update({ question: { kind: "rename", device, revision: overview.status.revision } });
   }
 
-  private failed(error: unknown, operation: Change | "pair" | "approve" | "reject" = "pair") {
+  rename = async (name: string) => {
+    const { question, busy } = this.view;
+    if (question?.kind !== "rename" || busy || !validName(name)) return;
+    const serial = ++this.action;
+    this.update({ busy: true });
+    try {
+      await this.send({ kind: "rename", device: question.device.device, revision: question.revision, name }, "applied");
+      if (serial !== this.action) return;
+      this.update({ question: undefined, busy: false });
+      await this.refresh();
+    } catch (error) {
+      if (serial !== this.action) return;
+      if (error instanceof CodedError && ["direct_stale", "direct_unknown_device", "direct_forbidden", "direct_unavailable"].includes(error.code)) {
+        this.failed(error, "rename");
+      } else {
+        this.update({ busy: false });
+        this.report(error, "rename");
+      }
+    }
+  };
+
+  private report(error: unknown, operation: Change | "pair" | "approve" | "reject" | "cancel" | "rename") {
+    const title = operation === "rename" ? "remoteDaemons.direct.renameFailed" as const : typeof operation === "object" ? "settings.direct.revokeFailed" as const : `settings.direct.${operation}Failed` as const;
+    raiseError(error, { title: t(title), recovery: operation === "rename" ? appDataRecovery(error) : undefined });
+  }
+
+  private failed(error: unknown, operation: Change | "pair" | "approve" | "reject" | "rename" = "pair") {
     this.dismiss();
     if (error instanceof CodedError && error.code === "direct_expired") this.update({ expired: true });
     else this.report(error, operation);

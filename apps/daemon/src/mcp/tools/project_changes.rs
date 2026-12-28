@@ -88,6 +88,14 @@ pub(in crate::mcp) async fn list_project_changes(
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let project = readable_project(state, caller, arguments)?;
+    list_project_changes_in(state, project, arguments).await
+}
+
+pub(in crate::mcp) async fn list_project_changes_in(
+    state: &Arc<AppState>,
+    project: crate::protocol::Project,
+    arguments: &Map<String, Value>,
+) -> Result<Value> {
     let worktree = optional_string(arguments, "worktree");
     let branch = optional_string(arguments, "branch");
     let base = optional_string(arguments, "base");
@@ -437,6 +445,21 @@ pub(in crate::mcp) async fn read_project_diff(
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     let project = readable_project(state, caller, arguments)?;
+    read_project_diff_in(
+        state,
+        project,
+        arguments,
+        &qualified_tool_name(caller.agent, "list_project_changes"),
+    )
+    .await
+}
+
+pub(in crate::mcp) async fn read_project_diff_in(
+    state: &Arc<AppState>,
+    project: crate::protocol::Project,
+    arguments: &Map<String, Value>,
+    list_tool: &str,
+) -> Result<Value> {
     let path = optional_string(arguments, "path").ok_or_else(|| anyhow!("`path` is required"))?;
     let old_path = optional_string(arguments, "old_path");
     for (key, given) in [("path", Some(&path)), ("old_path", old_path.as_ref())] {
@@ -445,7 +468,7 @@ pub(in crate::mcp) async fn read_project_diff(
                 bail!(
                     "`{key}` `{given}` is not a path inside the project: it must be relative, \
                      without `.` or `..`, and spelled as `{}` gives it",
-                    qualified_tool_name(caller.agent, "list_project_changes")
+                    list_tool
                 );
             }
         }

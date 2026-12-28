@@ -173,7 +173,7 @@ const LAB_WINDOW = { ...REMOTE_WINDOW, remoteWindow: { name: homeLab.name, targe
 /** The window of the Build server, whose SSH port is not the default one. */
 const BUILD_WINDOW = { ...REMOTE_WINDOW, remoteWindow: { name: buildServer.name, target: { host: buildServer.host, port: buildServer.port ?? 22 } }, remoteDaemons: { entries: [homeLab, buildServer], status: [{ id: buildServer.id, state: "connected", via: "window" }] } } as const satisfies Partial<Scenario>;
 
-const OPEN_REMOTE_ACCESS: Step[] = [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.access"))];
+export const OPEN_REMOTE_ACCESS: Step[] = [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.access"))];
 
 export const remoteAccessScenarios: Scenario[] = [
   {

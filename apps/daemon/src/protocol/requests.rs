@@ -60,6 +60,21 @@ pub struct Request {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RequestBody {
+    GetExternalMcp,
+    SetExternalMcp {
+        enabled: bool,
+    },
+    IssueExternalMcpToken {
+        name: String,
+    },
+    /// Rename just the grant's display name, keeping the same key and use history.
+    RenameExternalMcpToken {
+        token_id: String,
+        name: String,
+    },
+    RevokeExternalMcpToken {
+        token_id: String,
+    },
     CreateWorkspace {
         name: String,
         default_agent: AgentId,
@@ -2571,6 +2586,7 @@ impl super::DirectOperation {
             | Self::Cancel { .. }
             | Self::Approve { .. }
             | Self::Reject { .. }
+            | Self::Rename { .. }
             | Self::Revoke { .. } => Authority::DirectManagement,
         }
     }
@@ -2583,7 +2599,12 @@ impl RequestBody {
             Self::Direct { operation } => operation.authority(),
             // SSH bootstrap details confer a way in and are private to owners.
             Self::ConnectionDetails { .. } => crate::authority::Authority::DirectRead,
-            Self::SetRemoteAccess { .. }
+            Self::GetExternalMcp
+            | Self::SetExternalMcp { .. }
+            | Self::IssueExternalMcpToken { .. }
+            | Self::RenameExternalMcpToken { .. }
+            | Self::RevokeExternalMcpToken { .. }
+            | Self::SetRemoteAccess { .. }
             | Self::SetBrowserAccess { .. }
             | Self::RotateOwnerKey
             | Self::SetRemoteAccessPort { .. } => crate::authority::Authority::LaunchOnly,

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { booleanSetting } from "../configuration/booleanSettings";
+import { MACOS_MACHINE, remoteAccessOf } from "../fixtures/builders";
 import { translatorFor } from "../i18n/catalog";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
@@ -12,6 +13,7 @@ import { ThemeProvider } from "../preferences/theme";
 import { UpdatesProvider } from "../updates/UpdatesProvider";
 import type { LaunchAtLoginCapability, MacosPermissionsCapability, PlatformAdapter } from "../platform";
 import type { Event } from "../protocol";
+import type { RequestHandler } from "../requests";
 import type { State } from "../store";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { ALL_COMMANDS, FIND_BINDING } from "../shortcuts/commands";
@@ -53,9 +55,11 @@ interface Mounted {
   show: (navigation: SettingsNavigation) => Promise<void>;
 }
 
-async function open({ section, state = {}, navigation, platform = BROWSER }: { section?: SettingsSectionId; state?: Partial<State>; navigation?: SettingsNavigation; platform?: PlatformAdapter } = {}): Promise<Mounted> {
+const acknowledge: RequestHandler = async (): Promise<Event> => ({ type: "ack", id: null });
+
+async function open({ section, state = {}, navigation, platform = BROWSER, request = acknowledge }: { section?: SettingsSectionId; state?: Partial<State>; navigation?: SettingsNavigation; platform?: PlatformAdapter; request?: RequestHandler } = {}): Promise<Mounted> {
   const onClose = vi.fn();
-  const daemon = testDaemon({ state: { connectionState: "open", settings: DEFAULT_SETTINGS, ...state }, request: async (): Promise<Event> => ({ type: "ack", id: null }) });
+  const daemon = testDaemon({ state: { connectionState: "open", settings: DEFAULT_SETTINGS, ...state }, request });
   const dialog = (nav?: SettingsNavigation) => (
     <LanguageProvider>
       <ThemeProvider>
@@ -86,6 +90,50 @@ const clearButton = () => document.querySelector<HTMLElement>("[data-field-clear
 const indicators = () => document.querySelectorAll(`[role="tablist"] ${partSelector.tabIndicator}`);
 /** The decorative ground behind the wide section column, whose end edge is the divider from the panel. */
 const grounds = () => [...document.querySelectorAll<HTMLElement>('[aria-hidden="true"].bg-surface-secondary')];
+
+describe("MCP access in Settings search", () => {
+  const desktop: PlatformAdapter = {
+    kind: "tauri",
+    host: MAC_HOST,
+    remoteLogin: { status: async () => false, openSystemSettings: async () => {} },
+  };
+  const remote: PlatformAdapter = {
+    kind: "tauri",
+    host: MAC_HOST,
+    remoteConnection: { retryNow: async () => {}, onUp: () => () => {}, target: async () => ({ host: "server", port: 22 }) },
+  };
+  const cases = [
+    { name: "a local desktop with the capability", platform: desktop, capability: true, offered: true },
+    { name: "a local desktop without the capability", platform: desktop, capability: false, offered: false },
+    { name: "a browser", platform: BROWSER, capability: true, offered: false },
+    { name: "a remote window", platform: remote, capability: true, offered: false },
+  ];
+
+  it.each(cases)("shows the MCP result only where local management is available, for $name", async ({ platform, capability, offered }) => {
+    if (platform.remoteConnection) {
+      vi.stubGlobal("__TAURI_INTERNALS__", {});
+      window.history.replaceState({}, "", "/?remote=server");
+      onTestFinished(() => window.history.replaceState({}, "", "/"));
+    }
+    const request = vi.fn<RequestHandler>(async (body) => body.type === "get_external_mcp"
+      ? { type: "external_mcp_status", id: null, enabled: false, address: null, tokens: [] }
+      : acknowledge(body));
+    await open({ platform, state: { host: { ...MACOS_MACHINE.host, external_mcp: capability }, remoteAccess: remoteAccessOf(), snapshotEpoch: 1 }, request });
+    await search(t("settings.externalMcp.allow"));
+    const mcpTab = shownTabs().find((tab) => tab.textContent?.trim() === t("settings.externalMcp.label"));
+
+    if (offered) {
+      expect(mcpTab?.getAttribute("aria-selected")).toBe("true");
+      expect(shownEntries()).toEqual(["remote-access.mcp"]);
+      expect(panel()?.textContent).toContain(t("settings.externalMcp.allow"));
+      expect(request).toHaveBeenCalledWith({ type: "get_external_mcp" });
+    } else {
+      expect(mcpTab).toBeUndefined();
+      expect(shownEntries()).not.toContain("remote-access.mcp");
+      expect(request).not.toHaveBeenCalledWith({ type: "get_external_mcp" });
+    }
+  });
+});
 
 describe("the search field", () => {
   it("is named Search settings and sits before the section tabs in the Tab order", async () => {

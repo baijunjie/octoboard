@@ -1,4 +1,5 @@
 import type { DirectFixture } from "./fixtureDirect";
+import type { ExternalMcpFixture } from "./fixtureExternalMcp";
 import type { ComposerAttachment } from "../composer/composerDrafts";
 import type { ErrorRecovery } from "../errors/errorRecovery";
 import type { Translate } from "../i18n/catalog";
@@ -185,6 +186,7 @@ export interface ConfigurationFixture {
  * refusals it is given. `createFixtureDaemon` reads exactly these fields. */
 export interface Fixture {
   direct?: DirectFixture;
+  externalMcp?: ExternalMcpFixture;
   state?: Partial<State>;
   notifications?: NotificationFixture[];
   /** How a session's terminal behaves: `output` draws scrolling sample output (default), `native` a quiet screen of the agent's own CLI, `mouse`

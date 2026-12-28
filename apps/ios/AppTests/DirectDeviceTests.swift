@@ -77,6 +77,164 @@ private final class PairingFixture: DirectClient, DirectProvisional {
     }
   }
 
+  @Test(arguments: [false, true])
+  func renamingKeepsTheSavedRoutesAndTheOpenConnection(withSSH: Bool) throws {
+    let id = Device.ID.make()
+    var before =
+      withSSH
+      ? Device(
+        id: id, name: "Studio", user: "dev", host: "studio.invalid", port: 2222, fingerprint: "SHA256:host",
+        octoboarddPath: "/opt/bin/octoboardd", authentication: .deviceKey,
+        deviceKey: DeviceKeyRecord(file: "~/.ssh/authorized_keys", mark: "Octoboard on Phone"))
+      : Device(id: id, name: "Studio", user: "", host: "")
+    let grant = PairingFixture().grant
+    before.direct = grant
+    let store = DirectKeychain(service: "test.direct." + UUID().uuidString)
+    let directKey = Data([1, 2, 3])
+    defer { try? store.delete(for: grant) }
+    try store.save(directKey, for: grant)
+
+    try withDevices([before], directStore: store) { saved, connected, repository in
+      let sshKey = Data([4, 5, 6])
+      if withSSH { try repository.keys.save(sshKey, for: id) }
+      let link = ScriptedLink(deviceID: id.rawValue)
+      let client = connected.add(id: id.rawValue, name: before.name, link: link)
+      defer { connected.remove(id: id.rawValue) }
+      connected.selectedID = id.rawValue
+      let connection = try #require(link.current)
+
+      var draft = DeviceDraft(before)
+      draft.name = "  Editing Mac  "
+      #expect(draft.isValid)
+      let edited = try #require(draft.device(current: saved.device(clientID: id.rawValue)))
+      #expect(saved.save(edited))
+
+      var after = before
+      after.name = "Editing Mac"
+      #expect(saved.devices == [after])
+      let stored = try repository.load()
+      #expect(stored == [after])
+      #expect(connected.selected === client)
+      #expect(client.name == after.name)
+      #expect(link.current === connection)
+      #expect(link.attempts == 1)
+      #expect(try store.load(for: grant) == directKey)
+      if withSSH { #expect(try repository.keys.key(for: id) == sshKey) }
+    }
+  }
+
+  @Test(arguments: ["", " \t\n"])
+  func aDirectOnlyEditRequiresAName(name: String) {
+    var device = Device(name: "Studio", user: "", host: "")
+    device.direct = PairingFixture().grant
+    var draft = DeviceDraft(device)
+    draft.name = name
+    #expect(!draft.isValid)
+    #expect(draft.device(current: device) == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func editingAnSSHDeviceKeepsItsValidationAndHostAsTheDefaultName(withDirect: Bool) throws {
+    var device = Device(name: "Studio", user: "dev", host: "studio.invalid")
+    if withDirect { device.direct = PairingFixture().grant }
+    var draft = DeviceDraft(device)
+    draft.name = " "
+    #expect(draft.isValid)
+    let edited = try #require(draft.device(current: device))
+    #expect(edited.displayName == device.host)
+    #expect(edited.direct == device.direct)
+
+    var invalid = draft
+    invalid.host = ""
+    #expect(!invalid.isValid)
+    #expect(invalid.device(current: device) == nil)
+    invalid = draft
+    invalid.user = ""
+    #expect(!invalid.isValid)
+    #expect(invalid.device(current: device) == nil)
+    invalid = draft
+    invalid.port = "65536"
+    #expect(!invalid.isValid)
+    #expect(invalid.device(current: device) == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func aDirectOnlyDraftDoesNotRestoreAnOutdatedDevice(remove: Bool) throws {
+    var device = Device(name: "Studio", user: "", host: "")
+    device.direct = PairingFixture().grant
+    try withDevices([device]) { saved, _, repository in
+      var draft = DeviceDraft(device)
+      draft.name = "Editing Mac"
+      let overSSH = Device(id: device.id, name: device.name, user: "dev", host: "studio.invalid")
+      if remove {
+        saved.remove(device)
+      } else {
+        try #require(saved.save(overSSH))
+      }
+      let expected = remove ? [] : [overSSH]
+      try #require(saved.devices == expected)
+
+      #expect(draft.device(current: saved.device(clientID: device.id.rawValue)) == nil)
+      let stored = try repository.load()
+      #expect(stored == expected)
+    }
+  }
+
+  @Test func aDirectOnlyEditKeepsChangesMadeToTheSavedRoutes() throws {
+    var before = Device(name: "Studio", user: "", host: "")
+    let grant = PairingFixture().grant
+    before.direct = grant
+    var draft = DeviceDraft(before)
+    draft.name = "Editing Mac"
+
+    var current = Device(id: before.id, name: before.name, user: "dev", host: "studio.invalid", port: 2222)
+    current.direct = DirectGrant(
+      origin: grant.origin, computer: grant.computer, device: grant.device, room: grant.room, version: 2,
+      computerMax: 2, clientMax: 2)
+    var expected = current
+    expected.name = draft.name
+    let edited = try #require(draft.device(current: current))
+    #expect(edited == expected)
+  }
+
+  @Test func aFailedRenameKeepsTheStoredAndDisplayedNames() throws {
+    var device = Device(name: "Studio", user: "", host: "")
+    device.direct = PairingFixture().grant
+    try withDevices([device]) { saved, connected, repository in
+      let id = device.id.rawValue
+      let client = connected.add(id: id, name: device.name, link: ScriptedLink(deviceID: id))
+      defer { connected.remove(id: id) }
+      let directory = repository.file.deletingLastPathComponent()
+      try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+      defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+
+      var draft = DeviceDraft(device)
+      draft.name = "Editing Mac"
+      let edited = try #require(draft.device(current: saved.device(clientID: id)))
+      #expect(!saved.save(edited))
+      #expect(saved.problem?.kind == .save)
+      #expect(saved.devices == [device])
+      let stored = try repository.load()
+      #expect(stored == [device])
+      #expect(saved.client(of: device) === client)
+      #expect(client.name == device.name)
+    }
+  }
+
+  private func withDevices(
+    _ devices: [Device], directStore: any DirectKeyStore = FailingCleanup(),
+    _ test: (SavedDevices, ConnectedDevices, DeviceRepository) throws -> Void
+  ) throws {
+    let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = DeviceRepository(file: directory.appending(path: "devices.json"), keys: HeldKeys())
+    try repository.save(devices)
+    let connected = ConnectedDevices()
+    let saved = SavedDevices(
+      connected: connected, repository: repository, connector: Unreachable(), appName: "Test", directStore: directStore)
+    try test(saved, connected, repository)
+  }
+
   @Test func aDirectDeviceOwnsItsPushBindingWithoutAnSSHKey() throws {
     let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }

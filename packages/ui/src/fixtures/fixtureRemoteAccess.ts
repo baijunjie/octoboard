@@ -1,5 +1,6 @@
 // What the fixture daemon answers for the Access section: the connection details at a host the client chose.
 import { directReply } from "./fixtureDirect";
+import { createExternalMcpReplies } from "./fixtureExternalMcp";
 import type { ConnectionDetails } from "../protocol";
 import { DEFAULT_SSH_PORT } from "../remoteDaemons/sshDestination";
 import { QR_ROWS_A, QR_ROWS_B } from "./connectionQr";
@@ -23,6 +24,7 @@ export function createRemoteAccessReplies(context: FixtureContext): Handlers {
   const { scenario, store, fail } = context;
   return {
     direct: directReply(context),
+    ...createExternalMcpReplies(context),
     connection_details: ({ host, ssh_port }) => {
       const refusal = Object.entries(scenario.connectionDetailsErrors ?? {}).find(([failing]) => failing.toLowerCase() === host.toLowerCase());
       if (refusal) fail(refusal[1]);

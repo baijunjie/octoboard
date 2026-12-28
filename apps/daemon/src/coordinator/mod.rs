@@ -183,7 +183,7 @@ pub async fn handle_deferred(
     body: RequestBody,
 ) -> Result<(Option<Event>, Option<Followup>)> {
     let mut followup = None;
-    let reply = handle_inner(state, request_id, body, &mut followup).await?;
+    let reply = handle_inner(state, request_id, body, Some(&mut followup)).await?;
     Ok((reply, followup))
 }
 
@@ -205,11 +205,19 @@ async fn mcp_server_auth(
     }))
 }
 
+/// A connector has no control socket on which to receive a later launch failure.
+pub(crate) async fn handle_for_connector(
+    state: &Arc<AppState>,
+    body: RequestBody,
+) -> Result<Option<Event>> {
+    handle_inner(state, None, body, None).await
+}
+
 async fn handle_inner(
     state: &Arc<AppState>,
     request_id: Option<String>,
     body: RequestBody,
-    followup: &mut Option<Followup>,
+    followup: Option<&mut Option<Followup>>,
 ) -> Result<Option<Event>> {
     let reveal = matches!(&body, RequestBody::RevealProjectPath { .. });
     match body {
@@ -513,6 +521,13 @@ async fn handle_inner(
         // Only the control dispatcher holds the live admission needed to manage Direct.
         RequestBody::Direct { .. } => Err(direct::Refusal::Unavailable.error()),
 
+        RequestBody::GetExternalMcp
+        | RequestBody::SetExternalMcp { .. }
+        | RequestBody::IssueExternalMcpToken { .. }
+        | RequestBody::RenameExternalMcpToken { .. }
+        | RequestBody::RevokeExternalMcpToken { .. } => {
+            anyhow::bail!("external MCP access is managed on the local control connection")
+        }
         RequestBody::SetRemoteAccess { allowed } => {
             let state = state.clone();
             tokio::task::spawn_blocking(move || state.remote_access.set(&state, allowed)).await??;
@@ -807,28 +822,30 @@ async fn handle_inner(
             resume_agent_session_id,
             terminal_appearance,
         } => {
-            let (session, launch) = open_session_detached(
-                state,
-                OpenRequest {
-                    default_title,
-                    workspace_id,
-                    project_id,
-                    agent,
-                    account,
-                    model,
-                    effort,
-                    compatibility: compatibility.unwrap_or_default(),
-                    task,
-                    title,
-                    origin: Origin::User,
-                    bound_to,
-                    resume_agent_session_id,
-                    session_id: None,
-                    terminal_appearance,
-                },
-            )
-            .await?;
-            *followup = Some(launch);
+            let request = OpenRequest {
+                default_title,
+                workspace_id,
+                project_id,
+                agent,
+                account,
+                model,
+                effort,
+                compatibility: compatibility.unwrap_or_default(),
+                task,
+                title,
+                origin: Origin::User,
+                bound_to,
+                resume_agent_session_id,
+                session_id: None,
+                terminal_appearance,
+            };
+            let session = if let Some(followup) = followup {
+                let (session, launch) = open_session_detached(state, request).await?;
+                *followup = Some(launch);
+                session
+            } else {
+                open::open_for_connector(state, request).await?
+            };
             Ok(Some(Event::SessionOpened {
                 id: request_id,
                 session: state.wire_session(session),

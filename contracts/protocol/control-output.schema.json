@@ -4495,6 +4495,54 @@
                 "null"
               ]
             },
+            "enabled": {
+              "type": "boolean"
+            },
+            "address": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unavailable_port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0,
+              "maximum": 65535,
+              "description": "The saved port when the listener cannot serve there. Never a URL to connect to."
+            },
+            "tokens": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExternalMcpToken"
+              }
+            },
+            "secret": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "external_mcp_status"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "enabled",
+            "address",
+            "tokens"
+          ],
+          "description": "Only the requesting local window receives this reply. Only issuance includes the secret."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "result": {
               "$ref": "#/$defs/DirectResult"
             },
@@ -9338,6 +9386,35 @@
       ],
       "description": "One stored version of a package: a directory of the library, never edited."
     },
+    "ExternalMcpToken": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "last_used_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "created_at",
+        "last_used_at"
+      ],
+      "description": "Public metadata for one user-issued MCP credential. The ID cannot authenticate a request."
+    },
     "FieldOption": {
       "type": "object",
       "properties": {
@@ -9859,6 +9936,14 @@
         "direct_access": {
           "type": "boolean",
           "description": "True when this connection can read Direct status and devices. Only the local daemon\nlistener with the launch key permits changes. Absent means unavailable."
+        },
+        "direct_device_rename": {
+          "type": "boolean",
+          "description": "This local management connection can rename devices in the Direct roster."
+        },
+        "external_mcp": {
+          "type": "boolean",
+          "description": "Only present on a local management connection that can issue MCP tokens."
         }
       },
       "required": [
@@ -16708,7 +16793,7 @@
             "string",
             "null"
           ],
-          "description": "The user's own text added after the hub session's built-in instructions, inside user\ntags; `None` adds nothing. Never reachable through the MCP tools."
+          "description": "The user's own text added after the hub session's built-in instructions, inside user\ntags; `None` adds nothing. Hidden from session tools. User connectors can read and edit it."
         },
         "created_at": {
           "type": "integer",

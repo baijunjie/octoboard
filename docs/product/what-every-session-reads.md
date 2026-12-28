@@ -8,7 +8,7 @@ changes" and "Listing a project's branches" below).
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `get_session` | `session?`, `output_bytes?` | The record of any session, of any workspace, or with `session` left out of the caller itself, which is how a session learns its own id — status, title, agent, whether it is a hub session, its workspace and project, which session owns it and whether that owner is a hub session or a project session (or that it is independent), whether it is the caller's, timestamps, its account, the model and effort it is seen running with, whether it is pinned or locked, the names of the branches it is responsible for, and the rest of "Session records" below — plus a tail of what it has printed, and, for an interrupted or archived session, whether its conversation can still be resumed. |
+| `get_session` | `session?`, `output_bytes?`, `since?`, `timeout_seconds?` | The record of any session, of any workspace, or with `session` left out of the caller itself, which is how a session learns its own id — status, title, agent, whether it is a hub session, its workspace and project, which session owns it and whether that owner is a hub session or a project session (or that it is independent), whether it is the caller's, timestamps, its account, the model and effort it is seen running with, whether it is pinned or locked, the names of the branches it is responsible for, and the rest of "Session records" below — plus a tail of what it has printed, and, for an interrupted or archived session, whether its conversation can still be resumed. |
 | `list_sessions` | `workspace?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `status?` | The running sessions other than the caller — or with `status` the interrupted ones, or both — in every workspace and project, optionally narrowed. See `docs/product/information-between-sessions.md`. |
 | `read_session_history` | `session?`, `limit?`, `before?` | What any session's conversation held, or with `session` left out the caller's own, a page at a time from the latest. See "Reading a session's history" below. |
 | `list_session_branches` | `session?` | The git branches any session is responsible for, each with its project, worktree, target branch and fork point, since when the session is responsible for it, and what archiving the session would do with it. See "Reading the branches a session is responsible for" in `docs/product/branch-responsible-session.md`. |
@@ -345,6 +345,16 @@ rules in "The Advanced section" in `docs/product/model-and-reasoning-effort.md`.
 
 ## Session records
 
+For both Octoboard sessions and external MCP clients, `get_session` returns the current record,
+an opaque `revision` and a `timed_out` flag. Pass the previous `revision` as `since` to wait for
+a change to that record. Omitting `since` or supplying a different revision returns immediately.
+With a matching revision, the call waits up to `timeout_seconds` (1 to 60 whole seconds, default 20).
+Only a wait that ends with the same revision sets `timed_out` to true. Deleting the session
+during the wait ends the call with an error.
+
+Terminal output, history entries, process changes and branch changes alone do not wake a wait.
+Even on timeout, check `recent_output` or call `read_session_history` to follow work within a turn.
+
 `get_session` returns the session's most recent output in `recent_output`, with terminal escape sequences and
 cursor-control bytes stripped and runs of blank lines collapsed, so it is readable prose rather than a rendered frame.
 How much is set by `output_bytes`, a whole number from 1 to 65536 (64 KiB), counted in bytes of the raw output before
@@ -459,9 +469,9 @@ And each record carries what tells sessions apart and what an owner decides on:
 - `agent_session_id`, the agent's own id of the conversation, `null` until the agent has reported one. It is what
   `request_resume_session` takes as its `conversation` (see `docs/product/requests-to-resume-a-conversation.md`), which
   the tool's description still says to use only when the user asked for that conversation.
-- `origin`: `session` for a session started with `open_session`; `user` for one the user opened and for one opened
-  through `request_session` or `request_resume_session`. A session that takes another's place in a handoff carries the
-  original's.
+- `origin` is `session` when another session called `open_session`. It is `user` when the user opened
+  the session in the app or through external MCP, or approved `request_session` or
+  `request_resume_session`. A session that takes another's place in a handoff carries the original's.
 - `has_conversation`: whether a turn was ever taken in the session — as the agent reports it, or as the agent's own
   record of the conversation shows it when no report arrived — or it was opened on an existing conversation (see "Done,
   awaiting instructions and child sessions working" in `docs/product/session-statuses.md`). It does not say that the

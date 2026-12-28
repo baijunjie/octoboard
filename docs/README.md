@@ -432,8 +432,10 @@ Use this index to find the engineering docs. For installation and how-to guides,
   address on a device's own loopback through the device's SSH connection in a browser inside the app: which links, why a
   page does not open, the port on the phone and who can reach it, what happens in the background and when the connection
   drops, cookies and certificates.
-- [Access settings](product/remote-access-settings.md) — local controls for Direct pairing and revocation, browser
-  and SSH access, connection details and key rotation, and what remote windows and browsers can view.
+- [Access settings](product/remote-access-settings.md) — pairing, renaming and revoking Direct devices, managing MCP,
+  browser and SSH access, connection details, key rotation and what remote windows and browsers can view.
+- [External MCP access](product/external-mcp.md) — connecting a local app as the user, issuing and revoking tokens,
+  opening sessions, following progress and answering requests.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the
   desktop app's own state files, and the database's schema version check.
 - [Process holders](product/process-holders.md) — the processes that run sessions and shell terminals so they outlive

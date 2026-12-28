@@ -8,6 +8,9 @@ tool is in the tool tables of `docs/product/hub-orchestration.md`, and the reads
 
 ## Who reads and changes what
 
+These rules apply to sessions running inside Octoboard. For a connector acting as the user,
+see "Settings and other user actions" in `docs/product/external-mcp.md`.
+
 - **A hub session** reads and changes its own workspace, that workspace's projects and the application-wide settings.
   It changes nothing of another workspace.
 - **A project session**, bound or not, reads its own project's settings with `get_project`, which takes no `project`
@@ -36,6 +39,8 @@ that rule. What is the user's alone is never changed through these tools, by any
   `docs/product/workspaces.md`);
 - adding, editing or removing an account, or turning one off or back on;
 - adding or removing a trusted folder;
+- managing Direct access, device pairings, external MCP access or its tokens (see "Direct connection"
+  and "MCP" in `docs/product/remote-access-settings.md`).
 - turning Allow apps to connect over SSH or Allow browser access of the desktop application's daemon on or off, changing its
   browser port, or rotating its owner key, none of which the tools read either (see `docs/product/remote-access-settings.md`), since opening the computer
   to other devices is the user's own choice;
@@ -73,7 +78,7 @@ that rule. What is the user's alone is never changed through these tools, by any
 - reading or changing whether sessions are kept to their own project (see "Keep sessions to their own project" in
   `docs/product/agent-behavior-settings.md`), since a session could otherwise switch off the check that stops it.
 
-Each of those stays the user's own, in the UI. A project's directory, source, host and remote URL are not settings of
+These choices stay with the user. A project's directory, source, host and remote URL are not settings of
 either kind: they are chosen when the project is associated, by the user or by `add_project`, and nobody, the user
 included, can edit them afterwards (see "Editing a project" in `docs/product/projects.md`). Nor do the tools reach what
 a window keeps for itself rather than the daemon, such as the theme, Markdown style, conversation view font size, the

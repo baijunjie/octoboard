@@ -30,7 +30,7 @@ The repository root is two workspace roots at once:
 - The **Cargo workspace** (`Cargo.toml`, `Cargo.lock`): the daemon (`apps/daemon/`), the desktop shell's Tauri crate
   (`apps/desktop/src-tauri/`) and the Direct library (`packages/direct/`), built into one `target/` directory.
 
-The daemon's pnpm package (`@octoboard/daemon`) depends on `@octoboard/ui`. Running `pnpm --filter @octoboard/daemon... build` builds the UI first, then compiles it into the daemon with the `embedded-ui` feature. The [daemon structure](structure/daemon.md) describes the separate listeners for remote access and browser access.
+The daemon's pnpm package (`@octoboard/daemon`) depends on `@octoboard/ui`. Running `pnpm --filter @octoboard/daemon... build` builds the UI first, then compiles it into the daemon with the `embedded-ui` feature. The [daemon structure](structure/daemon.md) describes the listeners for remote access, browser access and external MCP connectors.
 
 `apps/` holds the deliverables, one directory per thing that ships; `packages/` holds code shared between them.
 `contracts/protocol/` holds the protocol's JSON Schema, which a daemon test renders from the wire types and native

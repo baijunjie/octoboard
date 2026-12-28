@@ -141,7 +141,9 @@ async fn dispatch(
         "set_session_pinned" => set_session_pinned(state, &session, arguments).await,
         "archive_session" => archive_session(state, &session, arguments).await,
         "archive_self" => archive_self(state, &session).await,
-        "list_archived_sessions" => reads::list_archived_sessions(state, &session, arguments).await,
+        "list_archived_sessions" => {
+            reads::list_archived_sessions(state, Some(&session), arguments).await
+        }
         "resume_session" => {
             resume_session(
                 state,
@@ -184,7 +186,7 @@ async fn dispatch(
         "ask_questions" => questions::ask_questions(state, &session, arguments).await,
         "withdraw_questions" => questions::withdraw_questions(state, &session),
         "report" => report(state, &session, arguments).await,
-        "list_sessions" => reads::list_sessions(state, &session, arguments).await,
+        "list_sessions" => reads::list_sessions(state, Some(&session), arguments).await,
         "list_session_branches" => {
             session_branches::list_session_branches(state, &session, arguments).await
         }
