@@ -58,7 +58,6 @@ export const directConnectionScenarios: Scenario[] = [
   access("read-error", "Could not read direct connection settings", "The daemon denies the read. Show an inline error.", { direct: { state: "readError" } }),
   access("expired", "Pairing link expired", "The issuing dialog closes and explains the expiry.", { direct: { state: "expired" }, steps: [(ui) => ui.press(ui.t("settings.direct.pair")), (ui) => ui.waitForText(ui.t("daemon.direct_expired"))] }),
   access("full", "Pairing refused", "The daemon reports a full roster in the error dialog.", { direct: { state: "full" }, steps: [(ui) => ui.press(ui.t("settings.direct.pair")), (ui) => ui.waitForText(ui.t("settings.direct.pairFailed"))] }),
-  access("default-name", "Browser without a target name", "With both SSH and browser addresses absent, the initial host label never appears.", { placeholder: true, browser: true }),
   access("off", "Direct connection off", "The first visit offers just the switch on the Direct connection tab.", { direct: off }),
   access("enable", "Turn on direct connection", "The confirmation names the computer, the permissions granted and the connection service’s role.", { direct: off, placeholder: true, steps: [toggle] }),
   access("pair", "Pair a device", "The first invitation offers one QR code and a copyable link. Neither example can be used.", {
@@ -73,8 +72,8 @@ export const directConnectionScenarios: Scenario[] = [
   access("offline", "Connection service unavailable", "Invitations are unavailable. Existing pairings can still be revoked.", { direct: { origin: "wss://meet.example.org", unavailable: true } }),
   access("disable", "Turn off direct connection", "Only the connected phone and computer are listed for disconnection.", { steps: [toggle] }),
   access("retained", "Pairings retained while off", "Pairings can still be revoked while direct connection is off.", { direct: { enabled: false, devices: paired.devices.map((device) => ({ ...device, connected: false })) } }),
-  access("remote", "Direct connection in a remote window", "The named remote computer allows direct pairing. Browser and SSH is read-only.", { host: "remote-window", direct: { origin: "wss://meet.example.org" } }),
-  access("browser", "Direct connection in a browser", "Only the direct connection controls appear, without a tab strip.", { browser: true }),
+  access("remote", "Read-only direct connection in a remote window", "The connection service and paired devices are visible. The Browser and SSH tab also shows read-only settings.", { host: "remote-window", direct: { origin: "wss://meet.example.org" } }),
+  access("browser", "Read-only direct connection in a browser", "The service and paired devices are visible on a single page, even when the computer name is unavailable.", { host: "macos", placeholder: true, browser: true }),
   access("ssh", "Browser and SSH enabled", "SSH sign-in precedes the app and browser groups. The shared key is at the bottom.", { host: "macos", steps: [openSsh] }),
   access("ssh-off", "Browser and SSH disabled", "The browser port stays visible without address or forwarding instructions.", { steps: [openSsh] }),
   access("app-only", "Only app access enabled", "Connection details and password guidance remain available. Browser forwarding steps are hidden.", { host: "macos", appOnly: true, steps: [openSsh] }),

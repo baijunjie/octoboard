@@ -7300,7 +7300,7 @@ extension ControlOutput {
     case directResult(DirectResult)
     /// Broadcast to every application client after the grant commits.
     case directDevicePaired(DirectDevicePaired)
-    /// Invalidate cached status and roster on management connections.
+    /// Invalidate cached status and roster on connections allowed to read Direct status.
     case directAccessChanged(DirectAccessChanged)
     /// The first frame on every control connection, before the `snapshot`. Its shape is frozen
     /// across generations so that a client of any generation can read it: fields may be added,
@@ -8241,7 +8241,7 @@ extension ControlOutput {
       }
     }
 
-    /// Invalidate cached status and roster on management connections.
+    /// Invalidate cached status and roster on connections allowed to read Direct status.
     public struct DirectAccessChanged: Codable, Equatable, Sendable {
       public var revision: String
 
@@ -14916,7 +14916,8 @@ extension ControlOutput {
     /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     public var exportProjects: Bool
-    /// Offer Direct management only when true on this connection. Absent means unavailable.
+    /// True when this connection can read Direct status and devices. Only the local daemon
+    /// listener with the launch key permits changes. Absent means unavailable.
     public var directAccess: Bool?
 
     public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool, directAccess: Bool? = nil) {

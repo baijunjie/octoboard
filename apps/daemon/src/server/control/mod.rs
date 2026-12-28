@@ -340,7 +340,7 @@ fn visible(event: &mut Event, principal: Principal) -> bool {
     if !principal.allows(Authority::Application) {
         return false;
     }
-    if !principal.allows(Authority::DirectManagement) {
+    if !principal.allows(Authority::DirectRead) {
         match event {
             Event::Snapshot {
                 remote_access,
@@ -576,11 +576,7 @@ async fn handle_request(
         Err(err) => return (Event::unreadable_request(&err.to_string()), None),
     };
     let id = request.id.clone();
-    // SSH bootstrap details confer a way in and are private to owners.
-    let authority = match &request.body {
-        crate::protocol::RequestBody::ConnectionDetails { .. } => Authority::DirectManagement,
-        body => body.authority(),
-    };
+    let authority = request.body.authority();
     if !principal.allows(authority) {
         let refusal = if authority == Authority::LaunchOnly {
             crate::coordinator::remote_access::refused_to_browser()
@@ -1205,6 +1201,8 @@ mod tests {
     async fn direct_requests_are_gated_on_the_connection_before_dispatch() {
         let (state, _dir) = crate::test_support::app_state("control-direct");
         let direct = r#"{"type":"direct","id":"d","operation":{"kind":"status"},"role":"launch"}"#;
+        let list = r#"{"type":"direct","id":"d","operation":{"kind":"list"}}"#;
+        let disable = r#"{"type":"direct","id":"d","operation":{"kind":"disable","revision":"r"},"role":"launch"}"#;
         let detached = r#"{"type":"direct","id":"d","operation":{"kind":"issue","revision":"r","detached":true}}"#;
         let access = r#"{"type":"set_remote_access","id":"d","allowed":true}"#;
         for (caller, frame, expected) in [
@@ -1212,6 +1210,13 @@ mod tests {
             (Principal::LocalLaunch, direct, "direct_unavailable"),
             (Principal::Launch, direct, "direct_unavailable"),
             (Principal::Paired, direct, "direct_forbidden"),
+            (Principal::Owner, list, "direct_unavailable"),
+            (Principal::Launch, list, "direct_unavailable"),
+            (Principal::Paired, list, "direct_forbidden"),
+            (Principal::LocalLaunch, disable, "direct_unavailable"),
+            (Principal::Owner, disable, "direct_forbidden"),
+            (Principal::Launch, disable, "direct_forbidden"),
+            (Principal::Paired, disable, "direct_forbidden"),
             (Principal::LocalLaunch, detached, "direct_unavailable"),
             (Principal::Launch, detached, "direct_forbidden"),
             (Principal::Owner, detached, "direct_forbidden"),
@@ -1222,6 +1227,11 @@ mod tests {
                 "remote_access_refused_to_browser",
             ),
             (Principal::Owner, access, "remote_access_refused_to_browser"),
+            (
+                Principal::Launch,
+                access,
+                "remote_access_refused_to_browser",
+            ),
             (Principal::Anonymous, direct, "direct_forbidden"),
             (Principal::Agent, direct, "direct_forbidden"),
         ] {
@@ -1230,7 +1240,7 @@ mod tests {
             assert!(followup.is_none());
             assert_eq!(value["id"], "d");
             assert_eq!(value["type"], "error");
-            assert_eq!(value["code"], expected);
+            assert_eq!(value["code"], expected, "{caller:?}, {frame}");
         }
     }
 

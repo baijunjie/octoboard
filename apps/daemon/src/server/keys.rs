@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
-use axum::extract::{RawQuery, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
+use axum::{Extension, Json};
 
+use crate::authority::Authority;
 use crate::owner_key::RotateError;
-use crate::request_guard::key_matches;
+use crate::server::access::Admission;
 use crate::state::AppState;
 
 /// The check of a key: the guard has accepted the one the request carries, the launch key or the
@@ -20,16 +21,15 @@ pub(super) async fn key_check() -> StatusCode {
 
 /// The request to rotate the owner key: a new one replaces it in its file and in memory, the old
 /// one is refused from then on, and every connection it admitted is closed. Answers `204`. Needs
-/// the launch key, which the guard has not told from the owner key: a page that holds only the
-/// owner key cannot replace it, so a request that carries any other is `401`. A daemon that holds
+/// the launch key on the local daemon listener. Other admissions receive `401`. A daemon that holds
 /// no owner key (it serves no browser, or could not read or write the file) answers
 /// `409`, and a key that cannot be written `500`, the old key standing; both carry a JSON body
 /// with the `reason` and the `message`.
 pub(super) async fn rotate_owner_key(
     State(state): State<Arc<AppState>>,
-    RawQuery(query): RawQuery,
+    Extension(admission): Extension<Admission>,
 ) -> Response {
-    if !key_matches(query.as_deref(), &state.key) {
+    if !admission.principal.allows(Authority::LaunchOnly) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let rotated = tokio::task::spawn_blocking({
@@ -182,25 +182,29 @@ mod tests {
         .expect("the checks ran");
     }
 
-    /// The rotation needs the launch key: the owner key passes the guard but is told 401, and
-    /// nothing changes. With the launch key it answers 204, the old key is then refused and the
-    /// new one, the one in the file, accepted.
+    /// The local port rotates the key. The shared listener refuses rotation with either key.
     #[tokio::test]
-    async fn the_owner_key_rotates_only_on_the_launch_key() {
-        let (port, _state, dir) = serve_with_owner_key("server-rotate").await;
+    async fn the_owner_key_rotates_only_on_the_local_port() {
+        let (port, state, dir) = serve_with_owner_key("server-rotate").await;
+        let local = serve_state(state).await;
         let old = crate::owner_key::read_in(&dir).expect("the owner key");
         tokio::task::spawn_blocking(move || {
             let host = format!("Host: 127.0.0.1:{port}");
             let status = |line: &str| status_of(port, line, &[&host]);
             assert_eq!(status("POST /owner-key/rotate"), 401);
             assert_eq!(status(&owner_request(&old, "POST /owner-key/rotate")), 401);
+            assert_eq!(status(&keyed("POST /owner-key/rotate")), 401);
             assert_eq!(status(&owner_request(&old, "GET /key-check")), 204);
             assert_eq!(
                 crate::owner_key::read_in(&dir).as_deref(),
                 Some(old.as_str())
             );
 
-            assert_eq!(status(&keyed("POST /owner-key/rotate")), 204);
+            let local_host = format!("Host: 127.0.0.1:{local}");
+            assert_eq!(
+                status_of(local, &keyed("POST /owner-key/rotate"), &[&local_host]),
+                204
+            );
             let new = crate::owner_key::read_in(&dir).expect("the new owner key");
             assert_ne!(new, old);
             assert_eq!(status(&owner_request(&old, "GET /key-check")), 401);
@@ -299,15 +303,16 @@ mod tests {
     async fn a_rotation_that_cannot_write_is_500_and_keeps_the_old_key() {
         use std::os::unix::fs::PermissionsExt;
 
-        let (port, _state, dir) = serve_with_owner_key("server-rotate-fails").await;
+        let (browser, state, dir) = serve_with_owner_key("server-rotate-fails").await;
+        let local = serve_state(state).await;
         let old = crate::owner_key::read_in(&dir).expect("the owner key");
         let kept = dir.to_path_buf();
         tokio::task::spawn_blocking(move || {
-            let host = format!("Host: 127.0.0.1:{port}");
-            let status = |line: &str| status_of(port, line, &[&host]);
+            let local_host = format!("Host: 127.0.0.1:{local}");
             // A directory that takes no new file; a process that bypasses the mode (root) rotates.
             std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o500)).unwrap();
-            let (rotated, body) = response_of(port, &keyed("POST /owner-key/rotate"), &[&host]);
+            let (rotated, body) =
+                response_of(local, &keyed("POST /owner-key/rotate"), &[&local_host]);
             std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o700)).unwrap();
             if rotated == 204 {
                 return;
@@ -318,7 +323,15 @@ mod tests {
                 crate::owner_key::read_in(&kept).as_deref(),
                 Some(old.as_str())
             );
-            assert_eq!(status(&owner_request(&old, "GET /key-check")), 204);
+            let browser_host = format!("Host: 127.0.0.1:{browser}");
+            assert_eq!(
+                status_of(
+                    browser,
+                    &owner_request(&old, "GET /key-check"),
+                    &[&browser_host],
+                ),
+                204
+            );
         })
         .await
         .expect("the checks ran");
@@ -331,7 +344,8 @@ mod tests {
         use futures_util::{SinkExt, StreamExt};
         use tokio_tungstenite::tungstenite::Message as Frame;
 
-        let (port, _state, dir) = serve_with_owner_key("server-rotate-open").await;
+        let (port, state, dir) = serve_with_owner_key("server-rotate-open").await;
+        let local = serve_state(state).await;
         let old = crate::owner_key::read_in(&dir).expect("the owner key");
         let (mut owners, _) =
             tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{port}/ws/control?key={old}"))
@@ -344,9 +358,10 @@ mod tests {
         .expect("a control socket on the launch key");
 
         tokio::task::spawn_blocking(move || {
+            let local_host = format!("Host: 127.0.0.1:{local}");
             let host = format!("Host: 127.0.0.1:{port}");
             assert_eq!(
-                status_of(port, &keyed("POST /owner-key/rotate"), &[&host]),
+                status_of(local, &keyed("POST /owner-key/rotate"), &[&local_host]),
                 204
             );
             assert_eq!(
@@ -384,42 +399,22 @@ mod tests {
         }
     }
 
-    /// Over a connection the owner key opened, a browser's, remote access cannot be changed nor
-    /// the key rotated: both requests are refused before they are handled. The same requests over
-    /// the launch key reach their handler, which here refuses them as a daemon on its own does.
     #[tokio::test]
-    async fn a_connection_the_owner_key_opened_cannot_change_remote_access() {
-        use futures_util::{SinkExt, StreamExt};
-        use tokio_tungstenite::tungstenite::Message as Frame;
-
-        let (port, _state, dir) = serve_with_owner_key("server-owner-key-remote-access").await;
+    async fn control_changes_to_access_require_the_local_port() {
+        let (browser, state, dir) = serve_with_owner_key("server-owner-key-remote-access").await;
+        let local = serve_state(state).await;
         let owner = crate::owner_key::read_in(&dir).expect("the owner key");
-        for (key, expected) in [
-            (owner.as_str(), "remote_access_refused_to_browser"),
-            (TEST_KEY, "remote_access_unavailable"),
+        for (port, key, expected) in [
+            (browser, owner.as_str(), "remote_access_refused_to_browser"),
+            (browser, TEST_KEY, "remote_access_refused_to_browser"),
+            (local, TEST_KEY, "remote_access_unavailable"),
         ] {
-            let (mut socket, _) = tokio_tungstenite::connect_async(format!(
-                "ws://127.0.0.1:{port}/ws/control?key={key}"
-            ))
-            .await
-            .expect("connected");
             for request in [
                 r#"{"type":"set_remote_access","id":"r","allowed":false}"#,
+                r#"{"type":"set_browser_access","id":"r","allowed":false}"#,
                 r#"{"type":"rotate_owner_key","id":"r"}"#,
             ] {
-                socket.send(Frame::Text(request.into())).await.unwrap();
-                let reply = loop {
-                    let frame = tokio::time::timeout(PATIENCE, socket.next())
-                        .await
-                        .expect("a reply in time")
-                        .unwrap()
-                        .unwrap();
-                    let Frame::Text(text) = frame else { continue };
-                    let event: serde_json::Value = serde_json::from_str(&text).unwrap();
-                    if event["id"] == "r" {
-                        break event;
-                    }
-                };
+                let reply = control_reply(port, key, request).await;
                 assert_eq!(reply["type"], "error", "{request}: {reply}");
                 assert_eq!(reply["code"], expected, "{request}: {reply}");
             }
@@ -453,20 +448,59 @@ mod tests {
         .expect("a reply in time")
     }
 
-    /// The port of the browser at Windows is changed by the application's own window alone too:
-    /// over the owner key the request is refused as the other two are, and over the launch key it
-    /// reaches its handler, which refuses it as a daemon with no browser port of its own does.
     #[tokio::test]
-    async fn a_connection_the_owner_key_opened_cannot_set_the_browser_port() {
-        let (port, _state, dir) = serve_with_owner_key("server-owner-key-browser-port").await;
+    async fn the_shared_listener_exposes_direct_status_and_devices_without_writes() {
+        let (browser, state, dir) = serve_with_owner_key("server-direct-read-only").await;
+        crate::server::direct::start(&state, dir.to_path_buf());
+        let owner = crate::owner_key::read_in(&dir).expect("the owner key");
+        for key in [owner.as_str(), TEST_KEY] {
+            let status = control_reply(
+                browser,
+                key,
+                r#"{"type":"direct","id":"r","operation":{"kind":"status"}}"#,
+            )
+            .await;
+            assert_eq!(status["type"], "direct_result", "{status}");
+            assert_eq!(status["result"]["kind"], "status");
+            assert_eq!(status["result"]["enabled"], false);
+            let revision = status["result"]["revision"].as_str().unwrap();
+            let roster = control_reply(
+                browser,
+                key,
+                r#"{"type":"direct","id":"r","operation":{"kind":"list"}}"#,
+            )
+            .await;
+            assert_eq!(roster["type"], "direct_result", "{roster}");
+            assert_eq!(roster["result"]["kind"], "devices");
+            assert_eq!(roster["result"]["devices"], serde_json::json!([]));
+
+            let disable = serde_json::json!({
+                "type": "direct",
+                "id": "r",
+                "operation": {"kind": "disable", "revision": revision},
+            });
+            let denied = control_reply(browser, key, &disable.to_string()).await;
+            assert_eq!(denied["type"], "error", "{denied}");
+            assert_eq!(denied["code"], "direct_forbidden");
+        }
+        crate::server::direct::stop(&state).await;
+    }
+
+    #[tokio::test]
+    async fn setting_the_browser_port_requires_the_local_port() {
+        let (browser, state, dir) = serve_with_owner_key("server-owner-key-browser-port").await;
+        let local = serve_state(state).await;
         let owner = crate::owner_key::read_in(&dir).expect("the owner key");
         let request = r#"{"type":"set_remote_access_port","id":"r","port":4000}"#;
-        let refused = control_reply(port, &owner, request).await;
-        assert_eq!(refused["type"], "error", "{refused}");
-        assert_eq!(refused["code"], "remote_access_refused_to_browser");
-        let handled = control_reply(port, TEST_KEY, request).await;
-        assert_eq!(handled["type"], "error", "{handled}");
-        assert_eq!(handled["code"], "remote_access_unavailable");
+        for (port, key, expected) in [
+            (browser, owner.as_str(), "remote_access_refused_to_browser"),
+            (browser, TEST_KEY, "remote_access_refused_to_browser"),
+            (local, TEST_KEY, "remote_access_unavailable"),
+        ] {
+            let reply = control_reply(port, key, request).await;
+            assert_eq!(reply["type"], "error", "{reply}");
+            assert_eq!(reply["code"], expected);
+        }
     }
 
     /// A request of another kind is not caught by the refusal: over the owner key a browser still

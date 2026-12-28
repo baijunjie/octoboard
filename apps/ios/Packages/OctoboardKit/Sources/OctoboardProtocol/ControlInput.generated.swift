@@ -4282,15 +4282,16 @@ extension ControlInput {
     /// an update asks `handover_check` first, to tell the user which sessions the restart
     /// interrupts.
     case restartDaemon
-    /// Manage Direct on an authorized owner connection. Answered privately with `direct_result`.
+    /// Read Direct status and devices on owner or launch connections. Changes require the
+    /// launch key on the local daemon listener. Answered privately with `direct_result`.
     case direct(Direct)
     /// Turns Allow remote access on or off for the desktop application's daemon: whether another
     /// computer reaches it over its owner socket (on Windows, its owner pipe), apart from Allow
     /// browser access. Answered with `ack` once it has taken effect, and broadcast as
     /// `remote_access_updated` (also when the way in could not be opened, which `failure` says).
     /// Refused with `remote_access_unavailable` where the snapshot carries no `remote_access` or the
-    /// daemon is the server form's, and with `remote_access_refused_to_browser` on a connection the
-    /// owner key opened, which a browser holds. Turning it off closes the owner socket or pipe and
+    /// daemon is the server form's, and with `remote_access_refused_to_browser` outside a local
+    /// launch connection. Turning it off closes the owner socket or pipe and
     /// every connection made through it, and refuses the owner key once browser access is off too.
     /// Not offered to agents' settings tools.
     case setRemoteAccess(SetRemoteAccess)
@@ -4299,7 +4300,7 @@ extension ControlInput {
     /// `ack` once it has taken effect, and broadcast as `remote_access_updated` (also when the port
     /// could not be opened, which `browser_failure` says). Refused with `remote_access_unavailable`
     /// where the snapshot's `remote_access` carries no `browser_port`, and with
-    /// `remote_access_refused_to_browser` on a connection the owner key opened. Turning it off
+    /// `remote_access_refused_to_browser` outside a local launch connection. Turning it off
     /// closes the port and every connection made through it, and refuses the owner key once remote
     /// access is off too (the server form's daemon always holds it). Not offered to agents'
     /// settings tools.
@@ -4308,7 +4309,7 @@ extension ControlInput {
     /// opened with the old one is cut off. Answered with `ack`, and broadcast as
     /// `remote_access_updated` with the new address. Refused with `remote_access_unavailable` where
     /// the snapshot carries no `remote_access` or neither `state` nor `browser_state` is
-    /// `serving`, and with `remote_access_refused_to_browser` on a connection the owner key opened.
+    /// `serving`, and with `remote_access_refused_to_browser` outside a local launch connection.
     case rotateOwnerKey
     /// Sets the loopback port the daemon serves the browser at while browser access is on
     /// (`remote_access.browser_port`), whether or not it is on now. Takes effect at once: while
@@ -4316,7 +4317,7 @@ extension ControlInput {
     /// and the new port is listened on (a port already in use is said as `browser_failure`).
     /// Answered with `ack`, and broadcast as `remote_access_updated`. Refused with
     /// `remote_access_unavailable` where the snapshot's `remote_access` carries no `browser_port`,
-    /// and with `remote_access_refused_to_browser` on a connection the owner key opened; port 0
+    /// and with `remote_access_refused_to_browser` outside a local launch connection; port 0
     /// does not read as a request. Not offered to agents' settings tools.
     case setRemoteAccessPort(SetRemoteAccessPort)
     /// Asks for the connection details another device reaches this daemon with at `host` (a
@@ -4324,8 +4325,8 @@ extension ControlInput {
     /// types) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port
     /// <port>` prints them: the details of `remote_access.connection` with that host and port. The
     /// `name` of the entry is left out where it is the host. Answered with `connection_details`.
-    /// They carry no secret, so it is answered on every connection, the ones the owner key opened
-    /// included. Refused with `field_required` (`field` is `host`) for a blank host and
+    /// Available to owner and launch connections. Paired clients receive `direct_forbidden`.
+    /// Refused with `field_required` (`field` is `host`) for a blank host and
     /// `field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a
     /// request. Not offered to agents' settings tools.
     case connectionDetails(ConnectionDetails)
@@ -10168,7 +10169,8 @@ extension ControlInput {
       }
     }
 
-    /// Manage Direct on an authorized owner connection. Answered privately with `direct_result`.
+    /// Read Direct status and devices on owner or launch connections. Changes require the
+    /// launch key on the local daemon listener. Answered privately with `direct_result`.
     public struct Direct: Codable, Equatable, Sendable {
       public var operation: ControlInput.DirectOperation
 
@@ -10196,8 +10198,8 @@ extension ControlInput {
     /// browser access. Answered with `ack` once it has taken effect, and broadcast as
     /// `remote_access_updated` (also when the way in could not be opened, which `failure` says).
     /// Refused with `remote_access_unavailable` where the snapshot carries no `remote_access` or the
-    /// daemon is the server form's, and with `remote_access_refused_to_browser` on a connection the
-    /// owner key opened, which a browser holds. Turning it off closes the owner socket or pipe and
+    /// daemon is the server form's, and with `remote_access_refused_to_browser` outside a local
+    /// launch connection. Turning it off closes the owner socket or pipe and
     /// every connection made through it, and refuses the owner key once browser access is off too.
     /// Not offered to agents' settings tools.
     public struct SetRemoteAccess: Codable, Equatable, Sendable {
@@ -10227,7 +10229,7 @@ extension ControlInput {
     /// `ack` once it has taken effect, and broadcast as `remote_access_updated` (also when the port
     /// could not be opened, which `browser_failure` says). Refused with `remote_access_unavailable`
     /// where the snapshot's `remote_access` carries no `browser_port`, and with
-    /// `remote_access_refused_to_browser` on a connection the owner key opened. Turning it off
+    /// `remote_access_refused_to_browser` outside a local launch connection. Turning it off
     /// closes the port and every connection made through it, and refuses the owner key once remote
     /// access is off too (the server form's daemon always holds it). Not offered to agents'
     /// settings tools.
@@ -10259,7 +10261,7 @@ extension ControlInput {
     /// and the new port is listened on (a port already in use is said as `browser_failure`).
     /// Answered with `ack`, and broadcast as `remote_access_updated`. Refused with
     /// `remote_access_unavailable` where the snapshot's `remote_access` carries no `browser_port`,
-    /// and with `remote_access_refused_to_browser` on a connection the owner key opened; port 0
+    /// and with `remote_access_refused_to_browser` outside a local launch connection; port 0
     /// does not read as a request. Not offered to agents' settings tools.
     public struct SetRemoteAccessPort: Codable, Equatable, Sendable {
       public var port: Int
@@ -10288,8 +10290,8 @@ extension ControlInput {
     /// types) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port
     /// <port>` prints them: the details of `remote_access.connection` with that host and port. The
     /// `name` of the entry is left out where it is the host. Answered with `connection_details`.
-    /// They carry no secret, so it is answered on every connection, the ones the owner key opened
-    /// included. Refused with `field_required` (`field` is `host`) for a blank host and
+    /// Available to owner and launch connections. Paired clients receive `direct_forbidden`.
+    /// Refused with `field_required` (`field` is `host`) for a blank host and
     /// `field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a
     /// request. Not offered to agents' settings tools.
     public struct ConnectionDetails: Codable, Equatable, Sendable {

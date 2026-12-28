@@ -4542,7 +4542,7 @@
             "type",
             "revision"
           ],
-          "description": "Invalidate cached status and roster on management connections."
+          "description": "Invalidate cached status and roster on connections allowed to read Direct status."
         },
         {
           "type": "object",
@@ -9858,7 +9858,7 @@
         },
         "direct_access": {
           "type": "boolean",
-          "description": "Offer Direct management only when true on this connection. Absent means unavailable."
+          "description": "True when this connection can read Direct status and devices. Only the local daemon\nlistener with the launch key permits changes. Absent means unavailable."
         }
       },
       "required": [

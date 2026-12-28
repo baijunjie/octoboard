@@ -417,55 +417,76 @@ async fn replacement_stops_registration_until_a_network_change() {
 }
 
 #[tokio::test]
-async fn rotating_the_owner_key_invalidates_the_invitation_and_preserves_grants() {
+async fn rotating_the_owner_key_revokes_remote_reads_and_preserves_local_pairing() {
     let (state, dir) = app_state_for_sockets("direct-owner-rotation");
     let row = pair_row(&state, &Keys::new(dir.to_path_buf(), &state.store));
-    let local = Arc::new(Local::default());
-    install(&state, dir.to_path_buf(), local.clone()).unwrap();
+    let network = Arc::new(Local::default());
+    install(&state, dir.to_path_buf(), network.clone()).unwrap();
     let service = state.direct.get().unwrap();
-    tokio::time::timeout(PATIENCE, local.registrations.notified())
+    tokio::time::timeout(PATIENCE, network.registrations.notified())
         .await
         .unwrap();
     let owner = &state.owner_key;
     owner.enable(&crate::owner_key::path_in(&dir)).unwrap();
     let query = format!("key={}", owner.current().unwrap());
-    let caller = control_caller(
+    let remote = control_caller(
         Admission::owner(owner.admit(Some(&query)).unwrap()),
         CancellationToken::new(),
     );
-    let revision = service.live.lock().unwrap().revision.clone();
-    let DirectResult::Invitation { pairing, .. } = service
-        .handle(
-            &state,
-            &caller,
-            DirectOperation::Issue {
-                revision,
-                detached: false,
-            },
-        )
+    let local = control_caller(Admission::local(), CancellationToken::new());
+
+    let DirectResult::Status {
+        revision,
+        enabled: true,
+        ..
+    } = service
+        .handle(&state, &remote, DirectOperation::Status)
         .await
         .unwrap()
     else {
-        panic!()
+        panic!("the remote owner can read the enabled status")
     };
-    let ended = service
-        .live
-        .lock()
-        .unwrap()
-        .pending
-        .as_ref()
-        .unwrap()
-        .cancel
-        .clone();
-    owner.rotate().unwrap();
-    tokio::time::timeout(PATIENCE, ended.cancelled())
+    let DirectResult::Devices { devices, .. } = service
+        .handle(&state, &remote, DirectOperation::List)
         .await
-        .unwrap();
+        .unwrap()
+    else {
+        panic!("the remote owner can read the paired devices")
+    };
+    assert_eq!(devices.len(), 1);
+    assert_eq!(devices[0].device, encode(row.grant.device));
+
+    let issue = || DirectOperation::Issue {
+        revision: revision.clone(),
+        detached: false,
+    };
+    assert!(matches!(
+        service.handle(&state, &remote, issue()).await,
+        Err(Refusal::Forbidden)
+    ));
+    let DirectResult::Invitation { pairing, .. } =
+        service.handle(&state, &local, issue()).await.unwrap()
+    else {
+        panic!("the local host can issue an invitation")
+    };
+    let pending = || DirectOperation::Pending {
+        pairing: pairing.clone(),
+    };
+    assert!(matches!(
+        service.handle(&state, &remote, pending()).await,
+        Err(Refusal::Forbidden)
+    ));
+
+    owner.rotate().unwrap();
     assert!(matches!(
         service
-            .handle(&state, &caller, DirectOperation::Pending { pairing })
+            .handle(&state, &remote, DirectOperation::Status)
             .await,
         Err(Refusal::Forbidden)
+    ));
+    assert!(matches!(
+        service.handle(&state, &local, pending()).await,
+        Ok(DirectResult::Pending { .. })
     ));
     assert!(!service.live.lock().unwrap().rooms[&row.grant.device]
         .live

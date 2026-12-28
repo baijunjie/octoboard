@@ -18,7 +18,7 @@ const tick = () => vi.advanceTimersByTimeAsync(0);
 const client = { ...examples.pending.result.client, code: "000123" };
 const device = examples.paired.device;
 
-async function setup(direct = true) {
+async function setup({ direct = true, readOnly = false } = {}) {
   const requests: DirectOperation[] = [];
   const responses = {
     status: { ...examples.status.result, kind: "status" } as Extract<DirectResult, { kind: "status" }>,
@@ -54,7 +54,7 @@ async function setup(direct = true) {
       return reply({ kind: "applied", revision });
     },
   });
-  const manager = new DirectManager(daemon);
+  const manager = new DirectManager(daemon, readOnly);
   const stop = manager.start();
   await tick();
   const broadcast = () => applyDaemonEvent(daemon.store, { type: "direct_access_changed", revision: responses.status.revision });
@@ -62,10 +62,38 @@ async function setup(direct = true) {
 }
 
 it("never queries a client without authority", async () => {
-  const { manager, requests, stop } = await setup(false);
+  const { manager, requests, stop } = await setup({ direct: false, readOnly: true });
   await manager.issue();
   expect(requests).toEqual([]);
   stop();
+});
+
+it("reads direct status and devices without sending changes in a read-only view", async () => {
+  const { manager, requests, responses, broadcast, stop } = await setup({ readOnly: true });
+  expect(manager.snapshot().overview?.status.enabled).toBe(true);
+  expect(manager.snapshot().overview?.devices).toEqual([device]);
+
+  for (const change of ["disable", device] as const) {
+    manager.ask(change);
+    expect(manager.snapshot().question).toBeUndefined();
+    await manager.confirm();
+  }
+  await manager.issue();
+  await manager.decide("approve");
+  await manager.decide("reject");
+
+  responses.status.enabled = false;
+  responses.devices = [];
+  broadcast();
+  await tick();
+  expect(manager.snapshot().overview?.status.enabled).toBe(false);
+  expect(manager.snapshot().overview?.devices).toEqual([]);
+  manager.ask("enable");
+  expect(manager.snapshot().question).toBeUndefined();
+  await manager.confirm();
+  stop();
+
+  expect(new Set(requests.map((operation) => operation.kind))).toEqual(new Set(["list", "status"]));
 });
 
 it.each(["approve", "reject"] as const)("echoes the exact observed exchange once on %s", async (kind) => {

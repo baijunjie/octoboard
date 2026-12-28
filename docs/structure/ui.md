@@ -322,9 +322,10 @@ their cascade order does not depend on which screen opened first.
   `SessionComposerSetting.tsx` its Message composer switch, `ComposerSendKeySetting.tsx` its Send key choice, `KeepAwakeSetting.tsx` its daemon-backed Prevent sleep row, with its choices of when, and what each says, in `configuration/keepAwakeWhen.ts`;
   `RemoteAccessSection.tsx` the Access section. `remoteAccessOffered.ts` checks the desktop surface and the daemon's
   per-connection Direct capability separately. Where both panels exist, `SettingsTabPanel.tsx` shows either
-  `DirectAccessGroup.tsx` or `BrowserAndSshPanel.tsx`. The former owns a `directManager.ts` instance for private
-  invitations, polling, confirmation and roster refresh. `directHost.ts` names the target. `DirectPairingNotice.tsx`
-  shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
+  `DirectAccessGroup.tsx` or `BrowserAndSshPanel.tsx`. `directHost.ts` identifies the target and whether the surface
+  is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for the read-only status and passes the same
+  read-only setting to `directManager.ts`, which handles invitations, polling, confirmation and roster refresh.
+  `DirectPairingNotice.tsx` shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
   `SshLoginGroup.tsx` shows the SSH server state from `useRemoteLogin.ts` in `sshServerWords.ts` terms and the password
   guidance. `AccessSwitchRow.tsx` confirms app and browser access. `ConnectionDetailsRow.tsx` obtains app details from
   `useConnectionDetails.ts`. `BrowserAccessGroup.tsx` holds browser access, port and local address. `ForwardCommand.tsx`

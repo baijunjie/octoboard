@@ -4339,7 +4339,8 @@ export type HostInfo = {
    */
   export_projects: boolean,
   /**
-   * Offer Direct management only when true on this connection. Absent means unavailable.
+   * True when this connection can read Direct status and devices. Only the local daemon
+   * listener with the launch key permits changes. Absent means unavailable.
    */
   direct_access?: boolean,
 };

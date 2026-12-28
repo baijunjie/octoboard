@@ -1316,8 +1316,7 @@ fn compatibility_control_session_requests_parse_switches_and_reject_other_value_
     }
 }
 
-/// Exactly the four requests that change remote access or browser access say so; a connection the
-/// owner key opened is refused them and nothing else.
+/// The four requests that change SSH or browser access require the daemon's local connection.
 #[test]
 fn only_the_remote_access_requests_change_remote_access() {
     let changes = |json: &str| {
@@ -1333,8 +1332,12 @@ fn only_the_remote_access_requests_change_remote_access() {
     assert!(changes(r#"{"type":"set_remote_access_port","port":3369}"#));
     assert!(!changes(r#"{"type":"ping"}"#));
     assert!(!changes(r#"{"type":"shutdown"}"#));
-    // The connection details carry no secret, so a connection the owner key opened may ask for them.
-    assert!(!changes(r#"{"type":"connection_details","host":"h"}"#));
+    let connection_details =
+        serde_json::from_str::<Request>(r#"{"type":"connection_details","host":"h"}"#).unwrap();
+    assert_eq!(
+        connection_details.body.authority(),
+        crate::authority::Authority::DirectRead
+    );
     // The phone app connects with the owner key.
     assert!(!changes(
         r#"{"type":"create_push_binding","installation":"k"}"#

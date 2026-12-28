@@ -73,7 +73,8 @@ pub struct HostInfo {
     /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     pub export_projects: bool,
-    /// Offer Direct management only when true on this connection. Absent means unavailable.
+    /// True when this connection can read Direct status and devices. Only the local daemon
+    /// listener with the launch key permits changes. Absent means unavailable.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub direct_access: Option<bool>,

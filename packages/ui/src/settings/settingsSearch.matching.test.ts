@@ -448,6 +448,13 @@ describe("the Access section", () => {
     expect(find("remote-access", "rotate key", desktop).groups).toContain("settings.remoteAccess.group.key");
   });
 
+  it("finds the direct access switch in the local app alone", () => {
+    const desktop = context({ platform: DESKTOP, remoteAccess: serving, direct: true });
+    const browser = context({ platform: BROWSER, remoteAccess: serving, direct: true });
+    expect([...find("remote-access", "Allow direct connections", desktop).ids]).toEqual(["remote-access.direct"]);
+    expect(find("remote-access", "Allow direct connections", browser).ids.size).toBe(0);
+  });
+
   it("finds Rotate key, by the words that say the key is shared, under its own group", () => {
     expect(idsOf("rotate key")).toEqual(["remote-access.rotate"]);
     expect(idsOf("share one key")).toEqual(["remote-access.rotate"]);
@@ -500,6 +507,12 @@ describe("the Access section in a remote device's window", () => {
   const given = (remoteAccess: typeof serving) => context({ platform: REMOTE, remoteAccess });
   const shownIds = (remoteAccess: typeof serving) => SETTINGS_SEARCH_INDEX["remote-access"].filter((entry) => !entry.shown || entry.shown(given(remoteAccess))).map((entry) => entry.id);
   const idsOf = (query: string, remoteAccess = serving) => [...find("remote-access", query, given(remoteAccess)).ids];
+
+  it("finds paired devices in a remote window and omits the direct access switch", () => {
+    const remote = context({ platform: REMOTE, remoteAccess: serving, direct: true });
+    expect([...find("remote-access", "paired devices", remote).ids]).toEqual(["remote-access.direct"]);
+    expect(find("remote-access", "Allow direct connections", remote).ids.size).toBe(0);
+  });
 
   it("lists the states of the ways in, the connection details and the steps, and none of the rows that change the access or the computer's own SSH server", () => {
     expect(shownIds(serving)).toEqual([

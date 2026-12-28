@@ -194,7 +194,7 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
   const remoteUpdatesSection = useRemoteDaemonUpdatesSection();
   const updates = useUpdateStore() !== undefined || remoteUpdatesSection;
   const permissions = (host.permissionsPane || host.os === "macos") && windowKind() !== "remote";
-  // Direct management is advertised independently of the desktop SSH controls.
+  // Direct status is advertised independently of the desktop SSH controls.
   const remoteAccess = remoteAccessOffered(platform, useDaemonStoreOrEmpty((s) => s.remoteAccess), useDaemonStoreOrEmpty((s) => s.host?.direct_access === true));
   const sectionIds = SETTINGS_SECTION_IDS.filter((id) => (id !== "permissions" || permissions) && (id !== "remote-access" || remoteAccess) && (id !== "updates" || updates));
   const isNarrow = useIsNarrow();

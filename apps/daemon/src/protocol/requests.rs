@@ -2121,7 +2121,8 @@ pub enum RequestBody {
     /// an update asks `handover_check` first, to tell the user which sessions the restart
     /// interrupts.
     RestartDaemon,
-    /// Manage Direct on an authorized owner connection. Answered privately with `direct_result`.
+    /// Read Direct status and devices on owner or launch connections. Changes require the
+    /// launch key on the local daemon listener. Answered privately with `direct_result`.
     Direct {
         operation: super::DirectOperation,
     },
@@ -2130,8 +2131,8 @@ pub enum RequestBody {
     /// browser access. Answered with `ack` once it has taken effect, and broadcast as
     /// `remote_access_updated` (also when the way in could not be opened, which `failure` says).
     /// Refused with `remote_access_unavailable` where the snapshot carries no `remote_access` or the
-    /// daemon is the server form's, and with `remote_access_refused_to_browser` on a connection the
-    /// owner key opened, which a browser holds. Turning it off closes the owner socket or pipe and
+    /// daemon is the server form's, and with `remote_access_refused_to_browser` outside a local
+    /// launch connection. Turning it off closes the owner socket or pipe and
     /// every connection made through it, and refuses the owner key once browser access is off too.
     /// Not offered to agents' settings tools.
     SetRemoteAccess {
@@ -2142,7 +2143,7 @@ pub enum RequestBody {
     /// `ack` once it has taken effect, and broadcast as `remote_access_updated` (also when the port
     /// could not be opened, which `browser_failure` says). Refused with `remote_access_unavailable`
     /// where the snapshot's `remote_access` carries no `browser_port`, and with
-    /// `remote_access_refused_to_browser` on a connection the owner key opened. Turning it off
+    /// `remote_access_refused_to_browser` outside a local launch connection. Turning it off
     /// closes the port and every connection made through it, and refuses the owner key once remote
     /// access is off too (the server form's daemon always holds it). Not offered to agents'
     /// settings tools.
@@ -2153,7 +2154,7 @@ pub enum RequestBody {
     /// opened with the old one is cut off. Answered with `ack`, and broadcast as
     /// `remote_access_updated` with the new address. Refused with `remote_access_unavailable` where
     /// the snapshot carries no `remote_access` or neither `state` nor `browser_state` is
-    /// `serving`, and with `remote_access_refused_to_browser` on a connection the owner key opened.
+    /// `serving`, and with `remote_access_refused_to_browser` outside a local launch connection.
     RotateOwnerKey,
     /// Sets the loopback port the daemon serves the browser at while browser access is on
     /// (`remote_access.browser_port`), whether or not it is on now. Takes effect at once: while
@@ -2161,7 +2162,7 @@ pub enum RequestBody {
     /// and the new port is listened on (a port already in use is said as `browser_failure`).
     /// Answered with `ack`, and broadcast as `remote_access_updated`. Refused with
     /// `remote_access_unavailable` where the snapshot's `remote_access` carries no `browser_port`,
-    /// and with `remote_access_refused_to_browser` on a connection the owner key opened; port 0
+    /// and with `remote_access_refused_to_browser` outside a local launch connection; port 0
     /// does not read as a request. Not offered to agents' settings tools.
     SetRemoteAccessPort {
         port: std::num::NonZeroU16,
@@ -2171,8 +2172,8 @@ pub enum RequestBody {
     /// types) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port
     /// <port>` prints them: the details of `remote_access.connection` with that host and port. The
     /// `name` of the entry is left out where it is the host. Answered with `connection_details`.
-    /// They carry no secret, so it is answered on every connection, the ones the owner key opened
-    /// included. Refused with `field_required` (`field` is `host`) for a blank host and
+    /// Available to owner and launch connections. Paired clients receive `direct_forbidden`.
+    /// Refused with `field_required` (`field` is `host`) for a blank host and
     /// `field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a
     /// request. Not offered to agents' settings tools.
     ConnectionDetails {
@@ -2560,8 +2561,8 @@ impl super::DirectOperation {
         use crate::authority::Authority;
         match self {
             Self::Issue { detached: true, .. } => Authority::DetachedPairing,
-            Self::Status
-            | Self::Enable { .. }
+            Self::Status | Self::List => Authority::DirectRead,
+            Self::Enable { .. }
             | Self::Disable { .. }
             | Self::Issue {
                 detached: false, ..
@@ -2570,7 +2571,6 @@ impl super::DirectOperation {
             | Self::Cancel { .. }
             | Self::Approve { .. }
             | Self::Reject { .. }
-            | Self::List
             | Self::Revoke { .. } => Authority::DirectManagement,
         }
     }
@@ -2581,6 +2581,8 @@ impl RequestBody {
     pub fn authority(&self) -> crate::authority::Authority {
         match self {
             Self::Direct { operation } => operation.authority(),
+            // SSH bootstrap details confer a way in and are private to owners.
+            Self::ConnectionDetails { .. } => crate::authority::Authority::DirectRead,
             Self::SetRemoteAccess { .. }
             | Self::SetBrowserAccess { .. }
             | Self::RotateOwnerKey
@@ -2742,7 +2744,6 @@ impl RequestBody {
             | Self::Shutdown
             | Self::PlannedStop
             | Self::HandoverCheck { .. }
-            | Self::ConnectionDetails { .. }
             | Self::CreatePushBinding { .. }
             | Self::UpdatePushBinding { .. }
             | Self::GetPushBinding { .. }

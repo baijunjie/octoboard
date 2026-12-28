@@ -386,11 +386,9 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Installing the server form](product/installing-the-server-form.md) — what the Linux server build runs on, what a
   release holds for Linux (archives, `.sha256`, `.sig`, the Linux manifests), the install script with `--service`, the
   ways to upgrade, and uninstalling with `--uninstall`.
-- [Who can reach the daemon](product/who-can-reach-the-daemon.md) — the daemon's access model in both forms: loopback
-  only, the launch key and where helpers keep it, the owner key a browser address carries (on the browser's way in
-  alone) and its trade-off, SSH as the only remote path, remote access to the desktop app's daemon (Allow remote
-  access's macOS socket and Windows owner pipe, Allow browser access's loopback browser port), other users of the
-  machine and port takeover, and the origin and key checks.
+- [Who can reach the daemon](product/who-can-reach-the-daemon.md) — the launch and owner keys, browser access,
+  SSH and Direct connections, local management and remote read access, other users of the machine, port takeover,
+  and the origin and key checks.
 - [Remote daemons](product/remote-daemons.md) — the desktop app reaching daemons on other machines over SSH: the
   Remote, Dock and Windows system menus and the jump list, the saved-daemon fields, what a connection details line
   fills, every connection outcome, the remote window, Disconnect and restoring remote windows at launch.
@@ -434,11 +432,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   address on a device's own loopback through the device's SSH connection in a browser inside the app: which links, why a
   page does not open, the port on the phone and who can reach it, what happens in the background and when the connection
   drops, cookies and certificates.
-- [Access settings](product/remote-access-settings.md) — Settings' Access
-  section: its groups (This computer's browser, Other computers, Key), the two switches and their confirmations,
-  failures, the browser port, the local address, the SSH server row, the connection details with QR, the SSH steps for a
-  browser on another computer, the address token that picks their host, Rotate key, and the read-only section of a
-  remote window.
+- [Access settings](product/remote-access-settings.md) — local controls for Direct pairing and revocation, browser
+  and SSH access, connection details and key rotation, and what remote windows and browsers can view.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the
   desktop app's own state files, and the database's schema version check.
 - [Process holders](product/process-holders.md) — the processes that run sessions and shell terminals so they outlive

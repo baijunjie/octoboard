@@ -73,7 +73,7 @@ pub enum Event {
     DirectDevicePaired {
         device: super::DirectDevice,
     },
-    /// Invalidate cached status and roster on management connections.
+    /// Invalidate cached status and roster on connections allowed to read Direct status.
     #[allow(dead_code)]
     DirectAccessChanged {
         revision: String,

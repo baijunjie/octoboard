@@ -1,16 +1,27 @@
 # Access settings
 
-Settings → **Access** lets the owner manage three independent ways to reach the daemon. The desktop
-application can serve browsers on its loopback port and accept applications over SSH. A separate capability
-lets the owner manage direct connections. See also [who can reach the daemon](who-can-reach-the-daemon.md).
+Settings → **Access** covers three independent ways to reach the daemon. Only the desktop application's
+main window can change these settings. Remote windows and browsers can inspect the settings available
+to them. The owner can also use commands on the target computer (see "Direct connection" and "Browser
+access" in `docs/product/daemon-command-line.md`).
 
 ## Direct connection
 
-Only an authenticated snapshot with `host.direct_access === true` offers management, including on a Linux
-server. This is the first tab in a main or remote window with SSH settings. A browser shows only direct
-connection controls, without tabs. No platform can infer authority from a saved connection or a previous snapshot.
+The current authenticated snapshot must report `host.direct_access === true` to show this view. The
+flag grants visibility. The window determines which controls appear.
 
-The switch starts off. Enabling requires confirmation of the target computer, command and file access,
+- The main window offers the switch, pairing and revocation.
+- An SSH window or a browser, even one on the target computer, shows **On** or **Off** in place of the
+  switch, the service state while enabled, and any paired devices even while disabled. It identifies the
+  target when known and directs the owner there to make changes. Settings search covers the status,
+  service and device list and omits the management actions.
+- A window connected through Direct has no **Access** section, even if the saved device also has SSH
+  settings.
+
+**Direct connection** is the first tab when browser and SSH settings are also available. A browser
+shows the read-only view alone, without tabs.
+
+In the main window the switch starts off. Enabling requires confirmation of the target computer, command and file access,
 the connection service origin, the metadata visible to the services and restoration of previous pairings.
 The confirmation links to the full metadata list in the remote connections guide. The status row shows the
 service address for custom deployments, failures and remote windows. When the service is online, activation
@@ -22,13 +33,14 @@ The local time limit is two minutes from receipt. An earlier expiry reported by 
 After a disconnect the owner waits for the new snapshot before querying the daemon. No invitation is
 included in SSH connection details.
 
-The approving window refreshes its roster. Other connected windows show a public pairing notice, even
-when they cannot manage pairings. An owner can open **Paired devices** from the
-notice or revisit Access after reconnecting. The list shows name, device kind, current connection, pairing
-time, last use and source. The owner can revoke a pairing even while the service is offline or switched
-off. Turning off direct connection lists the devices that will disconnect and retains pairings. Revoking
+The approving window refreshes its roster. Other connected windows show a public pairing notice.
+Where Direct status is available, the notice can open **Paired devices** with the same permissions as
+a visit to **Access**. A window connected through Direct can only dismiss the notice.
+The list shows name, device kind, current connection, pairing time, last use and source. In the main
+window the owner can revoke a pairing even while the service is offline or switched off.
+Turning off Direct lists the devices that will disconnect and retains pairings. Revoking
 one device removes its pairing. Changes to the affected devices require fresh confirmation. Neither action
-changes SSH or browser access. See the [management protocol](../../apps/daemon/PROTOCOL.md#direct-connection).
+changes SSH or browser access.
 
 ## Browser and SSH
 
@@ -258,7 +270,7 @@ Cancel changes nothing.
 
 ## In a remote window
 
-A remote window can manage direct connections when authorized. Its SSH and browser settings are read-only.
+An SSH window shows the target's access settings read-only (see "Direct connection" above).
 It omits the SSH server control, switches, port editor, local address and key rotation. On Linux, terminal
 commands `octoboardd browser on` and `octoboardd browser off` change browser access on the target.
 

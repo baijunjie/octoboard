@@ -18,6 +18,7 @@ pub enum Principal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Authority {
     Application,
+    DirectRead,
     DirectManagement,
     DetachedPairing,
     LaunchOnly,
@@ -28,11 +29,10 @@ impl Principal {
         match self {
             Self::Anonymous | Self::Agent => false,
             Self::LocalLaunch => true,
-            Self::Launch => authority != Authority::DetachedPairing,
-            Self::Owner => matches!(
-                authority,
-                Authority::Application | Authority::DirectManagement
-            ),
+            // A shared listener never grants access-setting writes, even with a launch key.
+            Self::Launch | Self::Owner => {
+                matches!(authority, Authority::Application | Authority::DirectRead)
+            }
             Self::Paired => authority == Authority::Application,
         }
     }

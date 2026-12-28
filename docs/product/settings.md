@@ -26,10 +26,8 @@ behavior**, **Agent accounts**, **Memory**, **Extensions**, **Git**, **Trusted f
 was asked to open on another section. **Permissions** is there in the macOS application's main window and in a browser
 running on a Mac, an iPhone or an iPad — judged from the platform the browser reports, not from the system the daemon
 runs on; the desktop application on any other system, its remote windows and a browser on any other system leave it
-out. **Access** shows browser and SSH settings in a main window and a read-only view in a remote window
-when the daemon reports them. Browser rows require a browser port. If the daemon grants direct connection
-management to this client, **Access** also offers it in both windows. A browser with that permission sees
-only direct connection controls (see `docs/product/remote-access-settings.md`). **Updates** is there only where something updates itself: the desktop
+out. **Access** appears when the daemon offers settings this client can display (see "Access" below).
+**Updates** is there only where something updates itself: the desktop
 application's main window, a browser open on a daemon that updates itself, and a remote window whose daemon updates
 itself, there about that daemon (see `docs/product/update-settings.md`).
 
@@ -337,15 +335,10 @@ section shows and what each row offers are in `docs/product/macos-privacy-permis
 
 ## Access
 
-**Direct connection** is the first tab when available. It lets the owner enable connections, pair devices,
-review the roster and revoke pairings. The device notice opens this tab. The switch works independently of
-browser and SSH access.
-
-Where Direct is available, **Browser and SSH** groups the shared SSH sign-in requirements, the **App** switch and
-connection details, the **Browser** switch with both local and forwarded access, and the shared access key.
-**Allow apps to connect over SSH** and **Allow browser access** are independent. Only the browser switch controls
-the browser port, including use through SSH forwarding. A remote window shows these settings read-only.
-See `docs/product/remote-access-settings.md` for the controls and the layout on earlier hosts.
+The main window manages how other devices reach this computer. An SSH window shows the target's
+settings read-only. A browser can inspect Direct only. A window connected through Direct omits this
+section. See "Direct connection" and "Browser and SSH" in `docs/product/remote-access-settings.md` for
+the available controls, tabs and search results.
 
 ## Notifications
 

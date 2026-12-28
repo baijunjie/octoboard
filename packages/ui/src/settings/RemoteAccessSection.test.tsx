@@ -19,6 +19,7 @@ import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter } from "../platform";
 import type { Event, RemoteAccess } from "../protocol";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
+import { daemonError } from "../test/daemonError";
 import { click, withoutIsolates } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
@@ -1288,19 +1289,16 @@ it("reaches the SSH port a remote window's connection goes to in the forward com
 });
 
 const pairing = { ...BROWSER_SERVING, direct: true };
+const directBadge = (container: HTMLElement) => container.querySelector('[data-settings-search-id="remote-access.direct"] [data-variant="soft"]');
 
-it.each([
-  ["local", DESKTOP, "this computer"],
-  ["remote", REMOTE, "server"],
-  ["browser", BROWSER, "Studio"],
-] as const)("names the correct computer for the %s owner", async (_, platform, expected) => {
-  const { container, daemon } = await mount({ ...pairing, server_addresses: ["studio.local"] }, platform);
+it("names this computer when disabling direct connections in the local app", async () => {
+  const { container, daemon } = await mount({ ...pairing, server_addresses: ["studio.local"] });
   await act(async () => {
     daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "Studio", ssh_config: null }]]) });
   });
   await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-  expect(withoutIsolates(dialog()!.textContent!)).toContain(`All direct connections to ${expected} will close`);
-  expect(chipsOf(dialog()!)).toEqual(platform === DESKTOP ? [] : [expected]);
+  expect(withoutIsolates(dialog()!.textContent!)).toContain("All direct connections to this computer will close");
+  expect(chipsOf(dialog()!)).toEqual([]);
   await click(buttonNamed(dialog()!, "Cancel")!);
 });
 
@@ -1309,15 +1307,13 @@ it("omits an unknown browser target from the lead and never identifies it by the
   await act(async () => {
     daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "This machine", ssh_config: null }]]) });
   });
-  expect(container.textContent).toContain("Manage direct connections.");
+  expect(container.textContent).toMatch(/read-only/i);
   expect(container.textContent).not.toContain("This machine");
-  await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-  expect(withoutIsolates(dialog()!.textContent!)).toContain("All direct connections will close");
-  await click(buttonNamed(dialog()!, "Cancel")!);
+  expect(container.textContent).not.toContain("127.0.0.1");
   await act(async () => {
     daemon.store.setState({ remoteAccess: { ...pairing, server_addresses: ["studio.local"] } });
   });
-  expect(withoutIsolates(container.textContent!)).toContain("Manage direct connections to studio.local.");
+  expect(chipsOf(container)).toContain("studio.local");
 });
 
 it.each([
@@ -1349,11 +1345,60 @@ it("keeps the shared key off Direct and shows only one level of tabs", async () 
   expect(container.textContent).not.toContain("Allow direct connections");
 });
 
-it("shows only Direct without tabs in a browser", async () => {
-  const { container } = await mount(pairing, BROWSER);
-  expect(container.querySelector('[role="tab"]')).toBeNull();
-  expect(container.textContent).toContain("Allow direct connections");
+it.each([
+  ["SSH window", REMOTE, true, "server"],
+  ["browser", BROWSER, false, "Studio"],
+] as const)("shows read-only direct access in a %s", async (_, platform, hasTabs, targetName) => {
+  if (platform.remoteConnection) inRemoteWindow();
+  const daemon = createFixtureDaemon({
+    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, direct_access: true } },
+    direct: { enabled: true, devices: [examples.paired.device] },
+  });
+  await act(async () => {
+    daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "Studio", ssh_config: null }]]) });
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><RemoteAccessSection /></LanguageProvider>, { platform, daemon });
+  });
+
+  expect(container.textContent).toMatch(/read-only/i);
+  expect(chipsOf(container)).toContain(targetName);
+  expect(tabLabels(container)).toEqual(hasTabs ? ["Direct connection", "Browser and SSH"] : []);
+  expect(directBadge(container)?.textContent).toBe("On");
+  expect(container.textContent).toContain("Connection service");
+  expect(container.textContent).toContain("Connected");
+  expect(container.textContent).toContain("Blue client");
+  expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
+  expect(buttonNamed(container, "Pair device")).toBeUndefined();
+  expect(buttonNamed(container, "Revoke")).toBeUndefined();
   expect(container.textContent).not.toContain("Rotate key");
+  if (hasTabs) {
+    await click(tabNamed(container, "Browser and SSH"));
+    expect(rowsOf(container)).toContain("remote-access.browser-state");
+    expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
+  }
+});
+
+it("shows direct access as off in a browser without offering an enable switch", async () => {
+  const { container } = await mount({ ...pairing, direct: false }, BROWSER);
+  expect(directBadge(container)?.textContent).toBe("Off");
+  expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
+});
+
+it("omits direct settings in a paired window when the daemon withholds access", async () => {
+  inRemoteWindow();
+  const request = vi.fn(async () => { throw daemonError("direct_forbidden", {}); });
+  const daemon = testDaemon({
+    request,
+    state: { connectionState: "open", remoteAccess: null, host: { ...MACOS_MACHINE.host, direct_access: false } },
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><RemoteAccessSection /></LanguageProvider>, { platform: REMOTE, daemon });
+  });
+  expect(container.querySelector('[data-settings-search-id="remote-access.direct"]')).toBeNull();
+  expect(request).not.toHaveBeenCalled();
 });
 
 it("opens SSH for a targeted navigation or a search for the browser key", async () => {
@@ -1381,8 +1426,8 @@ it("leaves out both browser instructions when browser access is off", async () =
   expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.browser-allow", "remote-access.browser-port"]);
 });
 
-it.each([["local", DESKTOP], ["remote", REMOTE], ["browser", BROWSER]] as const)("lets the %s owner compare the exact digits and reject without a text field", async (_, platform) => {
-  const { container } = await mount(pairing, platform);
+it("lets the local owner compare the exact digits and reject without a text field", async () => {
+  const { container } = await mount(pairing);
   await click(buttonNamed(container, "Pair device")!);
   expect(dialog()?.textContent).toContain("Blue client");
   expect(dialog()?.textContent).toContain("000 123");
@@ -1394,10 +1439,6 @@ it.each([["local", DESKTOP], ["remote", REMOTE], ["browser", BROWSER]] as const)
   await click(buttonNamed(dialog()!, "Reject")!);
   expect(dialog()).toBeNull();
   expect(container.textContent).not.toContain("Blue client");
-  if (platform === REMOTE) {
-    await click(tabNamed(container, "Browser and SSH"));
-    expect(container.querySelector("input[type=checkbox]")).toBeNull();
-  }
 });
 
 it("keeps all eight combinations of direct, app and browser access independent", async () => {

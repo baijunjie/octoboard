@@ -602,11 +602,11 @@ fn unavailable(message: &str) -> anyhow::Error {
     CodedError::raised(error_code::REMOTE_ACCESS_UNAVAILABLE, message, &[])
 }
 
-/// The refusal of a request that changes remote access over a connection the owner key opened.
+/// Refuse access changes outside the local daemon listener with its launch key.
 pub fn refused_to_browser() -> anyhow::Error {
     CodedError::raised(
         error_code::REMOTE_ACCESS_REFUSED_TO_BROWSER,
-        "remote access and browser access are changed only with the launch key, not over a connection the owner key opened",
+        "changing remote or browser access requires the launch key on the local daemon listener",
         &[],
     )
 }

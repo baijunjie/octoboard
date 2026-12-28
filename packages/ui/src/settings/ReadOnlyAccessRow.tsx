@@ -24,7 +24,7 @@ const isKnownState = knownValues<RemoteAccessState>({ off: true, serving: true, 
  * that is no setting and has no state to show, and a state this build does not know (a later daemon's) shows no badge.
  */
 export function ReadOnlyAccessRow({ searchId, label, description, state }: {
-  searchId: SettingsSearchId;
+  searchId?: SettingsSearchId;
   label: string;
   description?: React.ReactNode;
   state?: Received<RemoteAccessState>;

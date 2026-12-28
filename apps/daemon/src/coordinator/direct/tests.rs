@@ -39,7 +39,7 @@ fn claim(client: &DirectClient) -> PairingClaim<'_> {
 }
 
 #[test]
-fn every_operation_requires_live_owner_authority_despite_forged_client_claims() {
+fn only_local_connections_can_manage_direct_despite_forged_client_claims() {
     use Principal::*;
     let client = client();
     let mut kinds = Vec::new();
@@ -55,18 +55,27 @@ fn every_operation_requires_live_owner_authority_despite_forged_client_claims() 
         json!({"kind":"list"}),
         json!({"kind":"revoke","revision":"r","device":"client"}),
     ] {
-        kinds.push(operation["kind"].clone());
+        let kind = operation["kind"].clone();
+        let read_only = matches!(kind.as_str(), Some("status" | "list"));
         let body = request(operation);
-        assert_eq!(body.authority(), Authority::DirectManagement);
+        assert_eq!(
+            body.authority(),
+            if read_only {
+                Authority::DirectRead
+            } else {
+                Authority::DirectManagement
+            },
+            "{kind}"
+        );
         let RequestBody::Direct { operation } = body else {
             panic!()
         };
         for (caller, principal, allowed) in [
             ("local desktop", LocalLaunch, true),
             ("daemon-user CLI", LocalLaunch, true),
-            ("launch key on owner listener", Launch, true),
-            ("SSH owner", Owner, true),
-            ("browser owner", Owner, true),
+            ("launch key on owner listener", Launch, read_only),
+            ("SSH owner", Owner, read_only),
+            ("browser owner", Owner, read_only),
             ("paired", Paired, false),
             ("agent", Agent, false),
             ("unauthenticated", Anonymous, false),
@@ -78,9 +87,10 @@ fn every_operation_requires_live_owner_authority_despite_forged_client_claims() 
                 } else {
                     Err(Refusal::Forbidden)
                 },
-                "{caller}"
+                "{caller}, {kind}"
             );
         }
+        kinds.push(kind);
         let unavailable = Event::from_error(Some("request".into()), &Refusal::Unavailable.error());
         let reply = serde_json::to_value(unavailable).unwrap();
         assert_eq!(reply["type"], "error");
@@ -113,7 +123,7 @@ fn paired_application_rights_stop_before_delegation_and_launch_only_operations()
     }
     for (principal, application, launch) in [
         (LocalLaunch, true, true),
-        (Launch, true, true),
+        (Launch, true, false),
         (Owner, true, false),
         (Paired, true, false),
         (Agent, false, false),
@@ -187,7 +197,7 @@ fn a_decision_cannot_follow_a_lost_claim_or_confirm_another_exchange() {
             operation.authorize(caller, connection, "r", now, claim)
         };
         assert_eq!(
-            check(Principal::Owner, "issuer", 19, Some(claim(&client))),
+            check(Principal::LocalLaunch, "issuer", 19, Some(claim(&client))),
             Ok(())
         );
         assert_eq!(
@@ -195,14 +205,17 @@ fn a_decision_cannot_follow_a_lost_claim_or_confirm_another_exchange() {
             Err(Forbidden)
         );
         assert_eq!(
-            check(Principal::Owner, "other", 19, Some(claim(&client))),
+            check(Principal::LocalLaunch, "other", 19, Some(claim(&client))),
             Err(Forbidden)
         );
         assert_eq!(
-            check(Principal::Owner, "issuer", 20, Some(claim(&client))),
+            check(Principal::LocalLaunch, "issuer", 20, Some(claim(&client))),
             Err(Expired)
         );
-        assert_eq!(check(Principal::Owner, "issuer", 19, None), Err(Cancelled));
+        assert_eq!(
+            check(Principal::LocalLaunch, "issuer", 19, None),
+            Err(Cancelled)
+        );
         let detached = || {
             Some(PairingClaim {
                 issuer: Issuer::Detached,
@@ -228,7 +241,13 @@ fn a_decision_cannot_follow_a_lost_claim_or_confirm_another_exchange() {
                 panic!()
             };
             assert_eq!(
-                operation.authorize(Principal::Owner, "issuer", "r", 19, Some(claim(&client))),
+                operation.authorize(
+                    Principal::LocalLaunch,
+                    "issuer",
+                    "r",
+                    19,
+                    Some(claim(&client))
+                ),
                 Err(Mismatch)
             );
         }
@@ -278,7 +297,7 @@ fn management_refusals_use_the_same_codes_at_the_commit_point() {
             panic!()
         };
         let refusal = operation
-            .authorize(Principal::Owner, "issuer", "r", 19, claim)
+            .authorize(Principal::LocalLaunch, "issuer", "r", 19, claim)
             .unwrap_err();
         let reply = Event::from_error(Some("request".into()), &refusal.error());
         assert_eq!(serde_json::to_value(reply).unwrap()["code"], case["code"]);

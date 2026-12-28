@@ -1,7 +1,8 @@
 # Who can reach the daemon
 
-The daemon has no login and no notion of who is connected: whoever reaches it with its key is let in, and every client
-is the same client. The key keeps web pages out, not programs. Where the daemon's terminals run in process holders (see
+Octoboard gives access to one operating-system account. The daemon checks the connection and its
+credential before allowing changes to access settings (see "The owner key" below).
+Where the daemon's terminals run in process holders (see
 `docs/product/process-holders.md`), each holder's registry file holds the secret of the holder's connection to the
 daemon, which controls every terminal that holder runs; the file is the user's alone, so any program running as the
 same user can read it. Each agent and its helpers carry the key the holder issued for that launch (where it is kept is
@@ -11,26 +12,22 @@ other. Where holders cannot be set up (see "When holders cannot be set up" in `d
 carry the daemon's own key instead, kept in the same places. Either way, in the desktop form (the macOS or Windows
 application, see `docs/product/application-lifecycle.md`) **any program running on this machine as the same user can do
 everything the application can**: create workspaces and sessions, start agents, type into their terminals, and open a
-shell terminal and run any command in it (see `docs/product/shell-terminals.md`). It is safe there only because the
-daemon listens on loopback, so whoever can reach it already has the machine.
+shell terminal and run any command in it (see `docs/product/shell-terminals.md`). The owner must trust each device given access to this account.
 
-In the server form (the daemon alone on a Linux server, see `docs/product/server-form.md`) the same sentence reads
-**anyone who reaches the daemon with its key can do everything** — start agents, type into terminals and run any command
-in a shell terminal on the server, as the Unix user the daemon runs as. So in both forms the daemon listens on loopback
-and nowhere else — beside the socket in its data directory on which the server form, and the desktop application's
-daemon while remote access is on, serve the browser, which only its own user can reach (see "The browser socket" in
-`docs/product/server-form.md`), and on Windows the desktop application's named pipe (see "Remote access to the desktop
-application's daemon" below) — and nothing in it lets it be put
-beyond loopback: it binds to loopback only, and it refuses any request whose `Host` names it by anything but a loopback
-address. A reverse proxy in front of it does not change that:
-the daemon also refuses a request whose `Origin` — which a browser sends on every WebSocket upgrade — is neither the
-application's, nor loopback, nor the same as `Host`, so a proxy would have to rewrite both headers, and the daemon
-behind it would be open to whatever the proxy lets through with nothing of its own to tell it apart but the key, which
-is one for every client, and which, for the browser, lasts until the owner rotates it (see "The owner key" below). As in the desktop form, any program running on the server as that
-user can do everything too, through the keys and the holder secrets above.
+In the server form (the daemon alone on a Linux server, see `docs/product/server-form.md`), a connected
+client can start agents, type into terminals and run commands as the Unix user the daemon runs as.
+In both forms the daemon's HTTP ports bind only to loopback. The daemon also accepts local connections
+through a socket or pipe (see "Remote access to the desktop application's daemon" below). Direct uses its
+own authenticated transport. The HTTP interface checks the request's `Host` and `Origin` headers (see
+"On the local HTTP interface" below). A reverse proxy that rewrites these headers leaves only the
+credential check between the daemon and any client the proxy lets through.
 
-**Another machine reaches the daemon through SSH, and only through SSH.** SSH authenticates and encrypts; the daemon
-has no listener beyond loopback, no TLS and no credential of its own for a device. Whoever can log in over SSH as the
+**Another device can connect through Direct or SSH.** Direct requires an approved pairing. It carries
+control and terminal connections without sharing the daemon's launch or owner key. A paired connection
+receives public pairing notices but cannot inspect access settings, list paired devices or request SSH
+connection details. See "Direct connection" in `docs/product/remote-access-settings.md` for the controls.
+
+**SSH** authenticates and encrypts the connection. Whoever can log in over SSH as the
 daemon's Unix user can reach it, so that login is the credential: a device of the owner's is let in by its SSH key and
 revoked by removing that key — a connection already open lasts until it drops — and the login is to be kept like a
 password. After a login there with the password or a pasted private key, the desktop application asks whether to add
@@ -48,7 +45,7 @@ owner turns it off or removes the saved daemon (see `docs/product/this-computers
   the UI at that address itself (see "The UI the daemon serves" in `docs/product/server-form.md`). A browser reaches
   the desktop application's daemon the same way on macOS while its remote access is on, or at its browser port while its
   browser access is on, with the address and the forward its Settings show (see "Remote access to the desktop application's daemon" below).
-- **The macOS and Windows applications** reach a remote daemon — a Linux server's, or another of the owner's desktops'
+- **The macOS and Windows applications** can reach a remote daemon — a Linux server's, or another of the owner's desktops'
   while its remote access is on — through an SSH connection they make themselves, verifying the host key against a
   pinned fingerprint, and running `octoboardd proxy` on the remote machine, as the daemon's user, for each connection
   the window opens (see `docs/product/remote-daemons.md`). Setting a device up is helped by the connection details
@@ -60,9 +57,9 @@ owner turns it off or removes the saved daemon (see `docs/product/this-computers
   whose page the window opens (see "Loopback addresses of the remote machine" in
   `docs/product/links-and-files-in-a-remote-window.md`).
 
-The server form is the same user reaching their own daemon from another machine, not a daemon shared by several people.
-The daemon does not tell clients apart: whoever reaches it with its key is taken for the owner and can do everything the
-owner can. That is this version's design boundary, not a gap left open.
+A remote user with terminal access can run commands on the host as the daemon's user. This includes
+local management commands such as `octoboardd direct`. Read-only access settings restrict what the
+connection can request through Octoboard's controls, without restricting commands run on the host.
 
 **Other users of the same machine share its loopback, and the key is what keeps their processes out**, with, for the
 browser, a socket only the daemon's user can reach (below). This holds in both forms: a shared Linux server has other
@@ -144,7 +141,7 @@ starts it once more binding the port itself: a client that sends the key to the 
 another user who took the port, and that user could then open the next daemon with it. Where a service manager starts
 the next daemon, that one makes a new launch key, and the old one opens nothing.
 
-**A web page open in a browser cannot, unless it is Octoboard's own.** Every request, on every route and every
+**On the local HTTP interface**, every request and every
 WebSocket upgrade, passes two checks in turn — except a read of a file of the UI the daemon serves, which passes the
 first alone (see "The UI the daemon serves" in `docs/product/server-form.md`):
 
@@ -180,15 +177,16 @@ key, logs a warning, accepts no owner key and serves no browser, its launch key 
 no browser — the desktop application's while both settings are off, one whose build carries no UI, a server-form daemon
 on Windows, one whose way in could not be opened — never reads, makes or accepts an owner key.
 
-The owner key is the browser's alone. On the way in it is accepted on every request, a WebSocket included, as the launch
-key is, and so opens everything the launch key opens, except replacing the owner key itself and the clean-up before
-uninstalling (listing and clearing what the daemon's features have in effect, which `octoboardd uninstall` and the
-desktop application's own window ask; see "Uninstalling the server form" in `docs/product/daemon-command-line.md`),
-which need the launch key, and changing the
-desktop application's Allow apps to connect over SSH or Allow browser access, which only the owner can do, in the application's
-window or, for browser access, with `octoboardd browser` and the launch key; a connection the owner key opened can
-change neither.
-The daemon's TCP port never accepts it, refusing it as any wrong key (see "Other users of the same machine" above). It
+The browser port, browser socket and owner pipe accept the owner key or the launch key. With either key
+the client can request SSH connection details and, where supported, Direct status and the paired device
+list. On those shared listeners the daemon refuses other Direct operations with `direct_forbidden`, including issuing or inspecting
+a pending invitation, approving a device and revoking a pairing. It refuses changes to browser or SSH
+access, browser port changes and owner key rotation over the control connection with
+`remote_access_refused_to_browser`. HTTP requests to rotate the owner key or list or perform the clean-up
+before uninstalling receive `401`. To change access settings, rotate the key or use the clean-up routes,
+the local desktop application and command line use the launch key on the daemon's own loopback port.
+
+The daemon's own TCP port rejects the owner key (see "Other users of the same machine" above). The owner key
 is in no helper's key file, settings file or transcript, no holder's record, no command line, environment, log or
 startup line, and not in `daemon.key`: the launch key keeps every other use it has. `octoboardd address` prints the
 address with the owner key wherever the running daemon accepts one (see "Running in the background from the command
@@ -272,6 +270,6 @@ The application itself never sends the key to this port.
   `address --json` refuse a pipe of that name owned by anyone else. A change of the browser port, or browser access
   turned on or off, leaves it open; a pipe whose name another program or user holds is not opened.
 
-**Another computer reaches it only while its SSH server is on**: Remote Login on macOS, OpenSSH Server on Windows. The
+**An SSH connection requires the target to run Remote Login on macOS or OpenSSH Server on Windows.** The
 application says in its Access section whether it is, and how to turn it on (see "The SSH server" in
 `docs/product/remote-access-settings.md`); it never turns it on itself.

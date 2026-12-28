@@ -78,7 +78,7 @@ export class DirectManager {
   private expiry?: ReturnType<typeof setTimeout>;
   private issueAfterEnable?: string;
 
-  constructor(private daemon: Daemon) {}
+  constructor(private daemon: Daemon, private readonly readOnly: boolean) {}
 
   snapshot = () => this.view;
   subscribe = (listener: () => void) => {
@@ -134,7 +134,7 @@ export class DirectManager {
 
   // Broken preconditions and malformed replies use the generic error text. Only daemon refusals carry a user-facing code.
   private async send<K extends DirectResult["kind"]>(operation: DirectOperation, expected: K) {
-    if (!this.available()) throw new Error();
+    if (!this.available() || (this.readOnly && operation.kind !== "status" && operation.kind !== "list")) throw new Error();
     const { result } = await this.daemon.request({ type: "direct", operation });
     if (result.kind !== expected) throw new Error();
     return result as Extract<DirectResult, { kind: K }>;
@@ -183,7 +183,7 @@ export class DirectManager {
 
   ask(change: Change) {
     const { overview, busy } = this.view;
-    if (!overview || busy || !this.available()) return;
+    if (this.readOnly || !overview || busy || !this.available()) return;
     this.update({ question: { kind: "change", change, overview }, loadError: undefined, expired: false, issuing: false });
   }
 
@@ -228,7 +228,7 @@ export class DirectManager {
 
   issue = async () => {
     const { overview, busy, question } = this.view;
-    if (!overview || busy || question || !overview.status.enabled || overview.status.service !== "online" || overview.status.failure !== null) return;
+    if (this.readOnly || !overview || busy || question || !overview.status.enabled || overview.status.service !== "online" || overview.status.failure !== null) return;
     const serial = ++this.action;
     this.update({ busy: true, loadError: undefined, expired: false, issuing: true });
     // This watch outlives unmount, so a late private reply can be cancelled on the same connection only.
@@ -319,7 +319,7 @@ export class DirectManager {
   private cancel(pairing: string, report = false) {
     // Never retry a handle on another connection. The daemon also cancels on disconnect.
     const state = this.daemon.store.getState();
-    if (state.connectionState === "open") {
+    if (!this.readOnly && state.connectionState === "open") {
       void this.daemon.request({ type: "direct", operation: { kind: "cancel", pairing } }).catch((error: unknown) => {
         if (report && this.available()) this.report(error, "cancel");
       });

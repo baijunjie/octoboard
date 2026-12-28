@@ -1039,10 +1039,11 @@ mod tests {
             }
         }
 
+        let local = super::test_support::serve_state(state.clone()).await;
         tokio::task::spawn_blocking(move || {
-            let host = format!("Host: 127.0.0.1:{port}");
+            let host = format!("Host: 127.0.0.1:{local}");
             assert_eq!(
-                status_of(port, &keyed("POST /owner-key/rotate"), &[&host]),
+                status_of(local, &keyed("POST /owner-key/rotate"), &[&host]),
                 204
             );
         })

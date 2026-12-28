@@ -28,7 +28,7 @@ export function AccessContent({ navigation }: { navigation?: SettingsNavigation 
   return <RemoteAccessSection key={navigation?.nonce} initialTab={navigation?.section === "remote-access" ? navigation.accessTab : undefined} />;
 }
 
-/** Access in a browser is limited to direct pairing. Remote windows may also inspect SSH settings. */
+/** Browsers can inspect Direct. Remote windows can also inspect browser and SSH settings. */
 export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "direct" | "ssh" } = {}): React.ReactElement {
   const [tab, setTab] = useState(initialTab);
   const { shows, showsGroup } = useSettingsSearchFilter();
@@ -51,10 +51,10 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
 
   const directLead = direct ? (
     <SettingsLead>{host.local ? t("settings.direct.lead") : host.name
-      ? <Message id={browser ? "settings.direct.browser" : "settings.direct.remote"} params={{ host: <InlineReference>{host.name}</InlineReference> }} />
+      ? <Message id="settings.direct.remote" params={{ host: <InlineReference wrap dir="auto">{host.name}</InlineReference> }} />
       : t("settings.direct.unnamed")}</SettingsLead>
   ) : null;
-  const directRows = direct && <DirectAccessGroup host={host} />;
+  const directRows = direct && <DirectAccessGroup readOnly={!host.local} />;
   if (browser || !remoteAccess) return <>{directLead}{directRows}</>;
   const directShown = shows("remote-access.direct");
   const sshShown = showsGroup("settings.remoteAccess.group.browsers") || showsGroup("settings.remoteAccess.group.login") || showsGroup("settings.remoteAccess.group.app") || showsGroup("settings.remoteAccess.group.key") || showsGroup("settings.remoteAccess.group.sshKey");

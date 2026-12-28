@@ -262,7 +262,8 @@ control and terminal upgrades. `src/store/direct.rs` persists the roster. Each r
 protected record in `src/coordinator/direct/host/keys.rs`. The request's `AppState` shares the daemon but
 carries the live grant into SQLite commit checks, including work sent to a blocking thread.
 Revocation cancels the grant under the roster lock before waiting for durable deletion.
-The control writer filters every snapshot and broadcast for the receiving principal.
+The control writer filters every snapshot and broadcast for the receiving principal. The request classifier in
+`src/protocol/requests.rs` assigns Direct reads and management requests separate rights from `src/authority.rs`.
 
 - `src/server/` — the router of `PROTOCOL.md`, built twice by `mod.rs`: `router` for the loopback TCP port (the launch
   key alone, and no UI on a host with browser sockets) and `browser_router` for the browser's way in (the browser
@@ -283,9 +284,9 @@ The control writer filters every snapshot and broadcast for the receiving princi
   key, and marks every admitted request with an `Admission` that `control/mod.rs` and `terminal.rs` watch to close a
   connection the owner key admitted once that key is rotated), `keys.rs` the routes about the keys: `GET /key-check`,
   which a page uses to tell a key the daemon refuses from a daemon it cannot reach, and `POST /owner-key/rotate`, which
-  the launch key alone may call), `system_changes.rs` the routes `octoboardd uninstall` and the desktop application's own window
-  ask, `POST /system-changes` and `POST /system-changes/clear`, for the launch key alone (a request the owner key admitted is refused; the clearing runs
-  as a task of its own, so it is not cut short when the caller goes), `ui.rs` the embedded browser UI, served as the browser router's fallback on the same
+  checks the request's `Admission` for `LaunchOnly` in `authority.rs`), `system_changes.rs` the routes `octoboardd uninstall` and the desktop application's own window
+  ask, `POST /system-changes` and `POST /system-changes/clear`, which use the same authority check (the clearing runs
+  as a task of its own so it completes if the caller leaves), `ui.rs` the embedded browser UI, served as the browser router's fallback on the same
   origin as the protocol routes (empty, so serving nothing, without the `embedded-ui` feature), `relay.rs` the handler
   of the helper requests a holder relays (it runs the same `callbacks::handle` the HTTP routes run, once
   `AppState::end_adoption` says the adopted sessions exist: reports that arrive before are held in order, questions wait

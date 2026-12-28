@@ -259,7 +259,16 @@ const INDEX = {
   // Direct depends on the authenticated capability. Browser and SSH rows are desktop-only.
   // Remote windows replace the switches with states and omit the system and shared key controls.
   "remote-access": [
-    { id: "remote-access.direct", group: "settings.direct.label", label: "settings.direct.allow", description: ["settings.direct.off", "settings.direct.on", "settings.direct.service", "settings.direct.pair", "settings.direct.devices"], shown: ({ direct }) => direct === true },
+    {
+      id: "remote-access.direct", group: "settings.direct.label", label: "settings.direct.allow",
+      description: ["settings.direct.off", "settings.direct.on", "settings.direct.service", "settings.direct.pair", "settings.direct.devices"],
+      shown: ({ direct, platform }) => direct === true && platform.kind !== "browser" && windowKind() !== "remote",
+    },
+    {
+      id: "remote-access.direct", group: "settings.direct.label", label: "settings.direct.label",
+      description: ["settings.direct.service", "settings.direct.devices"],
+      shown: ({ direct, platform }) => direct === true && (platform.kind === "browser" || windowKind() === "remote"),
+    },
     ...desktopAccess([
       {
         id: "remote-access.remote-login",

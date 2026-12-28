@@ -3,29 +3,30 @@
 //! (`crate::coordinator::system_changes`). Their callers are `octoboardd uninstall`, as its first
 //! step, and the desktop application's own window, for its own daemon.
 //!
-//! The clean-up is done on the daemon's own machine. Both routes need the launch key, which only a
-//! process of the daemon's user on this machine can read: a request the owner key admitted, as a
-//! browser's and another device's are, is told `401`, and the control socket has no request for
-//! either.
+//! The clean-up is done on the daemon's own machine. Both routes need the launch key on the
+//! local daemon listener. Shared listeners return `401` even for that key. Neither operation
+//! is available on the control socket.
 
 use std::sync::Arc;
 
-use axum::extract::{RawQuery, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
+use axum::{Extension, Json};
+
+use crate::authority::Authority;
 
 use crate::coordinator::system_changes;
-use crate::request_guard::key_matches;
+use crate::server::access::Admission;
 use crate::state::AppState;
 
 /// What is in effect (`SystemChangesListed`). Answers `200` with it as JSON and changes nothing; `401` to any key
-/// but the launch key, and `500` where the store cannot be read.
+/// except the launch key on the local listener, and `500` where the store cannot be read.
 pub(super) async fn list(
     State(state): State<Arc<AppState>>,
-    RawQuery(query): RawQuery,
+    Extension(admission): Extension<Admission>,
 ) -> Response {
-    if !key_matches(query.as_deref(), &state.key) {
+    if !admission.principal.allows(Authority::LaunchOnly) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     match tokio::task::spawn_blocking(move || system_changes::listed(&state)).await {
@@ -43,13 +44,13 @@ pub(super) async fn list(
 
 /// Clears everything [`list`] names and turns the features behind it off, and answers `200` with
 /// what became of each item (`SystemChangesCleared`) once all have ended; `401` to any key but
-/// the launch key. The clearing runs as a task of its own, so that a caller that gives up
+/// the launch key on the local listener. The clearing runs as a task of its own, so that a caller that gives up
 /// waiting does not leave a change of sharing cut short.
 pub(super) async fn clear(
     State(state): State<Arc<AppState>>,
-    RawQuery(query): RawQuery,
+    Extension(admission): Extension<Admission>,
 ) -> Response {
-    if !key_matches(query.as_deref(), &state.key) {
+    if !admission.principal.allows(Authority::LaunchOnly) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     tracing::info!("clearing what the daemon's features have in effect, for the clean-up");
@@ -145,13 +146,11 @@ mod tests {
         assert!(system_changes::list(&state.store).unwrap().is_empty());
     }
 
-    /// A browser or another device holds the owner key, never the launch key: on the browser's
-    /// way in, where the owner key passes the guard, both routes still refuse it, and nothing is
-    /// cleared. The port refuses the owner key on every route.
+    /// The shared listener refuses listing and clearing with either of its accepted keys.
     #[tokio::test]
-    async fn the_owner_key_can_neither_list_nor_clear() {
+    async fn listing_and_clearing_require_the_local_listener() {
         let (port, browser, state, dir) = serving("system-changes-route-owner").await;
-        share_one(&state);
+        let id = share_one(&state);
         let owner = crate::owner_key::read_in(&dir).expect("the owner key");
         tokio::task::spawn_blocking(move || {
             for listener in [port, browser] {
@@ -162,26 +161,29 @@ mod tests {
                     };
                     assert_eq!(with(&owner), 401, "{route} on {listener}");
                     assert_eq!(with(&"0".repeat(64)), 401, "{route} on {listener}");
+                    if listener == browser {
+                        assert_eq!(with(TEST_KEY), 401, "{route} on the shared listener");
+                    }
                 }
                 assert_eq!(
                     response_of(listener, "POST /system-changes/clear", &[&host]).0,
                     401
                 );
             }
-            // The owner key is a good one where it is taken, and the launch key lists there too.
             let host = format!("Host: 127.0.0.1:{browser}");
-            assert_eq!(
-                response_of(browser, &format!("GET /key-check?key={owner}"), &[&host]).0,
-                204
-            );
-            assert_eq!(
-                response_of(browser, &keyed("POST /system-changes"), &[&host]).0,
-                200
-            );
+            for key in [owner.as_str(), TEST_KEY] {
+                assert_eq!(
+                    response_of(browser, &format!("GET /key-check?key={key}"), &[&host]).0,
+                    204
+                );
+            }
         })
         .await
         .unwrap();
         assert_eq!(system_changes::list(&state.store).unwrap().len(), 1);
+        let account = state.store.get_account(&id).unwrap().unwrap();
+        assert!(account.share_default_config);
+        assert!(account.share_default_config_incomplete);
     }
 
     /// A control connection has no request that lists or clears: the daemon answers either name
