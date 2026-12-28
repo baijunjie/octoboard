@@ -1,20 +1,12 @@
 ---
 title: "命令行"
-description: "Linux 服务器、Mac 和 Windows 电脑上的 octoboardd 命令：启动、停止和检查 Octoboard，输出它的浏览器地址，以及打开或关闭它的浏览器端口。"
+description: "按用途查找 octoboardd 命令，管理服务、直连、SSH 连接、浏览器访问和版本更新。"
 ---
 
-import DirectTerminal from "../../../snippets/zh-CN/direct-terminal.mdx";
-import DirectAccess from "../../../snippets/zh-CN/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
-octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程”）。在 Linux 服务器上，需要你自己安装并启动它；在 Mac 或 Windows 电脑上，它包含在应用里，应用打开时启动它，退出时停止它。三种系统上的命令相同，只有下面几处不同。
-
-如果你用的是 Linux 服务器，可以先根据连接方式选择命令。在 Mac 或 Windows 上，也可以直接打开<strong>设置 › 访问 › 浏览器和 SSH</strong>获取连接信息。
-
-- [直连](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — 用桌面应用，运行 <code dir="ltr">{commands.connection}</code>，把二维码下方的整行文字粘贴到[添加远程设备](../remote-connections/)的表单里。
-- 用浏览器，运行 <code dir="ltr">{commands.address}</code>，按[通过 SSH 访问](../browser-over-ssh/)使用输出的网址和命令。网址里含有登录密钥，请妥善保管。
+<code dir="ltr">octoboardd</code> 是 {productName} 的守护进程。Linux 服务器需要单独安装并启动它。Mac 和 Windows 电脑上的应用会自动启动和停止它。
 
 ## 运行 octoboardd
 
@@ -26,21 +18,9 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
 
 请以运行 {productName} 的用户身份运行这些命令。它们作用于该用户的 octoboardd。
 
-<span id="direct-cli"></span>
-
-## 直连
-
-[直连](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — 列出设备及其 ID
-- <code dir="ltr">{commands.directOff}</code> — 断开所有直连设备，保留配对
-- <code dir="ltr">{commands.directRevoke}</code> — 使用完整设备 ID 撤销配对
-
-<DirectAccess />
-
 ## 命令
+
+### 服务管理
 
 | 命令 | 作用 |
 | --- | --- |
@@ -48,19 +28,56 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
 | <code dir="ltr">{commands.status}</code> | 显示 octoboardd 是否正在运行。 |
 | <code dir="ltr">{commands.stop}</code> | 停止 octoboardd，同时中断所有会话；octoboardd 再次运行后，可以恢复每个会话。如果有工作正在进行，它会列出这些工作并且不停止任何东西；<code dir="ltr">{commands.stopForce}</code> 则无论如何都会停止。 |
 | <code dir="ltr">{commands.restart}</code> | 仅限 Linux 服务器。重新启动 octoboardd，所有会话保持运行；如果有会话会被中断，它会先列出来再询问。浏览器地址不变。 |
+
+<span id="direct-cli"></span>
+
+### 直连
+
+| 命令 | 作用 |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | 开启直连。 |
+| <code dir="ltr">{commands.directStatus}</code> | 查看直连是否开启，以及连接服务是否在线。 |
+| <code dir="ltr">{commands.directPair}</code> | 显示配对二维码，等待另一台设备扫码。 |
+| <code dir="ltr">{commands.directPairText}</code> | 以文字形式输出配对链接，请勿公开。 |
+| <code dir="ltr">{commands.directList}</code> | 列出已配对的设备及其 ID。 |
+| <code dir="ltr">{commands.directRevoke}</code> | 使用完整的设备 ID 撤销该设备的配对。 |
+| <code dir="ltr">{commands.directOff}</code> | 关闭直连并断开所有直连设备，保留配对。 |
+
+首次配对请参阅[直连指南](../direct-connection/)。
+
+### SSH 连接
+
+| 命令 | 作用 |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | 输出 SSH 连接信息，包括二维码和一行可导入的文字。 |
+
+在另一台电脑上[添加远程设备](../remote-connections/)时，请粘贴二维码下方的整行文字。
+
+### 浏览器访问
+
+| 命令 | 作用 |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | 输出浏览器地址，以及能连到该地址的 <code dir="ltr">ssh</code> 命令。 |
 | <code dir="ltr">{tunnel.rotate}</code> | 为浏览器地址换一个新密钥，并输出新地址。之前的所有地址都会失效，所有使用旧密钥的连接也会断开。 |
-| <code dir="ltr">{commands.connection}</code> | 输出桌面应用所需的连接信息，包括二维码和一行文字。 |
 | <code dir="ltr">{commands.browserOn}</code> | 在本机上打开浏览器端口（除非另行设置，否则为 <code dir="ltr">{commands.defaultPort}</code>），供这台电脑上的浏览器或 Tailscale 之类的工具使用。通过 SSH 连接 Linux 服务器不需要它。只在没有其他人登录的电脑上开启。 |
 | <code dir="ltr">{commands.browserOff}</code> | 关闭浏览器端口，并断开所有经由它建立的连接。 |
 | <code dir="ltr">{commands.browserStatus}</code> | 显示浏览器端口是否已打开，以及端口号。 |
-| <code dir="ltr">{commands.update}</code> | 仅限 Linux 服务器。安装最新版本，如[升级](../install/linux/#升级)所述。 |
+
+从其他电脑[通过 SSH 访问](../browser-over-ssh/)时，请使用命令输出的网址和 SSH 命令。网址含有登录密钥，请勿分享。
+
+### 版本管理
+
+| 命令 | 作用 |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | 输出已安装的版本。 |
 | <code dir="ltr">{commands.updateCheck}</code> | 仅限 Linux 服务器。检查是否有更新的版本，但不安装。 |
+| <code dir="ltr">{commands.update}</code> | 仅限 Linux 服务器。安装最新版本，如[升级](../install/linux/#升级)所述。 |
 | <code dir="ltr">{commands.updateRollback}</code> | 仅限 Linux 服务器。恢复到上一次升级之前安装的版本，并像升级一样重新启动，换上该版本。 |
 | <code dir="ltr">{system.uninstall}</code> | 仅限 Linux 服务器。从服务器上移除 octoboardd，如[卸载](../install/linux/#卸载)所述。 |
-| <code dir="ltr">{commands.version}</code> | 输出已安装的版本。 |
 
-想查看完整的命令列表，请运行 <code dir="ltr">{commands.help}</code>；想查看某条命令的选项，请运行 <code dir="ltr">{commands.commandHelp}</code>。列表中也包含 {productName} 自己运行的命令，你无需手动运行。
+## 命令帮助
+
+想查看完整的命令列表，请运行 <code dir="ltr">{commands.help}</code>。想查看某条命令的选项，请运行 <code dir="ltr">{commands.commandHelp}</code>。列表中也包含 {productName} 自己运行的命令，你无需手动运行。
 
 <details>
 <summary>查看命令选项的单字母简写</summary>

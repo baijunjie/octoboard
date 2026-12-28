@@ -3,18 +3,10 @@ title: "Línea de comandos"
 description: "Los comandos de octoboardd en un servidor Linux, un Mac y un PC con Windows: iniciar, detener y comprobar Octoboard, mostrar la dirección del navegador y abrir o cerrar el puerto del navegador."
 ---
 
-import DirectTerminal from "../../../snippets/es/direct-terminal.mdx";
-import DirectAccess from "../../../snippets/es/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd es el programa que ejecuta {productName} (la app lo llama el servicio). En un servidor Linux lo instalas y lo inicias tú. En un Mac o en un PC con Windows viene dentro de la app, que lo inicia al abrirse y lo detiene al cerrarse. Sus comandos son los mismos en los tres, salvo las diferencias que se indican abajo.
-
-En un servidor Linux, usa el comando para tu método de conexión. En Mac o Windows, también puedes obtener los datos en <strong>Ajustes › Acceso</strong>.
-
-- [Conexión directa](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — Para la aplicación de escritorio, ejecuta <code dir="ltr">{commands.connection}</code> y pega la línea completa bajo el código QR en el formulario [Añadir dispositivo remoto](../remote-connections/).
-- Para el navegador, ejecuta <code dir="ltr">{commands.address}</code> y sigue [Acceso por navegador con SSH](../browser-over-ssh/). No compartas la clave de acceso que contiene la dirección.
 
 ## Ejecutar octoboardd
 
@@ -26,21 +18,9 @@ En un servidor Linux, usa el comando para tu método de conexión. En Mac o Wind
 
 Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el octoboardd de ese usuario.
 
-<span id="direct-cli"></span>
-
-## Conexión directa
-
-[Conexión directa](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — Enumerar dispositivos e identificadores
-- <code dir="ltr">{commands.directOff}</code> — Desconectar todos sin perder los emparejamientos
-- <code dir="ltr">{commands.directRevoke}</code> — Revocar un dispositivo con su identificador completo
-
-<DirectAccess />
-
 ## Comandos
+
+### Gestión del servicio
 
 | Comando | Qué hace |
 | --- | --- |
@@ -48,17 +28,54 @@ Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el
 | <code dir="ltr">{commands.status}</code> | Indica si octoboardd está en marcha. |
 | <code dir="ltr">{commands.stop}</code> | Detiene octoboardd, lo que interrumpe todas las sesiones; puedes reanudar cada una cuando octoboardd vuelva a ejecutarse. Si hay trabajo en curso, lo enumera y no detiene nada; <code dir="ltr">{commands.stopForce}</code> lo detiene de todos modos. |
 | <code dir="ltr">{commands.restart}</code> | Solo en un servidor Linux. Reinicia octoboardd y mantiene todas las sesiones en marcha; si se interrumpiera alguna, las enumera y pregunta antes. La dirección del navegador no cambia. |
+
+<span id="direct-cli"></span>
+
+### Conexión directa
+
+| Comando | Qué hace |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | Activar el acceso |
+| <code dir="ltr">{commands.directStatus}</code> | Comprobar si el servicio está en línea |
+| <code dir="ltr">{commands.directPair}</code> | Mostrar un código QR |
+| <code dir="ltr">{commands.directPairText}</code> | Mostrar un enlace privado en su lugar |
+| <code dir="ltr">{commands.directList}</code> | Enumerar dispositivos e identificadores |
+| <code dir="ltr">{commands.directRevoke}</code> | Revocar un dispositivo con su identificador completo |
+| <code dir="ltr">{commands.directOff}</code> | Desconectar todos sin perder los emparejamientos |
+
+[Conexión directa](../direct-connection/)
+
+### Conexiones SSH
+
+| Comando | Qué hace |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | Muestra los datos de conexión de la aplicación de escritorio en un código QR y una línea de texto. |
+
+Para la aplicación de escritorio, ejecuta <code dir="ltr">{commands.connection}</code> y pega la línea completa bajo el código QR en el formulario [Añadir dispositivo remoto](../remote-connections/).
+
+### Acceso desde el navegador
+
+| Comando | Qué hace |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | Muestra la dirección del navegador y el comando <code dir="ltr">ssh</code> que lleva a ella. |
 | <code dir="ltr">{tunnel.rotate}</code> | Da una clave nueva a la dirección del navegador y muestra la dirección nueva. Todas las direcciones anteriores dejan de funcionar, y se desconecta todo lo que estaba conectado con la clave anterior. |
-| <code dir="ltr">{commands.connection}</code> | Muestra los datos de conexión de la aplicación de escritorio en un código QR y una línea de texto. |
 | <code dir="ltr">{commands.browserOn}</code> | Abre el puerto del navegador en el propio equipo (<code dir="ltr">{commands.defaultPort}</code>, salvo que configures otro), para un navegador de ese equipo o una herramienta como Tailscale. Una conexión SSH a un servidor Linux no lo necesita. Actívalo solo en un equipo en el que no inicie sesión nadie más. |
 | <code dir="ltr">{commands.browserOff}</code> | Cierra el puerto del navegador y todas las conexiones hechas a través de él. |
 | <code dir="ltr">{commands.browserStatus}</code> | Indica si el puerto del navegador está abierto y en cuál. |
-| <code dir="ltr">{commands.update}</code> | Solo en un servidor Linux. Instala la versión más reciente, como en [Actualizar](../install/linux/#actualizar). |
+
+Para el navegador, ejecuta <code dir="ltr">{commands.address}</code> y sigue [Acceso por navegador con SSH](../browser-over-ssh/). No compartas la clave de acceso que contiene la dirección.
+
+### Gestión de versiones
+
+| Comando | Qué hace |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | Muestra la versión instalada. |
 | <code dir="ltr">{commands.updateCheck}</code> | Solo en un servidor Linux. Comprueba si hay una versión más reciente, sin instalarla. |
+| <code dir="ltr">{commands.update}</code> | Solo en un servidor Linux. Instala la versión más reciente, como en [Actualizar](../install/linux/#actualizar). |
 | <code dir="ltr">{commands.updateRollback}</code> | Solo en un servidor Linux. Restaura la versión que estaba instalada antes de la última actualización y reinicia con ella, como hace una actualización. |
 | <code dir="ltr">{system.uninstall}</code> | Solo en un servidor Linux. Quita octoboardd del servidor, como en [Desinstalar](../install/linux/#desinstalar). |
-| <code dir="ltr">{commands.version}</code> | Muestra la versión instalada. |
+
+## Ayuda de los comandos
 
 Para ver la lista completa de comandos, ejecuta <code dir="ltr">{commands.help}</code>; para las opciones de un comando, ejecuta <code dir="ltr">{commands.commandHelp}</code>. La lista también muestra comandos que {productName} ejecuta por sí mismo y que tú nunca ejecutas a mano.
 

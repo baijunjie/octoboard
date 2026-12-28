@@ -23,3 +23,12 @@
 .sl-markdown-content table :is(th, td) {
   min-inline-size: 8em;
 }
+
+/* Align the command and description columns across all five command groups. */
+.sl-markdown-content:has(#direct-cli) table :is(th, td):first-child {
+  min-inline-size: min(19rem, 50vw);
+}
+
+.sl-markdown-content:has(#direct-cli) table :is(th, td):last-child {
+  inline-size: 100%;
+}

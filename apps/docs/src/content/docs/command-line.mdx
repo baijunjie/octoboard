@@ -3,18 +3,10 @@ title: "Command line"
 description: "The octoboardd commands on a Linux server, a Mac and a Windows PC: start, stop and check Octoboard, print its browser address, and open or close its browser port."
 ---
 
-import DirectTerminal from "../../snippets/en/direct-terminal.mdx";
-import DirectAccess from "../../snippets/en/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../commands.ts";
 
 octoboardd is the program that runs {productName} (the app calls it the daemon). On a Linux server you install and start it yourself. On a Mac or a Windows PC it comes inside the app, which starts it when it opens and stops it when it quits. Its commands are the same on all three, apart from the differences below.
-
-If you use a Linux server, choose the command for the way you want to connect. On a Mac or Windows PC, you can also get connection details in <strong>Settings › Access › Browser and SSH</strong>.
-
-- [Direct connection](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — For the desktop app, run <code dir="ltr">{commands.connection}</code> and paste the whole line below the QR code into the [Add remote device form](../remote-connections/).
-- For the browser, run <code dir="ltr">{commands.address}</code> and use the address and command as shown in [Browser over SSH](../browser-over-ssh/). Keep the sign-in key in the address private.
 
 ## Run octoboardd
 
@@ -26,21 +18,9 @@ If you use a Linux server, choose the command for the way you want to connect. O
 
 Run the commands as the user who runs {productName}. They act on that user's octoboardd.
 
-<span id="direct-cli"></span>
-
-## Direct connection
-
-[Direct connection](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — List devices and their IDs
-- <code dir="ltr">{commands.directOff}</code> — Disconnect all devices but keep pairings
-- <code dir="ltr">{commands.directRevoke}</code> — Revoke one device using its full ID
-
-<DirectAccess />
-
 ## Commands
+
+### Service management
 
 | Command | What it does |
 | --- | --- |
@@ -48,17 +28,54 @@ Run the commands as the user who runs {productName}. They act on that user's oct
 | <code dir="ltr">{commands.status}</code> | Says whether octoboardd is running. |
 | <code dir="ltr">{commands.stop}</code> | Stops octoboardd, which interrupts every session; you can resume each one once octoboardd runs again. If work is in progress, it lists that work and stops nothing; <code dir="ltr">{commands.stopForce}</code> stops anyway. |
 | <code dir="ltr">{commands.restart}</code> | Linux server only. Restarts octoboardd and keeps every session running; if some would be interrupted, it lists them and asks first. The browser address stays the same. |
+
+<span id="direct-cli"></span>
+
+### Direct connection
+
+| Command | What it does |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | Enable access |
+| <code dir="ltr">{commands.directStatus}</code> | Check whether the service is online |
+| <code dir="ltr">{commands.directPair}</code> | Show a QR code |
+| <code dir="ltr">{commands.directPairText}</code> | Print a private link instead |
+| <code dir="ltr">{commands.directList}</code> | List devices and their IDs |
+| <code dir="ltr">{commands.directRevoke}</code> | Revoke one device using its full ID |
+| <code dir="ltr">{commands.directOff}</code> | Disconnect all devices but keep pairings |
+
+For pairing instructions, see [Direct connection](../direct-connection/).
+
+### SSH connections
+
+| Command | What it does |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | Prints connection details for the desktop app as a QR code and a line of text. |
+
+On another computer, paste the entire line below the QR code into the [Add remote device form](../remote-connections/).
+
+### Browser access
+
+| Command | What it does |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | Prints the browser address and the <code dir="ltr">ssh</code> command that reaches it. |
 | <code dir="ltr">{tunnel.rotate}</code> | Gives the browser address a new key and prints the new address. Every earlier address stops working, and whatever is connected with the old key is disconnected. |
-| <code dir="ltr">{commands.connection}</code> | Prints connection details for the desktop app as a QR code and a line of text. |
 | <code dir="ltr">{commands.browserOn}</code> | Opens the browser port on the computer itself (<code dir="ltr">{commands.defaultPort}</code> unless you set another), for a browser on that computer or a tool such as Tailscale. An SSH connection to a Linux server doesn't need it. Turn it on only on a computer nobody else signs in to. |
 | <code dir="ltr">{commands.browserOff}</code> | Closes the browser port and every connection made through it. |
 | <code dir="ltr">{commands.browserStatus}</code> | Says whether the browser port is open, and at which port. |
-| <code dir="ltr">{commands.update}</code> | Linux server only. Installs the newest version, as in [Upgrade](../install/linux/#upgrade). |
+
+See [Browser over SSH](../browser-over-ssh/) for connection instructions. Keep the sign-in key in the address private.
+
+### Version management
+
+| Command | What it does |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | Prints the installed version. |
 | <code dir="ltr">{commands.updateCheck}</code> | Linux server only. Checks whether a newer version is out, without installing it. |
+| <code dir="ltr">{commands.update}</code> | Linux server only. Installs the newest version, as in [Upgrade](../install/linux/#upgrade). |
 | <code dir="ltr">{commands.updateRollback}</code> | Linux server only. Puts back the version that was installed before the last upgrade and restarts into it, as an upgrade does. |
 | <code dir="ltr">{system.uninstall}</code> | Linux server only. Removes octoboardd from the server, as in [Uninstall](../install/linux/#uninstall). |
-| <code dir="ltr">{commands.version}</code> | Prints the installed version. |
+
+## Command help
 
 For the full list of commands, run <code dir="ltr">{commands.help}</code>; for one command's options, run <code dir="ltr">{commands.commandHelp}</code>. The list also shows commands {productName} runs for itself, which you never run by hand.
 

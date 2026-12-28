@@ -3,18 +3,10 @@ title: "Baris perintah"
 description: "Perintah octoboardd di server Linux, Mac, dan PC Windows: memulai, menghentikan, dan memeriksa Octoboard, mencetak alamat browser-nya, serta membuka atau menutup port browser-nya."
 ---
 
-import DirectTerminal from "../../../snippets/id/direct-terminal.mdx";
-import DirectAccess from "../../../snippets/id/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd adalah program yang menjalankan {productName} (aplikasi menyebutnya daemon). Di server Linux, Anda memasang dan memulainya sendiri. Di Mac atau PC Windows, program ini sudah ada di dalam aplikasi, yang memulainya saat dibuka dan menghentikannya saat ditutup. Perintahnya sama di ketiganya, kecuali perbedaan di bawah.
-
-Pada server Linux, pilih perintah sesuai cara terhubung yang Anda inginkan. Pada Mac atau Windows, detail koneksi juga ada di <strong>Pengaturan › Akses</strong>.
-
-- [Koneksi langsung](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — Untuk aplikasi desktop, jalankan <code dir="ltr">{commands.connection}</code> dan tempel seluruh baris di bawah kode QR ke [formulir penambahan perangkat jarak jauh](../remote-connections/).
-- Untuk browser, jalankan <code dir="ltr">{commands.address}</code> dan ikuti [Akses browser lewat SSH](../browser-over-ssh/). Jaga kerahasiaan kunci login di alamat tersebut.
 
 ## Menjalankan octoboardd
 
@@ -26,21 +18,9 @@ Pada server Linux, pilih perintah sesuai cara terhubung yang Anda inginkan. Pada
 
 Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini bekerja pada octoboardd milik pengguna itu.
 
-<span id="direct-cli"></span>
-
-## Koneksi langsung
-
-[Koneksi langsung](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — Lihat perangkat dan ID
-- <code dir="ltr">{commands.directOff}</code> — Putuskan semua tanpa menghapus pasangan
-- <code dir="ltr">{commands.directRevoke}</code> — Cabut akses dengan ID perangkat lengkap
-
-<DirectAccess />
-
 ## Perintah
+
+### Pengelolaan layanan
 
 | Perintah | Fungsinya |
 | --- | --- |
@@ -48,17 +28,54 @@ Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini 
 | <code dir="ltr">{commands.status}</code> | Menyatakan apakah octoboardd sedang berjalan. |
 | <code dir="ltr">{commands.stop}</code> | Menghentikan octoboardd, sehingga semua sesi terinterupsi; Anda bisa melanjutkan tiap sesi setelah octoboardd berjalan lagi. Jika ada pekerjaan yang sedang berjalan, perintah ini mencantumkannya dan tidak menghentikan apa pun; <code dir="ltr">{commands.stopForce}</code> tetap menghentikannya. |
 | <code dir="ltr">{commands.restart}</code> | Hanya untuk server Linux. Memulai ulang octoboardd dan menjaga semua sesi tetap berjalan; jika ada yang akan terganggu, perintah ini mencantumkannya dan bertanya lebih dulu. Alamat browser tetap sama. |
+
+<span id="direct-cli"></span>
+
+### Koneksi langsung
+
+| Perintah | Fungsinya |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | Aktifkan akses |
+| <code dir="ltr">{commands.directStatus}</code> | Periksa status layanan |
+| <code dir="ltr">{commands.directPair}</code> | Tampilkan kode QR |
+| <code dir="ltr">{commands.directPairText}</code> | Tampilkan tautan pribadi sebagai gantinya |
+| <code dir="ltr">{commands.directList}</code> | Lihat perangkat dan ID |
+| <code dir="ltr">{commands.directRevoke}</code> | Cabut akses dengan ID perangkat lengkap |
+| <code dir="ltr">{commands.directOff}</code> | Putuskan semua tanpa menghapus pasangan |
+
+[Koneksi langsung](../direct-connection/)
+
+### Koneksi SSH
+
+| Perintah | Fungsinya |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | Menampilkan detail koneksi aplikasi desktop dalam bentuk kode QR dan satu baris teks. |
+
+Untuk aplikasi desktop, jalankan <code dir="ltr">{commands.connection}</code> dan tempel seluruh baris di bawah kode QR ke [formulir penambahan perangkat jarak jauh](../remote-connections/).
+
+### Akses browser
+
+| Perintah | Fungsinya |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | Mencetak alamat browser dan perintah <code dir="ltr">ssh</code> yang menjangkaunya. |
 | <code dir="ltr">{tunnel.rotate}</code> | Memberi alamat browser kunci baru dan mencetak alamat barunya. Semua alamat sebelumnya berhenti berfungsi, dan semua yang terhubung dengan kunci lama diputus. |
-| <code dir="ltr">{commands.connection}</code> | Menampilkan detail koneksi aplikasi desktop dalam bentuk kode QR dan satu baris teks. |
 | <code dir="ltr">{commands.browserOn}</code> | Membuka port browser di komputer itu sendiri (<code dir="ltr">{commands.defaultPort}</code>, kecuali Anda menetapkan yang lain), untuk browser di komputer itu atau alat seperti Tailscale. Koneksi SSH ke server Linux tidak memerlukannya. Aktifkan hanya di komputer tempat tidak ada orang lain yang masuk. |
 | <code dir="ltr">{commands.browserOff}</code> | Menutup port browser dan semua koneksi yang dibuat melaluinya. |
 | <code dir="ltr">{commands.browserStatus}</code> | Menyatakan apakah port browser terbuka, dan di port berapa. |
-| <code dir="ltr">{commands.update}</code> | Hanya untuk server Linux. Memasang versi terbaru, seperti pada [Pembaruan](../install/linux/#pembaruan). |
+
+Untuk browser, jalankan <code dir="ltr">{commands.address}</code> dan ikuti [Akses browser lewat SSH](../browser-over-ssh/). Jaga kerahasiaan kunci login di alamat tersebut.
+
+### Pengelolaan versi
+
+| Perintah | Fungsinya |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | Mencetak versi yang terpasang. |
 | <code dir="ltr">{commands.updateCheck}</code> | Hanya untuk server Linux. Memeriksa apakah ada versi yang lebih baru, tanpa memasangnya. |
+| <code dir="ltr">{commands.update}</code> | Hanya untuk server Linux. Memasang versi terbaru, seperti pada [Pembaruan](../install/linux/#pembaruan). |
 | <code dir="ltr">{commands.updateRollback}</code> | Hanya untuk server Linux. Mengembalikan versi yang terpasang sebelum pembaruan terakhir dan memulai ulang ke versi itu, seperti pada pembaruan. |
 | <code dir="ltr">{system.uninstall}</code> | Hanya untuk server Linux. Mencopot octoboardd dari server, seperti pada [Mencopot](../install/linux/#mencopot). |
-| <code dir="ltr">{commands.version}</code> | Mencetak versi yang terpasang. |
+
+## Bantuan perintah
 
 Untuk daftar lengkap perintah, jalankan <code dir="ltr">{commands.help}</code>; untuk opsi satu perintah, jalankan <code dir="ltr">{commands.commandHelp}</code>. Daftar itu juga menampilkan perintah yang dijalankan {productName} sendiri dan tidak pernah Anda jalankan secara manual.
 

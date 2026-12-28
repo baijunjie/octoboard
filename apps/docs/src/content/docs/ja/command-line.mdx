@@ -3,18 +3,10 @@ title: "コマンドライン"
 description: "Linux サーバー、Mac、Windows PC での octoboardd のコマンドです。Octoboard の起動、停止、確認、ブラウザのアドレスの表示、ブラウザ用ポートの開閉ができます。"
 ---
 
-import DirectTerminal from "../../../snippets/ja/direct-terminal.mdx";
-import DirectAccess from "../../../snippets/ja/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd は {productName} を動かすプログラムです（アプリでは「デーモン」と呼びます）。Linux サーバーでは、自分でインストールして起動します。Mac や Windows PC ではアプリに含まれていて、アプリが開くと起動し、終了すると停止します。コマンドは 3 つの環境で共通で、違いは以下のとおりです。
-
-Linux サーバーでは接続方法に合うコマンドを選びます。Mac や Windows のコンピューターでは、<strong>設定 › アクセス</strong>でも接続情報を確認できます。
-
-- [直接接続](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — デスクトップアプリでは、<code dir="ltr">{commands.connection}</code> を実行し、QR コード下の行全体を[リモートデバイスを追加](../remote-connections/)のフォームに貼り付けます。
-- ブラウザでは <code dir="ltr">{commands.address}</code> を実行し、[SSH でブラウザからアクセス](../browser-over-ssh/)の手順でアドレスとコマンドを使います。アドレスに含まれるサインイン用のキーは他人に知られないようにしてください。
 
 ## octoboardd を実行する
 
@@ -26,21 +18,9 @@ Linux サーバーでは接続方法に合うコマンドを選びます。Mac �
 
 コマンドは、{productName} を動かしているユーザーとして実行します。どれも、そのユーザーの octoboardd に作用します。
 
-<span id="direct-cli"></span>
-
-## 直接接続
-
-[直接接続](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — 端末と ID を一覧表示
-- <code dir="ltr">{commands.directOff}</code> — ペアリングを残して全端末を切断
-- <code dir="ltr">{commands.directRevoke}</code> — 完全な端末 ID を指定して取り消し
-
-<DirectAccess />
-
 ## コマンド
+
+### サービスの管理
 
 | コマンド | 動作 |
 | --- | --- |
@@ -48,17 +28,54 @@ Linux サーバーでは接続方法に合うコマンドを選びます。Mac �
 | <code dir="ltr">{commands.status}</code> | octoboardd が動いているかどうかを表示します。 |
 | <code dir="ltr">{commands.stop}</code> | octoboardd を停止し、すべてのセッションを中断します。各セッションは、octoboardd が再び動いてから再開できます。作業が進行中の場合は、その作業を一覧で示して何も停止しません。<code dir="ltr">{commands.stopForce}</code> を使うと、それでも停止します。 |
 | <code dir="ltr">{commands.restart}</code> | Linux サーバーのみ。octoboardd を再起動し、すべてのセッションを動かしたままにします。中断されるセッションがある場合は、それを一覧で示して先に確認します。ブラウザのアドレスは変わりません。 |
+
+<span id="direct-cli"></span>
+
+### 直接接続
+
+| コマンド | 動作 |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | 直接接続を有効化 |
+| <code dir="ltr">{commands.directStatus}</code> | サービスの接続状態を確認 |
+| <code dir="ltr">{commands.directPair}</code> | QR コードを表示 |
+| <code dir="ltr">{commands.directPairText}</code> | 代わりに非公開のリンクを出力 |
+| <code dir="ltr">{commands.directList}</code> | 端末と ID を一覧表示 |
+| <code dir="ltr">{commands.directRevoke}</code> | 完全な端末 ID を指定して取り消し |
+| <code dir="ltr">{commands.directOff}</code> | ペアリングを残して全端末を切断 |
+
+[直接接続](../direct-connection/)
+
+### SSH 接続
+
+| コマンド | 動作 |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | デスクトップアプリに必要な接続情報を QR コードと 1 行のテキストで出力します。 |
+
+デスクトップアプリでは、<code dir="ltr">{commands.connection}</code> を実行し、QR コード下の行全体を[リモートデバイスを追加](../remote-connections/)のフォームに貼り付けます。
+
+### ブラウザからのアクセス
+
+| コマンド | 動作 |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | ブラウザのアドレスと、そこにつながる <code dir="ltr">ssh</code> コマンドを表示します。 |
 | <code dir="ltr">{tunnel.rotate}</code> | ブラウザのアドレスのキーを新しいキーに替え、新しいアドレスを表示します。以前のアドレスはすべて使えなくなり、古いキーで接続していたものは切断されます。 |
-| <code dir="ltr">{commands.connection}</code> | デスクトップアプリに必要な接続情報を QR コードと 1 行のテキストで出力します。 |
 | <code dir="ltr">{commands.browserOn}</code> | このコンピューター自体でブラウザ用ポートを開きます。ポート番号は、別に設定しない限り <code dir="ltr">{commands.defaultPort}</code> です。このコンピューター上のブラウザや Tailscale などのツール向けです。Linux サーバーへの SSH 接続には必要ありません。ほかの人がサインインしないコンピューターでのみオンにしてください。 |
 | <code dir="ltr">{commands.browserOff}</code> | ブラウザ用ポートと、それを通した接続をすべて閉じます。 |
 | <code dir="ltr">{commands.browserStatus}</code> | ブラウザ用ポートが開いているかどうかと、そのポート番号を表示します。 |
-| <code dir="ltr">{commands.update}</code> | Linux サーバーのみ。最新のバージョンをインストールします。[アップグレード](../install/linux/#アップグレード)と同じです。 |
+
+ブラウザでは <code dir="ltr">{commands.address}</code> を実行し、[SSH でブラウザからアクセス](../browser-over-ssh/)の手順でアドレスとコマンドを使います。アドレスに含まれるサインイン用のキーは他人に知られないようにしてください。
+
+### バージョンの管理
+
+| コマンド | 動作 |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | インストールされているバージョンを表示します。 |
 | <code dir="ltr">{commands.updateCheck}</code> | Linux サーバーのみ。新しいバージョンが出ているかどうかを確認します。インストールはしません。 |
+| <code dir="ltr">{commands.update}</code> | Linux サーバーのみ。最新のバージョンをインストールします。[アップグレード](../install/linux/#アップグレード)と同じです。 |
 | <code dir="ltr">{commands.updateRollback}</code> | Linux サーバーのみ。直前のアップグレードより前にインストールされていたバージョンに戻し、アップグレードのときと同じようにそのバージョンで再起動します。 |
 | <code dir="ltr">{system.uninstall}</code> | Linux サーバーのみ。サーバーから octoboardd を削除します。[アンインストール](../install/linux/#アンインストール)と同じです。 |
-| <code dir="ltr">{commands.version}</code> | インストールされているバージョンを表示します。 |
+
+## コマンドのヘルプ
 
 コマンドの一覧は <code dir="ltr">{commands.help}</code> で、1 つのコマンドのオプションは <code dir="ltr">{commands.commandHelp}</code> で確認できます。一覧には {productName} が内部で実行するコマンドも含まれますが、これらを手動で実行することはありません。
 

@@ -3,18 +3,10 @@ title: "บรรทัดคำสั่ง"
 description: "คำสั่งของ octoboardd บนเซิร์ฟเวอร์ Linux, Mac และพีซี Windows: เริ่ม หยุด และตรวจสอบ Octoboard แสดงที่อยู่ของเบราว์เซอร์ และเปิดหรือปิดพอร์ตเบราว์เซอร์"
 ---
 
-import DirectTerminal from "../../../snippets/th/direct-terminal.mdx";
-import DirectAccess from "../../../snippets/th/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd คือโปรแกรมที่รัน {productName} (แอปเรียกว่า “ดีมอน”) บนเซิร์ฟเวอร์ Linux ต้องติดตั้งและเริ่มเอง ส่วนบน Mac หรือพีซี Windows โปรแกรมนี้มาอยู่ในแอป ซึ่งจะเริ่มให้เมื่อเปิดแอปและหยุดให้เมื่อปิดแอป คำสั่งของทั้งสามแบบเหมือนกัน ยกเว้นความต่างด้านล่าง
-
-บนเซิร์ฟเวอร์ Linux ให้เลือกคำสั่งตามวิธีเชื่อมต่อ บน Mac หรือ Windows ดูรายละเอียดการเชื่อมต่อได้ใน <strong>การตั้งค่า › การเข้าถึง</strong>
-
-- [การเชื่อมต่อโดยตรง](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — สำหรับแอปเดสก์ท็อป ให้รัน <code dir="ltr">{commands.connection}</code> แล้ววางข้อความทั้งบรรทัดใต้คิวอาร์โค้ดใน[แบบฟอร์มเพิ่มอุปกรณ์ระยะไกล](../remote-connections/)
-- สำหรับเบราว์เซอร์ ให้รัน <code dir="ltr">{commands.address}</code> แล้วทำตาม[การเข้าถึงด้วยเบราว์เซอร์ผ่าน SSH](../browser-over-ssh/) เก็บคีย์สำหรับลงชื่อเข้าใช้ในที่อยู่ให้เป็นความลับ
 
 ## รัน octoboardd
 
@@ -26,21 +18,9 @@ octoboardd คือโปรแกรมที่รัน {productName} (แ�
 
 รันคำสั่งในฐานะผู้ใช้ที่รัน {productName} คำสั่งเหล่านี้ทำงานกับ octoboardd ของผู้ใช้คนนั้น
 
-<span id="direct-cli"></span>
-
-## การเชื่อมต่อโดยตรง
-
-[การเชื่อมต่อโดยตรง](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — ดูอุปกรณ์และ ID
-- <code dir="ltr">{commands.directOff}</code> — ตัดการเชื่อมต่อทั้งหมดโดยเก็บการจับคู่ไว้
-- <code dir="ltr">{commands.directRevoke}</code> — เพิกถอนด้วย ID อุปกรณ์แบบเต็ม
-
-<DirectAccess />
-
 ## คำสั่ง
+
+### การจัดการบริการ
 
 | คำสั่ง | สิ่งที่ทำ |
 | --- | --- |
@@ -48,17 +28,54 @@ octoboardd คือโปรแกรมที่รัน {productName} (แ�
 | <code dir="ltr">{commands.status}</code> | บอกว่า octoboardd กำลังทำงานอยู่หรือไม่ |
 | <code dir="ltr">{commands.stop}</code> | หยุด octoboardd ซึ่งจะขัดจังหวะทุกเซสชัน และดำเนินแต่ละเซสชันต่อได้เมื่อ octoboardd ทำงานอีกครั้ง หากมีงานที่กำลังทำอยู่ จะแสดงรายการงานนั้นและไม่หยุดอะไรเลย ส่วน <code dir="ltr">{commands.stopForce}</code> จะหยุดให้ไม่ว่ากรณีใด |
 | <code dir="ltr">{commands.restart}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux รีสตาร์ท octoboardd และคงทุกเซสชันไว้ให้ทำงานต่อ หากบางเซสชันจะถูกขัดจังหวะ จะแสดงรายการเซสชันเหล่านั้นและถามก่อน ที่อยู่ของเบราว์เซอร์ยังเหมือนเดิม |
+
+<span id="direct-cli"></span>
+
+### การเชื่อมต่อโดยตรง
+
+| คำสั่ง | สิ่งที่ทำ |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | เปิดการเข้าถึง |
+| <code dir="ltr">{commands.directStatus}</code> | ตรวจสอบสถานะบริการ |
+| <code dir="ltr">{commands.directPair}</code> | แสดงรหัส QR |
+| <code dir="ltr">{commands.directPairText}</code> | แสดงลิงก์ส่วนตัวแทน |
+| <code dir="ltr">{commands.directList}</code> | ดูอุปกรณ์และ ID |
+| <code dir="ltr">{commands.directRevoke}</code> | เพิกถอนด้วย ID อุปกรณ์แบบเต็ม |
+| <code dir="ltr">{commands.directOff}</code> | ตัดการเชื่อมต่อทั้งหมดโดยเก็บการจับคู่ไว้ |
+
+[การเชื่อมต่อโดยตรง](../direct-connection/)
+
+### การเชื่อมต่อ SSH
+
+| คำสั่ง | สิ่งที่ทำ |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | แสดงข้อมูลเชื่อมต่อสำหรับแอปเดสก์ท็อปเป็นคิวอาร์โค้ดและข้อความหนึ่งบรรทัด |
+
+สำหรับแอปเดสก์ท็อป ให้รัน <code dir="ltr">{commands.connection}</code> แล้ววางข้อความทั้งบรรทัดใต้คิวอาร์โค้ดใน[แบบฟอร์มเพิ่มอุปกรณ์ระยะไกล](../remote-connections/)
+
+### การเข้าถึงผ่านเบราว์เซอร์
+
+| คำสั่ง | สิ่งที่ทำ |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | แสดงที่อยู่ของเบราว์เซอร์และคำสั่ง <code dir="ltr">ssh</code> ที่ใช้เข้าถึงที่อยู่นั้น |
 | <code dir="ltr">{tunnel.rotate}</code> | ออกคีย์ใหม่ให้ที่อยู่ของเบราว์เซอร์และแสดงที่อยู่ใหม่ ที่อยู่เดิมทุกที่อยู่จะใช้ไม่ได้อีก และทุกสิ่งที่เชื่อมต่อด้วยคีย์เดิมจะถูกตัดการเชื่อมต่อ |
-| <code dir="ltr">{commands.connection}</code> | แสดงข้อมูลเชื่อมต่อสำหรับแอปเดสก์ท็อปเป็นคิวอาร์โค้ดและข้อความหนึ่งบรรทัด |
 | <code dir="ltr">{commands.browserOn}</code> | เปิดพอร์ตเบราว์เซอร์บนคอมพิวเตอร์เครื่องนั้นเอง (<code dir="ltr">{commands.defaultPort}</code> หากไม่ได้ตั้งค่าเป็นอย่างอื่น) สำหรับเบราว์เซอร์บนคอมพิวเตอร์เครื่องนั้นหรือเครื่องมืออย่าง Tailscale การเชื่อมต่อ SSH ไปยังเซิร์ฟเวอร์ Linux ไม่ต้องใช้ เปิดเฉพาะบนคอมพิวเตอร์ที่ไม่มีคนอื่นลงชื่อเข้าใช้ |
 | <code dir="ltr">{commands.browserOff}</code> | ปิดพอร์ตเบราว์เซอร์และทุกการเชื่อมต่อที่ผ่านพอร์ตนั้น |
 | <code dir="ltr">{commands.browserStatus}</code> | บอกว่าพอร์ตเบราว์เซอร์เปิดอยู่หรือไม่ และเป็นพอร์ตใด |
-| <code dir="ltr">{commands.update}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux ติดตั้งเวอร์ชันล่าสุด ตามที่อธิบายใน [อัปเกรด](../install/linux/#อัปเกรด) |
+
+สำหรับเบราว์เซอร์ ให้รัน <code dir="ltr">{commands.address}</code> แล้วทำตาม[การเข้าถึงด้วยเบราว์เซอร์ผ่าน SSH](../browser-over-ssh/) เก็บคีย์สำหรับลงชื่อเข้าใช้ในที่อยู่ให้เป็นความลับ
+
+### การจัดการเวอร์ชัน
+
+| คำสั่ง | สิ่งที่ทำ |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | แสดงเวอร์ชันที่ติดตั้งอยู่ |
 | <code dir="ltr">{commands.updateCheck}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux ตรวจสอบว่ามีเวอร์ชันใหม่กว่าออกแล้วหรือไม่ โดยไม่ติดตั้ง |
+| <code dir="ltr">{commands.update}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux ติดตั้งเวอร์ชันล่าสุด ตามที่อธิบายใน [อัปเกรด](../install/linux/#อัปเกรด) |
 | <code dir="ltr">{commands.updateRollback}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux คืนเวอร์ชันที่ติดตั้งไว้ก่อนการอัปเกรดครั้งล่าสุด และรีสตาร์ทเข้าสู่เวอร์ชันนั้น เหมือนการอัปเกรด |
 | <code dir="ltr">{system.uninstall}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux ลบ octoboardd ออกจากเซิร์ฟเวอร์ ตามที่อธิบายใน [ถอนการติดตั้ง](../install/linux/#ถอนการติดตั้ง) |
-| <code dir="ltr">{commands.version}</code> | แสดงเวอร์ชันที่ติดตั้งอยู่ |
+
+## วิธีใช้คำสั่ง
 
 หากต้องการดูรายการคำสั่งทั้งหมด ให้รัน <code dir="ltr">{commands.help}</code> หากต้องการดูตัวเลือกของคำสั่งเดียว ให้รัน <code dir="ltr">{commands.commandHelp}</code> รายการนี้ยังแสดงคำสั่งที่ {productName} รันเอง ซึ่งคุณไม่จำเป็นต้องรันด้วยตนเอง
 

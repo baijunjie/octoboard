@@ -3,18 +3,10 @@ title: "Komut satırı"
 description: "Bir Linux sunucusunda, Mac’te ve Windows bilgisayarda octoboardd komutları: Octoboard’u başlatma, durdurma ve denetleme, tarayıcı adresini yazdırma, tarayıcı bağlantı noktasını açma veya kapatma."
 ---
 
-import DirectTerminal from "../../../snippets/tr/direct-terminal.mdx";
-import DirectAccess from "../../../snippets/tr/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd, {productName}’u çalıştıran programdır (uygulama ona “hizmet” der). Linux sunucusunda onu kendiniz kurar ve başlatırsınız. Mac’te veya Windows bilgisayarda uygulamanın içinde gelir; uygulama açılırken onu başlatır, kapanırken durdurur. Komutlar üçünde de aynıdır, aşağıdaki farklar dışında.
-
-Linux sunucusunda bağlantı yönteminizin komutunu seçin. Mac veya Windows’ta ayrıntıları <strong>Ayarlar › Erişim</strong> bölümünde de bulabilirsiniz.
-
-- [Doğrudan bağlantı](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
-- <strong>SSH</strong> — Masaüstü uygulaması için <code dir="ltr">{commands.connection}</code> çalıştırıp QR kodunun altındaki satırın tamamını [Uzak cihaz ekle](../remote-connections/) formuna yapıştırın.
-- Tarayıcı için <code dir="ltr">{commands.address}</code> çalıştırıp [SSH ile tarayıcıdan erişme](../browser-over-ssh/) adımlarını izleyin. Adresteki giriş anahtarını gizli tutun.
 
 ## octoboardd’yi çalıştırma
 
@@ -26,21 +18,9 @@ Linux sunucusunda bağlantı yönteminizin komutunu seçin. Mac veya Windows’t
 
 Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalıştırın. Bunlar o kullanıcının octoboardd’si üzerinde işlem yapar.
 
-<span id="direct-cli"></span>
-
-## Doğrudan bağlantı
-
-[Doğrudan bağlantı](../direct-connection/)
-
-<DirectTerminal />
-
-- <code dir="ltr">{commands.directList}</code> — Cihazları ve kimliklerini listele
-- <code dir="ltr">{commands.directOff}</code> — Eşleşmeleri koruyarak tüm bağlantıları kes
-- <code dir="ltr">{commands.directRevoke}</code> — Tam cihaz kimliğiyle erişimi iptal et
-
-<DirectAccess />
-
 ## Komutlar
+
+### Hizmet yönetimi
 
 | Komut | Ne yapar |
 | --- | --- |
@@ -48,17 +28,54 @@ Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalı
 | <code dir="ltr">{commands.status}</code> | octoboardd’nin çalışıp çalışmadığını söyler. |
 | <code dir="ltr">{commands.stop}</code> | octoboardd’yi durdurur ve her oturumu kesintiye uğratır; octoboardd yeniden çalışınca her birini sürdürebilirsiniz. Devam eden bir iş varsa o işi listeler ve hiçbir şeyi durdurmaz; <code dir="ltr">{commands.stopForce}</code> yine de durdurur. |
 | <code dir="ltr">{commands.restart}</code> | Yalnızca Linux sunucusunda. octoboardd’yi yeniden başlatır ve her oturumu çalışır durumda tutar; bazıları kesintiye uğrayacaksa onları listeler ve önce sorar. Tarayıcı adresi aynı kalır. |
+
+<span id="direct-cli"></span>
+
+### Doğrudan bağlantı
+
+| Komut | Ne yapar |
+| --- | --- |
+| <code dir="ltr">{commands.directOn}</code> | Erişimi aç |
+| <code dir="ltr">{commands.directStatus}</code> | Hizmet durumunu kontrol et |
+| <code dir="ltr">{commands.directPair}</code> | QR kodunu göster |
+| <code dir="ltr">{commands.directPairText}</code> | Bunun yerine özel bağlantıyı yazdır |
+| <code dir="ltr">{commands.directList}</code> | Cihazları ve kimliklerini listele |
+| <code dir="ltr">{commands.directRevoke}</code> | Tam cihaz kimliğiyle erişimi iptal et |
+| <code dir="ltr">{commands.directOff}</code> | Eşleşmeleri koruyarak tüm bağlantıları kes |
+
+[Doğrudan bağlantı](../direct-connection/)
+
+### SSH bağlantıları
+
+| Komut | Ne yapar |
+| --- | --- |
+| <code dir="ltr">{commands.connection}</code> | Masaüstü uygulaması için bağlantı bilgilerini bir QR kodu ve bir satır metin olarak gösterir. |
+
+Masaüstü uygulaması için <code dir="ltr">{commands.connection}</code> çalıştırıp QR kodunun altındaki satırın tamamını [Uzak cihaz ekle](../remote-connections/) formuna yapıştırın.
+
+### Tarayıcı erişimi
+
+| Komut | Ne yapar |
+| --- | --- |
 | <code dir="ltr">{commands.address}</code> | Tarayıcı adresini ve ona ulaşan <code dir="ltr">ssh</code> komutunu yazdırır. |
 | <code dir="ltr">{tunnel.rotate}</code> | Tarayıcı adresine yeni bir anahtar verir ve yeni adresi yazdırır. Önceki tüm adresler çalışmaz olur ve eski anahtarla bağlı olan her şeyin bağlantısı kesilir. |
-| <code dir="ltr">{commands.connection}</code> | Masaüstü uygulaması için bağlantı bilgilerini bir QR kodu ve bir satır metin olarak gösterir. |
 | <code dir="ltr">{commands.browserOn}</code> | Bilgisayarın kendisinde tarayıcı bağlantı noktasını açar (başka bir tane ayarlamadıysanız <code dir="ltr">{commands.defaultPort}</code>); o bilgisayardaki bir tarayıcı veya Tailscale gibi bir araç içindir. Bir Linux sunucusuna SSH bağlantısının buna ihtiyacı yoktur. Yalnızca başka kimsenin oturum açmadığı bir bilgisayarda açın. |
 | <code dir="ltr">{commands.browserOff}</code> | Tarayıcı bağlantı noktasını ve onun üzerinden kurulan tüm bağlantıları kapatır. |
 | <code dir="ltr">{commands.browserStatus}</code> | Tarayıcı bağlantı noktasının açık olup olmadığını ve hangi bağlantı noktasını kullandığını söyler. |
-| <code dir="ltr">{commands.update}</code> | Yalnızca Linux sunucusunda. [Yükseltme](../install/linux/#yükseltme) bölümündeki gibi en yeni sürümü kurar. |
+
+Tarayıcı için <code dir="ltr">{commands.address}</code> çalıştırıp [SSH ile tarayıcıdan erişme](../browser-over-ssh/) adımlarını izleyin. Adresteki giriş anahtarını gizli tutun.
+
+### Sürüm yönetimi
+
+| Komut | Ne yapar |
+| --- | --- |
+| <code dir="ltr">{commands.version}</code> | Kurulu sürümü yazdırır. |
 | <code dir="ltr">{commands.updateCheck}</code> | Yalnızca Linux sunucusunda. Daha yeni bir sürüm çıkıp çıkmadığını, kurmadan denetler. |
+| <code dir="ltr">{commands.update}</code> | Yalnızca Linux sunucusunda. [Yükseltme](../install/linux/#yükseltme) bölümündeki gibi en yeni sürümü kurar. |
 | <code dir="ltr">{commands.updateRollback}</code> | Yalnızca Linux sunucusunda. Son yükseltmeden önce kurulu olan sürümü geri getirir ve yükseltmedeki gibi o sürümle yeniden başlar. |
 | <code dir="ltr">{system.uninstall}</code> | Yalnızca Linux sunucusunda. [Kaldırma](../install/linux/#kaldırma) bölümündeki gibi octoboardd’yi sunucudan kaldırır. |
-| <code dir="ltr">{commands.version}</code> | Kurulu sürümü yazdırır. |
+
+## Komut yardımı
 
 Komutların tam listesi için <code dir="ltr">{commands.help}</code> komutunu; tek bir komutun seçenekleri için <code dir="ltr">{commands.commandHelp}</code> komutunu çalıştırın. Listede, {productName} tarafından otomatik olarak çalıştırılan ve sizin elle çalıştırmanız gerekmeyen komutlar da yer alır.
 
