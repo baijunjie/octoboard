@@ -76,15 +76,10 @@ struct GitChangesView: View {
         }
       }
     } else {
-      ContentUnavailableView {
-        Label {
-          Text(verbatim: l.shared("git.notARepository"))
-        } icon: {
-          LucideIcon.gitFork.view(size: 48)
-        }
-      } description: {
-        Text(verbatim: l.shared("error.recovery.repository", named: ["terminal": l.shared("common.terminal")]))
-      }
+      EmptyStateView(
+        lucide: .gitFork, title: Text(verbatim: l.shared("git.notARepository")),
+        message: Text(
+          verbatim: l.shared("error.recovery.repository", named: ["terminal": l.shared("common.terminal")])))
     }
   }
 }
@@ -206,21 +201,11 @@ private struct ChangeListView: View {
         Task { await model.refresh(askedByPerson: true) }
       }
     } else if model.branches != nil, scope.branch == nil {
-      ContentUnavailableView {
-        Label {
-          Text(
-            verbatim: l.shared(
-              model.branches?.branches.isEmpty == true ? "git.branch.noBranches" : "git.changes.prompt"))
-        } icon: {
-          (model.branches?.branches.isEmpty == true ? LucideIcon.gitFork : .gitBranch).view(size: 48)
-        }
-      } description: {
-        if model.branches?.branches.isEmpty == true {
-          Text(verbatim: l.emptyMessage("git.branches"))
-        } else {
-          Text(verbatim: l.shared("git.changes.prompt.description"))
-        }
-      }
+      let empty = model.branches?.branches.isEmpty == true
+      EmptyStateView(
+        lucide: empty ? .gitFork : .gitBranch,
+        title: Text(verbatim: l.shared(empty ? "git.branch.noBranches" : "git.changes.prompt")),
+        message: Text(verbatim: empty ? l.emptyMessage("git.branches") : l.shared("git.changes.prompt.description")))
     }
   }
 

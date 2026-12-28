@@ -14,6 +14,7 @@ final class FirstRunSidebarUITests: UITestCase {
       app.terminate()
       launch(Self.chinese, demo: false, reset: false)
       let title = text("还没有设备").waitOrFail()
+      turnWindow(to: orientation == "landscape" ? .landscapeLeft : .portrait)
       let add = app.navigationBars.buttons["添加远程设备"].firstMatch
       eventually("The detail toolbar should offer Add, \(orientation)") {
         add.exists && add.isHittable && add.frame.midX > self.app.frame.midX
@@ -33,6 +34,16 @@ final class FirstRunSidebarUITests: UITestCase {
       }
       _ = title.restingFrame()
       keepScreenshot("first-run-shown-\(orientation)")
+
+      if orientation == "landscape" {
+        text("添加设备以连接另一台电脑。").waitOrFail()
+
+        homeTab("定时任务").waitOrFail().tap()
+        let tasksTitle = text("请先连接设备").waitOrFail()
+        text("前往“设备”选择已有设备或添加新设备。").waitOrFail()
+        _ = tasksTitle.restingFrame()
+        keepScreenshot("first-run-scheduled-tasks-landscape")
+      }
     }
   }
 
@@ -152,7 +163,9 @@ final class FirstRunSidebarUITests: UITestCase {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     let device = XCUIDevice.shared
     let original = device.orientation
-    defer { device.orientation = original }
+    defer {
+      if original.isPortrait || original.isLandscape { device.orientation = original }
+    }
     for (orientation, name) in [(UIDeviceOrientation.portrait, "portrait"), (.landscapeLeft, "landscape")] {
       device.orientation = orientation
       try check(name)

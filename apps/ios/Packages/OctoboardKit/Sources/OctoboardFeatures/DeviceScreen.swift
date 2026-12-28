@@ -19,6 +19,7 @@ struct DeviceScreen: View {
   @State private var sheets = SheetPresenter()
   @State private var questions = ScreenQuestions()
   @Environment(\.usesHomeColumns) private var usesHomeColumns
+  @Environment(\.homeSidebar) private var homeSidebar
   @State private var windowSize = CGSize.zero
   @State private var questionsCovering = false
   @State private var detailPresented = false
@@ -86,7 +87,9 @@ struct DeviceScreen: View {
     .presentingSheets(sheets, localizer: localizer)
     .onChange(
       of: sheets.current != nil || questionsCovering
-        || (!beside && (navigation.panel != nil || inlineQuestions != nil)), initial: true
+        || ((!usesHomeColumns || panelLayout == .covering || navigation.panelDetail)
+          && (navigation.panel != nil || inlineQuestions != nil)),
+      initial: true
     ) { _, covered in
       onCoverChange(covered)
     }
@@ -98,8 +101,8 @@ struct DeviceScreen: View {
     .environment(\.localizer, localizer)
   }
 
-  private var beside: Bool {
-    usesHomeColumns && windowSize.width >= 960 && windowSize.width > windowSize.height
+  private var panelLayout: PanelColumns.Layout {
+    PanelColumns.layout(window: windowSize, sidebarHidden: homeSidebar?.binding.wrappedValue == .detailOnly)
   }
 
   private var inlineQuestions: PendingQuestions? {
@@ -118,7 +121,7 @@ struct DeviceScreen: View {
   private var deviceView: some View {
     ZStack {
       if usesHomeColumns {
-        TabletDetail(client: client, navigation: $navigation, beside: beside, questions: inlineQuestions) {
+        TabletDetail(client: client, navigation: $navigation, layout: panelLayout, questions: inlineQuestions) {
           sidebar
         } archive: { target in
           archive(target)
@@ -188,7 +191,9 @@ struct DeviceScreen: View {
     }
     .onChange(of: selectedProjectSession.map(client.reports.arrivalCount)) { old, new in
       guard let session = selectedProjectSession, let new, new.rose(since: old) else { return }
-      if beside && inlineQuestions == nil { navigation.reportArrived(for: session) }
+      if usesHomeColumns && panelLayout != .covering && inlineQuestions == nil {
+        navigation.reportArrived(for: session)
+      }
     }
     .onChange(of: selectedProjectSession.map(client.reports.offers)) { old, new in
       if old == true && new == false { navigation.reportWent() }
@@ -299,7 +304,7 @@ private struct PanelPage: View {
 private struct TabletDetail<Sidebar: View, Archive: View>: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
-  let beside: Bool
+  let layout: PanelColumns.Layout
   let questions: PendingQuestions?
   @ViewBuilder let sidebar: () -> Sidebar
   @ViewBuilder let archive: (NavigationState.ArchiveTarget) -> Archive
@@ -318,19 +323,19 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
   }
 
   var body: some View {
-    let separate = beside && !navigation.panelDetail && (questions != nil || panel != nil)
-    HomeSplitView {
+    let hasPanel = navigation.archive == nil && !navigation.panelDetail && (questions != nil || panel != nil)
+    HomeSplitView(layout: layout) {
       sidebar()
     } detail: {
       if let target = navigation.archive {
         archive(target)
-      } else if !separate && (questions != nil || panel != nil) {
+      } else if navigation.panelDetail && (questions != nil || panel != nil) {
         auxiliary
       } else {
-        session(hasPanel: separate)
+        session(hasPanel: hasPanel)
       }
     } panel: {
-      separate ? auxiliary : nil
+      hasPanel ? auxiliary : nil
     }
     .onChange(of: panel) { _, shown in
       if shown != nil { hiddenByButton = nil }
@@ -341,10 +346,13 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
   private func session(hasPanel: Bool) -> some View {
     // A landscape split leaves at least 540 pt once the panel exits, even with the widest sidebar.
     // Start unfolding on dismissal while the measured column still has its old, possibly dragged width.
-    let compactBar = hasPanel || (!beside && measuredWidth < 540)
+    let covered = hasPanel && layout == .covering
+    let compactBar = hasPanel || (layout != .wide && measuredWidth < 540)
     // Leave room for the next resize tick before the navigation bar can overflow the whole item.
     let titleReserve: CGFloat = compactBar ? 190 : min(340, 190 + max(0, measuredWidth - 300) * 0.625)
-    return SessionArea(client: client, navigation: $navigation, reachable: true)
+    return SessionArea(client: client, navigation: $navigation, reachable: !covered)
+      .accessibilityHidden(covered)
+      .allowsHitTesting(!covered)
       .contentShape(Rectangle())
       .sideSwipes(onSwipe: swipe)
       .navigationBarTitleDisplayModeInline()
@@ -356,22 +364,24 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
       }
 
       .toolbar {
-        ToolbarItem(placement: .principal) {
-          Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
-        }
-        HomeTitleItem(maxWidth: max(54, measuredWidth - titleReserve)) { sessionHeading }
-        let tools = ToolbarItem(placement: .topBarTrailingCompat) {
-          SessionCapsule(
-            controls: controls(.session), menuFocus: $menuFocused, toggleFocus: $toggleFocused,
-            awaitsFocus: $hiddenByButton, expansion: compactBar ? 0 : 1
-          )
-          .fixedSize()
-          .animation(PanelColumns.animation(reduceMotion: reduceMotion), value: compactBar)
-        }
-        if #available(iOS 26, macOS 26, *) {
-          tools.sharedBackgroundVisibility(.hidden)
-        } else {
-          tools
+        if !covered {
+          ToolbarItem(placement: .principal) {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+          }
+          HomeTitleItem(maxWidth: max(54, measuredWidth - titleReserve)) { sessionHeading }
+          let tools = ToolbarItem(placement: .topBarTrailingCompat) {
+            SessionCapsule(
+              controls: controls(.session), menuFocus: $menuFocused, toggleFocus: $toggleFocused,
+              awaitsFocus: $hiddenByButton, expansion: compactBar ? 0 : 1
+            )
+            .fixedSize()
+            .animation(PanelColumns.animation(reduceMotion: reduceMotion), value: compactBar)
+          }
+          if #available(iOS 26, macOS 26, *) {
+            tools.sharedBackgroundVisibility(.hidden)
+          } else {
+            tools
+          }
         }
       }
   }
@@ -394,7 +404,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
       QuestionsPanel(client: client, session: session, questions: questions)
         .id(questions.id)
     } else if let panel, let owner = client.store.existing(navigation.owner) {
-      let separate = beside && !navigation.panelDetail
+      let separate = layout != .covering && !navigation.panelDetail
       PanelContent(client: client, kind: panel, owner: owner, pageChange: panelSwipe)
         .id(owner)
         .environment(\.panelHasNavigationBar, separate)

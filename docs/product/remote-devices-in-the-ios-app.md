@@ -216,8 +216,12 @@ In **Sessions**, tap a panel button at the top right to open the panel. When the
 is narrow, the buttons fold into **More**. While a panel is beside the session, **More** checks that panel:
 choose another to switch, or the checked one to hide it. The button at the panel's top left also hides it. Swipe left
 to cycle or right to close.
-In portrait a panel replaces the terminal. In landscape
-from 960 points wide it occupies a third column beside the terminal. Hiding the sidebar keeps both the terminal and the panel visible.
+
+In iPad windows at least 680 points wide, the sidebar takes up its own column in both orientations.
+In landscape from 960 points wide, the panel opens beside the session whether the sidebar is open or closed.
+In other windows in this size range, opening a panel with the sidebar visible covers just the session.
+Hide the sidebar to see the session and panel side by side, initially sharing the space equally.
+Showing the sidebar again covers the session and keeps your draft.
 On iPadOS 26 or later, drag the edge between two columns, the sidebar's included, to adjust their widths. Nothing marks
 the edge until you press it. A line then shows along it until you let go. The session keeps at least 240 points. With VoiceOver, the panel's edge is
 an adjustable element, **Resize panel area**: swipe up or down on it to widen or narrow the panel. Before iPadOS 26 the panel's width is fixed
@@ -226,9 +230,11 @@ opens its viewer, search results and changes in a sheet.
 
 On iPhone and iPad, a swipe to the next panel slides the current page out to the left and the next page
 in from the right. The direction mirrors in right-to-left languages. Back or a reverse swipe still closes
-the panel. In landscape on iPad, the panel slides in and out at the trailing edge while the session makes
-room or expands again. Switching panels keeps the panel's edge in place. Reopening restores the chosen width
-as space permits. Reduce Motion replaces page slides with a fade and skips the column slide.
+the panel. In iPad windows at least 680 points wide, the panel slides in and out at the trailing edge.
+When the panel opens beside the session, the session narrows to make room and expands again on close.
+Switching panels keeps the panel's edge in place. The app remembers separate panel widths for wide landscape
+windows and the split that requires hiding the sidebar. It restores each width as space permits.
+Reduce Motion replaces page slides with a fade and skips the column slide.
 
 Questions take the panel's place until answered, withdrawn or collapsed. The previous panel then returns.
 If none was open, the terminal fills the space again. Rotation and window resizing keep the selected session,

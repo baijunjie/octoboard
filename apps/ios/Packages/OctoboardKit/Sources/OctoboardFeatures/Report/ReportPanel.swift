@@ -39,15 +39,9 @@ private struct ReportPanelContent: View {
         LoadingIndicator().frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     } else if pages.pages.isEmpty {
-      ContentUnavailableView {
-        Label {
-          Text(verbatim: l.shared("report.empty"))
-        } icon: {
-          LucideIcon.fileText.view(size: 48)
-        }
-      } description: {
-        Text(verbatim: l.emptyMessage("report.pages"))
-      }
+      EmptyStateView(
+        lucide: .fileText, title: Text(verbatim: l.shared("report.empty")),
+        message: Text(verbatim: l.emptyMessage("report.pages")))
     } else if let index = model.position.index(in: pages.pages) {
       VStack(spacing: 0) {
         ReportHeader(model: model, pages: pages.pages, index: index)

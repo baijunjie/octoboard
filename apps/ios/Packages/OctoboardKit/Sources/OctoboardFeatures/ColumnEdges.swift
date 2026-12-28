@@ -224,6 +224,7 @@
     /// What the session and the panel share.
     let available: CGFloat
     let windowWidth: CGFloat
+    var enabled = true
     let resizePanel: (CGFloat) -> Void
     @Environment(\.localizer) private var l
     @Environment(\.layoutDirection) private var direction
@@ -253,9 +254,9 @@
     func body(content: Content) -> some View {
       if #available(iOS 26, *) {
         content
-          .overlay(alignment: .leading) { SessionShadow() }
+          .overlay(alignment: .leading) { if enabled { SessionShadow() } }
           .overlay(alignment: .trailing) {
-            if panelWidth > 0 {
+            if enabled && panelWidth > 0 {
               // Reserve the same strip for feedback and for excluding panel swipes during a resize.
               let width: CGFloat = 24
               // The strip leaves the last points of its far side to the button at the start of the panel's bar.

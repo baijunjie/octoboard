@@ -316,15 +316,9 @@ private struct MatchesList: View {
       }
     case .loaded:
       if matches.paths.isEmpty {
-        ContentUnavailableView {
-          Label {
-            Text(verbatim: l.shared("browser.filter.noMatch"))
-          } icon: {
-            LucideIcon.searchX.view(size: 48)
-          }
-        } description: {
-          Text(verbatim: l.emptyMessage("search.noMatch"))
-        }
+        EmptyStateView(
+          lucide: .searchX, title: Text(verbatim: l.shared("browser.filter.noMatch")),
+          message: Text(verbatim: l.emptyMessage("search.noMatch")))
       } else {
         List(matches.rows(folded: model.foldedMatches)) { row in
           Group {

@@ -66,6 +66,33 @@ class UITestCase: XCTestCase {
     launch(["-demoDetail", "YES"] + session + arguments, environment: environment)
   }
 
+  /// Requests rotation after launch. The simulator can report the requested orientation before the window takes it up.
+  @MainActor
+  func turnWindow(
+    to orientation: UIDeviceOrientation, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let landscape = orientation.isLandscape
+    let windowMatches: @MainActor () -> Bool = {
+      let frame = self.app.frame
+      return landscape ? frame.width > frame.height : frame.height > frame.width
+    }
+    let device = XCUIDevice.shared
+    if !windowMatches() {
+      let current = device.orientation
+      if landscape ? current.isLandscape : current.isPortrait {
+        let opposite: UIDeviceOrientation = landscape ? .portrait : .landscapeLeft
+        device.orientation = opposite
+        eventually("The device should turn before requesting the window's orientation", file: file, line: line) {
+          device.orientation == opposite
+        }
+      }
+      device.orientation = orientation
+    }
+    eventually("The window should be in \(landscape ? "landscape" : "portrait")", file: file, line: line) {
+      windowMatches()
+    }
+  }
+
   @MainActor
   func backToSessions() {
     if usesHomeColumns {

@@ -402,12 +402,14 @@ final class HomeColumnsUITests: UITestCase {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     let device = XCUIDevice.shared
     let original = device.orientation
-    defer { device.orientation = original }
-    device.orientation = .landscapeLeft
+    defer {
+      if original.isPortrait || original.isLandscape { device.orientation = original }
+    }
     launchDetail(["-demoDevice", "0", "-demoPanel", "files", "-demoQuestions", "YES"])
+    let questions = app.navigationBars["Questions"].waitOrFail()
+    turnWindow(to: .landscapeLeft)
     let sidebar = button("Switch workspace").waitOrFail()
     let terminal = app.otherElements["Terminal input"].waitOrFail()
-    let questions = app.navigationBars["Questions"].waitOrFail()
     tap("Hide Sidebar")
     sidebar.waitGone()
     XCTAssertLessThanOrEqual(terminal.frame.maxX, questions.frame.minX)
@@ -415,14 +417,17 @@ final class HomeColumnsUITests: UITestCase {
     let files = button("Sources").waitOrFail()
     XCTAssertFalse(sidebar.exists)
     XCTAssertLessThan(terminal.frame.maxX, files.frame.minX)
-    device.orientation = .portrait
-    terminal.waitGone()
-    files.waitOrFail()
+    turnWindow(to: .portrait)
+    eventually("The panel should stay beside the session in portrait with the sidebar hidden") {
+      self.app.frame.width < self.app.frame.height
+        && terminal.exists && files.exists && terminal.frame.maxX < files.frame.minX
+    }
     XCTAssertFalse(sidebar.exists)
     tap("Hide files panel")
+    files.waitGone()
     terminal.waitOrFail()
     XCTAssertFalse(sidebar.exists)
-    device.orientation = .landscapeLeft
+    turnWindow(to: .landscapeLeft)
     tap("Show files panel")
     files.waitOrFail()
     XCTAssertFalse(sidebar.exists)
@@ -431,6 +436,91 @@ final class HomeColumnsUITests: UITestCase {
     XCTAssertLessThan(sidebar.frame.maxX, terminal.frame.minX)
     XCTAssertLessThan(terminal.frame.maxX, files.frame.minX)
     expectHomeTabs()
+  }
+
+  @MainActor
+  func testPortraitPanelFollowsSidebarAndKeepsResizedWidth() throws {
+    guard #available(iOS 26, *) else { throw XCTSkip("Column resizing requires iPadOS 26") }
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let device = XCUIDevice.shared
+    let original = device.orientation
+    defer {
+      if original.isPortrait || original.isLandscape { device.orientation = original }
+    }
+    launchDetail(["-demoDevice", "0"])
+    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    turnWindow(to: .portrait)
+    try XCTSkipUnless(usesHomeColumns)
+
+    let sidebar = button("Switch workspace").waitOrFail()
+    let tools = app.navigationBars["Review the iOS sidebar"].waitOrFail().buttons
+    let show = tools["Show files panel"].firstMatch
+    let more = tools["More"].firstMatch
+    eventually("The session toolbar should offer Files directly or through More") {
+      show.isHittable || more.isHittable
+    }
+    if show.isHittable {
+      show.tap()
+    } else {
+      more.tap()
+      choosePanel("Files")
+    }
+    let sources = button("Sources").waitOrFail()
+    let files = app.navigationBars["Files"].waitOrFail()
+
+    func expectCoveringSession() {
+      eventually("Files should cover the session while the sidebar remains usable") {
+        sidebar.isHittable && terminal.isOutOfReach && sources.isHittable
+          && sources.frame.minX >= sidebar.frame.maxX
+      }
+    }
+
+    func expectBesideSession() {
+      eventually("Files should sit beside the session while the sidebar is hidden") {
+        !sidebar.exists && terminal.exists && files.exists && terminal.frame.maxX <= files.frame.minX + 2
+      }
+    }
+
+    expectCoveringSession()
+    keepPanelScreenshot("Portrait panel with sidebar")
+
+    tap("Hide Sidebar")
+    expectBesideSession()
+    let initial = files.restingFrame()
+    XCTAssertEqual(initial.width, app.frame.width / 2, accuracy: 4)
+    keepPanelScreenshot("Portrait panel at half width")
+
+    let start = app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: initial.minX, dy: terminal.frame.midY))
+    start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: -60, dy: 0)))
+    eventually("Dragging the divider should widen Files") {
+      files.exists && files.frame.width > initial.width + 20
+    }
+    expectBesideSession()
+    let resized = files.restingFrame()
+    keepPanelScreenshot("Portrait panel after resizing")
+
+    tap(Self.revealBesidePanel)
+    expectCoveringSession()
+    tap("Hide Sidebar")
+    expectBesideSession()
+    let restored = files.restingFrame()
+    XCTAssertEqual(restored.width, resized.width, accuracy: 2)
+    XCTAssertEqual(restored.minX, resized.minX, accuracy: 2)
+
+    tap("Hide files panel")
+    files.waitGone()
+    terminal.waitOrFail()
+    XCTAssertFalse(sidebar.exists)
+    expectHomeTabs()
+  }
+
+  @MainActor
+  private func keepPanelScreenshot(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
   }
 
   @MainActor

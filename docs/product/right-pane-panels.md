@@ -170,10 +170,10 @@ while the current workspace does, and none while nothing owns it (see "The top b
   panel by its name alone (Report, Terminal, Files, Processes), including Terminal without a shell. The panel opens as
   a page over the session, without **More**, so nothing in the menu is checked. Back closes the panel and returns
   VoiceOver focus to **More**.
-  Larger iPad windows keep the session list visible, with one active panel. A panel that replaces the session keeps the
-  individual panel buttons. While a panel sits in a third column, the session beside it has **More** instead: a
-  checkmark marks the panel on screen, and choosing that one closes it.
-  See `docs/product/remote-devices-in-the-ios-app.md` for the iPad columns and how Questions replaces a panel.
+  Larger iPad windows allow one active panel with the sidebar shown or hidden. A panel covering the session keeps
+  the individual panel buttons. When the panel sits beside the session, **More** in the session toolbar marks
+  the open panel with a checkmark. Choosing it closes the panel.
+  See "The device list" in `docs/product/remote-devices-in-the-ios-app.md` for the iPad columns and how Questions replaces a panel.
 
 A panel counts as **on screen** while docked, maximized, in a revealed floating group, or floating alone at 768 px and
 below. Cards in a hidden floating group are not on screen.
@@ -441,8 +441,9 @@ pushes pages. With no project session of that project selected, the stack has no
 - **At 768 px and below**, a Report panel floating over the conversation view that went because its pages were deleted does not
   float back by itself when a page is pushed later: only its toggle comes back, and pressing it floats the panel again.
 - **The iOS app** offers a project session's Report panel by the same rules. A new page can open Report
-  automatically only in a vacant third column, unless the user closed Report for that session, and only when it
-  arrives while that session stays selected: selecting a session whose pages arrived earlier opens nothing.
+  automatically while that session stays selected if Report can open beside it and no panel or expanded Questions
+  occupies that space. Closing Report for the session prevents it from opening automatically until you reopen it.
+  Selecting a session whose pages arrived earlier opens nothing.
 
 ## Switching owners under an open panel
 

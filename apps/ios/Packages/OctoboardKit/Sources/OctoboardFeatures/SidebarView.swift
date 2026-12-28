@@ -58,15 +58,10 @@ struct SidebarView: View {
           store.content(workspace: workspace.id, order: clientSettings?.settings.sessionOrder ?? .standard),
           workspace: workspace.id)
       } else {
-        ContentUnavailableView {
-          Label {
-            Text(verbatim: l.app("workspace.none.title"))
-          } icon: {
-            LucideIcon.layoutDashboard.view(size: 60)
-          }
-        } description: {
-          Text(verbatim: l.shared("welcome.description"))
-        }
+        EmptyStateView(
+          lucide: .layoutDashboard, iconSize: 60, title: Text(verbatim: l.app("workspace.none.title")),
+          message: Text(verbatim: l.shared("welcome.description"))
+        )
         .frame(maxHeight: .infinity)
       }
     }

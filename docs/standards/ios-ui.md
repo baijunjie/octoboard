@@ -316,7 +316,11 @@ In compact layouts:
   from the first frame, whether a tab opens for the first time or again. Keep selections, drafts and panel widths
   independent. Only the active tab in a regular layout can change the choice, and only by someone using it, never by the
   layout its split opens with. Preserve it across rotation, compact layouts and panel changes.
-  Hiding the sidebar keeps both remaining columns in a three-column layout.
+  The sidebar takes space beside the detail in either orientation. Slide the panel in and out from the trailing
+  edge, respecting Reduce Motion. In landscape with room for three columns, hiding the sidebar keeps both
+  remaining columns. In other column layouts, the panel covers just the session while the sidebar is open.
+  With the sidebar hidden, start the panel at half width beside the session. Keep its resized width across
+  sidebar changes, independently of its width in the wider layout.
   Request a 370 pt sidebar in both layouts. Reduce the preferred width toward 260 pt to leave 440 pt for
   detail or 680 pt for the terminal and panel together. Keep native resizing and system insets.
   From iOS 26 on, draw no line, grip or other mark on a column's edge at rest. Before, where the panel cannot be
@@ -633,8 +637,9 @@ overflowing title's scroll view keeps the tap from the list.
   loading, empty, failed and populated states of a grouped list.
   Use `groupedPageBackground()` on the page content. Do not put `clipped()` around a page: it cuts the background and
   the scrolling content off at the safe area. `PanelPageClip` clips panel pages and takes in the bottom safe area.
-- Reuse `EmptyStateView` for a full-screen empty state. Say what is empty and give the next step. Use
-  `EmptyStateActionButton` for its actions. The primary action uses the `.primary` style.
+- Reuse `EmptyStateView` for a full-screen empty state. Say what is empty and give the next step. Keep the
+  system's default title and description styles in every column. Use `EmptyStateActionButton` for actions.
+  The primary action uses the `.primary` style.
   Pass `prominent: false` for a secondary action to use `.bordered`. Both use the shared large capsule style.
   Keep the primary action first when the actions stack.
 - Keep the toolbar’s **Add** button available when a list is empty. Empty-state shortcuts supplement it.

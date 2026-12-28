@@ -391,6 +391,33 @@ final class PanelsUITests: UITestCase {
   }
 
   @MainActor
+  func testLandscapeEmptyProcessesPanelInChinese() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let device = XCUIDevice.shared
+    let original = device.orientation
+    defer {
+      if original.isPortrait || original.isLandscape { device.orientation = original }
+    }
+    launchDetail([
+      "-demoDevice", "0", "-demoSession", "s-coord", "-demoPanel", "processes", "-demoEmptyProcesses", "YES",
+      "-demoLanguage", "zh-CN",
+    ])
+    text("没有进程").waitOrFail()
+    turnWindow(to: .landscapeLeft)
+    try XCTSkipUnless(usesHomeColumns && app.frame.width >= 960)
+
+    let panel = app.navigationBars["进程"].waitOrFail()
+    text("没有进程").waitOrFail()
+    text("该会话启动的进程已全部结束。").waitOrFail()
+    let width = panel.restingFrame().width
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "empty-processes-panel-landscape-zh-CN"
+    shot.lifetime = .keepAlways
+    add(shot)
+    XCTAssertLessThan(width, app.frame.width / 2)
+  }
+
+  @MainActor
   func testWorkspacePanelsCycleWithEmptyLists() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
     launchDetail([

@@ -4,7 +4,7 @@ import SwiftUI
 public struct EmptyStateView<Description: View, Actions: View>: View {
   private enum Icon {
     case system(String)
-    case lucide(LucideIcon)
+    case lucide(LucideIcon, size: CGFloat)
   }
   private let icon: Icon
   let title: Text
@@ -22,10 +22,10 @@ public struct EmptyStateView<Description: View, Actions: View>: View {
   }
 
   public init(
-    lucide: LucideIcon, title: Text, @ViewBuilder description: @escaping () -> Description,
+    lucide: LucideIcon, iconSize: CGFloat = 48, title: Text, @ViewBuilder description: @escaping () -> Description,
     @ViewBuilder actions: @escaping () -> Actions
   ) {
-    self.icon = .lucide(lucide)
+    self.icon = .lucide(lucide, size: iconSize)
     self.title = title
     self.description = description
     self.actions = actions
@@ -40,7 +40,7 @@ public struct EmptyStateView<Description: View, Actions: View>: View {
         } icon: {
           switch icon {
           case .system(let name): Image(systemName: name).accessibilityHidden(true)
-          case .lucide(let glyph): glyph.view(size: 48)
+          case .lucide(let glyph, let size): glyph.view(size: size)
           }
         }
       } description: {
@@ -69,8 +69,8 @@ extension EmptyStateView where Description == Text, Actions == EmptyView {
     self.init(icon: icon, title: title, message: message) { EmptyView() }
   }
 
-  public init(lucide: LucideIcon, title: Text, message: Text) {
-    self.init(lucide: lucide, title: title, message: message) { EmptyView() }
+  public init(lucide: LucideIcon, iconSize: CGFloat = 48, title: Text, message: Text) {
+    self.init(lucide: lucide, iconSize: iconSize, title: title, description: { message }, actions: { EmptyView() })
   }
 }
 

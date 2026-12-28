@@ -416,8 +416,9 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   applies the window's choice as the split appears and passes its changes on only from `viewIsAppearing`
   (`SplitAppearance`): a new tab takes touches well before `viewDidAppear`. While a split is off screen it is held at the
   choice it left with, or it would play the changes it missed over the window's choice on its return.
-  `HomeSplitView` uses a balanced native `NavigationSplitView` with a native sidebar toggle. It maps the same visibility choice to detail only or
-  the two remaining columns as the session workspace changes layout. Scheduled tasks and Settings bind sidebar selection to their
+  `HomeSplitView` uses a balanced native `NavigationSplitView` with a native sidebar toggle. Its
+  `SplitPresentation` keeps UIKit in tile mode so a visible sidebar takes space beside the detail. Scheduled
+  tasks and Settings bind sidebar selection to their
   paths, keeping the task editor in charge of confirming a change of selection. In compact layouts those paths drive a navigation stack and hide the tabs when nonempty.
   Scheduled tasks keeps the connected device's editor and new draft above both layouts. A fresh snapshot clears the
   task list and run history until the daemon answers. A run notification selects Scheduled tasks and opens its task.
@@ -631,8 +632,10 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
   the merges its pulls ask about (`askingMerges`). A page of many grouped sections is
   `GroupedSections` (`GroupedSections.swift`), with `LabeledPicker` for its pickers, in place of a `Form`: a `Form` with
   that many sections crashes UIKit's focus system on an iPad with a hardware keyboard while it scrolls, so a new form of
-  more than about seven sections takes it. A panel with controls over an empty state is an `EmptyPanelList`, which
-  draws the rows the panel's `List` draws otherwise. Neither it nor `GroupedSections` can read `listRowInsets`, so a row
+  more than about seven sections takes it. `EmptyStateView.swift` is the shared entry point for full-screen empty
+  states in every column. It centers the native `ContentUnavailableView` and uses its default title and description
+  styles. A panel with list controls above an empty state uses `EmptyPanelList`, which draws the same control rows
+  as the populated `List`. Neither it nor `GroupedSections` can read `listRowInsets`, so a row
   with insets of its own in either sets them with `groupedRowInsets(_:)`.
 
 ## Browse requests and paged reads
@@ -734,8 +737,8 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
   in `OctoboardClient/Terminal/`: the tab shown, the start under way, the terminals being closed) shows a shell terminal
   in its `ShellTerminalArea`. Running shells contribute their grid on each connection, even when another client
   holds the terminal. The shortcut row stays visible independently of the software keyboard. New terminal sits
-  in the navigation bar on a pushed panel or in a third column, and beside the selector when the panel replaces
-  the session. The current terminal's actions always sit at the trailing edge of the selector row.
+  in the navigation bar on a pushed or side-by-side panel, and beside the selector when the panel covers
+  the session or opens directly in the detail. The current terminal's actions always sit at the trailing edge of the selector row.
   A single inset grouped row uses the same `LabeledPicker` as Processes, even for one shell. Its count includes
   exited shells until they are closed. Only the selector sits in the non-scrolling list. The terminal below keeps
   its own scrolling, gestures and keyboard shortcuts.
@@ -998,29 +1001,35 @@ The composer points to the terminal when the agent is waiting for input, includi
 `NavigationState.panel` holds one selection across window changes. On iPad, `TabletWorkspace` uses
 `HomeSplitView` with a sidebar `List`. Both layouts use the row button for session selection and share the same press and
 selection background. The iPad section supplies the first and last row corners.
-A landscape window at least 960 pt wide gives the panel its own detail column and navigation bar. The session
-keeps the same split-view detail and makes room for a trailing navigation stack. The split places `HomeTabInset` inside its detail
-to reserve space and report the actual column bounds. The padding for that row keeps a page off the bottom safe area, and
-the split and the panel's stack start below the status bar, so no page's background gets there by itself:
-`continuesPageBackground()` (`GroupedSections.swift`) draws the background the page declares behind the column, the
-split and the panel. The split takes its detail's, not its sidebar's.
-A single picker over the tab view follows the selected column. Its touch surface tracks a fractional tab position independently of the committed selection.
-Release inside the bar and native button activation share the same selection action.
-Only that overlay ignores the keyboard safe area. The detail releases its reservation as the keyboard
-covers the bar. The session measures its width to switch between direct
-panel buttons and `PanelMenu`. A side-by-side panel always uses the menu, which checks the current
-panel and closes it when chosen again. The button in the panel's own bar closes it through the same action, and
-`PanelFocusHandoff` then moves VoiceOver focus to the button that shows the panel again.
-`ColumnEdges.swift` holds both edges. `PanelEdge` resizes the panel and draws the line on its edge while it is held. The
-split resizes the sidebar by itself: `SidebarEdge` only watches, with a recognizer that cancels and delays nothing, for
-touches that the split's own resize pan takes (`SidebarResize`), and draws the same line when `EdgeHold` says so. The
-workspace swipe leaves those touches alone. `PanelEdge` also draws the session's shadow on the panel (`SessionShadow`).
-Only panel visibility animates
-the split's trailing inset. A forward swipe animates the keyed page inside the clipped `PanelContent`.
-Questions temporarily occupy the panel column without
-changing the stored panel. A panel opened without a session stays in the two-column layout.
-In portrait the panel replaces the session and keeps its toggles. Forward swipes cycle through available
-panels and a reverse swipe closes one. The window measurement excludes keyboard changes.
+In `DeviceScreen.swift`, `PanelColumns.layout` chooses how `HomeSplitView` positions the panel. A landscape
+window at least 960 pt wide reserves a trailing column. Other regular layouts cover just the session while the
+sidebar is visible. With the sidebar hidden, the panel sits beside the session and starts at half the available
+width. The covered `SessionArea` stays mounted, keeping its selection and composer draft. `TabletDetail` removes
+the covered session's toolbar and disables interaction. `SplitPresentation` also hides the UIKit detail's accessibility
+elements and ends native editing while covered.
+
+`HomeSplitView` positions one panel navigation stack in all three layouts. It enters and exits from the trailing
+edge. A forward swipe animates the keyed page inside the clipped `PanelContent`. Questions temporarily occupy the
+panel without changing the stored selection. A panel opened directly from the list still uses the split's detail.
+The window measurement excludes keyboard changes.
+
+Inside the split, `HomeTabInset` reserves space for the shared tab row and reports the actual column bounds. A
+covering panel uses the same keyboard-aware reservation from `HomeTabHost.inset(at:)`. The split and the panel
+start below the status bar. `continuesPageBackground()` (`GroupedSections.swift`) extends the relevant page
+background behind them. The split uses the detail's background. The shared picker tracks a fractional tab position
+while a touch is held. Release inside the bar and native button activation commit through the same action.
+Only the picker overlay ignores the keyboard safe area.
+
+The session measures its width to switch between direct panel buttons and `PanelMenu`. Beside an open panel it
+uses the menu, which checks the current panel and closes it when chosen again. The panel's own leading button
+closes it through the same action. `PanelFocusHandoff` moves VoiceOver focus back to the control that shows it.
+A covering panel carries the session's panel controls in its own toolbar.
+
+`ColumnEdges.swift` holds both edges. On iPadOS 26 and later, `PanelEdge` resizes a side-by-side panel and draws
+the held edge. `HomeSplitView` stores separate preferred widths for the wide and paired layouts. The split
+resizes the sidebar itself. `SidebarEdge` observes those touches (`SidebarResize`) and draws the same line
+when `EdgeHold` says so. The workspace swipe leaves those touches alone. `PanelEdge` also draws the session's
+shadow on the panel (`SessionShadow`).
 
 In compact layouts, `PanelMenu` opens one full-width `PanelPage` on the session's stack.
 Only the current panel supplies navigation bar actions. The session's More menu lists every offered panel,
@@ -1041,7 +1050,8 @@ pure rules and their models are in `OctoboardClient` (`Files/`, `Report/` with `
 `Terminal/` with `TerminalPanelModel`), tested on the host.
 
 For both Files and Changes, `FilesHeader` places Find in files and More actions in that order in the navigation
-bar on a pushed page or in a third column, and beside the segmented picker when the panel replaces the session.
+bar on a pushed or side-by-side panel, and beside the segmented picker when the panel covers the session or opens
+directly in the detail.
 Find in files opens project-wide content search. More actions offers the current mode's file-name filter, folder
 controls and Refresh. Changes also offers the layout switch and shows folder controls only in tree layout.
 Collapse all folders acts on the visible tree, so folding filtered results leaves the regular tree's expansion intact.
@@ -1274,6 +1284,8 @@ otherwise, the demo devices, then sets the state it starts from with the launch 
 find controls by their accessibility labels, the English copy, so a copy change can break one; the terminal exposes the
 rows on its screen as its accessibility value (`TerminalSurface`), which is how a test reads what reached it.
 
+- For orientation-sensitive tests and screenshots, call `turnWindow(to:)` (`UITests/Support.swift`) after launch
+  to wait for the window's geometry, since `XCUIDevice` can report the requested orientation before the window rotates.
 - Large-text layout tests call `requireLargeText()` before launching the app. Mixed interaction and RTL tests use
   `largeTextArguments` and run at the usual size by default. Setting `TEST_RUNNER_OCTOBOARD_LARGE_TEXT=1` enables
   the dedicated tests and runs those mixed cases at the largest accessibility size.

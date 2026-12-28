@@ -142,17 +142,11 @@ struct ContentSearchView: View {
     if state.isRunning {
       Color.clear.loadingToast(l.shared("contentSearch.searching"))
     } else {
-      ContentUnavailableView {
-        Label {
-          Text(verbatim: l.shared("contentSearch.noMatch"))
-        } icon: {
-          LucideIcon.searchX.view(size: 48)
-        }
-      } description: {
-        Text(
+      EmptyStateView(
+        lucide: .searchX, title: Text(verbatim: l.shared("contentSearch.noMatch")),
+        message: Text(
           verbatim: state.isIncomplete
-            ? l.shared("contentSearch.noMatch.incomplete.description") : l.emptyMessage("search.noMatch"))
-      }
+            ? l.shared("contentSearch.noMatch.incomplete.description") : l.emptyMessage("search.noMatch")))
     }
   }
 }

@@ -829,6 +829,11 @@ final class HomeTabHost {
   var bottom: CGFloat = 0
   static let height: CGFloat = 70
 
+  /// Only the part of the tab row still visible above the keyboard needs space.
+  func inset(at pageBottom: CGFloat) -> CGFloat {
+    max(0, Self.height - max(0, bottom - pageBottom))
+  }
+
   static func barWidth(in column: CGFloat) -> CGFloat {
     // At 240 pt, German at xxxLarge needs 237 pt including the two inner insets.
     max(0, min(340, column - 3, max(237, column - 16)))
@@ -848,11 +853,8 @@ struct HomeTabInset: ViewModifier {
     if enabled, let host, let owner {
       GeometryReader { geometry in
         let frame = geometry.frame(in: .global)
-        // Only the overlay ignores the keyboard. The difference is the part of the row
-        // already covered, including during interactive dismissal.
-        let overlap = max(0, host.bottom - frame.maxY)
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(.bottom, max(0, HomeTabHost.height - overlap))
+          .padding(.bottom, host.inset(at: frame.maxY))
           .onChange(of: frame, initial: true) { _, rect in host.columns[owner] = rect }
           .onDisappear {
             if host.columns[owner] == frame { host.columns[owner] = nil }

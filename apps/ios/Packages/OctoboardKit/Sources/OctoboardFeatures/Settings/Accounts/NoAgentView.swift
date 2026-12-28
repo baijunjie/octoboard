@@ -12,25 +12,13 @@ struct NoAgentView: View {
     let l = appLocalizer.withDevice(client)
     switch reason {
     case .add:
-      ContentUnavailableView {
-        Label {
-          Text(verbatim: l.shared("agents.noneAdded"))
-        } icon: {
-          LucideIcon.bot.view(size: 48)
-        }
-      } description: {
-        Text(verbatim: l.sentences([l.shared("agents.addPrompt"), l.app("accounts.configureOnHost")]))
-      }
+      EmptyStateView(
+        lucide: .bot, title: Text(verbatim: l.shared("agents.noneAdded")),
+        message: Text(verbatim: l.sentences([l.shared("agents.addPrompt"), l.app("accounts.configureOnHost")])))
     case .install:
-      ContentUnavailableView {
-        Label {
-          Text(verbatim: l.shared("agents.noneFound", l.isolated("PATH")))
-        } icon: {
-          LucideIcon.botOff.view(size: 48)
-        }
-      } description: {
-        Text(verbatim: l.shared("welcome.toolsHint", l.isolated("PATH")))
-      }
+      EmptyStateView(
+        lucide: .botOff, title: Text(verbatim: l.shared("agents.noneFound", l.isolated("PATH"))),
+        message: Text(verbatim: l.shared("welcome.toolsHint", l.isolated("PATH"))))
     }
   }
 }

@@ -76,6 +76,18 @@ import UIKit
     #expect(PanelColumns.panelWidth(300, available: 400) == PanelColumns.minimumPanel)
   }
 
+  @Test func aWideLandscapePanelRemainsBesideTheSession() {
+    let landscape = CGSize(width: 960, height: 800)
+    #expect(PanelColumns.layout(window: landscape, sidebarHidden: false) == .wide)
+    #expect(PanelColumns.layout(window: landscape, sidebarHidden: true) == .wide)
+  }
+
+  @Test(arguments: [CGSize(width: 1024, height: 1366), CGSize(width: 900, height: 750)])
+  func aNarrowOrPortraitPanelFollowsSidebarVisibility(window: CGSize) {
+    #expect(PanelColumns.layout(window: window, sidebarHidden: false) == .covering)
+    #expect(PanelColumns.layout(window: window, sidebarHidden: true) == .paired)
+  }
+
   @Test func focusGoesToThePanelsButtonOnceItIsShown() async throws {
     let state = Bar()
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

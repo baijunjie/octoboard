@@ -11,6 +11,29 @@ final class ScheduledTasksUITests: UITestCase {
   }
 
   @MainActor
+  func testLandscapeEmptyScheduledTasksInChinese() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let device = XCUIDevice.shared
+    let original = device.orientation
+    defer {
+      if original.isPortrait || original.isLandscape { device.orientation = original }
+    }
+    launch(["-demoDevice", "1", "-demoLanguage", "zh-CN"])
+    homeTab("定时任务").waitOrFail()
+    turnWindow(to: .landscapeLeft)
+    try XCTSkipUnless(usesHomeColumns)
+
+    homeTab("定时任务").waitOrFail().tap()
+    let title = text("还没有定时任务").waitOrFail()
+    text("你可以手动创建定时任务，也可以让智能体帮你创建。任务会按时启动会话并发送提示词。").waitOrFail()
+    _ = title.restingFrame()
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "empty-scheduled-tasks-landscape-zh-CN"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  @MainActor
   func testRowsLeadWithTheirStateAndKeepLongTitlesOnOneLine() {
     launch(["-demoDevice", "0", "-demoTaskStates", "YES"])
     homeTab("Scheduled tasks").waitOrFail().tap()
