@@ -919,6 +919,11 @@ export interface RemoteDaemonKeyGiveUp {
 /** How a save ended: saved, or, with nothing changed anywhere, asking to give up the entry's device key first. */
 export type RemoteDaemonSaveOutcome = RemoteDaemonSaved | { keyGiveUp: RemoteDaemonKeyGiveUp };
 
+/** Per-invocation SSH update reports. Only the command result settles the connection. */
+export type RemoteUpdateProgress =
+  | { phase: "downloading"; downloaded: number; total?: number }
+  | { phase: "installing" | "restarting" | "reconnecting" };
+
 export interface RemoteDaemonConnectRequest {
   /** An explicit choice after the shell allowed SSH, carried through subsequent sign-in and update prompts. */
   switchToSsh?: boolean;
@@ -1105,7 +1110,7 @@ export interface RemoteDaemonsCapability {
   /** Connects and opens the window; resolves with how it ended, and may take seconds. Rejects only for a failure of the
    * command itself. The shell saves the pinned fingerprint itself once a confirmed first connection has authenticated.
    */
-  connect(request: RemoteDaemonConnectRequest): Promise<RemoteDaemonConnectOutcome>;
+  connect(request: RemoteDaemonConnectRequest, onProgress?: (update: RemoteUpdateProgress) => void): Promise<RemoteDaemonConnectOutcome>;
   /** Ends a connection held for the browser, releasing its port and SSH connection, or closes the daemon's window,
    * which ends its connection. */
   disconnect(id: string): Promise<void>;

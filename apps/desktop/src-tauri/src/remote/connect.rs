@@ -107,6 +107,7 @@ pub(super) fn quiet_request(id: &str) -> ConnectRequest {
         lent_by: None,
         switch_to_ssh: false,
         without_asking: false,
+        progress: None,
     }
 }
 
@@ -300,6 +301,7 @@ async fn run_update(
     remote: &Remote,
     remote_version: &str,
     restart: bool,
+    progress: Option<&tauri::ipc::Channel<super::update_progress::Phase>>,
 ) -> Result<(), ConnectOutcome> {
     let command = remote.update_command(octoboardd::LOCAL_VERSION, restart);
     let failed = |code: String, detail: String| ConnectOutcome::UpdateFailed {
@@ -308,8 +310,15 @@ async fn run_update(
         code,
         detail,
     };
+    let mut reader = super::update_progress::Reader::default();
     let output = session
-        .run_within(&command, UPDATE_TIMEOUT)
+        .run_observed(&command, UPDATE_TIMEOUT, |data| {
+            if let Some(channel) = progress {
+                reader.feed(data, |phase| {
+                    let _ = channel.send(phase);
+                });
+            }
+        })
         .await
         .map_err(|err| failed("failed".to_owned(), err.to_string()))?;
     match octoboardd::interpret_update(output.status, &output.stdout, &output.stderr) {
@@ -358,7 +367,7 @@ async fn reach_target(
         }
         Err(err) => return Err(err.into()),
     };
-    match reach_over(&session, entry, request.action, !request.browser).await {
+    match reach_over(&session, entry, request, !request.browser).await {
         Ok((remote, key)) => Ok(Reached {
             target: Target {
                 pinned: Some(session.fingerprint.clone()),
@@ -380,7 +389,7 @@ async fn reach_target(
 async fn reach_over(
     session: &Session,
     entry: &Entry,
-    action: Option<Action>,
+    request: &ConnectRequest,
     check_generation: bool,
 ) -> Result<(Remote, String), ConnectOutcome> {
     let shell = detect_shell(session).await?;
@@ -389,7 +398,7 @@ async fn reach_over(
         None => octoboardd::candidates(shell),
     };
     let (remote, mut found) = discover(session, shell, &places).await?;
-    if let Some(action) = action {
+    if let Some(action) = request.action {
         let ran = match action {
             Action::Start => {
                 run_action(session, action, &remote.start_command()).await?;
@@ -400,7 +409,17 @@ async fn reach_over(
             Action::Update | Action::UpdateAndRestart => match &found {
                 Address::Answer(answer) if answer.update_offered() => {
                     let restart = action == Action::UpdateAndRestart;
-                    run_update(session, &remote, &answer.daemon_version, restart).await?;
+                    run_update(
+                        session,
+                        &remote,
+                        &answer.daemon_version,
+                        restart,
+                        request.progress.as_ref(),
+                    )
+                    .await?;
+                    if let Some(channel) = &request.progress {
+                        let _ = channel.send(super::update_progress::Phase::Reconnecting);
+                    }
                     true
                 }
                 _ => false,
@@ -1657,6 +1676,20 @@ mod tests {
         (status, format!("{report}\n").into_bytes(), Vec::new())
     }
 
+    /// Captures the messages at the same typed IPC boundary the window reads.
+    fn collect_progress(request: &mut ConnectRequest) -> Arc<Mutex<Vec<serde_json::Value>>> {
+        let phases = Arc::new(Mutex::new(Vec::new()));
+        let messages = phases.clone();
+        request.progress = Some(tauri::ipc::Channel::new(move |message| {
+            messages
+                .lock()
+                .unwrap()
+                .push(message.deserialize().unwrap());
+            Ok(())
+        }));
+        phases
+    }
+
     fn update_command(restart: bool) -> String {
         let yes = if restart { " --yes" } else { "" };
         format!(
@@ -1695,15 +1728,21 @@ mod tests {
 
     #[tokio::test]
     async fn updating_installs_the_application_s_version_and_connects_to_the_daemon_restarted() {
+        let mut update = update_report(
+            0,
+            serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": true, "restarted": true}),
+        );
+        update.2 = b"Octoboard diagnostics\n\
+                     octoboard-update-v1 downloading 50 100\n\
+                     octoboard-update-v1 installing\n\
+                     octoboard-update-v1 restarting\n"
+            .to_vec();
         let server = TestServer::start(Behaviour {
             address: Some(test_server::self_updating_answer(
                 octoboardd::LOCAL_GENERATION - 1,
                 "0.9.0",
             )),
-            update: Some(update_report(
-                0,
-                serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": true, "restarted": true}),
-            )),
+            update: Some(update),
             updated_address: Some(test_server::self_updating_answer(
                 octoboardd::LOCAL_GENERATION,
                 octoboardd::LOCAL_VERSION,
@@ -1711,9 +1750,17 @@ mod tests {
             ..Behaviour::default()
         })
         .await;
+        let mut request = request(Some(Action::Update));
+        let phases = collect_progress(&mut request);
+        assert_eq!(outcome(&entry(&server), &request).await, Ok("aa".into()));
         assert_eq!(
-            outcome(&entry(&server), &request(Some(Action::Update))).await,
-            Ok("aa".into())
+            *phases.lock().unwrap(),
+            [
+                serde_json::json!({"phase": "downloading", "downloaded": 50, "total": 100}),
+                serde_json::json!({"phase": "installing"}),
+                serde_json::json!({"phase": "restarting"}),
+                serde_json::json!({"phase": "reconnecting"}),
+            ],
         );
         assert_eq!(
             server.commands(),
@@ -1729,27 +1776,31 @@ mod tests {
     #[tokio::test]
     async fn a_restart_that_would_interrupt_work_is_left_to_the_owner_and_then_made_with_yes() {
         let behind = test_server::self_updating_answer(octoboardd::LOCAL_GENERATION - 1, "0.9.0");
+        let mut update = update_report(
+            0,
+            serde_json::json!({
+                "version": octoboardd::LOCAL_VERSION,
+                "replaced": true,
+                "restarted": false,
+                "not_restarted": {
+                    "reason": "may_interrupt",
+                    "sessions": [{"id": "s1", "title": "Fix the build", "status": "working"}],
+                    "shell_terminals": [{"id": "t1", "title": "make"}],
+                    "unreached_shell_terminals": 2,
+                },
+            }),
+        );
+        update.2 = b"octoboard-update-v1 installing\n".to_vec();
         let server = TestServer::start(Behaviour {
             address: Some(behind.clone()),
-            update: Some(update_report(
-                0,
-                serde_json::json!({
-                    "version": octoboardd::LOCAL_VERSION,
-                    "replaced": true,
-                    "restarted": false,
-                    "not_restarted": {
-                        "reason": "may_interrupt",
-                        "sessions": [{"id": "s1", "title": "Fix the build", "status": "working"}],
-                        "shell_terminals": [{"id": "t1", "title": "make"}],
-                        "unreached_shell_terminals": 2,
-                    },
-                }),
-            )),
+            update: Some(update),
             ..Behaviour::default()
         })
         .await;
+        let mut updating = request(Some(Action::Update));
+        let phases = collect_progress(&mut updating);
         assert_eq!(
-            outcome(&entry(&server), &request(Some(Action::Update))).await,
+            outcome(&entry(&server), &updating).await,
             Err(ConnectOutcome::RestartWouldInterrupt {
                 version: octoboardd::LOCAL_VERSION.into(),
                 remote_version: "0.9.0".into(),
@@ -1764,22 +1815,34 @@ mod tests {
                 unreached_shell_terminals: 2,
             })
         );
+        assert_eq!(
+            *phases.lock().unwrap(),
+            [serde_json::json!({"phase": "installing"})],
+        );
         // Nothing is read of the daemon after it: it still runs its own version.
         assert_eq!(server.commands().last(), Some(&update_command(false)));
 
+        let mut restart = update_report(
+            0,
+            serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": false, "restarted": true}),
+        );
+        restart.2 = b"octoboard-update-v1 restarting\n".to_vec();
         let server = TestServer::start(Behaviour {
             address: Some(behind),
-            update: Some(update_report(
-                0,
-                serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": false, "restarted": true}),
-            )),
+            update: Some(restart),
             updated_address: Some(test_server::answer("aa")),
             ..Behaviour::default()
         })
         .await;
+        let mut restarting = request(Some(Action::UpdateAndRestart));
+        let phases = collect_progress(&mut restarting);
+        assert_eq!(outcome(&entry(&server), &restarting).await, Ok("aa".into()));
         assert_eq!(
-            outcome(&entry(&server), &request(Some(Action::UpdateAndRestart))).await,
-            Ok("aa".into())
+            *phases.lock().unwrap(),
+            [
+                serde_json::json!({"phase": "restarting"}),
+                serde_json::json!({"phase": "reconnecting"}),
+            ],
         );
         assert!(server.commands().contains(&update_command(true)));
     }
@@ -1806,6 +1869,40 @@ mod tests {
                 code: "no_release".into(),
                 detail: "no Linux archive".into(),
             })
+        );
+        assert_eq!(server.commands().last(), Some(&update_command(false)));
+    }
+
+    #[tokio::test]
+    async fn a_full_download_does_not_hide_an_update_failure_or_reconnect() {
+        let mut update = update_report(
+            1,
+            serde_json::json!({"error": {"code": "download_failed", "message": "Connection lost"}}),
+        );
+        update.2 = b"octoboard-update-v1 downloading 100 100\n".to_vec();
+        let server = TestServer::start(Behaviour {
+            address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION - 1,
+                "0.9.0",
+            )),
+            update: Some(update),
+            ..Behaviour::default()
+        })
+        .await;
+        let mut request = request(Some(Action::Update));
+        let phases = collect_progress(&mut request);
+        assert_eq!(
+            outcome(&entry(&server), &request).await,
+            Err(ConnectOutcome::UpdateFailed {
+                version: octoboardd::LOCAL_VERSION.into(),
+                remote_version: "0.9.0".into(),
+                code: "download_failed".into(),
+                detail: "Connection lost".into(),
+            })
+        );
+        assert_eq!(
+            *phases.lock().unwrap(),
+            [serde_json::json!({"phase": "downloading", "downloaded": 100, "total": 100})],
         );
         assert_eq!(server.commands().last(), Some(&update_command(false)));
     }

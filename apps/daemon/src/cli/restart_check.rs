@@ -124,6 +124,15 @@ pub(crate) struct Seen {
 /// asks the daemon nothing first, as `octoboardd restart` always did. What it came to, with what
 /// it saw on the way.
 pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<(Restarted, Seen)> {
+    restart_notifying(target, mode, || {})
+}
+
+/// Report a restart only after any decision to interrupt work.
+pub(super) fn restart_notifying(
+    target: &Target,
+    mode: Mode,
+    mut restarting: impl FnMut(),
+) -> Result<(Restarted, Seen)> {
     let mut left = false;
     let mut seen = Seen::default();
     let version = target
@@ -132,6 +141,7 @@ pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<(Restarted, Se
         .unwrap_or_else(|| "the installed build".to_owned());
     let status = super::background::restart(&mut |owner, key| {
         if mode == Mode::Regardless {
+            restarting();
             return Ok(Proceed::Request);
         }
         let impact = ask(owner, key, target);
@@ -148,8 +158,14 @@ pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<(Restarted, Se
             decision: Some(decision),
         };
         Ok(match decision {
-            Decision::Restart => Proceed::Request,
-            Decision::Follow => Proceed::Follow,
+            Decision::Restart => {
+                restarting();
+                Proceed::Request
+            }
+            Decision::Follow => {
+                restarting();
+                Proceed::Follow
+            }
             Decision::Leave => {
                 left = true;
                 Proceed::End(0)

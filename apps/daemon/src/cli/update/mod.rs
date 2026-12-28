@@ -72,6 +72,27 @@ fn refuse(
     Ok(Finished::Status(1))
 }
 
+/// Optional stderr records for SSH clients. The stdout report remains the only outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UpdateEvent {
+    Downloading { downloaded: u64, total: Option<u64> },
+    Installing,
+    Restarting,
+}
+
+impl std::fmt::Display for UpdateEvent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("octoboard-update-v1 ")?;
+        match self {
+            Self::Downloading { downloaded, total } => {
+                write!(f, "downloading {downloaded} {}", total.unwrap_or(0))
+            }
+            Self::Installing => f.write_str("installing"),
+            Self::Restarting => f.write_str("restarting"),
+        }
+    }
+}
+
 /// What the command reaches, handed in so that a test reaches none of the real network, key or
 /// installation.
 pub(crate) struct Environment<'a> {
@@ -85,6 +106,7 @@ pub(crate) struct Environment<'a> {
     /// Whether a daemon runs against this data directory: the build it runs is the one an update
     /// replaces, which may not be the build of this process.
     pub daemon_running: bool,
+    pub progress: &'a dyn Fn(UpdateEvent),
     /// Restarts the daemon that runs into the build given, once the file is replaced and the lock
     /// let go, or leaves it running as it is: [`restart_check::restart_into`], or the daemon told
     /// of the update with `--no-restart`.
@@ -166,9 +188,13 @@ pub(super) fn run(
     json: bool,
 ) -> Result<i32> {
     if json {
-        report::print(|report| run_reported(task, channel, restart, report))
+        report::print(|report| {
+            run_reported(task, channel, restart, report, &|event| {
+                writeln!(std::io::stderr(), "{event}").ok();
+            })
+        })
     } else {
-        run_reported(task, channel, restart, &mut Report::default())
+        run_reported(task, channel, restart, &mut Report::default(), &|_| {})
     }
 }
 
@@ -178,6 +204,7 @@ fn run_reported(
     channel: Option<DaemonUpdateChannel>,
     restart: Option<Mode>,
     report: &mut Report,
+    progress: &dyn Fn(UpdateEvent),
 ) -> Result<i32> {
     let err = &mut std::io::stderr();
     if !this_build_updates_itself() {
@@ -218,8 +245,11 @@ fn run_reported(
         database: &crate::paths::db_path(),
         channel,
         daemon_running,
+        progress,
         restart: &|target| match restart {
-            Some(mode) => restart_check::restart_into(target, mode),
+            Some(mode) => restart_check::restart_notifying(target, mode, || {
+                progress(UpdateEvent::Restarting);
+            }),
             None => Ok((Restarted::Left, Seen::default())),
         },
         tell: &restart_check::tell_daemon,
@@ -484,19 +514,36 @@ fn install_release(
     report: &mut Report,
 ) -> Result<Finished> {
     let mut downloading = false;
-    let installed = install::install(
+    let mut last_percent = None;
+    let installed = install::install_observed(
         &environment.sources,
         release,
         environment.launch,
         environment.files,
-        &mut |_| {
+        &mut |progress| {
             // Said when the archive begins to come, not before: an installation that cannot be
             // replaced is refused before anything is downloaded.
             if !downloading {
                 downloading = true;
                 writeln!(out, "downloading {} {}", crate::APP_NAME, release.version).ok();
             }
+            // One record per whole percentage point at most. A missing length stays unknown.
+            let total = progress.total.unwrap_or(0);
+            let percent = progress
+                .downloaded
+                .saturating_mul(100)
+                .checked_div(total)
+                .unwrap_or(0)
+                .min(100);
+            if last_percent != Some(percent) {
+                last_percent = Some(percent);
+                (environment.progress)(UpdateEvent::Downloading {
+                    downloaded: progress.downloaded,
+                    total: progress.total,
+                });
+            }
         },
+        || (environment.progress)(UpdateEvent::Installing),
     );
     match installed {
         Ok(done) if done.replaced => {

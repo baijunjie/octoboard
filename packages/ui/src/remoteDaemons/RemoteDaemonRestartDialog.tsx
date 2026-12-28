@@ -1,4 +1,5 @@
 import React from "react";
+import { UpdateStatus, type UpdatePhase } from "./UpdateStatus";
 
 import { defaultAccountName } from "../agents/agents";
 import { ConfirmConsequences, type SessionRow } from "../components/dialog/ConfirmConsequences";
@@ -96,8 +97,8 @@ export function restartQuestion(t: Translate, providers: readonly ProviderInfo[]
 /** `restartQuestion` on its own, for a restart left for the owner by an update whose dialog is gone (one the shell
  * handed back after the page was loaded again). `busy`: an update of this daemon is running, whichever dialog started
  * it (one resumed from the password dialog); the question is busy until it ends. */
-export function RemoteDaemonRestartDialog({ busy, ...props }: RestartQuestion & { busy?: boolean }): React.ReactElement {
+export function RemoteDaemonRestartDialog({ busy, progress, ...props }: RestartQuestion & { busy?: boolean; progress?: UpdatePhase }): React.ReactElement {
   const t = useT();
   const providers = useProviders();
-  return <ConfirmDialog {...restartQuestion(t, providers, props)} busy={busy} />;
+  return <ConfirmDialog {...restartQuestion(t, providers, props)} busy={busy} extraControl={busy && progress && <UpdateStatus progress={progress} />} />;
 }

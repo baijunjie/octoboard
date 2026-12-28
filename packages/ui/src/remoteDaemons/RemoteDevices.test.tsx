@@ -10,10 +10,10 @@ import { closeOpenTooltip, enter, openTooltip } from "../components/hint/tooltip
 import { ActionableError } from "../errors/actionableError";
 import { setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
-import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonEntryInput, RemoteDaemonSaveOutcome, RemoteDaemonStatus, RemoteDeviceKeyRemoval } from "../platform";
+import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonEntryInput, RemoteDaemonSaveOutcome, RemoteDaemonStatus, RemoteDeviceKeyRemoval, RemoteUpdateProgress } from "../platform";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { fakeTimers, runOutTimers } from "../test/clock";
-import { optionElements, pickerNamed } from "../test/dom";
+import { labelledName, optionElements, pickerNamed } from "../test/dom";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { RemoteDevicePage } from "./RemoteDevicePage";
@@ -48,7 +48,7 @@ const KEY_KEPT = { service: "app.octoboard.desktop.remote-daemon-key", account: 
 const save = vi.fn(async (entry: RemoteDaemonEntryInput, _confirmed?: string): Promise<RemoteDaemonSaveOutcome> => ({ entry: { ...entry, id: entry.id ?? "new", deviceKey: { declined: false, file: null, mark: null } }, keyRemoval: NOT_INSTALLED }));
 const remove = vi.fn(async (_id: string): Promise<RemoteDeviceKeyRemoval> => NOT_INSTALLED);
 const setDeviceKey = vi.fn(async (_id: string, _enabled: boolean): Promise<RemoteDeviceKeyRemoval> => NOT_INSTALLED);
-const connect = vi.fn(async (_request: unknown): Promise<RemoteDaemonConnectOutcome> => ({ outcome: "opened" }));
+const connect = vi.fn(async (_request: unknown, _onProgress?: (progress: RemoteUpdateProgress) => void): Promise<RemoteDaemonConnectOutcome> => ({ outcome: "opened" }));
 const disconnect = vi.fn(async (_id: string) => {});
 const showUpdates = vi.fn(async () => {});
 const leftBehind = vi.fn(async (): Promise<RemoteDaemonLeftBehind[]> => []);
@@ -95,7 +95,7 @@ const DESKTOP: PlatformAdapter = {
     save: (entry, confirmed) => (confirmed === undefined ? save(entry) : save(entry, confirmed)),
     remove: (id) => remove(id),
     setDeviceKey: (id, enabled) => setDeviceKey(id, enabled),
-    connect: (request) => connect(request),
+    connect: (...args) => connect(...args),
     disconnect: (id) => disconnect(id),
     leftBehind: () => leftBehind(),
     onLaunchNotice: (listener) => {
@@ -937,6 +937,49 @@ async function mismatchOffered(outcome: RemoteDaemonConnectOutcome = UPDATABLE) 
   return container;
 }
 
+/** Holds the shell's next response so the test can exercise the dialog while a command is in flight. */
+function holdConnection() {
+  let reply!: (outcome: RemoteDaemonConnectOutcome) => void;
+  let report: ((progress: RemoteUpdateProgress) => void) | undefined;
+  connect.mockImplementationOnce((_request, onProgress) => new Promise((resolve) => {
+    reply = resolve;
+    report = onProgress;
+  }));
+  return {
+    hasProgress: () => report !== undefined,
+    progress: (value: RemoteUpdateProgress) => act(() => report!(value)),
+    finish: (outcome: RemoteDaemonConnectOutcome) => act(async () => reply(outcome)),
+  };
+}
+
+const updateBar = () => document.body.querySelector<HTMLElement>('[role="progressbar"]');
+
+function expectUpdateProgress(label: string, percent?: number) {
+  const bar = updateBar();
+  expect(bar).not.toBeNull();
+  expect(labelledName(bar!)).toBe(label);
+  expect(bar!.getAttribute("aria-valuenow")).toBe(percent === undefined ? null : String(percent));
+}
+
+it("offers no update progress while connecting normally or opening the older daemon in a browser", async () => {
+  const connection = holdConnection();
+  const container = await mount();
+  await pressTile(container);
+  await type(firstInput(modal()!), "pw");
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toMatchObject({ action: null, browser: false });
+  expect(connection.hasProgress()).toBe(false);
+  expect(updateBar()).toBeNull();
+  await connection.finish(UPDATABLE);
+
+  const browser = holdConnection();
+  await press(modal()!, "Open in browser");
+  expect(sentRequest()).toMatchObject({ action: null, browser: true });
+  expect(browser.hasProgress()).toBe(false);
+  expect(updateBar()).toBeNull();
+  await browser.finish({ outcome: "opened_in_browser" });
+});
+
 it("offers to update an older daemon that updates itself to this app's version, naming the server, with Open in browser and the × as the way out", async () => {
   await mismatchOffered();
   const text = modal()!.textContent!;
@@ -958,22 +1001,59 @@ it("offers no update to a newer daemon, whatever it says of itself", async () =>
 
 it("updates the daemon over the connection with the same password, busy until the daemon's window opens, then closes", async () => {
   await mismatchOffered();
-  let finish!: (outcome: RemoteDaemonConnectOutcome) => void;
-  connect.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  const update = holdConnection();
+  expect(updateBar()).toBeNull();
   await press(modal()!, "Update daemon");
   expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: "update", browser: false });
+  expect(update.hasProgress()).toBe(true);
+  expectUpdateProgress("Updating the daemon…");
   // Busy: nothing in the dialog can be pressed but the pending update, so it is not dismissed by accident.
   expect(buttonNamed(modal()!, "Update daemon")!.getAttribute("aria-busy")).toBe("true");
   expect(buttonNamed(modal()!, "Open in browser")!.hasAttribute("disabled") || buttonNamed(modal()!, "Open in browser")!.getAttribute("aria-disabled") === "true").toBe(true);
-  await act(async () => finish({ outcome: "opened" }));
+  await update.progress({ phase: "downloading", downloaded: 100 });
+  expectUpdateProgress("The daemon is downloading an update…");
+  await update.progress({ phase: "downloading", downloaded: 600, total: 800 });
+  expectUpdateProgress("The daemon is downloading an update…", 75);
+  expect(updateBar()!.textContent).toContain("75%");
+  await update.progress({ phase: "installing" });
+  expectUpdateProgress("Installing the update…");
+  expect(updateBar()!.textContent).not.toContain("75%");
+  await update.progress({ phase: "restarting" });
+  expectUpdateProgress("Waiting for the daemon to restart…");
+  await update.progress({ phase: "reconnecting" });
+  expectUpdateProgress("Reconnecting…");
+  await update.finish({ outcome: "opened" });
   expect(modal()).toBeUndefined();
+  expect(updateBar()).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
+});
+
+it("clears a failed update's progress and starts fresh on retry", async () => {
+  await mismatchOffered();
+  const first = holdConnection();
+  await press(modal()!, "Update daemon");
+  await first.progress({ phase: "downloading", downloaded: 600, total: 800 });
+  expectUpdateProgress("The daemon is downloading an update…", 75);
+  await first.finish(updateFailed("download_failed", "could not read the archive"));
+  expect(alert().title).toBe("Could not update Octoboard on the remote device");
+  expect(updateBar()).toBeNull();
+
+  acknowledgeAllAlerts();
+  const retry = holdConnection();
+  await press(dialogUnder(), "Update daemon");
+  expectUpdateProgress("Updating the daemon…");
+  await retry.finish({ outcome: "opened" });
+  expect(updateBar()).toBeNull();
 });
 
 it("asks before a restart that would interrupt work, listing the sessions, and restarts with the owner's answer", async () => {
   await mismatchOffered();
-  connect.mockResolvedValueOnce(WOULD_INTERRUPT).mockResolvedValueOnce({ outcome: "opened" });
+  const update = holdConnection();
   await press(modal()!, "Update daemon");
+  await update.progress({ phase: "installing" });
+  expectUpdateProgress("Installing the update…");
+  await update.finish(WOULD_INTERRUPT);
+  expect(updateBar()).toBeNull();
   const text = modal()!.textContent!;
   expect(text).toContain("Restart Octoboard on the remote device");
   expect(text).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
@@ -981,9 +1061,15 @@ it("asks before a restart that would interrupt work, listing the sessions, and r
   expect(text).toContain("and 1 more");
   expect(text).toContain("ends programs running in terminals");
   expect(buttonLabels(modal()!).filter((label) => label)).toEqual(expect.arrayContaining(["Later", "Restart"]));
+  const restart = holdConnection();
   await press(modal()!, "Restart");
   expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: "update_and_restart", browser: false });
+  expectUpdateProgress("Updating the daemon…");
+  await restart.progress({ phase: "restarting" });
+  expectUpdateProgress("Waiting for the daemon to restart…");
+  await restart.finish({ outcome: "opened" });
   expect(modal()).toBeUndefined();
+  expect(updateBar()).toBeNull();
 });
 
 it("leaves the version installed on Later, the dialog saying it waits for a restart, whose Restart daemon checks again", async () => {
@@ -1104,22 +1190,27 @@ it("asks a restart the shell handed back after the page was loaded again on its 
 it("goes on with a handed-back restart once the password the shell asks for is given", async () => {
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: WOULD_INTERRUPT }]));
-  connect.mockResolvedValueOnce({ outcome: "secret_needed", kind: "password" });
+  const first = holdConnection();
   await press(modal()!, "Restart");
   expect(sentRequest()).toMatchObject({ secret: null, action: "update_and_restart" });
+  expectUpdateProgress("Updating the daemon…");
+  await first.finish({ outcome: "secret_needed", kind: "password" });
   expect(modal()!.textContent).toContain("Enter password");
-  let finish!: (outcome: RemoteDaemonConnectOutcome) => void;
-  connect.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  expect(updateBar()).toBeNull();
+  const retry = holdConnection();
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: "update_and_restart", browser: false });
   // Back at the restart question, busy for the whole resumed update: Restart is pending, Later and Escape do nothing.
   expect(buttonNamed(modal()!, "Restart")!.getAttribute("aria-busy")).toBe("true");
   expect(isDisabled(buttonNamed(modal()!, "Later")!)).toBe(true);
+  expectUpdateProgress("Updating the daemon…");
+  await retry.progress({ phase: "restarting" });
+  expectUpdateProgress("Waiting for the daemon to restart…");
   const question = modal()!;
   await act(async () => question.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   expect(modal()).toBe(question);
-  await act(async () => finish({ outcome: "opened" }));
+  await retry.finish({ outcome: "opened" });
   expect(modal()).toBeUndefined();
 });
 

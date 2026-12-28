@@ -1,4 +1,5 @@
 import React from "react";
+import { UpdateStatus, type UpdatePhase } from "./UpdateStatus";
 
 import { ConfirmDialog, type ConfirmDialogProps } from "../components/dialog/ConfirmDialog";
 import { InlineReference } from "../i18n/InlineReference";
@@ -31,7 +32,7 @@ export type UpdateStage =
  * to as it closes; a question that comes up as an update's answer, or offers one, is not entered with Enter
  * (`unprompted`).
  */
-export function RemoteDaemonMismatchDialog({ direct, name, mismatch, update, busy, onOpenInBrowser, onShowUpdates, onUpdate, onLater, onClose }: {
+export function RemoteDaemonMismatchDialog({ direct, name, mismatch, update, busy, progress, onOpenInBrowser, onShowUpdates, onUpdate, onLater, onClose }: {
   /** The saved daemon's name, as a chip. */
   name: React.ReactNode;
   direct?: "only" | "both";
@@ -39,6 +40,7 @@ export function RemoteDaemonMismatchDialog({ direct, name, mismatch, update, bus
   update: UpdateStage | undefined;
   /** An update of this daemon is running, whichever dialog started it: the dialog is busy until it ends. */
   busy?: boolean;
+  progress?: UpdatePhase;
   onOpenInBrowser: () => void;
   onShowUpdates: () => void;
   /** Runs the update: `update` installs the version and restarts into it where that interrupts nothing,
@@ -103,5 +105,5 @@ export function RemoteDaemonMismatchDialog({ direct, name, mismatch, update, bus
       onCancel: onClose,
     };
   }
-  return <ConfirmDialog {...props} busy={busy} />;
+  return <ConfirmDialog {...props} busy={busy} extraControl={busy && progress && <UpdateStatus progress={progress} />} />;
 }

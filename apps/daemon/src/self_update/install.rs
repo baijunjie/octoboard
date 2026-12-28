@@ -133,6 +133,18 @@ pub fn install(
     files: &Files,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Outcome, InstallError> {
+    install_observed(sources, release, launch, files, progress, || {})
+}
+
+/// Also notifies a caller that distinguishes the download from verification and replacement.
+pub fn install_observed(
+    sources: &Sources<'_>,
+    release: &Release,
+    launch: &Path,
+    files: &Files,
+    progress: &mut dyn FnMut(Progress),
+    installing: impl FnOnce(),
+) -> Result<Outcome, InstallError> {
     let Sources {
         arch,
         is_running_image,
@@ -147,6 +159,7 @@ pub fn install(
     }
     let name = archive_name(&release.version, arch);
     let archive = download(sources, release, files, &name, progress)?;
+    installing();
     let outcome = put_in_place(sources, &archive, release, &real, &name);
     std::fs::remove_file(&archive).ok();
     if !outcome? {

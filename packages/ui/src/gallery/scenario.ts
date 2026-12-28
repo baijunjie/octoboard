@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import type { ThirdPartyLicenses } from "../about/thirdPartyLicenses";
 import type { StartupCause } from "../daemon";
 import type { Language } from "../i18n/languages";
-import type { AvailableUpdate, CommandLineError, CommandLineState, HostFacts, LaunchAtLoginStatus, LinkForwardError, MacosPermissionsStatus, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonStatus, RemoteConnectionTarget, RemoteDeviceKeyRemoval, RemoteForward, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, UpdateProgress } from "../platform";
+import type { AvailableUpdate, CommandLineError, CommandLineState, HostFacts, LaunchAtLoginStatus, LinkForwardError, MacosPermissionsStatus, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonStatus, RemoteConnectionTarget, RemoteDeviceKeyRemoval, RemoteForward, RemoteUpdateProgress, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, UpdateProgress } from "../platform";
 import type { Fixture } from "../fixtures/fixture";
 import type { Step } from "../fixtures/interact";
 import type { Preferences } from "../fixtures/preferences";
@@ -61,6 +61,8 @@ export interface RemoteDaemonsFixture {
   /** What a press on an update offered by a version mismatch's dialog (a connection asked with `action` "update" or
    * "update_and_restart") ends in, by the entry's id; an update without one never finishes, so the dialog stays busy. */
   updates?: Record<string, RemoteDaemonConnectOutcome>;
+  /** The current progress of a pending update, by entry id. Without a report the update still stays busy. */
+  updateProgress?: Record<string, RemoteUpdateProgress>;
   /** The saved daemons a launch left unconnected for a version mismatch, as the shell keeps them until a window shows
    * the daemon or it is removed; one that holds a connection is not marked. */
   leftBehind?: RemoteDaemonLeftBehind[];

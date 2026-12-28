@@ -34,6 +34,8 @@ struct Host {
     release_files: bool,
     /// What the `.sig` of the versioned release answers, where not its content.
     signature_failure: Option<FetchError>,
+    /// Whether fetching the archive comes with a Content-Length header.
+    archive_length_known: bool,
 }
 
 /// The address of the 9.9.9 archive on its versioned release.
@@ -68,6 +70,7 @@ impl Host {
             on_beta: false,
             release_files: false,
             signature_failure: None,
+            archive_length_known: true,
         }
     }
 
@@ -79,6 +82,7 @@ impl Host {
             on_beta: false,
             release_files: true,
             signature_failure: None,
+            archive_length_known: true,
         }
     }
 
@@ -123,7 +127,9 @@ impl Fetcher for Host {
         } else {
             return Err(FetchError::Status(404));
         };
-        sink(&body, Some(body.len() as u64)).map_err(|err| FetchError::Failed(err.to_string()))
+        let archive = url == ARCHIVE_URL || url == release_archive();
+        let total = (!archive || self.archive_length_known).then_some(body.len() as u64);
+        sink(&body, total).map_err(|err| FetchError::Failed(err.to_string()))
     }
 }
 
@@ -244,6 +250,16 @@ impl Fixture {
         host: &Host,
         channel: DaemonUpdateChannel,
     ) -> (i32, String, String, Report) {
+        self.run_with_progress(task, host, channel, &|_| {})
+    }
+
+    fn run_with_progress(
+        &self,
+        task: Task<'_>,
+        host: &Host,
+        channel: DaemonUpdateChannel,
+        progress: &dyn Fn(UpdateEvent),
+    ) -> (i32, String, String, Report) {
         let environment = Environment {
             sources: Sources {
                 fetcher: host,
@@ -258,6 +274,7 @@ impl Fixture {
             database: &self.database,
             channel,
             daemon_running: self.daemon_running,
+            progress,
             restart: &|target| {
                 self.restarts.borrow_mut().push(target.clone());
                 // The lock is an `flock` on an open file description that a child another
@@ -308,6 +325,7 @@ fn a_check_exits_0_up_to_date_10_for_a_newer_release_and_1_when_it_failed() {
         on_beta: false,
         release_files: false,
         signature_failure: None,
+        archive_length_known: true,
     };
     let (status, out, err) = fixture.run(Task::Check, &failing);
     assert_eq!(status, 1);
@@ -925,6 +943,7 @@ fn nothing_is_restarted_where_nothing_was_replaced() {
         on_beta: false,
         release_files: false,
         signature_failure: None,
+        archive_length_known: true,
     };
     let (status, _, _) = fixture.run(Task::Install, &failing);
     assert_eq!(status, 1);
@@ -1086,6 +1105,60 @@ fn a_given_version_is_installed_from_its_own_release() {
             ..Report::default()
         }
     );
+}
+
+#[test]
+fn an_update_reports_archive_bytes_and_then_installation() {
+    for archive_length_known in [true, false] {
+        let fixture = Fixture::new("cli-update-progress");
+        let host = Host {
+            archive_length_known,
+            ..Host::releasing_9_9_9()
+        };
+        let events = RefCell::new(Vec::new());
+        let (status, _, err, report) = fixture.run_with_progress(
+            Task::To("9.9.9"),
+            &host,
+            DaemonUpdateChannel::Stable,
+            &|event| events.borrow_mut().push(event),
+        );
+        assert_eq!(status, 0, "{err}");
+        let downloaded = ARCHIVE.len() as u64;
+        let events = events.into_inner();
+        assert_eq!(
+            events,
+            [
+                UpdateEvent::Downloading {
+                    downloaded,
+                    total: archive_length_known.then_some(downloaded),
+                },
+                UpdateEvent::Installing,
+            ],
+        );
+        let total = if archive_length_known { downloaded } else { 0 };
+        assert_eq!(
+            events.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            [
+                format!("octoboard-update-v1 downloading {downloaded} {total}"),
+                "octoboard-update-v1 installing".to_owned(),
+            ]
+        );
+        let json = serde_json::to_value(report).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "version": "9.9.9",
+                "replaced": true,
+                "restarted": false,
+                "not_restarted": {
+                    "reason": "no_daemon",
+                    "sessions": [],
+                    "shell_terminals": [],
+                    "unreached_shell_terminals": 0,
+                },
+            }),
+        );
+    }
 }
 
 /// A channel manifest that names the version given is used, with the holder floor it names.

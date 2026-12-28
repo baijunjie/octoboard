@@ -24,6 +24,8 @@ import type {
   NotificationCapability,
   OpenedConfigurationFile,
   PlatformAdapter,
+  RemoteDaemonConnectOutcome,
+  RemoteUpdateProgress,
   RemoteDaemonEntry,
   RemoteDaemonHandedOutcome,
   RemoteDaemonLeftBehind,
@@ -717,9 +719,17 @@ function tauriRemoteDaemons(): RemoteDaemonsCapability {
       const { invoke } = await import("@tauri-apps/api/core");
       return invoke<RemoteDeviceKeyRemoval>("remote_daemon_device_key_set", { id, enabled });
     },
-    async connect(request) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      return invoke("remote_daemon_connect", { request });
+    async connect(request, onProgress) {
+      const { Channel, invoke } = await import("@tauri-apps/api/core");
+      if (!onProgress) return invoke<RemoteDaemonConnectOutcome>("remote_daemon_connect", { request });
+      const channel = new Channel<RemoteUpdateProgress>();
+      channel.onmessage = onProgress;
+      try {
+        return await invoke<RemoteDaemonConnectOutcome>("remote_daemon_connect", { request, onProgress: channel });
+      } finally {
+        // Late messages must not advance a different attempt after a password or restart question.
+        channel.onmessage = () => {};
+      }
     },
     async disconnect(id) {
       const { invoke } = await import("@tauri-apps/api/core");

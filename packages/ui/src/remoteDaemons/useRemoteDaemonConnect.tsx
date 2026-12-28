@@ -11,6 +11,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLentKeyProblem, RemoteDaemonsCapability } from "../platform";
+import type { UpdatePhase } from "./UpdateStatus";
 import { DirectRecovery } from "./DirectConnection";
 import { RemoteDaemonMismatchDialog, type GenerationMismatch, type UpdateStage } from "./RemoteDaemonMismatchDialog";
 import { DeviceKeyLineLeft, KeysLocked, keysLockedText } from "./deviceKeyRemoval";
@@ -159,6 +160,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
   dialogs: React.ReactElement | null;
 } {
   const t = useT();
+  const [progress, setProgress] = useState<UpdatePhase>();
   const [connecting, setConnecting] = useState<string>();
   const [flow, setFlow] = useState<Flow>();
   // One connection attempt at a time: the rows' Connect is disabled while one runs (`connecting`), and this holds the
@@ -387,6 +389,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
   const runUpdate = async (flow: Flow, action: "update" | "update_and_restart") => {
     if (running.current) return;
     running.current = true;
+    setProgress({ phase: "updating" });
     setConnecting(flow.entry.id);
     const { entry, given, step } = flow;
     const at = (next: Step) => setFlow({ ...flow, step: next });
@@ -396,7 +399,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     };
     await settleAction(
       async () => {
-        const outcome = await capability.connect({ id: entry.id, action, browser: false, ...requestOf(given) });
+        const outcome = await capability.connect({ id: entry.id, action, browser: false, ...requestOf(given) }, setProgress);
         switch (outcome.outcome) {
           case "restart_would_interrupt":
             if (step.kind === "mismatch") update({ kind: "interrupts", restart: outcome });
@@ -431,6 +434,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       () => {
         running.current = false;
         setConnecting(undefined);
+        setProgress(undefined);
         onChanged();
       },
     );
@@ -631,6 +635,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             direct={entry.direct && !given.switchToSsh ? (entry.host ? "both" : "only") : undefined}
             mismatch={step.mismatch}
             update={step.update}
+            progress={progress}
             busy={connecting === entry.id}
             onOpenInBrowser={() => void attempt(entry, entry.direct ? { ...given, switchToSsh: true } : given, { browser: true })}
             onShowUpdates={() => {
@@ -644,7 +649,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
         );
         break;
       case "restart":
-        dialogs = <RemoteDaemonRestartDialog name={name} restart={step.restart} busy={connecting === entry.id} onRestart={() => runUpdate(flow, "update_and_restart")} onLater={end} />;
+        dialogs = <RemoteDaemonRestartDialog name={name} restart={step.restart} progress={progress} busy={connecting === entry.id} onRestart={() => runUpdate(flow, "update_and_restart")} onLater={end} />;
         break;
     }
   }

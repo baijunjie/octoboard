@@ -725,9 +725,20 @@ restarts the running daemon into it, as `octoboardd update` does (see "The `octo
 `docs/product/server-form-updates.md`), for the desktop application to update a server form's daemon of an older
 protocol generation to its own version. It is the same contract between releases: what it prints only grows.
 
-It prints one line on standard output, a JSON object, and nothing else there; what the command and its restart say
-otherwise goes to its error output. It never asks: without `--yes`, a restart that would interrupt work, or may, is
-not made, as with no terminal. A reader ignores a field it does not know. The fields:
+Standard output carries one line with the final JSON object. The command never prompts. Without `--yes`, it leaves
+a restart that might interrupt work for later.
+
+Standard error carries diagnostics and may include these progress records, one per line.
+
+| Record | Meaning |
+|---|---|
+| `octoboard-update-v1 downloading <downloaded> <total>` | Cumulative archive bytes received and total archive bytes in decimal. A total of `0` means the size is unknown. |
+| `octoboard-update-v1 installing` | The download finished and the command is checking and installing the archive. |
+| `octoboard-update-v1 restarting` | The command is requesting a restart or waiting for a daemon already stopping or restarting. |
+
+Readers can ignore these records. Older commands may send none. A download can skip percentage points, and even
+a complete download can fail verification. Determine the outcome from the final report and exit status.
+The report has the following fields. Ignore unknown fields.
 
 | Field | Present | Meaning |
 |---|---|---|

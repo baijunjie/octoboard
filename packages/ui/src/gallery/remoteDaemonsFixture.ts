@@ -44,7 +44,7 @@ function giveUpReason(previous: RemoteDaemonEntry, next: RemoteDaemonEntry): Rem
  * the owner's no, and the removal is what the scenario's `keyRemovals` says for it, otherwise the line removed. A
  * connection asked again with the answer to the question about the key (`deviceKey`) never ends either. The shell's
  * windows are not drawn here: opening one does nothing. */
-export function fixtureRemoteDaemons({ entries, pairing, status = [], outcomes = {}, updates = {}, leftBehind = [], keyRemovals = {} }: RemoteDaemonsFixture): RemoteDaemonsCapability {
+export function fixtureRemoteDaemons({ entries, pairing, status = [], outcomes = {}, updates = {}, updateProgress = {}, leftBehind = [], keyRemovals = {} }: RemoteDaemonsFixture): RemoteDaemonsCapability {
   let list: RemoteDaemonEntry[] = entries.map((entry) => ({ ...entry, deviceKey: { ...entry.deviceKey } }));
   const states: RemoteDaemonStatus[] = status.map((one) => ({ ...one }));
   const listeners = new Set<() => void>();
@@ -130,7 +130,7 @@ export function fixtureRemoteDaemons({ entries, pairing, status = [], outcomes =
       changed();
       return keyRemoval;
     },
-    connect: async ({ id, browser, action, deviceKey, switchToSsh }) => {
+    connect: async ({ id, browser, action, deviceKey, switchToSsh }, onProgress) => {
       if (switchToSsh && list.some((one) => one.id === id && one.host && one.direct)) {
         states.push({ id, state: "connected", via: "window" });
         changed();
@@ -141,7 +141,12 @@ export function fixtureRemoteDaemons({ entries, pairing, status = [], outcomes =
         changed();
         return { outcome: "opened_in_browser" };
       }
-      const outcome = action === "update" || action === "update_and_restart" ? updates[id] : outcomes[id];
+      const updating = action === "update" || action === "update_and_restart";
+      const outcome = updating ? updates[id] : outcomes[id];
+      if (updating && outcome === undefined) {
+        const progress = updateProgress[id];
+        if (progress) onProgress?.(progress);
+      }
       return outcome === undefined || (outcome.outcome === "device_key_offered" && deviceKey !== undefined) ? NEVER : outcome;
     },
     disconnect: async (id) => {

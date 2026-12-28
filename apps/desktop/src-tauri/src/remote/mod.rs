@@ -62,6 +62,7 @@ mod saved;
 mod ssh;
 mod ssh_config;
 mod tunnel;
+mod update_progress;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -730,10 +731,12 @@ pub async fn remote_direct(
 #[tauri::command]
 pub async fn remote_daemon_connect(
     app: AppHandle,
-    webview_window: tauri::WebviewWindow,
-    request: ConnectRequest,
+    webview: tauri::Webview,
+    mut request: ConnectRequest,
+    on_progress: Option<tauri::ipc::JavaScriptChannelId>,
 ) -> Result<ConnectOutcome, String> {
-    let from_main = crate::daemon_window::is_main(webview_window.label());
+    let from_main = crate::daemon_window::is_main(webview.label());
+    request.progress = on_progress.map(|id| id.channel_on(webview));
     let loads = page::loads(&app);
     let id = request.id.clone();
     let outcome = connect::connect(&app, request, None).await?;

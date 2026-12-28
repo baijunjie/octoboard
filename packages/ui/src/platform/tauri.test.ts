@@ -6,6 +6,7 @@ import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { CommandLineError } from "./commandLineError";
 import { ConfigurationFileError } from "./configurationFileError";
 import { browserHost } from "./host";
+import type { RemoteUpdateProgress } from "./index";
 import { tauriPlatform } from "./tauri";
 import { CallbackForwardError, ForwardedLinkOpenError, LinkForwardError } from "./linkForwardError";
 import { RemoteFileError } from "./remoteFileError";
@@ -972,6 +973,27 @@ describe("the remote daemons", () => {
     invoke.mockResolvedValueOnce({ outcome: "no_daemon" });
     expect(await tauriPlatform().remoteDaemons!.connect(request)).toEqual({ outcome: "no_daemon" });
     expect(invoke).toHaveBeenLastCalledWith("remote_daemon_connect", { request });
+  });
+
+  it.each(["opened", "rejected"] as const)("delivers update progress for one SSH command until it has %s", async (result) => {
+    const request = { id: "a", secret: "pw", confirmFingerprint: null, action: "update", browser: false } as const;
+    const progress = vi.fn();
+    let channel!: FakeChannel<RemoteUpdateProgress>;
+    invoke.mockImplementationOnce(async (_command: string, args: { onProgress: FakeChannel<RemoteUpdateProgress> }) => {
+      channel = args.onProgress;
+      channel.onmessage({ phase: "downloading", downloaded: 315, total: 900 });
+      channel.onmessage({ phase: "installing" });
+      if (result === "rejected") throw new Error("SSH session ended");
+      return { outcome: "opened" };
+    });
+
+    const answer = tauriPlatform().remoteDaemons!.connect(request, progress);
+    if (result === "opened") await expect(answer).resolves.toEqual({ outcome: "opened" });
+    else await expect(answer).rejects.toThrow("SSH session ended");
+
+    expect(invoke).toHaveBeenCalledWith("remote_daemon_connect", { request, onProgress: channel });
+    channel.onmessage({ phase: "reconnecting" });
+    expect(progress.mock.calls).toEqual([[{ phase: "downloading", downloaded: 315, total: 900 }], [{ phase: "installing" }]]);
   });
 
   it("lets a failure of the connect command itself reach the caller", async () => {

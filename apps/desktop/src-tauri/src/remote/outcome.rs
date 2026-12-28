@@ -79,6 +79,9 @@ pub struct ConnectRequest {
     /// about it: one made at launch, which asks nothing. Never the UI's to set.
     #[serde(skip)]
     pub without_asking: bool,
+    /// Bound to the calling webview for this invocation only.
+    #[serde(skip)]
+    pub progress: Option<tauri::ipc::Channel<super::update_progress::Phase>>,
 }
 
 /// Prints no secret: a request is never to put what the owner typed into a log or a panic message.

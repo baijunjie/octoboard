@@ -49,6 +49,12 @@ does, then restarts the daemon into it where the restart interrupts nothing on t
 
 - **The dialog stays open and busy while it runs**, whichever of its questions started it: its buttons are unavailable
   and it cannot be left. The application waits up to **10 minutes** for the command.
+- **Progress** appears as soon as the owner starts the update or confirms a restart. The bar moves without a
+  percentage until the server reports a download size. The percentage covers the download alone. The dialog
+  shows installation and the wait for a restart as the server reports them, then shows reconnection once the
+  command succeeds. Each of these steps uses a moving bar without a percentage. Older servers may report only
+  the start of the download or give no progress at all. The bar disappears on failure or while the dialog waits
+  for credentials or restart confirmation. A retry starts with fresh progress.
 - **A password, a pasted private key or a key's passphrase asked for meanwhile** (the connection signs in with one not
   in hand, or this computer's key is no longer accepted by the host or was added for another user) is asked for in the
   dialog a connection asks for it in (see "Connecting" in `docs/product/remote-daemons.md`), and the update goes on with
@@ -91,7 +97,8 @@ dialog: Restart as above, and Later closes it.
 A failed update raises an error alert over the dialog, titled that Octoboard on the remote device could not be
 updated; the dialog stays as it was, so that the update can be tried again.
 The alert names the server, and the versions as monospace literals; what the server said is under its **Error
-details**. The daemon runs the version it did.
+details**. When the application uses the command's error output for these details, it omits recognized progress
+records. The daemon runs the version it did.
 
 Failures of a known cause say what to do, and offer no report:
 

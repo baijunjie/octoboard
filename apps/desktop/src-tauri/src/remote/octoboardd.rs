@@ -464,7 +464,14 @@ pub enum Update {
 /// Reads a run of `update --to <version> --json` from its exit status and its output. What it said
 /// is handed to the page with any key-shaped value taken out.
 pub fn interpret_update(status: Option<u32>, stdout: &[u8], stderr: &[u8]) -> Update {
-    let said = || without_keys(String::from_utf8_lossy(stderr).trim());
+    let said = || {
+        // The fallback error details should contain diagnostics, not a download history.
+        let diagnostics: String = String::from_utf8_lossy(stderr)
+            .split_inclusive('\n')
+            .filter(|line| !super::update_progress::is_record(line))
+            .collect();
+        without_keys(diagnostics.trim())
+    };
     let failed = |code: &str, detail: String| Update::Failed {
         code: code.to_owned(),
         detail: without_keys(&detail),
@@ -913,6 +920,21 @@ mod tests {
                 code: "failed".into(),
                 detail: "it went wrong".into()
             }
+        );
+    }
+
+    #[test]
+    fn a_missing_final_report_keeps_diagnostics_and_hides_progress_records() {
+        let stderr = b"octoboard-update-v1 downloading 64 128\n\
+                       retrying the download\n\
+                       octoboard-update-v1 installing\n\
+                       could not replace the executable\n";
+        assert_eq!(
+            interpret_update(Some(1), b"", stderr),
+            Update::Failed {
+                code: "failed".into(),
+                detail: "retrying the download\ncould not replace the executable".into(),
+            },
         );
     }
 

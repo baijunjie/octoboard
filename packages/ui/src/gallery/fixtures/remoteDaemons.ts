@@ -821,12 +821,29 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-version-mismatch-updating",
     group: GROUP,
     category: "exceptional",
-    title: "Remote devices page while a daemon is being updated",
+    title: "Remote daemon update without a known download size",
     description:
-      "Update daemon was pressed and the update has not ended: the version mismatch dialog stays open with only Update daemon active, showing its spinner, and the other controls unavailable. The dialog closes as the update ends and the daemon's window opens.",
+      "The version mismatch dialog stays open during an update with no progress reports. An animated progress bar sits above the busy footer.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging], outcomes: { staging: behind } },
+    steps: pressUpdate,
+  },
+
+  {
+    id: "remote-devices-version-mismatch-downloading",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote daemon download with a known total size",
+    description:
+      "The download fills the bar to 42%, and the percentage is displayed beside it while the dialog stays busy.",
+    state,
+    desktopApp: true,
+    remoteDaemons: {
+      entries: [staging],
+      outcomes: { staging: behind },
+      updateProgress: { staging: { phase: "downloading", downloaded: 44_040_192, total: 104_857_600 } },
+    },
     steps: pressUpdate,
   },
 

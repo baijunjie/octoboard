@@ -563,6 +563,16 @@ impl Session {
 
     /// `run` within `limit`, for a command that may take longer than reading something does.
     pub async fn run_within(&self, command: &str, limit: Duration) -> Result<Output, RunError> {
+        self.run_observed(command, limit, |_| {}).await
+    }
+
+    /// Observe stderr as it arrives without changing the command's output or deadline.
+    pub async fn run_observed(
+        &self,
+        command: &str,
+        limit: Duration,
+        mut observe: impl FnMut(&[u8]),
+    ) -> Result<Output, RunError> {
         within(limit, async {
             let mut channel = self.handle.channel_open_session().await?;
             channel.exec(true, command).await?;
@@ -571,6 +581,7 @@ impl Session {
                 match message {
                     ChannelMsg::Data { data } => output.stdout.extend_from_slice(&data),
                     ChannelMsg::ExtendedData { data, ext: 1 } => {
+                        observe(&data);
                         output.stderr.extend_from_slice(&data)
                     }
                     ChannelMsg::ExitStatus { exit_status } => output.status = Some(exit_status),

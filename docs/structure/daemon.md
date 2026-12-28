@@ -347,7 +347,8 @@ The control writer filters every snapshot and broadcast for the receiving princi
   `uninstall.rs` the user's `uninstall` and `cleanup.rs` its clean-up step, `connection.rs` the `connection` mode, which prints the connection details (`connection_details`) as a line and a QR
   code, `update/` the user's `update [--check] [--rollback] [--channel] [--to <version> [--json]] [--yes |
   --no-restart]` (the server form's update from the command line, over `self_update/`, refused for a daemon that
-  follows the application; `update/report.rs` the JSON outcome `--json` prints for the desktop application),
+  follows the application. `update/mod.rs` emits progress records on stderr through `UpdateEvent`.
+  `update/report.rs` writes the final JSON outcome on stdout for the desktop application),
   `restart_check.rs` what `restart` and `update` ask the daemon before a planned restart (`POST /restart-check`) and
   whether they go ahead, ask the user or leave it, `succession.rs` how those commands find
   the daemon through a planned restart caught half-way (`find_daemon`, `next_may_come`), tell the daemon that took over
