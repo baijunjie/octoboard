@@ -3,6 +3,11 @@
 The service stays disabled until the operator sets a runtime mode.
 The official endpoint is `wss://direct.octoboard.dev/v1` (HTTPS upgrade). See the [v1 contract](../../contracts/direct/v1/README.md#discovery-service) for the exact wire format. One Worker and one SQLite-backed `Rendezvous` object named `v1` own admission and signaling. All rooms share that object so the service can serialize reservations and enforce a deployment-wide ceiling. There is no APNs binding, SSH dependency, upstream fetch, traffic relay, message queue or fallback.
 
+For [single-hop LAN connections](../../contracts/direct/v1/README.md#optional-single-hop-lan-path), deploy the
+Worker before updating the endpoints. Existing computer registrations must reconnect to receive the
+`Direct-LAN: 1` header. The Worker validates and forwards an opaque final proof field. It never receives
+the computer's private address in plaintext. Older installations keep the original public paths.
+
 ## Local checks
 
 From the workspace root run `pnpm install --frozen-lockfile` and `pnpm --filter @octoboard/direct-worker test`. Node tests use the pinned Miniflare/workerd, ephemeral SQLite and loopback only. The test entry injects a clock and exercises alarm handling, forced WebSocket hibernation, state loss, simultaneous admissions, isolation and the shared refusal vectors. The deployment bundles only `src/index.mjs`. The package runs in scoped and full verification and is excluded from desktop release checks.

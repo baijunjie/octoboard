@@ -262,7 +262,7 @@ impl Client for DirectClient {
                     .saturating_duration_since(Instant::now())
                     .as_millis() as i64;
                 let context = Context {
-                    attempt: encode(fresh()?),
+                    attempt: crate::lan::attempt()?,
                     deadline: started + life.min(12_000),
                     invitation: Some(encode(link.digest)),
                     mode: Mode::Pair,
@@ -339,7 +339,7 @@ impl Client for DirectClient {
                 let identity = keys.identity.signing()?;
                 let admission = keys.admission.signing()?;
                 let context = Context {
-                    attempt: encode(fresh()?),
+                    attempt: crate::lan::attempt()?,
                     deadline: started + 12_000,
                     invitation: None,
                     mode: Mode::Reconnect,

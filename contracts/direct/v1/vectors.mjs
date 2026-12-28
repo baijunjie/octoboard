@@ -209,6 +209,23 @@ function negativeCases(pair, reconnect) {
   };
 }
 
+// The schema, Worker and Rust tests all read these wire cases.
+function lanCases() {
+  const nonce = (marker) => enc(Buffer.concat([Buffer.from(marker), Buffer.alloc(24, 0xff)]));
+  const marked = nonce("OB-LAN01");
+  const sealed = enc(Buffer.alloc(22, 0xa5));
+  return [
+    ["computer proof", 3, marked, sealed, true],
+    ["client offer", 0, marked, sealed, false],
+    ["computer offer", 1, marked, sealed, false],
+    ["client proof", 2, marked, sealed, false],
+    ["unmarked attempt", 3, nonce("OB-LAN00"), sealed, false],
+    ["short ciphertext", 3, marked, enc(Buffer.alloc(21)), false],
+    ["long ciphertext", 3, marked, enc(Buffer.alloc(23)), false],
+    ["noncanonical ciphertext", 3, marked, sealed.slice(0, -1) + "B", false],
+  ].map(([name, phase, attempt, lan, valid]) => ({ name, phase, attempt, lan, valid }));
+}
+
 export function vectors() {
   const pair = attempt("pair", issued + 1000);
   const reconnect = attempt("reconnect", issued + 150000);
@@ -220,6 +237,7 @@ export function vectors() {
     v: 1, invitation, pairing: enc(sample("management handle")), uri: "octoboard+direct://v1/" + enc(json(invitation)),
     invitation_signed_bytes: enc(frame("invitation", unsigned)),
     pair, reconnect,
+    lan_cases: lanCases(),
     ...negativeCases(pair, reconnect),
     management_refusals: [
       ["consumed", "direct_replay"], ["withdrawn", "direct_cancelled"], ["expired", "direct_expired"],

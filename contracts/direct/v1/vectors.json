@@ -414,6 +414,64 @@
     "code_input": null,
     "code": null
   },
+  "lan_cases": [
+    {
+      "name": "computer proof",
+      "phase": 3,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpQ",
+      "valid": true
+    },
+    {
+      "name": "client offer",
+      "phase": 0,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpQ",
+      "valid": false
+    },
+    {
+      "name": "computer offer",
+      "phase": 1,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpQ",
+      "valid": false
+    },
+    {
+      "name": "client proof",
+      "phase": 2,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpQ",
+      "valid": false
+    },
+    {
+      "name": "unmarked attempt",
+      "phase": 3,
+      "attempt": "T0ItTEFOMDD_______________________________8",
+      "lan": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpQ",
+      "valid": false
+    },
+    {
+      "name": "short ciphertext",
+      "phase": 3,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "AAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "valid": false
+    },
+    {
+      "name": "long ciphertext",
+      "phase": 3,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "valid": false
+    },
+    {
+      "name": "noncanonical ciphertext",
+      "phase": 3,
+      "attempt": "T0ItTEFOMDH_______________________________8",
+      "lan": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpB",
+      "valid": false
+    }
+  ],
   "remote_time": [
     {
       "record": "invitation",

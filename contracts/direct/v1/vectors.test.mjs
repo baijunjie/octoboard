@@ -165,6 +165,19 @@ test("a substituted offer cannot reuse its admission signature", () => {
   }
 });
 
+test("the sealed LAN endpoint is optional and restricted to a computer proof for a marked attempt", () => {
+  const { signals } = fixture.pair;
+  for (const { name, phase, attempt, lan, valid: expected } of fixture.lan_cases) {
+    const signal = signals[phase];
+    const marked = { ...signal, context: { ...signal.context, attempt } };
+    assert.equal(valid({ ...marked, body: { ...signal.body, lan } }), expected, name);
+    if (expected) {
+      assert.ok(valid(marked), JSON.stringify(valid.errors));
+      assert.equal(valid({ ...marked, body: { ...signal.body, lan: null } }), false, "null ciphertext");
+    }
+  }
+});
+
 test("profiles accept only bounded display data and offers cannot carry application bytes", () => {
   const enrollment = structuredClone(fixture.pair.peer[0]);
   for (const kind of ["phone", "tablet", "computer", "unknown"]) {

@@ -4,11 +4,11 @@ The daemon and desktop application use `octoboard-direct` as a Rust path depende
 
 ## Trust boundary
 
-The injected network supplies local STUN servers and a mailbox. The core derives the attempt binding and verifies admission, freshness, envelope signatures, pair MACs, pinned identities and proofs. Discovery and path selection share a 12-second deadline that includes system sleep. An internal STUN server may use a private address or a low port. Peer candidates must satisfy the global unicast and port checks regardless of the STUN source.
+The injected network supplies local STUN servers and a mailbox. The core derives the attempt binding and verifies admission, freshness, envelope signatures, pair MACs, pinned identities and proofs. Discovery and path selection share a 12-second deadline that includes system sleep. An internal STUN server may use a private address or a low port. Public peer candidates must satisfy the global unicast and port checks regardless of the STUN source.
 
 The store loads a local Ed25519 PKCS#8 v2 identity with its public key and a trusted peer pin for reconnect. Missing pins fail closed. Never populate a trusted pin from an unverified introduction.
 
-The identity proofs bind the ordered offers, including fresh challenges, temporary certificate hashes and direct candidates. The endpoints finish the proof exchange before sending UDP probes. The computer keeps its registration across attempts. Each family reuses one socket for STUN, signed probes and mutual TLS. Each verifies at most 16 probes and admits at most four handshakes. A remote close or an invalid probe cannot establish an identity mismatch. A local TLS verification failure is reported only if all paths fail. Only the client selects a path. There is no relay or retry of application writes.
+The identity proofs bind the ordered offers, including fresh challenges, temporary certificate hashes and direct candidates. The endpoints finish the proof exchange before sending UDP probes. The computer keeps its registration across attempts. Each public path reuses one socket for STUN, signed probes and mutual TLS. A computer behind the same public IPv4 address can offer an encrypted private endpoint for the [single-hop LAN path](../../contracts/direct/v1/README.md#optional-single-hop-lan-path). The LAN socket is separate and starts 100 ms ahead of public paths when available. Each path verifies at most 16 probes and admits at most four handshakes. A remote close or an invalid probe cannot establish an identity mismatch. A local TLS verification failure is reported only if all paths fail. Only the client selects a path. There is no relay or retry of application writes.
 
 ## Native endpoints
 
@@ -45,6 +45,10 @@ Start the [local Worker](../../apps/direct-worker/README.md) on loopback with a 
 ```sh
 pnpm --filter @octoboard/direct probe:worker wss://direct.test:8443 /absolute/path/to/test-root.der
 ```
+
+Append `--lan` to test the [single-hop path](../../contracts/direct/v1/README.md#optional-single-hop-lan-path).
+The two test STUN servers then advertise separate sinks. Pairing, reconnect and stream traffic can only succeed
+through the encrypted local endpoint. Only this test build allows loopback as the LAN interface.
 
 The standalone runner maps only `direct.test` to loopback. It verifies the certificate name, chain and dates, waits out the initial quarantine, pairs two ephemeral peers, reconnects and checks stream data. It exits unsuccessfully on missing arguments or a failed check. Stop the Worker after the run. The runner uses a separate Rust test target without the unit test harness. Its extra trust and loopback candidates are unavailable in the product library, including builds with all features enabled.
 

@@ -151,7 +151,7 @@ export class Rendezvous extends DurableObject {
       this.ctx.acceptWebSocket(server, role === "computer" ? ["computer/" + room, "allowed/" + client, prefix] : ["client/" + room, prefix]);
       server.serializeAttachment(state);
       if (Math.min(next, state.until) < (pending ?? Infinity)) await this.schedule(Math.min(next, state.until));
-      return new Response(null, { status: 101, webSocket: socket });
+      return new Response(null, { status: 101, webSocket: socket, headers: { "Direct-LAN": "1" } });
     } catch (error) {
       return error instanceof Refusal ? response(error.message, error.status, error.delay) : unavailable();
     }

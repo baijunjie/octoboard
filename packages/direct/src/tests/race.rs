@@ -10,9 +10,14 @@ impl Side {
     }
 
     async fn select(self) -> Result<Channel> {
-        path::race(self.paths, &self.peer, &self.cert, deadline(), || async {
-            Ok(())
-        })
+        path::race(
+            self.paths,
+            None,
+            &self.peer,
+            &self.cert,
+            deadline(),
+            || async { Ok(()) },
+        )
         .await
     }
 

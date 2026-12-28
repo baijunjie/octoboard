@@ -68,6 +68,7 @@ impl Ready {
 
 pub(crate) async fn race<F: Future<Output = Result<()>>>(
     paths: Vec<Path>,
+    lan: Option<crate::lan::Path>,
     peer: &Peer,
     cert: &Certificate,
     deadline: Instant,
@@ -75,9 +76,18 @@ pub(crate) async fn race<F: Future<Output = Result<()>>>(
 ) -> Result<Channel> {
     let pin = tls::Pin::new(peer.fingerprint);
     let mut attempts = FuturesUnordered::new();
+    let prefer_lan = lan.is_some();
+    if let Some(local) = lan {
+        attempts.push(prepare(Route::Local(local), peer, cert, pin.clone()));
+    }
     for path in paths {
         if let Some(addr) = peer.candidates[usize::from(path.mapped.is_ipv6())] {
-            attempts.push(prepare(path.socket, addr, peer, cert, pin.clone()));
+            attempts.push(prepare(
+                Route::Public(path.socket, addr, prefer_lan),
+                peer,
+                cert,
+                pin.clone(),
+            ));
         }
     }
     while let Ok(Some(result)) = timeout_at(deadline, attempts.next()).await {
@@ -112,7 +122,7 @@ async fn expect_end(recv: &mut RecvStream, code: u8) -> Result<()> {
 }
 
 // A packet from the expected tuple is not proof of identity. Let a genuine
-// handshake overtake a stalled or rejected one, with a fixed total per family.
+// handshake overtake a stalled or rejected one, with a fixed total per path.
 async fn accept(endpoint: &Endpoint, addr: SocketAddr) -> Result<quinn::Connection> {
     let mut pending = FuturesUnordered::new();
     let mut remaining = MAX_HANDSHAKES;
@@ -140,14 +150,27 @@ async fn accept(endpoint: &Endpoint, addr: SocketAddr) -> Result<quinn::Connecti
     }
 }
 
+enum Route {
+    Local(crate::lan::Path),
+    Public(UdpSocket, SocketAddr, bool),
+}
+
 async fn prepare(
-    udp: UdpSocket,
-    addr: SocketAddr,
+    route: Route,
     peer: &Peer,
     cert: &Certificate,
     pin: Arc<tls::Pin>,
 ) -> Result<Ready> {
-    punch(&udp, addr, peer).await?;
+    let (udp, addr) = match route {
+        Route::Local(local) => local.open(peer).await?,
+        Route::Public(udp, addr, prefer_lan) => {
+            if prefer_lan {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            punch(&udp, addr, peer).await?;
+            (udp, addr)
+        }
+    };
     let server = match peer.local_role {
         Role::Computer => Some(cert.server(pin.clone())?),
         Role::Client => None,
@@ -210,9 +233,29 @@ async fn prepare(
 }
 
 pub(super) async fn punch(socket: &UdpSocket, addr: SocketAddr, peer: &Peer) -> Result<()> {
+    probe_peer(
+        socket,
+        Some(addr),
+        peer,
+        &peer.probe,
+        &peer.expected,
+        |_| true,
+    )
+    .await
+    .map(|_| ())
+}
+
+pub(super) async fn probe_peer(
+    socket: &UdpSocket,
+    target: Option<SocketAddr>,
+    peer: &Peer,
+    signature: &[u8; 64],
+    expected: &[u8; 32],
+    accepts: impl Fn(SocketAddr) -> bool,
+) -> Result<SocketAddr> {
     // The leading zero keeps delayed probes out of QUIC's packet space.
     let mut probe = [0; 65];
-    probe[1..].copy_from_slice(&peer.probe);
+    probe[1..].copy_from_slice(signature);
     let opening = match peer.local_role {
         Role::Computer => &probe[..1],
         Role::Client => &probe[..],
@@ -226,18 +269,24 @@ pub(super) async fn punch(socket: &UdpSocket, addr: SocketAddr, peer: &Peer) -> 
     for _ in 0..attempts {
         // A send failure consumes one slot, just like a lost datagram.
         // A response to an earlier attempt may still arrive.
-        let _ = crate::stun::send_to(socket, opening, addr).await;
+        if let Some(addr) = target {
+            let _ = crate::stun::send_to(socket, opening, addr).await;
+        }
         let receive = async {
             loop {
                 let (size, from) = crate::stun::receive(socket, &mut packet)
                     .await
                     .map_err(|_| Error::Unreachable)?;
-                if from != addr || size != probe.len() || packet[0] != 0 {
+                if size != probe.len()
+                    || packet[0] != 0
+                    || target.is_some_and(|addr| from != addr)
+                    || !accepts(from)
+                {
                     continue;
                 }
                 remaining -= 1;
-                if verifier.verify(&peer.expected, &packet[1..size]).is_ok() {
-                    return Ok(());
+                if verifier.verify(expected, &packet[1..size]).is_ok() {
+                    return Ok(from);
                 }
                 if remaining == 0 {
                     return Err(Error::Unreachable);
@@ -245,7 +294,7 @@ pub(super) async fn punch(socket: &UdpSocket, addr: SocketAddr, peer: &Peer) -> 
             }
         };
         if let Ok(result) = timeout(PUNCH_INTERVAL, receive).await {
-            result?;
+            let addr = result?;
             if peer.local_role == Role::Computer {
                 // The socket passes to Quinn next. Send bounded duplicates because
                 // a lost response cannot be retried once the handoff has happened.
@@ -253,7 +302,7 @@ pub(super) async fn punch(socket: &UdpSocket, addr: SocketAddr, peer: &Peer) -> 
                     let _ = crate::stun::send_to(socket, &probe, addr).await;
                 }
             }
-            return Ok(());
+            return Ok(addr);
         }
     }
     Err(Error::Unreachable)

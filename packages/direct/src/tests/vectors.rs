@@ -161,9 +161,10 @@ fn both_signed_exchanges_and_probe_domains_match_the_contract() {
                 }
             }
             if i >= 2 {
-                parsed
-                    .check_proof(identity.verifying_key().to_bytes(), &exchange)
-                    .unwrap();
+                assert_eq!(
+                    parsed.check_proof(identity.verifying_key().to_bytes(), &exchange),
+                    Ok(None)
+                );
                 continue;
             }
             let mut admission_record = a["admission"][index].clone();
@@ -275,10 +276,12 @@ fn forged_envelopes_and_authenticated_inner_refusals_in_both_directions() {
         let role = text(&signal["role"]);
         let secret = secret(&v);
         let result = if signal["body"]["kind"] == "proof" {
-            signed.check_proof(
-                signing(role).verifying_key().to_bytes(),
-                &bytes(&v["pair"]["exchange"]),
-            )
+            signed
+                .check_proof(
+                    signing(role).verifying_key().to_bytes(),
+                    &bytes(&v["pair"]["exchange"]),
+                )
+                .map(|_| ())
         } else {
             let trust = if case["reason"] == "pin" {
                 Trust::Reconnect {
@@ -306,6 +309,42 @@ fn forged_envelopes_and_authenticated_inner_refusals_in_both_directions() {
                 Error::InvalidProof
             })
         );
+    }
+}
+
+#[test]
+fn signed_records_follow_the_lan_endpoint_contract() {
+    let v = vectors();
+    let pair = &v["pair"];
+    let exchange = bytes(&pair["exchange"]);
+    let cases = items(&v["lan_cases"]);
+    assert!(!cases.is_empty());
+
+    for case in cases {
+        let phase = usize::try_from(case["phase"].as_u64().unwrap()).unwrap();
+        let name = text(&case["name"]);
+        let mut signal = items(&pair["signals"])[phase].clone();
+        let role = text(&signal["role"]).to_owned();
+        let admission = signing(&format!("pair {role}"));
+        signal["context"]["attempt"] = case["attempt"].clone();
+        signal["body"]["lan"] = case["lan"].clone();
+        signal.as_object_mut().unwrap().remove("signature").unwrap();
+        signal.sort_all_objects();
+        signal["signature"] = sign(&admission, &frame("signal", &signal).unwrap()).into();
+
+        if phase < 2 {
+            assert!(matches!(parsed(&signal), Err(Error::Invalid)), "{name}");
+            continue;
+        }
+        let result = parsed(&signal)
+            .unwrap_or_else(|error| panic!("{name}: {error}"))
+            .check_proof(signing(&role).verifying_key().to_bytes(), &exchange);
+        let expected = if case["valid"].as_bool().unwrap() {
+            Ok(Some(text(&case["lan"]).to_owned()))
+        } else {
+            Err(Error::Invalid)
+        };
+        assert_eq!(result, expected, "{name}");
     }
 }
 

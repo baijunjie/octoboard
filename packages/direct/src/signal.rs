@@ -12,12 +12,17 @@ use std::{
 
 use crate::{
     discovery::{self, Peer},
-    path, stun, tls,
+    lan, path, stun, tls,
     wire::*,
     CancellationToken, Connection, Error, Offer, Result, Role, Servers,
 };
 
 pub trait Mailbox: Send {
+    /// Whether this service can forward an encrypted LAN endpoint on the last proof.
+    fn supports_lan(&self) -> bool {
+        false
+    }
+
     /// Only the initiating side has a finite wait for the first response.
     /// A listening computer may stay registered across multiple client dials.
     fn expect_proof_by(&mut self, _deadline: Instant) {}
@@ -168,6 +173,8 @@ struct Introduction {
 struct Proof {
     exchange: String,
     kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lan: Option<String>,
     signature: String,
 }
 
@@ -322,16 +329,21 @@ impl Signal {
         ))
     }
 
-    pub fn check_proof(self, public: [u8; 32], exchange: &[u8; 32]) -> Result<()> {
+    pub fn check_proof(self, public: [u8; 32], exchange: &[u8; 32]) -> Result<Option<String>> {
         let Body::Proof(proof) = self.body else {
             return Err(Error::Invalid);
         };
+        if let Some(value) = &proof.lan {
+            require(self.role == Role::Computer && lan::requested(&self.context.attempt))?;
+            fixed::<22>(value)?;
+        }
         require(proof.kind == "proof" && proof.exchange == encode(exchange))?;
         verify(
             public,
             &discovery::message(exchange, self.role, 0),
             &proof.signature,
-        )
+        )?;
+        Ok(proof.lan)
     }
 }
 
@@ -454,10 +466,11 @@ impl Attempt<'_> {
     ) -> Result<IntroductionPaths> {
         let certificate = tls::Certificate::generate()?;
         let paths = stun::gather(servers).await?;
-        let (peer, exchange, remote_max) = self
+        let (peer, exchange, remote_max, lan) = self
             .authenticate(mail, &certificate, &paths, first, retry)
             .await?;
         Ok(IntroductionPaths {
+            lan,
             certificate,
             paths,
             peer,
@@ -475,18 +488,20 @@ impl Attempt<'_> {
         paths: &[stun::Path],
         first: Option<(Offer, u16)>,
         retry: Option<&mut Retry<'_>>,
-    ) -> Result<(Peer, [u8; 32], u16)> {
+    ) -> Result<(Peer, [u8; 32], u16, Option<lan::Path>)> {
         let role = if first.is_some() {
             Role::Computer
         } else {
             Role::Client
         };
+        let (challenge, public) = lan::Challenge::generate()?;
         let local = discovery::local_offer(
             role,
             self.identity.verifying_key().to_bytes(),
             certificate,
             paths,
-        )?;
+            public,
+        );
         let offer = Signal::offer(&self.context, &local, self.identity, self.trust.secret())?
             .signed(self.admission)?;
         let (remote, remote_max) = if let Some(first) = first {
@@ -504,28 +519,52 @@ impl Attempt<'_> {
         };
         let binding = hash(&frame("binding", &self.context)?);
         let exchange = discovery::transcript(&binding, &local, &remote);
-        let proof = Signal {
-            context: self.context.clone(),
-            role,
-            signature: None,
-            body: Body::Proof(Proof {
-                exchange: encode(exchange),
-                kind: "proof".into(),
-                signature: sign(self.identity, &discovery::message(&exchange, role, 0)),
-            }),
-        }
-        .signed(self.admission)?;
+        let setup = lan::Setup {
+            local: &local,
+            remote: &remote,
+            exchange: &exchange,
+            identity: self.identity,
+            paths,
+            challenge,
+        };
+        let proof = |lan| {
+            Signal {
+                context: self.context.clone(),
+                role,
+                signature: None,
+                body: Body::Proof(Proof {
+                    lan,
+                    exchange: encode(exchange),
+                    kind: "proof".into(),
+                    signature: sign(self.identity, &discovery::message(&exchange, role, 0)),
+                }),
+            }
+            .signed(self.admission)
+        };
+        let requested = lan::requested(&self.context.attempt);
+        let mut local_path = None;
         if role == Role::Computer {
             self.receive(mail, Role::Client, retry)
                 .await?
                 .check_proof(remote.public_key, &exchange)?;
-            mail.send(proof).await?;
+            let mut sealed = None;
+            if requested && mail.supports_lan() {
+                if let Some((path, value)) = setup.prepare(None).await {
+                    sealed = value;
+                    local_path = Some(path);
+                }
+            }
+            mail.send(proof(sealed)?).await?;
         } else {
-            mail.send(proof).await?;
-            self.receive(mail, Role::Computer, None)
+            mail.send(proof(None)?).await?;
+            let sealed = self
+                .receive(mail, Role::Computer, None)
                 .await?
                 .check_proof(remote.public_key, &exchange)?;
             mail.complete().await?;
+            if let Some(value) = sealed {
+                local_path = setup.prepare(Some(&value)).await.map(|(path, _)| path);
+            }
         }
         let peer = Peer {
             local_role: role,
@@ -538,11 +577,12 @@ impl Attempt<'_> {
                 .to_bytes(),
             expected: discovery::message(&exchange, remote.role, 1),
         };
-        Ok((peer, exchange, remote_max))
+        Ok((peer, exchange, remote_max, local_path))
     }
 }
 
 pub(crate) struct IntroductionPaths {
+    lan: Option<lan::Path>,
     certificate: tls::Certificate,
     paths: Vec<stun::Path>,
     peer: Peer,
@@ -558,6 +598,7 @@ impl IntroductionPaths {
         authorize: impl Fn() -> F,
     ) -> Result<Selected> {
         let Self {
+            lan,
             certificate,
             paths,
             peer,
@@ -568,6 +609,7 @@ impl IntroductionPaths {
         } = self;
         let selected = path::race(
             paths,
+            lan,
             &peer,
             &certificate,
             tokio::time::Instant::now() + deadline.saturating_duration_since(Instant::now()),

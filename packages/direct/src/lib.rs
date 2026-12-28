@@ -41,6 +41,7 @@ pub(crate) mod invitation;
 pub(crate) mod signal;
 pub use invitation::{DeviceKind, Grant, Profile, SecretLink, Target};
 pub use signal::{Mailbox, Network};
+pub(crate) mod lan;
 pub(crate) mod path;
 pub(crate) mod streams;
 pub(crate) mod stun;

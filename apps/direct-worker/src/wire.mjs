@@ -127,7 +127,13 @@ export function signal(text, session, role, now) {
   decode(body.signature, 64);
   if (body.kind === "offer") offer(body, session.mode === "pair");
   else {
-    fields(body, "kind exchange signature");
+    if (Object.hasOwn(body, "lan")) {
+      fields(body, "kind exchange signature lan");
+      check(role === "computer" && decode(context.attempt, 32).slice(0, 8).every((b, i) => b === "OB-LAN01".charCodeAt(i)));
+      decode(body.lan, 22);
+    } else {
+      fields(body, "kind exchange signature");
+    }
     decode(body.exchange, 32);
   }
   verify("signal", record, publicKey(role === "computer" ? session.room : session.client));

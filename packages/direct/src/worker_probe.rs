@@ -45,9 +45,25 @@ async fn main() {
     let mut args = std::env::args().skip(1);
     let origin = args.next().expect("expected wss://direct.test:<port>");
     let path = args.next().expect("expected the path to the test root DER");
+    let lan = match args.next().as_deref() {
+        None => false,
+        Some("--lan") => true,
+        _ => panic!("expected --lan or no further arguments"),
+    };
     assert!(args.next().is_none());
-    let root = std::fs::read(path).unwrap().into();
-    let stun = Stun::new(Route::V4).await;
+    if lan {
+        lan::TEST_LOCAL
+            .scope(std::net::Ipv4Addr::LOCALHOST, run(origin, path, true))
+            .await;
+    } else {
+        run(origin, path, false).await;
+    }
+}
+
+// Each peer gets a distinct STUN sink in LAN mode. Neither public family
+// can deliver a packet, so a successful exchange requires the sealed endpoint.
+async fn fixture(root: rustls::pki_types::CertificateDer<'static>, lan: bool) -> Arc<Local> {
+    let stun = Stun::new(if lan { Route::BlockAll } else { Route::V4 }).await;
     let network = Arc::new(Local {
         service: Rendezvous::default(),
         root,
@@ -58,6 +74,12 @@ async fn main() {
             stun.answer().await;
         }
     });
+    network
+}
+
+async fn run(origin: String, path: String, lan: bool) {
+    let root = rustls::pki_types::CertificateDer::from(std::fs::read(path).unwrap());
+    let network = fixture(root.clone(), lan).await;
     let private = Registration::generate_identity().unwrap();
     let invite = || Registration::invite(&private, "Studio".into(), origin.clone(), None).unwrap();
     let token = CancellationToken::new();
@@ -72,7 +94,7 @@ async fn main() {
         Ok(_) => {}
         Err(e) => panic!("unexpected registration failure {e:?}"),
     }
-    let client = DirectClient::new(Arc::new(ClientKeys::default()), network.clone());
+    let client = DirectClient::new(Arc::new(ClientKeys::default()), fixture(root, lan).await);
     let store = Store::default();
     let (link, mut reg) = invite();
     client.inspect(link.expose()).unwrap();

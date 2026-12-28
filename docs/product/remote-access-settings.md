@@ -42,6 +42,24 @@ Turning off Direct lists the devices that will disconnect and retains pairings. 
 one device removes its pairing. Changes to the affected devices require fresh confirmation. Neither action
 changes SSH or browser access.
 
+### Direct on the same local network
+
+During pairing and reconnection, Direct tries a local route first when the app, target computer and
+connection service support it and both devices report the same public IPv4 address in their signed
+offers. Existing pairings work without a new invitation. Even on the same Wi-Fi, both devices need
+the connection service and STUN. Direct never scans the network or broadcasts to find devices.
+
+After verifying the client's proof, the computer can send its private IPv4 address and temporary UDP
+port encrypted for that client. The connection service sees the public candidates and whether the
+computer sent this information, but cannot read the private address or port. **A valid invitation can
+reveal this address and port to its holder before approval.** Access still requires the owner's approval
+for a new pairing. Both routes enforce the same identity checks and revocations.
+
+For the local route, each device accepts only another private IPv4 host on its own subnet (RFC 1918,
+prefix length 8 to 30) and a port of 1024 or higher. Local packets have a TTL of 1.
+The local route gets a 100 ms head start, then public routes compete within the same time limit.
+If the local route is unavailable or unsupported, Direct can still connect over a public route.
+
 ## Browser and SSH
 
 On a host offering Direct, these controls occupy the **Browser and SSH** tab. A remote window shows them read-only.

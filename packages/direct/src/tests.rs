@@ -144,6 +144,10 @@ impl Stun {
     }
 
     pub(crate) async fn answer(&self) -> Vec<SocketAddr> {
+        self.answer_with(|source| source).await
+    }
+
+    async fn answer_with(&self, translate: fn(SocketAddr) -> SocketAddr) -> Vec<SocketAddr> {
         futures_util::future::join_all(self.sockets.iter().map(|(socket, sink)| async move {
             let mut request = [0; 21];
             let (size, source) = socket.recv_from(&mut request).await.unwrap();
@@ -152,7 +156,7 @@ impl Stun {
             let mapped = sink
                 .as_ref()
                 .map(|s| s.local_addr().unwrap())
-                .unwrap_or(source);
+                .unwrap_or_else(|| translate(source));
             let (family, ip) = match mapped {
                 SocketAddr::V4(a) => (1, a.ip().octets().to_vec()),
                 SocketAddr::V6(a) => (2, a.ip().octets().to_vec()),
@@ -278,15 +282,21 @@ impl Dial {
             let (left, right) = self.introduce(a, b).await;
             let select = |side: Result<Side>, revoked: bool, cancel: CancellationToken| async move {
                 let side = side?;
-                let channel =
-                    path::race(side.paths, &side.peer, &side.cert, deadline(), || async {
+                let channel = path::race(
+                    side.paths,
+                    None,
+                    &side.peer,
+                    &side.cert,
+                    deadline(),
+                    || async {
                         if revoked {
                             Err(Error::Revoked)
                         } else {
                             Ok(())
                         }
-                    })
-                    .await?;
+                    },
+                )
+                .await?;
                 let connection = Connection::new(channel, cancel);
                 connection.allow_application();
                 Ok(connection)

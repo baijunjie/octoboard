@@ -1,5 +1,6 @@
-//! The computer keeps one registration when a dial is cancelled. Hold back the
-//! first reconnect proof until the next signed offer is on that same socket.
+//! Pairing and resumption tests with temporary identities, in-memory stores
+//! and signaling, and real loopback transport.
+mod lan;
 mod vectors;
 
 use super::*;
@@ -44,6 +45,7 @@ struct Room {
     noise: bool,
     disconnected: bool,
     mutation: Option<vectors::Mutation>,
+    lan: Option<lan::Trace>,
 }
 struct End {
     room: Arc<Mutex<Room>>,
@@ -51,10 +53,22 @@ struct End {
     rx: mpsc::Receiver<String>,
 }
 impl Mailbox for End {
+    fn supports_lan(&self) -> bool {
+        self.room
+            .lock()
+            .unwrap()
+            .lan
+            .as_ref()
+            .is_some_and(|lan| lan.supported)
+    }
+
     fn send(&mut self, text: String) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
             let frame: Value = serde_json::from_str(&text).unwrap();
             let mut room = self.room.lock().unwrap();
+            if let Some(lan) = &mut room.lan {
+                lan.frames.push(frame.clone());
+            }
             let text = match &room.mutation {
                 Some(m) if m.matches(&frame) => m.signed(frame.clone()),
                 _ => text,
@@ -143,10 +157,17 @@ impl Network for Persistent {
 
 struct Peers {
     _dial: tokio::sync::SemaphorePermit<'static>,
+    stun: tokio::task::JoinHandle<()>,
     service: Arc<Persistent>,
     client: DirectClient,
     store: Store,
     private: Zeroizing<Vec<u8>>,
+}
+
+impl Drop for Peers {
+    fn drop(&mut self) {
+        self.stun.abort();
+    }
 }
 
 impl Peers {
@@ -155,19 +176,24 @@ impl Peers {
     }
 
     async fn with_slots(count: u32) -> Self {
+        Self::with_stun(count, |source| source, Room::default()).await
+    }
+
+    async fn with_stun(count: u32, translate: fn(SocketAddr) -> SocketAddr, room: Room) -> Self {
         let dial = client_slots(count).await;
         let stun = Stun::new(Route::V4).await;
         let service = Arc::new(Persistent {
-            room: Arc::default(),
+            room: Arc::new(Mutex::new(room)),
             servers: stun.servers,
         });
-        tokio::spawn(async move {
+        let stun = tokio::spawn(async move {
             loop {
-                stun.answer().await;
+                stun.answer_with(translate).await;
             }
         });
         Self {
             _dial: dial,
+            stun,
             client: DirectClient::new(Arc::new(ClientKeys::default()), service.clone()),
             service,
             store: Store::default(),
@@ -212,6 +238,14 @@ impl Peers {
             name: "Laptop".into(),
             kind: DeviceKind::Computer,
         };
+        let client_local = self
+            .service
+            .room
+            .lock()
+            .unwrap()
+            .lan
+            .as_ref()
+            .and_then(|lan| lan.client_local);
         let (incoming, pending) = tokio::join!(
             registration.accept(
                 &mut *mail,
@@ -219,7 +253,13 @@ impl Peers {
                 &self.store,
                 CancellationToken::new()
             ),
-            self.client.pair(link, profile, CancellationToken::new())
+            async {
+                let pair = self.client.pair(link, profile, CancellationToken::new());
+                match client_local {
+                    Some(addr) => crate::lan::TEST_LOCAL.scope(addr, pair).await,
+                    None => pair.await,
+                }
+            }
         );
         let Incoming::Pending(comparison) = incoming.unwrap() else {
             panic!("missing comparison")

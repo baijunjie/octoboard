@@ -94,6 +94,73 @@ function signed({ signature: _, ...record }, label, purpose = "admission") {
   return { ...record, signature: encode(ed25519.sign(utf8("octoboard-direct/v1/" + purpose + "\0" + canonical(record)), seed)) };
 }
 
+const lanProofCase = vectors.lan_cases.find((entry) => entry.valid);
+
+function signSignal(record) {
+  return signed(record, record.context.mode + " " + record.role, "signal");
+}
+
+function lanExchange(exchange, nonce) {
+  const [host, client] = exchange.admission;
+  return {
+    host,
+    client: signed({ ...client, nonce }, client.mode + " client"),
+    signals: exchange.signals.map((record) => signSignal({ ...record, context: { ...record.context, attempt: nonce } })),
+  };
+}
+
+for (const exchange of [pair, reconnect]) {
+  test(exchange.admission[0].mode + " advertises LAN support and forwards the sealed endpoint as the last proof", async (t) => {
+    const { join, evict, mf, logs } = await runtime(t, {}, exchange.now);
+    const { attempt, lan, phase } = lanProofCase;
+    const { host, client, signals } = lanExchange(exchange, attempt);
+    const openWithLan = async (record) => {
+      const response = await join(record);
+      assert.equal(response.status, 101);
+      assert.equal(response.headers.get("Direct-LAN"), "1");
+      response.webSocket.accept();
+      return response.webSocket;
+    };
+    const computer = await openWithLan(host);
+    const device = await openWithLan(client);
+    const complete = event(device, "close");
+    await forward(device, computer, signals[0]);
+    await forward(computer, device, signals[1]);
+    await forward(device, computer, signals[2]);
+    await evict();
+    await forward(computer, device, signSignal({ ...signals[phase], body: { ...signals[phase].body, lan } }));
+    assert.equal((await complete).code, 1000);
+    const storage = await mf.unsafeGetDurableObjectStorage("direct", "Rendezvous", { name: "v1" });
+    const emitted = JSON.stringify([logs, await storage.exec("SELECT * FROM windows")]);
+    assert.equal(emitted.includes(lan), false);
+  });
+}
+
+async function refuseLan(t, { phase, attempt, lan }, substitution) {
+  const { open } = await runtime(t);
+  const { host, client, signals } = lanExchange(pair, attempt);
+  const sockets = [await open(host), await open(client)];
+  for (let index = 0; index < phase; index++) {
+    await forward(sockets[1 - index % 2], sockets[index % 2], signals[index]);
+  }
+  const original = signals[phase];
+  const record = signSignal({ ...original, body: { ...original.body, lan } });
+  if (substitution !== undefined) record.body.lan = substitution;
+  const sender = sockets[1 - phase % 2];
+  const message = event(sender, "message");
+  const closed = event(sender, "close");
+  sender.send(JSON.stringify(record));
+  assert.deepEqual(JSON.parse((await message).data), { v: 1, error: "invalid" });
+  assert.equal((await closed).code, 1008);
+}
+
+for (const entry of vectors.lan_cases.filter(({ valid }) => !valid)) {
+  test("rejects LAN endpoint on " + entry.name, (t) => refuseLan(t, entry));
+}
+
+test("rejects a sealed LAN endpoint replaced after signing", (t) =>
+  refuseLan(t, lanProofCase, encode(new Uint8Array(22).fill(0x5a))));
+
 for (const exchange of [pair, reconnect]) {
   test(exchange.admission[0].mode + " delivers exactly four records across hibernation", { timeout: 20000 }, async (t) => {
     const { open, join, clock, evict, logs, mf } = await runtime(t);

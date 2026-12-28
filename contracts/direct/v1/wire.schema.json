@@ -94,6 +94,7 @@
       "required": ["kind", "exchange", "signature"],
       "properties": {
         "kind": { "const": "proof" },
+        "lan": { "type": "string", "pattern": "^[A-Za-z0-9_-]{29}[AQgw]$" },
         "exchange": { "$ref": "#/$defs/bytes32" },
         "signature": { "$ref": "#/$defs/signature" }
       }
@@ -107,6 +108,10 @@
         "body": { "oneOf": [{ "$ref": "#/$defs/offer" }, { "$ref": "#/$defs/proof" }] },
         "signature": { "$ref": "#/$defs/signature" }
       },
+      "allOf": [{
+        "if": { "properties": { "body": { "required": ["lan"] } } },
+        "then": { "properties": { "role": { "const": "computer" }, "context": { "properties": { "attempt": { "pattern": "^T0ItTEFOMD[E-H]" } } } } }
+      }],
       "if": { "properties": { "body": { "properties": { "kind": { "const": "offer" } } } } },
       "then": {
         "if": { "properties": { "context": { "properties": { "mode": { "const": "pair" } } } } },

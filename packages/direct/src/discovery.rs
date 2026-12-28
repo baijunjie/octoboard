@@ -1,10 +1,7 @@
 use std::net::SocketAddr;
 
 use curve25519_dalek::edwards::CompressedEdwardsY;
-use ring::{
-    digest::{Context, SHA256},
-    rand::{SecureRandom, SystemRandom},
-};
+use ring::digest::{Context, SHA256};
 
 use crate::{stun::Path, tls::Certificate, Error, Result};
 
@@ -75,10 +72,10 @@ pub(crate) fn transcript(binding: &[u8; 32], local: &Offer, remote: &Offer) -> [
 
 pub(crate) fn message(exchange: &[u8; 32], signer: Role, kind: u8) -> [u8; 32] {
     let mut hash = Context::new(&SHA256);
-    hash.update(if kind == 0 {
-        b"Octoboard Direct v1 proof\0"
-    } else {
-        b"Octoboard Direct v1 probe\0"
+    hash.update(match kind {
+        0 => b"Octoboard Direct v1 proof\0",
+        1 => b"Octoboard Direct v1 probe\0",
+        _ => b"Octoboard Direct v1 LAN probe\0",
     });
     hash.update(&[signer as u8]);
     hash.update(exchange);
@@ -90,11 +87,8 @@ pub(crate) fn local_offer(
     public_key: [u8; 32],
     cert: &Certificate,
     paths: &[Path],
-) -> Result<Offer> {
-    let mut challenge = [0; 32];
-    SystemRandom::new()
-        .fill(&mut challenge)
-        .map_err(|_| Error::Identity)?;
+    challenge: [u8; 32],
+) -> Offer {
     let mut local = Offer {
         role,
         public_key,
@@ -105,7 +99,7 @@ pub(crate) fn local_offer(
     for path in paths {
         local.candidates[usize::from(path.mapped.is_ipv6())] = Some(path.mapped);
     }
-    Ok(local)
+    local
 }
 
 pub(crate) fn validate_offer(local: &Offer, remote: &Offer, paths: &[Path]) -> Result<()> {

@@ -205,6 +205,7 @@ impl Rendezvous {
                 && !h.contains_key(header::SEC_WEBSOCKET_EXTENSIONS)
                 && !h.contains_key(header::SEC_WEBSOCKET_PROTOCOL),
         )?;
+        let lan = matches(header::HeaderName::from_static("direct-lan"), "1");
         let io = hyper::upgrade::on(response)
             .await
             .map_err(|_| Error::Discovery)?;
@@ -218,6 +219,7 @@ impl Rendezvous {
         let ws =
             WebSocketStream::from_raw_socket(TokioIo::new(io), Role::Client, Some(config)).await;
         Ok(Box::new(Socket {
+            lan,
             ws,
             policy: self.clone(),
             scope: scope.clone(),
@@ -335,6 +337,7 @@ fn refusal(bytes: &[u8]) -> Option<Refused> {
 }
 
 struct Socket {
+    lan: bool,
     ws: WebSocketStream<TokioIo<Upgraded>>,
     policy: Rendezvous,
     scope: Scope,
@@ -441,6 +444,10 @@ impl Drop for Socket {
 }
 
 impl Mailbox for Socket {
+    fn supports_lan(&self) -> bool {
+        self.lan
+    }
+
     fn valid_offer(&mut self) {
         self.confirm();
     }
