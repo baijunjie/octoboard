@@ -367,6 +367,26 @@ version are told apart.
 - A holder of a version outside that range, or one whose version or greeting cannot be read, is not taken over: it is
   ended with its programs, and the sessions it ran are interrupted.
 
+**Idle sessions on another build.** The daemon can release an adopted agent's terminal after **30 minutes** of
+observed idle time. This applies only to sessions it took over from a holder of another build. Shell terminals and
+sessions on the daemon's own build are exempt.
+
+- The daemon checks at takeover and about once a minute afterwards. Time starts at the first check that finds the
+  session unlocked, reachable and unattended at its idle prompt. A client that only watches the terminal can stay
+  connected. The daemon must see an empty input box and no draft or visible stash. It skips a session with an
+  open turn or tool call, a background task, a pending question or session request, or a queued, unsent or
+  unconfirmed message.
+- A failed check resets the timer. So does any input, status change or new turn detected between checks. Time
+  before takeover does not count.
+- Before ending the agent, the daemon checks that the agent has a resumable conversation on the same account, that
+  the session has no running or starting child sessions and that no background processes are attributed to this
+  launch. If it cannot confirm these conditions, the session keeps running. It checks again for activity just before
+  asking the agent to exit.
+
+The session stays in its list as *interrupted*. Selecting it resumes it on the current build, and **Resume sessions
+on start** applies at the next start as usual (see "Archiving, interruption and resuming" in
+`docs/product/archiving-and-resuming-sessions.md`).
+
 ## The copy of the build holders run from
 
 A holder, and the helpers of the launches it runs other than a project session's git hooks, run from a copy of their

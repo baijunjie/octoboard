@@ -1327,6 +1327,11 @@ impl LiveSession {
     pub fn input_writes(&self) -> u64 {
         // Under the lock, so that the count is never read in the middle of a write.
         let _input = self.pty.lock_input();
+        self.input_writes_locked()
+    }
+
+    /// The same count inside an input transaction, including a conditional screen freeze.
+    pub(crate) fn input_writes_locked(&self) -> u64 {
         self.input_writes.load(Ordering::Acquire)
     }
 
@@ -1437,6 +1442,16 @@ impl LiveSession {
             .empty_box_means_write_went_elsewhere()
     }
 
+    /// A draft already on screen at takeover predates the daemon's record of typed keys.
+    pub(crate) fn prompt_clear_for_exit(&self) -> bool {
+        if self.input_swap_active() || self.stash_shown() {
+            return false;
+        }
+        let mut draft = self.draft.lock().expect("draft lock poisoned");
+        let (composer, whole) = self.composer_for_draft(&mut draft);
+        whole.is_some() && composer.as_deref() == Some("") && !draft.holds()
+    }
+
     /// Whether the agent's input box reads empty off a whole frame now (nothing at all, once
     /// whitespace is left out); `false` where it cannot be read so.
     fn input_box_reads_empty(&self) -> bool {
@@ -1541,6 +1556,21 @@ impl LiveSession {
         self.ended_on_purpose.store(true, Ordering::Release);
         self.terminate();
         true
+    }
+
+    /// A holder can lose its link after the last idle check and miss both signals. Leave a
+    /// surviving terminal usable and its next exit observable as an ordinary one.
+    pub(crate) fn end_if_idle(&self, still_idle: impl FnOnce() -> bool) -> bool {
+        if !self.pty.freeze_if_unattended(still_idle) {
+            return false;
+        }
+        self.end();
+        if self.has_exited() {
+            return true;
+        }
+        self.ended_on_purpose.store(false, Ordering::Release);
+        self.pty.thaw();
+        false
     }
 
     /// Marks the process as watched by the operation that launched it under its claim, until that
@@ -1691,6 +1721,43 @@ enum BoxIs<'a> {
 #[cfg(test)]
 mod tests {
     use crate::platform::term::Input;
+
+    #[test]
+    fn an_empty_prompt_drawn_after_the_user_cleared_the_draft_can_be_reclaimed() {
+        use crate::protocol::AgentId;
+        use crate::test_support::{fake_live_session_running, programs};
+
+        let live =
+            fake_live_session_running("cleared-draft", AgentId::TEST, 80, 24, &programs::sleep(60))
+                .with_composer();
+        live.on_output(b"INPUT> ");
+        live.write_terminal_input(b"draft").unwrap();
+        live.on_output(b"draft");
+        live.settle_input();
+        assert!(!live.prompt_clear_for_exit());
+
+        live.write_terminal_input(b"\x15").unwrap();
+        live.on_output(b"\x1b[H\x1b[2JINPUT> ");
+        live.settle_input();
+        assert!(live.prompt_clear_for_exit());
+    }
+
+    #[test]
+    fn a_client_becoming_interactive_during_the_idle_check_keeps_the_agent_running() {
+        use crate::terminal::display::DisplayFacts;
+        use crate::test_support::{idle_stand_in, is_running};
+
+        let live = idle_stand_in("became-interactive");
+        let client = live.attach(0).answering.unwrap().client;
+        let ended = live.end_if_idle(|| {
+            live.report_display(client, DisplayFacts::default());
+            true
+        });
+
+        assert!(!ended);
+        assert!(is_running(live.process_id().0 as i32));
+        assert!(!live.is_frozen());
+    }
 
     #[test]
     fn uncertain_native_acceptance_cannot_hold_later_messages_forever() {

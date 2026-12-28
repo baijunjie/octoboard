@@ -27,7 +27,10 @@ use crate::test_support::{
 /// parting would end the holder on Windows (`proc::holder_ends_at_ordinary_parting`), where a
 /// holder keeps running only after a crash or a planned restart, so the terminals would be gone
 /// when the next daemon looks; the planned parting leaves the holder running on every platform.
-fn left_behind(dir: &ScratchDir, terminals: Vec<(&str, Value, programs::Program)>) -> Vec<i32> {
+pub(super) fn left_behind(
+    dir: &ScratchDir,
+    terminals: Vec<(&str, Value, programs::Program)>,
+) -> Vec<i32> {
     let previous = in_process(dir.join("holders")).expect("holders");
     let mut pids = Vec::new();
     for (id, meta, program) in terminals {
@@ -84,7 +87,7 @@ async fn found_when(
 /// What the next daemon finds in the holders of `dir` once it finds all `count` terminals left
 /// there. A single look ([`found_in`]) gives each holder the daemon's own adoption deadline, and a
 /// holder that answers later, as one can on a loaded machine, is pending and missing from it.
-async fn found_all(dir: &ScratchDir, count: usize) -> (Holders, Vec<FoundTerminal>) {
+pub(super) async fn found_all(dir: &ScratchDir, count: usize) -> (Holders, Vec<FoundTerminal>) {
     found_when(dir, |found| found.len() == count).await
 }
 
@@ -94,7 +97,7 @@ fn tail_has(found: &[FoundTerminal], text: &str) -> bool {
         .is_some_and(|terminal| String::from_utf8_lossy(&terminal.tail).contains(text))
 }
 
-fn session_meta(session: &str, scratch: &std::path::Path) -> Value {
+pub(super) fn session_meta(session: &str, scratch: &std::path::Path) -> Value {
     json!({
         "kind": "session",
         "session_id": session,
@@ -133,7 +136,7 @@ fn wait_until_running(pids: &[i32], count: usize) {
     }
 }
 
-async fn adopt_in_blocking(
+pub(super) async fn adopt_in_blocking(
     state: &Arc<AppState>,
     terminals: Vec<FoundTerminal>,
     run_dir: PathBuf,

@@ -51,6 +51,12 @@ pub struct TreesStopped {
 }
 
 impl ProcessLedger {
+    /// A failed scan cannot establish that ending this launch would spare all background work.
+    pub(crate) fn launch_clear_for_exit(&self, launch: &str) -> bool {
+        self.scan(false)
+            .is_some_and(|table| self.book().members_of(launch, &table).is_empty())
+    }
+
     /// The trees of the processes the launches of `sessions` started whose top has run for at
     /// least `min_age`, oldest first, with their ports read now. One read of the table serves
     /// every session, and only the trees shown are described. **Blocks.**

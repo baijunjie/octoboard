@@ -394,7 +394,9 @@ The control writer filters every snapshot and broadcast for the receiving princi
   start, matches the terminals the holders kept running with the store: a session's is adopted into a rebuilt
   `LiveSession` and watched like a launch of the daemon's own, with its messages going through the private server its
   holder kept running as the terminal's companion, where the provider's `rebuild_launch` links to it again; a shell
-  terminal's is put back, any other is ended; its module doc has the rules), `unlinked.rs` (what a holder that cannot be
+  terminal's is put back, any other is ended; its module doc has the rules), `adopt/idle.rs` (watches sessions taken over
+  from holders of another build and ends eligible idle launches through `LiveSession::end_if_idle`, with `exit_watch`
+  recording the interruption), `unlinked.rs` (what a holder that cannot be
   linked to runs: claimed at start from the store's record of where each launch runs, taken over once the holder is
   linked to, interrupted once it is gone; the screen a planned stop saved for a session whose holder is gone at the next
   start becomes its preview, `unlinked::keep_screens_as_previews`), `planned_stop.rs` (the daemon's planned stop: every

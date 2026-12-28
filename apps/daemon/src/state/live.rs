@@ -123,7 +123,7 @@ impl AppState {
     /// message, with nothing on screen only the user can answer, no message of Octoboard's
     /// queued, being written or left unsent in its input box, none whose acceptance by its agent's
     /// own queue is still unconfirmed, and nothing left running in the background.
-    fn is_idle_with(&self, session: &Session, process: &LiveSession) -> bool {
+    pub(crate) fn is_idle_with(&self, session: &Session, process: &LiveSession) -> bool {
         session.status == SessionStatus::Idle
             && !process.waits_for_user()
             && !process.unsent_waiting()

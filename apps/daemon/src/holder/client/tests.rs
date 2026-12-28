@@ -236,6 +236,7 @@ fn an_adopted_draining_holder_of_this_build_keeps_old_terminals_but_gets_no_new_
     assert_eq!(adopted.holder_id, old_holder);
     assert_eq!(adopted.build_id, crate::holder::build_id());
     assert_eq!(adopted.terminals.len(), 1);
+    assert!(!adopted.terminals[0].held.is_from_other_build());
     assert!(crate::test_support::is_running(old_pid));
 
     let mut new_spec = spec();

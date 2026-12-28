@@ -42,6 +42,8 @@
 //! after the planned stop) is kept as the preview the session is interrupted with, as an ordinary
 //! stop would have frozen it ([`unlinked::keep_screens_as_previews`]).
 
+mod idle;
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -407,6 +409,7 @@ fn adopt_session(
     } else {
         Vec::new()
     };
+    let other_build = found.held.is_from_other_build();
     let FoundTerminal {
         held,
         tail,
@@ -536,6 +539,9 @@ fn adopt_session(
     state.register_live(live.clone());
     state.forget_saved_output(&meta.session_id);
     exit_watch::watch_exit(state, live.clone());
+    if other_build && !exited {
+        idle::watch(state, &live);
+    }
     trust::supervise(state, &live);
     dialogs::watch(state, &live);
     crate::session::hook_absence::watch(state, &live, true);

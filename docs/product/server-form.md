@@ -37,8 +37,8 @@ started by hand, by `octoboardd start` or by a service manager.
   command line can start it in the background, stop it, restart it, say where it listens and print the address to open
   it at with its key (see "Running in the background from the command line" in `docs/product/daemon-command-line.md`).
 - **A browser is not the application.** Closing a tab, or every tab, ends nothing: the daemon, every session and its
-  agent process, and every shell terminal run on until the daemon is stopped, and a browser opened later finds them
-  where they were. There is no
+  agent process, and every shell terminal keep running. A session taken over from another build can later be
+  interrupted when idle (see "Holders of other builds" in `docs/product/process-holders.md`). There is no
   quit gesture in a browser, no confirmation, and no background switch (see "Closing the window" in
   `docs/product/application-lifecycle.md`).
 - **A planned restart can preserve running sessions.** A regular stop interrupts every session and ends every shell

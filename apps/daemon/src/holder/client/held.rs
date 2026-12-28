@@ -72,6 +72,10 @@ impl HeldTerminal {
         }
     }
 
+    pub(crate) fn is_from_other_build(&self) -> bool {
+        self.link.welcome().build_id != crate::holder::build_id()
+    }
+
     pub fn pid(&self) -> ProcessId {
         self.pid
     }

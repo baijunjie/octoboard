@@ -538,6 +538,15 @@ impl Fan {
         self.lock().ring.tail(max_bytes)
     }
 
+    pub(super) fn has_interactive_client(&self) -> bool {
+        self.lock().has_interactive_client()
+    }
+
+    pub(super) fn freeze_if_unattended(&self, output: u64) -> bool {
+        let mut fan = self.lock();
+        fan.total == output && !fan.has_interactive_client() && fan.terminal.freeze()
+    }
+
     /// Freezes the screen; `true` when this call is the one that froze it.
     pub fn freeze(&self) -> bool {
         self.lock().terminal.freeze()
@@ -750,6 +759,10 @@ impl Fan {
 }
 
 impl State {
+    fn has_interactive_client(&self) -> bool {
+        !self.sizes.is_empty() || !self.displays.is_empty()
+    }
+
     /// Takes `data` into the parsed terminal, which answers the queries in it, under the rule of
     /// a replayed tail for the part of it that is still within one ([`Fan::begin_replay`]): the
     /// queries there are judged, at `now`, by how old the output was where the stretch between two

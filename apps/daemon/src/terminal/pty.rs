@@ -434,6 +434,18 @@ impl PtyCore {
         self.fan.freeze();
     }
 
+    /// Claims a fresh freeze only if the check still holds with input excluded.
+    pub(crate) fn freeze_if_unattended(&self, check: impl FnOnce() -> bool) -> bool {
+        let _input = self.lock_input();
+        let output = self.fan.total();
+        check() && self.fan.freeze_if_unattended(output)
+    }
+
+    pub(crate) fn thaw(&self) {
+        let _input = self.lock_input();
+        self.fan.discard_frozen();
+    }
+
     /// Freezes before a record without a process can become observable. The closure only updates
     /// storage; publishing happens after this returns. A failed update rolls back only this call's
     /// freeze, while the input lock keeps termination or another update from claiming that same
@@ -487,6 +499,10 @@ impl PtyCore {
     /// How many bytes this process has printed in all. A mark for [`Self::output_since`].
     pub fn output_total(&self) -> u64 {
         self.fan.total()
+    }
+
+    pub(crate) fn has_interactive_client(&self) -> bool {
+        self.fan.has_interactive_client()
     }
 
     /// Whether this terminal's parsed state holds a nonempty program title.
