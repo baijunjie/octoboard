@@ -40,6 +40,14 @@ test("Start here introduces collaboration immediately after the introduction, an
   assert.deepEqual(topGroups[0]?.items, ["index", "first-collaboration", "your-system"]);
 });
 
+test("the iOS installation and Direct connection guides are in their respective sidebar groups", () => {
+  for (const [label, slug] of [["Installation", "install/ios"], ["Remote connections", "direct-connection"]]) {
+    const group = topGroups.find((candidate) => candidate.label === label);
+    assert.ok(group, label);
+    assert.ok(slugsOf(group).includes(slug), `${slug} is listed in ${label}`);
+  }
+});
+
 test("every sidebar page is translated and every feature guide is listed in each language", () => {
   const listed = [...featureSlugs].sort();
   const all = topGroups.flatMap(slugsOf);

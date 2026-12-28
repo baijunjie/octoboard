@@ -3,6 +3,8 @@ title: "कमांड लाइन"
 description: "Linux सर्वर, Mac और Windows PC पर octoboardd की कमांड: Octoboard को शुरू करना, बंद करना और जाँचना, उसका ब्राउज़र पता प्रिंट करना, और उसका ब्राउज़र पोर्ट खोलना या बंद करना।"
 ---
 
+import DirectTerminal from "../../../snippets/hi/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/hi/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd वह प्रोग्राम है जो {productName} को
 
 Linux सर्वर पर कनेक्शन के तरीके के हिसाब से कमांड चुनें। Mac या Windows पर कनेक्शन की जानकारी <strong>सेटिंग्स › एक्सेस</strong> में भी मिलती है।
 
-- डेस्कटॉप ऐप के लिए <code dir="ltr">{commands.connection}</code> चलाएँ और QR कोड के नीचे की पूरी लाइन [रिमोट डिवाइस जोड़ें](../remote-connections/) फ़ॉर्म में पेस्ट करें।
+- [सीधा कनेक्शन](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — डेस्कटॉप ऐप के लिए <code dir="ltr">{commands.connection}</code> चलाएँ और QR कोड के नीचे की पूरी लाइन [रिमोट डिवाइस जोड़ें](../remote-connections/) फ़ॉर्म में पेस्ट करें।
 - ब्राउज़र के लिए <code dir="ltr">{commands.address}</code> चलाएँ और [SSH से ब्राउज़र में ऐक्सेस करें](../browser-over-ssh/) के चरण पूरे करें। पते में मौजूद साइन-इन कुंजी सुरक्षित रखें।
 
 ## octoboardd चलाएँ
@@ -22,6 +25,20 @@ Linux सर्वर पर कनेक्शन के तरीके के
   <Code code={commands.windowsStatus} lang="powershell" />
 
 कमांड उसी यूज़र के रूप में चलाएँ जो {productName} चलाता है। ये उस यूज़र के octoboardd पर काम करती हैं।
+
+<span id="direct-cli"></span>
+
+## सीधा कनेक्शन
+
+[सीधा कनेक्शन](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — डिवाइस और उनकी ID देखें
+- <code dir="ltr">{commands.directOff}</code> — पेयरिंग रखकर सभी को डिस्कनेक्ट करें
+- <code dir="ltr">{commands.directRevoke}</code> — पूरी डिवाइस ID से अनुमति रद्द करें
+
+<DirectAccess />
 
 ## कमांड
 

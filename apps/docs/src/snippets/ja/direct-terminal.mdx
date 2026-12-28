@@ -1,0 +1,11 @@
+import { commands } from "../../commands.ts";
+
+ホストを起動して接続を許可し、サービスがオンラインになってからペアリングします。
+
+- <code dir="ltr">{commands.start}</code>
+- <code dir="ltr">{commands.directOn}</code> — 直接接続を有効化
+- <code dir="ltr">{commands.directStatus}</code> — サービスの接続状態を確認
+- <code dir="ltr">{commands.directPair}</code> — QR コードを表示
+- <code dir="ltr">{commands.directPairText}</code> — 代わりに非公開のリンクを出力
+
+ターミナルを開いたまま 6 桁を照合して承認します。<kbd dir="ltr">Ctrl+C</kbd> で招待を取り消せます。

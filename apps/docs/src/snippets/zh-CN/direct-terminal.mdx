@@ -1,0 +1,11 @@
+import { commands } from "../../commands.ts";
+
+先启动主机上的服务并开启直连，等状态显示在线后再配对。
+
+- <code dir="ltr">{commands.start}</code>
+- <code dir="ltr">{commands.directOn}</code> — 开启直连
+- <code dir="ltr">{commands.directStatus}</code> — 查看服务是否在线
+- <code dir="ltr">{commands.directPair}</code> — 显示配对二维码
+- <code dir="ltr">{commands.directPairText}</code> — 改为输出配对链接，请勿公开
+
+保持终端打开，核对两端六位码后再批准。按 <kbd dir="ltr">Ctrl+C</kbd> 可取消邀请。

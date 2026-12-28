@@ -3,6 +3,8 @@ title: "Línea de comandos"
 description: "Los comandos de octoboardd en un servidor Linux, un Mac y un PC con Windows: iniciar, detener y comprobar Octoboard, mostrar la dirección del navegador y abrir o cerrar el puerto del navegador."
 ---
 
+import DirectTerminal from "../../../snippets/es/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/es/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd es el programa que ejecuta {productName} (la app lo llama el servicio
 
 En un servidor Linux, usa el comando para tu método de conexión. En Mac o Windows, también puedes obtener los datos en <strong>Ajustes › Acceso</strong>.
 
-- Para la aplicación de escritorio, ejecuta <code dir="ltr">{commands.connection}</code> y pega la línea completa bajo el código QR en el formulario [Añadir dispositivo remoto](../remote-connections/).
+- [Conexión directa](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Para la aplicación de escritorio, ejecuta <code dir="ltr">{commands.connection}</code> y pega la línea completa bajo el código QR en el formulario [Añadir dispositivo remoto](../remote-connections/).
 - Para el navegador, ejecuta <code dir="ltr">{commands.address}</code> y sigue [Acceso por navegador con SSH](../browser-over-ssh/). No compartas la clave de acceso que contiene la dirección.
 
 ## Ejecutar octoboardd
@@ -22,6 +25,20 @@ En un servidor Linux, usa el comando para tu método de conexión. En Mac o Wind
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el octoboardd de ese usuario.
+
+<span id="direct-cli"></span>
+
+## Conexión directa
+
+[Conexión directa](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Enumerar dispositivos e identificadores
+- <code dir="ltr">{commands.directOff}</code> — Desconectar todos sin perder los emparejamientos
+- <code dir="ltr">{commands.directRevoke}</code> — Revocar un dispositivo con su identificador completo
+
+<DirectAccess />
 
 ## Comandos
 

@@ -3,6 +3,7 @@ title: "الاتصال مباشرةً عبر SSH"
 description: "إذا كان الجهازان على الشبكة نفسها أو أمكنك تسجيل الدخول إلى الخادم عبر SSH، فاتصل مباشرةً. افتح Octoboard على جهاز Mac أو Windows الذي تعمل عليه."
 ---
 
+import DirectPrivacy from "../../../snippets/ar/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/ar/remote-host.mdx";
@@ -59,6 +60,6 @@ import Connect from "../../../snippets/ar/remote-login.mdx";
 
 ## الاتصال المباشر
 
-في **الإعدادات › الوصول › الاتصال المباشر**، فعّل **السماح بالاتصال المباشر** واختر **إقران جهاز**. امسح رمز QR أو الصق الرابط على الجهاز الآخر. لا توافق إلا إذا تطابق الرمزان. يستطيع الجهاز تنفيذ الأوامر والوصول إلى الملفات بصلاحياتك.
+[الاتصال المباشر](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-ترى خدمة الاتصال عنواني IP والتوقيت ومعرّفات الغرف والعناوين المرشحة ومفاتيح الهوية العامة وبصمات الشهادات المؤقتة. يمكنها تمييز اتصالات أجهزة مختلفة بهذا الكمبيوتر. ترى خدمة STUN عناوين IP المصدر والتوقيت. لا تمرر أي من الخدمتين الجلسات أو الملفات.
+<DirectPrivacy />

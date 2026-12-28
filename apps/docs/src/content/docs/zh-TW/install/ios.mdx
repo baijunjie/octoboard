@@ -1,0 +1,30 @@
+---
+title: "iPhone / iPad (TestFlight)"
+description: "在搭載 iOS 18 或 iPadOS 18 以上版本的 iPhone 或 iPad 安裝測試版。需要 TestFlight 邀請與可用的測試版本。"
+---
+
+import DirectHost from "../../../../snippets/zh-TW/direct-host.mdx";
+import { commands, productName } from "../../../../commands.ts";
+
+在搭載 iOS 18 或 iPadOS 18 以上版本的 iPhone 或 iPad 安裝測試版。需要 TestFlight 邀請與可用的測試版本。
+
+## TestFlight
+
+從 App Store 安裝 <a href={commands.testFlight}>TestFlight</a>。在此裝置開啟並接受邀請，再到 TestFlight 安裝 {productName}。日後也在這裡更新。
+
+## 直連
+
+- [macOS / Windows](../../direct-connection/)
+
+  <DirectHost />
+- [Linux](../../direct-connection/#linux)
+
+1. 在<strong>裝置</strong>頁面點<strong>+</strong>，掃描主機的 QR 碼或貼上連結。確認主機與服務後要求配對。保持 App 在前景，核對兩端六位數代碼後才在主機核准。
+2. 連上已儲存的電腦，在工作區開啟工作階段。專案仍在電腦上執行。返回 App 後，若已上鎖，請解鎖以重新連線。
+
+## SSH
+
+如要使用 SSH，點<strong>+</strong>選擇<strong>SSH 連結</strong>。信任主機前，請與電腦上的主機指紋比對。
+
+- [直接透過 SSH 連線](../../remote-connections/)
+- [安全設定](../../remote-security/)

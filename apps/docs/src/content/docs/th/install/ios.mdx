@@ -1,0 +1,30 @@
+---
+title: "iPhone / iPad (TestFlight)"
+description: "ติดตั้งรุ่นเบต้าบน iPhone หรือ iPad ที่ใช้ iOS หรือ iPadOS 18 ขึ้นไป ต้องมีคำเชิญ TestFlight และบิลด์ที่พร้อมทดสอบ"
+---
+
+import DirectHost from "../../../../snippets/th/direct-host.mdx";
+import { commands, productName } from "../../../../commands.ts";
+
+ติดตั้งรุ่นเบต้าบน iPhone หรือ iPad ที่ใช้ iOS หรือ iPadOS 18 ขึ้นไป ต้องมีคำเชิญ TestFlight และบิลด์ที่พร้อมทดสอบ
+
+## TestFlight
+
+ติดตั้ง <a href={commands.testFlight}>TestFlight</a> จาก App Store เปิดและยอมรับคำเชิญบนอุปกรณ์นี้ แล้วติดตั้งและอัปเดต {productName} ผ่าน TestFlight
+
+## การเชื่อมต่อโดยตรง
+
+- [macOS / Windows](../../direct-connection/)
+
+  <DirectHost />
+- [Linux](../../direct-connection/#linux)
+
+1. ในแท็บ<strong>อุปกรณ์</strong> แตะ <strong>+</strong> เพื่อสแกนรหัส QR ของโฮสต์หรือวางลิงก์ ตรวจสอบโฮสต์และบริการแล้วขอจับคู่ เปิดแอปค้างไว้และเทียบรหัสทั้งหกหลักก่อนอนุมัติบนโฮสต์
+2. เชื่อมต่อคอมพิวเตอร์ที่บันทึกไว้และเปิดเซสชันในพื้นที่ทำงาน โปรเจกต์ยังอยู่บนคอมพิวเตอร์ เมื่อกลับมาให้ปลดล็อกแอปเพื่อเชื่อมต่ออีกครั้ง
+
+## SSH
+
+หากใช้ SSH ให้แตะ <strong>+</strong> แล้วเลือก<strong>ลิงก์ SSH</strong> เทียบลายนิ้วมือกับบนคอมพิวเตอร์ก่อนเชื่อถือ
+
+- [เชื่อมต่อโดยตรงผ่าน SSH](../../remote-connections/)
+- [การตั้งค่าความปลอดภัย](../../remote-security/)

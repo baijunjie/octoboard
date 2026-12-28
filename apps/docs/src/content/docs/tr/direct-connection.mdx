@@ -1,0 +1,46 @@
+---
+title: "Doğrudan bağlantı"
+description: "SSH açmadan başka bir bilgisayar, iPhone veya iPad ile bağlanın."
+---
+
+import DirectTerminal from "../../../snippets/tr/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/tr/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/tr/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/tr/direct-trouble.mdx";
+import DirectHost from "../../../snippets/tr/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+SSH açmadan başka bir bilgisayar, iPhone veya iPad ile bağlanın. Ana bilgisayarı uyanık ve {productName}’u açık tutun. İki taraf da doğrudan bağlantıyı desteklemelidir. Masaüstünde <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> buna bir örnektir.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. Diğer bilgisayarda uzak cihaz ekleyip özel bağlantıyı yapıştırın. Bilgisayarı ve hizmeti doğrulayıp eşleştirme isteyin. Yalnızca altı rakam da eşleşiyorsa ana bilgisayarda onaylayın.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Doğrudan bağlantı destekleyen bir sürüm kullanın. Linux betası gerekiyorsa şu komutla yükleyin.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Komut satırı](../command-line/#direct-cli)
+
+## Güvenlik ayarları
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Eşleştirme veya yeniden bağlanma neden başarısız oluyor?
+
+<DirectTrouble />
+
+Yalnızca ana bilgisayardan erişilen yerel siteleri açmak için SSH kullanın.
+
+- [Doğrudan SSH ile bağlanma](../remote-connections/)
+- [Sık sorulan sorular](../remote-faq/)

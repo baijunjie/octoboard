@@ -3,6 +3,8 @@ title: "Command line"
 description: "The octoboardd commands on a Linux server, a Mac and a Windows PC: start, stop and check Octoboard, print its browser address, and open or close its browser port."
 ---
 
+import DirectTerminal from "../../snippets/en/direct-terminal.mdx";
+import DirectAccess from "../../snippets/en/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd is the program that runs {productName} (the app calls it the daemon).
 
 If you use a Linux server, choose the command for the way you want to connect. On a Mac or Windows PC, you can also get connection details in <strong>Settings › Access › Browser and SSH</strong>.
 
-- For the desktop app, run <code dir="ltr">{commands.connection}</code> and paste the whole line below the QR code into the [Add remote device form](../remote-connections/).
+- [Direct connection](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — For the desktop app, run <code dir="ltr">{commands.connection}</code> and paste the whole line below the QR code into the [Add remote device form](../remote-connections/).
 - For the browser, run <code dir="ltr">{commands.address}</code> and use the address and command as shown in [Browser over SSH](../browser-over-ssh/). Keep the sign-in key in the address private.
 
 ## Run octoboardd
@@ -22,6 +25,20 @@ If you use a Linux server, choose the command for the way you want to connect. O
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Run the commands as the user who runs {productName}. They act on that user's octoboardd.
+
+<span id="direct-cli"></span>
+
+## Direct connection
+
+[Direct connection](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — List devices and their IDs
+- <code dir="ltr">{commands.directOff}</code> — Disconnect all devices but keep pairings
+- <code dir="ltr">{commands.directRevoke}</code> — Revoke one device using its full ID
+
+<DirectAccess />
 
 ## Commands
 

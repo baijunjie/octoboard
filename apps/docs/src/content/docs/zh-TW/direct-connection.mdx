@@ -1,0 +1,46 @@
+---
+title: "直連"
+description: "從另一台電腦、iPhone 或 iPad 連線，不必開啟 SSH。"
+---
+
+import DirectTerminal from "../../../snippets/zh-TW/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/zh-TW/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/zh-TW/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/zh-TW/direct-trouble.mdx";
+import DirectHost from "../../../snippets/zh-TW/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+從另一台電腦、iPhone 或 iPad 連線，不必開啟 SSH。請讓主機保持喚醒並執行 {productName}。兩端均需支援直連，例如桌面版 <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>。
+
+## macOS / Windows
+
+1. <DirectHost />
+2. 在另一台電腦新增遠端裝置，貼上配對連結。請勿公開連結。確認電腦與服務後要求配對。兩端的六位數代碼完全相同才在主機允許配對。
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+請使用支援直連的版本。如需 Linux 測試版，可用以下指令安裝。
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[命令列](../command-line/#direct-cli)
+
+## 安全設定
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## 為何無法配對或重新連線？
+
+<DirectTrouble />
+
+若要開啟僅限主機本機存取的網頁，請使用 SSH。
+
+- [直接透過 SSH 連線](../remote-connections/)
+- [常見問題](../remote-faq/)

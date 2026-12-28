@@ -1,0 +1,46 @@
+---
+title: "सीधा कनेक्शन"
+description: "SSH चालू किए बिना दूसरे कंप्यूटर, iPhone या iPad से जुड़ें।"
+---
+
+import DirectTerminal from "../../../snippets/hi/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/hi/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/hi/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/hi/direct-trouble.mdx";
+import DirectHost from "../../../snippets/hi/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+SSH चालू किए बिना दूसरे कंप्यूटर, iPhone या iPad से जुड़ें। होस्ट को स्लीप में न जाने दें और {productName} चालू रखें। दोनों ओर सीधे कनेक्शन का समर्थन होना चाहिए, जैसे डेस्कटॉप संस्करण <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> में है।
+
+## macOS / Windows
+
+1. <DirectHost />
+2. दूसरे कंप्यूटर पर रिमोट डिवाइस जोड़ें और निजी लिंक पेस्ट करें। होस्ट और सेवा जाँचकर पेयरिंग का अनुरोध करें। सभी छह अंक मिलने पर ही होस्ट पर अनुमति दें।
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+सीधे कनेक्शन वाला संस्करण इस्तेमाल करें। Linux बीटा चाहिए तो इस कमांड से इंस्टॉल करें।
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[कमांड लाइन](../command-line/#direct-cli)
+
+## सुरक्षा सेटिंग
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## पेयरिंग या दोबारा कनेक्शन क्यों विफल होता है?
+
+<DirectTrouble />
+
+सिर्फ़ होस्ट पर उपलब्ध स्थानीय साइट खोलने के लिए SSH इस्तेमाल करें।
+
+- [SSH से सीधे कनेक्ट करें](../remote-connections/)
+- [अक्सर पूछे जाने वाले सवाल](../remote-faq/)

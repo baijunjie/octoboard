@@ -1,0 +1,30 @@
+---
+title: "iPhone / iPad (TestFlight)"
+description: "Installiere die Beta auf einem iPhone oder iPad ab iOS oder iPadOS 18. Du brauchst eine TestFlight-Einladung und einen verfügbaren Build."
+---
+
+import DirectHost from "../../../../snippets/de/direct-host.mdx";
+import { commands, productName } from "../../../../commands.ts";
+
+Installiere die Beta auf einem iPhone oder iPad ab iOS oder iPadOS 18. Du brauchst eine TestFlight-Einladung und einen verfügbaren Build.
+
+## TestFlight
+
+Installiere <a href={commands.testFlight}>TestFlight</a> aus dem App Store. Nimm die Einladung auf diesem Gerät an. Installiere und aktualisiere {productName} in TestFlight.
+
+## Direktverbindung
+
+- [macOS / Windows](../../direct-connection/)
+
+  <DirectHost />
+- [Linux](../../direct-connection/#linux)
+
+1. Tippe unter <strong>Geräte</strong> auf <strong>+</strong> und scanne den QR-Code des Hosts oder füge den Link ein. Prüfe Host und Dienst und fordere die Kopplung an. Lass die App offen und vergleiche vor der Bestätigung am Host alle sechs Ziffern.
+2. Verbinde dich mit dem gespeicherten Computer und öffne eine Sitzung im Arbeitsbereich. Das Projekt bleibt auf dem Computer. Entsperre bei der Rückkehr die App, um dich erneut zu verbinden.
+
+## SSH
+
+Für SSH wähle unter <strong>+</strong> den <strong>SSH-Link</strong>. Vergleiche den Fingerabdruck mit dem auf dem Host, bevor du ihm vertraust.
+
+- [Direkt per SSH verbinden](../../remote-connections/)
+- [Sicherheitseinstellungen](../../remote-security/)

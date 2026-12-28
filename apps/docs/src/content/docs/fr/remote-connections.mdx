@@ -3,6 +3,7 @@ title: "Connexion directe par SSH"
 description: "Si les deux ordinateurs sont sur le même réseau ou que vous pouvez déjà vous connecter au serveur par SSH, connectez-vous directement. Ouvrez Octoboard sur le Mac ou le PC Windows que vous avez sous la main."
 ---
 
+import DirectPrivacy from "../../../snippets/fr/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/fr/remote-host.mdx";
@@ -59,6 +60,6 @@ Après avoir vérifié que la connexion par clé fonctionne, suivez les étapes 
 
 ## Connexion directe
 
-Dans **Réglages › Accès › Connexion directe**, activez **Autoriser les connexions directes** et choisissez **Jumeler un appareil**. Scannez le code QR ou collez le lien sur l’autre appareil. N’autorisez le jumelage que si les codes correspondent. L’appareil peut exécuter des commandes et accéder aux fichiers en votre nom.
+[Connexion directe](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-Le service de connexion voit les deux IP, les horaires, les identifiants de salle, les adresses candidates, les clés publiques d’identité et les empreintes des certificats temporaires. Il reconnaît les connexions de différents appareils à cet ordinateur. STUN voit les IP sources et les horaires. Aucun des deux ne relaie les sessions ni les fichiers.
+<DirectPrivacy />

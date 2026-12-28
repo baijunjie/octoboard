@@ -3,10 +3,17 @@ title: "Настройки безопасности"
 description: "Проверьте подлинность хоста, управляйте ключами SSH, отключите вход по паролю или отзовите доступ."
 ---
 
+import DirectAccess from "../../../snippets/ru/direct-access.mdx";
 import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 При первом подключении проверьте подлинность хоста. Перед [отключением входа по паролю](#отключить-вход-по-паролю) убедитесь, что вход по ключу работает. Для начала прочтите, [как выбрать способ подключения](../choose-how-to-connect/).
+
+## Прямое подключение
+
+<DirectAccess />
+
+[Прямое подключение](../direct-connection/) · [Командная строка](../command-line/#direct-cli)
 
 ## Защита ключа браузера
 

@@ -3,6 +3,8 @@ title: "Dòng lệnh"
 description: "Các lệnh của octoboardd trên máy chủ Linux, máy Mac và máy tính Windows: khởi động, dừng và kiểm tra Octoboard, in địa chỉ trình duyệt của nó, mở hoặc đóng cổng trình duyệt của nó."
 ---
 
+import DirectTerminal from "../../../snippets/vi/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/vi/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd là chương trình chạy {productName} (ứng dụng gọi nó là 
 
 Trên máy chủ Linux, chọn lệnh theo cách kết nối. Trên Mac hoặc Windows, bạn cũng có thể lấy thông tin từ <strong>Cài đặt › Truy cập</strong>.
 
-- Với ứng dụng máy tính, chạy <code dir="ltr">{commands.connection}</code> và dán cả dòng dưới mã QR vào [biểu mẫu thêm thiết bị từ xa](../remote-connections/).
+- [Kết nối trực tiếp](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Với ứng dụng máy tính, chạy <code dir="ltr">{commands.connection}</code> và dán cả dòng dưới mã QR vào [biểu mẫu thêm thiết bị từ xa](../remote-connections/).
 - Với trình duyệt, chạy <code dir="ltr">{commands.address}</code> và làm theo [Truy cập bằng trình duyệt qua SSH](../browser-over-ssh/). Giữ kín khóa đăng nhập trong địa chỉ.
 
 ## Chạy octoboardd
@@ -22,6 +25,20 @@ Trên máy chủ Linux, chọn lệnh theo cách kết nối. Trên Mac hoặc W
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Chạy các lệnh với tư cách người dùng đang chạy {productName}. Các lệnh tác động lên octoboardd của người dùng đó.
+
+<span id="direct-cli"></span>
+
+## Kết nối trực tiếp
+
+[Kết nối trực tiếp](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Liệt kê thiết bị và ID
+- <code dir="ltr">{commands.directOff}</code> — Ngắt tất cả nhưng giữ ghép đôi
+- <code dir="ltr">{commands.directRevoke}</code> — Thu hồi bằng ID thiết bị đầy đủ
+
+<DirectAccess />
 
 ## Lệnh
 

@@ -3,6 +3,8 @@ title: "Командная строка"
 description: "Команды octoboardd на сервере Linux, на Mac и на компьютере с Windows: запустить, остановить и проверить Octoboard, вывести его адрес для браузера, открыть или закрыть его порт браузера."
 ---
 
+import DirectTerminal from "../../../snippets/ru/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/ru/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd — программа, которая запускает {productNam
 
 На сервере Linux выберите команду по способу подключения. На Mac или Windows сведения также доступны в разделе <strong>Настройки › Доступ</strong>.
 
-- Для настольного приложения выполните <code dir="ltr">{commands.connection}</code> и вставьте всю строку под QR-кодом в форму [Добавить удалённое устройство](../remote-connections/).
+- [Прямое подключение](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Для настольного приложения выполните <code dir="ltr">{commands.connection}</code> и вставьте всю строку под QR-кодом в форму [Добавить удалённое устройство](../remote-connections/).
 - Для браузера выполните <code dir="ltr">{commands.address}</code> и следуйте [инструкции по доступу через SSH](../browser-over-ssh/). Храните ключ входа из адреса в секрете.
 
 ## Запуск octoboardd
@@ -22,6 +25,20 @@ octoboardd — программа, которая запускает {productNam
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Выполняйте команды от имени пользователя, который запускает {productName}. Они действуют на octoboardd этого пользователя.
+
+<span id="direct-cli"></span>
+
+## Прямое подключение
+
+[Прямое подключение](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Показать устройства и их ID
+- <code dir="ltr">{commands.directOff}</code> — Отключить все устройства, сохранив пары
+- <code dir="ltr">{commands.directRevoke}</code> — Отозвать доступ по полному ID устройства
+
+<DirectAccess />
 
 ## Команды
 

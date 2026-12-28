@@ -1,0 +1,46 @@
+---
+title: "Direct connection"
+description: "Connect from another computer, iPhone or iPad without enabling SSH."
+---
+
+import DirectTerminal from "../../snippets/en/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../snippets/en/direct-access.mdx";
+import DirectPrivacy from "../../snippets/en/direct-privacy.mdx";
+import DirectTrouble from "../../snippets/en/direct-trouble.mdx";
+import DirectHost from "../../snippets/en/direct-host.mdx";
+import { commands, downloads, productName } from "../../commands.ts";
+
+Connect from another computer, iPhone or iPad without enabling SSH. Keep the host awake and running {productName}. Both ends need a version with direct connection support, such as <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> on desktop.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. On the other computer, add a remote device and paste the private pairing link. Check the computer and service before requesting pairing. Compare all six digits and approve on the host only if they match.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Use a build with direct connection support. If you need the Linux beta, install it with the command below.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Command line](../command-line/#direct-cli)
+
+## Security settings
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Why can’t I pair or reconnect?
+
+<DirectTrouble />
+
+Use SSH to open a site that only listens on the host’s loopback address.
+
+- [Connect directly over SSH](../remote-connections/)
+- [Troubleshooting](../remote-faq/)

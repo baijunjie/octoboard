@@ -1,0 +1,11 @@
+import { commands } from "../../commands.ts";
+
+Start the host, enable access and wait until the service is online before pairing.
+
+- <code dir="ltr">{commands.start}</code>
+- <code dir="ltr">{commands.directOn}</code> — Enable access
+- <code dir="ltr">{commands.directStatus}</code> — Check whether the service is online
+- <code dir="ltr">{commands.directPair}</code> — Show a QR code
+- <code dir="ltr">{commands.directPairText}</code> — Print a private link instead
+
+Keep the terminal open. Compare all six digits before approving. <kbd dir="ltr">Ctrl+C</kbd> cancels the invitation.

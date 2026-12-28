@@ -1,0 +1,46 @@
+---
+title: "直接接続"
+description: "SSH を有効にせず、別のコンピュータや iPhone、iPad から接続できます。"
+---
+
+import DirectTerminal from "../../../snippets/ja/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/ja/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/ja/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/ja/direct-trouble.mdx";
+import DirectHost from "../../../snippets/ja/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+SSH を有効にせず、別のコンピュータや iPhone、iPad から接続できます。ホストをスリープさせず、{productName} を起動しておきます。両側で直接接続に対応したバージョン（デスクトップ版 <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> など）が必要です。
+
+## macOS / Windows
+
+1. <DirectHost />
+2. 別のコンピュータでリモートデバイスを追加し、非公開のリンクを貼り付けます。接続先とサービスを確認してペアリングをリクエストします。双方のコードが 6 桁すべて一致した場合のみホストで許可します。
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+直接接続に対応するバージョンを使います。Linux ベータ版が必要な場合は次のコマンドでインストールします。
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[コマンドライン](../command-line/#direct-cli)
+
+## セキュリティ設定
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## ペアリングや再接続ができないときは？
+
+<DirectTrouble />
+
+ホスト内からしか開けないローカルサイトには SSH を使います。
+
+- [SSH で直接接続](../remote-connections/)
+- [よくある質問](../remote-faq/)

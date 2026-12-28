@@ -3,6 +3,8 @@ title: "Ligne de commande"
 description: "Les commandes d’octoboardd sur un serveur Linux, un Mac et un PC Windows : démarrer, arrêter et vérifier Octoboard, afficher son adresse de navigateur et ouvrir ou fermer son port du navigateur."
 ---
 
+import DirectTerminal from "../../../snippets/fr/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/fr/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd est le programme qui exécute {productName} (l’app l’appelle le s
 
 Sur un serveur Linux, choisissez la commande adaptée à votre connexion. Sur Mac ou Windows, récupérez aussi les informations dans <strong>Réglages › Accès</strong>.
 
-- Pour l’application de bureau, exécutez <code dir="ltr">{commands.connection}</code> et collez la ligne sous le code QR dans [Ajouter un appareil distant](../remote-connections/).
+- [Connexion directe](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Pour l’application de bureau, exécutez <code dir="ltr">{commands.connection}</code> et collez la ligne sous le code QR dans [Ajouter un appareil distant](../remote-connections/).
 - Pour le navigateur, exécutez <code dir="ltr">{commands.address}</code> et suivez [Accès par navigateur via SSH](../browser-over-ssh/). Gardez secrète la clé de connexion figurant dans l’adresse.
 
 ## Exécuter octoboardd
@@ -22,6 +25,20 @@ Sur un serveur Linux, choisissez la commande adaptée à votre connexion. Sur Ma
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Exécutez les commandes sous le compte de l’utilisateur qui exécute {productName}. Elles agissent sur l’octoboardd de cet utilisateur.
+
+<span id="direct-cli"></span>
+
+## Connexion directe
+
+[Connexion directe](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Lister les appareils et leurs identifiants
+- <code dir="ltr">{commands.directOff}</code> — Déconnecter tous les appareils sans perdre les jumelages
+- <code dir="ltr">{commands.directRevoke}</code> — Révoquer un appareil avec son identifiant complet
+
+<DirectAccess />
 
 ## Commandes
 

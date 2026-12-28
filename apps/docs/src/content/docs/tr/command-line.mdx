@@ -3,6 +3,8 @@ title: "Komut satırı"
 description: "Bir Linux sunucusunda, Mac’te ve Windows bilgisayarda octoboardd komutları: Octoboard’u başlatma, durdurma ve denetleme, tarayıcı adresini yazdırma, tarayıcı bağlantı noktasını açma veya kapatma."
 ---
 
+import DirectTerminal from "../../../snippets/tr/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/tr/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd, {productName}’u çalıştıran programdır (uygulama ona “hizmet
 
 Linux sunucusunda bağlantı yönteminizin komutunu seçin. Mac veya Windows’ta ayrıntıları <strong>Ayarlar › Erişim</strong> bölümünde de bulabilirsiniz.
 
-- Masaüstü uygulaması için <code dir="ltr">{commands.connection}</code> çalıştırıp QR kodunun altındaki satırın tamamını [Uzak cihaz ekle](../remote-connections/) formuna yapıştırın.
+- [Doğrudan bağlantı](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Masaüstü uygulaması için <code dir="ltr">{commands.connection}</code> çalıştırıp QR kodunun altındaki satırın tamamını [Uzak cihaz ekle](../remote-connections/) formuna yapıştırın.
 - Tarayıcı için <code dir="ltr">{commands.address}</code> çalıştırıp [SSH ile tarayıcıdan erişme](../browser-over-ssh/) adımlarını izleyin. Adresteki giriş anahtarını gizli tutun.
 
 ## octoboardd’yi çalıştırma
@@ -22,6 +25,20 @@ Linux sunucusunda bağlantı yönteminizin komutunu seçin. Mac veya Windows’t
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalıştırın. Bunlar o kullanıcının octoboardd’si üzerinde işlem yapar.
+
+<span id="direct-cli"></span>
+
+## Doğrudan bağlantı
+
+[Doğrudan bağlantı](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Cihazları ve kimliklerini listele
+- <code dir="ltr">{commands.directOff}</code> — Eşleşmeleri koruyarak tüm bağlantıları kes
+- <code dir="ltr">{commands.directRevoke}</code> — Tam cihaz kimliğiyle erişimi iptal et
+
+<DirectAccess />
 
 ## Komutlar
 

@@ -3,6 +3,8 @@ title: "Baris perintah"
 description: "Perintah octoboardd di server Linux, Mac, dan PC Windows: memulai, menghentikan, dan memeriksa Octoboard, mencetak alamat browser-nya, serta membuka atau menutup port browser-nya."
 ---
 
+import DirectTerminal from "../../../snippets/id/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/id/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd adalah program yang menjalankan {productName} (aplikasi menyebutnya d
 
 Pada server Linux, pilih perintah sesuai cara terhubung yang Anda inginkan. Pada Mac atau Windows, detail koneksi juga ada di <strong>Pengaturan › Akses</strong>.
 
-- Untuk aplikasi desktop, jalankan <code dir="ltr">{commands.connection}</code> dan tempel seluruh baris di bawah kode QR ke [formulir penambahan perangkat jarak jauh](../remote-connections/).
+- [Koneksi langsung](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Untuk aplikasi desktop, jalankan <code dir="ltr">{commands.connection}</code> dan tempel seluruh baris di bawah kode QR ke [formulir penambahan perangkat jarak jauh](../remote-connections/).
 - Untuk browser, jalankan <code dir="ltr">{commands.address}</code> dan ikuti [Akses browser lewat SSH](../browser-over-ssh/). Jaga kerahasiaan kunci login di alamat tersebut.
 
 ## Menjalankan octoboardd
@@ -22,6 +25,20 @@ Pada server Linux, pilih perintah sesuai cara terhubung yang Anda inginkan. Pada
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini bekerja pada octoboardd milik pengguna itu.
+
+<span id="direct-cli"></span>
+
+## Koneksi langsung
+
+[Koneksi langsung](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Lihat perangkat dan ID
+- <code dir="ltr">{commands.directOff}</code> — Putuskan semua tanpa menghapus pasangan
+- <code dir="ltr">{commands.directRevoke}</code> — Cabut akses dengan ID perangkat lengkap
+
+<DirectAccess />
 
 ## Perintah
 

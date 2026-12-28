@@ -3,10 +3,17 @@ title: "安全设置"
 description: "核对主机身份，管理 SSH 密钥，关闭密码登录或撤销授权。"
 ---
 
+import DirectAccess from "../../../snippets/zh-CN/direct-access.mdx";
 import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 首次连接时，请先核对主机身份。确认密钥能正常登录后，再考虑[关闭密码登录](#关闭密码登录)。如果只是想连接另一台电脑，可以先看[如何选择连接方式](../choose-how-to-connect/)。
+
+## 直连
+
+<DirectAccess />
+
+[直连](../direct-connection/) · [命令行](../command-line/#direct-cli)
 
 ## 保护浏览器密钥
 

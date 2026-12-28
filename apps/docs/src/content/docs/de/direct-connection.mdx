@@ -1,0 +1,46 @@
+---
+title: "Direktverbindung"
+description: "Verbinde einen weiteren Computer, ein iPhone oder iPad ohne SSH."
+---
+
+import DirectTerminal from "../../../snippets/de/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/de/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/de/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/de/direct-trouble.mdx";
+import DirectHost from "../../../snippets/de/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Verbinde einen weiteren Computer, ein iPhone oder iPad ohne SSH. Lass den Host wach und {productName} geöffnet. Beide Seiten müssen Direktverbindungen unterstützen, etwa mit Desktop-Version <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. Füge am anderen Computer ein Remotegerät hinzu und füge den privaten Link ein. Prüfe Host und Dienst und fordere die Kopplung an. Bestätige am Host nur, wenn alle sechs Ziffern übereinstimmen.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Nutze eine Version mit Direktverbindung. Falls du die Linux-Beta brauchst, installiere sie mit diesem Befehl.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Befehlszeile](../command-line/#direct-cli)
+
+## Sicherheitseinstellungen
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Warum scheitert die Kopplung oder der erneute Verbindungsaufbau?
+
+<DirectTrouble />
+
+Für Webseiten, die nur lokal auf dem Host erreichbar sind, nutze SSH.
+
+- [Direkt per SSH verbinden](../remote-connections/)
+- [Häufig gestellte Fragen](../remote-faq/)

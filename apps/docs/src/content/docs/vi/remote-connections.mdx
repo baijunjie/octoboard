@@ -3,6 +3,7 @@ title: "Kết nối trực tiếp qua SSH"
 description: "Nếu hai máy cùng mạng hoặc bạn đã đăng nhập được qua SSH, hãy kết nối trực tiếp. Mở Octoboard trên máy Mac hoặc Windows bạn đang sử dụng."
 ---
 
+import DirectPrivacy from "../../../snippets/vi/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/vi/remote-host.mdx";
@@ -59,6 +60,6 @@ Kiểm tra xem bạn có thể đăng nhập bằng khóa không, rồi làm the
 
 ## Kết nối trực tiếp
 
-Trong **Cài đặt › Truy cập › Kết nối trực tiếp**, bật **Cho phép kết nối trực tiếp** rồi chọn **Ghép đôi thiết bị**. Quét mã QR hoặc dán liên kết trên thiết bị kia. Chỉ cho phép khi hai mã khớp nhau. Thiết bị có thể chạy lệnh và truy cập tệp bằng quyền của bạn.
+[Kết nối trực tiếp](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-Dịch vụ kết nối thấy cả hai IP, thời gian, ID phòng, địa chỉ đề xuất, khóa nhận dạng công khai và dấu vân tay chứng chỉ tạm thời. Dịch vụ có thể nhận ra các thiết bị khác nhau kết nối với máy tính này. STUN thấy IP nguồn và thời gian. Cả hai đều không chuyển tiếp phiên hay tệp.
+<DirectPrivacy />

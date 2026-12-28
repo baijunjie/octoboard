@@ -3,6 +3,8 @@ title: "命令行"
 description: "Linux 服务器、Mac 和 Windows 电脑上的 octoboardd 命令：启动、停止和检查 Octoboard，输出它的浏览器地址，以及打开或关闭它的浏览器端口。"
 ---
 
+import DirectTerminal from "../../../snippets/zh-CN/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/zh-CN/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
 
 如果你用的是 Linux 服务器，可以先根据连接方式选择命令。在 Mac 或 Windows 上，也可以直接打开<strong>设置 › 访问 › 浏览器和 SSH</strong>获取连接信息。
 
-- 用桌面应用，运行 <code dir="ltr">{commands.connection}</code>，把二维码下方的整行文字粘贴到[添加远程设备](../remote-connections/)的表单里。
+- [直连](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — 用桌面应用，运行 <code dir="ltr">{commands.connection}</code>，把二维码下方的整行文字粘贴到[添加远程设备](../remote-connections/)的表单里。
 - 用浏览器，运行 <code dir="ltr">{commands.address}</code>，按[通过 SSH 访问](../browser-over-ssh/)使用输出的网址和命令。网址里含有登录密钥，请妥善保管。
 
 ## 运行 octoboardd
@@ -22,6 +25,20 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
   <Code code={commands.windowsStatus} lang="powershell" />
 
 请以运行 {productName} 的用户身份运行这些命令。它们作用于该用户的 octoboardd。
+
+<span id="direct-cli"></span>
+
+## 直连
+
+[直连](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — 列出设备及其 ID
+- <code dir="ltr">{commands.directOff}</code> — 断开所有直连设备，保留配对
+- <code dir="ltr">{commands.directRevoke}</code> — 使用完整设备 ID 撤销配对
+
+<DirectAccess />
 
 ## 命令
 

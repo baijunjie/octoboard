@@ -254,7 +254,7 @@ export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
   {
     label: installation.en,
     translations: installation,
-    items: ["install/macos", "install/windows", "install/linux", "command-line"],
+    items: ["install/macos", "install/windows", "install/linux", "install/ios", "command-line"],
   },
   {
     label: features.en,
@@ -297,6 +297,7 @@ export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
     translations: remoteConnections,
     items: [
       "choose-how-to-connect",
+      "direct-connection",
       {
         label: desktopAccess.en,
         translations: desktopAccess,

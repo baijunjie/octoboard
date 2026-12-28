@@ -117,6 +117,53 @@ const attribute = (tag: string, name: string) => {
   return match === null ? undefined : unescapeHtml(match[1] ?? "");
 };
 
+test("the iOS and Direct connection guides build at their canonical addresses in every language", { skip }, () => {
+  for (const language of LANGUAGES) {
+    const prefix = language === "en" ? "" : `${language}/`;
+    for (const slug of ["install/ios", "direct-connection"]) {
+      const path = `${prefix}${slug}/`;
+      const page = read(`${path}index.html`);
+      const canonical = /<link rel="canonical" href="([^"]*)"/.exec(page)?.[1];
+      assert.ok(canonical?.endsWith(`/docs/${path}`), path);
+      assert.ok(page.includes(`<html lang="${language}" dir="${textDirection(language)}"`), path);
+      const alternates = [...page.matchAll(/<link rel="alternate" hreflang="([^"]*)"/g)].map(([, tag]) => tag);
+      assert.deepEqual(alternates.sort(), [...LANGUAGES, "x-default"].sort(), path);
+    }
+  }
+});
+
+test("the old Direct connection fragment leads to the guide in the reader's language", { skip }, () => {
+  for (const language of LANGUAGES) {
+    const prefix = language === "en" ? "" : `${language}/`;
+    const page = read(`${prefix}remote-connections/index.html`);
+    const fragments = [...page.matchAll(/ id="direct-connection"/g)];
+    assert.equal(fragments.length, 1, language);
+    const canonical = /<link rel="canonical" href="([^"]*)"/.exec(page)?.[1];
+    assert.ok(canonical, language);
+    const section = page.slice(fragments[0].index).split("</main>", 1)[0];
+    const links = [...section.matchAll(/<a\b[^>]*>/g)].map(([tag]) => attribute(tag, "href"));
+    const expected = new URL("../direct-connection/", canonical);
+    assert.ok(links.some((link) => {
+      if (!link) return false;
+      const destination = new URL(link, canonical);
+      return destination.origin === expected.origin && destination.pathname === expected.pathname;
+    }), language);
+  }
+});
+
+test("the command-line guide renders the Direct management commands in every language", { skip }, () => {
+  for (const language of LANGUAGES) {
+    const prefix = language === "en" ? "" : `${language}/`;
+    const page = read(`${prefix}command-line/index.html`);
+    const examples = [...page.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)]
+      .map(([, code]) => unescapeHtml(code.replace(/<[^>]*>/g, "")).trim());
+    for (const action of ["status", "on", "off", "list", "pair", "revoke"]) {
+      const command = `octoboardd direct ${action}`;
+      assert.ok(examples.some((example) => example === command || example.startsWith(`${command} `)), `${language}: ${command}`);
+    }
+  }
+});
+
 test("every language's home page is titled and drawn in its own words, with the product name filled in", { skip }, () => {
   for (const language of LANGUAGES) {
     const page = read(language === "en" ? "index.html" : `${language}/index.html`);

@@ -3,6 +3,8 @@ title: "Linha de comando"
 description: "Os comandos do octoboardd em um servidor Linux, em um Mac e em um PC com Windows: iniciar, parar e verificar o Octoboard, imprimir o endereço do navegador e abrir ou fechar a porta do navegador."
 ---
 
+import DirectTerminal from "../../../snippets/pt/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/pt/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ O octoboardd é o programa que executa o {productName} (o app o chama de daemon)
 
 No servidor Linux, escolha o comando conforme o modo de conexão. No Mac ou Windows, você também pode obter os dados em <strong>Ajustes › Acesso</strong>.
 
-- Para o app de desktop, execute <code dir="ltr">{commands.connection}</code> e cole a linha abaixo do código QR em [Adicionar dispositivo remoto](../remote-connections/).
+- [Conexão direta](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Para o app de desktop, execute <code dir="ltr">{commands.connection}</code> e cole a linha abaixo do código QR em [Adicionar dispositivo remoto](../remote-connections/).
 - Para o navegador, execute <code dir="ltr">{commands.address}</code> e siga [Acessar pelo navegador via SSH](../browser-over-ssh/). Guarde a chave de login incluída no endereço.
 
 ## Executar o octoboardd
@@ -22,6 +25,20 @@ No servidor Linux, escolha o comando conforme o modo de conexão. No Mac ou Wind
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Execute os comandos como o usuário que executa o {productName}. Eles atuam sobre o octoboardd desse usuário.
+
+<span id="direct-cli"></span>
+
+## Conexão direta
+
+[Conexão direta](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Listar dispositivos e IDs
+- <code dir="ltr">{commands.directOff}</code> — Desconectar todos mantendo os pareamentos
+- <code dir="ltr">{commands.directRevoke}</code> — Revogar pelo ID completo do dispositivo
+
+<DirectAccess />
 
 ## Comandos
 

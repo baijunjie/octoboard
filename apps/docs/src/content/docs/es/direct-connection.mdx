@@ -1,0 +1,46 @@
+---
+title: "Conexión directa"
+description: "Conecta otro ordenador, un iPhone o un iPad sin activar SSH."
+---
+
+import DirectTerminal from "../../../snippets/es/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/es/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/es/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/es/direct-trouble.mdx";
+import DirectHost from "../../../snippets/es/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Conecta otro ordenador, un iPhone o un iPad sin activar SSH. Mantén el equipo remoto activo con {productName} en ejecución. Ambos dispositivos deben admitir la conexión directa, por ejemplo con la versión <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> de escritorio.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. En el otro ordenador, añade un dispositivo remoto y pega el enlace privado. Comprueba el equipo y el servicio antes de solicitar el emparejamiento. Acéptalo en el equipo remoto solo si coinciden los seis dígitos.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Usa una versión compatible con la conexión directa. Si necesitas la beta de Linux, instálala con este comando.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Línea de comandos](../command-line/#direct-cli)
+
+## Ajustes de seguridad
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## ¿Por qué falla el emparejamiento o la reconexión?
+
+<DirectTrouble />
+
+Usa SSH para abrir un sitio disponible solo en el propio equipo remoto.
+
+- [Conexión directa por SSH](../remote-connections/)
+- [Preguntas frecuentes](../remote-faq/)

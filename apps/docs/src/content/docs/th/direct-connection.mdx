@@ -1,0 +1,46 @@
+---
+title: "การเชื่อมต่อโดยตรง"
+description: "เชื่อมต่อจากคอมพิวเตอร์อีกเครื่อง iPhone หรือ iPad โดยไม่ต้องเปิด SSH"
+---
+
+import DirectTerminal from "../../../snippets/th/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/th/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/th/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/th/direct-trouble.mdx";
+import DirectHost from "../../../snippets/th/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+เชื่อมต่อจากคอมพิวเตอร์อีกเครื่อง iPhone หรือ iPad โดยไม่ต้องเปิด SSH ให้โฮสต์เปิด {productName} ไว้และไม่เข้าสู่โหมดพัก ทั้งสองฝ่ายต้องรองรับการเชื่อมต่อโดยตรง เช่น รุ่นเดสก์ท็อป <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>
+
+## macOS / Windows
+
+1. <DirectHost />
+2. บนคอมพิวเตอร์อีกเครื่อง ให้เพิ่มอุปกรณ์ระยะไกลและวางลิงก์ส่วนตัว ตรวจสอบโฮสต์และบริการแล้วขอจับคู่ อนุมัติบนโฮสต์เมื่อรหัสตรงกันทั้งหกหลักเท่านั้น
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+ใช้รุ่นที่รองรับการเชื่อมต่อโดยตรง หากต้องการรุ่นเบต้าของ Linux ให้ติดตั้งด้วยคำสั่งนี้
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[บรรทัดคำสั่ง](../command-line/#direct-cli)
+
+## การตั้งค่าความปลอดภัย
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## ทำไมจึงจับคู่หรือเชื่อมต่ออีกครั้งไม่ได้
+
+<DirectTrouble />
+
+ใช้ SSH เพื่อเปิดเว็บไซต์ที่เข้าถึงได้เฉพาะในเครื่องโฮสต์
+
+- [เชื่อมต่อโดยตรงผ่าน SSH](../remote-connections/)
+- [คำถามที่พบบ่อย](../remote-faq/)

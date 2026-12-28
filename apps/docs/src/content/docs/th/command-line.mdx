@@ -3,6 +3,8 @@ title: "บรรทัดคำสั่ง"
 description: "คำสั่งของ octoboardd บนเซิร์ฟเวอร์ Linux, Mac และพีซี Windows: เริ่ม หยุด และตรวจสอบ Octoboard แสดงที่อยู่ของเบราว์เซอร์ และเปิดหรือปิดพอร์ตเบราว์เซอร์"
 ---
 
+import DirectTerminal from "../../../snippets/th/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/th/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd คือโปรแกรมที่รัน {productName} (แ�
 
 บนเซิร์ฟเวอร์ Linux ให้เลือกคำสั่งตามวิธีเชื่อมต่อ บน Mac หรือ Windows ดูรายละเอียดการเชื่อมต่อได้ใน <strong>การตั้งค่า › การเข้าถึง</strong>
 
-- สำหรับแอปเดสก์ท็อป ให้รัน <code dir="ltr">{commands.connection}</code> แล้ววางข้อความทั้งบรรทัดใต้คิวอาร์โค้ดใน[แบบฟอร์มเพิ่มอุปกรณ์ระยะไกล](../remote-connections/)
+- [การเชื่อมต่อโดยตรง](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — สำหรับแอปเดสก์ท็อป ให้รัน <code dir="ltr">{commands.connection}</code> แล้ววางข้อความทั้งบรรทัดใต้คิวอาร์โค้ดใน[แบบฟอร์มเพิ่มอุปกรณ์ระยะไกล](../remote-connections/)
 - สำหรับเบราว์เซอร์ ให้รัน <code dir="ltr">{commands.address}</code> แล้วทำตาม[การเข้าถึงด้วยเบราว์เซอร์ผ่าน SSH](../browser-over-ssh/) เก็บคีย์สำหรับลงชื่อเข้าใช้ในที่อยู่ให้เป็นความลับ
 
 ## รัน octoboardd
@@ -22,6 +25,20 @@ octoboardd คือโปรแกรมที่รัน {productName} (แ�
   <Code code={commands.windowsStatus} lang="powershell" />
 
 รันคำสั่งในฐานะผู้ใช้ที่รัน {productName} คำสั่งเหล่านี้ทำงานกับ octoboardd ของผู้ใช้คนนั้น
+
+<span id="direct-cli"></span>
+
+## การเชื่อมต่อโดยตรง
+
+[การเชื่อมต่อโดยตรง](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — ดูอุปกรณ์และ ID
+- <code dir="ltr">{commands.directOff}</code> — ตัดการเชื่อมต่อทั้งหมดโดยเก็บการจับคู่ไว้
+- <code dir="ltr">{commands.directRevoke}</code> — เพิกถอนด้วย ID อุปกรณ์แบบเต็ม
+
+<DirectAccess />
 
 ## คำสั่ง
 

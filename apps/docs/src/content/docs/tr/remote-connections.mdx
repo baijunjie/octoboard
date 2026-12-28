@@ -3,6 +3,7 @@ title: "Doğrudan SSH ile bağlanma"
 description: "Bilgisayarlar aynı ağdaysa veya sunucuya zaten SSH ile giriş yapabiliyorsanız doğrudan bağlanın. Elinizdeki Mac veya Windows bilgisayarda Octoboard uygulamasını açın."
 ---
 
+import DirectPrivacy from "../../../snippets/tr/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/tr/remote-host.mdx";
@@ -59,6 +60,6 @@ Ana makinenin yerel adresine ulaşamıyorsanız [Tailscale](../app-over-tailscal
 
 ## Doğrudan bağlantı
 
-**Ayarlar › Erişim › Doğrudan bağlantı** altında **Doğrudan bağlantılara izin ver** seçeneğini açın ve **Cihaz eşle** seçeneğini belirleyin. Diğer cihazda QR kodunu tarayın veya bağlantıyı yapıştırın. Yalnızca kodlar eşleşirse izin verin. Cihaz izinlerinizle komut çalıştırabilir ve dosyalara erişebilir.
+[Doğrudan bağlantı](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-Bağlantı hizmeti her iki IP adresini, zamanı, oda kimliklerini, aday adresleri, açık kimlik anahtarlarını ve geçici sertifika parmak izlerini görür. Farklı cihazların aynı bilgisayara bağlandığını anlayabilir. STUN kaynak IP adreslerini ve zamanı görür. İki hizmet de oturum veya dosya iletmez.
+<DirectPrivacy />

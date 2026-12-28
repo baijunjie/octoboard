@@ -36,6 +36,19 @@ export const commands = {
   stop: "octoboardd stop",
   stopForce: "octoboardd stop --force",
   status: "octoboardd status",
+  // apps/web/public/install.sh selects the beta channel with --beta.
+  installBeta: `curl --proto '=https' --tlsv1.2 -fsSL ${websiteUrl}install.sh | sh -s -- --beta`,
+  // Desktop release with Direct support, independent of the latest stable release.
+  directExampleVersion: "0.3.0-beta.1",
+  testFlight: "https://testflight.apple.com/",
+  // Interactive commands from apps/daemon/src/cli/direct/mod.rs and pairing.rs.
+  directStatus: "octoboardd direct status",
+  directOn: "octoboardd direct on",
+  directPair: "octoboardd direct pair",
+  directPairText: "octoboardd direct pair --text",
+  directList: "octoboardd direct list",
+  directOff: "octoboardd direct off",
+  directRevoke: "octoboardd direct revoke <device-id>",
   address: "octoboardd address",
   browserOn: "octoboardd browser on",
   browserOff: "octoboardd browser off",

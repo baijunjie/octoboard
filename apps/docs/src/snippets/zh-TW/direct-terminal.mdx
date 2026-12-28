@@ -1,0 +1,11 @@
+import { commands } from "../../commands.ts";
+
+先啟動主機上的服務並開啟直連，等服務上線後再配對。
+
+- <code dir="ltr">{commands.start}</code>
+- <code dir="ltr">{commands.directOn}</code> — 開啟直連
+- <code dir="ltr">{commands.directStatus}</code> — 查看服務是否上線
+- <code dir="ltr">{commands.directPair}</code> — 顯示配對 QR 碼
+- <code dir="ltr">{commands.directPairText}</code> — 改為輸出私人配對連結
+
+保持終端機開啟，核對六位數代碼後再核准。按 <kbd dir="ltr">Ctrl+C</kbd> 可取消邀請。

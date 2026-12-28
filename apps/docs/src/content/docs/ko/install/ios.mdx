@@ -1,0 +1,30 @@
+---
+title: "iPhone / iPad (TestFlight)"
+description: "iOS 18 또는 iPadOS 18 이상인 iPhone이나 iPad에 베타 버전을 설치합니다. TestFlight 초대와 사용 가능한 빌드가 필요합니다."
+---
+
+import DirectHost from "../../../../snippets/ko/direct-host.mdx";
+import { commands, productName } from "../../../../commands.ts";
+
+iOS 18 또는 iPadOS 18 이상인 iPhone이나 iPad에 베타 버전을 설치합니다. TestFlight 초대와 사용 가능한 빌드가 필요합니다.
+
+## TestFlight
+
+App Store에서 <a href={commands.testFlight}>TestFlight</a>를 설치하세요. 이 기기에서 초대를 열고 수락한 다음 TestFlight에서 {productName}를 설치하고 업데이트하세요.
+
+## 직접 연결
+
+- [macOS / Windows](../../direct-connection/)
+
+  <DirectHost />
+- [Linux](../../direct-connection/#linux)
+
+1. <strong>기기</strong> 탭에서 <strong>+</strong>를 눌러 호스트의 QR 코드를 스캔하거나 링크를 붙여넣으세요. 호스트와 서비스를 확인하고 페어링을 요청하세요. 앱을 열어 둔 채 여섯 자리를 비교하고 호스트에서 승인하세요.
+2. 저장한 컴퓨터에 연결해 작업 공간에서 세션을 여세요. 프로젝트는 컴퓨터에서 실행됩니다. 앱에 돌아와 잠금을 해제하면 다시 연결됩니다.
+
+## SSH
+
+SSH는 <strong>+</strong>에서 <strong>SSH 링크</strong>를 선택하세요. 신뢰하기 전에 컴퓨터의 호스트 지문과 비교하세요.
+
+- [SSH로 직접 연결](../../remote-connections/)
+- [보안 설정](../../remote-security/)

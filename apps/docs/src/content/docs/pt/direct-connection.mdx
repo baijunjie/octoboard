@@ -1,0 +1,46 @@
+---
+title: "Conexão direta"
+description: "Conecte outro computador, iPhone ou iPad sem ativar o SSH."
+---
+
+import DirectTerminal from "../../../snippets/pt/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/pt/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/pt/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/pt/direct-trouble.mdx";
+import DirectHost from "../../../snippets/pt/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Conecte outro computador, iPhone ou iPad sem ativar o SSH. Mantenha o host ativo com o {productName} aberto. Os dois lados precisam aceitar conexão direta, como na versão <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> para computador.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. No outro computador, adicione um dispositivo remoto e cole o link privado. Confira o host e o serviço e solicite o pareamento. Só aprove no host se os seis dígitos coincidirem.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Use uma versão com conexão direta. Se precisar da versão beta do Linux, instale-a com este comando.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Linha de comando](../command-line/#direct-cli)
+
+## Configurações de segurança
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Por que o pareamento ou a reconexão falha?
+
+<DirectTrouble />
+
+Use SSH para abrir um site disponível apenas no próprio host.
+
+- [Conectar diretamente por SSH](../remote-connections/)
+- [Perguntas frequentes](../remote-faq/)

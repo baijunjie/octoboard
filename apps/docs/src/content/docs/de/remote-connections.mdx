@@ -3,6 +3,7 @@ title: "Direkt per SSH verbinden"
 description: "Wenn beide Computer im selben Netzwerk sind oder du dich bereits per SSH am Server anmelden kannst, verbinde dich direkt. Öffne Octoboard auf dem Mac oder Windows-PC, an dem du arbeitest."
 ---
 
+import DirectPrivacy from "../../../snippets/de/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/de/remote-host.mdx";
@@ -59,6 +60,6 @@ Prüfe zuerst, ob die Anmeldung per Schlüssel funktioniert. Befolge dann die [S
 
 ## Direktverbindung
 
-Aktiviere unter **Einstellungen › Zugriff › Direktverbindung** die Option **Direktverbindungen erlauben** und wähle **Gerät koppeln**. Scanne den QR-Code oder füge den Link auf dem anderen Gerät ein. Erlaube die Kopplung nur bei identischen Codes. Das Gerät kann mit deinen Rechten Befehle ausführen und auf Dateien zugreifen.
+[Direktverbindung](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-Der Verbindungsdienst sieht beide IP-Adressen, Zeiten, Raum-IDs, mögliche Adressen, öffentliche Identitätsschlüssel und Fingerabdrücke temporärer Zertifikate. Er erkennt Verbindungen verschiedener Geräte zu diesem Computer. STUN sieht Quell-IP und Zeit. Keiner der Dienste leitet Sitzungen oder Dateien weiter.
+<DirectPrivacy />

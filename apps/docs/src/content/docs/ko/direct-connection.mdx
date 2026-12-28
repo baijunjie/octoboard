@@ -1,0 +1,46 @@
+---
+title: "직접 연결"
+description: "SSH를 켜지 않고 다른 컴퓨터나 iPhone, iPad에서 연결합니다."
+---
+
+import DirectTerminal from "../../../snippets/ko/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/ko/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/ko/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/ko/direct-trouble.mdx";
+import DirectHost from "../../../snippets/ko/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+SSH를 켜지 않고 다른 컴퓨터나 iPhone, iPad에서 연결합니다. 호스트에서 {productName}를 실행하고 절전 모드를 해제하세요. 양쪽 모두 직접 연결을 지원하는 버전(예: 데스크톱 <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>)이 필요합니다.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. 다른 컴퓨터에서 원격 기기를 추가하고 비공개 페어링 링크를 붙여넣으세요. 컴퓨터와 서비스를 확인하고 페어링을 요청하세요. 양쪽 코드 여섯 자리가 모두 같을 때만 호스트에서 승인하세요.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+직접 연결을 지원하는 버전을 사용하세요. Linux 베타 버전이 필요하면 다음 명령으로 설치하세요.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[명령줄](../command-line/#direct-cli)
+
+## 보안 설정
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## 페어링이나 재연결이 안 되나요?
+
+<DirectTrouble />
+
+호스트 내부에서만 열리는 웹사이트에는 SSH를 사용하세요.
+
+- [SSH로 직접 연결](../remote-connections/)
+- [자주 묻는 질문](../remote-faq/)

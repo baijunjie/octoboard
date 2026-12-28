@@ -1,0 +1,30 @@
+---
+title: "iPhone / iPad (TestFlight)"
+description: "Установите бета-версию на iPhone или iPad с iOS или iPadOS 18 и новее. Нужны приглашение TestFlight и доступная сборка."
+---
+
+import DirectHost from "../../../../snippets/ru/direct-host.mdx";
+import { commands, productName } from "../../../../commands.ts";
+
+Установите бета-версию на iPhone или iPad с iOS или iPadOS 18 и новее. Нужны приглашение TestFlight и доступная сборка.
+
+## TestFlight
+
+Установите <a href={commands.testFlight}>TestFlight</a> из App Store. Откройте и примите приглашение на этом устройстве. Устанавливайте и обновляйте {productName} через TestFlight.
+
+## Прямое подключение
+
+- [macOS / Windows](../../direct-connection/)
+
+  <DirectHost />
+- [Linux](../../direct-connection/#linux)
+
+1. На вкладке <strong>Устройства</strong> нажмите <strong>+</strong> и отсканируйте QR-код хоста или вставьте ссылку. Проверьте хост и сервис, запросите сопряжение. Не сворачивая приложение, сравните все шесть цифр перед подтверждением на хосте.
+2. Подключитесь к сохранённому компьютеру и откройте сеанс в рабочей области. Проект остаётся на компьютере. Вернувшись, разблокируйте приложение для повторного подключения.
+
+## SSH
+
+Для SSH нажмите <strong>+</strong> и выберите <strong>Ссылка SSH</strong>. Сверьте отпечаток с данными на компьютере, прежде чем доверять ему.
+
+- [Прямое подключение по SSH](../../remote-connections/)
+- [Настройки безопасности](../../remote-security/)

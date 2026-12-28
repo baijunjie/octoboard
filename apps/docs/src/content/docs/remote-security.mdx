@@ -3,10 +3,17 @@ title: "Security settings"
 description: "Verify host identity, manage keys, disable password sign-in and revoke access."
 ---
 
+import DirectAccess from "../../snippets/en/direct-access.mdx";
 import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, sshAccess, tunnel } from "../../commands.ts";
 
 On the first connection, check the identity of the host. Verify that you can sign in with a key before [turning off password sign-in](#turn-off-password-sign-in). To connect to another computer, start with [Choose how to connect](../choose-how-to-connect/).
+
+## Direct connection
+
+<DirectAccess />
+
+[Direct connection](../direct-connection/) · [Command line](../command-line/#direct-cli)
 
 ## Protect the browser key
 

@@ -3,6 +3,8 @@ title: "Befehlszeile"
 description: "Die octoboardd-Befehle auf einem Linux-Server, einem Mac und einem Windows-PC: Octoboard starten, beenden und prüfen, seine Browser-Adresse ausgeben und seinen Browser-Port öffnen oder schließen."
 ---
 
+import DirectTerminal from "../../../snippets/de/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/de/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd ist das Programm, das {productName} ausführt (die App nennt es den H
 
 Wähle auf einem Linux-Server den passenden Befehl für deine Verbindung. Auf einem Mac oder Windows-PC findest du die Verbindungsdaten auch unter <strong>Einstellungen › Zugriff</strong>.
 
-- Für die Desktop-App: Führe <code dir="ltr">{commands.connection}</code> aus und füge die ganze Zeile unter dem QR-Code in das Formular [Remote-Gerät hinzufügen](../remote-connections/) ein.
+- [Direktverbindung](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — Für die Desktop-App: Führe <code dir="ltr">{commands.connection}</code> aus und füge die ganze Zeile unter dem QR-Code in das Formular [Remote-Gerät hinzufügen](../remote-connections/) ein.
 - Für den Browser: Führe <code dir="ltr">{commands.address}</code> aus und nutze Adresse und Befehl gemäß [Browserzugriff per SSH](../browser-over-ssh/). Halte den Anmeldeschlüssel in der Adresse geheim.
 
 ## octoboardd ausführen
@@ -22,6 +25,20 @@ Wähle auf einem Linux-Server den passenden Befehl für deine Verbindung. Auf ei
   <Code code={commands.windowsStatus} lang="powershell" />
 
 Führe die Befehle als der Benutzer aus, der {productName} ausführt. Sie wirken auf das octoboardd dieses Benutzers.
+
+<span id="direct-cli"></span>
+
+## Direktverbindung
+
+[Direktverbindung](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — Geräte und IDs anzeigen
+- <code dir="ltr">{commands.directOff}</code> — Alle trennen und Kopplungen behalten
+- <code dir="ltr">{commands.directRevoke}</code> — Zugriff mit vollständiger Geräte-ID widerrufen
+
+<DirectAccess />
 
 ## Befehle
 

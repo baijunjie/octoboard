@@ -3,6 +3,7 @@ title: "Conectar diretamente por SSH"
 description: "Se os computadores estiverem na mesma rede ou você já puder entrar no servidor por SSH, conecte-se diretamente. Abra o Octoboard no Mac ou PC com Windows que está usando."
 ---
 
+import DirectPrivacy from "../../../snippets/pt/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/pt/remote-host.mdx";
@@ -59,6 +60,6 @@ Confirme que você consegue entrar com uma chave e siga as etapas nas [configura
 
 ## Conexão direta
 
-Em **Ajustes › Acesso › Conexão direta**, ative **Permitir conexões diretas** e escolha **Emparelhar dispositivo**. Leia o código QR ou cole o link no outro dispositivo. Aceite apenas se os códigos coincidirem. O dispositivo pode executar comandos e acessar arquivos com suas permissões.
+[Conexão direta](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-O serviço de conexão vê os dois IPs, horários, IDs de sala, endereços candidatos, chaves públicas de identidade e impressões digitais dos certificados temporários. Ele reconhece conexões de dispositivos diferentes a este computador. O STUN vê os IPs de origem e horários. Nenhum deles retransmite sessões ou arquivos.
+<DirectPrivacy />

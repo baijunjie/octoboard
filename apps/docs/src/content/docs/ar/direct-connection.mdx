@@ -1,0 +1,46 @@
+---
+title: "الاتصال المباشر"
+description: "اتصل من كمبيوتر آخر أو iPhone أو iPad دون تشغيل SSH."
+---
+
+import DirectTerminal from "../../../snippets/ar/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/ar/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/ar/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/ar/direct-trouble.mdx";
+import DirectHost from "../../../snippets/ar/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+اتصل من كمبيوتر آخر أو iPhone أو iPad دون تشغيل SSH. أبقِ المضيف مستيقظًا وشغّل {productName} عليه. يجب أن يدعم الطرفان الاتصال المباشر، مثل إصدار سطح المكتب <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. على الكمبيوتر الآخر أضف جهازًا بعيدًا والصق الرابط الخاص. تحقق من المضيف والخدمة ثم اطلب الاقتران. لا توافق على المضيف إلا إذا تطابقت الأرقام الستة.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+استخدم إصدارًا يدعم الاتصال المباشر. إذا احتجت إلى نسخة Linux التجريبية، ثبّتها بهذا الأمر.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[سطر الأوامر](../command-line/#direct-cli)
+
+## إعدادات الأمان
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## لماذا يفشل الاقتران أو إعادة الاتصال؟
+
+<DirectTrouble />
+
+استخدم SSH لفتح موقع لا يتاح إلا محليًا على المضيف.
+
+- [الاتصال مباشرةً عبر SSH](../remote-connections/)
+- [الأسئلة الشائعة](../remote-faq/)

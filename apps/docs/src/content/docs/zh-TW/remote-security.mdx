@@ -3,10 +3,17 @@ title: "安全設定"
 description: "核對主機身分、管理 SSH 金鑰、關閉密碼登入或撤銷存取權。"
 ---
 
+import DirectAccess from "../../../snippets/zh-TW/direct-access.mdx";
 import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 初次連線時，請先核對主機身分。確認可以用金鑰登入後，再考慮[關閉密碼登入](#關閉密碼登入)。還沒決定怎麼連線時，可以先看[如何選擇連線方式](../choose-how-to-connect/)。
+
+## 直連
+
+<DirectAccess />
+
+[直連](../direct-connection/) · [命令列](../command-line/#direct-cli)
 
 ## 保護瀏覽器金鑰
 

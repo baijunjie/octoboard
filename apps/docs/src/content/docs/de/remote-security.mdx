@@ -3,10 +3,17 @@ title: "Sicherheitseinstellungen"
 description: "Prüfe die Identität des Hosts, verwalte SSH-Schlüssel, deaktiviere die Passwort-Anmeldung oder entziehe den Zugriff."
 ---
 
+import DirectAccess from "../../../snippets/de/direct-access.mdx";
 import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 Prüfe beim ersten Verbindungsaufbau die Identität des Hosts. Vergewissere dich vor dem [Ausschalten der Passwort-Anmeldung](#passwort-anmeldung-ausschalten), dass die Anmeldung per Schlüssel funktioniert. Wenn du zuerst eine Verbindung einrichten willst, [wähle eine Verbindungsmethode](../choose-how-to-connect/).
+
+## Direktverbindung
+
+<DirectAccess />
+
+[Direktverbindung](../direct-connection/) · [Befehlszeile](../command-line/#direct-cli)
 
 ## Browser-Schlüssel schützen
 

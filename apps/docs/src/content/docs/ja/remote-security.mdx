@@ -3,10 +3,17 @@ title: "セキュリティ設定"
 description: "ホストの身元の確認、SSH の鍵の管理、パスワードでのサインインの停止、アクセス権の取り消しについて説明します。"
 ---
 
+import DirectAccess from "../../../snippets/ja/direct-access.mdx";
 import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 初回はホストの身元を確認してください。鍵でサインインできることを確認してから、[パスワードでのサインインをオフにする](#パスワードでのサインインをオフにする)ことを検討します。まずつなぎ方を知りたい場合は、[接続方法を選ぶ](../choose-how-to-connect/)を参照してください。
+
+## 直接接続
+
+<DirectAccess />
+
+[直接接続](../direct-connection/) · [コマンドライン](../command-line/#direct-cli)
 
 ## ブラウザのキーを保護する
 

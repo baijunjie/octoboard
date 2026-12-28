@@ -3,6 +3,7 @@ title: "直接透過 SSH 連線"
 description: "兩台電腦在同一個網路，或你已能透過 SSH 登入伺服器時，可以直接連線。請先在手邊的 Mac 或 Windows 電腦上開啟 Octoboard。"
 ---
 
+import DirectPrivacy from "../../../snippets/zh-TW/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/zh-TW/remote-host.mdx";
@@ -59,6 +60,6 @@ import Connect from "../../../snippets/zh-TW/remote-login.mdx";
 
 ## 直連
 
-在 **設定 › 存取 › 直連** 中開啟 **允許直連**，選擇 **配對裝置**。用另一台裝置掃碼或貼上配對連結。只有雙方的核對碼相同時才允許配對。已配對的裝置可用你的身分執行命令及存取檔案。
+[直連](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-牽線服務可看到雙方 IP、連線時間、房間識別碼、候選位址、身分公鑰和臨時憑證指紋，能識別不同裝置連到同一台電腦。STUN 服務可看到來源 IP 和時間。兩者均不轉送工作階段或檔案。
+<DirectPrivacy />

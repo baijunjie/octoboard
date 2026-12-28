@@ -1,0 +1,46 @@
+---
+title: "Прямое подключение"
+description: "Подключайтесь с другого компьютера, iPhone или iPad без SSH."
+---
+
+import DirectTerminal from "../../../snippets/ru/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/ru/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/ru/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/ru/direct-trouble.mdx";
+import DirectHost from "../../../snippets/ru/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Подключайтесь с другого компьютера, iPhone или iPad без SSH. Оставьте {productName} открытым и не давайте хосту заснуть. Обе версии должны поддерживать прямое подключение, например <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> на компьютере.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. На другом компьютере добавьте удалённое устройство и вставьте личную ссылку. Проверьте хост и сервис, запросите сопряжение. Подтвердите его на хосте, только если совпадают все шесть цифр.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Нужна версия с прямым подключением. При необходимости установите бета-версию Linux этой командой.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Командная строка](../command-line/#direct-cli)
+
+## Настройки безопасности
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Почему не удаётся создать пару или восстановить связь?
+
+<DirectTrouble />
+
+Для сайтов, доступных только локально на хосте, используйте SSH.
+
+- [Прямое подключение по SSH](../remote-connections/)
+- [Частые вопросы](../remote-faq/)

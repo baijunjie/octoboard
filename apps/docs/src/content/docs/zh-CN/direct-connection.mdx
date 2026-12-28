@@ -1,0 +1,46 @@
+---
+title: "直连"
+description: "从另一台电脑、iPhone 或 iPad 连接，无需开启 SSH。"
+---
+
+import DirectTerminal from "../../../snippets/zh-CN/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/zh-CN/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/zh-CN/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/zh-CN/direct-trouble.mdx";
+import DirectHost from "../../../snippets/zh-CN/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+从另一台电脑、iPhone 或 iPad 连接，无需开启 SSH。让主机保持唤醒并运行 {productName}。两端都要使用支持直连的版本，例如桌面端 <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>。
+
+## macOS / Windows
+
+1. <DirectHost />
+2. 在另一台电脑上添加远程设备，粘贴配对链接。请勿公开链接。核对电脑和服务后请求配对。逐位比对两端的六位码，完全一致才在主机上允许配对。
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+请使用支持直连的版本。如果需要 Linux 测试版，可用以下命令安装。
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[命令行](../command-line/#direct-cli)
+
+## 安全设置
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## 为什么配对失败或无法重连？
+
+<DirectTrouble />
+
+要打开仅在主机本地监听的网页，请使用 SSH。
+
+- [直接通过 SSH 连接](../remote-connections/)
+- [常见问题](../remote-faq/)

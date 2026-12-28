@@ -1,0 +1,46 @@
+---
+title: "Connexion directe"
+description: "Connectez un autre ordinateur, un iPhone ou un iPad sans activer SSH."
+---
+
+import DirectTerminal from "../../../snippets/fr/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/fr/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/fr/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/fr/direct-trouble.mdx";
+import DirectHost from "../../../snippets/fr/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Connectez un autre ordinateur, un iPhone ou un iPad sans activer SSH. Gardez l’hôte éveillé avec {productName} ouvert. Les deux appareils doivent prendre en charge la connexion directe, par exemple avec la version <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a> sur ordinateur.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. Sur l’autre ordinateur, ajoutez un appareil distant et collez le lien privé. Vérifiez l’hôte et le service avant de demander le jumelage. Ne l’autorisez sur l’hôte que si les six chiffres correspondent.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Utilisez une version compatible avec la connexion directe. Au besoin, installez la bêta Linux avec cette commande.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Ligne de commande](../command-line/#direct-cli)
+
+## Paramètres de sécurité
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Pourquoi le jumelage ou la reconnexion échoue-t-il ?
+
+<DirectTrouble />
+
+Utilisez SSH pour ouvrir un site accessible uniquement en local sur l’hôte.
+
+- [Connexion directe par SSH](../remote-connections/)
+- [Questions fréquentes](../remote-faq/)

@@ -3,6 +3,8 @@ title: "コマンドライン"
 description: "Linux サーバー、Mac、Windows PC での octoboardd のコマンドです。Octoboard の起動、停止、確認、ブラウザのアドレスの表示、ブラウザ用ポートの開閉ができます。"
 ---
 
+import DirectTerminal from "../../../snippets/ja/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/ja/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd は {productName} を動かすプログラムです（アプリでは
 
 Linux サーバーでは接続方法に合うコマンドを選びます。Mac や Windows のコンピューターでは、<strong>設定 › アクセス</strong>でも接続情報を確認できます。
 
-- デスクトップアプリでは、<code dir="ltr">{commands.connection}</code> を実行し、QR コード下の行全体を[リモートデバイスを追加](../remote-connections/)のフォームに貼り付けます。
+- [直接接続](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — デスクトップアプリでは、<code dir="ltr">{commands.connection}</code> を実行し、QR コード下の行全体を[リモートデバイスを追加](../remote-connections/)のフォームに貼り付けます。
 - ブラウザでは <code dir="ltr">{commands.address}</code> を実行し、[SSH でブラウザからアクセス](../browser-over-ssh/)の手順でアドレスとコマンドを使います。アドレスに含まれるサインイン用のキーは他人に知られないようにしてください。
 
 ## octoboardd を実行する
@@ -22,6 +25,20 @@ Linux サーバーでは接続方法に合うコマンドを選びます。Mac �
   <Code code={commands.windowsStatus} lang="powershell" />
 
 コマンドは、{productName} を動かしているユーザーとして実行します。どれも、そのユーザーの octoboardd に作用します。
+
+<span id="direct-cli"></span>
+
+## 直接接続
+
+[直接接続](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — 端末と ID を一覧表示
+- <code dir="ltr">{commands.directOff}</code> — ペアリングを残して全端末を切断
+- <code dir="ltr">{commands.directRevoke}</code> — 完全な端末 ID を指定して取り消し
+
+<DirectAccess />
 
 ## コマンド
 

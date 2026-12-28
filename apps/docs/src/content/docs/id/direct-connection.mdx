@@ -1,0 +1,46 @@
+---
+title: "Koneksi langsung"
+description: "Hubungkan komputer lain, iPhone, atau iPad tanpa mengaktifkan SSH."
+---
+
+import DirectTerminal from "../../../snippets/id/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/id/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/id/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/id/direct-trouble.mdx";
+import DirectHost from "../../../snippets/id/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Hubungkan komputer lain, iPhone, atau iPad tanpa mengaktifkan SSH. Biarkan host tetap aktif dan {productName} berjalan. Kedua perangkat harus mendukung koneksi langsung, misalnya versi desktop <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. Di komputer lain, tambahkan perangkat jarak jauh dan tempel tautan pribadi. Periksa host dan layanan, lalu minta pemasangan. Setujui di host hanya jika keenam digit cocok.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Gunakan versi yang mendukung koneksi langsung. Jika perlu versi beta Linux, instal dengan perintah ini.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Baris perintah](../command-line/#direct-cli)
+
+## Pengaturan keamanan
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Mengapa pemasangan atau koneksi ulang gagal?
+
+<DirectTrouble />
+
+Gunakan SSH untuk membuka situs yang hanya tersedia secara lokal di host.
+
+- [Terhubung langsung lewat SSH](../remote-connections/)
+- [Pertanyaan umum](../remote-faq/)

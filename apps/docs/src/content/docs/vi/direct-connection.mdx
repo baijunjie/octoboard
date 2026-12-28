@@ -1,0 +1,46 @@
+---
+title: "Kết nối trực tiếp"
+description: "Kết nối từ máy tính khác, iPhone hoặc iPad mà không cần bật SSH."
+---
+
+import DirectTerminal from "../../../snippets/vi/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/vi/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/vi/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/vi/direct-trouble.mdx";
+import DirectHost from "../../../snippets/vi/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Kết nối từ máy tính khác, iPhone hoặc iPad mà không cần bật SSH. Giữ máy chủ thức và chạy {productName}. Cả hai bên cần hỗ trợ kết nối trực tiếp, chẳng hạn bản máy tính <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. Trên máy tính kia, thêm thiết bị từ xa và dán liên kết riêng tư. Kiểm tra máy chủ và dịch vụ rồi yêu cầu ghép đôi. Chỉ chấp nhận trên máy chủ nếu cả sáu chữ số khớp nhau.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Dùng phiên bản hỗ trợ kết nối trực tiếp. Nếu cần bản beta Linux, hãy cài bằng lệnh sau.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Dòng lệnh](../command-line/#direct-cli)
+
+## Cài đặt bảo mật
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Vì sao không ghép đôi hoặc kết nối lại được?
+
+<DirectTrouble />
+
+Dùng SSH để mở trang web chỉ truy cập được trên chính máy chủ.
+
+- [Kết nối trực tiếp qua SSH](../remote-connections/)
+- [Câu hỏi thường gặp](../remote-faq/)

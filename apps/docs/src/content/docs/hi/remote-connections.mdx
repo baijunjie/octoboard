@@ -3,6 +3,7 @@ title: "SSH से सीधे कनेक्ट करें"
 description: "दोनों कंप्यूटर एक नेटवर्क पर हों या आप सर्वर पर SSH से पहले ही साइन इन कर सकते हों, तो सीधे कनेक्ट करें। अपने Mac या Windows कंप्यूटर पर Octoboard खोलें।"
 ---
 
+import DirectPrivacy from "../../../snippets/hi/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/hi/remote-host.mdx";
@@ -59,6 +60,6 @@ QR कोड के नीचे <code dir="ltr">{commands.connectionScheme}</co
 
 ## सीधा कनेक्शन
 
-**सेटिंग्स › एक्सेस › सीधा कनेक्शन** में **सीधे कनेक्शन की अनुमति दें** चालू करें और **डिवाइस पेयर करें** चुनें। दूसरे डिवाइस पर QR कोड स्कैन करें या लिंक पेस्ट करें। कोड मेल खाने पर ही अनुमति दें। डिवाइस आपकी अनुमतियों से कमांड चला सकता है और फ़ाइलें खोल सकता है।
+[सीधा कनेक्शन](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-कनेक्शन सेवा दोनों IP, समय, रूम आईडी, संभावित पते, पहचान की सार्वजनिक कुंजियाँ और अस्थायी प्रमाणपत्रों के फ़िंगरप्रिंट देख सकती है। वह इस कंप्यूटर से अलग-अलग डिवाइस के कनेक्शन पहचान सकती है। STUN को स्रोत IP और समय दिखते हैं। दोनों में से कोई भी सत्र या फ़ाइलें आगे नहीं भेजता।
+<DirectPrivacy />

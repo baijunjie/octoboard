@@ -1,0 +1,30 @@
+---
+title: "iPhone / iPad (TestFlight)"
+description: "iOS 18 または iPadOS 18 以降の iPhone や iPad にベータ版をインストールします。TestFlight の招待と利用可能なビルドが必要です。"
+---
+
+import DirectHost from "../../../../snippets/ja/direct-host.mdx";
+import { commands, productName } from "../../../../commands.ts";
+
+iOS 18 または iPadOS 18 以降の iPhone や iPad にベータ版をインストールします。TestFlight の招待と利用可能なビルドが必要です。
+
+## TestFlight
+
+App Store から <a href={commands.testFlight}>TestFlight</a> を入れます。この端末で招待を開いて承諾し、TestFlight から {productName} をインストールします。更新もここで行います。
+
+## 直接接続
+
+- [macOS / Windows](../../direct-connection/)
+
+  <DirectHost />
+- [Linux](../../direct-connection/#linux)
+
+1. <strong>デバイス</strong>画面の<strong>+</strong>をタップし、ホストの QR コードを読み取るかリンクを貼り付けます。ホストとサービスを確認してペアリングを申請します。アプリを開いたまま 6 桁を照合し、ホストで許可します。
+2. 保存したコンピュータに接続し、ワークスペースでセッションを開きます。プロジェクトはコンピュータ上で動作します。アプリに戻ったらロックを解除して再接続します。
+
+## SSH
+
+SSH を使う場合は<strong>+</strong>から <strong>SSH リンク</strong>を選び、ホストのフィンガープリントをコンピュータ側と照合してから信頼します。
+
+- [SSH で直接接続](../../remote-connections/)
+- [セキュリティ設定](../../remote-security/)

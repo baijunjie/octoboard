@@ -3,6 +3,7 @@ title: "Connect directly over SSH"
 description: "Use this for a computer on your network or a server with a reachable SSH address."
 ---
 
+import DirectPrivacy from "../../snippets/en/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../commands.ts";
 import HostSetup from "../../snippets/en/remote-host.mdx";
@@ -53,6 +54,6 @@ Verify that key sign-in works first, then follow the [security instructions](../
 
 ## Direct connection
 
-In **Settings › Access › Direct connection**, turn on **Allow direct connections** and choose **Pair device**. Scan the QR code or paste the link on your other device. Allow pairing only if both codes match. A paired device can run commands and access files as you.
+[Direct connection](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-The connection service can read the signed offers sent over WSS. It sees both IP addresses, connection times, room IDs, candidate addresses, public identity keys and temporary certificate fingerprints. The stable computer key links reconnects across rooms and devices. The address lookup service (STUN) sees source addresses and times. Neither needs display names, private keys, approval codes, session content or files. This also applies to self-hosted services.
+<DirectPrivacy />

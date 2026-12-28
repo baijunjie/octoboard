@@ -3,6 +3,7 @@ title: "SSH로 직접 연결"
 description: "두 컴퓨터가 같은 네트워크에 있거나 이미 서버에 SSH로 로그인할 수 있다면 바로 연결할 수 있습니다. 먼저 손에 있는 Mac이나 Windows 컴퓨터에서 Octoboard을 여세요."
 ---
 
+import DirectPrivacy from "../../../snippets/ko/direct-privacy.mdx";
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import HostSetup from "../../../snippets/ko/remote-host.mdx";
@@ -59,6 +60,6 @@ QR 코드 아래에서 <code dir="ltr">{commands.connectionScheme}</code>로 시
 
 ## 직접 연결
 
-**설정 › 접근 › 직접 연결**에서 **직접 연결 허용**을 켜고 **기기 페어링**을 선택하세요. 다른 기기에서 QR 코드를 스캔하거나 링크를 붙여 넣으세요. 두 코드가 같을 때만 허용하세요. 페어링한 기기는 사용자 권한으로 명령을 실행하고 파일에 접근할 수 있습니다.
+[직접 연결](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
 
-연결 서비스는 양쪽 IP, 시각, 방 ID, 후보 주소, 신원 확인용 공개 키와 임시 인증서 지문을 볼 수 있으며 여러 기기가 같은 컴퓨터에 연결되는 것을 알 수 있습니다. STUN에는 출발지 IP와 시각이 표시됩니다. 두 서비스 모두 세션이나 파일을 중계하지 않습니다.
+<DirectPrivacy />

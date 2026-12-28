@@ -3,6 +3,8 @@ title: "명령줄"
 description: "Linux 서버, Mac, Windows PC에서 쓰는 octoboardd 명령입니다. Octoboard를 시작하고 중지하고 확인하며, 브라우저 주소를 출력하고, 브라우저 포트를 열거나 닫습니다."
 ---
 
+import DirectTerminal from "../../../snippets/ko/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/ko/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd는 {productName}을(를) 실행하는 프로그램입니다(앱에서
 
 Linux 서버라면 연결 방식에 맞는 명령을 선택합니다. Mac이나 Windows에서는 <strong>설정 › 접근</strong>에서 연결 정보를 확인할 수도 있습니다.
 
-- 데스크톱 앱에서는 <code dir="ltr">{commands.connection}</code>을 실행하고 QR 코드 아래 줄 전체를 [원격 기기 추가](../remote-connections/) 양식에 붙여 넣습니다.
+- [직접 연결](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — 데스크톱 앱에서는 <code dir="ltr">{commands.connection}</code>을 실행하고 QR 코드 아래 줄 전체를 [원격 기기 추가](../remote-connections/) 양식에 붙여 넣습니다.
 - 브라우저에서는 <code dir="ltr">{commands.address}</code>를 실행하고 [SSH로 브라우저에서 접속](../browser-over-ssh/) 안내에 따라 주소와 명령을 사용합니다. 주소의 로그인 키는 비공개로 유지하세요.
 
 ## octoboardd 실행하기
@@ -22,6 +25,20 @@ Linux 서버라면 연결 방식에 맞는 명령을 선택합니다. Mac이나 
   <Code code={commands.windowsStatus} lang="powershell" />
 
 {productName}을(를) 실행하는 사용자로 이 명령을 실행하세요. 이 명령은 그 사용자의 octoboardd에 작용합니다.
+
+<span id="direct-cli"></span>
+
+## 직접 연결
+
+[직접 연결](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — 기기 및 ID 목록 보기
+- <code dir="ltr">{commands.directOff}</code> — 페어링을 유지하고 모두 연결 해제
+- <code dir="ltr">{commands.directRevoke}</code> — 전체 기기 ID로 권한 취소
+
+<DirectAccess />
 
 ## 명령
 

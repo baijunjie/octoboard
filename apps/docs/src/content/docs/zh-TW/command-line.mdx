@@ -3,6 +3,8 @@ title: "命令列"
 description: "Linux 伺服器、Mac 與 Windows 電腦上的 octoboardd 指令：啟動、停止和檢查 Octoboard，輸出它的瀏覽器位址，以及開啟或關閉它的瀏覽器連接埠。"
 ---
 
+import DirectTerminal from "../../../snippets/zh-TW/direct-terminal.mdx";
+import DirectAccess from "../../../snippets/zh-TW/direct-access.mdx";
 import { Code } from "@astrojs/starlight/components";
 import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
@@ -10,7 +12,8 @@ octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景
 
 如果使用 Linux 伺服器，請依連線方式選擇指令。在 Mac 或 Windows 上也可以直接從<strong>設定 › 存取</strong>取得連線資訊。
 
-- 用桌面應用程式時，執行 <code dir="ltr">{commands.connection}</code> 並將 QR 碼下方的整行文字貼到[加入遠端裝置](../remote-connections/)的表單中。
+- [直連](../direct-connection/) · [iPhone / iPad (TestFlight)](../install/ios/)
+- <strong>SSH</strong> — 用桌面應用程式時，執行 <code dir="ltr">{commands.connection}</code> 並將 QR 碼下方的整行文字貼到[加入遠端裝置](../remote-connections/)的表單中。
 - 用瀏覽器時，執行 <code dir="ltr">{commands.address}</code> 並依照[透過 SSH 存取](../browser-over-ssh/)的說明使用輸出的網址和指令。請妥善保管網址中的登入金鑰。
 
 ## 執行 octoboardd
@@ -22,6 +25,20 @@ octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景
   <Code code={commands.windowsStatus} lang="powershell" />
 
 請以執行 {productName} 的使用者身分執行這些指令。它們作用於該使用者的 octoboardd。
+
+<span id="direct-cli"></span>
+
+## 直連
+
+[直連](../direct-connection/)
+
+<DirectTerminal />
+
+- <code dir="ltr">{commands.directList}</code> — 列出裝置及其 ID
+- <code dir="ltr">{commands.directOff}</code> — 中斷所有直連並保留配對
+- <code dir="ltr">{commands.directRevoke}</code> — 以完整裝置 ID 撤銷配對
+
+<DirectAccess />
 
 ## 指令
 

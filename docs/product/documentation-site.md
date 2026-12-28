@@ -16,7 +16,7 @@ Paths below are relative to the website's deployment root. Every page address en
   languages" in `docs/product/language.md`, the same 17 languages as the application and the website. Simplified Chinese
   is `/docs/zh-CN/`, Traditional Chinese `/docs/zh-TW/`.
 
-All 38 pages across Start here, Installation, Features and Remote connections are available in all 17 languages.
+All 40 pages across Start here, Installation, Features and Remote connections are available in all 17 languages.
 If a future page is missing a translation, its address in that language shows the English page with a notice that
 the translation is pending. The page still appears in that language's sidebar and in the sitemap. Arabic pages are
 laid out right to left. Commands and code read left to right in every language.
@@ -32,8 +32,9 @@ in the docs' sitemap.
 
 ## Pages and sidebar
 
-The sidebar has four groups in the order below. Remote connections groups the setup guides by the app the reader
-uses to connect. Features groups its pages by task.
+The sidebar has four groups in the order below. Remote connections starts with the connection chooser and the
+direct connection guide shared by desktop and mobile users. Separate subgroups cover desktop SSH and browser
+access. Features groups its pages by task.
 
 | Group | Page | Path |
 |---|---|---|
@@ -43,6 +44,7 @@ uses to connect. Features groups its pages by task.
 | Installation | macOS | `install/macos/` |
 | Installation | Windows | `install/windows/` |
 | Installation | Linux server | `install/linux/` |
+| Installation | iPhone / iPad (TestFlight) | `install/ios/` |
 | Installation | Command line | `command-line/` |
 | Features › Agents and projects | Cross-project coordination | `features/cross-project-work/` |
 | Features › Agents and projects | Native project sessions | `features/native-project-sessions/` |
@@ -67,6 +69,7 @@ uses to connect. Features groups its pages by task.
 | Features › Extensions and automation | Scheduled tasks | `features/scheduled-tasks/` |
 | Features › Extensions and automation | Prevent sleep | `features/keep-awake/` |
 | Remote connections | Choose how to connect | `choose-how-to-connect/` |
+| Remote connections | Direct connection | `direct-connection/` |
 | Remote connections › Desktop app | Connect directly over SSH | `remote-connections/` |
 | Remote connections › Desktop app | Connect over Tailscale | `app-over-tailscale/` |
 | Remote connections › Desktop app | Connect over UU Remote | `app-over-uu-remote/` |
@@ -80,9 +83,10 @@ Each page's sidebar entry uses its title in the language being read. The Feature
 the website's translated group labels. Its 22 pages follow the website's feature card order (see "Homepage and
 navigation" in `docs/product/website.md`). The pages cover:
 
-- **Introduction** directs readers to local installation, Linux server setup or remote connections. It walks them
-  through checking for an installed agent, creating a workspace, adding a project and opening a first session. A sample
-  prompt asks the agent to explain the project without changing files. The page links to practical tasks, system
+- **Introduction** links to desktop installation, Linux server setup, TestFlight, direct pairing and the connection
+  chooser. It walks readers through checking for an installed agent, creating a workspace, adding a project and
+  opening a first session. A sample prompt asks the agent to explain the project without changing files.
+  The page links to practical tasks, system
   cleanup and the official installation instructions for all eight supported agents.
 - **Your first cross-project task** walks through adding a frontend and an API to one workspace and asking a hub
   session to compare their order statuses without editing files. Readers follow both project sessions, answer questions,
@@ -100,8 +104,13 @@ navigation" in `docs/product/website.md`). The pages cover:
   account as `octoboardd`, installing and starting the daemon, and connecting from the desktop app or a browser.
   It links to the first session steps and covers the PATH, running as a systemd user service with lingering,
   upgrading, uninstalling, the command reference and archive downloads.
-- **Command line** distinguishes `octoboardd connection` for the desktop app from `octoboardd address` for the
-  browser. It shows how to run the program as the Octoboard user on each system, from the PATH on a Linux server,
+- **iPhone / iPad (TestFlight)** explains how to accept an invitation and install or update an available beta
+  build on iOS or iPadOS 18 or later. It covers pairing with the host, opening a session on the computer and
+  connecting over SSH with a verified host fingerprint.
+- **Command line** distinguishes direct pairing from `octoboardd connection` for SSH and `octoboardd address` for
+  the browser. The `command-line/#direct-cli` section covers checking the service, enabling or disabling access,
+  issuing a QR code or private link, checking and approving a request, listing devices and revoking one by its full
+  ID. The guide shows how to run the program as the Octoboard user on each system, from the PATH on a Linux server,
   after installing the command-line tool on macOS, or by its full path in PowerShell on Windows. The reference
   covers starting and stopping the daemon, checking its status, managing browser access and keys, getting connection
   details and checking the version. It identifies Linux-only operations such as restarting, upgrading, rolling back
@@ -171,14 +180,17 @@ navigation" in `docs/product/website.md`). The pages cover:
     It covers questions left unanswered at the end of a run’s first turn.
   - **Prevent sleep**: keeping the computer that runs the daemon awake, and where the system allows it its display from
     turning off or locking, so agents keep working while the user is away.
-- **Choose how to connect** identifies the host and the computer the reader is using. Separate tables for the desktop
-  app and browser link to a guide for each network setup. The page also covers working in a remote window, including
-  connection status, opening remote web links and files locally, and automatic reconnection.
-- **Desktop app** guides all use SSH. They show how to get connection details on the host, paste them into the local
-  desktop app, choose a sign-in method, verify the host fingerprint and recognize a successful connection. On Linux
-  the reader copies the line below the QR code. The desktop app cannot scan it.
-  - **Connect directly over SSH** uses a reachable host address. Its two sections linked from the application point
-    to the other desktop guides and the password sign-in instructions in Security settings.
+- **Choose how to connect** identifies the host and links to direct pairing and mobile setup. Separate tables for
+  desktop SSH and browser access link to a guide for each network setup. The page also covers working in a remote
+  window, including connection status, opening remote web links and files locally, and automatic reconnection.
+- **Direct connection** explains which devices can connect without SSH, how to issue a private invitation and how
+  to compare all six digits before approving the request on the host. It describes what a paired device can do,
+  the information the connection and address lookup services receive, and how to revoke access.
+- The three guides in the **Desktop app** subgroup use SSH. They show how to get connection details on the host,
+  paste them into the local desktop app, choose a sign-in method, verify the host fingerprint and recognize a
+  successful connection. On Linux the reader copies the line below the QR code. The desktop app cannot scan it.
+  - **Connect directly over SSH** uses a reachable host address. The application links to its sections on other
+    networks, password sign-in and the information visible to the services used for direct connections.
   - **Connect over Tailscale** uses the host's Tailscale address and SSH port. Browser access and Tailscale Serve
     can stay off.
   - **Connect over UU Remote** maps a local port to the host's SSH port. The desktop app connects to `127.0.0.1`
@@ -189,12 +201,17 @@ navigation" in `docs/product/website.md`). The pages cover:
   on the host and a local forwarder, with commands grouped by operating system. The second maps a local port to the
   host's browser port. Both distinguish the host port from the local port in the browser address and cover checking,
   troubleshooting and stopping the connection.
-- **Security settings** covers protecting the browser key, checking the host's identity, adding and revoking the
-  desktop app's SSH key and turning off password sign-in. It gives prerequisites, checks and reversal steps for
+- **Security settings** explains why a lost device needs its pairing revoked. Switching off direct connections
+  retains pairings and leaves SSH and browser access unchanged. It covers protecting the browser key, checking
+  the host's identity, adding and revoking the desktop app's SSH key and turning off password sign-in.
+  It gives prerequisites, checks and reversal steps for
   each system. The advanced public address instructions require testing key access and disabling password sign-in
   before forwarding an SSH port on the router.
-- **Troubleshooting** covers connectivity checks, SSH errors including host key changes, and browser forwarding
-  problems. It explains terms, opening a terminal, finding the account name and replacing command placeholders.
+- **Troubleshooting** covers expired invitations, clock differences, interrupted approvals, blocked UDP and
+  checking the host after an identity change or revocation. It also covers SSH errors including host key changes
+  and browser forwarding problems. It explains terms, opening a terminal, finding the account name and replacing
+  command placeholders.
+
 ### How the guides are written
 
 The guides are written for readers who are not technical. Where a guide needs them, it explains its terms in a
@@ -231,6 +248,7 @@ The application links to these guides and sections, opening them in the system b
 | Link | Address | Linked from |
 |---|---|---|
 | Connect directly over SSH | `remote-connections/` | The Remote devices page's empty state (see "With none saved" in `docs/product/remote-devices-page.md`) |
+| Direct connection privacy | `remote-connections/#direct-connection` | The confirmation before enabling direct connections (see "Direct connection" in `docs/product/remote-access-settings.md`) |
 | From another network | `remote-connections/#from-another-network` | The Access section's connection details (see "Connection details" in `docs/product/remote-access-settings.md`) and the remote device form's Host (see "The form" in `docs/product/remote-devices-page.md`) |
 | Turn off password sign-in | `remote-connections/#turn-off-password-sign-in` | The Access section's SSH password sign-in row (see "SSH password sign-in" in `docs/product/remote-access-settings.md`) |
 
@@ -260,7 +278,7 @@ selectors.
 
 Each page names its own canonical address and has language alternates for all 17 languages plus an `x-default`
 alternate, the English page; the language values are the language tags. The docs publish their own sitemap index,
-`/docs/sitemap-index.xml`, listing all 646 addresses (38 pages in 17 languages). It includes English fallback pages
+`/docs/sitemap-index.xml`, listing all 680 addresses (40 pages in 17 languages). It includes English fallback pages
 if a translation is pending and excludes redirect pages. The website's `robots.txt` names it (see "Search indexing
 and agent-readable copies" in `docs/product/website-search-indexing.md`). The docs have no Markdown
 copies or `llms.txt` of their own; the website's agent-readable files link to their pages.

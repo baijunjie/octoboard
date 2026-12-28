@@ -1,0 +1,46 @@
+---
+title: "Connessione diretta"
+description: "Collega un altro computer, un iPhone o un iPad senza attivare SSH."
+---
+
+import DirectTerminal from "../../../snippets/it/direct-terminal.mdx";
+import { Code } from "@astrojs/starlight/components";
+import DirectAccess from "../../../snippets/it/direct-access.mdx";
+import DirectPrivacy from "../../../snippets/it/direct-privacy.mdx";
+import DirectTrouble from "../../../snippets/it/direct-trouble.mdx";
+import DirectHost from "../../../snippets/it/direct-host.mdx";
+import { commands, downloads, productName } from "../../../commands.ts";
+
+Collega un altro computer, un iPhone o un iPad senza attivare SSH. Mantieni attivo l’host con {productName} aperto. Entrambi devono supportare la connessione diretta, ad esempio con la versione desktop <a href={downloads.releases} dir="ltr">{commands.directExampleVersion}</a>.
+
+## macOS / Windows
+
+1. <DirectHost />
+2. Sull’altro computer aggiungi un dispositivo remoto e incolla il link privato. Verifica host e servizio e richiedi l’abbinamento. Approva sull’host solo se le sei cifre coincidono.
+
+- [iPhone / iPad (TestFlight)](../install/ios/)
+
+## Linux
+
+Usa una versione con connessione diretta. Se ti serve la beta Linux, installala con questo comando.
+
+<Code code={commands.installBeta} lang="sh" />
+
+<DirectTerminal />
+
+[Riga di comando](../command-line/#direct-cli)
+
+## Impostazioni di sicurezza
+
+<DirectAccess />
+
+<DirectPrivacy />
+
+## Perché l’abbinamento o la riconnessione non riesce?
+
+<DirectTrouble />
+
+Usa SSH per aprire un sito accessibile solo in locale sull’host.
+
+- [Connessione diretta tramite SSH](../remote-connections/)
+- [Domande frequenti](../remote-faq/)
