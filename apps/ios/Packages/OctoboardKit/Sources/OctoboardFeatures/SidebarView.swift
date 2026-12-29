@@ -20,7 +20,6 @@ struct SidebarView: View {
 
   @Environment(\.usesHomeColumns) private var usesHomeColumns
   @Environment(\.scenePhase) private var scenePhase
-  @State private var deleting: ControlOutput.Session?
   @State private var unbinding: ControlOutput.Session?
   @State private var deletingWorkspace: ControlOutput.Workspace?
   @State private var restoring: ControlOutput.Project?
@@ -294,46 +293,19 @@ struct SidebarView: View {
     let owner = session.boundTo.flatMap { store.sessions[$0] }
     let selected = navigation.selectedSession == row.id
     let shortcut = SessionMenuModel.Removal.shortcut(session: session, sessions: store.sessions.values)
+    let fullSwipe =
+      shortcut?.allowsFullSwipe(session: session, sessions: store.sessions.values, holds: SessionHolds.of(client))
+      == true
+    let removal = shortcut.map { removalButton($0, session: session, name: name, fullSwipe: fullSwipe) }
     return SessionRow(
       session: session, status: store.statuses.shown(session), nested: row.under != nil, owner: owner,
       selected: selected, provider: store.provider(session.agent)
     ) {
       SessionSelection.select(session, client: client, navigation: $navigation, localizer: l)
     }
-    .swipeActions(edge: .leading, allowsFullSwipe: false) {
-      if session.kind == .hub, session.hasConversation, shortcut == .archive {
-        removalButton(.archive, session: session, name: name)
-      }
-    }
-    .deleteSwipe(
-      l.shared("sidebar.session.delete"), edge: .leading,
-      available: session.kind == .hub && shortcut == .delete
-        && !ConfirmedActions.of(client).isRunning(.deleteSession(session.id)),
-      accessibilityLabel: l.shared("sidebar.session.deleteItem", name)
-    ) { deleting = session }
-    .confirmationDialog(
-      l.shared("dialog.deleteSession.title"), isPresented: $deleting.presentingQuestion(about: session, by: \.id),
-      titleVisibility: .visible, presenting: deleting
-    ) { target in
-      Button(l.shared("common.delete"), role: .destructive) {
-        deleting = nil
-        // Never promote an unused-session request to an archived group deletion after a state change.
-        guard let current = store.sessions[target.id], current.kind == .hub,
-          SessionMenuModel.Removal.shortcut(session: current, sessions: store.sessions.values) == .delete
-        else { return }
-        SessionSelection.deleteUnused(current, client: client, localizer: l, confirmed: true)
-      }
-      Button(l.shared("common.cancel"), role: .cancel) { deleting = nil }
-    } message: { target in
-      Text(verbatim: l.shared("dialog.deleteSession.subject", l.isolated(SessionFormat.title(target))))
-    }
-    .countedAsQuestion(deleting?.id == session.id)
+    .swipeActions(edge: .leading, allowsFullSwipe: fullSwipe) { removal }
+    .swipeActions(edge: .trailing, allowsFullSwipe: fullSwipe) { removal }
     .confirmingUnbind($unbinding, session: session, client: client)
-    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-      if let action = shortcut {
-        removalButton(action, session: session, name: name)
-      }
-    }
     .scrollsSideways()
     .id(row.id)
     .contextMenu {
@@ -344,17 +316,22 @@ struct SidebarView: View {
     .sidebarRow(separator: projectSeparator ?? .none, selected: selected)
   }
 
-  private func removalButton(_ action: SessionMenuModel.Removal, session: ControlOutput.Session, name: String)
+  private func removalButton(
+    _ action: SessionMenuModel.Removal, session: ControlOutput.Session, name: String, fullSwipe: Bool
+  )
     -> some View
   {
-    Button(role: action == .delete ? .destructive : nil) {
+    removalSwipeButton(
+      l.shared(action.titleKey), symbol: action.symbol, accessibilityLabel: l.shared(action.accessibilityKey, name),
+      removesImmediately: action == .delete && fullSwipe
+    ) {
+      let sessions = client.store.sessions
+      guard let current = sessions[session.id],
+        SessionMenuModel.Removal.shortcut(session: current, sessions: sessions.values) == action
+      else { return }
       action.perform(on: session.id, client: client, sheets: sheets, localizer: l)
-    } label: {
-      Label(l.shared(action.titleKey), lucide: action.symbol)
     }
-    .tint(.red)
     .disabled(ConfirmedActions.of(client).isRunning(.deleteSession(session.id)))
-    .accessibilityLabel(l.shared(action.accessibilityKey, name))
   }
 }
 

@@ -481,6 +481,7 @@
     "dialog.archiveSession.confirm",
     "dialog.archiveSession.confirmDelete",
     "dialog.archiveSession.boundHeading",
+    "dialog.session.discardQueued",
     "dialog.archiveSession.branchesHeading",
     "dialog.archiveSession.processesHeading",
     "dialog.archiveSession.processesStopLead",

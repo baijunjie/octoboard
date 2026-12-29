@@ -89,7 +89,12 @@ extension SessionMenuModel.Removal {
     case .delete:
       let hasBound = SessionRules.hasBoundSessions(sessions.values, owner: id)
       if SessionRules.isUnused(session, hasBoundSessions: hasBound) {
-        SessionSelection.deleteUnused(session, client: client, localizer: l)
+        if session.status != .archived, !client.store.queue(id).isEmpty {
+          sheets?.present(
+            SheetRoute(id: "delete-unused-\(id)") { DeleteUnusedSheet(client: client, requested: session) })
+        } else {
+          SessionSelection.deleteUnused(session, client: client, localizer: l)
+        }
       } else {
         sheets?.present(SessionActionDialogs.delete(client: client, session: session))
       }
@@ -117,9 +122,14 @@ enum SessionArchiveFlow {
     Task {
       defer { inspecting.remove(live.id) }
       let reply = try? await client.request(SessionActionRequests.inspectBranches([live.id], withProcesses: true))
-      let inspected: ControlOutput.Event.SessionBranchesInspected
-      if case .sessionBranchesInspected(let found)? = reply { inspected = found } else { inspected = .init(items: []) }
-      guard let now = client.store.sessions[live.id], now.status != .archived, !now.locked else { return }
+      let sessions = client.store.sessions
+      guard let now = sessions[live.id],
+        SessionMenuModel.Removal.shortcut(session: now, sessions: sessions.values) == .archive
+      else { return }
+      guard case .sessionBranchesInspected(let inspected)? = reply else {
+        sheets?.present(SessionActionDialogs.archive(client: client, session: now))
+        return
+      }
       if SessionArchiving.asksFirst(sessions: client.store.sessions.values, session: now, holds: holds)
         || SessionArchiving.needsConfirmation(inspected)
       {
@@ -278,6 +288,7 @@ private struct ArchiveSessionSheet: View {
           SessionListRows(client: client, sessions: withIt)
         }
       }
+      DiscardedMessages(store: store, ids: ids)
       if cleanup.offered {
         Section(l.shared("dialog.archiveSession.branchesHeading")) {
           BranchChoices(cleanup: $cleanup)
@@ -464,6 +475,71 @@ struct DeletionChoices: View {
       ConfirmationOption(
         label: sessionTrashString(note: false, many: many, store: client.store, l),
         note: sessionTrashString(note: true, many: many, store: client.store, l), isOn: $options.trash)
+    }
+  }
+}
+
+private struct DiscardedMessages: View {
+  let store: DeviceStore
+  let ids: [String]
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    let messages = ids.flatMap { store.queue($0) }
+    if !messages.isEmpty {
+      Section(l.shared("queue.label")) {
+        Text(verbatim: l.shared("dialog.session.discardQueued", messages.count))
+        ForEach(messages, id: \.id) { message in
+          HStack {
+            ScrollView(.horizontal) {
+              MessageSegments.text(MessageSegments.line(message, windows: store.hostPaths.windows))
+                .fixedSize()
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .scrollIndicators(.hidden)
+            .scrollEdgeFade(.horizontal, showsIndicators: false)
+            let files = MessageSegments.attachmentCount(of: message)
+            if files > 0 {
+              Label(l.shared("queue.attachments", files), lucide: .paperclip)
+                .labelStyle(.compactInline)
+                .layoutPriority(1)
+            }
+          }
+          .font(.callout)
+        }
+      }
+    }
+  }
+}
+
+private struct DeleteUnusedSheet: View {
+  let client: DeviceClient
+  let requested: ControlOutput.Session
+  @Environment(\.localizer) private var l
+  @Environment(\.sheets) private var sheets
+
+  private var target: ControlOutput.Session? {
+    let sessions = client.store.sessions
+    guard let session = sessions[requested.id],
+      SessionMenuModel.Removal.shortcut(session: session, sessions: sessions.values) == .delete
+    else { return nil }
+    return session
+  }
+
+  var body: some View {
+    ConfirmSheet(
+      title: l.shared("dialog.deleteSession.title"),
+      subject: l.shared("dialog.deleteSession.subject", l.isolated(SessionFormat.title(target ?? requested))),
+      confirmLabel: l.shared("common.delete"), destructive: true, holding: target == nil
+    ) {
+      DiscardedMessages(store: client.store, ids: [requested.id])
+    } onConfirm: {
+      guard let session = target else { return true }
+      SessionSelection.deleteUnused(session, client: client, localizer: l, keepTitle: true)
+      return true
+    }
+    .onChange(of: target == nil, initial: true) { _, gone in
+      if gone { sheets?.dismiss() }
     }
   }
 }

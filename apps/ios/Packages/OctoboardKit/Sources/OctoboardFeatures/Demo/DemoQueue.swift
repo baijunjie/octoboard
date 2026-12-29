@@ -27,7 +27,9 @@
 
     /// The queues the laptop starts with: the coordinator's three messages, one of which came back not delivered, and
     /// one waiting for the interrupted session to be resumed.
-    static let initial: [ProtocolFixtures.Fields] = (waiting ? waitingQueue : ordinary) + unreadable
+    static let initial: [ProtocolFixtures.Fields] =
+      UserDefaults.standard.bool(forKey: "demoEmptyQueue")
+      ? [] : (waiting ? waitingQueue : ordinary) + unreadable
 
     /// The coordinator's messages on no queue that wait on its input box as the laptop starts.
     static let initialHeld: [ProtocolFixtures.Fields] =

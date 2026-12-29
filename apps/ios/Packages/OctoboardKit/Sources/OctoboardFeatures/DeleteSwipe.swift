@@ -8,11 +8,21 @@ extension View {
   ) -> some View {
     swipeActions(edge: edge, allowsFullSwipe: false) {
       if available {
-        Button(title, lucide: .trash2) { ask() }
-          .tint(.red)
-          .accessibilityLabel(accessibilityLabel ?? title)
+        removalSwipeButton(title, symbol: .trash2, accessibilityLabel: accessibilityLabel ?? title, action: ask)
       }
     }
+  }
+
+  /// A destructive role animates the row away immediately, before a confirmation can be answered.
+  func removalSwipeButton(
+    _ title: String, symbol: LucideIcon, accessibilityLabel: String, removesImmediately: Bool = false,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(role: removesImmediately ? .destructive : nil, action: action) {
+      Label(title, lucide: symbol)
+    }
+    .tint(.red)
+    .accessibilityLabel(accessibilityLabel)
   }
 }
 

@@ -441,12 +441,11 @@ overflowing title's scroll view keeps the tap from the list.
 - Session rows show a compact warning lock (`--warning-soft-foreground`) followed by a muted pin (`--app-muted`)
   when those states apply. Use the same warning lock for archived sessions. VoiceOver
   reads the states with the row. Change session pinning or locking through the session menu. On unlocked live rows,
-  a trailing swipe offers the menu’s **Archive** or **Delete** action. Keep **Archive** available for running
-  sessions and parents with active children. Tapping it uses the menu’s checks and confirmation, including
-  any affected sessions, branches and processes. For an unused hub session eligible for deletion,
-  a leading swipe also reveals **Delete**. Confirm it by session name and recheck eligibility before sending
-  the unused-only request. For a hub session with a conversation, a leading swipe offers **Archive**
-  when the trailing archive shortcut is available. Neither direction allows a full swipe to run the action.
+  either swipe direction offers the menu’s **Archive** or **Delete** action. Allow a full swipe to delete
+  an unused session or start archiving when the session state requires no confirmation. Keep **Archive**
+  available by tap for running sessions and parents with active children. Queued messages require
+  confirmation for either action. Recheck eligibility on activation
+  and require confirmation if branch and process inspection fails or finds work requiring a decision.
 - Use a compact empty session row in both the Projects and Hub Sessions sections. Place the secondary-color
   plus bubble before the secondary-color message with 8 pt between them. Align the project's bubble to the
   ordinary project session's status glyph column and mirror the layout in right-to-left languages. Use the same

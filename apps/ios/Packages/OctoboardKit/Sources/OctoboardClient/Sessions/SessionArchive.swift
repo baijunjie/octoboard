@@ -79,7 +79,7 @@ public enum SessionArchiving {
   public static func asksFirst(
     sessions: some Sequence<ControlOutput.Session>, session: ControlOutput.Session, holds: SessionHolds
   ) -> Bool {
-    holds.resuming.contains(session.id) || holds.holdsAccountSwitch(session)
+    holds.hasQueuedMessages(session.id) || holds.resuming.contains(session.id) || holds.holdsAccountSwitch(session)
       || SessionRules.archiveNeedsConfirmation(sessions, session: session)
   }
 

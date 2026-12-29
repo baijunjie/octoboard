@@ -25,12 +25,23 @@ public struct SessionMenuModel: Equatable, Sendable {
       self = SessionRules.offersDelete(session, hasBoundSessions: hasBound) ? .delete : .archive
     }
 
-    /// A swipe offers the same removal as the menu. Archiving checks for confirmation when tapped.
+    /// A swipe offers the same removal as the menu. Archive also inspects branches and processes before committing.
     public static func shortcut(
       session: ControlOutput.Session, sessions: some Sequence<ControlOutput.Session>
     ) -> Self? {
       guard !session.locked, session.status != .archived else { return nil }
+      if case .unrecognized = session.status { return nil }
       return Self(session: session, sessions: sessions)
+    }
+
+    @MainActor
+    public func allowsFullSwipe(
+      session: ControlOutput.Session, sessions: some Sequence<ControlOutput.Session>, holds: SessionHolds
+    ) -> Bool {
+      switch self {
+      case .delete: !holds.hasQueuedMessages(session.id)
+      case .archive: !SessionArchiving.asksFirst(sessions: sessions, session: session, holds: holds)
+      }
     }
   }
 

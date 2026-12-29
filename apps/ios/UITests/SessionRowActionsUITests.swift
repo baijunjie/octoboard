@@ -59,19 +59,12 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  func testLeadingDeleteConfirmsTheOnlySelectedUnusedHubSession() {
-    launch(["-demoDevice", "0", "-demoHubSession", "unused", "-demoSession", "s-coord"])
+  func testFullSwipeRightDeletesTheOnlySelectedUnusedHubSession() {
+    launch(["-demoDevice", "0", "-demoHubSession", "unused", "-demoEmptyQueue", "YES", "-demoSession", "s-coord"])
     let title = "Coordinate the iOS app"
     let row = button(startingWith: "\(title),").waitOrFail()
     XCTAssertTrue(row.isSelected)
-    let delete = action("Delete session", for: title)
-    row.swipeRight()
-    delete.waitOrFail().tap()
-    cancelWorkspaceDeletion()
-    XCTAssertTrue(row.waitOrFail().isSelected)
-    row.swipeRight()
-    delete.waitOrFail().tap()
-    tap("Delete")
+    swipe(row, right: true, full: true)
     row.waitGone()
     expectSessionList()
   }
@@ -83,9 +76,12 @@ final class SessionRowActionsUITests: UITestCase {
     let row = button(startingWith: "\(title),").waitOrFail()
     XCTAssertFalse(row.isSelected)
     let delete = action("Delete session", for: title)
-    row.swipeRight()
-    delete.waitOrFail().tap()
-    cancelWorkspaceDeletion()
+    swipe(row, right: true)
+    delete.waitOrFail()
+    delete.tap()
+    text(containing: "discarded without being sent").waitOrFail()
+    tap("Cancel")
+    delete.waitGone()
     menu(on: row)
     tapMenuItem("Lock")
     expectMarks("Locked", on: row)
@@ -97,15 +93,19 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  private func cancelWorkspaceDeletion() {
-    let message = text(containing: "will be deleted permanently").waitOrFail()
-    // A native popover dismisses on an outside tap instead of showing Cancel.
-    if button("Cancel").exists {
-      tap("Cancel")
-    } else {
-      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
-    }
-    message.waitGone()
+  private func swipe(_ row: XCUIElement, right: Bool, full: Bool = false) {
+    let start = row.coordinate(withNormalizedOffset: CGVector(dx: right ? 0.08 : 0.92, dy: 0.5))
+    // The accessible button excludes the cell insets and the context ring.
+    let distance = full ? row.frame.width * 0.92 + 16 : 80
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: right ? distance : -distance, dy: 0)),
+      withVelocity: 420, thenHoldForDuration: 0)
+  }
+
+  @MainActor
+  private func closeLeadingSwipe(_ row: XCUIElement) {
+    let middle = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -150, dy: 0)))
   }
 
   @MainActor
@@ -122,9 +122,12 @@ final class SessionRowActionsUITests: UITestCase {
     scrollSidebar(to: child)
     XCTAssertGreaterThan(child.frame.minY, parent.waitOrFail().frame.minY)
 
-    child.swipeRight()
+    swipe(child, right: true)
+    let archive = action("Archive session", for: "Implement state sync").waitOrFail()
     XCTAssertFalse(button("Pin").exists)
     XCTAssertFalse(button("Lock").exists)
+    closeLeadingSwipe(child)
+    archive.waitGone()
     pressNestedRow(child, below: parent)
     XCTAssertTrue(button("Unbind").waitOrFail().isEnabled)
     tapMenuItem("Pin")
@@ -178,9 +181,7 @@ final class SessionRowActionsUITests: UITestCase {
     XCTAssertFalse(button("Pin").exists)
     XCTAssertFalse(button("Lock").exists)
     action("Archive session", for: title).waitOrFail()
-    // From the row's middle: the open row reaches past the iPad's sidebar, where a swipe from its end would start.
-    let middle = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-    middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -150, dy: 0)))
+    closeLeadingSwipe(row)
     action("Archive session", for: title).waitGone()
     expectMarks("", on: row)
 
@@ -225,16 +226,12 @@ final class SessionRowActionsUITests: UITestCase {
   }
 
   @MainActor
-  func testLeadingArchiveOnTheOnlySelectedCompletedHubSession() {
-    launch(["-demoDevice", "0", "-demoHubSession", "used", "-demoSession", "s-coord"])
+  func testFullSwipeLeftArchivesTheOnlySelectedCompletedHubSession() {
+    launch(["-demoDevice", "0", "-demoHubSession", "used", "-demoEmptyQueue", "YES", "-demoSession", "s-coord"])
     let title = "Coordinate the iOS app"
     let row = button(startingWith: "\(title), Codex, Done").waitOrFail()
     XCTAssertTrue(row.isSelected)
-    row.swipeRight()
-    let archive = action("Archive session", for: title).waitOrFail()
-    XCTAssertFalse(action("Delete session", for: title).exists)
-    XCTAssertTrue(row.exists)
-    archive.tap()
+    swipe(row, right: false, full: true)
     row.waitGone()
     expectSessionList()
   }
@@ -262,18 +259,22 @@ final class SessionRowActionsUITests: UITestCase {
     archive.waitOrFail()
     XCTAssertTrue(row.exists, "A swipe should reveal Archive without running it")
     archive.tap()
+    text(containing: "discarded without being sent").waitOrFail()
+    tap("Archive")
     row.waitGone()
     expectSessionList()
   }
 
   @MainActor
   func testTrailingDeleteTargetsOnlyTheUnusedSessionAndWorkingSessionsKeepConfirmation() {
-    launch(["-demoDevice", "0"])
+    launch(["-demoDevice", "0", "-demoStill", "YES"])
     let unused = button(startingWith: "Update the features page,")
     scrollSidebar(to: unused)
     let delete = action("Delete session", for: "Update the features page")
-    unused.swipeRight()
-    XCTAssertFalse(delete.exists)
+    swipe(unused, right: true)
+    delete.waitOrFail()
+    closeLeadingSwipe(unused)
+    delete.waitGone()
     menu(on: unused)
     tapMenuItem("Lock")
     expectMarks("Locked", on: unused)
@@ -283,7 +284,7 @@ final class SessionRowActionsUITests: UITestCase {
     XCTAssertFalse(button("Delete, The session is locked, so it cannot be deleted.").waitOrFail().isEnabled)
     tapMenuItem("Unlock")
     expectMarks("", on: unused)
-    unused.swipeLeft()
+    swipe(unused, right: false)
     delete.waitOrFail()
     XCTAssertTrue(unused.exists, "A swipe should reveal Delete without running it")
     delete.tap()
@@ -291,7 +292,7 @@ final class SessionRowActionsUITests: UITestCase {
 
     let working = button(startingWith: "Implement state sync,")
     scrollSidebar(to: working)
-    working.swipeLeft()
+    swipe(working, right: false, full: true)
     let archive = action("Archive session", for: "Implement state sync").waitOrFail()
     XCTAssertFalse(action("Delete session", for: "Implement state sync").exists)
 
@@ -347,7 +348,9 @@ final class SessionRowActionsUITests: UITestCase {
     start.press(
       forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -72, dy: 2)), withVelocity: 420,
       thenHoldForDuration: 0)
-    archive.waitOrFail().tap()
+    // The first action belonged to the opposite edge and can retain its old hit point.
+    let trailing = action("Archive session", for: title).waitOrFail()
+    trailing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     app.navigationBars["Archive session"].waitOrFail()
     text(containing: title).waitOrFail()
     tap("Archive")

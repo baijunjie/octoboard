@@ -21,6 +21,10 @@ public final class SessionHolds {
     self.store = store
   }
 
+  public func hasQueuedMessages(_ id: String) -> Bool {
+    !store.queue(id).isEmpty
+  }
+
   /// Whether an account switch holds `session`: the daemon says one does, or a batch of this app has not finished with
   /// it (`holdsAccountSwitch` in the desktop window).
   public func holdsAccountSwitch(_ session: ControlOutput.Session) -> Bool {

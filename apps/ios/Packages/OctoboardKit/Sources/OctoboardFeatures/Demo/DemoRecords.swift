@@ -151,6 +151,10 @@
         guard let session = change(\.sessions, mark.session, ["locked": mark.locked])
         else { return refuse(id, on: connection) }
         frames = [F.sessionUpserted(session)]
+      case .inspectSessionBranches:
+        connection.deliver(
+          F.frame(["type": "session_branches_inspected", "id": id ?? "", "items": [Fields](), "processes": [Fields]()]))
+        return true
       case .archiveSession(let archive):
         guard let session = change(\.sessions, archive.session, ["status": "archived", "ended_at": nowMilliseconds()])
         else { return refuse(id, on: connection) }

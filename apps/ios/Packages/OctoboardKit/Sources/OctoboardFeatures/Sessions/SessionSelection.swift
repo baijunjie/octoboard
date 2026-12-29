@@ -33,16 +33,15 @@ enum SessionSelection {
     Task { await resume(session, client: client, localizer: l) }
   }
 
-  /// Deletes a session never used, once at a time. `confirmed`: it went through its confirmation, whose failure keeps
-  /// the title naming that step.
+  /// Deletes a session never used, once at a time.
   static func deleteUnused(
-    _ session: ControlOutput.Session, client: DeviceClient, localizer l: Localizer, confirmed: Bool = false
+    _ session: ControlOutput.Session, client: DeviceClient, localizer l: Localizer, keepTitle: Bool = false
   ) {
     let request = SessionActionRequests.deleteUnused(session)
     let title = l.shared(request.failureTitleKey)
     Task {
       await ConfirmedActions.of(client).run(.deleteSession(session.id)) {
-        await client.performAndWait(request.body, failureTitle: title, keepTitle: confirmed)
+        await client.performAndWait(request.body, failureTitle: title, keepTitle: keepTitle)
       }
     }
   }

@@ -156,6 +156,24 @@ also names the session ("Delete session …" or "Archive session …"). It shows
 names and keyboard focus" in `docs/product/sidebar.md`). When a shortcut goes away while holding keyboard focus, focus
 goes to the row.
 
+## Swiping a session row in the iOS app
+
+Swipe a hub or project session row left or right in the sidebar to reveal the same action as its menu.
+Locked sessions and sessions whose status the app cannot recognise have no swipe action.
+
+- **Delete** — a full swipe in either direction deletes an eligible unused session immediately if its queue is
+  empty. See "Deleting an unused session" in `docs/product/deleting-sessions.md`.
+- **Archive** — a full swipe starts the archive checks when the session is at its prompt or interrupted, with no
+  background tasks, unarchived sessions under it or queued messages, and no resume or account switch in progress.
+  The app asks for confirmation if the branch and process inspection fails, if it finds a choice to make or if
+  the session now needs confirmation. Otherwise the app archives the session immediately. See
+  "Archiving, interruption and resuming" in
+  `docs/product/archiving-and-resuming-sessions.md`.
+
+When the app already knows it needs confirmation, even a full swipe only reveals the button. Tap it to review
+the action, including any queued messages that would be discarded (see "Lifetime of the queue" in
+`docs/product/composer-queue.md`). If the action is no longer available when invoked, the swipe does nothing.
+
 ## Session menu keyboard shortcuts
 
 A session's action menu offers the following letters on its top-level actions, wherever the menu is offered,
