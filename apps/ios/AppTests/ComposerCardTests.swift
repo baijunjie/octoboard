@@ -19,19 +19,19 @@ import UIKit
 
   private struct Card: View {
     let room: Room
+    let capabilities: ComposerCapabilities
 
     var body: some View {
       ComposerCard(
         lineHeight: 20, tight: room.tight, scrollTools: !room.tight,
         attach: ComposerAttachControl(
-          capabilities: .none, attachImage: { _, _ in }, attachFile: { _ in }, unreadableImage: {}),
+          capabilities: capabilities, attachImage: { _, _ in }, attachFile: { _ in }, unreadableImage: {}),
         focused: false, dismissEditor: {}, pastedImage: { _ in }
       ) {
         Color.clear.frame(height: 20)
       } trailing: {
         Spacer(minLength: 0)
       }
-      // The menu's one item: images would also offer Paste, which reads the pasteboard.
       .environment(\.terminalShortcutToggle, .constant(false))
       .onGeometryChange(for: CGFloat.self) {
         $0.size.height
@@ -46,10 +46,8 @@ import UIKit
   @Test(arguments: [true, false])
   func theAttachMenuKeepsItsViewAsTheRoomChanges(tight: Bool) async throws {
     let room = Room(tight: tight)
-    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    let window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(rootView: Card(room: room))
-    window.isHidden = false
+    let window = try showCard(
+      room: room, capabilities: .init(takesImages: true, takesCommands: false, attachmentLimits: nil))
     defer { window.isHidden = true }
     window.layoutIfNeeded()
     try await eventually { room.height > 0 && menuView(in: window) != nil }
@@ -61,6 +59,25 @@ import UIKit
     _ = await drawn(window)
     #expect(menu.window === window, "The menu's view left the window")
     #expect(menuView(in: window) === menu, "The menu was built again")
+  }
+
+  @Test
+  func thereIsNoAttachMenuForATextOnlySessionWithShortcuts() async throws {
+    let room = Room(tight: false)
+    let window = try showCard(room: room, capabilities: .none)
+    defer { window.isHidden = true }
+    window.layoutIfNeeded()
+    try await eventually { room.height > 0 }
+    _ = await drawn(window)
+    #expect(menuView(in: window) == nil)
+  }
+
+  private func showCard(room: Room, capabilities: ComposerCapabilities) throws -> UIWindow {
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = UIHostingController(rootView: Card(room: room, capabilities: capabilities))
+    window.isHidden = false
+    return window
   }
 
   /// The view the attach menu opens from, the only one of the card with a menu.

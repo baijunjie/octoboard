@@ -696,6 +696,7 @@ struct ComposerCard<Field: View, Trailing: View>: View {
   let pastedImage: @MainActor (Data?) -> Void
   @ViewBuilder let field: Field
   @ViewBuilder let trailing: Trailing
+  @Environment(\.terminalShortcutToggle) private var shortcutToggle
   @Environment(\.softwareKeyboardShown) private var keyboardShown
   @Environment(\.localizer) private var l
   #if os(iOS)
@@ -710,7 +711,7 @@ struct ComposerCard<Field: View, Trailing: View>: View {
         .padding(.vertical, ComposerCardLayout.fieldPadding(lineHeight))
         .frame(minHeight: ComposerCardLayout.oneLine(lineHeight))
       HStack(spacing: 0) {
-        // Keep the send actions fixed when all eight tools cannot fit on a narrow phone. The tools stay in one scroll
+        // Keep the send actions fixed when all tools cannot fit on a narrow phone. The tools stay in one scroll
         // view whether or not they scroll: `scrollTools` changes with the keyboard of a phone on its side, and tools
         // built again as the attach menu opens take its view out of the window, which UIKit throws on.
         ScrollView(.horizontal, showsIndicators: false) {
@@ -750,6 +751,20 @@ struct ComposerCard<Field: View, Trailing: View>: View {
         }
       }
     #endif
+    if let shortcutToggle {
+      Button {
+        shortcutToggle.wrappedValue.toggle()
+      } label: {
+        composerToolGlyph(composerIcon(.keyboard))
+          .background {
+            if shortcutToggle.wrappedValue {
+              Circle().fill(.tint.opacity(0.15)).padding(5)
+            }
+          }
+      }
+      .accessibilityLabel(Text(verbatim: l.app("terminal.shortcuts")))
+      .accessibilityAddTraits(shortcutToggle.wrappedValue ? .isSelected : [])
+    }
     if keyboardShown && (focused || dismissTerminalKeyboard != nil) {
       // Keep one control in the composer row for both inputs, outside the terminal's grid.
       Button {
@@ -799,7 +814,7 @@ private func composerGlyph(_ icon: some View) -> some View {
     .contentShape(Rectangle())
 }
 
-/// The attachment menu offers the photo library, camera and Files where supported, alongside terminal shortcuts.
+/// The attachment menu offers the photo library, camera and Files where supported.
 struct ComposerAttachControl: View {
   let capabilities: ComposerCapabilities
   /// Takes an image, with how to convert one in a format the daemon does not take.
@@ -809,7 +824,6 @@ struct ComposerAttachControl: View {
   /// Told of an image picked or taken whose bytes could not be loaded.
   var unreadableImage: () -> Void
   @Environment(\.localizer) private var l
-  @Environment(\.terminalShortcutToggle) private var shortcutToggle
   @State private var picked: [PhotosPickerItem] = []
   @State private var choosingPhotos = false
   @State private var choosingFiles = false
@@ -863,7 +877,7 @@ struct ComposerAttachControl: View {
   }
 
   var body: some View {
-    if capabilities.canAttachImages || capabilities.canAttachFiles || shortcutToggle != nil {
+    if capabilities.canAttachImages || capabilities.canAttachFiles {
       let _ = receiver.take(Receiver(image: attachImage, file: attachFile, unreadable: unreadableImage))
       menu
         .modifier(
@@ -893,18 +907,16 @@ struct ComposerAttachControl: View {
     var images: Bool
     var camera: Bool
     var files: Bool
-    /// Whether the terminal shortcuts are up; nil where they are not offered.
-    var shortcuts: Bool?
     var language: String
   }
 
   private var menu: some View {
     let shown = ShownItems(
       images: capabilities.canAttachImages, camera: capabilities.canAttachImages && cameraAvailable,
-      files: capabilities.canAttachFiles, shortcuts: shortcutToggle?.wrappedValue, language: l.language)
+      files: capabilities.canAttachFiles, language: l.language)
     return Menu {
       // The composer is evaluated on every event of any session, which would replace the open menu and drop a tap.
-      SteadyMenuItems(shown: shown, actions: shortcutToggle) { latest in
+      SteadyMenuItems(shown: shown, actions: ()) { _ in
         if shown.images {
           Button {
             choosingPhotos = true
@@ -925,16 +937,6 @@ struct ComposerAttachControl: View {
           } label: {
             Label(l.app("composer.attach.files"), lucide: .folder)
           }
-        }
-        if shown.shortcuts != nil {
-          Divider()
-          Toggle(
-            isOn: Binding(
-              get: { latest.value?.wrappedValue ?? false }, set: { latest.value?.wrappedValue = $0 })
-          ) {
-            Label(l.app("terminal.shortcuts"), lucide: .keyboard)
-          }
-          .toggleStyle(.automatic)
         }
       }
     } label: {

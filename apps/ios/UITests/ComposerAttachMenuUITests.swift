@@ -37,6 +37,7 @@ final class ComposerAttachMenuUITests: UITestCase {
     // Without the compact layout nothing changes as the keyboard goes, and the test would pass without reaching what it
     // is for.
     _ = button("Attach").restingFrame()
+    capture("toolbar with keyboard up")
     try XCTSkipUnless(compact, "The phone leaves the composer its full layout over the keyboard")
     openAndCloseTheMenu("keyboard up")
     // The menu lowers the keyboard, whose element stays in the tree off screen: the tool tells whether it came back
@@ -55,21 +56,27 @@ final class ComposerAttachMenuUITests: UITestCase {
     XCTAssertTrue(button("Send").isHittable)
   }
 
-  /// Whether the composer has its compact layout, whose tools (three at most) take their own width where those of the
+  /// Whether the composer has its compact layout, whose tools (four at most) take their own width where those of the
   /// full one scroll in all the width the actions leave.
   @MainActor
   private var compact: Bool {
     let tools = app.scrollViews.containing(NSPredicate(format: "label == 'Attach'")).firstMatch
-    return !tools.exists || tools.frame.width < 4 * 44
+    return !tools.exists || tools.frame.width < 5 * 44
   }
 
   /// Opens the menu, checks its items and closes it by a tap beside it.
   @MainActor
   private func openAndCloseTheMenu(_ name: String) {
+    let shortcuts = app.buttons.matching(NSPredicate(format: "label == %@", "Terminal shortcuts"))
+    shortcuts.firstMatch.waitOrFail()
     tap("Attach")
     let photos = button("Photo library").waitOrFail()
     eventually("The menu's items are out of reach") {
-      photos.isHittable && self.button("Terminal shortcuts").isHittable
+      photos.isHittable && self.button("Choose files").isHittable
+    }
+    XCTAssertLessThanOrEqual(shortcuts.count, 1)
+    if shortcuts.firstMatch.exists {
+      XCTAssertEqual(shortcuts.firstMatch.frame.midY, button("Attach").frame.midY, accuracy: 1)
     }
     capture(name)
     // At the top of the window, past the menu, which opens over the leading tools.
@@ -82,12 +89,12 @@ final class ComposerAttachMenuUITests: UITestCase {
   @MainActor
   func testAnItemTakesATapAsTheSessionChanges() {
     launchDetail(["-demoDevice", "0", "-demoStill", "YES", "-demoContextEvents", "YES"])
-    let close = button("close-terminal-shortcuts")
     for round in 0..<4 {
       tap("Attach")
-      tapAsTheSessionChanges(button("Terminal shortcuts"), round: round)
-      close.waitOrFail().tap()
-      close.waitGone()
+      tapAsTheSessionChanges(button("Photo library"), round: round)
+      let photos = app.navigationBars["Photos"].waitOrFail()
+      photos.buttons["Cancel"].waitOrFail().tap()
+      photos.waitGone()
     }
   }
 
@@ -135,6 +142,7 @@ final class ComposerAttachMenuUITests: UITestCase {
       XCTAssertGreaterThanOrEqual(frame.height, 43.9)
     }
     XCTAssertLessThanOrEqual(attach.frame.maxX, hide.frame.minX + 0.5)
+    XCTAssertFalse(form.buttons["Terminal shortcuts"].exists)
     capture("answer tools")
 
     // Where the form rests depends on the keyboard, so one of the two directions has room to scroll.

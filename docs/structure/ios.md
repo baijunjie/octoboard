@@ -837,9 +837,11 @@ The composer points to the terminal when the agent is waiting for input, includi
   `Composer/ComposerBar+Sizing.swift`. The notes and notices take at most half of what is left beyond the least,
   scrolling past it. The field grows into the rest. When height is tight in landscape, notices move
   into the action row, leaving only that row in the fixed height.
-  The leading controls are Attach, Hide keyboard (while shown) and Paste. **Hide keyboard** hands VoiceOver
-  focus to the field. Attach (`ComposerAttachControl`) offers the photo library, camera and Files. Attach and
-  Paste follow `ComposerCapabilities` for what the provider and daemon can take. `ClipboardPaste` has a 44 pt target.
+  `ComposerCard` orders the leading controls as Attach, Paste, Terminal shortcuts and Hide keyboard, each where
+  available. `ComposerAttachControl` offers the photo library, camera and Files when `ComposerCapabilities`
+  allows attachments. Paste follows image support and has a 44 pt target. `SessionTerminalView` supplies the
+  binding for the Terminal shortcuts button when the terminal can receive shortcuts. **Hide keyboard** hands
+  VoiceOver focus to the field.
   The session's leading tools scroll horizontally when space runs short so the trailing actions keep their
   44 pt targets. They stay in the same scroll view where height is tight and they do not scroll, so the Attach menu keeps
   its view as the keyboard comes and goes: UIKit throws when a menu opens from a view that has left its window.

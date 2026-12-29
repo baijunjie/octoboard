@@ -113,13 +113,19 @@ final class ComposerUITests: UITestCase {
     field.typeText("Next")
     assertToolbarBelow(field, action: "Add to queue")
     XCTAssertEqual(stop.frame.midX, stopX, accuracy: 1)
-    let tools = [
-      "Attach", "composer.pasteImage", "Hide keyboard", "Stop", "1 queued message", "When to send", "Add to queue",
-    ].map {
-      button($0)
-    }
-    for tool in tools {
-      XCTAssertTrue(tool.isHittable)
+    let toolLabels = [
+      "Attach", "composer.pasteImage", "Terminal shortcuts", "Hide keyboard", "Stop", "1 queued message",
+      "When to send", "Add to queue",
+    ]
+    let tools = toolLabels.map { button($0) }
+    let leadingTools = app.scrollViews.containing(NSPredicate(format: "label == %@", "Terminal shortcuts")).firstMatch
+    for (label, tool) in zip(toolLabels, tools) {
+      if label == "Hide keyboard", leadingTools.exists,
+        !tool.isHittable || tool.frame.maxX > leadingTools.frame.maxX + 0.5 || tool.frame.width < 44
+      {
+        leadingTools.swipeLeft()
+      }
+      XCTAssertTrue(tool.isHittable, "\(label) is out of reach")
       XCTAssertGreaterThanOrEqual(tool.frame.width, 44)
       XCTAssertGreaterThanOrEqual(tool.frame.height, 44)
       XCTAssertLessThanOrEqual(tool.frame.maxY, keyboardTop + 1)

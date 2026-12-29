@@ -423,8 +423,8 @@ these differences:
 - **Attaching** uses the **Attach** menu for the photo library (up to 10 photos at a time), the camera and Files.
   The **Paste** button is enabled only when the clipboard holds an image. Tapping it requests the image,
   and iOS may ask for permission to paste. Image actions appear when the agent takes images
-  or the daemon takes files. The Files option requires a daemon that takes files. The menu also offers terminal
-  shortcuts when available and disappears when it has no actions.
+  or the daemon takes files. The Files option requires a daemon that takes files. The **+** button appears
+  only when the session accepts images or files.
   In messages and written answers, the field’s Paste command also accepts images when the clipboard has
   neither a usable composer clip nor text. Pasted images appear in clipboard order. The **Attach** menu and
   image pastes follow the spacing rule in "Attaching files" above. An image in a format other than PNG, JPEG,
@@ -514,9 +514,11 @@ these differences:
   **Hide keyboard** is reachable by VoiceOver and Switch Control.
   The notes and notices above the field scroll within their share of a short view.
 - **The editor** fills the width of a single card above a row of controls. Opening the keyboard or changing
-  the available actions leaves the field's width unchanged. The attachment menu and send mode start the row.
-  Image paste and **Hide keyboard** appear near the trailing end when available. **Send** or **Add to queue**
-  ends the row. During a queue edit, **Cancel** replaces the mode menu and **Save** replaces the send action.
+  the available actions leaves the field's width unchanged. The row starts with **Attach**, **Paste**,
+  **Terminal shortcuts** and **Hide keyboard**, in that order, omitting unavailable tools. The shortcut
+  button stays highlighted while shortcuts are on. **Send** or **Add to queue** ends the row, preceded
+  by the send mode menu when available. During a queue edit, **Cancel** replaces the mode menu and **Save**
+  replaces the send action.
   While the session is working, **Stop** takes the last spot when the draft is empty and sits beside the
   primary action when there is a draft or a queue edit.
 - **Text from elsewhere**: **Quote** in the conversation view's editing menu writes into the composer, keyboard focus

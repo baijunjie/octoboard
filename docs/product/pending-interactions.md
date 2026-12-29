@@ -137,8 +137,9 @@ Code prompt or question" in `docs/product/turns-hooks-do-not-report.md`).
 ## In the iOS app
 
 A session waiting for an answer shows the agent's own prompt in the conversation view. Tap the terminal to type an
-answer. For the arrows, Tab and Escape, turn on **Terminal shortcuts** in the composer's **+** menu. Without a
-composer, use the keyboard button on the terminal. The bar stays open until you collapse it or switch terminals.
+answer. For the arrows, Tab and Escape, tap **Terminal shortcuts** in the composer's toolbar. Tap it again to
+close the bar. Without a composer, use the keyboard button on the terminal. The bar stays open until you
+collapse it or switch terminals.
 Where the keyboard leaves too little room, opening the bar lowers the keyboard. Editing again temporarily hides
 the bar until the keyboard closes. Tap Ctrl, Alt or Shift to combine them with the next key on the bar or in its key menu. Tap a selected modifier
 again to cancel it. The bar sends keys directly to the terminal and leaves the draft alone. The composer shows a

@@ -190,7 +190,6 @@ final class TerminalUITests: UITestCase {
 
   @MainActor
   private func showShortcuts() {
-    tap("Attach")
     tap("Terminal shortcuts")
     button("Control").waitOrFail()
   }
@@ -226,6 +225,8 @@ final class TerminalUITests: UITestCase {
     XCTAssertFalse(button("Escape").exists)
     capture("direct")
     showShortcuts()
+    let shortcuts = button("Terminal shortcuts")
+    XCTAssertTrue(shortcuts.isSelected)
     XCTAssertFalse(button("Super").exists)
     XCTAssertFalse(button("⌘ Super").exists)
     capture("bar")
@@ -257,8 +258,9 @@ final class TerminalUITests: UITestCase {
     expectScreen("^[[1;8A")
     tap("Hide keyboard")
     app.keyboards.firstMatch.waitGone()
-    button("close-terminal-shortcuts").waitOrFail().tap()
+    shortcuts.tap()
     button("Escape").waitGone()
+    XCTAssertFalse(shortcuts.isSelected)
   }
 
   @MainActor
