@@ -13,6 +13,8 @@ import { change, changeViewFixture, committedChange, mountRows } from "../browse
 import { changeItem, commitItems } from "./changes";
 import { GitView, type ChangesViewProps } from "./GitView";
 import { fakeTimers } from "../../test/clock";
+import { daemonError } from "../../test/daemonError";
+import { selectorButtonIn } from "../focusRow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,11 +33,21 @@ const source = (root: string, resolvedRoot: string): ProjectSourceInfo => ({
   git_error: null,
 });
 
+const LISTED_BRANCHES = {
+  state: "loaded", branches: [{ name: "feature", commit: "c1" }], complete: true, sentAt: 0,
+} satisfies ChangesViewProps["branches"];
+const BRANCH_REFRESH_ERROR_LABEL = "Could not list this repository's branches";
+const BRANCH_REFRESH_ERROR_DETAIL = "fatal: not a git repository (or any of the parent directories): .git";
+const BRANCHES_WITH_REFRESH_ERROR = { ...LISTED_BRANCHES, error: daemonError("git_failed", { detail: BRANCH_REFRESH_ERROR_DETAIL }) };
+
 /** The Changes view of a branch checked out in another worktree, rooted at `worktreeRoot`. */
-function mountWorktreeNotice(worktreeRoot: string, project: ProjectSourceInfo, own = false, complete = true) {
+function mountWorktreeNotice(
+  worktreeRoot: string, project: ProjectSourceInfo,
+  { own = false, complete = true, branches = LISTED_BRANCHES }: { own?: boolean; complete?: boolean; branches?: ChangesViewProps["branches"] } = {},
+) {
   const writeText = vi.fn(async () => {});
   const props: ChangesViewProps = {
-    branches: { state: "loaded", branches: [{ name: "feature", commit: "c1" }], complete: true, sentAt: 0 },
+    branches,
     branch: "feature",
     onBranchChange: () => {},
     uncommitted: {
@@ -63,7 +75,7 @@ function mountWorktreeNotice(worktreeRoot: string, project: ProjectSourceInfo, o
     return <GitView source={{ state: "loaded", source: project, sentAt: 0 }} {...props} uncommitted={uncommitted} />;
   }
   const container = mountRows(<Host />, { clipboard: { writeText } });
-  const button = container.querySelector<HTMLButtonElement>('p button[aria-label="Copy worktree path"]');
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Copy worktree path"]');
   return { container, button, writeText, uncheck: () => uncheck(), finish: () => finish(), selector: props.selectorsRef };
 }
 
@@ -82,23 +94,37 @@ it.each([
   expect(writeText).toHaveBeenCalledExactlyOnceWith(expected);
 });
 
-it("returns keyboard focus to the branch selector when its worktree row disappears", () => {
-  const { button, uncheck, selector } = mountWorktreeNotice("/work/app/.worktrees/feature", source("/work/app", "/work/app"));
+it("shows a separate Worktree label and keeps the complete name and copy path for a long worktree name", async () => {
+  const name = "feature-with-a-worktree-name-too-long-for-the-narrow-project-pane";
+  const path = `/work/app/.worktrees/${name}`;
+  const { selector, button, writeText } = mountWorktreeNotice(path, source("/work/app", "/work/app"));
+  const texts = [...selector.current!.querySelectorAll("*")].map((element) => element.textContent);
+  expect(texts).toContain("Worktree");
+  expect(texts).toContain(name);
+  await copied(button);
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(`.worktrees/${name}`);
+});
+
+it.each([
+  ["with a current branch list", LISTED_BRANCHES],
+  ["with a branch list refresh error", BRANCHES_WITH_REFRESH_ERROR],
+])("returns keyboard focus to the branch selector when its worktree row disappears %s", (_state, branches) => {
+  const { button, uncheck, selector } = mountWorktreeNotice("/work/app/.worktrees/feature", source("/work/app", "/work/app"), { branches });
   act(() => button!.focus());
   expect(document.activeElement).toBe(button);
   act(() => uncheck());
   expect(button!.isConnected).toBe(false);
-  expect(document.activeElement).toBe(selector.current?.querySelector("button"));
+  expect(document.activeElement).toBe(selector.current?.querySelector(partSelector.selectTrigger));
 });
 
 it("returns keyboard focus to the branch selector when the own working copy's cut-short mark goes with its line", () => {
-  const { container, finish, selector } = mountWorktreeNotice("/work/app", source("/work/app", "/work/app"), true, false);
+  const { container, finish, selector } = mountWorktreeNotice("/work/app", source("/work/app", "/work/app"), { own: true, complete: false });
   const mark = container.querySelector<HTMLButtonElement>('button[aria-label="Not every uncommitted change is listed"]')!;
   act(() => mark.focus());
   expect(document.activeElement).toBe(mark);
   act(() => finish());
   expect(mark.isConnected).toBe(false);
-  expect(document.activeElement).toBe(selector.current?.querySelector("button"));
+  expect(document.activeElement).toBe(selector.current?.querySelector(partSelector.selectTrigger));
 });
 
 it("retains source Git stderr as structured diagnostics in the pane, which opens no error alert dialog", () => {
@@ -413,7 +439,14 @@ function openCutMark(container: HTMLElement, label: string): { text: string; hea
   return { text, heading };
 }
 
-it("marks uncommitted changes cut short at the end of the worktree's line, naming the project's own working copy for it, with no Alert", () => {
+function expectWorktreeWarningBesideLabel(mark: HTMLButtonElement, worktreeName: string) {
+  const line = mark.closest("p")!;
+  const warning = [...line.children].find((child) => child.contains(mark));
+  expect(warning?.previousElementSibling?.textContent).toBe("Worktree");
+  expect(warning?.nextElementSibling?.textContent).toBe(worktreeName);
+}
+
+it("marks uncommitted changes cut short next to the Worktree label, naming the project's own working copy for it, with no Alert", () => {
   const { container } = mountPartFailure({
     uncommitted: {
       state: "listed",
@@ -425,9 +458,7 @@ it("marks uncommitted changes cut short at the end of the worktree's line, namin
   expect(container.querySelector(partSelector.alert)).toBeNull();
   const marks = container.querySelectorAll<HTMLButtonElement>('button[aria-label="Not every uncommitted change is listed"]');
   expect(marks).toHaveLength(1);
-  const line = marks[0].closest("p")!;
-  expect(line.textContent).toContain("Worktree r");
-  expect(line.lastElementChild?.contains(marks[0])).toBe(true);
+  expectWorktreeWarningBesideLabel(marks[0], "r");
   press(marks[0]);
   expect(document.querySelector('[role="dialog"]')!.textContent).toBe(
     "This worktree has more uncommitted changes than the list can show, often because generated files are not ignored."
@@ -561,7 +592,7 @@ it("puts no mark beside the Branch select for a compared branch that is gone, th
   expect(selectorsRef.current!.textContent).toContain("No longer exists");
 });
 
-it("marks a worktree whose copy of the project's folder is a link at the end of its line, saying why and what to do, with no loose text", () => {
+it("marks a worktree whose copy of the project's folder is a link next to the Worktree label, saying why and what to do, with no loose text", () => {
   const { container } = mountPartFailure({
     uncommitted: {
       state: "listed",
@@ -572,9 +603,7 @@ it("marks a worktree whose copy of the project's folder is a link at the end of 
   });
   const marks = container.querySelectorAll<HTMLButtonElement>('button[aria-label="The project\'s folder is unavailable in this worktree"]');
   expect(marks).toHaveLength(1);
-  const line = marks[0].closest("p")!;
-  expect(line.textContent).toContain("Worktree r-2");
-  expect(line.lastElementChild?.contains(marks[0])).toBe(true);
+  expectWorktreeWarningBesideLabel(marks[0], "r-2");
   expect(container.textContent).not.toContain("symbolic link");
   press(marks[0]);
   expect(document.querySelector('[role="dialog"]')!.textContent).toBe(
@@ -759,20 +788,45 @@ it("keeps the branch name copyable when the branch is gone from the list", async
   expect(writeText).toHaveBeenCalledExactlyOnceWith("feature");
 });
 
-it("keeps the branches-failure mark in the selector row, after the copy button", () => {
-  const failed: ChangesViewProps["branches"] = {
-    state: "loaded",
-    branches: [{ name: "feature", commit: "c1" }],
-    complete: true,
-    sentAt: 0,
-    error: new CodedError("git failed", "git_failed", {}),
-  };
-  const { copyButton, selectorsRef } = mountBranchCopy("feature", failed, { writeText: async () => {} });
-  const button = copyButton()!;
-  const mark = selectorsRef.current!.querySelector<HTMLButtonElement>('button[aria-label="Could not list this repository\'s branches"]')!;
-  expect(mark).not.toBeNull();
-  expect(button.parentElement).toBe(mark.closest("div.grid"));
-  expect(button.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+it("shows the branch refresh error beside the Branch label, with its own details and retry", () => {
+  const selectorsRef: ChangesViewProps["selectorsRef"] = { current: null };
+  const { onRetry } = mountPartFailure({ branches: BRANCHES_WITH_REFRESH_ERROR, selectorsRef });
+  const controls = selectorsRef.current!;
+  const label = controls.querySelector(partSelector.fieldLabel)!;
+  const mark = controls.querySelector(`button[aria-label="${BRANCH_REFRESH_ERROR_LABEL}"]`)!;
+  const selector = controls.querySelector(partSelector.selectTrigger)!;
+  const copy = controls.querySelector('button[aria-label="Copy branch name"]')!;
+
+  expect(label.textContent).toBe("Branch");
+  expect(selector.textContent).toContain("feature");
+  expect(copy.parentElement?.contains(mark)).toBe(true);
+  expect(label.parentElement?.contains(mark)).toBe(true);
+  expect(label.contains(mark)).toBe(false);
+  expect(label.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(mark.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(selector.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(selector.contains(mark)).toBe(false);
+
+  press(mark);
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.getAttribute("aria-label")).toBe(BRANCH_REFRESH_ERROR_LABEL);
+  expect(dialog.textContent).toContain(BRANCH_REFRESH_ERROR_DETAIL);
+  act(() => [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Try again")!.click());
+  expect(onRetry).toHaveBeenCalledExactlyOnceWith(null);
+});
+
+it.each([
+  ["the branch refresh error", BRANCHES_WITH_REFRESH_ERROR, BRANCH_REFRESH_ERROR_LABEL],
+  ["no button", LISTED_BRANCHES, undefined],
+] as const)("chooses %s as the focus fallback when no branch is available", (_target, branches, targetLabel) => {
+  const { selectorsRef } = mountBranchCopy(undefined, { ...branches, branches: [] }, { writeText: async () => {} });
+  const controls = selectorsRef.current!;
+  const selector = controls.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
+  expect(selector.disabled).toBe(true);
+
+  const target = targetLabel === undefined ? undefined : controls.querySelector(`button[aria-label="${targetLabel}"]`);
+  if (targetLabel !== undefined) expect(target).not.toBeNull();
+  expect(selectorButtonIn(controls)).toBe(target);
 });
 
 it("puts a pending branch list's loading state inside its selector", () => {

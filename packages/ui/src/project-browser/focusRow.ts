@@ -1,5 +1,5 @@
 import { afterCollectionFocus } from "../components/focus/afterCollectionFocus";
-import { itemKeyOf, itemKeySelector, scrollTreeAndRender } from "../primitives";
+import { itemKeyOf, itemKeySelector, partSelector, scrollTreeAndRender } from "../primitives";
 
 /** The row `key` names in `list`, found again by its key since the collection may have rebuilt it. */
 function findRow(list: HTMLElement | null, key: string): HTMLElement | null {
@@ -66,11 +66,17 @@ export function focusRowControl(list: HTMLElement | null, key: string, control: 
   });
 }
 
-/** Puts keyboard focus on the first row of `list`, or on the first button of `fallback` when the
+/** A status mark next to the label can precede the selector in the tab order. */
+export function selectorButtonIn(container: HTMLElement | null): HTMLElement | undefined {
+  return container?.querySelector<HTMLElement>(`:is(${partSelector.selectTrigger}):not(:disabled)`)
+    ?? container?.querySelector<HTMLElement>("button:not([disabled])") ?? undefined;
+}
+
+/** Puts keyboard focus on the first row of `list`, or on the selector in `fallback` when the
  * list has no row, once a viewer closed for want of its subject has given focus back. */
 export function focusFirst(list: HTMLElement | null, fallback: HTMLElement | null): void {
   afterCollectionFocus(() => {
     if (document.activeElement !== document.body && !list?.contains(document.activeElement)) return;
-    (list?.querySelector<HTMLElement>(`[role=row]${itemKeySelector()}`) ?? fallback?.querySelector<HTMLElement>("button"))?.focus();
+    (list?.querySelector<HTMLElement>(`[role=row]${itemKeySelector()}`) ?? selectorButtonIn(fallback))?.focus();
   });
 }

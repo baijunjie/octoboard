@@ -4,11 +4,13 @@ import SwiftUI
 /// available for List's swipe actions, even at either end of the text.
 struct SidebarText: View {
   private let text: String
+  private let showsEnd: Bool
   private let onTap: (() -> Void)?
 
   /// `onTap` is for a row the list itself opens or selects: the scroll view of an overflowing text keeps the tap from it.
-  init(_ text: String, onTap: (() -> Void)? = nil) {
+  init(_ text: String, showsEnd: Bool = false, onTap: (() -> Void)? = nil) {
     self.text = text
+    self.showsEnd = showsEnd
     self.onTap = onTap
   }
 
@@ -21,7 +23,7 @@ struct SidebarText: View {
       .overlay(alignment: .leading) {
         ViewThatFits(in: .horizontal) {
           label.fixedSize()
-          Overflow(label: label, onTap: onTap).id(text)
+          Overflow(label: label, onTap: onTap, showsEnd: showsEnd).id(text)
         }
       }
       .accessibilityElement(children: .ignore)
@@ -31,9 +33,17 @@ struct SidebarText: View {
   private struct Overflow: View {
     let label: Text
     let onTap: (() -> Void)?
+    let rest: Edge
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var position = ScrollPosition(edge: .leading)
+    @State private var position: ScrollPosition
     @State private var phase = ScrollPhase.idle
+
+    init(label: Text, onTap: (() -> Void)?, showsEnd: Bool) {
+      self.label = label
+      self.onTap = onTap
+      rest = showsEnd ? .trailing : .leading
+      _position = State(initialValue: ScrollPosition(edge: rest))
+    }
 
     var body: some View {
       ScrollView(.horizontal) {
@@ -49,7 +59,7 @@ struct SidebarText: View {
         try? await Task.sleep(for: .seconds(3))
         guard !Task.isCancelled else { return }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
-          position.scrollTo(edge: .leading)
+          position.scrollTo(edge: rest)
         }
       }
     }

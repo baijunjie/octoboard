@@ -1697,7 +1697,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "git.changes.copyBranchFailed": "Не удалось скопировать название ветки",
   "git.changes.copyWorktreePath": "Скопировать путь рабочего дерева",
   "git.changes.copyWorktreePathFailed": "Не удалось скопировать путь рабочего дерева",
-  "git.changes.worktree": "Рабочее дерево {name}",
+  "git.changes.worktree": "Рабочее дерево",
   "git.commit.source": "Коммит {commit} в сравнении с родительским {parent}",
   "git.commit.sourceRoot": "Коммит {commit} без родительского коммита",
   "git.changes.commitsPartial": { "one": "Показан только последний коммит ({count}).", "few": "Показаны только последние коммиты ({count}).", "many": "Показаны только последние коммиты ({count}).", "other": "Показаны только последние коммиты ({count})." },

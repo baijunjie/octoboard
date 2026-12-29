@@ -16,6 +16,7 @@ import { CommitIdLabel } from "./CommitIdLabel";
  * from worktrees older than the list can be. */
 export function BranchSelect({
   label,
+  labelMark,
   branches,
   value,
   gone,
@@ -25,6 +26,7 @@ export function BranchSelect({
   onChange,
 }: {
   label: string;
+  labelMark?: (markId: string) => React.ReactElement;
   branches: BranchInfo[];
   value: string | undefined;
   gone: boolean;
@@ -41,6 +43,7 @@ export function BranchSelect({
   return (
     <OptionSelect
       label={label}
+      labelMark={labelMark}
       besideLabel
       variant="primary"
       virtualized

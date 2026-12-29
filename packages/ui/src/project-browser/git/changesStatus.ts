@@ -12,8 +12,8 @@ import type { CommittedState, UncommittedState } from "./gitReviewState";
 
 /** A line above the list, as the words it is made of; paths and branches are in display form, except
  * the worktree's `root`, a wire path, which the line's copy button turns into display form itself. `cut` is
- * whether its uncommitted changes were cut short, and `scope` why the project's folder cannot be read in it, which
- * the line ends on one mark for, saying both when both hold. */
+ * whether its uncommitted changes were cut short, and `scope` why the project's folder cannot be read in it.
+ * One mark beside the Worktree label covers both when both hold. */
 export type ChangesNotice =
   | { id: "unborn" }
   | { id: "worktree"; name: string; root: string; cut?: true; scope?: ScopeCause }

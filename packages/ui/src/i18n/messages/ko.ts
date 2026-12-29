@@ -1739,7 +1739,7 @@ export const ko: Translation<"other"> = {
   "git.changes.copyBranchFailed": "브랜치 이름을 복사하지 못했습니다",
   "git.changes.copyWorktreePath": "작업 트리 경로 복사",
   "git.changes.copyWorktreePathFailed": "작업 트리 경로를 복사하지 못했습니다",
-  "git.changes.worktree": "작업 트리 {name}",
+  "git.changes.worktree": "작업 트리",
   "git.commit.source": "커밋 {commit}, 상위 커밋 {parent}과(와) 비교",
   "git.commit.sourceRoot": "커밋 {commit}, 상위 커밋 없음",
   "git.changes.commitsPartial": {

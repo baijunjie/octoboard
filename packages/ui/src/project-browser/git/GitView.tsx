@@ -11,7 +11,7 @@ import { FailureAlert } from "../../components/alerts/FailureAlert";
 import { RetryStatusMark } from "../../components/status/RetryStatusMark";
 import { StatusMark } from "../../components/status/StatusMark";
 import { PaneFailure } from "../../components/alerts/PaneFailure";
-import { ROW_ICON_BUTTON_CLASS } from "../../components/controls/RowControls";
+import { FadeOverflow } from "../../components/text/FadeOverflow";
 import { useHasPainted } from "../../components/motion/useHasPainted";
 import { CodedError } from "../../errors/codedError";
 import { CODE } from "../../errors/codes";
@@ -27,6 +27,7 @@ import { isolate } from "../../i18n/isolate";
 import { joinPhrases } from "../../i18n/joinPhrases";
 import { Message, useCurrentLanguage, useT } from "../../i18n/react";
 import { displayWirePath, wireRelativeOrAbsolute } from "../../format/wirePath";
+import { selectorButtonIn } from "../focusRow";
 import { BranchSelect } from "./BranchSelect";
 import { ChangeList } from "./ChangeList";
 import type { ChangeViewState } from "./changeView";
@@ -176,19 +177,11 @@ function Notice({ notice, projectRoots, goneBranches }: { notice: ChangesNotice;
       const markLabel = notice.cut && notice.scope ? "git.changes.cutAndScope" : notice.cut ? "git.changes.cut.uncommitted" : notice.scope ? "git.changes.scope.mark" : undefined;
       return (
         <>
-          <Message id="git.changes.worktree" params={{ name: code(notice.name) }} />
-          <CopyButton
-            text={wireRelativeOrAbsolute(notice.root, projectRoots)}
-            beforeCopyText={t("git.changes.copyWorktreePath")}
-            failedText={t("git.changes.copyWorktreePathFailed")}
-            size="xs"
-            variant="ghost"
-            className={`${ROW_ICON_BUTTON_CLASS} ms-1 align-top`}
-          />
+          <span className="font-medium">{t("git.changes.worktree")}</span>{" "}
           {/* A line holds one mark: changes cut short and an unreadable folder are both said in it. */}
           {markLabel && (
-            <span className="ms-1 inline-flex align-top">
-              <StatusMark tone="warning" inline label={t(markLabel)}>
+            <span className="inline-flex shrink-0">
+              <StatusMark tone="warning" label={t(markLabel)}>
                 {notice.cut && (
                   <>
                     <p>{t("git.changes.cut.uncommittedReason")}</p>
@@ -199,6 +192,13 @@ function Notice({ notice, projectRoots, goneBranches }: { notice: ChangesNotice;
               </StatusMark>
             </span>
           )}
+          <FadeOverflow as="span" dir="ltr" clip="start" className="min-w-0 flex-1" titleWhenClipped={notice.name}>{notice.name}</FadeOverflow>
+          <CopyButton
+            text={wireRelativeOrAbsolute(notice.root, projectRoots)}
+            beforeCopyText={t("git.changes.copyWorktreePath")}
+            failedText={t("git.changes.copyWorktreePathFailed")}
+            variant="tertiary"
+          />
         </>
       );
     }
@@ -227,8 +227,8 @@ function Notice({ notice, projectRoots, goneBranches }: { notice: ChangesNotice;
  * the failure and Try again, which a failure that is the state of the repository (no common commit) has none of, a
  * retry giving the same answer. `inHeader` is for the mark a section's heading carries, which the list's own walk
  * does not reach (see `StatusMark`). */
-function PartFailureMark({ label, line, message, inHeader = false, onRetry }: { label: string; line: ChangesFailure["line"] | "git.branch.branchesError"; message: ErrorPresentation; inHeader?: boolean; onRetry: () => void }): React.ReactElement {
-  return <RetryStatusMark label={label} inHeader={inHeader} error={message} summary={<Message id={line} params={{ message: failureParam(message) }} />} onRetry={onRetry} />;
+function PartFailureMark({ label, line, message, inHeader = false, markId, onRetry }: { markId?: string; label: string; line: ChangesFailure["line"] | "git.branch.branchesError"; message: ErrorPresentation; inHeader?: boolean; onRetry: () => void }): React.ReactElement {
+  return <RetryStatusMark markId={markId} label={label} inHeader={inHeader} error={message} summary={<Message id={line} params={{ message: failureParam(message) }} />} onRetry={onRetry} />;
 }
 
 /** Where each failed part of the list is shown. With nothing to list and a part failed, the failure
@@ -316,7 +316,7 @@ function ChangesView({
   // than falling to `<body>`; with nothing chosen in a
   // repository that has no branches the selector is disabled, and focus leaves for the top bar as
   // it does from any pane with nothing to hold it.
-  const selectorButton = () => selectorsRef.current?.querySelector<HTMLElement>("button:not([disabled])");
+  const selectorButton = () => selectorButtonIn(selectorsRef.current);
   const handoff = useFocusHandoff(() => selectorButton()?.focus());
   const listed = branches.state === "loaded" ? branches.branches : [];
   // Nothing chosen in a repository that has no branches: the selector has nothing to offer, and the
@@ -325,6 +325,7 @@ function ChangesView({
   const gone = branchGone(branch, branches, uncommitted.state === "listed" ? uncommitted.worktree : undefined);
   const painted = useHasPainted();
   const { notices, goneBranches, partial, committedPartial, commitsCut } = changesStatus({ branches, uncommitted, committed });
+  const worktree = notices.find((notice) => notice.id === "worktree");
   const loading = partsLoading({ uncommitted, committed });
   const nothingYet = items.length === 0 && !changeView.byCommit;
   const { panelFailures, lineFailures, branchesError, branchesMark } = failureParts({ branches, branch, uncommitted, committed, items }, changeView.byCommit !== undefined);
@@ -343,7 +344,7 @@ function ChangesView({
   const committedCut = [...(committedPartial ? [t("git.partial")] : []), ...(commitsCut !== undefined ? [t("git.changes.commitsPartial", { count: commitsCut })] : [])];
   // The committed part cut short is a warning on the Committed heading; a section whose part failed has the failure's
   // mark instead, as a heading holds one mark (the walk along it reaches one). The uncommitted part spans several
-  // sections: its failure is an Alert above the list, its cut a mark at the end of the worktree's line.
+  // sections: its failure is an Alert above the list, its cut a mark beside the Worktree label.
   const committedMark = committedKey !== undefined && committedTitle !== undefined && committedLine !== undefined && committedMessage !== undefined
     ? <PartFailureMark key={committedKey} inHeader label={t(committedTitle)} line={committedLine} message={committedMessage} onRetry={retryAll} />
     : committedCut.length > 0
@@ -361,6 +362,9 @@ function ChangesView({
         <FieldRow labelled>
           <BranchSelect
             label={t("git.changes.branch")}
+            labelMark={branchesMark && branchesError !== undefined ? (markId) => (
+              <PartFailureMark markId={markId} label={t("git.branch.branchesFailed")} line="git.branch.branchesError" message={branchesError} onRetry={retryAll} />
+            ) : undefined}
             branches={listed}
             value={branch}
             gone={gone}
@@ -377,22 +381,20 @@ function ChangesView({
               variant="tertiary"
             />
           )}
-          {branchesMark && branchesError !== undefined && (
-            <div className="flex items-center gap-1">
-              <PartFailureMark label={t("git.branch.branchesFailed")} line="git.branch.branchesError" message={branchesError} onRetry={() => onRetry(null)} />
-            </div>
-          )}
         </FieldRow>
+        {branch !== undefined && worktree && (
+          <p className="mt-2 flex min-w-0 items-center gap-(--field-row-gap) text-sm">
+            <Notice notice={worktree} projectRoots={projectRoots} goneBranches={goneBranches} />
+          </p>
+        )}
         {branch !== undefined && (
-          <>
-            <div className="mt-2 flex flex-col text-xs leading-6 text-app-muted empty:hidden">
-              {notices.map((notice) => (
-                <p key={notice.id}>
-                  <Notice notice={notice} projectRoots={projectRoots} goneBranches={goneBranches} />
-                </p>
-              ))}
-            </div>
-          </>
+          <div className="mt-2 flex flex-col text-xs leading-6 text-app-muted empty:hidden">
+            {notices.map((notice) => notice.id !== "worktree" && (
+              <p key={notice.id}>
+                <Notice notice={notice} projectRoots={projectRoots} goneBranches={goneBranches} />
+              </p>
+            ))}
+          </div>
         )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col" onFocus={handoff.onFocus} onBlur={handoff.onBlur}>
@@ -419,7 +421,7 @@ function ChangesView({
                 {/* The uncommitted changes are listed as one list across their sections, and a failure to list them
                     leaves that list unable to do its job: an Alert at its top, above the sections. It does not
                     announce itself; the view's status region speaks it with the marks. (A list cut short is a
-                    warning about the worktree, a mark at the end of its line above.) */}
+                    warning about the worktree, a mark beside its label above.) */}
                 {uncommittedFailure && (
                   <div className="shrink-0 px-(--pane-inset) py-2">
                     <FailureAlert title={t(uncommittedFailure.title)} message={uncommittedFailure.message} announce={false} onRetry={retryAll} focusFallback={selectorButton} />

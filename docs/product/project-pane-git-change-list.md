@@ -68,13 +68,12 @@ The uncommitted sections are read from the worktree that has the branch checked 
   absolute path otherwise, either as the window shows paths (see "A row's actions" in `docs/product/project-pane.md`).
   A copy that fails raises an error alert saying the worktree's path could not be copied. The worktree holding the
   project's folder has that line too, with its folder's name and the copy button, while its uncommitted changes are cut
-  short or its copy of the project's folder cannot be read, as the warning about either is marked at the end of it (see
-  "What the list says instead" below, and the next item).
+  short or its copy of the project's folder cannot be read (see "What the list says instead" below and the next item).
 - **A worktree whose copy of the project's folder cannot be read** — missing there, reached through a symbolic link,
-  not a folder, or unreadable — has its line end on an amber warning mark, after its name and copy button, within the
-  line's text (see "Failures, warnings and notes marked at their point" in `docs/product/error-alerts.md`); nothing
-  about it is written as a line of its own. The mark is named that the project's folder is unavailable in this
-  worktree, and its popover says why and what to do, by the cause the daemon gives:
+  not a folder, or unreadable — has an amber warning mark immediately after the Worktree label (see "Failures,
+  warnings and notes marked at their point" in `docs/product/error-alerts.md`). The mark's accessible name
+  says that the project's folder is unavailable in this worktree. Its popover explains why and what to do,
+  depending on the cause the daemon gives:
   - **missing**: the folder is not in this worktree — the branch checked out there may not have it, or it may have been
     moved, renamed or deleted; restore it in this worktree, or check out a branch that has it, then refresh. A daemon
     that gives no cause gets this too.
@@ -459,10 +458,10 @@ leaves (see "Moving between changes" in `docs/product/project-pane-git-change-vi
   changes together — those Git reported first, not a chosen subset.
   - **Uncommitted changes cut short** are warned of as a whole, not on a section's heading: they are cut as one list,
     which cannot say which of the uncommitted sections lost entries. The warning is about the worktree they are read
-    from, so an amber warning mark ends that worktree's line in the branch selector's area, after its name and copy
-    button, within the line's text (see "Uncommitted changes" above, and "Failures, warnings and notes marked at their
-    point" in `docs/product/error-alerts.md`). It is named that not every uncommitted change is listed; its popover says
-    that the worktree has more uncommitted changes than the list can show, often because generated files are not
+    from, so an amber warning mark follows the Worktree label (see "Uncommitted changes" above and "Failures,
+    warnings and notes marked at their point" in `docs/product/error-alerts.md`). Its accessible name says that
+    not every uncommitted change is listed. Its popover explains that the worktree has more uncommitted changes
+    than the list can show, often because generated files are not
     ignored, and what to do: add files that should not be tracked to `.gitignore`, or commit or discard some of the
     changes, then refresh. It has no recovery action. It stands for as long as the uncommitted changes are listed cut
     short, a filter that matches nothing included. When the worktree's copy of the project's folder cannot be read as

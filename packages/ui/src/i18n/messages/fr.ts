@@ -1697,7 +1697,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "git.changes.copyBranchFailed": "Impossible de copier le nom de la branche",
   "git.changes.copyWorktreePath": "Copier le chemin du worktree",
   "git.changes.copyWorktreePathFailed": "Impossible de copier le chemin du worktree",
-  "git.changes.worktree": "Worktree {name}",
+  "git.changes.worktree": "Worktree",
   "git.commit.source": "Commit {commit}, comparé à son parent {parent}",
   "git.commit.sourceRoot": "Commit {commit}, sans parent",
   "git.changes.commitsPartial": { one: "Seul le commit le plus récent est répertorié.", other: "Seuls les {count} commits les plus récents sont répertoriés.", many: "Seuls les {count} commits les plus récents sont répertoriés." },

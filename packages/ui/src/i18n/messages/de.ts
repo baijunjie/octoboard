@@ -1727,7 +1727,7 @@ export const de: Translation<"one" | "other"> = {
   "git.changes.copyBranchFailed": "Branch-Name konnte nicht kopiert werden",
   "git.changes.copyWorktreePath": "Worktree-Pfad kopieren",
   "git.changes.copyWorktreePathFailed": "Worktree-Pfad konnte nicht kopiert werden",
-  "git.changes.worktree": "Worktree {name}",
+  "git.changes.worktree": "Worktree",
   "git.commit.source": "Commit {commit}, verglichen mit seinem Vorgänger {parent}",
   "git.commit.sourceRoot": "Commit {commit} ohne Vorgänger",
   "git.changes.commitsPartial": { one: "Nur der neueste Commit wird aufgeführt.", other: "Nur die {count} neuesten Commits werden aufgeführt." },

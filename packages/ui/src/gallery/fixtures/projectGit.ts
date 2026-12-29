@@ -335,11 +335,11 @@ const BRANCHLESS_GIT: FixtureGit = { worktrees: [{ ...WORKTREES[0], branch: null
 /** The side worktree has no copy of the project's folder, as a sparse checkout leaves it; with `cutShort`, the daemon
  * also stopped listing changes early. The project is a subfolder of the repository, so its place in the side worktree is
  * a path of its own below that worktree's root. */
-const sparse = (cutShort = false): FixtureGit => ({
+const sparse = ({ cutShort = false, sideRoot = WORKTREES[1].root }: { cutShort?: boolean; sideRoot?: string } = {}): FixtureGit => ({
   ...SAMPLE_GIT,
   ...(cutShort && { cutShort }),
   scope: "apps/web",
-  worktrees: [WORKTREES[0], { ...WORKTREES[1], scope_present: false, scope_cause: "missing" }, WORKTREES[2]],
+  worktrees: [WORKTREES[0], { ...WORKTREES[1], root: sideRoot, scope_present: false, scope_cause: "missing" }, WORKTREES[2]],
   changes: { ...SAMPLE_GIT.changes, "wt-side": [] },
 });
 
@@ -602,10 +602,10 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "A branch whose worktree lacks the project's folder",
-    description: "The side worktree has feature/ranking-experiments checked out without the project's folder. One header groups the branch selector, the worktree name with its Copy path button and a warning triangle at the end of that line, and the fork comparison. The detail lines share the same spacing, and the committed changes are still listed below the header. The triangle's popover is in the next scenario.",
+    description: "The side worktree has feature/ranking-experiments checked out without the project's folder. A warning triangle sits between the Worktree label and its name. The long name stays on one line and fades at the start when it runs out of room, so its end remains visible beside the copy button. The fork comparison and committed changes follow below. The triangle's popover is in the next scenario.",
     state,
     preferences,
-    git: sparse(),
+    git: sparse({ sideRoot: "/Users/dev/code/search-api-ranking-experiments-for-deduplication-and-weighting-across-all-backed-search-indexes" }),
     steps: selecting(rankingSession),
   },
   {
@@ -613,7 +613,7 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Why the project's folder is unavailable in a worktree, from a resting mouse",
-    description: "The mouse rests on the warning triangle at the end of the worktree name's line: its popover opens with no click and no focus taken, saying the project's folder is not in this worktree (the branch may lack it, or it may have been moved, renamed or deleted) and to restore it or check out a branch that has it. A project folder reached through a link, a file where it should be, or one that cannot be read or is off limits puts its own sentence in the same popover.",
+    description: "The mouse rests on the warning triangle between the Worktree label and its name: its popover opens with no click and no focus taken, saying the project's folder is not in this worktree (the branch may lack it, or it may have been moved, renamed or deleted) and to restore it or check out a branch that has it. A project folder reached through a link, a file where it should be, or one that cannot be read or is off limits puts its own sentence in the same popover.",
     state,
     preferences,
     git: sparse(),
@@ -624,10 +624,10 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "A worktree both cut short and without the project's folder, from a resting mouse",
-    description: "The side worktree lacks the project's folder and its change list was also cut short, so the Worktree line carries one warning triangle for both, not two. The mouse rests on it: its popover opens with no click and no focus taken, giving the cut reason with its remedy first, then why the project's folder is unavailable with its remedy.",
+    description: "The side worktree lacks the project's folder and its change list was also cut short, so one warning triangle between the Worktree label and its name covers both conditions. The mouse rests on it: its popover opens with no click and no focus taken, giving the cut reason with its remedy first, then why the project's folder is unavailable with its remedy.",
     state,
     preferences,
-    git: sparse(true),
+    git: sparse({ cutShort: true }),
     steps: [...selecting(rankingSession), (ui) => ui.hoverStatusMark(ui.t("git.changes.cutAndScope"))],
   },
   {
@@ -704,7 +704,7 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "A change list cut short",
-    description: "The daemon stopped listing early. The source block's Worktree line (the side worktree's folder name and its copy button) ends on a warning triangle named \"Not every uncommitted change is listed\"; there is no Alert above the Staged and Unstaged sections, which start right below the block. The Committed heading still has its own warning triangle at the end of its row. The popovers are in the next scenarios.",
+    description: "The daemon stopped listing early. A warning triangle named \"Not every uncommitted change is listed\" sits between the Worktree label and the side worktree's folder name. The Staged and Unstaged sections start right below the source block. The Committed heading still has its own warning triangle at the end of its row. The popovers are in the next scenarios.",
     state,
     preferences,
     git: normalRepository({ ...SAMPLE_GIT, cutShort: true }),
@@ -715,7 +715,7 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "The project's own working copy cut short",
-    description: "The project's own working copy normally shows no Worktree line; here its uncommitted changes are cut short, so the source block has one, only because of that: the folder name, its copy button and the warning triangle at the end.",
+    description: "The project's own working copy normally shows no Worktree line; here its uncommitted changes are cut short, so the source block shows the Worktree label, a warning triangle, the folder name and its copy button.",
     state,
     preferences,
     git: normalRepository({ ...SAMPLE_GIT, cutShort: true }),
@@ -726,7 +726,7 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Why the uncommitted changes are cut short, from a resting mouse",
-    description: "The mouse rests on the warning triangle at the end of the Worktree line: its popover opens with no click and no focus taken, saying the worktree has more uncommitted changes than the list can show, and what to do about it, with .gitignore as an inline code chip. The Committed heading's triangle opens a different sentence, in the next scenario.",
+    description: "The mouse rests on the warning triangle between the Worktree label and its name: its popover opens with no click and no focus taken, saying the worktree has more uncommitted changes than the list can show, and what to do about it, with .gitignore as an inline code chip. The Committed heading's triangle opens a different sentence, in the next scenario.",
     state,
     preferences,
     git: normalRepository({ ...SAMPLE_GIT, cutShort: true }),
@@ -934,7 +934,7 @@ const reviewScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "The branch list could not be read",
-    description: "The changes are listed, and a danger glyph beside the Branch select, named for the failure, opens a popover with the reason, then Git's diagnostic, then Try again at its trailing edge.",
+    description: "A danger glyph beside the Branch label takes space from the branch selector. The copy button stays at the end of the row, and the changes remain listed below. The glyph opens a popover with the reason, Git's diagnostic and Try again at its trailing edge.",
     state,
     preferences,
     projectBranches: { [web.id]: { code: "git_failed", params: { detail: "fatal: unable to read refs/heads" }, message: "Unable to list local branches" } },

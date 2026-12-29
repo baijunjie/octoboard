@@ -1910,7 +1910,7 @@ export const en = {
   "git.changes.copyBranchFailed": "Could not copy the branch name",
   "git.changes.copyWorktreePath": "Copy worktree path",
   "git.changes.copyWorktreePathFailed": "Could not copy the worktree path",
-  "git.changes.worktree": "Worktree {name}",
+  "git.changes.worktree": "Worktree",
   "git.commit.source": "Commit {commit}, compared with its parent {parent}",
   "git.commit.sourceRoot": "Commit {commit}, which has no parent",
   "git.changes.commitsPartial": {

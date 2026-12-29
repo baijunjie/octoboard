@@ -1696,7 +1696,7 @@ export const hi: Translation<"one" | "other"> = {
   "git.changes.copyBranchFailed": "ब्रांच का नाम कॉपी नहीं हो सका",
   "git.changes.copyWorktreePath": "वर्कट्री का पाथ कॉपी करें",
   "git.changes.copyWorktreePathFailed": "वर्कट्री का पाथ कॉपी नहीं हो सका",
-  "git.changes.worktree": "वर्कट्री {name}",
+  "git.changes.worktree": "वर्कट्री",
   "git.commit.source": "कमिट {commit}, उसके पैरेंट {parent} से तुलना",
   "git.commit.sourceRoot": "कमिट {commit}, जिसका कोई पैरेंट नहीं है",
   "git.changes.commitsPartial": { "one": "सिर्फ़ सबसे नया कमिट सूची में है।", "other": "सिर्फ़ सबसे नए {count} कमिट सूची में हैं।" },

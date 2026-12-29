@@ -1738,7 +1738,7 @@ export const ja: Translation<"other"> = {
   "git.changes.copyBranchFailed": "ブランチ名をコピーできませんでした",
   "git.changes.copyWorktreePath": "ワークツリーのパスをコピー",
   "git.changes.copyWorktreePathFailed": "ワークツリーのパスをコピーできませんでした",
-  "git.changes.worktree": "ワークツリー {name}",
+  "git.changes.worktree": "ワークツリー",
   "git.commit.source": "コミット {commit}、親コミット {parent} と比較",
   "git.commit.sourceRoot": "コミット {commit}、親コミットなし",
   "git.changes.commitsPartial": {

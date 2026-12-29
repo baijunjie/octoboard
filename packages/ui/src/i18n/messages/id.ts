@@ -1697,7 +1697,7 @@ export const id: Translation<"other"> = {
   "git.changes.copyBranchFailed": "Tidak dapat menyalin nama cabang",
   "git.changes.copyWorktreePath": "Salin jalur worktree",
   "git.changes.copyWorktreePathFailed": "Tidak dapat menyalin jalur worktree",
-  "git.changes.worktree": "Worktree {name}",
+  "git.changes.worktree": "Worktree",
   "git.commit.source": "Commit {commit}, dibandingkan dengan induknya {parent}",
   "git.commit.sourceRoot": "Commit {commit}, yang tidak memiliki induk",
   "git.changes.commitsPartial": { "other": "Hanya {count} commit terbaru yang dicantumkan." },

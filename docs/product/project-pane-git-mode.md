@@ -53,10 +53,15 @@ section's heading (see "Grouped by commit" in that doc).
 
 At the top of the view, the **branch selector** (see "The branch selector" below), the **Worktree line** when shown,
 then the lines saying what the list is made of and what could not be read share one area, with no divider between them.
-The Worktree line names the worktree the uncommitted changes are read from, with a button copying its path; it is shown
-when that is another worktree than the one holding the project's folder, and for that one too while its uncommitted
-changes are cut short or its copy of the project's folder cannot be read. It ends on one warning mark about either or
-both when they hold (see "Uncommitted changes" and "What the list says instead" in
+The Worktree line names the worktree the uncommitted changes are read from, with a button to copy its path.
+The Worktree label lines up with the Branch label above. The folder name uses the space between the label and the
+copy button. It stays on one line, with the end visible and the left edge faded if it does not fit. Hover over the
+name to see it in full, or swipe horizontally on iOS.
+
+The line appears whenever the selected branch is checked out in a different worktree from the project's own.
+For the project's own worktree it appears only if the uncommitted changes are cut short or the project's folder
+cannot be read. In either worktree, a single warning mark immediately after the Worktree label
+covers either or both conditions (see "Uncommitted changes" and "What the list says instead" in
 `docs/product/project-pane-git-change-list.md`). Below is the **change list**, the branch's uncommitted and committed
 changes together (see `docs/product/project-pane-git-change-list.md`). The view reads the repository only while it is on
 screen (see "Keeping the list up to date" in that doc).
@@ -153,11 +158,12 @@ after the connection to the daemon comes back; and, as the worktrees are, when o
 selected and when the worktree the changes are read from is found gone. A branch created, moved or deleted in the
 meantime shows in the selector then.
 
-When the branches cannot be read, the view says so: in place of the change list, as an empty-state failure with
-**Try again**, while no branch is shown and no list of branches has been read yet; otherwise as a red mark ending the
-selector's row, after the copy button where there is one, named as the branches that could not be listed, whose
-popover holds the reason and **Try again**, the branches already offered staying on offer, until the branches are read
-again. Either is announced to assistive technology once when it appears after the view was drawn.
+If the branches cannot be read while no branch is shown and no list of branches has been read yet, an empty-state
+failure with **Try again** replaces the change list. Otherwise a red mark appears immediately after the **Branch**
+label. It takes space from the branch name and leaves the copy button in place. The mark's accessible name says
+that the branches could not be listed. Its popover gives the reason and offers **Try again**. The previous list
+remains available until the branches are read again. Either failure is announced to assistive technology once
+when it appears after the view was drawn.
 
 ## Following the selected session
 

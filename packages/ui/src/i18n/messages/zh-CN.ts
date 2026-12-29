@@ -1783,7 +1783,7 @@ export const zhCN: Translation<"other"> = {
   "git.changes.copyBranchFailed": "无法复制分支名称",
   "git.changes.copyWorktreePath": "复制工作树路径",
   "git.changes.copyWorktreePathFailed": "无法复制工作树路径",
-  "git.changes.worktree": "工作树 {name}",
+  "git.changes.worktree": "工作树",
   "git.commit.source": "提交 {commit}，与其父提交 {parent} 比较",
   "git.commit.sourceRoot": "提交 {commit}，没有父提交",
   "git.changes.commitsPartial": {

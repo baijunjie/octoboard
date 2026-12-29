@@ -1757,7 +1757,7 @@ export const tr: Translation<"one" | "other"> = {
   "git.changes.copyBranchFailed": "Dal adı kopyalanamadı",
   "git.changes.copyWorktreePath": "Çalışma ağacının yolunu kopyala",
   "git.changes.copyWorktreePathFailed": "Çalışma ağacının yolu kopyalanamadı",
-  "git.changes.worktree": "{name} çalışma ağacı",
+  "git.changes.worktree": "Çalışma ağacı",
   "git.commit.source": "{commit} işlemesi, üstü {parent} ile karşılaştırılıyor",
   "git.commit.sourceRoot": "Üstü olmayan {commit} işlemesi",
   "git.changes.commitsPartial": {

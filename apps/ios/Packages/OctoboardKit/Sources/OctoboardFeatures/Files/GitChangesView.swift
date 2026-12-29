@@ -320,6 +320,7 @@ private struct BranchSelector: View {
 
   var body: some View {
     let branches = model.branches?.branches ?? []
+    let failure = model.branches == nil ? nil : model.branchesFailure
     HStack(spacing: 0) {
       LabeledPicker(
         selection: Binding(
@@ -335,11 +336,21 @@ private struct BranchSelector: View {
           pickerOption(name: FilePaths.displayed(branch.name), detail: shortCommit(branch.commit)).tag(branch.name)
         }
       } label: {
-        Text(verbatim: l.shared("git.changes.branch"))
+        HStack(spacing: 0) {
+          Text(verbatim: l.shared("git.changes.branch"))
+          if failure != nil { FieldHelpSpace().frame(height: 1) }
+        }
       }
       .disabled(branches.isEmpty)
       .accessibilityLabel(l.shared("git.changes.branch"))
       .accessibilityValue(branchName)
+      .fieldLabelAccessory {
+        if let failure {
+          FailureMark(title: l.shared("git.branch.branchesFailed"), failure: failure) {
+            Task { await model.refresh(askedByPerson: true) }
+          }
+        }
+      }
       if let branch = scope.branch {
         Button {
           copyToPasteboard(FilePaths.displayed(branch))
@@ -349,11 +360,6 @@ private struct BranchSelector: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(l.shared("git.changes.copyBranch"))
-      }
-      if let failure = model.branchesFailure, model.branches != nil {
-        FailureMark(title: l.shared("git.branch.branchesFailed"), failure: failure) {
-          Task { await model.refresh(askedByPerson: true) }
-        }
       }
     }
     .padding(.trailing, 6)
@@ -378,12 +384,22 @@ private struct WorktreeLine: View {
     if let holder = scope.holder {
       let cut = model.uncommitted?.complete == false
       let missing = holder.scopePresent ? nil : holder.scopeCause
-      HStack(spacing: 6) {
-        Text(
-          verbatim: l.shared("git.changes.worktree", l.isolated(FilePaths.displayed(FilePaths.baseName(holder.root))))
-        )
-        .font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-        Spacer(minLength: 0)
+      HStack(spacing: 0) {
+        Text(verbatim: l.shared("git.changes.worktree"))
+          .fixedSize(horizontal: false, vertical: true)
+          .layoutPriority(1)
+        if cut || !holder.scopePresent {
+          WarningMark(
+            title: markTitle(cut: cut, missing: !holder.scopePresent), message: markText(cut: cut, cause: missing)
+          )
+          .frame(width: touchTargetSide)
+        }
+        SidebarText(l.isolated(FilePaths.displayed(FilePaths.baseName(holder.root))), showsEnd: true)
+          .environment(\.layoutDirection, .leftToRight)
+          .foregroundStyle(.secondary)
+          .frame(minWidth: 56, maxWidth: .infinity, alignment: .trailing)
+          .padding(.leading, 8)
+        PickerIndicator().fixedSize().hidden().padding(.leading, 8).padding(.trailing, 16)
         Button {
           copyToPasteboard(FilePaths.displayed(holder.root))
           toasts?.success(kind: "worktree-copied", l.shared("common.copied"))
@@ -392,10 +408,6 @@ private struct WorktreeLine: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(l.shared("git.changes.copyWorktreePath"))
-        if cut || !holder.scopePresent {
-          WarningMark(
-            title: markTitle(cut: cut, missing: !holder.scopePresent), message: markText(cut: cut, cause: missing))
-        }
       }
       .groupedRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 6))
     }

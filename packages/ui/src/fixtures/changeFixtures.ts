@@ -96,7 +96,7 @@ export interface FixtureGit {
   goneAfter?: Record<string, string[]>;
   /** The daemon stopped listing before it reached the end, so every change list, comparison and
    * commit list is answered `complete: false` and the pane warns of the cut-short uncommitted changes with a
-   * mark at the end of the worktree's line (the project's own working copy gets that line for it) and marks the
+   * mark beside the Worktree label (the project's own working copy gets that line for it) and marks the
    * committed section's heading with a warning triangle. */
   cutShort?: boolean;
   comparing?: "pending";

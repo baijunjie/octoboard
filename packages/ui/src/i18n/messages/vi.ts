@@ -1696,7 +1696,7 @@ export const vi: Translation<"other"> = {
   "git.changes.copyBranchFailed": "Không sao chép được tên nhánh",
   "git.changes.copyWorktreePath": "Sao chép đường dẫn cây làm việc",
   "git.changes.copyWorktreePathFailed": "Không sao chép được đường dẫn cây làm việc",
-  "git.changes.worktree": "Cây làm việc {name}",
+  "git.changes.worktree": "Cây làm việc",
   "git.commit.source": "Commit {commit}, so với commit cha {parent}",
   "git.commit.sourceRoot": "Commit {commit}, không có commit cha",
   "git.changes.commitsPartial": { other: "Chỉ liệt kê {count} commit mới nhất." },

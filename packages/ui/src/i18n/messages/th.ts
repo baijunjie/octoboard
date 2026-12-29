@@ -1737,7 +1737,7 @@ export const th: Translation<"other"> = {
   "git.changes.copyBranchFailed": "คัดลอกชื่อแบรนช์ไม่ได้",
   "git.changes.copyWorktreePath": "คัดลอกพาธเวิร์กทรี",
   "git.changes.copyWorktreePathFailed": "คัดลอกพาธเวิร์กทรีไม่ได้",
-  "git.changes.worktree": "เวิร์กทรี {name}",
+  "git.changes.worktree": "เวิร์กทรี",
   "git.commit.source": "คอมมิต {commit} เปรียบเทียบกับคอมมิตแม่ {parent}",
   "git.commit.sourceRoot": "คอมมิต {commit} ซึ่งไม่มีคอมมิตแม่",
   "git.changes.commitsPartial": {

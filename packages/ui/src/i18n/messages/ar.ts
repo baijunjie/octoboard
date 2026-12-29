@@ -1697,7 +1697,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "git.changes.copyBranchFailed": "تعذر نسخ اسم الفرع",
   "git.changes.copyWorktreePath": "نسخ مسار شجرة العمل",
   "git.changes.copyWorktreePathFailed": "تعذر نسخ مسار شجرة العمل",
-  "git.changes.worktree": "شجرة العمل {name}",
+  "git.changes.worktree": "شجرة العمل",
   "git.commit.source": "الإيداع {commit} مقارنة بأصله {parent}",
   "git.commit.sourceRoot": "الإيداع {commit} الذي ليس له أصل",
   "git.changes.commitsPartial": { "zero": "تُعرض أحدث الإيداعات فقط (عددها {count}).", "one": "يُعرض أحدث إيداع فقط (عدده {count}).", "two": "يُعرض أحدث إيداعين فقط (عددهما {count}).", "few": "تُعرض أحدث الإيداعات فقط (عددها {count}).", "many": "تُعرض أحدث الإيداعات فقط (عددها {count}).", "other": "تُعرض أحدث الإيداعات فقط (عددها {count})." },

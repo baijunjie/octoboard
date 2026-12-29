@@ -68,7 +68,7 @@ struct SettingLabel: View {
   }
 }
 
-/// Reserve the help button's width inside a native control, without nesting a button in its label.
+/// Reserve the label button's width inside a native control, without nesting a button in its label.
 struct FieldHelpSpace: View {
   var body: some View {
     Color.clear.frame(width: touchTargetSide)
@@ -80,11 +80,18 @@ struct FieldHelpSpace: View {
 extension View {
   /// The control keeps its native hit area and VoiceOver label. Only the space beside the title opens help.
   func fieldHelp(_ help: FieldHelp?) -> some View {
+    fieldLabelAccessory {
+      if let help { FieldHelpButton(help: help) }
+    }
+  }
+
+  /// Anchor a separate button over FieldHelpSpace so it stays outside the field's touch and accessibility actions.
+  func fieldLabelAccessory<Accessory: View>(@ViewBuilder _ accessory: @escaping () -> Accessory) -> some View {
     overlayPreferenceValue(HelpAnchor.self) { anchor in
-      if let help, let anchor {
+      if let anchor {
         GeometryReader { proxy in
           let rect = proxy[anchor]
-          FieldHelpButton(help: help).position(x: rect.midX, y: rect.midY)
+          accessory().position(x: rect.midX, y: rect.midY)
         }
       }
     }

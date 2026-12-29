@@ -416,8 +416,8 @@ The places with an error mark:
 - an account whose quota could not be read, in Settings and the rail's quota panel (see "Quota states" in
   `docs/product/account-quotas.md`);
 - in the Git mode, the committed part of the change list that could not be read — the branch not compared, or its
-  commits not listed — on the Committed heading, and a list of branches that could not be read again, ending the
-  branch selector's row (see "What the list says instead" in `docs/product/project-pane-git-change-list.md` and "The
+  commits not listed — on the Committed heading, and a list of branches that could not be read again, right after
+  the **Branch** label (see "What the list says instead" in `docs/product/project-pane-git-change-list.md` and "The
   branch selector" in `docs/product/project-pane-git-mode.md`);
 - the handoff dialog's check of the branches a session is responsible for that failed, right after the **Moves to the
   new session** heading, with **Try again** where trying again can help; a retry that fails again is announced again
@@ -447,7 +447,7 @@ The places with a warning mark:
 - a Find in files search that is incomplete, after its count (see "What the modal says" in
   `docs/product/finding-in-files.md`);
 - in the Git mode: uncommitted changes of the change list that were cut short, and a worktree whose copy of the
-  project's folder cannot be read, at the end of the Worktree line, one mark saying both when both hold (see
+  project's folder cannot be read, right after the Worktree label, one mark saying both when both hold (see
   "Uncommitted changes" and "What the list says instead" in `docs/product/project-pane-git-change-list.md`);
   committed changes that were cut short, on the Committed heading (see "What the list says instead" in
   `docs/product/project-pane-git-change-list.md`); and the base of the comparison on screen that no longer exists,
