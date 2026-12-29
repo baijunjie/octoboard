@@ -168,7 +168,7 @@ public final class LoopbackPages {
         confirmPresentation = { [weak self] in
           Task {
             guard self?.attempt == current else { return }
-            do {
+            do throws(RequestError) {
               _ = try await client.request(
                 .confirmConnectorSignInOpen(.init(extension: run.extension, server: run.server, run: run.run)))
             } catch {
