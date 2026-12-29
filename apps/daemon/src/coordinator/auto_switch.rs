@@ -793,7 +793,9 @@ async fn switch_to_with_recovery(
     } else {
         note_to_session(session.agent, &from, &to)
     };
+    let notice = (!same_account).then(|| switch_notice(session, target.as_deref(), &from, &to));
     let only_if = SwitchOnlyIf {
+        notice: notice.as_ref(),
         recovery,
         on_account: Some(session.account_id.as_deref()),
         not_waiting: true,
@@ -885,27 +887,6 @@ async fn switch_to_with_recovery(
         }
         return Ok(true);
     }
-    // The default account has no id, so its param is left out.
-    let mut params = vec![
-        ("agent", moved.agent.label()),
-        ("from", from.as_str()),
-        ("account", to.as_str()),
-        ("session", moved.id.as_str()),
-    ];
-    params.extend(session.account_id.as_deref().map(|id| ("from_id", id)));
-    params.extend(moved.account_id.as_deref().map(|id| ("account_id", id)));
-    state.broadcast(
-        Notice::new(
-            notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY,
-            format!(
-                "{from} ({}) reached its usage limit, so {} switched this session to {to}.",
-                moved.agent.label(),
-                crate::APP_NAME
-            ),
-            &params,
-        )
-        .about(&moved.id),
-    );
     let state = state.clone();
     // Delivery writes into the sessions' PTYs, which blocks.
     tokio::task::spawn_blocking(move || {
@@ -921,6 +902,27 @@ async fn switch_to_with_recovery(
     })
     .await?;
     Ok(true)
+}
+
+fn switch_notice(session: &Session, target: Option<&str>, from: &str, to: &str) -> Notice {
+    // The default account has no id, so its param is left out.
+    let mut params = vec![
+        ("agent", session.agent.label()),
+        ("from", from),
+        ("account", to),
+        ("session", session.id.as_str()),
+    ];
+    params.extend(session.account_id.as_deref().map(|id| ("from_id", id)));
+    params.extend(target.map(|id| ("account_id", id)));
+    Notice::new(
+        notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY,
+        format!(
+            "{from} ({}) reached its usage limit, so {} switched this session to {to}.",
+            session.agent.label(),
+            crate::APP_NAME
+        ),
+        &params,
+    )
 }
 
 /// Brings `session` back up on the account it had after a switch to `target` failed past ending its

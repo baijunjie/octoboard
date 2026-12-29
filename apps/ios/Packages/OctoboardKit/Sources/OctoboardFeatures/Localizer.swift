@@ -15,6 +15,14 @@ public struct Localizer: Sendable {
   public private(set) var host: ControlOutput.HostInfo?
   /// The daemon's providers, by which a failure names an agent and its quota windows; empty with no device.
   public private(set) var providers: [ControlOutput.ProviderInfo]
+  var namedSession: (id: String, title: String)?
+
+  func forSession(_ session: ControlOutput.Session) -> Localizer {
+    var copy = self
+    copy.namedSession = (session.id, SessionFormat.title(session))
+    return copy
+  }
+
   private let bundlePath: String?
   private let englishPath: String?
 

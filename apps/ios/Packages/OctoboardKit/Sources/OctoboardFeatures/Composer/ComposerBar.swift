@@ -15,9 +15,7 @@ import UniformTypeIdentifiers
 
 /// The native composer below a session's terminal or conversation: a text field whose text goes to the session with
 /// `send_message` (a slash command with `send_command` where the provider runs them), the files attached to the next
-/// message with their upload progress, and Stop while the agent runs a turn. The daemon's refusal of the last send and
-/// its notices about the session's messages show in place above the field, except one that hands back text to copy, which
-/// is an alert (`DeviceTerminals.handle`).
+/// message with their upload progress, and Stop while the agent runs a turn.
 ///
 /// To a daemon that keeps a composer queue (`docs/product/composer-queue.md`) a message goes onto the session's queue
 /// instead, sent now or queued by the session's send mode, which When to send shows and sets for every client; the
@@ -33,7 +31,7 @@ struct ComposerBar: View {
   /// Whether the composer is in reach (no panel over it at narrow width): an announcement waits until it is.
   var reachable = true
   /// The height of the view the composer is in, within which the composer shares out its height (`ComposerBudget`): the
-  /// notes and notices, the toolbar and the lines the field grows to fit what is left once the view above keeps a
+  /// state note, the toolbar and the lines the field grows to fit what is left once the view above keeps a
   /// strip, so the composer, as tall as it needs, stays on screen.
   var availableHeight: CGFloat = .infinity
   /// What the view above shows at its foot (an interrupted session's card), which the budget leaves it room for.
@@ -96,9 +94,9 @@ struct ComposerBar: View {
     capabilities.queueOffered && !client.store.queue(session.id).isEmpty
   }
 
-  /// Whether the notes and notices show.
+  /// Whether the session state note shows.
   var noticesShown: Bool {
-    note != nil || composer.refusal != nil || !composer.shownNotices.isEmpty
+    note != nil
   }
 
   var capabilities: ComposerCapabilities {
@@ -280,14 +278,10 @@ struct ComposerBar: View {
       guard new.heard, !old.heard, old.session == new.session else { return }
       AccessibilityNotification.Announcement(l.shared("composer.waitingUser")).post()
     }
-    // A refused send stays in place above the field, and is said once as it appears.
-    .onChange(of: composer.refusal) { _, refusal in
-      if let refusal { AccessibilityNotification.Announcement(l.sentence(refusal)).post() }
-    }
   }
 
   private var notices: some View {
-    // Scrolling past their share, so a run of notices never pushes the field off screen.
+    // Scrolling past their share, so a long note never pushes the field off screen.
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
         if let note {
@@ -300,12 +294,6 @@ struct ComposerBar: View {
           .padding(.horizontal, tight ? 0 : 8)
           .font(.footnote)
           .foregroundStyle(.secondary)
-        }
-        if let refusal = composer.refusal {
-          notice(l.sentence(refusal)) { composer.clearRefusal() }
-        }
-        ForEach(composer.shownNotices, id: \.code) { notice in
-          self.notice(l.sentence(notice)) { composer.dismiss(code: notice.code) }
         }
       }
       .onGeometryChange(for: CGFloat.self) {
@@ -533,12 +521,6 @@ struct ComposerBar: View {
     .disabled(changingMode || !client.isConnected)
     .accessibilityLabel(Text(verbatim: l.shared("composer.mode.label")))
     .accessibilityValue(Text(verbatim: current.map { l.shared($0.key) } ?? ""))
-  }
-
-  private func notice(_ text: String, dismiss: @escaping () -> Void) -> some View {
-    SessionWarning<EmptyView>(
-      summary: text, direction: l.layoutDirection, details: nil,
-      dismissLabel: l.app("composer.dismissNotice"), combineForVoiceOver: true, onDismiss: dismiss)
   }
 
   var request: SessionComposer.Request {

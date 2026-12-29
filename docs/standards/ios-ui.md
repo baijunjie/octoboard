@@ -161,7 +161,8 @@ and sheets so a setting or action keeps its meaning wherever it appears.
 
 ## Session warnings
 
-- Use `SessionWarning` for standing notices above the terminal and for refusals and notices above the composer.
+- Use one `SessionWarning` above the terminal for standing notices, send refusals and other session warnings.
+  Never put a warning above the composer.
   Match the 10 pt horizontal margins, regular material, 10 pt corners and warning outline at 45% opacity.
   Align the 15 pt warning triangle, footnote and 16 pt × on the first line. Allow both icons to scale.
 - Balance the visible insets, including whitespace in the artwork. At default size leave 8 pt between the
@@ -171,8 +172,7 @@ and sheets so a setting or action keeps its meaning wherever it appears.
   at every text size. The × target may reach past the top edge but never adds to the height of a wrapped message; a
   single line stays centered in 44 pt. The warning has no place for text handed back to copy: raise that in the
   error alert (see "Notices about the session" in `docs/product/message-composer.md`, with its exceptions). At
-  accessibility sizes, move Details below the summary. Keep the standing notice's actions separately accessible and
-  read each composer warning with its dismiss action.
+  accessibility sizes, move Details below the summary. Keep the banner's actions separately accessible.
 - In the list of the standing notices, an entry's button takes only its capsule's height in the layout: its 44 pt target
   reaches past it into the space around it (`touchTarget()`), short of the next entry's. Balance the visible space on
   the two sides of a divider: from the capsule's edge above it, and to the top of the letters below it.

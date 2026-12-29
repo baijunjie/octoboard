@@ -119,20 +119,37 @@ impl AppState {
     /// place in the order.
     pub fn raise_standing_notice(&self, session: &str, notice: Notice, at: i64) {
         let notice = notice.standing();
-        let kept = notice.kept_at(at);
+        self.keep_notice(session, &notice, at);
+        self.broadcast(notice.about(session));
+        self.publish_session_by_id(session);
+    }
+
+    /// The caller holds the switch claim, excluding a replacement launch. Keep the notice under
+    /// the live read lock so an exit either prevents the insert or cleans it up afterwards.
+    pub(crate) fn raise_switch_notice(&self, session: &str, notice: Notice) {
+        let notice = notice.standing();
         {
-            let mut all = self.standing_notices.lock();
-            let list = all.entry(session.to_string()).or_default();
-            match list
-                .iter_mut()
-                .find(|other| matches(other, &kept.code, notice.detail()))
-            {
-                Some(other) => *other = kept,
-                None => list.push(kept),
+            let live = self.live.read().expect("live sessions lock poisoned");
+            if !live.sessions.contains_key(session) {
+                return;
             }
+            self.keep_notice(session, &notice, crate::time::now_millis());
         }
         self.broadcast(notice.about(session));
         self.publish_session_by_id(session);
+    }
+
+    fn keep_notice(&self, session: &str, notice: &Notice, at: i64) {
+        let kept = notice.kept_at(at);
+        let mut all = self.standing_notices.lock();
+        let list = all.entry(session.to_string()).or_default();
+        match list
+            .iter_mut()
+            .find(|other| matches(other, &kept.code, notice.detail()))
+        {
+            Some(other) => *other = kept,
+            None => list.push(kept),
+        }
     }
 
     /// Withdraws session `session`'s standing notices of `code`, only the one whose `detail`

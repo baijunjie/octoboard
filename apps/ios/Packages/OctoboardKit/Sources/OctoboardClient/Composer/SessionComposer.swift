@@ -101,9 +101,62 @@ public final class SessionComposer {
   public let session: String
   /// The text being written, kept while the session's view comes and goes.
   public var draft = ""
-  public internal(set) var sending = false
+  public internal(set) var sending = false {
+    didSet { if sending { sendStartedAt = bannerSequence } }
+  }
   /// Why the last send was refused, until the draft changes or a send succeeds.
-  public internal(set) var refusal: DaemonError?
+  public internal(set) var refusal: DaemonError? {
+    didSet {
+      guard let refusal else { return }
+      // A send can fail by both a broadcast and its reply, in either order. Share an arrival
+      // for that pair, but let a fresh attempt announce even the same failure again.
+      if notices.contains(where: { matchesRefusal($0) }), let key = noticeKeys[refusal.code] {
+        refusalKey = key < sendStartedAt ? key : nextBannerKey()
+        noticeKeys[refusal.code] = refusalKey
+      } else {
+        refusalKey = nextBannerKey()
+      }
+    }
+  }
+
+  // Only the composer owns these dismissals. Negative keys keep repeated arrivals distinct from the
+  // daemon's timestamped notices and from each other, even when the same send fails twice.
+  private var bannerSequence = 0
+  private var sendStartedAt = 0
+  private var refusalKey = 0
+  private var noticeKeys: [String: Int] = [:]
+
+  // The daemon words the same failure differently for the sender and for other windows.
+  private func matchesRefusal(_ notice: DaemonError) -> Bool {
+    notice.code == refusal?.code && notice.params == refusal?.params
+  }
+
+  private func nextBannerKey() -> Int {
+    bannerSequence -= 1
+    return bannerSequence
+  }
+
+  public var bannerItems: [BannerItem] {
+    func item(_ error: DaemonError, _ key: Int) -> BannerItem {
+      .notice(.init(code: error.code, params: error.params, message: error.message, at: key))
+    }
+    var items: [BannerItem] = []
+    if let refusal { items.append(item(refusal, refusalKey)) }
+    for notice in shownNotices.reversed() {
+      if let key = noticeKeys[notice.code] { items.append(item(notice, key)) }
+    }
+    return items
+  }
+
+  /// Only dismiss arrivals included in the tapped banner. An event may have replaced one since it rendered.
+  func dismissBannerItems(_ keys: Set<BannerItemKey>) {
+    for item in bannerItems where keys.contains(item.key(in: session)) {
+      guard case .notice(let notice) = item else { continue }
+      if notice.at == refusalKey { clearRefusal() }
+      dismiss(code: notice.code)
+    }
+  }
+
   /// The notices about this session's messages, oldest first, one per code.
   public private(set) var notices: [DaemonError] = []
   /// The files attached, in the order they were picked.
@@ -428,12 +481,14 @@ public final class SessionComposer {
 
   /// Dismisses the notice with `code`.
   public func dismiss(code: String) {
+    noticeKeys.removeValue(forKey: code)
     notices.removeAll { $0.code == code }
   }
 
   func noticed(_ notice: ControlOutput.Event.SessionNotice) {
     let error = DaemonError(code: notice.code, params: notice.params, message: notice.message)
     notices.removeAll { $0.code == notice.code }
+    noticeKeys[notice.code] = matchesRefusal(error) ? refusalKey : nextBannerKey()
     notices.append(error)
   }
 

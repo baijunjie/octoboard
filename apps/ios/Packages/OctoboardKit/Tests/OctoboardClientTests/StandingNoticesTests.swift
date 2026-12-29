@@ -200,6 +200,141 @@ extension BannerItem {
     #expect(terminals.composer("s1").notices.map(\.code) == ["message_held"])
   }
 
+  @Test func theBannerDismissesWarningsAndWaitsWithoutChangingTheDraftOrAnotherSession() async throws {
+    let link = ScriptedLink(deviceID: "d") { _ in }
+    let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter())
+    let standing = notice(
+      "account_switched_automatically", at: 1,
+      ["session": "s1", "agent": "Claude Code", "from": "Work", "account": "Default"])
+    let snapshot = F.snapshot(
+      sessions: [
+        F.session(id: "s1", workspace: "c1", title: "A", ["standing_notices": [standing]]),
+        F.session(id: "s2", workspace: "c1", title: "B"),
+      ], messageQueues: [])
+    client.store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
+    let terminals = DeviceTerminals(client: client)
+    let banner = terminals.standingNotices
+    let first = try #require(client.store.sessions["s1"])
+    let other = try #require(client.store.sessions["s2"])
+    let composer = try #require(terminals.inputComposer(first.id))
+    let otherComposer = try #require(terminals.inputComposer(other.id))
+    let wait = try waiting("q1", "text", place: 0)
+    let error = DaemonError(
+      code: "session_waiting_for_user", params: ["session": first.id], message: "The session is waiting.")
+    func tell(_ session: String, _ error: DaemonError) throws {
+      terminals.handle(
+        try event([
+          "type": "session_notice", "session": session, "code": error.code, "params": error.params,
+          "message": error.message,
+        ]))
+    }
+    let warning = DaemonError(
+      code: "message_not_delivered", params: ["agent": "Claude Code", "detail": "A message could not be delivered."],
+      message: "Claude Code did not confirm taking the message.")
+    composer.draft = "Keep this draft"
+    try tell(first.id, error)
+    await composer.send(request: { _ throws(RequestError) in throw .daemon(error) })
+    try tell(first.id, warning)
+    try tell(other.id, warning)
+
+    let shown = banner.shown(first, waiting: [wait], composer: composer)
+    #expect(shown.first == .wait(wait, sendsOthers: false))
+    #expect(
+      shown.compactMap(\.notice?.code) == [
+        "session_waiting_for_user", "message_not_delivered", "account_switched_automatically",
+      ])
+    banner.dismiss(shown, of: first.id, composer: composer)
+    #expect(banner.shown(first, waiting: [wait], composer: composer).isEmpty)
+    #expect(composer.draft == "Keep this draft")
+    #expect(banner.shown(other, composer: otherComposer).compactMap(\.notice?.code) == [warning.code])
+
+    try tell(first.id, warning)
+    #expect(banner.shown(first, waiting: [wait], composer: composer).compactMap(\.notice?.code) == [warning.code])
+    terminals.handle(
+      try event(["type": "session_notice_withdrawn", "session": first.id, "code": warning.code]))
+    #expect(banner.shown(first, waiting: [wait], composer: composer).isEmpty)
+    #expect(banner.shown(other, composer: otherComposer).compactMap(\.notice?.code) == [warning.code])
+  }
+
+  @Test func aLoneComposerWarningAndAnAccountSwitchOfferDetailsWithOnlyASummary() throws {
+    let switchCode = "account_switched_automatically"
+    let composer = SessionComposer(session: "s1")
+    composer.noticed(
+      .init(
+        session: "s1", code: "message_not_sent", params: ["agent": "Claude Code"],
+        message: "Claude Code did not send a message the app wrote into this session."))
+    let banner = StandingNotices()
+    let record = try session("s1", status: "working")
+    let switched = try session(
+      "s1", status: "working",
+      [
+        "standing_notices": [
+          notice(
+            switchCode, at: 1, ["session": "s1", "agent": "Claude Code", "from": "Work", "account": "Default"])
+        ]
+      ])
+    let wording = words(known: ["daemon.message_not_sent", "daemon.account_switched_automatically"])
+    for items in [banner.shown(record, composer: composer), banner.shown(switched)] {
+      let entry = try #require(items.first?.notice)
+      #expect(items.count == 1)
+      #expect(StandingNoticeText.details(entry) == nil)
+      let parts = StandingNoticeParts(entry, record: { _ in nil }, has: { _ in false }, sentenceArguments: [])
+      #expect(parts.isEmpty)
+      #expect(StandingNoticeText.offersList(items, wording, parts: { _ in parts }))
+    }
+  }
+
+  @Test(arguments: [true, false])
+  func aSendFailureAndItsBroadcastAreAnnouncedOnceUntilASecondAttempt(broadcastFirst: Bool) async throws {
+    let record = try session("s1", status: "working")
+    let composer = SessionComposer(session: record.id)
+    let banner = StandingNotices()
+    let arrivals = StandingNoticeArrivals()
+    let code = "message_not_written"
+    let reason = "the message's images are gone"
+    let params = ["agent": "Claude Code", "detail": reason]
+    let error = DaemonError(
+      code: code, params: params, message: "the message could not be written, so it was not sent: \(reason)")
+    let broadcast = ControlOutput.Event.SessionNotice(
+      session: record.id, code: code, params: params,
+      message: "A message Octoboard queued for this session could not be written, so it was not sent: \(reason). "
+        + "Later messages are still sent.")
+    func shown() -> [BannerItem] { banner.shown(record, composer: composer) }
+    func arrival() -> StandingNoticeArrivals.News? {
+      arrivals.arrival(session: record.id, shown: shown(), reachable: true)
+    }
+
+    arrivals.appeared(session: record.id, shown: shown())
+    composer.draft = "First attempt"
+    await composer.send(
+      request: { _ throws(RequestError) in
+        if broadcastFirst {
+          composer.noticed(broadcast)
+          #expect(arrival()?.notice?.code == code)
+        }
+        throw .daemon(error)
+      })
+    if broadcastFirst {
+      #expect(arrival() == nil)
+    } else {
+      #expect(arrival()?.notice?.code == code)
+      composer.noticed(broadcast)
+      #expect(arrival() == nil)
+    }
+    #expect(shown().compactMap(\.notice?.code) == [code])
+
+    // The editor clears the refusal after an edit, leaving the matching broadcast visible.
+    composer.type("Second attempt")
+    composer.clearRefusal()
+    #expect(shown().compactMap(\.notice?.code) == [code])
+    #expect(arrival() == nil)
+
+    // A new attempt can be heard even if the words of the failure have stayed the same.
+    await composer.send(request: { _ throws(RequestError) in throw .daemon(error) })
+    #expect(arrival()?.notice?.code == code)
+    #expect(arrival() == nil)
+  }
+
   @Test func aDeletedSessionsDismissalsAreForgotten() throws {
     let link = ScriptedLink(deviceID: "d") { _ in }
     let terminals = DeviceTerminals(client: DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter()))

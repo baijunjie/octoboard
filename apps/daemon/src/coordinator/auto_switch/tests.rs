@@ -376,6 +376,12 @@ async fn a_successful_probe_can_resume_the_account_the_turn_was_on() {
         "{NOTICE_PREFIX}: your account's usage quota has recovered"
     )));
     assert!(notices(&mut events, notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY).is_empty());
+    assert!(fixture
+        .state
+        .wire_session(fixture.worker())
+        .standing_notices
+        .iter()
+        .all(|notice| notice.code != notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY.as_str()));
     let heard = output_containing(&fixture.owner, "resumed automatically");
     assert!(heard.contains("resumed automatically"), "{heard}");
 }
@@ -806,15 +812,69 @@ async fn a_session_whose_turn_stopped_on_the_usage_limit_is_switched_and_everyon
             "{owner}"
         );
         assert!(owner.contains("do not send it one yourself"), "{owner}");
-        let told = notices(&mut events, notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY);
-        assert_eq!(told.len(), 1);
-        assert_eq!(told[0].0, "w");
-        assert_eq!(told[0].1["from"], "Default");
-        assert_eq!(told[0].1["account"], "Work A");
-        assert_eq!(told[0].1["account_id"], "claude-a");
-        assert_eq!(told[0].1["session"], "w");
-        assert!(!told[0].1.contains_key("from_id"));
+        let code = notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY;
+        let told: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::SessionNotice {
+                    session,
+                    code: sent,
+                    params,
+                    standing,
+                    ..
+                } if sent == code => Some((session, params, standing)),
+                _ => None,
+            })
+            .collect();
+        let [(session, params, standing)] = told.as_slice() else {
+            panic!("the user must be told about the switch once");
+        };
+        assert_eq!(session, "w");
+        assert!(*standing, "the switch should show in the session banner");
+        assert_eq!(params["from"], "Default");
+        assert_eq!(params["account"], "Work A");
+        assert_eq!(params["account_id"], "claude-a");
+        assert_eq!(params["session"], "w");
+        assert!(!params.contains_key("from_id"));
+
+        let worker = fixture.state.wire_session(fixture.worker());
+        let kept: Vec<_> = worker
+            .standing_notices
+            .iter()
+            .filter(|notice| notice.code == code.as_str())
+            .collect();
+        let [kept] = kept.as_slice() else {
+            panic!("a client opening the switched session should see the notice");
+        };
+        assert_eq!(&kept.params, params);
+        let owner = fixture.state.session_record("owner").unwrap();
+        assert!(fixture
+            .state
+            .wire_session(owner)
+            .standing_notices
+            .iter()
+            .all(|notice| notice.code != code.as_str()));
     }
+}
+
+#[test]
+fn a_switch_notice_raised_without_a_live_process_never_reaches_a_later_launch() {
+    let (state, dir) = app_state("switch-notice-process-gone");
+    crate::state::test_support::insert_record(&state, &dir, "w", SessionStatus::Interrupted);
+    let mut events = state.subscribe();
+
+    let record = state.session_record("w").unwrap();
+    state.raise_switch_notice(
+        "w",
+        switch_notice(&record, Some("claude-a"), "Default", "Work A"),
+    );
+    assert!(notices(&mut events, notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY).is_empty());
+
+    let _later = running(&state, "w");
+    let record = state.wire_session(state.session_record("w").unwrap());
+    assert!(record
+        .standing_notices
+        .iter()
+        .all(|notice| notice.code != notice_code::ACCOUNT_SWITCHED_AUTOMATICALLY.as_str()));
 }
 
 /// A restart that continues the turn the usage limit cut off tells the session, in the prompt that

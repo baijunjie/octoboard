@@ -482,7 +482,7 @@ these differences:
   grows to five lines, fewer where the view the
   composer is in is short (a phone on its side with the keyboard up, the largest text sizes), so the composer stays on
   screen and the conversation keeps a row above it wherever the composer at its least (one line of text, the action
-  row and any queue count, edit label or line of notices above the field) leaves that room.
+  row and any queue count, edit label or session state note above the field) leaves that room.
   An interrupted session's "Not running" card keeps
   its place over the terminal. It shows its sentence and Resume on one row where space is tight. Where neither form
   fits while the keyboard is up (a phone on its side) it steps
@@ -491,16 +491,20 @@ these differences:
   **Stop** interrupts its turn (see "Who can interrupt a turn" in
   `docs/product/interrupting-turns.md`).
 - **A refused send** — Send, Add to queue, or a message sent at once to a daemon without the queue — leaves everything
-  in the editor and shows the refusal in place above the field, said once by VoiceOver, until it is dismissed or the
-  text changes, instead of an error alert. A refused Save, and a failure of a queued message's actions or of When to
-  send, raise the error alert as above.
-- **Notices about the session**: the notices the daemon sends about it, other than standing ones, show in place above
-  the field, one per code, each until it is withdrawn or dismissed. A notice that hands back text the user
-  would otherwise lose, such as the draft of `draft_discarded` or `message_sent_with_draft`, raises the error alert
-  instead, as on the desktop: it names the session, shows the text under its label with **Copy**, and waits to be
-  acknowledged, several one after another. Still in place are a notice about a message back in the queue, which keeps
-  its text on its row, and `message_not_taken` and `message_not_delivered`, which the daemon withdraws when the
-  message turns out to have been sent. A failure notice, or a warning to acknowledge (see "Notices to acknowledge" in
+  in the editor. The banner at the top of the conversation view shows the reason until the user dismisses it,
+  edits the draft or sends again. A refused Save and failures of a queued message's actions or of When to send
+  raise the error alert as above.
+- **Notices about the session** share that banner with the refusal, waiting messages and standing notices (see
+  "The banner" in `docs/product/standing-session-notices.md`). The app keeps one ordinary notice per code until
+  withdrawn or dismissed. While a refusal is visible it covers any notice of the same code. When both report the
+  same failure, VoiceOver announces it once, even if editing the draft then leaves the notice visible. A failed
+  retry can be announced again.
+  A notice that hands back text the user would otherwise lose, such as the draft of `draft_discarded` or
+  `message_sent_with_draft`, raises the error alert. It names the session, shows the text under its label with
+  **Copy**, and waits for acknowledgement, one alert at a time. A notice about a message back in the queue stays
+  in the banner because its row keeps the text. So do `message_not_taken` and `message_not_delivered`, which the
+  daemon withdraws when it learns the message was sent.
+  A failure notice, or a warning to acknowledge (see "Notices to acknowledge" in
   `docs/product/error-alerts.md`), about a session that shows no
   composer, such as `queued_message_discarded` for an archived session, raises the error alert. Any other notice about such a session shows as a toast titled with where the session
   is — its project, or the workspace whose hub session it is — with the notice under it, and dismisses itself after
@@ -517,7 +521,7 @@ these differences:
   empties. After Send now, Withdraw or Transfer to, VoiceOver moves to the menu of the row now in its place,
   the preceding row's menu if it was last, or the field when the queue empties.
   **Hide keyboard** is reachable by VoiceOver and Switch Control.
-  The notes and notices above the field scroll within their share of a short view.
+  The note that the session is not running scrolls within its share of a short view.
 - **The editor** fills the width of a single card above a row of controls. Opening the keyboard or changing
   the available actions leaves the field's width unchanged. The row starts with **Attach**, **Paste**,
   **Terminal shortcuts** and **Hide keyboard**, in that order, omitting unavailable tools. The shortcut

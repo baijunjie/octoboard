@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// The warning above a session's terminal or composer. A summary can be shortened only when Details
-/// offers the full message. A composer warning is read together with its sole action.
+/// The warning above a session's terminal. A summary can be shortened only when Details
+/// offers the full message.
 struct SessionWarning<Details: View>: View {
   let summary: String
   let direction: LayoutDirection
   let details: Details?
   let dismissLabel: String
-  let combineForVoiceOver: Bool
   let onDismiss: () -> Void
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -30,7 +29,7 @@ struct SessionWarning<Details: View>: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(Text(verbatim: dismissLabel))
-    .accessibilityHint(Text(verbatim: summary), isEnabled: !combineForVoiceOver)
+    .accessibilityHint(Text(verbatim: summary))
     .padding(.trailing, -8)
     return Group {
       if let details {
@@ -79,7 +78,7 @@ struct SessionWarning<Details: View>: View {
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(SemanticForeground.warningMark.color.opacity(0.45)))
     .padding(.horizontal, 10)
-    .accessibilityElement(children: combineForVoiceOver ? .combine : .contain)
+    .accessibilityElement(children: .contain)
   }
 
   private func text(lines: Int?) -> some View {
@@ -97,7 +96,6 @@ struct SessionWarning<Details: View>: View {
 /// The space above and below a summary shown whole, over more than one line.
 let sessionWarningTextInset: CGFloat = 13
 
-/// The height of the × target beside a summary shown whole. Centered on the first line, it reaches past the warning's
-/// top, where the composer's scroll view cuts it off: 44 pt are left inside at the smallest text size, and the targets
-/// of two warnings 6 pt apart stay clear of each other.
+/// The × is centered on the first line and can reach past the top edge. At the smallest text size
+/// at least 44 pt of the target should remain inside the banner.
 private let wrappedDismissHeight: CGFloat = 48

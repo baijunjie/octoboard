@@ -2661,6 +2661,24 @@ describe("the standing notices' banner", () => {
     expect(errorAlerts.getSnapshot()).toEqual([]);
   });
 
+  it("puts an automatic account switch in the conversation banner and names the session", () => {
+    const { container, root } = paneRoot();
+    const switched = standingNoticeOf(
+      "account_switched_automatically",
+      { agent: "Claude Code", from: "Work", account: "Default", session: session.id },
+      "Work (Claude Code) reached its usage limit, so Octoboard switched this session to Default.",
+      1,
+    );
+    const current = { ...session, title: "Review", standing_notices: [switched] };
+    setState({ sessions: new Map([[current.id, current]]) });
+    render(root, current);
+    expect(banner(container)?.textContent).toContain(
+      `${isolate("Work")} (${isolate("Claude Code")}) reached its usage limit, so the app switched ${isolate("Review")} to ${isolate("Default")}.`,
+    );
+    act(() => button("Dismiss")!.click());
+    expect(banner(container)).toBeNull();
+  });
+
   it("says how many several notices are, lists them all, and words a code it does not know by the daemon's text", async () => {
     const { container, root } = mount();
     render(root, { ...session, standing_notices: [hooks, unknown] });

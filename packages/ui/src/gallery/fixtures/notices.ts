@@ -4,7 +4,7 @@ import { DEFAULT_ACCOUNT_NAME } from "../../accounts/defaultAccount";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import type { SessionRequest } from "../../store";
 import type { Scenario } from "../scenario";
-import { accountOf, SAMPLE, workspaceOf, failureTitle, projectOf, sessionOf, snapshotState, broadcastErrorNotification, sessionNoticeNotification } from "../../fixtures/builders";
+import { accountOf, SAMPLE, workspaceOf, failureTitle, projectOf, sessionOf, snapshotState, broadcastErrorNotification, sessionNoticeNotification, standingNoticeOf } from "../../fixtures/builders";
 import { quotaOf, quotaWindow } from "../../fixtures/quotas";
 import { scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
 import { SHELL_TIMEOUT } from "./shellTimeout";
@@ -676,16 +676,29 @@ export const noticeScenarios: Scenario[] = [
     })),
   },
   {
-    id: "toast-account-switched-automatically",
-    group: TRUST,
+    id: "terminal-account-switched-automatically",
+    group: "Terminal",
     category: "normal",
     title: "Session switched to another account automatically",
-    description: "Two notice toasts, not alerts, stacked (hover the stack to spread it) and tied to the Claude Code session. Each says the account the session ran on reached its usage limit, so the app switched the session, named by its title as a chip, to another account, naming the agent in parentheses after the account it left; both account names are chips. One switches from account Work to Personal; the other leaves the agent's default account, whose chip reads \"Default\" here and 默认 in Simplified Chinese, so check it with the language control too.",
-    state: snapshotState({ workspaces: [workspace_], projects: [web, api, grokProject], sessions }),
-    notifications: [
-      sessionNoticeNotification("s-web-1", "account_switched_automatically", { agent: "Claude Code", from: "Work", account: "Personal", session: "s-web-1" }),
-      sessionNoticeNotification("s-web-1", "account_switched_automatically", { agent: "Claude Code", from: DEFAULT_ACCOUNT_NAME, account: "Work", session: "s-web-1" }),
-    ],
+    description: "Work reached its usage limit and this session moved to the default account. The warning with the session title and both account names stays at the top of the conversation until you press ×. Choose Simplified Chinese to see the localized name for Default.",
+    state: snapshotState({
+      workspaces: [workspace_],
+      projects: [web],
+      sessions: sessions.filter((session) => session.project_id === web.id).map((session) => session.id === "s-web-1" ? {
+        ...session,
+        standing_notices: [
+          standingNoticeOf("account_switched_automatically", {
+            agent: "Claude Code", from: "Work", from_id: "a-work", account: DEFAULT_ACCOUNT_NAME, session: session.id,
+          }, "Work (Claude Code) reached its usage limit, so Octoboard switched this session to Default."),
+        ],
+      } : session),
+      settings: resumeSettings,
+    }),
+    preferences: { sessionComposer: true, panelStacks: { project: { open: [], shares: {} } } },
+    steps: [async (ui) => {
+      await ui.press(ui.session("Fix the summary layout"));
+      await ui.closeDrawer();
+    }],
   },
   {
     id: "trust-prompt-directory-unreachable",

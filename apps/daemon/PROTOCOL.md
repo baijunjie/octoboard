@@ -2404,7 +2404,7 @@ it, as it cannot the approvals; a configuration export that includes the account
   nothing is switched.
 - **Success.** The session is relaunched with one prompt that tells it of the switch and carries on with the stopped
   turn, so it opens no turn of its own to be reported on; its parent, if it has one, is written a message (kept for its
-  resume while it is interrupted), and the user is sent a `session_notice` with code `account_switched_automatically`.
+  resume while it is interrupted), and the new launch carries a standing `session_notice` with code `account_switched_automatically`.
   The session's `switching_account` is set meanwhile, as for any switch.
 - **Failure.** A failure before the session's process was ended, or while a process that did not stop in time may still
   run (`session_did_not_stop`), leaves the session as it was and is only logged. A failure after the daemon had stopped

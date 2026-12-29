@@ -232,6 +232,8 @@ pub(crate) struct SwitchOnlyIf<'a> {
     /// the switch ended is then left to the caller too ([`Switched::ended`]), to put in its own
     /// message.
     pub note: Option<&'a str>,
+    /// Shown on the new launch only once it has come up, before the switch releases its claim.
+    pub notice: Option<&'a crate::protocol::Notice>,
 }
 
 /// Why [`switch_session_account_if`] failed: the error as every other caller sees it, untouched,
@@ -512,6 +514,9 @@ pub(crate) async fn switch_session_account_if(
                 // Noted under the claim, so that a turn waiting for it to end never picks this
                 // account.
                 state.note_left_for_limit(id, before.account_id.as_deref());
+                if let Some(notice) = only_if.notice {
+                    state.raise_switch_notice(id, notice.clone());
+                }
             }
             Ok(Switched {
                 continued: carry_on,

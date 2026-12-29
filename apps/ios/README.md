@@ -146,8 +146,8 @@ Omit `-demoSkippedItems` for the ordinary demo. Change its value to inspect thes
 These notices are present on selection. VoiceOver reads their rows on navigation and only announces new arrivals.
 
 Add `-demoComposerWarning YES` to send a separate message delivery notice to the same session after the snapshot.
-On iPhone or iPad, compare the two warnings and dismiss each independently. The composer warning also works without
-`-demoSkippedItems`.
+On iPhone or iPad, open All in the banner above the terminal, check both entries and dismiss them together.
+Without `-demoSkippedItems`, the same banner shows just the delivery notice.
 
 ## Questions demo
 

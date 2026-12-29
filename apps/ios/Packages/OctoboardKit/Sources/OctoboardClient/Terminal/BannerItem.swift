@@ -9,6 +9,11 @@ public enum BannerItemKey: Hashable, Sendable {
   /// A message on no queue that waits on the input box.
   case held(session: String, message: String)
 
+  var isComposerNotice: Bool {
+    if case .notice(let key) = self { return key.at < 0 }
+    return false
+  }
+
   public var session: String {
     switch self {
     case .notice(let key): key.session

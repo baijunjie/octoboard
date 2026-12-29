@@ -4,30 +4,39 @@ import notify
 /// Composer input, attachments and queue layout beneath the session terminal.
 final class ComposerUITests: UITestCase {
   @MainActor
-  func testSessionWarningsDismissIndependently() {
+  func testSessionWarningsShareTheTopBannerAndDismissTogether() {
     launchDetail(["-demoDevice", "0", "-demoSkippedItems", "single", "-demoComposerWarning", "YES"])
-    let details = button("Details").waitOrFail()
-    let close = button("Dismiss").waitOrFail()
-    let warning = app.descendants(matching: .any)
-      .matching(NSPredicate(format: "label CONTAINS %@", "did not send a message")).firstMatch.waitOrFail()
+    let count = text("2 items to note").waitOrFail()
+    let all = button("All").waitOrFail()
+    let close = button("Dismiss all").waitOrFail()
     let field = app.textViews["Message to the session"].waitOrFail()
-    for action in [details, close] {
+    let warning = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "did not send a message")).firstMatch
+    for action in [all, close] {
       XCTAssertGreaterThanOrEqual(action.frame.width, 44)
       XCTAssertGreaterThanOrEqual(action.frame.height, 44)
       XCTAssertTrue(action.isHittable)
     }
-    XCTAssertEqual(details.frame.maxX, close.frame.minX, accuracy: 1)
-    XCTAssertLessThanOrEqual(close.frame.maxY, warning.frame.minY)
-    XCTAssertLessThanOrEqual(warning.frame.maxY, field.frame.minY)
-    capture("Standing notice and composer warning")
+    XCTAssertEqual(all.frame.maxX, close.frame.minX, accuracy: 1)
+    XCTAssertLessThanOrEqual(close.frame.maxY, field.frame.minY)
+    XCTAssertFalse(warning.exists)
+    capture("Session warning banner")
 
-    // The composer combines the warning and action for VoiceOver. Tap the same column as the top ×.
-    warning.coordinate(withNormalizedOffset: .zero)
-      .withOffset(CGVector(dx: close.frame.midX - warning.frame.minX, dy: 22)).tap()
-    warning.waitGone()
-    XCTAssertTrue(details.isHittable)
+    all.tap()
+    let list = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == %@", "Items to note in this session")).firstMatch
+    list.waitOrFail()
+    warning.waitOrFail()
+    let skipped = text("1 skill was left out of this session.").waitOrFail()
+    capture("Session warning list")
+
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+    list.waitGone()
     close.tap()
-    details.waitGone()
+    count.waitGone()
+    XCTAssertFalse(warning.exists)
+    XCTAssertFalse(skipped.exists)
+    XCTAssertFalse(button("Dismiss").exists, "A warning was left")
     XCTAssertTrue(field.isHittable)
   }
 

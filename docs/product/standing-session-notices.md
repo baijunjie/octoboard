@@ -6,7 +6,9 @@ draft in its input box, or typing held back from it, waits on something that end
 goes when its condition ends or the session's process does. It needs no answer and blocks nothing: the conversation view works
 as usual underneath. Why sessions run with less than Octoboard's additions is in `docs/product/launching-without-octoboards-additions.md`.
 
-The banner also shows each message that waits on the session's input box (see "Messages waiting on the input box" below).
+A successful automatic account switch also raises a standing notice for the new process. The same banner shows each
+message that waits on the session's input box (see "Messages waiting on the input box" below) and, on iOS, warnings
+about sending messages.
 
 A standing notice is never a toast and never an error alert, in a window that knows it as standing (see "A window
 that predates standing notices" below for one that does not).
@@ -80,17 +82,21 @@ that predates standing notices" below for one that does not).
     time. A dismissed one does not come back as its time, reason or place changes; a message newly held does.
   - **A wait shorter than about two seconds is not shown.** The user's own queued messages are on the session's list of
     queued messages too, with a badge alone (see `docs/product/composer-queue.md`).
-- **Not shown** for an archived session, whose history covers its conversation view (see `docs/product/session-history.md`),
-  nor for a session with no process, which has no standing notices.
+- **Archived sessions** show their history in place of the conversation view and have no banner (see
+  `docs/product/session-history.md`). A session with no process has no standing notices. On iOS an interrupted
+  session with a composer can still show a warning about sending a message.
 - **A notice of a kind the window has no words for**, such as one a newer daemon sends, is shown by the daemon's own
   English text, in that text's own direction, and listed the same way with nothing else; alone, it has no Details.
 - **In the iOS app** the banner sits above the conversation view and moves the terminal down so its top rows stay
-  visible; at the accessibility text sizes the summary takes up to three lines, with Details on a row under it. In the
-  list, a waiting message is whole, as in a window. Several notices are shown as in a window, with **All** in the
-  place of Details. The list opens under the banner, pointing up at Details or All, so that neither the banner nor the
-  title bar is covered, and scrolls in the height left there. With no tooltip to show a clipped summary whole, a lone
-  notice that has no Details shows its summary on as many lines as it takes. A dismissal there lasts while the app
-  runs. A nested failure the app has no words for is said there by the sentence Octoboard opens such a failure with,
+  visible. Its list starts with each waiting message in full, followed by any refusal of the last send, then other
+  composer warnings newest first, then standing notices newest first (see "In the iOS app" in
+  `docs/product/message-composer.md`). **Dismiss all** closes the displayed items together in this app only. It leaves
+  the draft and the queue intact. A dismissal of a standing notice lasts while the app runs.
+  A lone automatic account switch or composer warning always has **Details** so even a long message can be read in
+  full. Several items share a count and **All**. The list opens under the banner, pointing up at Details or All, and
+  scrolls in the space below. At accessibility text sizes the summary takes up to three lines with Details on a row
+  under it. A lone notice without Details takes as many lines as it needs.
+  A nested failure the app has no words for is said there by the sentence Octoboard opens such a failure with,
   in the summary as in the whole message spoken on arrival, and its English text is a details line of the notice's
   entry in the list (which a lone notice then offers as Details); a notice of a kind the app has no words for is its
   English text, as above. A nonempty list of skipped items opens in the same popover as other details. VoiceOver can
@@ -151,6 +157,7 @@ withdrawal is a `session_notice_withdrawn` naming the code. These are Octoboard'
 | `hooks_not_received` | A hook was due and none arrived within 30 seconds | when a hook arrives |
 | `conversation_id_unknown` | The launch has no conversation id and nothing will report one, so its next start opens a new conversation | when an id is recorded for the session |
 | `conversation_record_not_found` | A resume went ahead though the conversation's record was not found, the agent's own resume saying in the conversation view what it finds | never |
+| `account_switched_automatically` | The session started on a different account after reaching the original account's usage limit (see "When the switch succeeds" in `docs/product/automatic-account-switch.md`). Resuming on the original account raises no such notice. | never |
 | `account_sign_in_unconfirmed` | The user opened the session on an account last read as logged out; `agent`, `agent_id`, `account`, `config_dir` | when a reading finds the account logged in |
 | `shell_environment_unavailable` | The login shell's environment could not be read, so the launch ran on a fallback; `cause` is `earlier_capture` or `daemon`, `detail` the capture's failure | never |
 | `session_git_hooks_unavailable` | A project session could not be given Octoboard's git hooks; `cause` is `git_too_old` (with the git `version`), `user_configuration` or `other` | never |

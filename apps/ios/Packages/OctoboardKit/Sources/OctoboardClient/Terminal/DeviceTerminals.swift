@@ -4,7 +4,7 @@ import OctoboardProtocol
 
 /// One device's terminals: a `TerminalStream` per target (a session or a shell terminal), kept while the views that
 /// show them come and go, each session's composer, and the notices the
-/// daemon addresses to a session's messages, which the composer shows in place. A notice about a session that shows no
+/// daemon addresses to a session's messages, shown in the session's top banner. A notice about a session that shows no
 /// composer (an archived one, or an interrupted one on a daemon without the queue) is shown as the desktop shows every
 /// session notice instead, so it is not lost: a failure (an archived session's dropped queued message) or a notice to
 /// acknowledge as an alert, any other as a toast.
@@ -77,7 +77,7 @@ public final class DeviceTerminals {
     return SessionStatuses.offersComposer(session, queueOffered: client.store.queueOffered)
   }
 
-  /// Codes the daemon takes back when the message turns out to have been sent. The composer's line goes with the
+  /// Codes the daemon takes back when the message turns out to have been sent. The banner entry goes with the
   /// withdrawal, while an alert would stay and invite sending the message again.
   private static let withdrawnOnceSent: Set<String> = ["message_not_delivered", "message_not_taken"]
 

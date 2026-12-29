@@ -167,9 +167,10 @@ the notice (see "Processes a restart ended" in `docs/product/background-processe
   interrupted owner" in `docs/product/reporting-to-owners.md`). Where the switch is made as the failed turn ends, this
   message, or the one for a session resumed on its own account, takes the place of the report Octoboard would otherwise
   synthesise for that turn (see "When a session does not report" in `docs/product/reporting-to-owners.md`).
-- **The user** gets a toast titled with where the session is, saying that the account reached its usage limit, so
-  Octoboard switched the session, named by its displayed name, to the other account (see `docs/product/toasts.md`).
-  The daemon sends it as a `session_notice` with the code `account_switched_automatically`.
+- **The user** sees a warning at the top of the session's conversation view once the session is running on the
+  new account. In the interface language, it names the session, its agent and both accounts, and explains that
+  the first account reached its usage limit. The warning stays until dismissed or the new process ends. A client
+  that connects while the notice stands sees it too. See "The banner" in `docs/product/standing-session-notices.md`.
 
 ## When the switch fails
 

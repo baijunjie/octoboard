@@ -155,9 +155,9 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   handoff dialog's branch check, and the viewer's failure. The bare line stays where it already sits behind a
   disclosure or in a popover: an interaction card's failed answer, behind its Details, a failure mark's popover (whose
   browse failure takes the same `failureDetail`, and whose mark beside a local MCP server that failed to start holds
-  only what the server said), a failed run's Details and a standing notice's entry in the banner's list. Where the
-  desktop says the failure inside a sentence of its own or on a status line (a toast, the composer's notice, a system
-  notification), the app shows the generic sentence alone (`Localizer.message`, `failureSentence`). A standing notice of
+  only what the server said), a failed run's Details and a session warning's entry in the banner's list. Where the
+  desktop says the failure inside a sentence of its own or on a status line (a toast or system notification), the app
+  shows the generic sentence alone (`Localizer.message`, `failureSentence`). A standing notice of
   a code the app has no words for stays its English text, as the desktop's banner shows it. A failure nesting a
   timed-out shell environment capture says, as its reason, the command that did not finish and the likely cause, and in
   a summary the cause alone (the desktop's `timedOutSnapshotReason`). A failure is worded in the language and with the
@@ -583,8 +583,9 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
   `ConnectedDevices`, shown by `OctoboardFeatures/ToastHost.swift` at the root and over sheets, reached through
   `@Environment(\.toasts)`). Use `success(kind:_:)` for completed actions, `show` for information and `toastSheet` for
   app sheets that present notices. Failures go to the error center or a dialog's own alert. `DeviceTerminals.handle`
-  routes a plain session notice: one that hands back the user's text to the error center, any other to the session's
-  composer, or where it shows none to the error center (a failure) or a toast.
+  routes plain session notices. It sends notices that hand back the user's text to the error center. It stores the
+  other notices in `SessionComposer` for the top banner when the session offers a composer. For a session without a
+  composer it uses the error center for failures and toasts for information.
 - `ToastHost` also reads one `LoadingRequest` from its visible content. Use `loadingToast(_:)` on the page
   or form, outside the toolbar. `DeviceScreen` gives device reconnection priority over child requests and
   suppresses progress while `ConnectionBanner` offers recovery. A covered presentation stays silent.
@@ -736,9 +737,9 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
   the grid only while its scene is foreground active, and again as the scene becomes active: while the app is inactive
   the app lock's cover can take the keyboard, and the room that leaves is not a size to run the program at. A
   session's (`SessionTerminalView.swift`) attaches once the session is past `starting`, shows the saved preview of a
-  session with no process under its card, shows the session's standing notices as a banner above it, and has the
-  composer below (see "The session composer"). An image pasted into the terminal itself (`TerminalImagePaste`, in
-  `OctoboardFeatures/Terminal/TerminalImagePaste.swift`) is saved through `PastedImage.save` (in 256 KiB parts, or in one
+  session with no process under its card, and has the composer below (see "The session composer").
+  `SessionContent` places the warning banner above the terminal. An image pasted into the terminal itself
+  (`OctoboardFeatures/Terminal/TerminalImagePaste.swift`) is saved through `PastedImage.save` (in 256 KiB parts, or in one
   frame to a daemon that predates them) and its path pasted into the terminal, bracketed and quoted when it holds
   whitespace; one in a format the daemon does not take is converted to PNG, a format it takes goes as it is
   (`ImageConversion`, `OctoboardClient/Terminal/ImageConversion.swift`, which the composer's attachments share). It takes an image slot of the device's `UploadSlots`, the same per-connection queue the composer's attachments
@@ -755,16 +756,17 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
 - **The banner of the items to note** (`OctoboardClient/Terminal/BannerItem.swift`, `StandingNotices.swift`,
   `StandingNoticeArrivals.swift`, `SettledPress.swift`, `OctoboardFeatures/Terminal/StandingNoticeBanner.swift`,
   `StandingNoticeList.swift`, `WaitingMessageEntry.swift`): the messages waiting on the session's input box
-  (`DeviceStore.waitingMessages`, in the order they are written in) and then the notices its record carries
-  (`Session.standing_notices`, the newest first), each a `BannerItem`. `StandingNotices.shown` gives those the user has
-  not dismissed, the dismissal being this app's own and kept while it runs, by `BannerItemKey`: a notice's session, code,
-  detail and the time raised, so one raised again is not hidden by an earlier dismissal, or a message's session and id,
-  which `DeviceTerminals` forgets once a queued message is out of delivery (`StandingNotices.forgetWaits`).
+  (`DeviceStore.waitingMessages`, in the order they are written in), send refusals and plain notices
+  (`SessionComposer.bannerItems`), and standing notices (`Session.standing_notices`, the newest first) form the list.
+  `StandingNotices.shown` combines them as `BannerItem` values. `StandingNotices.dismiss` clears the corresponding
+  composer items and tracks dismissals of waiting messages and standing notices by `BannerItemKey` for this app run.
+  `DeviceTerminals` forgets a queued message's dismissal once it is out of delivery (`StandingNotices.forgetWaits`).
   `StandingNoticeArrivals` decides when VoiceOver is told of an item (once, as it arrives for the session on screen, held
   while the view is out of reach; a notice by its whole sentence, a message as one that waits). The banner shows a lone
   item's summary (`StandingNoticeText.summary`, as the head of a notice's entry in the list), with the list under
-  Details where it holds more than that (`StandingNoticeText.offersList`), and of several how many there are, with the
-  list under All and one × that dismisses them all. The list is presented from the banner's outer view, which stays as
+  Details when the notice has additional information or needs a place to show its full text
+  (`StandingNoticeText.offersList`). With several items it shows the count, All to open the list, and one × to
+  dismiss them together. The list is presented from the banner's outer view, which stays as
   the controls are rearranged, always under the banner (`arrowEdge`), and closes, its last entries kept meanwhile, when
   there is none to show. Send now is in a waiting message's entry alone; `SettledPress` refuses a tap on it soon after
   another or after an entry left, but no activation by VoiceOver or the keyboard. `message_waits_on_input` is left out
@@ -834,9 +836,9 @@ The composer points to the terminal when the agent is waiting for input, includi
   (`availableHeight`), `ComposerBudget` (`OctoboardClient/Composer/`) uses inputs independent of the growing field
   to avoid a layout loop. The full-width field sits above a fixed 44 pt action row in one card. The fixed height
   also includes padding, gaps and the measured edit label when shown. The budget
-  uses the measured content height of notices before scrolling.
+  uses the measured content height of the session state note before scrolling.
   The view above keeps a row where the composer's least (its fixed parts, a one-line field and
-  a line of notices while any show) leaves room for it, else
+  a line for the state note while it shows) leaves room for it, else
   what is left. An interrupted session's "Not running" card at its foot is kept in the row's place where
   taller (`aboveHeight`, the card's own measured height). `SessionCardFitting` (`OctoboardFeatures/Sessions/`) picks the card's form above the composer's least (`ComposerBudget.cardForm`, from the forms' heights as
   last measured at their ideal height, never the room left to them, and the composer's least and keyboard as
@@ -844,9 +846,8 @@ The composer points to the terminal when the agent is waiting for input, includi
   `compactSessionCard`), else, only while the composer's field has the keyboard (a phone on its side), collapsed and
   hidden but still mounted, the composer's note saying the session has no process until the keyboard is lowered; without
   the keyboard the compact form stays, over the view's row; the composer's sizing lives in
-  `Composer/ComposerBar+Sizing.swift`. The notes and notices take at most half of what is left beyond the least,
-  scrolling past it. The field grows into the rest. When height is tight in landscape, notices move
-  into the action row, leaving only that row in the fixed height.
+  `Composer/ComposerBar+Sizing.swift`. The state note takes at most half of what is left beyond the least and scrolls
+  past it. The field grows into the rest. When height is tight in landscape, the note moves into the action row.
   `ComposerCard` orders the leading controls as Attach, Paste, Terminal shortcuts and Hide keyboard, each where
   available. `ComposerAttachControl` offers the photo library, camera and Files when `ComposerCapabilities`
   allows attachments. Paste follows image support and has a 44 pt target. `SessionTerminalView` supplies the
@@ -988,9 +989,9 @@ The composer points to the terminal when the agent is waiting for input, includi
   VoiceOver focus goes once a message sent, withdrawn or transferred from its row has left, and `QueueFocusHandoff` asks
   for it, through `requestQueueFocus`, which a test replaces. The composer is also offered for an
   interrupted session, whose queue waits for it to be resumed (`SessionStatuses.offersComposer`). A refusal of Add to
-  queue is shown in place above the field, one of Save is raised as an alert, and while a message is on its way the
-  field is read-only (`SessionComposer.type`) so that what was sent leaves it whole. Against a daemon that predates the
-  queue the composer keeps `send_message` (unlike the desktop's, which offers none there).
+  queue is included in the top banner through `SessionComposer.bannerItems`. A refusal of Save raises an alert. While
+  a message is on its way the field is read-only (`SessionComposer.type`) so that what was sent leaves it whole.
+  Against a daemon that predates the queue the composer keeps `send_message` (unlike the desktop's, which offers none there).
 - Small views the composer and other forms share: `pendingLabel` (an inline button's label held under a spinner while
   its action runs, as `docs/standards/ui.md` asks), `SoftBadge` (a short tag beside a name, tinted for a state that
   calls for attention such as a refused queued message, with a spinner for one under way such as a task's Running),

@@ -34,9 +34,12 @@ public final class StandingNoticeArrivals {
   /// What to say now, given the items the banner shows in its order and whether the session's view is in reach; nil when
   /// all were heard or the view is out of reach (the arrival is then held).
   public func arrival(session: String, shown: [BannerItem], reachable: Bool) -> News? {
-    guard reachable else { return nil }
     let before = heard[session] ?? []
-    heard[session] = before.union(shown.map { $0.key(in: session) })
+    let current = Set(shown.map { $0.key(in: session) })
+    // Composer arrivals never reuse a key, so past sends need no announcement history.
+    let kept = before.filter { !$0.isComposerNotice || current.contains($0) }
+    heard[session] = reachable ? kept.union(current) : kept
+    guard reachable else { return nil }
     var news = News()
     for item in shown where !before.contains(item.key(in: session)) {
       switch item {

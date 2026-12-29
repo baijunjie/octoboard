@@ -14,15 +14,14 @@ public struct StandingNoticeKey: Hashable, Sendable {
   public init(session: String, notice: ControlOutput.StandingNotice) {
     self.session = session
     code = notice.code
-    detail = notice.params["detail"]
+    detail = notice.at < 0 ? nil : notice.params["detail"]
     at = notice.at
   }
 }
 
-/// The items a session's banner shows (`docs/product/standing-session-notices.md`): the messages that wait on its input
-/// box and the standing notices of its record (`Session.standing_notices`), without those the user has dismissed in this
-/// app. A dismissal is the app's own, held for as long as the app runs and sent nowhere: another window keeps showing the
-/// item, and so does this app after a restart. Archived sessions show none: their history covers the terminal.
+/// A session's banner combines waiting messages, the composer's send refusal and notices, and
+/// the record's standing notices. Dismissals stay in this app. The composer owns its own warnings,
+/// while the other items can return on reconnect and need dismissal keys for the app's lifetime.
 @MainActor
 @Observable
 public final class StandingNotices {
@@ -30,10 +29,12 @@ public final class StandingNotices {
 
   public init() {}
 
-  /// The items `session`'s banner shows, in the order its list has them: of `waiting`, its messages that wait on the
-  /// input box in the order they are written in, then its notices, newest first. The notice of a waiting message is left
-  /// out where the daemon tells of each such message (`waitsTold`): it is there for apps that predate that.
-  public func shown(_ session: ControlOutput.Session, waiting: [WaitingMessage] = [], waitsTold: Bool = false)
+  /// Waiting messages in write order, then the last refusal, composer notices and standing notices,
+  /// newest first in each group. When each wait is known, omit its legacy notice.
+  public func shown(
+    _ session: ControlOutput.Session, waiting: [WaitingMessage] = [], waitsTold: Bool = false,
+    composer: SessionComposer? = nil
+  )
     -> [BannerItem]
   {
     guard session.status != .archived else { return [] }
@@ -43,12 +44,17 @@ public final class StandingNotices {
     let notices = (session.standingNotices ?? []).reversed().filter {
       !(waitsTold && $0.code == "message_waits_on_input")
     }
-    return (waits + notices.map(BannerItem.notice)).filter { !dismissed.contains($0.key(in: session.id)) }
+    let local = composer?.session == session.id ? composer?.bannerItems ?? [] : []
+    let visible = notices.map(BannerItem.notice).filter { !dismissed.contains($0.key(in: session.id)) }
+    return waits.filter { !dismissed.contains($0.key(in: session.id)) } + local + visible
   }
 
   /// Hides `items` of `session` in this app.
-  public func dismiss(_ items: [BannerItem], of session: String) {
-    dismissed.formUnion(items.map { $0.key(in: session) })
+  public func dismiss(_ items: [BannerItem], of session: String, composer: SessionComposer? = nil) {
+    let keys = Set(items.map { $0.key(in: session) })
+    let local = keys.filter(\.isComposerNotice)
+    dismissed.formUnion(keys.subtracting(local))
+    if composer?.session == session { composer?.dismissBannerItems(local) }
   }
 
   /// Forgets the dismissals of the queue's messages whose wait is over (`isOver`, by session and message): one sent
@@ -119,11 +125,8 @@ public enum StandingNoticeText {
     isWorded(notice, words) ? words.summary(failure(notice)) : sentence(notice, words)
   }
 
-  /// Whether the banner offers the list of `items`: always while there are several and for a waiting message, and for a
-  /// lone notice only where its entry holds more than the summary the banner's line already shows, a remedy line, a
-  /// further explanation, a failure it nests, skipped items or details (`parts` gives its parts, and `unworded` the
-  /// daemon's English text of a cause its sentence says only by a generic reason). A code with no words here is its text
-  /// alone.
+  /// Multiple items, waiting messages, composer warnings and automatic switches always have a list.
+  /// For other notices it opens only when there is more to show than the summary.
   public static func offersList(
     _ items: [BannerItem], _ words: Words,
     parts: (ControlOutput.StandingNotice) -> StandingNoticeParts,
@@ -131,6 +134,9 @@ public enum StandingNoticeText {
   ) -> Bool {
     guard let first = items.first else { return false }
     guard items.count == 1, case .notice(let notice) = first else { return true }
+    // A session title and a send failure can each run to several screens. Keep the full text
+    // reachable in the scrolling list without consuming the space for the terminal and keyboard.
+    if notice.at < 0 || notice.code == "account_switched_automatically" { return true }
     guard isWorded(notice, words) else { return false }
     return notice.skipped?.isEmpty == false || !parts(notice).isEmpty || details(notice) != nil
       || unworded(notice) != nil

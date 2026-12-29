@@ -23,7 +23,7 @@ import UIKit
 
   private func warning(_ summary: String) -> some View {
     SessionWarning<EmptyView>(
-      summary: summary, direction: .leftToRight, details: nil, dismissLabel: "Dismiss", combineForVoiceOver: true,
+      summary: summary, direction: .leftToRight, details: nil, dismissLabel: "Dismiss",
       onDismiss: {})
   }
 

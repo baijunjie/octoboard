@@ -3,13 +3,13 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The banner of the items to note in a session (`docs/product/standing-session-notices.md`), at the top of its view, the
-/// content below it moved down so that nothing of it is covered: the messages that wait on its input box and its standing
+/// content below it moved down so that nothing of it is covered: waiting messages, composer warnings and standing
 /// notices (`BannerItem`). It has a warning mark; a lone item's summary (on one line, or at the accessibility text sizes on
 /// up to three lines of a row that holds the warning mark, the summary and × alone, Details on the row under it; on as
 /// many lines as it takes where there is no Details), or how many items there are where there are several; Details (All
 /// where there are several), which opens the list of them under the banner (`StandingNoticeList`); and the button that
-/// dismisses every item the banner stands for, in this app only. A lone notice whose entry would only repeat the banner's
-/// line has no Details. The banner goes with the last item.
+/// dismisses every item the banner stands for, in this app only. A lone notice can omit Details when its whole text
+/// fits in the banner. The banner goes with the last item.
 ///
 /// Assistive technology reads the summary where it stands, and hears each item once as it arrives for the session on
 /// screen (`StandingNoticeArrivals`), a notice by its whole message: the items the session already has when its view
@@ -20,7 +20,8 @@ struct StandingNoticeBanner: View {
   let session: ControlOutput.Session
   /// Whether the session's view is in reach: no panel over it at narrow width, its process reachable.
   var reachable: Bool
-  @Environment(\.localizer) private var l
+  @Environment(\.localizer) private var localizer
+  private var l: Localizer { localizer.forSession(session) }
   @State private var listShown = false
   /// Where Details is in the banner, which the list points at.
   @State private var detailsFrame = CGRect.zero
@@ -29,8 +30,10 @@ struct StandingNoticeBanner: View {
   var body: some View {
     let terminals = DeviceTerminals.of(client)
     let standing = terminals.standingNotices
+    let composer = terminals.inputComposer(session.id)
     let items = standing.shown(
-      session, waiting: client.store.waitingMessages(session.id), waitsTold: client.store.heldMessages != nil)
+      session, waiting: client.store.waitingMessages(session.id), waitsTold: client.store.heldMessages != nil,
+      composer: composer)
     let words = StandingNoticeWords.of(l)
     let listed = StandingNoticeText.offersList(
       items, words, parts: { StandingNoticeWords.parts($0, l) },
@@ -51,9 +54,11 @@ struct StandingNoticeBanner: View {
     // presented from it. It opens under the banner, its arrow up at Details, and is as high as the room there lets it
     // be; at a side of Details it would cover the banner. iOS 18.0 takes no `arrowEdge` and picks the side itself.
     .popover(
-      isPresented: Binding(get: { listShown && listed }, set: { listShown = $0 }),
+      isPresented: $listShown,
       attachmentAnchor: .rect(.rect(listAnchor)), arrowEdge: .top
-    ) { StandingNoticeList(client: client, session: session.id, items: listed ? items : []) }
+    ) {
+      StandingNoticeList(client: client, session: session.id, items: listed ? items : []).environment(\.localizer, l)
+    }
     // A list that went with its items does not come back by itself with the next one.
     .onChange(of: listed) { _, listed in if !listed { listShown = false } }
     .onAppear { terminals.standingNoticeArrivals.appeared(session: session.id, shown: items) }
@@ -103,10 +108,9 @@ struct StandingNoticeBanner: View {
     return SessionWarning(
       summary: line.summary, direction: line.direction,
       details: listed ? details : nil,
-      dismissLabel: l.shared(several ? "terminal.standingNotice.dismissAll" : "terminal.standingNotice.dismiss"),
-      combineForVoiceOver: false
+      dismissLabel: l.shared(several ? "terminal.standingNotice.dismissAll" : "terminal.standingNotice.dismiss")
     ) {
-      standing.dismiss(items, of: session.id)
+      standing.dismiss(items, of: session.id, composer: DeviceTerminals.of(client).inputComposer(session.id))
     }
     .padding(.vertical, 6)
   }

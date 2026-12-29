@@ -420,9 +420,12 @@ extension Localizer {
         values[name] = countdown(until: resetsAt, now: nowMilliseconds())
         continue
       }
-      // A record's id is shown by the record's name on the desktop, which this sentence cannot look up: the daemon's
-      // own words, which name it, stand instead.
-      if record?.recordIds.contains(name) == true { return nil }
+      // Only the banner knows its session's title. Never substitute a raw record id for a missing name.
+      if record?.recordIds.contains(name) == true {
+        guard name == "session", let namedSession, namedSession.id == error.params[name] else { return nil }
+        values[name] = isolated(namedSession.title)
+        continue
+      }
       if let value = error.params[name] {
         values[name] = shown(name, value, record: record, plural: plural)
       } else if let word = hostWord(name) {

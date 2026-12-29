@@ -410,6 +410,23 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(english.message(error) == "Work did not stop.")
   }
 
+  @Test func anAutomaticAccountSwitchNamesTheSessionAndDefaultAccountInTheAppsLanguage() throws {
+    let session = try JSONDecoder().decode(
+      ControlOutput.Session.self,
+      from: JSONSerialization.data(
+        withJSONObject: ProtocolFixtures.session(id: "switched-session", workspace: "main", title: "检查字幕")))
+    let notice = ControlOutput.StandingNotice(
+      code: "account_switched_automatically",
+      params: ["agent": "Codex", "from": "Work", "account": "Default", "session": session.id],
+      message: "Work (Codex) reached its usage limit, so Octoboard switched this session to Default.", at: 1)
+    let localizer = Localizer(language: "zh-CN").forSession(session)
+    let words = StandingNoticeWords.of(localizer)
+    let expected = "Work（Codex）已达使用限制，应用已将 检查字幕 切换到 默认。"
+
+    #expect(plain(StandingNoticeText.summary(notice, words)) == expected)
+    #expect(plain(StandingNoticeWords.announcement(notice, localizer)) == expected)
+  }
+
   @Test func aCountInAMessageWithNoPluralFormsIsTextInTheLanguagesDigits() {
     #expect(english.isPlural("contentSearch.count"))
     #expect(!english.isPlural("configuration.import.all.skip"))

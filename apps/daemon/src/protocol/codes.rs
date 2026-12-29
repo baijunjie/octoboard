@@ -1143,7 +1143,7 @@ pub mod notice_code {
     pub const MESSAGE_DISCARDED_BY_DIALOG: Code = Code("message_discarded_by_dialog");
     /// Octoboard switched the session to another account of its agent by itself, because its turn
     /// stopped on the usage limit of the account it ran on. `params` names the `agent`, the account
-    /// it was `from`, the `account` it is on now and the `session`.
+    /// it was `from`, the `account` it is on now and the `session`. A standing notice for the new launch.
     pub const ACCOUNT_SWITCHED_AUTOMATICALLY: Code = Code("account_switched_automatically");
     /// Octoboard tried to switch the session to another account by itself, the switch failed after
     /// the session's process was ended, and bringing it back up on the account it had failed too,
