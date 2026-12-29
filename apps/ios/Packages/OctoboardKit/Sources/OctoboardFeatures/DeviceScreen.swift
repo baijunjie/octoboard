@@ -227,14 +227,14 @@ private struct NarrowLayout: View {
       // A project menu can open a panel straight from the list, with no session underneath.
       panelPage
     } else {
+      let title = navigation.detailSession.flatMap { client.store.sessions[$0] }.map(SessionFormat.title) ?? client.name
       SessionArea(client: client, navigation: $navigation, reachable: navigation.panel == nil)
-        .navigationTitle(
-          Text(
-            verbatim: navigation.detailSession.flatMap { client.store.sessions[$0] }.map(SessionFormat.title)
-              ?? client.name)
-        )
+        .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayModeInline()
         .toolbar {
+          ToolbarItem(placement: .principal) {
+            SidebarText(title).font(.headline).accessibilityAddTraits(.isHeader)
+          }
           TopBarContent(
             client: client, navigation: navigation, offered: panels.offered,
             content: navigation.panel == nil ? .session : .panel, menuFocus: $menuFocused,
@@ -395,7 +395,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
             .accessibilityAddTraits(.isImage)
         }
       }
-      Text(verbatim: sessionTitle).font(.headline).lineLimit(1).truncationMode(.tail).accessibilityAddTraits(.isHeader)
+      SidebarText(sessionTitle).font(.headline).accessibilityAddTraits(.isHeader)
     }
   }
 
@@ -603,7 +603,7 @@ private struct SessionCapsule: View, Animatable {
 
 /// Its content no wider than `maxWidth`, its ideal width included: the bar drops a title item whose ideal width does
 /// not fit between its buttons, so a long title (which `frame(maxWidth:)` caps only once laid out) took the status
-/// glyph with it. Proposed `maxWidth`, the title truncates and the glyph keeps its place.
+/// glyph with it. Cap the ideal width so the glyph keeps its place.
 struct CappedWidth: Layout {
   var maxWidth: CGFloat
 

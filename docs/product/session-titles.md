@@ -30,6 +30,12 @@ Names in these surfaces' accessible labels and full-name tooltips follow the vis
 with no separately saved default, its existing name serves as the default and stays at the end after a rename.
 See "Renaming a session" in `docs/product/sessions.md` for availability.
 
+## Session heading on iPhone and iPad
+
+The session title stays on one line. If it overflows, the text fades at each edge with more to read. Drag the
+title horizontally to read the rest. The status icon stays in place. Three seconds after scrolling stops, the
+title returns to the start.
+
 ## Where the task title comes from
 
 The task title is the first of these that says something:

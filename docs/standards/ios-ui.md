@@ -352,7 +352,8 @@ In compact layouts:
   `groupedPageBackground()` or, where it draws the background itself, `declaresPageBackground(_:)`. Do not paint one
   color behind every page.
   Bind the buttons to the same selection as the tab view. Keep the status glyph immediately before the
-  leading session title and truncate the title at the end. Group Terminal size and More on the trailing
+  leading session title. Use `SidebarText` so an overflowing title fades and scrolls horizontally while the status
+  glyph stays fixed. Group Terminal size and More on the trailing
   side when a panel is beside the session or the column is narrow. Otherwise show the panel buttons directly.
   Keep one trailing glass capsule as the panel opens or closes. Move Terminal size with its leading edge
   and fold the panel icons toward More. Fade out the outgoing icons before showing the incoming ones.
@@ -364,7 +365,8 @@ In compact layouts:
 
 - In compact layouts put the workspace switcher on the leading side of the Sessions root toolbar. Keep New
   session, Processes (only for a positive count) and the workspace menu on the trailing side, in that order.
-  Use system Back to return from a pushed session or archive.
+  Use system Back to return from a pushed session or archive. Use the same `SidebarText` for the centered
+  session title as in iPad columns.
   In iPad columns use `homeSidebarTitle` across all four tabs. Align the single-line headline with the leading
   edge of the sidebar content, mirroring in RTL. Keep the same inset, height and weight with or without an
   add action. Leave the title free of button glass, retain the navigation bar name and expose one accessible
