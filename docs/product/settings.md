@@ -335,10 +335,9 @@ section shows and what each row offers are in `docs/product/macos-privacy-permis
 
 ## Access
 
-The main window manages how other devices and local MCP clients reach this computer. An SSH window
-shows the target's Direct, browser and SSH settings read-only. A browser can inspect Direct only.
-A window connected through Direct omits this section. See "Direct connection", "MCP" and "Browser
-and SSH" in `docs/product/remote-access-settings.md` for the available controls, tabs and search results.
+The desktop application and browsers can pair devices and manage the target computer's connections.
+The connection in use is protected. The main desktop window also manages local MCP access. See "Direct connection",
+"MCP", "Browser and SSH" and "In a remote window" in `docs/product/remote-access-settings.md`.
 
 ## Notifications
 

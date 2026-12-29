@@ -39,7 +39,7 @@ fn claim(client: &DirectClient) -> PairingClaim<'_> {
 }
 
 #[test]
-fn only_local_connections_can_manage_direct_despite_forged_client_claims() {
+fn authenticated_connections_manage_direct_without_disabling_their_own_transport() {
     use Principal::*;
     let client = client();
     let mut kinds = Vec::new();
@@ -57,14 +57,14 @@ fn only_local_connections_can_manage_direct_despite_forged_client_claims() {
         json!({"kind":"revoke","revision":"r","device":"client"}),
     ] {
         let kind = operation["kind"].clone();
-        let read_only = matches!(kind.as_str(), Some("status" | "list"));
+        let disables_direct = kind == "disable";
         let body = request(operation);
         assert_eq!(
             body.authority(),
-            if read_only {
-                Authority::DirectRead
-            } else {
-                Authority::DirectManagement
+            match kind.as_str() {
+                Some("status" | "list") => Authority::DirectRead,
+                Some("disable") => Authority::DisableDirect,
+                _ => Authority::DirectManagement,
             },
             "{kind}"
         );
@@ -74,10 +74,10 @@ fn only_local_connections_can_manage_direct_despite_forged_client_claims() {
         for (caller, principal, allowed) in [
             ("local desktop", LocalLaunch, true),
             ("daemon-user CLI", LocalLaunch, true),
-            ("launch key on owner listener", Launch, read_only),
-            ("SSH owner", Owner, read_only),
-            ("browser owner", Owner, read_only),
-            ("paired", Paired, false),
+            ("launch key on owner listener", Launch, true),
+            ("SSH owner", Owner, true),
+            ("browser owner", Browser, true),
+            ("paired", Paired([1; 32]), !disables_direct),
             ("agent", Agent, false),
             ("unauthenticated", Anonymous, false),
         ] {
@@ -111,22 +111,14 @@ fn only_local_connections_can_manage_direct_despite_forged_client_claims() {
 }
 
 #[test]
-fn paired_application_rights_stop_before_delegation_and_launch_only_operations() {
+fn paired_application_rights_stop_before_launch_only_operations() {
     use Principal::*;
-    for value in [
-        json!({"type":"set_remote_access","allowed":true}),
-        json!({"type":"set_browser_access","allowed":true}),
-        json!({"type":"rotate_owner_key"}),
-        json!({"type":"set_remote_access_port","port":3369}),
-    ] {
-        let request: Request = serde_json::from_value(value).unwrap();
-        assert_eq!(request.body.authority(), Authority::LaunchOnly);
-    }
     for (principal, application, launch) in [
         (LocalLaunch, true, true),
         (Launch, true, false),
         (Owner, true, false),
-        (Paired, true, false),
+        (Browser, true, false),
+        (Paired([1; 32]), true, false),
         (Agent, false, false),
         (Anonymous, false, false),
     ] {

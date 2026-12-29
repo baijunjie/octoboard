@@ -194,8 +194,9 @@ runtime, and, in `blocking_pass/stalled.rs`, `StalledPasses`, the blocking work 
 thread is still running), `browser/` (the browser's way in, served by the server form, with a port besides while browser access is on, and by the
 desktop application's daemon while remote access is on: `mod.rs` has the one accept loop for every such listener,
 `serve_on` with its `Accept` listeners and `ServeTask`, and `serve_on_port`, whose listener is closed as its task is
-dropped so the port is free again at once, and whose connections are told of the close (`PortClosed`, a request
-extension that the guard turns into part of the connection's `Admission`), the key check a browser asks, `key_check_over`, and `browser_address`; `socket.rs` the owner-only Unix
+dropped so the port is free again at once. Both attach `WayClosed`, which identifies the listener to the admission
+guard and tells its connections when it closes. The browser's key check is `key_check_over` and its URL comes from
+`browser_address`; `socket.rs` the owner-only Unix
 socket `browser.sock` in the data directory, which `bind` listens on once the directory and its ancestors are found
 private, `key_accepted` asks and `AVAILABLE` says whether the host has; `port.rs` the loopback port Windows serves the
 browser at instead, macOS and the server form beside the socket, `USED`, `bind`, `in_use` and `key_accepted`; `forward.rs` the `ssh -L` command a browser's machine
@@ -262,10 +263,14 @@ control and terminal upgrades. `src/store/direct.rs` persists the roster. Each r
 protected record in `src/coordinator/direct/host/keys.rs`. The request's `AppState` shares the daemon but
 carries the live grant into SQLite commit checks, including work sent to a blocking thread.
 Revocation cancels the grant under the roster lock before waiting for durable deletion.
-Roster renaming uses the checked write in `src/coordinator/direct/host/mod.rs` and updates the profile through
-`rename_direct` in `src/store/direct.rs`.
-The control writer filters every snapshot and broadcast for the receiving principal. The request classifier in
-`src/protocol/requests.rs` assigns Direct reads and management requests separate rights from `src/authority.rs`.
+The roster's `write_roster` helper in `src/coordinator/direct/host/mod.rs` uses the daemon's store. Request handlers
+revalidate the caller under the roster lock. The same module matches the authenticated device ID against roster rows
+to mark `DirectDevice.current` and guard revocation. `rename_direct` in `src/store/direct.rs` writes the device profile.
+
+`src/server/access.rs` sets the connection's principal from the admitted credential and listener. Paired streams
+get their principal and device ID from `src/server/direct/streams.rs`. `src/protocol/requests.rs` assigns control
+rights and `src/authority.rs` checks them against that principal. The control writer in `src/server/control/mod.rs`
+sets `host.access_via` per connection and filters owner-key addresses from access updates to paired clients.
 
 - `src/server/` — the router of `PROTOCOL.md`, built twice by `mod.rs`: `router` for the loopback TCP port (the launch
   key alone, and no UI on a host with browser sockets) and `browser_router` for the browser's way in (the browser
@@ -460,7 +465,8 @@ The control writer filters every snapshot and broadcast for the receiving princi
   daemon that follows the application, and, as browser access and its port alone, in the server form's daemon
   (`begin_server`: its socket and owner key are its own, so applying the setting opens or closes the port and leaves them); applying them opens or closes each way in apart, remote access's owner socket (macOS, Linux) or owner pipe (Windows) and browser access's browser port, each a `Way` whose connections are told when it closes (`browser::WayClosed`), holds the owner key while either is open (the server form's, whose owner socket serves a remote window, sends its connection details and server addresses while it holds it) and refuses it, closing what it admitted, once neither is, writes the owner
   record's `owner-key` and `browser-port=` tokens again and broadcasts `remote_access_updated`, all under one `changing`
-  lock that a rotation of the owner key, `rotate_key`, takes too; `connection_for` answers the `connection_details` request, the connection details at a host the client chose, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share); `push.rs` the
+  lock that a rotation of the owner key, `rotate_key`, takes too. Control writes use `begin_change` to revalidate the
+  caller after taking that lock. `connection_for` answers the `connection_details` request, the connection details at a host the client chose, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share); `push.rs` the
   push service the snapshot names and the requests on push bindings, handed to the `AppState::remote_push` that
   `remote_push/` starts, and answered as by a daemon with no push service while that is empty. `remote_push/config.rs` selects a private override or desktop build settings after startup reconciliation and supplies the bounded HTTPS transport. `remote_push/key.rs` loads or atomically creates the identity used by the daemon and `push-public-key`.
 - `src/session_request/` — a session asking the user to approve something (`request_session`, `request_resume_session`,

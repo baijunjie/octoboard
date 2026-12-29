@@ -2,6 +2,7 @@ import React from "react";
 import { CopyCommand } from "../components/controls/CopyBox";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
+import type { accessControls } from "./remoteAccessOffered";
 import { usePlatform } from "../platform/react";
 import type { RemoteAccess } from "../protocol";
 import { AccessFailureAlert } from "./AccessFailureAlert";
@@ -17,8 +18,9 @@ import { SettingsGroup } from "./SettingsGroup";
 import { RotateKeyRow } from "./RotateKeyRow";
 import { SshLoginGroup } from "./SshLoginGroup";
 
-export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, readOnly }: { remoteAccess: RemoteAccess; loginOn: boolean | undefined; announce: boolean; readOnly: boolean }): React.ReactElement {
+export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, controls }: { remoteAccess: RemoteAccess; loginOn: boolean | undefined; announce: boolean; controls: ReturnType<typeof accessControls> }): React.ReactElement {
   const t = useT();
+  const remote = !controls.local;
   const { remoteConnection } = usePlatform();
   const { allowed, failure } = remoteAccess;
   const browserPort = hasBrowserPort(remoteAccess);
@@ -33,28 +35,30 @@ export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, readOnly }
 
   const appRows = (
     <>
-      {readOnly ? (
+      {!controls.ssh ? (
         <ReadOnlyAppRows remoteAccess={remoteAccess} announce={announce} />
       ) : (
         <>
           <AccessSwitchRow
             searchId="remote-access.allow"
             label={t("settings.remoteAccess.allow.label")}
-            description={t(allowed ? "settings.remoteAccess.allow.ways.on" : "settings.remoteAccess.allow.ways.off")}
+            description={failure ? undefined : remote
+              ? t(allowed ? "settings.remoteAccess.readOnly.remote.on" : "settings.remoteAccess.allow.there")
+              : t(allowed ? "settings.remoteAccess.allow.ways.on" : "settings.remoteAccess.allow.ways.off")}
             allowed={allowed}
             setting="set_remote_access"
             failedTitle={t("settings.remoteAccess.allow.failedTitle")}
             confirmTitle={t("settings.remoteAccess.confirm.title")}
             confirmMessage={
               <>
-                <p>{t("settings.remoteAccess.confirm.access")}</p>
+                <p>{t(remote ? "settings.remoteAccess.confirm.there" : "settings.remoteAccess.confirm.access")}</p>
                 <p>{t("settings.remoteAccess.confirm.keyApp")}</p>
-                <p>{t("settings.remoteAccess.confirm.ssh")}</p>
+                <p>{t(remote ? "settings.remoteAccess.allow.there" : "settings.remoteAccess.confirm.ssh")}</p>
                 <p>{t("settings.remoteAccess.confirm.password")}</p>
               </>
             }
           />
-          {failure && <AccessFailureAlert id="remote-access.failed" title={t("settings.remoteAccess.failed.titleWays")} failure={failure} way="remote" announce={announce} />}
+          {failure && <AccessFailureAlert id="remote-access.failed" title={t(remote ? "settings.remoteAccess.failed.titleWaysThere" : "settings.remoteAccess.failed.titleWays")} failure={failure} way="remote" announce={announce} remote={remote} />}
         </>
       )}
       {connection && <ConnectionDetailsRow remoteAccess={remoteAccess} connection={connection} target={target} />}
@@ -63,10 +67,10 @@ export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, readOnly }
   const forwardDescription = target !== undefined && forwardHosts.length === 0
     ? <Message id="settings.remoteAccess.forward.descriptionNone" params={{ server: <InlineReference monospace>&lt;server&gt;</InlineReference> }} />
     : t("settings.remoteAccess.forwardStep");
-  const copyAddress = readOnly && portServed && <CopyCommand text={servedAddress} copyText={t("settings.remoteAccess.address.copy")} failedText={t("settings.remoteAccess.address.copyFailed")} />;
+  const copyAddress = remote && portServed && <CopyCommand text={servedAddress} copyText={t("settings.remoteAccess.address.copy")} failedText={t("settings.remoteAccess.address.copyFailed")} />;
   const browserRows = (
     <>
-      {readOnly && <ReadOnlyBrowserRows remoteAccess={remoteAccess} announce={announce} />}
+      {!controls.browser && <ReadOnlyBrowserRows remoteAccess={remoteAccess} announce={announce} />}
       {forwardCommand !== null && (
         <SettingRow
           searchId="remote-access.browser-forward"
@@ -84,7 +88,7 @@ export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, readOnly }
                   failedText={t("settings.remoteAccess.forward.copyFailed")}
                 />
                 {portServed && <>
-                  <p className="text-sm text-app-muted">{t(readOnly ? "settings.remoteAccess.stepTwoRemote" : "settings.remoteAccess.stepTwo")}</p>
+                  <p className="text-sm text-app-muted">{t(remote ? "settings.remoteAccess.stepTwoRemote" : "settings.remoteAccess.stepTwo")}</p>
                   {copyAddress}
                 </>}
               </>
@@ -96,7 +100,7 @@ export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, readOnly }
         <SettingRow
           searchId="remote-access.browser-address"
           label={t("settings.remoteAccess.address.labelAbove")}
-          description={readOnly ? t("settings.remoteAccess.address.descriptionHere") : <Message id="settings.remoteAccess.address.descriptionAbove" params={{ localAddress: <InlineReference>{t("settings.remoteAccess.openHere")}</InlineReference> }} />}
+          description={remote ? t("settings.remoteAccess.address.descriptionHere") : <Message id="settings.remoteAccess.address.descriptionAbove" params={{ localAddress: <InlineReference>{t("settings.remoteAccess.openHere")}</InlineReference> }} />}
           below={copyAddress}
         />
       )}
@@ -104,12 +108,12 @@ export function BrowserAndSshPanel({ remoteAccess, loginOn, announce, readOnly }
   );
   return (
     <>
-      <SshLoginGroup readOnly={readOnly} loginOn={loginOn} details={!!connection} browserPort={browserPort} />
+      <SshLoginGroup readOnly={remote} loginOn={loginOn} details={!!connection} browserPort={browserPort} />
       <SettingsGroup title="settings.remoteAccess.group.app">{appRows}</SettingsGroup>
-      {browserPort && (readOnly
+      {browserPort && (!controls.browser
         ? <SettingsGroup title="settings.remoteAccess.group.browsers">{browserRows}</SettingsGroup>
-        : <BrowserAccessGroup remoteAccess={remoteAccess} announce={announce}>{browserRows}</BrowserAccessGroup>)}
-      {!readOnly && anyServing(remoteAccess) && (
+        : <BrowserAccessGroup remote={remote} remoteAccess={remoteAccess} announce={announce}>{browserRows}</BrowserAccessGroup>)}
+      {controls.rotate && anyServing(remoteAccess) && (
         <SettingsGroup title={browserPort ? "settings.remoteAccess.group.key" : "settings.remoteAccess.group.sshKey"}>
           <RotateKeyRow browser={browserPort} />
         </SettingsGroup>

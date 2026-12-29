@@ -19,11 +19,11 @@ async fn the_two_settings_open_and_close_their_own_ways_in() {
     let (state, data, private, _dir) = both_ways_daemon("remote-access-both");
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
     assert_eq!(state.remote_access.recorded_port(&state), None);
 
     // Browser access alone: the port, no socket.
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let alone = state.remote_access.info(&state).unwrap();
     assert_eq!(
         (alone.state, alone.browser_state),
@@ -45,7 +45,7 @@ async fn the_two_settings_open_and_close_their_own_ways_in() {
     assert!(!browser::socket::path_in(&data).exists());
 
     // Both on.
-    state.remote_access.set(&state, true).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
     let both = state.remote_access.info(&state).unwrap();
     assert_eq!(both.browser_state, RemoteAccessState::Serving);
     assert!(both
@@ -60,7 +60,10 @@ async fn the_two_settings_open_and_close_their_own_ways_in() {
             RemoteAccessFailureReason::NotPrivate
         ));
         assert!(!browser::socket::path_in(&data).exists());
-        state.remote_access.set_browser(&state, false).unwrap();
+        state
+            .remote_access
+            .set_browser(&state, false, None)
+            .unwrap();
         assert!(!state.owner_key.is_held(), "nothing is open");
         drop(state.remote_access.close());
         return;
@@ -71,7 +74,7 @@ async fn the_two_settings_open_and_close_their_own_ways_in() {
     assert!(port_takes(port, &key).await.unwrap());
 
     // Remote access off: the socket goes, the port and the key stay.
-    state.remote_access.set(&state, false).unwrap();
+    state.remote_access.set(&state, false, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
         (info.state, info.browser_state),
@@ -83,8 +86,11 @@ async fn the_two_settings_open_and_close_their_own_ways_in() {
     assert_eq!(state.remote_access.recorded_port(&state), Some(port));
 
     // Remote access on and browser access off: the port goes, the socket and the key stay.
-    state.remote_access.set(&state, true).unwrap();
-    state.remote_access.set_browser(&state, false).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state
+        .remote_access
+        .set_browser(&state, false, None)
+        .unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
         (info.state, info.browser_state),
@@ -105,7 +111,7 @@ async fn the_two_settings_open_and_close_their_own_ways_in() {
         .owner_key
         .admit(Some(&format!("key={key}")))
         .expect("admitted");
-    state.remote_access.set(&state, false).unwrap();
+    state.remote_access.set(&state, false, None).unwrap();
     assert!(!state.owner_key.is_held());
     assert!(!browser::socket::path_in(&data).exists());
     tokio::time::timeout(PATIENCE, admitted.revoked())
@@ -122,9 +128,12 @@ async fn a_port_in_use_leaves_the_socket_serving() {
     let (state, data, private, _dir) = both_ways_daemon("remote-access-both-in-use");
     let (taken, _reserved) = held_port();
     let taken_port = taken.local_addr().unwrap().port();
-    state.remote_access.set_port(&state, taken_port).unwrap();
-    state.remote_access.set(&state, true).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state
+        .remote_access
+        .set_port(&state, taken_port, None)
+        .unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     let failure = info.browser_failure.clone().expect("why");
     assert!(
@@ -149,7 +158,10 @@ async fn a_port_in_use_leaves_the_socket_serving() {
     assert!(info.forward_command.unwrap().contains("browser.sock"));
 
     // The same port again tries it again; a free one is served.
-    state.remote_access.set_port(&state, taken_port).unwrap();
+    state
+        .remote_access
+        .set_port(&state, taken_port, None)
+        .unwrap();
     assert!(state
         .remote_access
         .info(&state)
@@ -158,7 +170,7 @@ async fn a_port_in_use_leaves_the_socket_serving() {
         .is_some());
     let reserved = ClosedPort::new();
     let free = reserved.port();
-    state.remote_access.set_port(&state, free).unwrap();
+    state.remote_access.set_port(&state, free, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
         (info.browser_state, info.browser_failure),
@@ -182,24 +194,24 @@ async fn each_setting_closes_only_the_connections_of_its_own_way_in() {
     }
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
-    state.remote_access.set(&state, true).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let key = state.owner_key.current().expect("serving");
 
     let off = state.clone();
     assert!(
         answers_over_port_after(port, &key, move || {
-            off.remote_access.set(&off, false).unwrap();
+            off.remote_access.set(&off, false, None).unwrap();
         })
         .await,
         "the connection through the port did not stay open"
     );
-    state.remote_access.set(&state, true).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
     let off = state.clone();
     assert!(
         answers_over_socket_after(&data, &key, move || {
-            off.remote_access.set_browser(&off, false).unwrap();
+            off.remote_access.set_browser(&off, false, None).unwrap();
         })
         .await,
         "the connection through the socket did not stay open"
@@ -207,22 +219,133 @@ async fn each_setting_closes_only_the_connections_of_its_own_way_in() {
     let off = state.clone();
     assert!(
         closed_over_socket(&data, &key, move || {
-            off.remote_access.set(&off, false).unwrap();
+            off.remote_access.set(&off, false, None).unwrap();
         })
         .await,
         "the connection through the socket was not closed"
     );
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let off = state.clone();
     assert!(
         closed_by(port, &key, move || {
-            off.remote_access.set_browser(&off, false).unwrap();
+            off.remote_access.set_browser(&off, false, None).unwrap();
         })
         .await,
         "the connection through the port was not closed"
     );
     assert!(!state.owner_key.is_held(), "both are off");
     drop(state.remote_access.close());
+}
+
+#[tokio::test]
+async fn shared_windows_can_close_the_other_listener_and_keep_their_own() {
+    use serde_json::json;
+    use tokio_tungstenite::client_async;
+
+    let (state, data, private, _dir) = both_ways_daemon("remote-access-protect-current");
+    if !private {
+        assert!(crate::platform::local_socket::check_private_tree(&data).is_err());
+        return;
+    }
+    let reserved = ClosedPort::new();
+    let port = reserved.port();
+    state.remote_access.set_port(&state, port, None).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
+    let key = state.owner_key.current().expect("both listeners serve");
+    let address = format!("ws://127.0.0.1:{port}/ws/control?key={key}");
+    let owner_socket = browser::socket::path_in(&data);
+    let tcp = tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
+        .await
+        .unwrap();
+    let (mut browser, _) = client_async(&address, tcp).await.unwrap();
+    let unix = tokio::net::UnixStream::connect(&owner_socket)
+        .await
+        .unwrap();
+    let (mut ssh, _) = client_async(&address, unix).await.unwrap();
+
+    let protect = "remote_access_refused_to_browser";
+    for request in [
+        json!({"type":"set_browser_access","allowed":false}),
+        json!({"type":"set_remote_access_port","port":DEFAULT_BROWSER_PORT}),
+        json!({"type":"rotate_owner_key"}),
+    ] {
+        assert_eq!(
+            control_access_reply(&mut browser, request).await["code"],
+            protect
+        );
+    }
+    for request in [
+        json!({"type":"set_remote_access","allowed":false}),
+        json!({"type":"rotate_owner_key"}),
+    ] {
+        assert_eq!(
+            control_access_reply(&mut ssh, request).await["code"],
+            protect
+        );
+    }
+    assert_eq!(state.owner_key.current().as_deref(), Some(key.as_str()));
+    let held = state.remote_access.info(&state).unwrap();
+    assert_eq!(held.browser_port, Some(port));
+    assert!(held.allowed && held.browser_allowed);
+
+    let close_browser = json!({"type":"set_browser_access","allowed":false});
+    assert_eq!(
+        control_access_reply(&mut ssh, close_browser).await["type"],
+        "ack"
+    );
+    let left = state.remote_access.info(&state).unwrap();
+    assert!(left.allowed && !left.browser_allowed);
+    drop(browser);
+    let_go(port).await;
+
+    let open_browser = json!({"type":"set_browser_access","allowed":true});
+    assert_eq!(
+        control_access_reply(&mut ssh, open_browser).await["type"],
+        "ack"
+    );
+    let tcp = tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
+        .await
+        .unwrap();
+    let (mut browser, _) = client_async(&address, tcp).await.unwrap();
+    let close_ssh = json!({"type":"set_remote_access","allowed":false});
+    assert_eq!(
+        control_access_reply(&mut browser, close_ssh).await["type"],
+        "ack"
+    );
+    let left = state.remote_access.info(&state).unwrap();
+    assert!(!left.allowed && left.browser_allowed);
+    drop(state.remote_access.close());
+}
+
+async fn control_access_reply<S>(
+    socket: &mut tokio_tungstenite::WebSocketStream<S>,
+    mut request: serde_json::Value,
+) -> serde_json::Value
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+
+    request["id"] = serde_json::json!("access-change");
+    socket
+        .send(Message::Text(request.to_string()))
+        .await
+        .unwrap();
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            let Message::Text(text) = socket.next().await.unwrap().unwrap() else {
+                continue;
+            };
+            let reply: serde_json::Value = serde_json::from_str(&text).unwrap();
+            if reply["id"] == "access-change" {
+                return reply;
+            }
+        }
+    })
+    .await
+    .unwrap()
 }
 
 /// The socket failing while the port serves leaves browser access serving, names the
@@ -233,9 +356,9 @@ async fn the_socket_failing_alone_leaves_the_port_serving_with_the_failure_named
     let (state, data, _dir) = socket_refusing_daemon("remote-access-socket-fails");
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
-    state.remote_access.set(&state, true).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
         (info.state, info.browser_state),
@@ -273,9 +396,12 @@ async fn both_ways_failing_is_failed_until_the_port_can_be_opened() {
     let (state, _data, _dir) = socket_refusing_daemon("remote-access-both-fail");
     let (taken, _reserved) = held_port();
     let taken_port = taken.local_addr().unwrap().port();
-    state.remote_access.set_port(&state, taken_port).unwrap();
-    state.remote_access.set(&state, true).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state
+        .remote_access
+        .set_port(&state, taken_port, None)
+        .unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
         (info.state, info.browser_state),
@@ -289,7 +415,7 @@ async fn both_ways_failing_is_failed_until_the_port_can_be_opened() {
     let reserved = ClosedPort::new();
     state
         .remote_access
-        .set_port(&state, reserved.port())
+        .set_port(&state, reserved.port(), None)
         .unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
@@ -311,13 +437,13 @@ async fn turning_it_off_ends_a_connection_made_through_the_port() {
     let (state, _data, _dir) = socket_refusing_daemon("remote-access-off-connection");
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let key = state.owner_key.current().expect("serving");
     let off = state.clone();
     assert!(
         closed_by(port, &key, move || {
-            off.remote_access.set_browser(&off, false).unwrap();
+            off.remote_access.set_browser(&off, false, None).unwrap();
         })
         .await,
         "the connection through the port was not closed"
@@ -334,13 +460,13 @@ async fn a_change_of_port_ends_a_connection_made_through_the_old_port() {
     let (state, _data, _dir) = socket_refusing_daemon("remote-access-change-connection");
     let (old_port, new_port) = (ClosedPort::new(), ClosedPort::new());
     let (old, new) = (old_port.port(), new_port.port());
-    state.remote_access.set_port(&state, old).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, old, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let key = state.owner_key.current().expect("serving");
     let moved = state.clone();
     assert!(
         closed_by(old, &key, move || {
-            moved.remote_access.set_port(&moved, new).unwrap();
+            moved.remote_access.set_port(&moved, new, None).unwrap();
         })
         .await,
         "the connection through the old port was not closed"
@@ -360,13 +486,13 @@ async fn a_change_of_the_servers_port_ends_a_connection_made_through_the_old_por
     let (state, _data, _dir) = server_daemon("remote-access-server-change");
     let (old_port, new_port) = (ClosedPort::new(), ClosedPort::new());
     let (old, new) = (old_port.port(), new_port.port());
-    state.remote_access.set_port(&state, old).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, old, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let key = state.owner_key.current().expect("held");
     let moved = state.clone();
     assert!(
         closed_by(old, &key, move || {
-            moved.remote_access.set_port(&moved, new).unwrap();
+            moved.remote_access.set_port(&moved, new, None).unwrap();
         })
         .await,
         "the connection through the old port was not closed"
@@ -387,8 +513,8 @@ async fn the_servers_own_port_refuses_the_owner_key() {
     let (state, _data, _dir) = server_daemon("remote-access-server-own-refuses");
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let key = state.owner_key.current().expect("held");
     let own = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let own_port = own.local_addr().unwrap().port();
@@ -408,9 +534,12 @@ async fn the_address_names_the_browser_port_only_while_it_is_open() {
     let (state, data, private, _dir) = both_ways_daemon("remote-access-address-socket");
     let (taken, _reserved) = held_port();
     let taken_port = taken.local_addr().unwrap().port();
-    state.remote_access.set_port(&state, taken_port).unwrap();
-    state.remote_access.set(&state, true).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state
+        .remote_access
+        .set_port(&state, taken_port, None)
+        .unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(
         info.browser_port,

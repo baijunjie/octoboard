@@ -7,6 +7,47 @@ import Foundation
 public enum ControlOutput {}
 
 extension ControlOutput {
+  /// The listener or authenticated transport carrying this control connection. SSH includes
+  /// browsers forwarded to the owner socket. Browser is the independent loopback browser port.
+  public enum AccessVia: RawRepresentable, Codable, Hashable, Sendable {
+    case local
+    case ssh
+    case browser
+    case direct
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "local": self = .local
+      case "ssh": self = .ssh
+      case "browser": self = .browser
+      case "direct": self = .direct
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .local: "local"
+      case .ssh: "ssh"
+      case .browser: "browser"
+      case .direct: "direct"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
   /// A named config directory of one agent, kept once for the whole application and referred to by
   /// id wherever a config directory is referred to — a workspace's per-agent setting, a session's own
   /// copy of it. Every agent also has a *default* account, which is not a row here: it is the state
@@ -6032,15 +6073,18 @@ extension ControlOutput {
     public var kind: ControlOutput.DirectDeviceKind
     /// Derived from live authenticated sessions, never persisted.
     public var connected: Bool
+    /// Present and true on the device carrying this Direct control connection. It cannot revoke itself.
+    public var current: Bool?
     public var pairedAt: Int
     public var lastUsedAt: Int?
     public var source: ControlOutput.DirectSource
 
-    public init(device: String, name: String, kind: ControlOutput.DirectDeviceKind, connected: Bool, pairedAt: Int, lastUsedAt: Int? = nil, source: ControlOutput.DirectSource) {
+    public init(device: String, name: String, kind: ControlOutput.DirectDeviceKind, connected: Bool, current: Bool? = nil, pairedAt: Int, lastUsedAt: Int? = nil, source: ControlOutput.DirectSource) {
       self.device = device
       self.name = name
       self.kind = kind
       self.connected = connected
+      self.current = current
       self.pairedAt = pairedAt
       self.lastUsedAt = lastUsedAt
       self.source = source
@@ -6051,6 +6095,7 @@ extension ControlOutput {
       case name
       case kind
       case connected
+      case current
       case pairedAt = "paired_at"
       case lastUsedAt = "last_used_at"
       case source
@@ -6062,6 +6107,7 @@ extension ControlOutput {
       self.name = try container.decode(String.self, forKey: .name)
       self.kind = try container.decode(ControlOutput.DirectDeviceKind.self, forKey: .kind)
       self.connected = try container.decode(Bool.self, forKey: .connected)
+      self.current = try container.decodeIfPresent(Bool.self, forKey: .current)
       self.pairedAt = try container.decode(Int.self, forKey: .pairedAt)
       self.lastUsedAt = try container.decodeIfPresent(Int.self, forKey: .lastUsedAt)
       self.source = try container.decode(ControlOutput.DirectSource.self, forKey: .source)
@@ -6073,6 +6119,7 @@ extension ControlOutput {
       try container.encode(name, forKey: .name)
       try container.encode(kind, forKey: .kind)
       try container.encode(connected, forKey: .connected)
+      try container.encodeIfPresent(current, forKey: .current)
       try container.encode(pairedAt, forKey: .pairedAt)
       try container.encodeNullable(lastUsedAt, forKey: .lastUsedAt)
       try container.encode(source, forKey: .source)
@@ -15009,15 +15056,17 @@ extension ControlOutput {
     /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     public var exportProjects: Bool
-    /// True when this connection can read Direct status and devices. Only the local daemon
-    /// listener with the launch key permits changes. Absent means unavailable.
+    /// The access path protected from disconnection. Absent on older daemons, where remote
+    /// windows and browsers only inspect access settings.
+    public var accessVia: ControlOutput.AccessVia?
+    /// True when this connection can read Direct status and devices. Absent means unavailable.
     public var directAccess: Bool?
-    /// This local management connection can rename devices in the Direct roster.
+    /// This connection can rename devices in the Direct roster.
     public var directDeviceRename: Bool?
     /// Only present on a local management connection that can issue MCP tokens.
     public var externalMcp: Bool?
 
-    public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool, directAccess: Bool? = nil, directDeviceRename: Bool? = nil, externalMcp: Bool? = nil) {
+    public init(os: ControlOutput.HostOsName, pathStyle: ControlOutput.HostPathStyle, fileLinks: Bool, trash: ControlOutput.HostTrashName, settings: ControlOutput.HostSettingsName, keepAwake: Bool, application: Bool, exportProjects: Bool, accessVia: ControlOutput.AccessVia? = nil, directAccess: Bool? = nil, directDeviceRename: Bool? = nil, externalMcp: Bool? = nil) {
       self.os = os
       self.pathStyle = pathStyle
       self.fileLinks = fileLinks
@@ -15026,6 +15075,7 @@ extension ControlOutput {
       self.keepAwake = keepAwake
       self.application = application
       self.exportProjects = exportProjects
+      self.accessVia = accessVia
       self.directAccess = directAccess
       self.directDeviceRename = directDeviceRename
       self.externalMcp = externalMcp
@@ -15040,6 +15090,7 @@ extension ControlOutput {
       case keepAwake = "keep_awake"
       case application
       case exportProjects = "export_projects"
+      case accessVia = "access_via"
       case directAccess = "direct_access"
       case directDeviceRename = "direct_device_rename"
       case externalMcp = "external_mcp"
@@ -15055,6 +15106,7 @@ extension ControlOutput {
       self.keepAwake = try container.decode(Bool.self, forKey: .keepAwake)
       self.application = try container.decode(Bool.self, forKey: .application)
       self.exportProjects = try container.decode(Bool.self, forKey: .exportProjects)
+      self.accessVia = try container.decodeIfPresent(ControlOutput.AccessVia.self, forKey: .accessVia)
       self.directAccess = try container.decodeIfPresent(Bool.self, forKey: .directAccess)
       self.directDeviceRename = try container.decodeIfPresent(Bool.self, forKey: .directDeviceRename)
       self.externalMcp = try container.decodeIfPresent(Bool.self, forKey: .externalMcp)
@@ -15070,6 +15122,7 @@ extension ControlOutput {
       try container.encode(keepAwake, forKey: .keepAwake)
       try container.encode(application, forKey: .application)
       try container.encode(exportProjects, forKey: .exportProjects)
+      try container.encodeIfPresent(accessVia, forKey: .accessVia)
       try container.encodeIfPresent(directAccess, forKey: .directAccess)
       try container.encodeIfPresent(directDeviceRename, forKey: .directDeviceRename)
       try container.encodeIfPresent(externalMcp, forKey: .externalMcp)
@@ -20894,6 +20947,7 @@ extension ControlOutput {
     /// it is), else while `state` is `serving` and the daemon has an owner socket (the port is the
     /// one the socket's forward binds on the browser's machine, which stays the same across
     /// launches, so the address can be bookmarked); null otherwise.
+    /// Never sent to a Direct client, since it includes the owner key.
     public var address: String?
     /// The command the browser's machine forwards a port of its own to the daemon with, as
     /// `octoboardd address` prints it, the remote host left as `<server>` for the owner to fill in:

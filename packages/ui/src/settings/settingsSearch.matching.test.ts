@@ -19,6 +19,7 @@ const BROWSER: PlatformAdapter = { kind: "browser", host: BROWSER_HOST };
 const DESKTOP: PlatformAdapter = {
   kind: "tauri",
   host: MAC_HOST,
+  remoteLogin: { status: async () => false, openSystemSettings: async () => {} },
   launchAtLogin: { status: async () => "disabled", set: async () => "disabled", openSystemSettings: async () => {} },
   appMenu: { onSettingsRequested: () => () => {}, setLabels: async () => {} },
 };
@@ -436,7 +437,7 @@ describe("the Access section", () => {
     expect(idsOf("password sign-in", remoteAccessOf())).not.toContain("remote-access.password");
   });
 
-  it("matches the visible group headings and limits a browser to Direct", () => {
+  it("matches the visible group headings and limits a browser on an older daemon to Direct", () => {
     expect(idsOf("browser")).toEqual(expect.arrayContaining(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]));
     expect(idsOf("SSH sign-in")).toEqual(expect.arrayContaining(["remote-access.remote-login", "remote-access.password"]));
     const browser = context({ platform: BROWSER, remoteAccess: serving, direct: true });
@@ -448,11 +449,17 @@ describe("the Access section", () => {
     expect(find("remote-access", "rotate key", desktop).groups).toContain("settings.remoteAccess.group.key");
   });
 
-  it("finds the direct access switch in the local app alone", () => {
+  it("finds the direct access switch in the local app for an older daemon", () => {
     const desktop = context({ platform: DESKTOP, remoteAccess: serving, direct: true });
     const browser = context({ platform: BROWSER, remoteAccess: serving, direct: true });
     expect([...find("remote-access", "Allow direct connections", desktop).ids]).toEqual(["remote-access.direct"]);
     expect(find("remote-access", "Allow direct connections", browser).ids.size).toBe(0);
+  });
+
+  it.each([undefined, "browser", "direct"] as const)("finds the Direct roster by its permission and recovery explanations via %s", (accessVia) => {
+    const given = context({ platform: BROWSER, remoteAccess: serving, direct: true, accessVia });
+    expect(find("remote-access", "access files and run commands", given).ids).toEqual(new Set(["remote-access.direct"]));
+    expect(find("remote-access", "devices you have not revoked can reconnect", given).ids).toEqual(new Set(["remote-access.direct"]));
   });
 
   it("finds Rotate key, by the words that say the key is shared, under its own group", () => {
@@ -508,7 +515,7 @@ describe("the Access section in a remote device's window", () => {
   const shownIds = (remoteAccess: typeof serving) => SETTINGS_SEARCH_INDEX["remote-access"].filter((entry) => !entry.shown || entry.shown(given(remoteAccess))).map((entry) => entry.id);
   const idsOf = (query: string, remoteAccess = serving) => [...find("remote-access", query, given(remoteAccess)).ids];
 
-  it("finds paired devices in a remote window and omits the direct access switch", () => {
+  it("finds paired devices in a remote window for an older daemon and omits the direct access switch", () => {
     const remote = context({ platform: REMOTE, remoteAccess: serving, direct: true });
     expect([...find("remote-access", "paired devices", remote).ids]).toEqual(["remote-access.direct"]);
     expect(find("remote-access", "Allow direct connections", remote).ids.size).toBe(0);

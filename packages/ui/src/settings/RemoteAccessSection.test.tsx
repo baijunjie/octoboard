@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -18,7 +20,7 @@ import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { translatorFor } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter } from "../platform";
-import type { DirectDevice, Event, RemoteAccess } from "../protocol";
+import type { AccessVia, DirectDevice, Event, HostInfo, RemoteAccess } from "../protocol";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { daemonError } from "../test/daemonError";
 import { click, withoutIsolates } from "../test/dom";
@@ -113,13 +115,24 @@ const PORT_TAKEN = remoteAccessOf({
   browser_failure: { reason: "port_in_use", detail: "listening on 127.0.0.1:3369: address in use" },
 });
 
-async function mount(remoteAccess: RemoteAccess & { direct?: boolean }, platform: PlatformAdapter = DESKTOP, matches?: ComponentProps<typeof SettingsSearchProvider>["matches"], initialTab?: "direct" | "ssh") {
+async function mount(
+  remoteAccess: RemoteAccess & { direct?: boolean },
+  platform: PlatformAdapter = DESKTOP,
+  matches?: ComponentProps<typeof SettingsSearchProvider>["matches"],
+  initialTab?: "direct" | "ssh",
+  directHost?: HostInfo,
+) {
   if (platform.remoteConnection) inRemoteWindow();
   else leaveRemoteWindow();
   const daemon = "direct" in remoteAccess ? createFixtureDaemon({
-    state: { connectionState: "open", remoteAccess, host: { ...MACOS_MACHINE.host, direct_access: true } },
+    state: { connectionState: "open", remoteAccess, host: {
+      ...MACOS_MACHINE.host,
+      ...(platform === DESKTOP ? { access_via: "local" as const } : {}),
+      direct_access: true,
+      ...directHost,
+    } },
     direct: { enabled: !!remoteAccess.direct, devices: [], client: { ...examples.pending.result.client, code: "000123" } },
-  }) : testDaemon({ request, state: { connectionState: "open", remoteAccess } });
+  }) : testDaemon({ request, state: { connectionState: "open", remoteAccess, ...(directHost && { host: directHost }) } });
   let container!: HTMLElement;
   await act(async () => {
     container = mountHost(<LanguageProvider><SettingsSearchProvider matches={matches}><RemoteAccessSection initialTab={initialTab} /></SettingsSearchProvider></LanguageProvider>, { platform, daemon });
@@ -157,7 +170,7 @@ const alertWords = () => {
   return alert ? `${alert.title} ${(alert.error as Error).message}` : "";
 };
 
-it("is offered only in the application's window, for a daemon that offers remote access", () => {
+it("is offered in a local desktop window when an older daemon offers remote access", () => {
   expect(remoteAccessOffered(DESKTOP, remoteAccessOf())).toBe(true);
   expect(remoteAccessOffered(DESKTOP, null)).toBe(false);
   expect(remoteAccessOffered(BROWSER, remoteAccessOf())).toBe(false);
@@ -169,7 +182,7 @@ it("tells a daemon that serves the browser at a port of its own from one that do
   expect(hasBrowserPort(null)).toBe(false);
 });
 
-it("is offered in a remote device's window too (the shell opens it with the remote kind), which has no Remote Login, and never in a browser", () => {
+it("is offered for older daemons in a desktop remote window without the local Remote Login capability", () => {
   expect(remoteAccessOffered(REMOTE, remoteAccessOf())).toBe(false);
   expect(remoteAccessOffered({ ...DESKTOP, remoteLogin: undefined }, remoteAccessOf())).toBe(false);
   inRemoteWindow();
@@ -332,6 +345,8 @@ it("says why the key could not be rotated, and keeps the confirmation", async ()
 it("says why the Windows named pipe could not be opened", async () => {
   const { container } = await mount(remoteAccessOf({ allowed: true, state: "failed", failure: { reason: "pipe_failed", detail: "Access is denied" } }), WINDOWS);
   expect(container.textContent).toContain("could not open the named pipe");
+  expect(switchOf(container)).toHaveProperty("checked", true);
+  expect(container.querySelector('[data-settings-search-id="remote-access.allow"] [data-setting-description]')).toBeNull();
   expect(container.textContent).not.toMatch(/browser/i);
   expect(buttonNamed(container, "Rotate key")).toBeUndefined();
 });
@@ -620,6 +635,8 @@ it("says that the port could not be opened, beside the daemon's own words", asyn
   const { container } = await mount(PORT_TAKEN);
   expect(container.textContent).toContain("Browser access is on, but the browser port is not open");
   expect(container.textContent).toContain("The browser port is already in use");
+  expect(browserSwitch(container)).toHaveProperty("checked", true);
+  expect(container.querySelector('[data-settings-search-id="remote-access.browser-allow"] [data-setting-description]')).toBeNull();
   expect(container.textContent).not.toContain("App access over SSH is on, but apps cannot connect");
   await act(async () => buttonNamed(container, "Details")!.click());
   expect(document.body.textContent).toContain("listening on 127.0.0.1:3369: address in use");
@@ -892,7 +909,7 @@ const BOTH_SERVING = remoteAccessOf({
 /** The host in the connection details, a token that opens the menu of hosts. */
 const hostSelect = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-settings-search-id='remote-access.connection'] button[aria-label^='Host: ']");
 
-it("shows a remote window the access read-only: the states, no switch, no SSH server, no Rotate key, and the connection details", async () => {
+it("shows states and connection details for an older daemon in a remote window without switches, an SSH server control or Rotate key", async () => {
   const { container } = await mount(BOTH_SERVING, REMOTE);
   expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
   expect(groupsOf(container)).toEqual([
@@ -1336,6 +1353,37 @@ it.each([
   expect(container.textContent?.includes(origin)).toBe(visible);
 });
 
+it("keeps pairing with the device list and shows how saved devices reconnect when Direct is off", async () => {
+  const { container } = await mount(pairing, REMOTE, undefined, undefined, { ...MACOS_MACHINE.host, access_via: "ssh" });
+  const direct = container.querySelector('[data-settings-search-id="remote-access.direct"]')!;
+  const rowNamed = (name: string) => [...direct.children].find((row) =>
+    !row.matches('[role="status"]') && row.textContent?.startsWith(name),
+  );
+  const roster = () => rowNamed("Paired devices");
+  const table = () => direct.querySelector('table[aria-label="Paired devices"]');
+  const pairingButton = () => buttonNamed(roster()!, "Pair device");
+  const service = rowNamed("Connection service")!;
+  expect(service.textContent).toContain("Connected");
+  expect(service.textContent).toContain(OFFICIAL_ORIGIN);
+  expect(service.querySelector("button, [data-setting-description]")).toBeNull();
+  expect(roster()?.querySelector("[data-setting-description]")?.textContent)
+    .toBe("Paired devices can access files and run commands as your user account.");
+  expect(pairingButton()).toBeDefined();
+  expect(table()).toBeNull();
+
+  await click(pairingButton());
+  await click(buttonNamed(dialog()!, "Allow pairing"));
+  expect(pairingButton()).toBeDefined();
+  expect(table()?.querySelector("tbody th")?.textContent).toContain("Blue client");
+
+  await click(switchIn(container, "remote-access.direct"));
+  await click(buttonNamed(dialog()!, "Turn off and disconnect"));
+  expect(roster()?.querySelector("[data-setting-description]")?.textContent)
+    .toBe("When you turn it back on, devices you have not revoked can reconnect.");
+  expect(table()?.querySelector("tbody th")?.textContent).toContain("Blue client");
+  expect(buttonNamed(direct, "Pair device")).toBeUndefined();
+});
+
 it("keeps the shared key off Direct and shows only one level of tabs", async () => {
   const { container } = await mount(pairing);
   expect(container.textContent).toContain("Allow direct connections");
@@ -1349,7 +1397,7 @@ it("keeps the shared key off Direct and shows only one level of tabs", async () 
 it.each([
   ["SSH window", REMOTE, true, "server"],
   ["browser", BROWSER, false, "Studio"],
-] as const)("shows read-only direct access in a %s", async (_, platform, hasTabs, targetName) => {
+] as const)("shows read-only direct access for an older daemon in a %s", async (_, platform, hasTabs, targetName) => {
   if (platform.remoteConnection) inRemoteWindow();
   const device = { ...examples.paired.device, connected: true };
   const daemon = createFixtureDaemon({
@@ -1391,7 +1439,7 @@ it.each([
   }
 });
 
-it("shows direct access as off in a browser without offering an enable switch", async () => {
+it("shows direct access as off in a browser without an enable switch for an older daemon", async () => {
   const { container } = await mount({ ...pairing, direct: false }, BROWSER);
   expect(directBadge(container)?.textContent).toBe("Off");
   expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
@@ -1410,6 +1458,140 @@ it("omits direct settings in a paired window when the daemon withholds access", 
   });
   expect(container.querySelector('[data-settings-search-id="remote-access.direct"]')).toBeNull();
   expect(request).not.toHaveBeenCalled();
+});
+
+interface AccessControlCase {
+  via: AccessVia;
+  directSwitch: boolean;
+  ssh: boolean;
+  browser: boolean;
+  rotate: boolean;
+  pair: boolean;
+}
+
+// Also read by access_requests_protect_the_transport_the_user_is_using in apps/daemon/src/protocol/requests/tests.rs.
+const accessControlCases = JSON.parse(
+  readFileSync(new URL("../../../../apps/daemon/testdata/access_controls_cases.json", pathToFileURL(import.meta.dirname + "/")), "utf8"),
+) as AccessControlCase[];
+const clientsByAccess: Record<AccessVia, PlatformAdapter[]> = {
+  local: [DESKTOP, BROWSER],
+  browser: [BROWSER],
+  ssh: [REMOTE, BROWSER],
+  direct: [REMOTE],
+};
+
+it.each(accessControlCases.flatMap((testCase) => clientsByAccess[testCase.via].map((platform) => ({ ...testCase, platform }))))(
+  "protects $via on $platform.kind and offers the other listeners' controls",
+  async ({ via, platform, directSwitch, ssh, browser, rotate, pair }) => {
+    const { container } = await mount(
+      { ...BOTH_SERVING, direct: true },
+      platform,
+      undefined,
+      undefined,
+      { ...MACOS_MACHINE.host, access_via: via, external_mcp: platform !== DESKTOP },
+    );
+    expect(container.querySelector('[data-settings-search-id="remote-access.direct"] input[type="checkbox"]') !== null).toBe(directSwitch);
+    expect(Boolean(buttonNamed(container, "Pair device"))).toBe(pair);
+    expect(tabLabels(container)).toEqual(["Direct connection", "Browser and SSH"]);
+    await click(tabNamed(container, "Browser and SSH"));
+    expect(Boolean(switchOf(container))).toBe(ssh);
+    expect(Boolean(browserSwitch(container))).toBe(browser);
+    expect(rowsOf(container).includes("remote-access.browser-port")).toBe(browser);
+    expect(rowsOf(container).includes("remote-access.rotate")).toBe(rotate);
+    expect(rowsOf(container).includes("remote-access.browser-local")).toBe(platform === DESKTOP);
+    expect(rowsOf(container).includes("remote-access.remote-login")).toBe(platform === DESKTOP);
+  },
+);
+
+it.each([
+  { accessVia: "browser", platform: BROWSER, access: remoteAccessOf({ ...BROWSER_SERVING, server_addresses: ["studio.local"] }), host: "studio.local", toggle: switchOf, setting: "set_remote_access" },
+  { accessVia: "ssh", platform: REMOTE, access: { ...WITH_DETAILS, browser_port: 3369 }, host: "server", toggle: browserSwitch, setting: "set_browser_access" },
+] as const)("names the target host when enabling $setting over $accessVia", async ({ accessVia, platform, access, host, toggle, setting }) => {
+  const { container } = await mount(access, platform, undefined, "ssh", { ...MACOS_MACHINE.host, access_via: accessVia });
+  await click(toggle(container));
+  expect(withoutIsolates(dialog()?.textContent)).toContain(host);
+  expect(dialog()?.textContent).toContain("commands and access files on the remote computer");
+  expect(request).not.toHaveBeenCalledWith({ type: setting, allowed: true });
+  await click(buttonNamed(dialog()!, "Allow"));
+  expect(request).toHaveBeenCalledWith({ type: setting, allowed: true });
+});
+
+const SERVER_ACCESS = remoteAccessOf({
+  remote_setting: false,
+  allowed: false,
+  state: "off",
+  browser_port: 3369,
+  browser_allowed: false,
+  browser_state: "off",
+  connection: { text: "octoboard+ssh://me@build-host:22", qr: ["1"] },
+  server_addresses: ["build-host"],
+});
+const LINUX_SERVER: HostInfo = { ...MACOS_MACHINE.host, os: "linux", application: false };
+
+it.each([
+  { route: "SSH forwarding to an always-on Linux socket", access: SERVER_ACCESS, facts: LINUX_SERVER, via: "ssh", target: "build-host" },
+  { route: "the daemon's launch port", access: BOTH_SERVING, facts: MACOS_MACHINE.host, via: "local", target: "my-mac.local" },
+] as const)("approves a direct device from a browser on $route", async ({ access, facts, via, target }) => {
+  const { container } = await mount(
+    { ...access, direct: true },
+    BROWSER,
+    undefined,
+    undefined,
+    { ...facts, access_via: via },
+  );
+  await click(buttonNamed(container, "Pair device"));
+  expect(chipsOf(dialog()!)).toEqual(expect.arrayContaining(["Blue client", target]));
+  expect(dialog()?.textContent).toContain("000 123");
+  await click(buttonNamed(dialog()!, "Allow pairing"));
+  expect(dialog()).toBeNull();
+  expect(container.querySelector("tbody th")?.textContent).toContain("Blue client");
+});
+
+it("describes how to connect after enabling an off browser port on the remote host", async () => {
+  const { container } = await mount(
+    { ...WITH_DETAILS, browser_port: 3369 },
+    REMOTE, undefined, "ssh",
+    { ...MACOS_MACHINE.host, access_via: "ssh" },
+  );
+  const row = container.querySelector('[data-settings-search-id="remote-access.browser-allow"]');
+  expect(row?.querySelector("input[type=checkbox]")).toHaveProperty("checked", false);
+  expect(row?.querySelector("[data-setting-description]")?.textContent).toMatch(/^When enabled, .*remote computer/);
+});
+
+it("describes remote browser port and named pipe conflicts on the target computer", async () => {
+  const { container } = await mount(
+    { ...PORT_TAKEN, state: "failed", failure: { reason: "pipe_failed", detail: "Access is denied" } },
+    REMOTE, undefined, "ssh",
+    { ...MACOS_MACHINE.host, os: "windows", access_via: "direct" },
+  );
+  expect(container.querySelector('[data-settings-search-id="remote-access.browser-failed"]')?.textContent)
+    .toContain("The browser port is already in use on that computer");
+  expect(container.querySelector('[data-settings-search-id="remote-access.failed"]')?.textContent)
+    .toContain("The app on that computer could not open the named pipe");
+  for (const searchId of ["remote-access.allow", "remote-access.browser-allow"]) {
+    expect(switchIn(container, searchId)).toHaveProperty("checked", true);
+    expect(container.querySelector(`[data-settings-search-id="${searchId}"] [data-setting-description]`)).toBeNull();
+  }
+});
+
+it("rotates the key via Direct when the Linux owner's socket is the only way using the key", async () => {
+  const { container, daemon } = await mount(
+    { ...SERVER_ACCESS, direct: true }, REMOTE, undefined, "ssh", { ...LINUX_SERVER, access_via: "direct" },
+  );
+  const respond = daemon.request;
+  const send = vi.spyOn(daemon, "request").mockImplementation(
+    looseRequestSender((body) => body.type === "rotate_owner_key" ? acknowledge(body) : respond(body)),
+  );
+
+  expect(container.querySelector('[data-settings-search-id="remote-access.remote-state"]')?.textContent)
+    .toContain("always connect to this server");
+  expect(switchOf(container)).toBeNull();
+  expect(browserSwitch(container)).toHaveProperty("checked", false);
+  const rotate = buttonNamed(container, "Rotate key");
+  expect(rotate).toBeDefined();
+  await click(rotate);
+  await click(buttonNamed(dialog()!, "Rotate"));
+  expect(send).toHaveBeenCalledWith({ type: "rotate_owner_key" });
 });
 
 it("opens SSH for a targeted navigation or a search for the browser key", async () => {
@@ -1512,7 +1694,7 @@ it.each([DESKTOP, REMOTE, BROWSER])("preserves pairing notices across reconnect 
 it("keeps a malformed device revocable and names it neutrally in both confirmations", async () => {
   const device = { ...examples.paired.device, connected: true, name: "\u202Ebad" };
   const daemon = createFixtureDaemon({
-    state: { connectionState: "open", host: { ...MACOS_MACHINE.host, direct_access: true } },
+    state: { connectionState: "open", host: { ...MACOS_MACHINE.host, access_via: "local", direct_access: true } },
     direct: { enabled: true, devices: [device] },
   });
   let container!: HTMLElement;
@@ -1600,6 +1782,34 @@ function chooseDeviceAction(container: HTMLElement, name: string, itemName: stri
 }
 
 const renameDialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+it("labels the current direct device and offers it only Rename while other devices can also be revoked", async () => {
+  inRemoteWindow();
+  const self = { ...DIRECT_DEVICE, name: "Travel tablet", connected: true, current: true };
+  const other = { ...DIRECT_DEVICE, device: "other", name: "Other tablet", connected: true };
+  const daemon = createFixtureDaemon({
+    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, access_via: "direct", direct_access: true, direct_device_rename: true } },
+    direct: { enabled: true, devices: [self, other] },
+  });
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><RemoteAccessSection /></LanguageProvider>, { platform: REMOTE, daemon });
+  });
+  const [currentRow, otherRow] = [...container.querySelectorAll("tbody tr")];
+  expect(currentRow?.querySelector("th")?.textContent).toContain(directCopy("settings.direct.current"));
+  expect(otherRow?.querySelector("th")?.textContent).toContain(directCopy("settings.direct.ready"));
+  expect(otherRow?.querySelector("th")?.textContent).not.toContain(directCopy("settings.direct.current"));
+
+  press(currentRow!.querySelector("button")!, "mouse");
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  expect(items.map((item) => item.textContent)).toEqual([directCopy("settings.accounts.renameDefault")]);
+  act(() => { items[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+  chooseDeviceAction(container, other.name, directCopy("settings.direct.revokeName", { device: other.name }));
+  expect(dialog()?.textContent).toContain(other.name);
+  await click(buttonNamed(dialog()!, directCopy("settings.direct.revoke")));
+  expect(container.querySelector("tbody")?.textContent).toContain(self.name);
+  expect(container.querySelector("tbody")?.textContent).not.toContain(other.name);
+});
 
 it("renames a paired device from its row menu and refreshes the name after the daemon applies it", async () => {
   const { container, send } = await mountDirectDeviceManagement();
@@ -1700,7 +1910,7 @@ it("withdraws an open rename when a newer revision arrives before saving", async
 async function mountDirectFocus(fail?: "enable" | "disable" | "revoke" | "issue" | "approve") {
   fakeTimers();
   const daemon = createFixtureDaemon({
-    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, direct_access: true } },
+    state: { connectionState: "open", remoteAccess: pairing, host: { ...MACOS_MACHINE.host, access_via: "local", direct_access: true } },
     direct: { enabled: fail !== "enable", devices: fail === "revoke" ? [examples.paired.device] : [], client: examples.pending.result.client },
   });
   const send = daemon.request;

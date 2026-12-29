@@ -40,7 +40,7 @@ export function offersConnectionHosts(remoteAccess: RemoteAccess | null): boolea
   return remoteAccess !== null && remoteAccess.remote_setting !== undefined;
 }
 
-/** Whether the daemon serves anything a key opens right now: remote access or browser access. */
+/** The server holds the owner key for its always-on socket even when both switches are off. */
 export function anyServing(remoteAccess: RemoteAccess | null): boolean {
-  return remoteAccess !== null && (remoteAccess.state === "serving" || remoteAccess.browser_state === "serving");
+  return remoteAccess !== null && (remoteIsAlwaysOn(remoteAccess) || remoteAccess.state === "serving" || remoteAccess.browser_state === "serving");
 }

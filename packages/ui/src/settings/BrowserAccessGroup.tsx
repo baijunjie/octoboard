@@ -25,7 +25,7 @@ import { SettingsGroup } from "./SettingsGroup";
  * Copy and an action that opens it in the default browser. `announce` is for a failure that appears after the section
  * has painted.
  */
-export function BrowserAccessGroup({ remoteAccess, announce, children }: { remoteAccess: BrowserPortAccess; announce: boolean; children?: React.ReactNode }): React.ReactElement {
+export function BrowserAccessGroup({ remoteAccess, announce, remote, children }: { remoteAccess: BrowserPortAccess; remote: boolean; announce: boolean; children?: React.ReactNode }): React.ReactElement {
   const t = useT();
   const [changingPort, setChangingPort] = useState(false);
   const { browser_allowed: browserAllowed, browser_failure: browserFailure, browser_port: browserPort } = remoteAccess;
@@ -36,21 +36,23 @@ export function BrowserAccessGroup({ remoteAccess, announce, children }: { remot
       <AccessSwitchRow
         searchId="remote-access.browser-allow"
         label={t("settings.remoteAccess.browserAccess.label")}
-        description={t(browserAllowed ? "settings.remoteAccess.browserScopeOn" : "settings.remoteAccess.browserScope")}
+        description={browserFailure ? undefined : remote
+          ? t(browserAllowed ? "settings.remoteAccess.readOnly.browser.on" : "settings.remoteAccess.browser.there")
+          : t(browserAllowed ? "settings.remoteAccess.browserScopeOn" : "settings.remoteAccess.browserScope")}
         allowed={browserAllowed}
         setting="set_browser_access"
         failedTitle={t("settings.remoteAccess.browserAccess.failedTitle")}
         confirmTitle={t("settings.remoteAccess.browserAccess.confirmTitle")}
         confirmMessage={
           <>
-            <p>{t("settings.remoteAccess.confirm.access")}</p>
+            <p>{t(remote ? "settings.remoteAccess.confirm.there" : "settings.remoteAccess.confirm.access")}</p>
             <p>{t("settings.remoteAccess.confirm.key")}</p>
             <p>{t("settings.remoteAccess.confirm.port")}</p>
             <p>{t("settings.remoteAccess.confirm.portKey")}</p>
           </>
         }
       />
-      {browserFailure && <AccessFailureAlert id="remote-access.browser-failed" title={t("settings.remoteAccess.failed.titleBrowser")} failure={browserFailure} way="browser" announce={announce} />}
+      {browserFailure && <AccessFailureAlert id="remote-access.browser-failed" title={t("settings.remoteAccess.failed.titleBrowser")} failure={browserFailure} way="browser" announce={announce} remote={remote} />}
       <SettingRow
         compact
         searchId="remote-access.browser-port"
@@ -66,7 +68,7 @@ export function BrowserAccessGroup({ remoteAccess, announce, children }: { remot
           {t("settings.remoteAccess.port.change")}
         </Button>
       </SettingRow>
-      {localAddress !== null && (
+      {!remote && localAddress !== null && (
         <SettingRow
           searchId="remote-access.browser-local"
           label={t("settings.remoteAccess.openHere")}

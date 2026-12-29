@@ -23,7 +23,15 @@ export function directReply({ scenario, store, fail }: FixtureContext): Handlers
   let expires = 0;
   const reply = (result: DirectResult) => ({ type: "direct_result" as const, id: null, result });
   return ({ operation }) => {
-    if (!config || !store.getState().host?.direct_access) return fail({ params: {}, code: "direct_forbidden", message: "Unavailable" });
+    const host = store.getState().host;
+    const forbidden = () => fail({ params: {}, code: "direct_forbidden", message: "This connection does not have permission to manage direct connection." });
+    if (!config || !host?.direct_access) return forbidden();
+    if (operation.kind !== "status" && operation.kind !== "list") {
+      if (!host.access_via && !host.direct_device_rename) return forbidden();
+      if (operation.kind === "issue" && operation.detached && host.access_via !== "local") return forbidden();
+      if (host.access_via === "direct" && (operation.kind === "disable" ||
+        (operation.kind === "revoke" && devices.some((device) => device.current && device.device === operation.device)))) return forbidden();
+    }
     if ("revision" in operation && operation.revision !== revision) return fail({ params: {}, code: "direct_stale", message: "Stale" });
     if ("pairing" in operation && (!expires || operation.pairing !== examples.invitation.result.pairing)) return fail(examples.failed);
     const client = config.client;
@@ -54,15 +62,13 @@ export function directReply({ scenario, store, fail }: FixtureContext): Handlers
       case "approve": {
         if (!client || client.device !== operation.device || client.exchange !== operation.exchange || client.code !== operation.code) return fail({ params: {}, code: "direct_mismatch", message: "Mismatch" });
         expires = 0;
-        const device = { name: client.name, kind: client.kind, device: client.device, paired_at: Date.now(), last_used_at: null, connected: false, source: { channel: "local" as const } };
+        const device: DirectDevice = { name: client.name, kind: client.kind, device: client.device, paired_at: Date.now(), last_used_at: null, connected: false,
+          source: { channel: host.access_via && host.access_via !== "local" ? "shared_owner" : "local" } };
         devices = [...devices, device];
         applyDaemonEvent(store, { type: "direct_device_paired", device });
         break;
       }
       case "rename": {
-        if (!store.getState().host?.direct_device_rename) {
-          return fail({ code: "direct_forbidden", params: {}, message: "This connection does not have permission to manage direct connection." });
-        }
         const name = operation.name.trim();
         // The registration name rule in packages/direct/src/wire.rs.
         if (!name || [...name].length > 64 || new TextEncoder().encode(name).length > 128 || /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(name)) {

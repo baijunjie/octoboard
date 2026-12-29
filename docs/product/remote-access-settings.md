@@ -1,32 +1,25 @@
 # Access settings
 
-Settings → **Access** covers Direct, browser, SSH and local MCP access. Only the desktop application's
-main window can change these settings. Remote windows and browsers can inspect the settings available
-to them. The owner can also use commands on the target computer (see "Direct connection" and "Browser
+Settings → **Access** manages how devices reach the target computer. Its main desktop window, remote
+windows and browsers can pair devices and manage the available connections. The connection in use
+stays open. See "In a remote window" below for the controls available through each connection.
+The owner can also use commands on the target computer (see "Direct connection" and "Browser
 access" in `docs/product/daemon-command-line.md`).
 
 ## Direct connection
 
-The current authenticated snapshot must report `host.direct_access === true` to show this view. The
-flag grants visibility. The window determines which controls appear.
+The current authenticated snapshot must report `host.direct_access === true` to show this view.
+**Direct connection** is the first tab when browser and SSH settings are also available.
 
-- The main window offers the switch, pairing and revocation. Renaming is available when the host
-  also reports `host.direct_device_rename === true`.
-- An SSH window or a browser, even one on the target computer, shows **On** or **Off** in place of the
-  switch, the service state while enabled, and any paired devices even while disabled. It identifies the
-  target when known and directs the owner there to make changes. Settings search covers the status,
-  service and device list and omits the management actions.
-- A window connected through Direct has no **Access** section, even if the saved device also has SSH
-  settings.
-
-**Direct connection** is the first tab when browser and SSH settings are also available. A browser
-shows the read-only view alone, without tabs.
-
-In the main window the switch starts off. Enabling requires confirmation of the target computer, command and file access,
+Direct starts off. Enabling requires confirmation of the target computer, command and file access,
 the connection service origin, the metadata visible to the services and restoration of previous pairings.
-The confirmation links to the full metadata list in the remote connections guide. The status row shows the
-service address for custom deployments, failures and remote windows. When the service is online, activation
-requests one short-lived invitation. On later visits **Pair device**
+The confirmation links to the full metadata list in the remote connections guide. The service row shows
+connection status and, for custom deployments, failures, browsers and remote windows, the service address.
+The **Paired devices** heading explains that paired devices can read files and run commands as the
+owner. **Pair device** sits beside that heading even before the first device has been paired. It is
+available while Direct is enabled, the service is online and no other operation is in progress.
+
+When the service is online, activation requests one short-lived invitation. On later visits **Pair device**
 requests a new one explicitly. Scan the QR code or copy the same link to another device. Only the issuing
 window shows it. Compare the six digits and device name before allowing or rejecting the request.
 Closing the dialog, leaving the panel, a new snapshot, disconnection and expiry clear the invitation.
@@ -34,22 +27,28 @@ The local time limit is two minutes from receipt. An earlier expiry reported by 
 After a disconnect the owner waits for the new snapshot before querying the daemon. No invitation is
 included in SSH connection details.
 
-The approving window refreshes its roster. Other connected windows show a public pairing notice.
+The approving window refreshes its roster. Other connected windows show a pairing notice.
 Where Direct status is available, the notice can open **Paired devices** with the same permissions as
-a visit to **Access**. A window connected through Direct can only dismiss the notice.
-The table shows the device name and kind, current connection, pairing time, last use and source.
-In the main window, the row menu offers **Rename** and **Revoke** even while the service is offline
-or switched off.
+a visit to **Access**. The table shows the device name and kind, current connection, pairing time,
+last use and source. The source distinguishes the local application or command line from a remote
+window or browser. It does not identify a person.
 
-Renaming changes the label on this computer alone. The pairing and current connection stay intact.
+The row menu offers **Revoke** and, when the daemon reports `host.direct_device_rename === true`,
+**Rename**. These actions remain available when the service is offline or switched off. With Direct
+off, the table explains that turning it on restores access to devices that are still paired.
+A window using Direct labels its own row as the current device. That device can be renamed but
+cannot revoke its own pairing.
+
+Renaming changes the label on the target computer alone. The pairing and current connection stay intact.
 The name must be nonempty after trimming and fit both 64 Unicode characters and 128 UTF-8 bytes.
 Line breaks, control characters and bidirectional formatting controls are invalid. If the pairing
 has disappeared or the list is stale, the dialog closes and the list refreshes. A failed save
 keeps the name available for another attempt.
 
 Turning off Direct lists the devices that will disconnect and retains pairings. Revoking
-one device removes its pairing. Changes to the affected devices require fresh confirmation. Neither action
-changes SSH or browser access.
+one device removes its pairing and disconnects it. Every approved device has its own pairing.
+Revoking a device leaves other devices it approved paired. Revoke each unwanted device separately.
+Changes to the affected devices require fresh confirmation. Neither action changes SSH or browser access.
 
 ### Direct on the same local network
 
@@ -77,31 +76,27 @@ Remote windows, browsers and the iOS app have no MCP controls. See "Access token
 
 ## Browser and SSH
 
-When Direct or MCP is also available, these controls occupy the **Browser and SSH** tab.
-A remote window shows them read-only.
-A browser has no Browser and SSH tab. Search selects the tab containing the matching rows.
-The controls retain the behavior described below, in the following groups, without an inner tab strip.
+When Direct or MCP is also available, these groups occupy the **Browser and SSH** tab. Otherwise
+they appear without tabs. Settings search matches the rows and controls available on the current
+connection and selects the tab containing the matching rows.
 
-- **SSH sign-in** shows Remote Login on macOS or OpenSSH Server on Windows. Both applications and browsers on
-  other devices need it for SSH. Local browsers and Direct work without it. The password sign-in guidance is here
-  whenever connection details are available. A remote window omits the system control.
-- **App** holds **Allow apps to connect over SSH** and the connection details and QR code. In a remote window
-  **App connections over SSH** shows the status, or explains that connections are always allowed on a Linux server.
-- **Browser** holds **Allow browser access** and the port. While the port serves, **Open on this computer** gives
-  the local address and **Open on another device** gives both SSH forwarding steps. A remote window shows the
-  address in the second step. With browser access off the steps disappear. No browser group appears without a port.
-- **Browser and SSH access key** offers rotation in the main window while either service is available.
-  Where there is no browser port the heading is **SSH access key**.
+- **SSH sign-in** shows Remote Login on macOS or OpenSSH Server on Windows in the main window.
+  The password sign-in guidance appears whenever connection details are available.
+- **App** holds **Allow apps to connect over SSH** and the connection details and QR code.
+- **Browser** holds **Allow browser access** and the port. No browser group appears without a port.
+  The main window offers **Open on this computer** while the port serves. See "Browser forwarding"
+  for opening the address on another device.
+- **Browser and SSH access key** offers rotation on eligible connections. Where there is no browser
+  port the heading is **SSH access key**.
 
-With neither Direct nor MCP available, these groups appear without tabs. A browser without Direct has no Access
-section. The introduction describes how to reach the app on this computer and explains that quitting it
-ends access. A remote window explains where to change the settings. Search matches rows by their group and
-section headings as well as row text.
+When enabling browser or SSH access remotely, the confirmation identifies the target computer when
+known. If an enabled service fails to open, the switch stays on and the failure replaces its usual
+description. The alert describes the problem on the target computer.
 
 ## Browser controls
 
-Only where the daemon has a browser port. In order: the Allow browser access switch, why the port could not be opened
-(while it could not), the browser port, and, while the port is open, the local address.
+Where this connection can manage the browser port, the group shows the switch, any failure to open
+the port, and the port editor. The local address is available in the main window only.
 
 ### Allow browser access
 
@@ -151,12 +146,13 @@ description says to open the address in a browser on this computer and that the 
 
 ## SSH sign-in and app connections
 
-The login group precedes the app group. The app switch controls app connections only. Browser forwarding
-uses the browser switch and requires the same system SSH server.
+The login group precedes the app group. The app switch controls the owner socket or pipe.
+A browser forwarded to the socket uses that same connection. Forwarding to the separate browser
+port uses the browser switch. Both kinds of forwarding require the system SSH server.
 
 ### The SSH server
 
-The first row shows the status of this computer's SSH server, **Remote Login** on macOS and **OpenSSH Server** on
+In the main window, the first row shows the status of this computer's SSH server, **Remote Login** on macOS and **OpenSSH Server** on
 Windows. Its description explains that access from another computer through the application requires an SSH connection
 to this one; where the daemon has a browser port, that access through the application or a browser does (on Windows,
 that both another computer's application and a browser log in to this one over SSH).
@@ -256,7 +252,9 @@ label and description, only while it is shown.
 
 ### Browser forwarding
 
-Only where the daemon has a browser port. It depends on Allow browser access:
+The forwarding instructions appear when the daemon provides a browser address for its browser
+port. Direct connections receive neither the address containing the owner key nor the forward
+command.
 
 - **While the browser port is open**, two steps:
   - **Step 1: SSH forward**: the command that forwards a port on the other computer to the browser port, with a copy
@@ -280,13 +278,15 @@ Running the command needs this computer's SSH server to be running.
 
 ## Browser and SSH access key
 
-**Rotate key**, a button shown while either way in serves (Allow apps to connect over SSH or Allow browser access): the daemon
-holds one owner key for both. Its description says that browser access and remote access share one key, that a new key
-disconnects the browser pages and the other computers' applications that use the old one, that the applications
-reconnect with the new key by themselves, and that the pages have to be opened again at the new address. It asks first,
-in a confirmation saying the same; **Rotate** replaces the key, as `octoboardd address --rotate` does (see "The owner
-key" in `docs/product/who-can-reach-the-daemon.md`), cutting off every connection the old key opened (see "Revoking it"
-there), and the local address shows the new one. A rotation that fails is an error alert.
+The daemon holds one owner key for browser and SSH access. **Rotate key** is available through the
+local launch connection or Direct while either service is available. A Linux server keeps its
+owner socket open, so rotation is available through Direct even with the browser port closed.
+
+The confirmation explains that rotation disconnects pages and applications using the old key.
+Applications connected over SSH reconnect automatically. Browser pages need to be opened again
+at the new address. The main window updates its local address. Direct connections and pairings
+survive rotation. A failure appears as an error alert. See "The owner key" in
+`docs/product/who-can-reach-the-daemon.md`.
 
 ## The address token
 
@@ -304,41 +304,34 @@ Cancel changes nothing.
 
 ## In a remote window
 
-An SSH window shows the target's access settings read-only (see "Direct connection" above).
-It omits the SSH server control, switches, port editor, local address and key rotation. On Linux, terminal
-commands `octoboardd browser on` and `octoboardd browser off` change browser access on the target.
+A remote window or browser names the target when known. It shows a status in place of the switch
+for the connection in use. The daemon reports the actual connection as `host.access_via`. The same
+browser can therefore have different controls depending on which address it opens.
 
-**The App group** opens with an **App connections over SSH** row whose badge is the daemon's state in place of the switch: **On**,
-**Off** or **Not working** (a state this build does not know shows no badge). Its description says, while it is on, that
-another computer's application can do everything the owner can there, and, while it is off, that such an application
-cannot connect there. While it is not working the row has no description, and the alert under it, titled that remote
-access is on but other computers' applications cannot connect there, gives the reason as in "When remote access cannot
-be served", worded for that computer and with no remedy that would need changing a setting here. Where the daemon
-always serves remote access and it is no setting there (the server form, which says so in its state), the row has no
-badge and its description says that another computer's application can always connect there over SSH and that remote
-access is not a setting on that computer. Then, while the daemon gives them (while remote access serves, and on the
-server form while it holds its owner key), the connection details, as in "Connection details", so that another device
-can be set up for that computer from what this window shows; and the SSH password sign-in row, its description worded
-for that computer.
+| Connection | Protected controls |
+| --- | --- |
+| `ssh` — owner socket or pipe, including a browser forwarded to the socket | Cannot turn off SSH access or rotate the shared key. |
+| `browser` — separate browser port, including an SSH forward to that port | Cannot turn off browser access, change its port or rotate the shared key. |
+| `direct` — a paired device | Cannot turn off Direct or revoke the pairing marked `current: true`. |
+| `local` — launch key on the daemon's own port, including a browser served there | No access switch controls this port. |
 
-The hosts the connection details offer begin with **the host this window's SSH connection goes to**, as the SSH
-configuration resolves the saved device's host, chosen to begin with, then the addresses the daemon lists, each once;
-where that connection's SSH port is not 22, the details at every host carry that port. The token is offered once the
-window has learnt that host.
+Each connection can enable Direct, issue an invitation, approve or reject its own pairing request
+and manage other devices. Other access switches and the browser port editor remain available where
+the host offers them. The Linux server's owner socket is always on and has no switch. A browser
+forwarded to that socket can manage the separate browser port, including changing or closing it.
+The system SSH server control and the action to open a browser on the host belong to the main
+desktop window.
 
-**The Browser group** opens with a **Browser access** row, its badge the daemon's browser state as above. Its description
-says, while it is on, that a browser that reaches the browser port with the key can do everything the owner can there,
-with the port, and, while it is off, that a browser cannot open the application there until browser access is turned on
-on that computer. While the port could not be opened the row has no description, and the alert under it gives the
-reason as in "Allow browser access", worded for that computer and without the advice to change the port. While the port
-is open, the steps follow:
+A protected row shows the service state, including a failure when applicable. An unknown state has
+no badge. If an older daemon omits `host.access_via`, a remote window remains read-only and a browser
+can only inspect Direct where offered. Only the main desktop window falls back to local management.
+An unrecognized connection type enables no connection management controls.
 
-- **Step 1: SSH forward**, as in the main window, but its address token offers the host this window's SSH connection
-  goes to first, chosen to begin with, then the addresses the daemon lists; where that connection's SSH port is not 22,
-  the command carries `-p <port>` after `ssh`, so that it works as copied from this computer. The command is shown once
-  the window has learnt that host.
-- **Step 2: Open the address** gives the address itself, `http://127.0.0.1:<port>/?key=<owner key>`, with Copy, there
-  being no Local address row to point at; its description says to open it in a browser on the other computer once step
-  1 is running, and that the key in it signs the browser in.
+SSH connection details remain available when the host supplies them. In an SSH window the address
+menu puts the resolved SSH host first, followed by the daemon's addresses without duplicates. The
+details use the window's SSH port for every address. The host selector becomes available once the
+window knows the host.
 
-There is no line saying to turn browser access on, nor one pointing at the alert: the badge and the alert say it.
+In an SSH window, the forward command uses the same host order, adding `-p <port>` when the SSH
+port differs from 22. Remote windows and browsers that receive a browser address show it with Copy
+in the second step instead of referring to a local address row.

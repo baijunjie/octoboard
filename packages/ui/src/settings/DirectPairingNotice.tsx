@@ -10,7 +10,7 @@ import { useDirectHost } from "./directHost";
 import { validName } from "./directManager";
 import type { OpenSettings } from "./settingsLauncher";
 
-/** A paired client receives the public notice too, but only an owner can open the roster. */
+/** Every client receives the notice. The daemon advertises roster access separately. */
 export function DirectPairingNotice({ openSettings }: { openSettings: OpenSettings }): React.ReactElement | null {
   const { store } = useDaemon();
   const device = useDaemonStore((s) => s.directNoticeHeld ? undefined : s.directNotices[0]);

@@ -169,7 +169,7 @@ pub async fn handle(
     body: RequestBody,
 ) -> Result<Option<Event>> {
     // Any follow-up runs as it is dropped, here: this caller has no reply to queue first.
-    handle_deferred(state, request_id, body)
+    handle_deferred(state, request_id, body, None)
         .await
         .map(|(reply, _followup)| reply)
 }
@@ -181,9 +181,10 @@ pub async fn handle_deferred(
     state: &Arc<AppState>,
     request_id: Option<String>,
     body: RequestBody,
+    caller: Option<&direct::host::Caller>,
 ) -> Result<(Option<Event>, Option<Followup>)> {
     let mut followup = None;
-    let reply = handle_inner(state, request_id, body, Some(&mut followup)).await?;
+    let reply = handle_inner(state, request_id, body, Some(&mut followup), caller).await?;
     Ok((reply, followup))
 }
 
@@ -210,7 +211,7 @@ pub(crate) async fn handle_for_connector(
     state: &Arc<AppState>,
     body: RequestBody,
 ) -> Result<Option<Event>> {
-    handle_inner(state, None, body, None).await
+    handle_inner(state, None, body, None, None).await
 }
 
 async fn handle_inner(
@@ -218,6 +219,7 @@ async fn handle_inner(
     request_id: Option<String>,
     body: RequestBody,
     followup: Option<&mut Option<Followup>>,
+    caller: Option<&direct::host::Caller>,
 ) -> Result<Option<Event>> {
     let reveal = matches!(&body, RequestBody::RevealProjectPath { .. });
     match body {
@@ -530,27 +532,45 @@ async fn handle_inner(
         }
         RequestBody::SetRemoteAccess { allowed } => {
             let state = state.clone();
-            tokio::task::spawn_blocking(move || state.remote_access.set(&state, allowed)).await??;
+            let caller = caller.cloned();
+            tokio::task::spawn_blocking(move || {
+                state.remote_access.set(&state, allowed, caller.as_ref())
+            })
+            .await??;
             Ok(None)
         }
 
         RequestBody::SetBrowserAccess { allowed } => {
             let state = state.clone();
-            tokio::task::spawn_blocking(move || state.remote_access.set_browser(&state, allowed))
-                .await??;
+            let caller = caller.cloned();
+            tokio::task::spawn_blocking(move || {
+                state
+                    .remote_access
+                    .set_browser(&state, allowed, caller.as_ref())
+            })
+            .await??;
             Ok(None)
         }
 
         RequestBody::RotateOwnerKey => {
             let state = state.clone();
-            tokio::task::spawn_blocking(move || state.remote_access.rotate(&state)).await??;
+            let caller = caller.cloned();
+            tokio::task::spawn_blocking(move || {
+                state.remote_access.rotate(&state, caller.as_ref())
+            })
+            .await??;
             Ok(None)
         }
 
         RequestBody::SetRemoteAccessPort { port } => {
             let state = state.clone();
-            tokio::task::spawn_blocking(move || state.remote_access.set_port(&state, port.get()))
-                .await??;
+            let caller = caller.cloned();
+            tokio::task::spawn_blocking(move || {
+                state
+                    .remote_access
+                    .set_port(&state, port.get(), caller.as_ref())
+            })
+            .await??;
             Ok(None)
         }
 

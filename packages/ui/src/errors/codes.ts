@@ -461,7 +461,7 @@ const CORE_CODES = {
   quota_timed_out: { origin: "daemon" },
   quota_unreadable_reply: { origin: "daemon" },
   relocation_failed: { origin: "daemon", unexpected: "classified by its `cause`; one the window has no remedy for is unexpected", detailBlock: true, codeParams: ["path"], variants: { thread_record: { codeParams: ["path"] }, kept_staging: { codeParams: ["path", "kept_in"] } }, variantOf: (params) => params.stage === "thread_record" || params.stage === "kept_staging" ? params.stage : undefined },
-  remote_access_refused_to_browser: { origin: "daemon", unexpected: "the Access section is offered only in the application's own window, never in a browser" },
+  remote_access_refused_to_browser: { origin: "daemon", unexpected: "the Access section omits actions that would disconnect its current transport or require the local launch key" },
   direct_unavailable: { origin: "daemon", unexpected: "the window only sends Direct requests when the daemon advertises support" },
   // Admission or the issuing connection can change while the owner is deciding.
   direct_forbidden: { origin: "daemon", causeOnly: true },

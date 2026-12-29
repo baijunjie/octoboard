@@ -22,15 +22,14 @@ const BROWSER_FAILURE: Partial<Record<RemoteAccessFailureReason, PlainMessageKey
   port_failed: "settings.remoteAccess.failed.portFailed",
 };
 
-/** The same for a remote window, which reads another computer's access: the reasons that name this computer or tell the
- * user to change a port are worded for that computer, where the window can do neither. */
-const READ_ONLY_REMOTE_FAILURE: Partial<Record<RemoteAccessFailureReason, PlainMessageKey>> = {
+/** Wording for the target computer. Editable rows add the port remedy separately. */
+const REMOTE_HOST_FAILURE: Partial<Record<RemoteAccessFailureReason, PlainMessageKey>> = {
   ...REMOTE_FAILURE,
   not_private: "settings.remoteAccess.failed.notPrivateThere",
   pipe_failed: "settings.remoteAccess.failed.pipeFailedThere",
 };
 
-const READ_ONLY_BROWSER_FAILURE: Partial<Record<RemoteAccessFailureReason, PlainMessageKey>> = {
+const BROWSER_HOST_FAILURE: Partial<Record<RemoteAccessFailureReason, PlainMessageKey>> = {
   ...BROWSER_FAILURE,
   port_in_use: "settings.remoteAccess.failed.portInUseThere",
   port_is_daemons: "settings.remoteAccess.failed.portIsDaemonsThere",
@@ -38,11 +37,11 @@ const READ_ONLY_BROWSER_FAILURE: Partial<Record<RemoteAccessFailureReason, Plain
 
 const isFailureReason = knownValues<RemoteAccessFailureReason>({ no_ui: true, not_private: true, socket_failed: true, owner_key_failed: true, port_in_use: true, port_is_daemons: true, port_failed: true, pipe_failed: true });
 
-/** The sentence for a failure's `reason` on the page of `way` (`readOnly`: a remote window's), or none for a reason this
+/** The sentence for a failure's `reason` on the page of `way` (`remote`: a remote window's), or none for a reason this
  * build does not word there (a newer daemon's, or one the other way in has), where the daemon's own `detail` stands
  * alone. */
-export function failureReasonKey(way: "remote" | "browser", reason: string, readOnly = false): PlainMessageKey | undefined {
+export function failureReasonKey(way: "remote" | "browser", reason: string, remote = false): PlainMessageKey | undefined {
   if (!isFailureReason(reason)) return undefined;
-  const words = way === "remote" ? (readOnly ? READ_ONLY_REMOTE_FAILURE : REMOTE_FAILURE) : readOnly ? READ_ONLY_BROWSER_FAILURE : BROWSER_FAILURE;
+  const words = way === "remote" ? (remote ? REMOTE_HOST_FAILURE : REMOTE_FAILURE) : remote ? BROWSER_HOST_FAILURE : BROWSER_FAILURE;
   return words[reason];
 }

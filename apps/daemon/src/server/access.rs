@@ -90,9 +90,9 @@ pub struct Admission {
 }
 
 impl Admission {
-    pub(super) fn paired(grant: octoboard_direct::CancellationToken) -> Self {
+    pub(super) fn paired(grant: octoboard_direct::CancellationToken, device: [u8; 32]) -> Self {
         Self {
-            principal: Principal::Paired,
+            principal: Principal::Paired(device),
             key: None,
             port: None,
             grant: Some(grant),
@@ -106,7 +106,7 @@ impl Admission {
                 .principal
                 .allows(crate::authority::Authority::Application)
             && match self.principal {
-                Principal::Paired => self
+                Principal::Paired(_) => self
                     .grant
                     .as_ref()
                     .is_some_and(|grant| !grant.is_cancelled()),
@@ -190,9 +190,14 @@ pub async fn guard(State(access): State<Access>, mut request: Request, next: Nex
     }
     let query = request.uri().query();
     let port = request.extensions().get::<WayClosed>().cloned();
+    // The owner credential works on both listeners. Only the accepting listener identifies
+    // which switch would close this connection, including when a browser uses an SSH forward.
+    let browser_port = port.as_ref().is_some_and(|way| way.browser_port);
     let admission = if key_matches(query, &access.key) {
         Admission {
-            principal: if access.owner_key.is_some() {
+            principal: if browser_port {
+                Principal::Browser
+            } else if access.owner_key.is_some() {
                 Principal::Launch
             } else {
                 Principal::LocalLaunch
@@ -209,7 +214,11 @@ pub async fn guard(State(access): State<Access>, mut request: Request, next: Nex
             .and_then(|owner| owner.admit(query))
         {
             Some(revocation) => Admission {
-                principal: Principal::Owner,
+                principal: if browser_port {
+                    Principal::Browser
+                } else {
+                    Principal::Owner
+                },
                 key: Some(revocation),
                 grant: None,
                 connection: None,

@@ -233,8 +233,11 @@ mod tests {
             .serve_clients(crate::server::browser_router(state.clone()));
         // Kept until the test ends, so that no other test of this process is given the port.
         let free = crate::test_support::ClosedPort::new();
-        state.remote_access.set_port(&state, free.port()).unwrap();
-        state.remote_access.set_browser(&state, true).unwrap();
+        state
+            .remote_access
+            .set_port(&state, free.port(), None)
+            .unwrap();
+        state.remote_access.set_browser(&state, true, None).unwrap();
         let old = state.owner_key.current().expect("serving");
         let port = serve_state(state.clone()).await;
         let mut events = state.subscribe();
@@ -400,21 +403,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn control_changes_to_access_require_the_local_port() {
+    async fn the_shared_owner_listener_protects_its_own_access_and_key() {
         let (browser, state, dir) = serve_with_owner_key("server-owner-key-remote-access").await;
         let local = serve_state(state).await;
         let owner = crate::owner_key::read_in(&dir).expect("the owner key");
-        for (port, key, expected) in [
-            (browser, owner.as_str(), "remote_access_refused_to_browser"),
-            (browser, TEST_KEY, "remote_access_refused_to_browser"),
-            (local, TEST_KEY, "remote_access_unavailable"),
+        for (port, key, shared) in [
+            (browser, owner.as_str(), true),
+            (browser, TEST_KEY, true),
+            (local, TEST_KEY, false),
         ] {
-            for request in [
-                r#"{"type":"set_remote_access","id":"r","allowed":false}"#,
-                r#"{"type":"set_browser_access","id":"r","allowed":false}"#,
-                r#"{"type":"rotate_owner_key","id":"r"}"#,
+            for (request, closes_shared) in [
+                (
+                    r#"{"type":"set_remote_access","id":"r","allowed":false}"#,
+                    true,
+                ),
+                (
+                    r#"{"type":"set_browser_access","id":"r","allowed":false}"#,
+                    false,
+                ),
+                (r#"{"type":"rotate_owner_key","id":"r"}"#, true),
             ] {
                 let reply = control_reply(port, key, request).await;
+                let expected = if shared && closes_shared {
+                    "remote_access_refused_to_browser"
+                } else {
+                    "remote_access_unavailable"
+                };
                 assert_eq!(reply["type"], "error", "{request}: {reply}");
                 assert_eq!(reply["code"], expected, "{request}: {reply}");
             }
@@ -449,7 +463,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_shared_listener_exposes_direct_status_and_devices_without_writes() {
+    async fn the_shared_owner_listener_can_manage_direct() {
         let (browser, state, dir) = serve_with_owner_key("server-direct-read-only").await;
         crate::server::direct::start(&state, dir.to_path_buf());
         let owner = crate::owner_key::read_in(&dir).expect("the owner key");
@@ -479,22 +493,22 @@ mod tests {
                 "id": "r",
                 "operation": {"kind": "disable", "revision": revision},
             });
-            let denied = control_reply(browser, key, &disable.to_string()).await;
-            assert_eq!(denied["type"], "error", "{denied}");
-            assert_eq!(denied["code"], "direct_forbidden");
+            let reply = control_reply(browser, key, &disable.to_string()).await;
+            assert_eq!(reply["type"], "direct_result", "{reply}");
+            assert_eq!(reply["result"]["kind"], "applied", "{reply}");
         }
         crate::server::direct::stop(&state).await;
     }
 
     #[tokio::test]
-    async fn setting_the_browser_port_requires_the_local_port() {
+    async fn the_owner_socket_can_send_a_browser_port_change() {
         let (browser, state, dir) = serve_with_owner_key("server-owner-key-browser-port").await;
         let local = serve_state(state).await;
         let owner = crate::owner_key::read_in(&dir).expect("the owner key");
         let request = r#"{"type":"set_remote_access_port","id":"r","port":4000}"#;
         for (port, key, expected) in [
-            (browser, owner.as_str(), "remote_access_refused_to_browser"),
-            (browser, TEST_KEY, "remote_access_refused_to_browser"),
+            (browser, owner.as_str(), "remote_access_unavailable"),
+            (browser, TEST_KEY, "remote_access_unavailable"),
             (local, TEST_KEY, "remote_access_unavailable"),
         ] {
             let reply = control_reply(port, key, request).await;

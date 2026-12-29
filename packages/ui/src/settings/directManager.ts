@@ -63,7 +63,7 @@ function sameImpact(before: Overview, after: Overview, change: Change): boolean 
   const affected = (devices: DirectDevice[]) => devices.filter((d) => change === "disable" ? d.connected : d.device === change.device);
   const previous = affected(before.devices);
   const next = affected(after.devices);
-  return previous.length === next.length && previous.every((d) => next.some((n) => n.device === d.device && n.name === d.name && n.connected === d.connected));
+  return previous.length === next.length && previous.every((d) => next.some((n) => n.device === d.device && n.name === d.name && n.connected === d.connected && n.current === d.current));
 }
 
 /** One mounted Direct panel owns one manager. A snapshot or disconnection ends that lifetime. The
@@ -105,7 +105,7 @@ export class DirectManager {
         }
         return;
       }
-      if (snapshot || state.host?.direct_access !== previous.host?.direct_access ||
+      if (snapshot || state.host?.access_via !== previous.host?.access_via || state.host?.direct_access !== previous.host?.direct_access ||
           state.host?.direct_device_rename !== previous.host?.direct_device_rename) {
         this.reset();
         if (snapshot) this.waitingForSnapshot = false;
@@ -133,6 +133,11 @@ export class DirectManager {
     this.issueAfterEnable = undefined;
     this.endPairing(cancel);
     this.update({ overview: undefined, question: undefined, busy: false, retrying: false, loadError: undefined, expired: false, issuing: false });
+  }
+
+  private protectedChange(change: Change) {
+    if (typeof change === "object") return this.view.overview?.devices.some((d) => d.device === change.device && d.current);
+    return change === "disable" && this.daemon.store.getState().host?.access_via === "direct";
   }
 
   // Broken preconditions and malformed replies use the generic error text. Only daemon refusals carry a user-facing code.
@@ -191,7 +196,7 @@ export class DirectManager {
 
   ask(change: Change) {
     const { overview, busy } = this.view;
-    if (this.readOnly || !overview || busy || !this.available()) return;
+    if (this.readOnly || !overview || busy || !this.available() || this.protectedChange(change)) return;
     this.update({ question: { kind: "change", change, overview }, loadError: undefined, expired: false, issuing: false });
   }
 
@@ -245,7 +250,7 @@ export class DirectManager {
       // Connectivity can change without a revision change. Never use a stale disconnection list.
       const latest = await this.load();
       if (serial !== this.action) return;
-      if (!sameImpact(overview, latest, change)) {
+      if (this.protectedChange(change) || !sameImpact(overview, latest, change)) {
         this.update({ overview: latest, question: undefined, busy: false });
         this.report(refusal("direct_stale"), change);
         return;

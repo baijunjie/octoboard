@@ -54,6 +54,7 @@ pub struct RemoteAccess {
     /// it is), else while `state` is `serving` and the daemon has an owner socket (the port is the
     /// one the socket's forward binds on the browser's machine, which stays the same across
     /// launches, so the address can be bookmarked); null otherwise.
+    /// Never sent to a Direct client, since it includes the owner key.
     pub address: Option<String>,
     /// The command the browser's machine forwards a port of its own to the daemon with, as
     /// `octoboardd address` prints it, the remote host left as `<server>` for the owner to fill in:

@@ -1,6 +1,7 @@
 import { QR_ROWS_A, QR_ROWS_B } from "../../fixtures/connectionQr";
 import type { Step } from "../../fixtures/interact";
 import { MACOS_MACHINE, remoteAccessOf, SAMPLE, snapshotState, WINDOWS_MACHINE } from "../../fixtures/builders";
+import type { Host, HostInfo } from "../../protocol";
 import { MAC_HOST, WINDOWS_HOST } from "../../test/hosts";
 import type { Scenario } from "../scenario";
 import { buildServer, homeLab } from "./remoteDaemons";
@@ -25,6 +26,10 @@ const WINDOWS_CONNECTION = {
 };
 
 const baseState = { workspaces: [workspace_], projects: [web, api], sessions };
+
+function localHost(name: string): Map<string, Host> {
+  return new Map([["local", { id: "local", kind: "local", name, ssh_config: null }]]);
+}
 
 const KEY = "Zm9yLXRoZS1nYWxsZXJ5LW9ubHk";
 const MAC_ADDRESSES = ["Devs-MacBook.local", "192.168.1.20", "100.101.102.103", "fd7a:115c:a1e0::1", "2400:4051:8e2:a00:1c3a:5f2b:9d4e:7a10"];
@@ -123,7 +128,12 @@ const LAB_CONNECTION = {
 
 /** The remote window's mocks: the daemon's access as it reports it, the same as for the application's own window
  * (`remoteAccessOf`) with the daemon on another computer. */
-const labState = (parts: Parameters<typeof remoteAccessOf>[0]) => snapshotState({ ...baseState, ...MACOS_MACHINE, remoteAccess: remoteAccessOf({ browser_port: 3369, server_addresses: LAB_ADDRESSES, ...parts }) });
+const labState = (parts: Parameters<typeof remoteAccessOf>[0], accessVia?: HostInfo["access_via"]) => snapshotState({
+  ...baseState,
+  ...MACOS_MACHINE,
+  host: { ...MACOS_MACHINE.host, ...(accessVia && { access_via: accessVia }) },
+  remoteAccess: remoteAccessOf({ browser_port: 3369, server_addresses: LAB_ADDRESSES, ...parts }),
+});
 
 /** Remote access and browser access on and serving. */
 const labServing = labState({
@@ -134,9 +144,15 @@ const labServing = labState({
   address: PORT_ADDRESS,
   forward_command: portForward(3369),
   connection: LAB_CONNECTION,
-});
+}, "ssh");
 
-/** Both off. */
+const labSshOnly = labState({
+  allowed: true,
+  state: "serving",
+  connection: LAB_CONNECTION,
+}, "ssh");
+
+/** A legacy daemon that does not report the current connection. */
 const labOff = labState({});
 
 /** Remote access on but its socket could not be opened, browser access on and serving. */
@@ -153,19 +169,29 @@ const labBrowserPortInUse = labState({
   browser_failure: { reason: "port_in_use", detail: "listening on 127.0.0.1:3369: Address already in use (os error 48)" },
 });
 
-/** The Linux server's daemon in the form without a setting of remote access (`remote_setting` false): its owner socket
- * always serves, and the connection details are sent while it holds the owner key; the browser is the daemon's own
- * command's (`octoboardd browser on`), so it has no browser port. */
+/** The server daemon always serves SSH through its owner socket and can serve the browser at a separate port. */
 const BUILD_CONNECTION = {
   text: "octoboard+ssh://ci@build-01:22?fingerprint=SHA256:Qm9vcHNjb25zdGFudGZpbmdlcnByaW50Zm9yZ2FsbGVyeQ&name=Build%20server",
   qr: QR_ROWS_A,
 };
-const buildServerAlwaysOn = snapshotState({
-  ...baseState,
-  host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false, export_projects: true },
-  homeDir: "/home/ci",
-  remoteAccess: remoteAccessOf({ remote_setting: false, server_addresses: ["build-01", "10.0.4.17", "172.16.8.3"], connection: BUILD_CONNECTION }),
-});
+const buildServerAlwaysOn = {
+  ...snapshotState({
+    ...baseState,
+    host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false, export_projects: true, access_via: "ssh" },
+    homeDir: "/home/ci",
+    remoteAccess: remoteAccessOf({
+      remote_setting: false,
+      browser_allowed: true,
+      browser_state: "serving",
+      browser_port: 3369,
+      address: PORT_ADDRESS,
+      forward_command: portForward(3369),
+      server_addresses: ["build-01", "10.0.4.17", "172.16.8.3"],
+      connection: BUILD_CONNECTION,
+    }),
+  }),
+  hosts: localHost("build-01"),
+};
 
 /** The window of a remote device: Home lab (a Mac), its connection going to the host its entry holds. */
 const LAB_WINDOW = { ...REMOTE_WINDOW, remoteWindow: { name: homeLab.name, target: { host: homeLab.host, port: homeLab.port ?? 22 } }, remoteDaemons: { entries: [homeLab, buildServer], status: [{ id: homeLab.id, state: "connected", via: "window" }] } } as const satisfies Partial<Scenario>;
@@ -193,12 +219,9 @@ export const remoteAccessScenarios: Scenario[] = [
     id: "settings-remote-access-macos-browser",
     group: GROUP,
     category: "normal",
-    title: "Access on macOS, browser group",
-    description: "The browser group includes the local address and forwarding instructions.",
-    state: macServing,
-    host: MAC_HOST,
-    desktopApp: true,
-    remoteLogin: "on",
+    title: "Access from the browser port",
+    description: "The browser port stays on and its number is fixed while this page uses it. The app access switch remains available.",
+    state: { ...macServing, host: { ...MACOS_MACHINE.host, access_via: "browser" }, hosts: localHost("Devs-MacBook.local") },
     clipboard: { text: "" },
     steps: OPEN_REMOTE_ACCESS,
   },
@@ -305,7 +328,7 @@ export const remoteAccessScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Access in a remote window, a Mac",
-    description: "Read-only app and browser access in a remote window, including the saved SSH host.",
+    description: "The SSH connection stays on. The browser switch and port controls are available, with the saved SSH host in the forwarding instructions.",
     state: labServing,
     ...LAB_WINDOW,
     clipboard: { text: "" },
@@ -315,9 +338,9 @@ export const remoteAccessScenarios: Scenario[] = [
     id: "settings-remote-access-remote-window-browser",
     group: GROUP,
     category: "normal",
-    title: "Access in a remote window, browser group",
-    description: "The Browser group shows the forward command and a copyable address.",
-    state: labServing,
+    title: "Access over SSH while the browser port is off",
+    description: "SSH access stays on. The browser switch and port remain available while the port is off.",
+    state: labSshOnly,
     ...LAB_WINDOW,
     clipboard: { text: "" },
     steps: OPEN_REMOTE_ACCESS,
@@ -327,7 +350,7 @@ export const remoteAccessScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Access in a remote window, a Linux server",
-    description: "A Linux server always accepts SSH app connections. It has no separate browser port.",
+    description: "The server always serves SSH. The browser has its own switch and port.",
     state: buildServerAlwaysOn,
     ...BUILD_WINDOW,
     clipboard: { text: "" },
@@ -337,8 +360,8 @@ export const remoteAccessScenarios: Scenario[] = [
     id: "settings-remote-access-remote-window-off",
     group: GROUP,
     category: "normal",
-    title: "Access in a remote window, browser group while both are off",
-    description: "Both read-only states are off. No connection instructions appear.",
+    title: "Access on an older daemon",
+    description: "This daemon does not report which connection is in use. Both settings appear as status rows.",
     state: labOff,
     ...LAB_WINDOW,
     steps: OPEN_REMOTE_ACCESS,

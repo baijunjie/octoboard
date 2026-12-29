@@ -24,12 +24,12 @@ async fn the_server_forms_port_follows_the_setting_and_the_key_stays() {
 
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
     assert_eq!(
         state.remote_access.info(&state).unwrap().browser_state,
         RemoteAccessState::Off
     );
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let on = state.remote_access.info(&state).unwrap();
     assert_eq!(
         on.browser_state,
@@ -56,7 +56,7 @@ async fn the_server_forms_port_follows_the_setting_and_the_key_stays() {
         closed_by(port, &key, move || {
             off_state
                 .remote_access
-                .set_browser(&off_state, false)
+                .set_browser(&off_state, false, None)
                 .unwrap();
         })
         .await,
@@ -82,8 +82,8 @@ async fn the_server_forms_setting_is_kept_across_a_restart() {
     let (state, data, _dir) = server_daemon("remote-access-server-kept");
     let reserved = ClosedPort::new();
     let port = reserved.port();
-    state.remote_access.set_port(&state, port).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_port(&state, port, None).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     drop(state.remote_access.close());
     assert!(port_takes(port, "x").await.is_err());
 
@@ -92,7 +92,7 @@ async fn the_server_forms_setting_is_kept_across_a_restart() {
     next.serve_clients(crate::server::browser_router(state.clone()));
     let key = state.owner_key.current().unwrap();
     assert!(port_takes(port, &key).await.unwrap());
-    next.set_browser(&state, false).unwrap();
+    next.set_browser(&state, false, None).unwrap();
     drop(next.close());
 
     let again = RemoteAccess::default();
@@ -107,8 +107,11 @@ async fn the_server_forms_setting_is_kept_across_a_restart() {
 #[tokio::test]
 async fn the_daemons_own_port_is_refused_as_the_browser_port() {
     let (state, _data, _dir) = server_daemon("remote-access-server-own-port");
-    state.remote_access.set_port(&state, state.port).unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state
+        .remote_access
+        .set_port(&state, state.port, None)
+        .unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(info.browser_state, RemoteAccessState::Failed);
     let failure = info.browser_failure.expect("why");
@@ -128,7 +131,10 @@ async fn the_daemons_own_port_is_refused_as_the_browser_port() {
 async fn a_server_daemon_that_serves_no_browser_has_no_setting() {
     let (state, _dir) = app_state_for_sockets("remote-access-server-none");
     assert_eq!(state.remote_access.info(&state), None);
-    let refused = state.remote_access.set_browser(&state, true).unwrap_err();
+    let refused = state
+        .remote_access
+        .set_browser(&state, true, None)
+        .unwrap_err();
     assert_eq!(code_of(&refused), error_code::REMOTE_ACCESS_UNAVAILABLE);
 }
 

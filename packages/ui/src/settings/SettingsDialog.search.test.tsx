@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { booleanSetting } from "../configuration/booleanSettings";
+import examples from "../../../../contracts/direct/v1/management.json";
 import { MACOS_MACHINE, remoteAccessOf } from "../fixtures/builders";
 import { translatorFor } from "../i18n/catalog";
 import { currentLanguage, setLanguage } from "../i18n/language";
@@ -133,6 +134,70 @@ describe("MCP access in Settings search", () => {
       expect(request).not.toHaveBeenCalledWith({ type: "get_external_mcp" });
     }
   });
+});
+
+it.each([
+  { accessVia: "local", ssh: true, port: true, pair: true },
+  { accessVia: "browser", ssh: true, port: false, pair: true },
+  { accessVia: "ssh", ssh: false, port: true, pair: true },
+  { accessVia: undefined, ssh: false, port: false, pair: false },
+] as const)("finds access actions available to a browser whose daemon reports $accessVia", async ({ accessVia, ssh, port, pair }) => {
+  const request: RequestHandler = async (body) => {
+    if (body.type === "direct" && body.operation.kind === "status") {
+      return { type: "direct_result", id: null, result: { ...examples.status.result, kind: "status" } };
+    }
+    if (body.type === "direct" && body.operation.kind === "list") {
+      return { type: "direct_result", id: null, result: { kind: "devices", revision: examples.status.result.revision, devices: [] } };
+    }
+    return acknowledge(body);
+  };
+  await open({
+    state: {
+      host: { ...MACOS_MACHINE.host, access_via: accessVia, direct_access: true },
+      remoteAccess: remoteAccessOf({ browser_port: 3369, browser_allowed: true, browser_state: "serving", allowed: true, state: "serving" }),
+    },
+    request,
+  });
+  expect(shownTabs().some((tab) => tab.textContent?.trim() === "Access")).toBe(true);
+  await search(t("settings.remoteAccess.allow.label"));
+  expect(shownEntries().includes("remote-access.allow")).toBe(ssh);
+  await search(t("settings.remoteAccess.port.label"));
+  expect(shownEntries().includes("remote-access.browser-port")).toBe(port);
+  await search(t("settings.direct.pair"));
+  const pairingAction = [...(panel()?.querySelectorAll('[data-settings-search-id="remote-access.direct"] button') ?? [])]
+    .find((button) => button.textContent === t("settings.direct.pair"));
+  expect(Boolean(pairingAction)).toBe(pair);
+});
+
+it("finds Rotate key in a Direct window on Linux when only its always-on owner socket uses the key", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  window.history.replaceState({}, "", "/?remote=server");
+  onTestFinished(() => window.history.replaceState({}, "", "/"));
+  const platform: PlatformAdapter = {
+    kind: "tauri",
+    host: MAC_HOST,
+    remoteConnection: { retryNow: async () => {}, onUp: () => () => {}, target: async () => ({ host: "build-host", port: 22 }) },
+  };
+  await open({
+    platform,
+    state: {
+      host: { ...MACOS_MACHINE.host, os: "linux", application: false, access_via: "direct" },
+      remoteAccess: remoteAccessOf({
+        remote_setting: false,
+        allowed: false,
+        state: "off",
+        browser_port: 3369,
+        browser_allowed: false,
+        browser_state: "off",
+        server_addresses: ["build-host"],
+        connection: { text: "octoboard+ssh://me@build-host:22", qr: ["1"] },
+      }),
+    },
+  });
+
+  await search(t("settings.remoteAccess.rotate.label"));
+  expect(shownEntries()).toEqual(["remote-access.rotate"]);
+  expect(panel()?.querySelector('[data-settings-search-id="remote-access.rotate"] button')?.textContent).toBe(t("settings.remoteAccess.rotate.label"));
 });
 
 describe("the search field", () => {

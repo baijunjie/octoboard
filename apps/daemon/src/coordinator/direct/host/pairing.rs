@@ -511,7 +511,7 @@ impl Authority for Approval<'_> {
                 paired_at: crate::time::now_millis(),
                 last_used_at: None,
                 profile: self.profile.clone(),
-                shared_owner: self.caller.principal == Principal::Owner,
+                shared_owner: self.caller.principal != Principal::LocalLaunch,
                 reference: String::new(),
             };
             let private = next.private_room.clone();
@@ -568,7 +568,7 @@ impl Authority for Approval<'_> {
                 live.host.devices.push(row.clone());
                 live.revision = revision;
                 state.broadcast(Event::DirectDevicePaired {
-                    device: receipt(&row, false),
+                    device: receipt(&row, false, false),
                 });
                 live.notify(state);
                 *result.lock().unwrap() = Some((
@@ -597,18 +597,33 @@ impl Authority for Approval<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{candidate, Local};
+    use super::super::tests::{candidate, pair_row, Local};
     use super::*;
 
     #[tokio::test]
     async fn a_staged_key_cannot_commit_after_withdrawal_or_a_competing_decision() {
-        for withdraw in [true, false] {
+        for (paired, withdraw) in [(false, true), (false, false), (true, false)] {
             let (state, dir) = crate::test_support::app_state_for_sockets("direct-claim");
-            let (row, private_room) =
-                candidate(&state, &Keys::new(dir.to_path_buf(), &state.store));
+            let keys = Keys::new(dir.to_path_buf(), &state.store);
+            let issuer = paired.then(|| pair_row(&state, &keys).grant.device);
+            let (row, private_room) = candidate(&state, &keys);
             install(&state, dir.to_path_buf(), Arc::new(Local::default())).unwrap();
             let service = state.direct.get().unwrap();
-            let caller = control_caller(Admission::local(), CancellationToken::new());
+            let (control, caller) = if let Some(issuer) = issuer {
+                let grant = service.live.lock().unwrap().rooms[&issuer].live.clone();
+                (
+                    state.for_grant(grant.clone()),
+                    Caller::new(Principal::Paired(issuer), grant.clone(), move || {
+                        let grant = grant.clone();
+                        Box::pin(async move { grant.cancelled().await })
+                    }),
+                )
+            } else {
+                (
+                    state.clone(),
+                    control_caller(Admission::local(), CancellationToken::new()),
+                )
+            };
             let pairing = random().unwrap();
             let next = ComputerGrant {
                 grant: row.grant.clone(),
@@ -637,7 +652,7 @@ mod tests {
             });
             let claim = Claim {
                 service: service.clone(),
-                state: state.clone(),
+                state: control.clone(),
                 handle: pairing.clone(),
             };
             let (reply, mut receipt) = oneshot::channel();
@@ -688,9 +703,13 @@ mod tests {
                 let (saved, room, _) = first.result.lock().unwrap().take().unwrap();
                 assert!(saved.last_used_at.is_none());
                 service.first_use(&state, &saved, &room).await;
-                assert!(state.store.direct_host().unwrap().devices[0]
-                    .last_used_at
-                    .is_some());
+                assert!(state
+                    .store
+                    .direct_host()
+                    .unwrap()
+                    .devices
+                    .iter()
+                    .any(|device| device.grant == next.grant && device.last_used_at.is_some()));
                 assert!(matches!(
                     service.live.lock().unwrap().check(&caller, &late.operation),
                     Err(Refusal::Replay)
@@ -700,9 +719,16 @@ mod tests {
             stop(&state).await;
             assert!(service.keys.get(&stale).is_err());
             let host = state.store.direct_host().unwrap();
-            assert_eq!(host.devices.len(), usize::from(!withdraw));
-            if let Some(saved) = host.devices.first() {
-                assert!(saved.grant == next.grant);
+            assert_eq!(
+                host.devices.len(),
+                usize::from(paired) + usize::from(!withdraw)
+            );
+            let saved = host
+                .devices
+                .iter()
+                .find(|device| device.grant == next.grant);
+            assert_eq!(saved.is_some(), !withdraw);
+            if let Some(saved) = saved {
                 assert!(service.keys.load_room(saved).is_ok());
             }
         }

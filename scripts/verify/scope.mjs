@@ -158,7 +158,8 @@ export const WEB_IMPORTS_DESKTOP = ["apps/desktop/scripts/release-manifest.mjs"]
 export const UI_READS_ELSEWHERE = ["LICENSE", "contracts/direct/v1/default-origin.txt"];
 // UI tests (`daemonCodes.test.ts`, `fixtureProviders.test.ts`) read the provider modules' sources, where each provider
 // declares its codes and facts; `useAppExit.test.ts` runs the restart and quit cases the daemon's checks run too, and `sessions/order.test.ts` the transfer scope cases.
-export const UI_READS_DAEMON = ["apps/daemon/src/providers/", "apps/daemon/testdata/restart_impact_cases.json", "apps/daemon/testdata/quit_holders_cases.json", "apps/daemon/testdata/blank_prompt_cases.json", "apps/daemon/testdata/transfer_scope_cases.json", "apps/daemon/testdata/connector_field_cases.json", "apps/daemon/testdata/model_family_cases.json", "apps/daemon/testdata/session_account_cases.json", "apps/daemon/testdata/session_title_cases.json", "apps/daemon/testdata/opening_account_cases.json"];
+// RemoteAccessSection.test.tsx checks the same access paths and permissions as the daemon.
+export const UI_READS_DAEMON = ["apps/daemon/testdata/access_controls_cases.json", "apps/daemon/src/providers/", "apps/daemon/testdata/restart_impact_cases.json", "apps/daemon/testdata/quit_holders_cases.json", "apps/daemon/testdata/blank_prompt_cases.json", "apps/daemon/testdata/transfer_scope_cases.json", "apps/daemon/testdata/connector_field_cases.json", "apps/daemon/testdata/model_family_cases.json", "apps/daemon/testdata/session_account_cases.json", "apps/daemon/testdata/session_title_cases.json", "apps/daemon/testdata/opening_account_cases.json"];
 // A UI module (`settings/AboutSection.tsx`) inlines the app icon into the UI bundle, and so into the preview of the app
 // the website ships.
 export const UI_IMPORTS_NATIVE = ["apps/desktop/src-tauri/icons/128x128.png"];

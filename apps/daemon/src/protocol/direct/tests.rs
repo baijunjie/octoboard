@@ -16,6 +16,7 @@ fn management_examples_match_the_wire_and_only_the_private_reply_contains_the_in
         name: text(&pair["peer"][0]["body"]["profile"]["name"]),
         kind: DirectDeviceKind::Computer,
         connected: false,
+        current: None,
         paired_at: pair["now"].as_i64().unwrap() + 5000,
         last_used_at: None,
         source: DirectSource {

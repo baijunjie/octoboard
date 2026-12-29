@@ -365,8 +365,9 @@ differences:
   window shows, and its Settings change, the language the remote daemon holds (see "The language the daemon holds" in
   `docs/product/language.md`). What is the application's own is not offered there: Launch at login, Keep running in the
   background and Show menu bar icon in General (see `docs/product/general-settings.md`), the Permissions section and the
-  application's updates (below). The Access section shows the remote device's access read-only (see "In a remote
-  window" in `docs/product/remote-access-settings.md`). Cleanup's Clean up before uninstalling row has no action there
+  application's updates (below). **Access** manages the remote device's connections and pairings
+  while protecting the connection in use (see "In a remote window" in
+  `docs/product/remote-access-settings.md`). Cleanup's Clean up before uninstalling row has no action there
   and only says where the clean-up is done (see "Which installation it speaks for" in
   `docs/product/clean-up-before-uninstalling.md`). The settings the client keeps for itself — Appearance, Sorting, the
   conversation view font size, the terminals' scroll speed, the message composer and its send key, the keyboard

@@ -196,7 +196,7 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
   const permissions = (host.permissionsPane || host.os === "macos") && windowKind() !== "remote";
   // Direct status is advertised independently of the desktop SSH controls.
   const externalMcp = useDaemonStoreOrEmpty((s) => s.host?.external_mcp === true);
-  const remoteAccess = remoteAccessOffered(platform, useDaemonStoreOrEmpty((s) => s.remoteAccess), useDaemonStoreOrEmpty((s) => s.host?.direct_access === true));
+  const remoteAccess = remoteAccessOffered(platform, useDaemonStoreOrEmpty((s) => s.remoteAccess), useDaemonStoreOrEmpty((s) => s.host?.direct_access === true), useDaemonStoreOrEmpty((s) => s.host?.access_via));
   const sectionIds = SETTINGS_SECTION_IDS.filter((id) => (id !== "permissions" || permissions) && (id !== "remote-access" || remoteAccess || externalMcp) && (id !== "updates" || updates));
   const isNarrow = useIsNarrow();
   const fullScreen = isNarrow;

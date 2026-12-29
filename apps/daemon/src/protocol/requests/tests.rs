@@ -1316,34 +1316,71 @@ fn compatibility_control_session_requests_parse_switches_and_reject_other_value_
     }
 }
 
-/// The four requests that change SSH or browser access require the daemon's local connection.
+/// This table is also read by packages/ui/src/settings/RemoteAccessSection.test.tsx to check
+/// that each window offers only the controls its connection can use.
 #[test]
-fn only_the_remote_access_requests_change_remote_access() {
-    let changes = |json: &str| {
-        serde_json::from_str::<Request>(json)
-            .unwrap()
-            .body
-            .authority()
-            == crate::authority::Authority::LaunchOnly
-    };
-    assert!(changes(r#"{"type":"set_remote_access","allowed":true}"#));
-    assert!(changes(r#"{"type":"set_browser_access","allowed":true}"#));
-    assert!(changes(r#"{"type":"rotate_owner_key"}"#));
-    assert!(changes(r#"{"type":"set_remote_access_port","port":3369}"#));
-    assert!(!changes(r#"{"type":"ping"}"#));
-    assert!(!changes(r#"{"type":"shutdown"}"#));
-    let connection_details =
-        serde_json::from_str::<Request>(r#"{"type":"connection_details","host":"h"}"#).unwrap();
-    assert_eq!(
-        connection_details.body.authority(),
-        crate::authority::Authority::DirectRead
-    );
-    // The phone app connects with the owner key.
-    assert!(!changes(
-        r#"{"type":"create_push_binding","installation":"k"}"#
-    ));
-    assert!(!changes(r#"{"type":"get_push_binding","binding":"b"}"#));
-    assert!(!changes(r#"{"type":"revoke_push_binding","binding":"b"}"#));
+fn access_requests_protect_the_transport_the_user_is_using() {
+    use crate::authority::Principal::*;
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Case {
+        via: String,
+        direct_switch: bool,
+        ssh: bool,
+        browser: bool,
+        rotate: bool,
+        pair: bool,
+    }
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("../../../testdata/access_controls_cases.json")).unwrap();
+    for case in cases {
+        let principals: &[_] = match case.via.as_str() {
+            "local" => &[LocalLaunch],
+            "ssh" => &[Launch, Owner],
+            "browser" => &[Browser],
+            "direct" => &[Paired([1; 32])],
+            via => panic!("unknown access path: {via}"),
+        };
+        for principal in principals {
+            for (json, allowed) in [
+                (r#"{"type":"set_remote_access","allowed":true}"#, true),
+                (r#"{"type":"set_browser_access","allowed":true}"#, true),
+                (r#"{"type":"set_remote_access","allowed":false}"#, case.ssh),
+                (
+                    r#"{"type":"set_browser_access","allowed":false}"#,
+                    case.browser,
+                ),
+                (
+                    r#"{"type":"set_remote_access_port","port":3369}"#,
+                    case.browser,
+                ),
+                (r#"{"type":"rotate_owner_key"}"#, case.rotate),
+                (r#"{"type":"connection_details","host":"h"}"#, true),
+                (
+                    r#"{"type":"direct","operation":{"kind":"disable","revision":"r"}}"#,
+                    case.direct_switch,
+                ),
+                (
+                    r#"{"type":"direct","operation":{"kind":"issue","revision":"r","detached":false}}"#,
+                    case.pair,
+                ),
+            ] {
+                let request = serde_json::from_str::<Request>(json).unwrap();
+                assert_eq!(
+                    principal.allows(request.body.authority()),
+                    allowed,
+                    "{principal:?}, {json}"
+                );
+                for excluded in [Agent, Anonymous] {
+                    assert!(
+                        !excluded.allows(request.body.authority()),
+                        "{excluded:?}, {json}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// The push binding requests are read as the protocol words them; one without a field it needs, or

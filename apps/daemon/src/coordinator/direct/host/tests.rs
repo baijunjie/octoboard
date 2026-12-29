@@ -417,7 +417,7 @@ async fn replacement_stops_registration_until_a_network_change() {
 }
 
 #[tokio::test]
-async fn rotating_the_owner_key_revokes_remote_reads_and_preserves_local_pairing() {
+async fn rotating_the_owner_key_ends_the_shared_invitation_and_preserves_the_roster() {
     let (state, dir) = app_state_for_sockets("direct-owner-rotation");
     let row = pair_row(&state, &Keys::new(dir.to_path_buf(), &state.store));
     let network = Arc::new(Local::default());
@@ -460,20 +460,20 @@ async fn rotating_the_owner_key_revokes_remote_reads_and_preserves_local_pairing
         revision: revision.clone(),
         detached: false,
     };
-    assert!(matches!(
-        service.handle(&state, &remote, issue()).await,
-        Err(Refusal::Forbidden)
-    ));
     let DirectResult::Invitation { pairing, .. } =
-        service.handle(&state, &local, issue()).await.unwrap()
+        service.handle(&state, &remote, issue()).await.unwrap()
     else {
-        panic!("the local host can issue an invitation")
+        panic!("the remote owner can issue an invitation");
     };
     let pending = || DirectOperation::Pending {
         pairing: pairing.clone(),
     };
     assert!(matches!(
         service.handle(&state, &remote, pending()).await,
+        Ok(DirectResult::Pending { .. })
+    ));
+    assert!(matches!(
+        service.handle(&state, &local, pending()).await,
         Err(Refusal::Forbidden)
     ));
 
@@ -486,7 +486,7 @@ async fn rotating_the_owner_key_revokes_remote_reads_and_preserves_local_pairing
     ));
     assert!(matches!(
         service.handle(&state, &local, pending()).await,
-        Ok(DirectResult::Pending { .. })
+        Err(Refusal::Cancelled)
     ));
     assert!(!service.live.lock().unwrap().rooms[&row.grant.device]
         .live
@@ -522,13 +522,6 @@ async fn rename_changes_only_the_named_devices_display_profile_after_commit() {
         .live
         .clone();
     let local = control_caller(Admission::local(), CancellationToken::new());
-    let owner = &state.owner_key;
-    owner.enable(&crate::owner_key::path_in(&dir)).unwrap();
-    let query = format!("key={}", owner.current().unwrap());
-    let remote = control_caller(
-        Admission::owner(owner.admit(Some(&query)).unwrap()),
-        CancellationToken::new(),
-    );
     let list = || async {
         let DirectResult::Devices { revision, devices } = service
             .handle(&state, &local, DirectOperation::List)
@@ -548,11 +541,6 @@ async fn rename_changes_only_the_named_devices_display_profile_after_commit() {
     };
 
     for (caller, operation, expected) in [
-        (
-            &remote,
-            rename(&before, "Remote rename"),
-            Refusal::Forbidden,
-        ),
         (&local, rename("stale", "Stale rename"), Refusal::Stale),
         (&local, rename(&before, " \t"), Refusal::InvalidName),
         (
@@ -717,6 +705,7 @@ async fn disconnect_after_admission_does_not_cancel_the_request() {
     let connection = grant.child_token();
     let mut paired = socket(streams::connected_routes(
         state.clone(),
+        [1; 32],
         grant.clone(),
         connection.clone(),
     ))
@@ -809,6 +798,7 @@ async fn restart_from_paired_socket(case: Restart) {
     let connection = grant.child_token();
     let mut paired = socket(streams::connected_routes(
         state.clone(),
+        [1; 32],
         grant.clone(),
         connection.clone(),
     ))
@@ -932,10 +922,22 @@ async fn a_locked_database_never_delays_disconnect_and_both_writes_are_retried()
         service.handle(&state, &caller, enable).await,
         Err(Refusal::Storage("other"))
     ));
-    assert!(matches!(
-        tokio::time::timeout(PATIENCE, paired.next()).await.unwrap(),
-        None | Some(Err(_) | Ok(Message::Close(_)))
-    ));
+    // A roster update already queued may reach the client before the socket closes.
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            match paired.next().await {
+                None | Some(Err(_) | Ok(Message::Close(_))) => return,
+                Some(Ok(Message::Text(text))) => {
+                    let event: Value = serde_json::from_str(&text).unwrap();
+                    assert_eq!(event["type"], "direct_access_changed");
+                }
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+                Some(Ok(frame)) => panic!("unexpected frame before disconnect: {frame:?}"),
+            }
+        }
+    })
+    .await
+    .expect("the paired connection closes while the database is still locked");
     // Key removal cannot wait for the database to become writable.
     tokio::time::timeout(PATIENCE, async {
         while keys.get(&row.reference).is_ok() {
@@ -959,20 +961,163 @@ async fn a_locked_database_never_delays_disconnect_and_both_writes_are_retried()
 }
 
 #[tokio::test]
-async fn a_paired_socket_cannot_request_ssh_details() {
+async fn the_browser_port_can_issue_an_invitation_with_its_owner_key() {
+    let (state, dir) = app_state_for_sockets("direct-browser-invitation");
+    pair_row(&state, &Keys::new(dir.to_path_buf(), &state.store));
+    install(&state, dir.to_path_buf(), Arc::new(Local::default())).unwrap();
+    state
+        .owner_key
+        .enable(&crate::owner_key::path_in(&dir))
+        .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = listener.local_addr().unwrap();
+    let _served =
+        crate::browser::serve_on_port(listener, crate::server::browser_router(state.clone()));
+    let key = state.owner_key.current().unwrap();
+    let (mut browser, _) = connect_async(format!("ws://{origin}/ws/control?key={key}"))
+        .await
+        .unwrap();
+    let hello = receive(&mut browser).await;
+    assert_eq!(hello["type"], "hello");
+    let snapshot = receive(&mut browser).await;
+    assert_eq!(snapshot["type"], "snapshot");
+    assert_eq!(snapshot["host"]["access_via"], "browser");
+    assert_eq!(snapshot["host"]["direct_access"], true);
+
+    let status = json!({"type":"direct","id":"status","operation":{"kind":"status"}});
+    browser
+        .send(Message::Text(status.to_string()))
+        .await
+        .unwrap();
+    let reply = reply_with_id(&mut browser, "status").await;
+    assert_eq!(reply["result"]["kind"], "status");
+    assert_eq!(reply["result"]["enabled"], true);
+    let revision = &reply["result"]["revision"];
+    let pair = json!({"type":"direct","id":"pair","operation":{"kind":"issue","revision":revision,"detached":false}});
+    browser.send(Message::Text(pair.to_string())).await.unwrap();
+    let reply = reply_with_id(&mut browser, "pair").await;
+    assert_eq!(reply["result"]["kind"], "invitation");
+    assert!(reply["result"]["uri"]
+        .as_str()
+        .unwrap()
+        .starts_with("octoboard+direct://v1/"));
+    assert!(!reply["result"]["qr"].as_array().unwrap().is_empty());
+
+    let pending = json!({"type":"direct","id":"pending","operation":{"kind":"pending","pairing":reply["result"]["pairing"]}});
+    browser
+        .send(Message::Text(pending.to_string()))
+        .await
+        .unwrap();
+    let reply = reply_with_id(&mut browser, "pending").await;
+    assert_eq!(reply["result"]["kind"], "pending");
+    drop(browser);
+    stop(&state).await;
+}
+
+#[tokio::test]
+async fn a_paired_socket_can_rename_its_device_and_revoke_only_other_devices() {
+    let (state, dir) = app_state_for_sockets("direct-protected-device");
+    let keys = Keys::new(dir.to_path_buf(), &state.store);
+    let current = pair_row(&state, &keys);
+    let other = pair_row(&state, &keys);
+    install(&state, dir.to_path_buf(), Arc::new(Local::default())).unwrap();
+    let service = state.direct.get().unwrap();
+    let grant = service.live.lock().unwrap().rooms[&current.grant.device]
+        .live
+        .clone();
+    let mut paired = socket(streams::connected_routes(
+        state.clone(),
+        current.grant.device,
+        grant.clone(),
+        grant.child_token(),
+    ))
+    .await;
+    let request = |id: &str, operation: Value| {
+        Message::Text(json!({"type":"direct","id":id,"operation":operation}).to_string())
+    };
+    paired
+        .send(request("list", json!({"kind":"list"})))
+        .await
+        .unwrap();
+    let reply = reply_with_id(&mut paired, "list").await;
+    assert_eq!(reply["result"]["kind"], "devices");
+    let roster = reply["result"]["devices"].as_array().unwrap();
+    assert_eq!(roster.len(), 2);
+    let current_id = encode(current.grant.device);
+    let other_id = encode(other.grant.device);
+    assert_eq!(
+        roster
+            .iter()
+            .find(|row| row["device"] == current_id)
+            .unwrap()["current"],
+        true
+    );
+    assert_ne!(
+        roster.iter().find(|row| row["device"] == other_id).unwrap()["current"],
+        true
+    );
+    let revision = &reply["result"]["revision"];
+    let revoke = |device| json!({"kind":"revoke","revision":revision,"device":device});
+
+    paired
+        .send(request("self", revoke(&current_id)))
+        .await
+        .unwrap();
+    let reply = reply_with_id(&mut paired, "self").await;
+    assert_eq!(reply["type"], "error");
+    assert_eq!(reply["code"], "direct_forbidden");
+
+    let rename = json!({"kind":"rename","revision":revision,"device":current_id,"name":"Renamed"});
+    paired.send(request("rename", rename)).await.unwrap();
+    let reply = reply_with_id(&mut paired, "rename").await;
+    assert_eq!(reply["result"]["kind"], "applied", "{reply}");
+    let revision = &reply["result"]["revision"];
+    let revoke = |device| json!({"kind":"revoke","revision":revision,"device":device});
+
+    paired
+        .send(request("other", revoke(other_id)))
+        .await
+        .unwrap();
+    let reply = reply_with_id(&mut paired, "other").await;
+    assert_eq!(reply["result"]["kind"], "applied");
+    let remaining = state.store.direct_host().unwrap().devices;
+    assert_eq!(remaining.len(), 1);
+    assert!(remaining[0].grant == current.grant);
+    assert_eq!(remaining[0].profile.name, "Renamed");
+    assert!(!grant.is_cancelled());
+    stop(&state).await;
+}
+
+async fn reply_with_id(socket: &mut Socket, id: &str) -> Value {
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            let frame = receive(socket).await;
+            if frame["id"] == id {
+                return frame;
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_paired_socket_can_get_ssh_details_without_a_credential() {
     let (state, _dir) = app_state_for_sockets("direct-ssh");
     let mut paired = socket(streams::routes(state, CancellationToken::new())).await;
     paired
         .send(Message::Text(
-            json!({"type":"connection_details","id":"ssh","host":"h.example"}).to_string(),
+            json!({"type":"connection_details","id":"ssh","host":"h.example","ssh_port":2200})
+                .to_string(),
         ))
         .await
         .unwrap();
     let reply = receive(&mut paired).await;
-    assert_eq!(reply["type"], "error");
+    assert_eq!(reply["type"], "connection_details");
     assert_eq!(reply["id"], "ssh");
-    assert_eq!(reply["code"], "direct_forbidden");
-    assert!(reply.get("connection").is_none());
+    let details = reply["connection"]["text"].as_str().unwrap();
+    assert!(details.contains("@h.example:2200"), "{details}");
+    assert!(!details.contains("key="), "{details}");
 }
 
 #[tokio::test]

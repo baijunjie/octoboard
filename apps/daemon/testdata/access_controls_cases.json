@@ -1,0 +1,6 @@
+[
+  {"via":"local","directSwitch":true,"ssh":true,"browser":true,"rotate":true,"pair":true},
+  {"via":"browser","directSwitch":true,"ssh":true,"browser":false,"rotate":false,"pair":true},
+  {"via":"ssh","directSwitch":true,"ssh":false,"browser":true,"rotate":false,"pair":true},
+  {"via":"direct","directSwitch":false,"ssh":true,"browser":true,"rotate":true,"pair":true}
+]

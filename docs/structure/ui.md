@@ -321,12 +321,12 @@ their cascade order does not depend on which screen opened first.
   shown only where the platform has the capability, the power one where the daemon's host can be held awake (`host.keep_awake`));
   `LaunchAtLoginSetting.tsx`, `MenuBarIconSetting.tsx` and `BackgroundRunSetting.tsx` are its native-backed rows,
   `SessionComposerSetting.tsx` its Message composer switch, `ComposerSendKeySetting.tsx` its Send key choice, `KeepAwakeSetting.tsx` its daemon-backed Prevent sleep row, with its choices of when, and what each says, in `configuration/keepAwakeWhen.ts`;
-  `RemoteAccessSection.tsx` the Access section. `remoteAccessOffered.ts` checks the desktop surface and the daemon's
-  per-connection Direct capability separately. Where both panels exist, `SettingsTabPanel.tsx` shows either
-  `DirectAccessGroup.tsx` or `BrowserAndSshPanel.tsx`. `directHost.ts` identifies the target and whether the surface
-  is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for the read-only status and passes the same
-  read-only setting to `directManager.ts`, which handles invitations, polling, confirmation, device renaming and
-  roster refresh. `RemoteAccessSection.tsx` offers `ExternalMcpPanel.tsx` in local desktop windows whose connection
+  `RemoteAccessSection.tsx` the Access section. `accessControls` in `remoteAccessOffered.ts` derives editable
+  controls from the daemon's per-connection `host.access_via` for the panels and Settings search.
+  `SettingsTabPanel.tsx` switches among the available panels. `directHost.ts` identifies the target and whether the
+  surface is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for status and uses `DirectDevice.current`
+  for the current device's row. `directManager.ts` handles invitations, polling, confirmation and roster changes.
+  `RemoteAccessSection.tsx` offers `ExternalMcpPanel.tsx` in local desktop windows whose connection
   advertises `host.external_mcp`. The panel reads the private listener and token status on a current connection snapshot
   and keeps the issuance secret in its result dialog.
   `DirectPairingNotice.tsx` shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
@@ -334,9 +334,9 @@ their cascade order does not depend on which screen opened first.
   guidance. `AccessSwitchRow.tsx` confirms app and browser access. `ConnectionDetailsRow.tsx` obtains app details from
   `useConnectionDetails.ts`. `BrowserAccessGroup.tsx` holds browser access, port and local address. `ForwardCommand.tsx`
   and the connection details share `AddressToken.tsx`, `useAddressChoice` and `AddressDialog.tsx`. `connectionTarget.ts`
-  supplies a remote window's SSH destination. `ReadOnlyAccessRows.tsx` replaces its switches with status rows.
-  `RotateKeyRow.tsx` rotates the shared browser and SSH key in the main window. `accessState.ts` supplies both the
-  panel and the search index. `AccessFailureAlert.tsx` presents failures worded through `remoteAccessFailure.ts`;
+  supplies a remote window's SSH destination. `ReadOnlyAccessRows.tsx` shows status for controls the current
+  connection cannot edit. `RotateKeyRow.tsx` rotates the shared browser and SSH key. `accessState.ts` supplies both
+  the panel and the search index. `AccessFailureAlert.tsx` presents failures worded through `remoteAccessFailure.ts`;
   `CommandLineSetting.tsx` the General section's command-line row (macOS only, `PlatformAdapter.commandLine`): the state in the row, a
   pending button for the change out, and a failed change as an alert in the row worded by the shell's `CommandLineError` code
   (`src/platform/commandLineError.ts`), its outcome announced through `AttendedStatusAnnouncer`;

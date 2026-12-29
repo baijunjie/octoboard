@@ -23,9 +23,10 @@ own authenticated transport. The HTTP interface checks the request's `Host` and 
 credential check between the daemon and any client the proxy lets through.
 
 **Another device can connect through Direct or SSH.** Direct requires an approved pairing. It carries
-control and terminal connections without sharing the daemon's launch or owner key. A paired connection
-receives public pairing notices but cannot inspect access settings, list paired devices or request SSH
-connection details. See "Direct connection" in `docs/product/remote-access-settings.md` for the controls.
+control and terminal connections without sharing the daemon's launch or owner key. A paired connection can manage
+other connections and devices, including approving new pairings. It can request the public SSH
+connection details. Its access settings omit the browser address containing the owner key and the
+forward command. See "Direct connection" in `docs/product/remote-access-settings.md`.
 
 **SSH** authenticates and encrypts the connection. Whoever can log in over SSH as the
 daemon's Unix user can reach it, so that login is the credential: a device of the owner's is let in by its SSH key and
@@ -58,8 +59,8 @@ owner turns it off or removes the saved daemon (see `docs/product/this-computers
   `docs/product/links-and-files-in-a-remote-window.md`).
 
 A remote user with terminal access can run commands on the host as the daemon's user. This includes
-local management commands such as `octoboardd direct`. Read-only access settings restrict what the
-connection can request through Octoboard's controls, without restricting commands run on the host.
+local management commands such as `octoboardd direct`. Protection against disconnecting the current
+connection applies to Octoboard’s controls. It does not limit commands run on the host.
 
 **Other users of the same machine share its loopback, and the key is what keeps their processes out**, with, for the
 browser, a socket only the daemon's user can reach (below). This holds in both forms: a shared Linux server has other
@@ -127,7 +128,7 @@ accepted on the daemon's TCP port: the browser reaches the daemon only through i
 superuser can create, replace or connect to, nor forward through an SSH login of their own (see "The browser socket" in
 `docs/product/server-form.md`). The exceptions are a browser port of the daemon's own, which takes the owner key where
 the owner chose it with Allow browser access: the desktop application's daemon on Windows and macOS, and the server
-form's daemon once `octoboardd browser on` opened one, at the cost said under "Remote access to the
+form's daemon once the owner enables browser access, at the cost said under "Remote access to the
 desktop application's daemon" below, which is the same on each. The launch key is still sent to the TCP port, by the clients that carry it.
 The desktop application's remote window is opened on a loopback port the application itself holds from before the
 window opens until it closes, its reconnections included, for the same reason (see "A dropped connection" in
@@ -180,16 +181,19 @@ key, logs a warning, accepts no owner key and serves no browser, its launch key 
 no browser — the desktop application's while both settings are off, one whose build carries no UI, a server-form daemon
 on Windows, one whose way in could not be opened — never reads, makes or accepts an owner key.
 
-The browser port, browser socket and owner pipe accept the owner key or the launch key. With either key
-the client can request SSH connection details and, where supported, Direct status and the paired device
-list. On those shared listeners the daemon refuses other Direct operations with `direct_forbidden`, including issuing or inspecting
-a pending invitation, approving a device, renaming a paired device and revoking a pairing.
-External MCP settings and token management are also unavailable on these connections.
-The daemon refuses changes to browser or SSH
-access, browser port changes and owner key rotation over the control connection with
-`remote_access_refused_to_browser`. HTTP requests to rotate the owner key or list or perform the clean-up
-before uninstalling receive `401`. To change access settings, rotate the key or use the clean-up routes,
-the local desktop application and command line use the launch key on the daemon's own loopback port.
+The browser port, browser socket and owner pipe accept the owner key or the launch key. Either
+credential allows pairing and device management. The daemon protects the connection in use, even
+when the same key opens several connections. See "In a remote window" in
+`docs/product/remote-access-settings.md` for the controls protected on each connection. A request
+that would close the active SSH or browser connection, move its browser port or rotate its shared
+key fails with `remote_access_refused_to_browser`. A paired device trying to turn off Direct or
+revoke itself receives `direct_forbidden`. A queued access change cannot take effect after its
+connection loses authorization.
+
+Only the launch key on the daemon's own port allows external MCP management or a detached
+pairing invitation for scripted use. HTTP requests to rotate the owner key or list or perform
+pre-uninstall cleanup through a shared listener receive `401`. Direct only carries application
+control and terminal connections. Agent and helper credentials confer no access management rights.
 
 The daemon's own TCP port rejects the owner key (see "Other users of the same machine" above). The owner key
 is in no helper's key file, settings file or transcript, no holder's record, no command line, environment, log or
@@ -200,8 +204,8 @@ application over SSH (see "Another device reaching the daemon over SSH" in the s
 
 **It lasts until the owner rotates it.** The owner key stays the same across every start of a daemon that serves the
 browser, a planned restart and a service manager's restart included, so an address bookmarked in a browser keeps
-opening the daemon; nothing replaces it but `octoboardd address --rotate` and, for the desktop application's daemon,
-Rotate key in its Access section (see `docs/product/remote-access-settings.md`). This is a trade-off made for an
+opening the daemon. The owner can replace it with `octoboardd address --rotate` or in Settings
+(see "Browser and SSH access key" in `docs/product/remote-access-settings.md`). This is a trade-off made for an
 address that keeps working: the key in the browser's address no longer expires with the daemon, and the browser keeps
 the address, the key with it, in its history, its bookmarks and its open tabs. A browser that syncs those across
 devices carries the key to every other device signed into it, and to the sync provider. The key is still of use only
@@ -214,7 +218,8 @@ every page that holds it; the connections opened with the launch key stay. The s
 finds its key refused as it tries to reconnect and says so (see "The UI the daemon serves" in
 `docs/product/server-form.md`); every page then has to be opened again from the new address. A remote window of another
 computer's application reads the new key itself and carries on (see "A dropped connection" in
-`docs/product/remote-daemons.md`).
+`docs/product/remote-daemons.md`). Pending invitations end with their issuing connections. Direct
+pairings survive key rotation. Revoke unwanted pairings separately.
 
 ## Remote access to the desktop application's daemon
 
@@ -241,13 +246,12 @@ one changes. Either can be on without the other:
   command line" in `docs/product/daemon-command-line.md`).
 - One of the two failing to open (a socket refused, a port taken) leaves the other serving, and Settings says which.
 
-Only what runs as the owner can turn either on, in the application's own window or, for browser access, with
-`octoboardd browser on` in a terminal: they are offered to no agent's settings tool, no configuration document carries
-or applies them, and the daemon refuses a change of either, or a rotation of the owner key, on a connection the owner key
-opened, so a browser cannot turn its own access on or move it. The command asks the running daemon, with the launch key,
-the same request Settings sends (see "Browser access" in `docs/product/daemon-command-line.md`); anything that runs
-commands as the owner, an agent included, can run it, which the owner accepts, since an agent running as the owner can
-already read the owner key with `octoboardd address`. The command changes browser access alone and never remote access.
+Neither switch is available to agent settings tools or included in configuration exports. The
+owner can also change browser access with `octoboardd browser on` and `off` in a terminal on the
+target (see "Browser access" in `docs/product/daemon-command-line.md`). Programs running commands
+as the owner, including agents, can use those commands and read the owner key with
+`octoboardd address`.
+
 The daemon's own TCP port serves no UI and refuses the owner key throughout, on every system. The application's daemon
 runs only while the application does, so remote use needs the application kept running on that computer: quitting it ends
 every remote connection to its daemon.
@@ -261,8 +265,8 @@ computer can take that port whenever the daemon is not holding it — while the 
 daemon is restarted — and a browser that reconnects meanwhile sends them the key. The confirmation that turns browser
 access on says so, as does `octoboardd browser on`. The macOS and Windows daemons take this cost on for a browser that
 needs no forward, with no further protection. **The server form's daemon takes it on only while browser access is on**,
-which it is not until the owner runs `octoboardd browser on`: a server is more often shared by several users, so there the
-port is off to begin with, the socket serves the browser alone, and `browser off` closes the port again, with every
+whether enabled in Settings or with `octoboardd browser on`. The port starts off. The socket serves
+the browser alone until the port opens. Turning browser access off closes the port and every
 connection made through it, leaving the socket as it is (see "Browser access" in `docs/product/server-form.md`). The
 same port may never be the daemon's own TCP port, which the daemon assigns itself and which never accepts the owner key.
 The application itself never sends the key to this port.

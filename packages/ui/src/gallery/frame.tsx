@@ -161,7 +161,7 @@ function galleryPlatform(): ReturnType<typeof selectPlatform> {
     // The shell's system dialogs, opened and never answered.
     ...(scenario?.systemPickers && { directoryPicker: { pick: () => new Promise<never>(() => {}) }, archivePicker: { pick: () => new Promise<never>(() => {}) }, filePicker: { pick: () => new Promise<never>(() => {}) } }),
     ...(scenario?.remoteDaemons && { remoteDaemons: fixtureRemoteDaemons(scenario.remoteDaemons) }),
-    ...(scenario?.remoteWindow && { remoteConnection: fixtureRemoteConnection(scenario.remoteWindow.target) }),
+    ...(scenario?.remoteWindow && { remoteConnection: fixtureRemoteConnection(scenario.remoteWindow.target, scenario.state?.host?.access_via === "direct") }),
     ...(scenario?.remoteForwards && { remoteForwards: fixtureRemoteForwards(scenario.remoteForwards) }),
     ...(scenario?.remoteFiles && { remoteFiles: fixtureRemoteFiles() }),
     ...(scenario?.remoteLogin && {

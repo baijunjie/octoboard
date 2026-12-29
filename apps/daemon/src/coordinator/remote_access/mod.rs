@@ -27,8 +27,8 @@
 //! socket as they are; only a rotation changes the key.
 //!
 //! The settings are the user's alone: no agent's settings tool reads or changes them, no
-//! configuration export carries them, and a connection the owner key opened (a browser's) cannot
-//! change them or rotate the key.
+//! configuration export carries them, and the listener that admitted a control connection
+//! determines which changes would disconnect it.
 //!
 //! The owner record says whether the daemon takes the owner key at its owner endpoint (the socket or
 //! pipe Allow remote access opens), and at which port where it serves the browser at one, so
@@ -41,6 +41,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use anyhow::Result;
 
 use crate::browser;
+use crate::coordinator::direct::host::Caller;
 use crate::owner_key::RotateError;
 use crate::owner_record::Owner;
 use crate::protocol::{
@@ -392,39 +393,61 @@ impl RemoteAccess {
         wire_details(&details)
     }
 
-    /// Turns Allow remote access on or off, as the user asked over a connection the owner key did
-    /// not open, applies it and broadcasts where remote access stands.
-    pub fn set(&self, state: &Arc<AppState>, allowed: bool) -> Result<()> {
+    /// A queued change can lose its listener, key or grant while another change holds
+    /// the lock. Recheck it before writing so two listeners cannot turn each other off.
+    fn begin_change(
+        &self,
+        state: &AppState,
+        caller: Option<&Caller>,
+    ) -> Result<std::sync::MutexGuard<'_, ()>> {
+        let changing = self.changing.lock().unwrap();
+        state.store.check_grant()?;
+        if caller.is_some_and(|caller| !caller.current()) {
+            return Err(refused_to_browser());
+        }
+        Ok(changing)
+    }
+
+    /// Applies the remote access setting and broadcasts where it stands.
+    pub fn set(&self, state: &Arc<AppState>, allowed: bool, caller: Option<&Caller>) -> Result<()> {
         if !self.remote_offered() {
             return Err(unavailable("this daemon offers no remote access"));
         }
-        let _changing = self.changing.lock().unwrap();
+        let _changing = self.begin_change(state, caller)?;
         state.store.set_allow_remote_access(allowed)?;
         self.apply(state);
         Ok(())
     }
 
-    /// Turns Allow browser access on or off, as the user asked over a connection the owner key did
-    /// not open, applies it and broadcasts where browser access stands.
-    pub fn set_browser(&self, state: &Arc<AppState>, allowed: bool) -> Result<()> {
+    /// Applies the browser access setting and broadcasts where it stands.
+    pub fn set_browser(
+        &self,
+        state: &Arc<AppState>,
+        allowed: bool,
+        caller: Option<&Caller>,
+    ) -> Result<()> {
         if self.browser_port(state).is_none() {
             return Err(unavailable(
                 "this daemon serves the browser at no port of its own",
             ));
         }
-        let _changing = self.changing.lock().unwrap();
+        let _changing = self.begin_change(state, caller)?;
         state.store.set_allow_browser_access(allowed)?;
         self.apply(state);
         Ok(())
     }
 
-    /// Sets the port the browser is served at, as the user asked over a connection the owner key
-    /// did not open, and applies it at once: while browser access is on, the way in at the old
+    /// Applies the browser port at once: while browser access is on, the way in at the old
     /// port is closed with every connection made through it, and the new port opened (or why not
     /// said). The same port again while it is served changes nothing; while it could not be
     /// opened, it is tried again.
-    pub fn set_port(&self, state: &Arc<AppState>, port: u16) -> Result<()> {
-        let _changing = self.changing.lock().unwrap();
+    pub fn set_port(
+        &self,
+        state: &Arc<AppState>,
+        port: u16,
+        caller: Option<&Caller>,
+    ) -> Result<()> {
+        let _changing = self.begin_change(state, caller)?;
         let Some(current) = self.browser_port(state) else {
             return Err(unavailable(
                 "this daemon serves the browser at no port of its own",
@@ -446,11 +469,12 @@ impl RemoteAccess {
 
     /// Replaces the owner key, which cuts off every page opened with the old one, and broadcasts
     /// the new address.
-    pub fn rotate(&self, state: &Arc<AppState>) -> Result<()> {
+    pub fn rotate(&self, state: &Arc<AppState>, caller: Option<&Caller>) -> Result<()> {
         if !self.offered() {
             return Err(unavailable("remote access is not on"));
         }
-        self.rotate_key(state).map_err(|err| match err {
+        let _changing = self.begin_change(state, caller)?;
+        self.rotate_locked(state).map_err(|err| match err {
             RotateError::NotHeld => unavailable("neither remote access nor browser access is on"),
             RotateError::Write(_) => {
                 anyhow::anyhow!("rotating the owner key failed: {}", err.message())
@@ -465,6 +489,10 @@ impl RemoteAccess {
     /// never after.
     pub fn rotate_key(&self, state: &AppState) -> std::result::Result<(), RotateError> {
         let _changing = self.offered().then(|| self.changing.lock().unwrap());
+        self.rotate_locked(state)
+    }
+
+    fn rotate_locked(&self, state: &AppState) -> std::result::Result<(), RotateError> {
         state.owner_key.rotate()?;
         tracing::info!("the owner key was rotated");
         // A desktop daemon's Settings show the address, which the rotation replaced.
@@ -602,11 +630,11 @@ fn unavailable(message: &str) -> anyhow::Error {
     CodedError::raised(error_code::REMOTE_ACCESS_UNAVAILABLE, message, &[])
 }
 
-/// Refuse access changes outside the local daemon listener with its launch key.
+/// A management request refused on the connection that sent it.
 pub fn refused_to_browser() -> anyhow::Error {
     CodedError::raised(
         error_code::REMOTE_ACCESS_REFUSED_TO_BROWSER,
-        "changing remote or browser access requires the launch key on the local daemon listener",
+        "this access change is not available over the current connection",
         &[],
     )
 }

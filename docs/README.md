@@ -387,7 +387,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   release holds for Linux (archives, `.sha256`, `.sig`, the Linux manifests), the install script with `--service`, the
   ways to upgrade, and uninstalling with `--uninstall`.
 - [Who can reach the daemon](product/who-can-reach-the-daemon.md) — the launch and owner keys, browser access,
-  SSH and Direct connections, local management and remote read access, other users of the machine, port takeover,
+  SSH and Direct connections, management from each connection, other users of the machine, port takeover,
   and the origin and key checks.
 - [Remote daemons](product/remote-daemons.md) — the desktop app reaching daemons on other machines over SSH: the
   Remote, Dock and Windows system menus and the jump list, the saved-daemon fields, what a connection details line
@@ -433,7 +433,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   page does not open, the port on the phone and who can reach it, what happens in the background and when the connection
   drops, cookies and certificates.
 - [Access settings](product/remote-access-settings.md) — pairing, renaming and revoking Direct devices, managing MCP,
-  browser and SSH access, connection details, key rotation and what remote windows and browsers can view.
+  browser and SSH access, connection details, key rotation and which controls protect the active connection.
 - [External MCP access](product/external-mcp.md) — connecting a local app as the user, issuing and revoking tokens,
   opening sessions, following progress and answering requests.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the

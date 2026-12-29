@@ -251,7 +251,7 @@ async fn handle_control(
                 }
                 let state = state.clone();
                 let outbound = outbound.clone();
-                let slot = if principal == Principal::Paired {
+                let slot = if matches!(principal, Principal::Paired(_)) {
                     tokio::select! {
                         biased;
                         () = admission.revoked() => break,
@@ -341,6 +341,14 @@ fn visible(event: &mut Event, principal: Principal) -> bool {
         return false;
     }
     if let Event::Snapshot { host, .. } = event {
+        use crate::protocol::AccessVia;
+        host.access_via = Some(match principal {
+            Principal::LocalLaunch => AccessVia::Local,
+            Principal::Launch | Principal::Owner => AccessVia::Ssh,
+            Principal::Browser => AccessVia::Browser,
+            Principal::Paired(_) => AccessVia::Direct,
+            Principal::Anonymous | Principal::Agent => return false,
+        });
         host.direct_device_rename = (host.direct_access == Some(true)
             && principal.allows(Authority::DirectManagement))
         .then_some(true);
@@ -350,20 +358,19 @@ fn visible(event: &mut Event, principal: Principal) -> bool {
     {
         return false;
     }
-    if !principal.allows(Authority::DirectRead) {
+    if matches!(principal, Principal::Paired(_)) {
+        // A pairing grants access without handing the owner key to another device.
         match event {
             Event::Snapshot {
-                remote_access,
-                host,
+                remote_access: Some(access),
                 ..
-            } => {
-                *remote_access = None;
-                host.direct_access = Some(false);
             }
-            Event::ConnectionDetails { .. }
-            | Event::RemoteAccessUpdated { .. }
-            | Event::DirectAccessChanged { .. }
-            | Event::DirectResult { .. } => return false,
+            | Event::RemoteAccessUpdated {
+                remote_access: access,
+            } => {
+                access.address = None;
+                access.forward_command = None;
+            }
             _ => {}
         }
     }
@@ -588,7 +595,14 @@ async fn handle_request(
     let id = request.id.clone();
     let authority = request.body.authority();
     if !principal.allows(authority) {
-        let refusal = if authority == Authority::LaunchOnly {
+        let refusal = if matches!(
+            authority,
+            Authority::LaunchOnly
+                | Authority::EnableAccess
+                | Authority::DisableSsh
+                | Authority::ChangeBrowserPort
+                | Authority::RotateOwnerKey
+        ) {
             crate::coordinator::remote_access::refused_to_browser()
         } else {
             crate::coordinator::direct::Refusal::Forbidden.error()
@@ -623,7 +637,7 @@ async fn handle_request(
             None,
         );
     }
-    match crate::coordinator::handle_deferred(state, request.id, request.body).await {
+    match crate::coordinator::handle_deferred(state, request.id, request.body, caller).await {
         Ok((event, followup)) => (event.unwrap_or(Event::Ack { id }), followup),
         Err(err) => (Event::from_error(id, &err), None),
     }
@@ -1230,32 +1244,33 @@ mod tests {
         let disable = r#"{"type":"direct","id":"d","operation":{"kind":"disable","revision":"r"},"role":"launch"}"#;
         let rename = r#"{"type":"direct","id":"d","operation":{"kind":"rename","revision":"r","device":"device","name":"Laptop"}}"#;
         let detached = r#"{"type":"direct","id":"d","operation":{"kind":"issue","revision":"r","detached":true}}"#;
-        let access = r#"{"type":"set_remote_access","id":"d","allowed":true}"#;
+        let access = r#"{"type":"set_remote_access","id":"d","allowed":false,"role":"launch"}"#;
+        let paired = Principal::Paired([1; 32]);
         for (caller, frame, expected) in [
             (Principal::Owner, direct, "direct_unavailable"),
             (Principal::LocalLaunch, direct, "direct_unavailable"),
             (Principal::Launch, direct, "direct_unavailable"),
-            (Principal::Paired, direct, "direct_forbidden"),
+            (Principal::Browser, direct, "direct_unavailable"),
+            (paired, direct, "direct_unavailable"),
             (Principal::Owner, list, "direct_unavailable"),
             (Principal::Launch, list, "direct_unavailable"),
-            (Principal::Paired, list, "direct_forbidden"),
+            (paired, list, "direct_unavailable"),
             (Principal::LocalLaunch, disable, "direct_unavailable"),
-            (Principal::Owner, disable, "direct_forbidden"),
-            (Principal::Launch, disable, "direct_forbidden"),
-            (Principal::Paired, disable, "direct_forbidden"),
+            (Principal::Owner, disable, "direct_unavailable"),
+            (Principal::Launch, disable, "direct_unavailable"),
+            (Principal::Browser, disable, "direct_unavailable"),
+            (paired, disable, "direct_forbidden"),
             (Principal::LocalLaunch, rename, "direct_unavailable"),
-            (Principal::Owner, rename, "direct_forbidden"),
-            (Principal::Launch, rename, "direct_forbidden"),
-            (Principal::Paired, rename, "direct_forbidden"),
+            (Principal::Owner, rename, "direct_unavailable"),
+            (Principal::Launch, rename, "direct_unavailable"),
+            (paired, rename, "direct_unavailable"),
             (Principal::LocalLaunch, detached, "direct_unavailable"),
             (Principal::Launch, detached, "direct_forbidden"),
             (Principal::Owner, detached, "direct_forbidden"),
-            (Principal::Paired, detached, "direct_forbidden"),
-            (
-                Principal::Paired,
-                access,
-                "remote_access_refused_to_browser",
-            ),
+            (Principal::Browser, detached, "direct_forbidden"),
+            (paired, detached, "direct_forbidden"),
+            (paired, access, "remote_access_unavailable"),
+            (Principal::Browser, access, "remote_access_unavailable"),
             (Principal::Owner, access, "remote_access_refused_to_browser"),
             (
                 Principal::Launch,
@@ -1275,18 +1290,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_a_local_manager_sees_direct_device_rename_when_direct_is_supported() {
+    async fn a_snapshot_announces_the_live_access_path_and_offers_rename_on_a_supported_host() {
         let (state, _dir) = crate::test_support::app_state("control-direct-rename-capability");
         let mut unavailable = snapshot(&state).unwrap();
         assert!(visible(&mut unavailable, Principal::LocalLaunch));
         let value = serde_json::to_value(unavailable).unwrap();
         assert!(value["host"].get("direct_device_rename").is_none());
 
-        for principal in [
-            Principal::LocalLaunch,
-            Principal::Launch,
-            Principal::Owner,
-            Principal::Paired,
+        for (principal, via) in [
+            (Principal::LocalLaunch, "local"),
+            (Principal::Launch, "ssh"),
+            (Principal::Owner, "ssh"),
+            (Principal::Browser, "browser"),
+            (Principal::Paired([1; 32]), "direct"),
         ] {
             let mut supported = snapshot(&state).unwrap();
             let Event::Snapshot { host, .. } = &mut supported else {
@@ -1295,12 +1311,9 @@ mod tests {
             host.direct_access = Some(true);
             assert!(visible(&mut supported, principal));
             let value = serde_json::to_value(supported).unwrap();
-            let flag = value["host"].get("direct_device_rename");
-            if principal == Principal::LocalLaunch {
-                assert_eq!(flag.and_then(serde_json::Value::as_bool), Some(true));
-            } else {
-                assert!(flag.is_none());
-            }
+            assert_eq!(value["host"]["access_via"], via);
+            assert_eq!(value["host"]["direct_access"], true);
+            assert_eq!(value["host"]["direct_device_rename"], true);
         }
     }
 
@@ -1316,7 +1329,12 @@ mod tests {
         use serde_json::json;
 
         let (state, _dir) = crate::test_support::app_state("control-external-mcp");
-        for principal in [Principal::Launch, Principal::Owner, Principal::Paired] {
+        for principal in [
+            Principal::Launch,
+            Principal::Owner,
+            Principal::Browser,
+            Principal::Paired([1; 32]),
+        ] {
             for request in [
                 json!({"type":"get_external_mcp"}),
                 json!({"type":"set_external_mcp","enabled":true}),
@@ -1357,7 +1375,12 @@ mod tests {
             None,
         )
         .await;
-        for principal in [Principal::Launch, Principal::Owner, Principal::Paired] {
+        for principal in [
+            Principal::Launch,
+            Principal::Owner,
+            Principal::Browser,
+            Principal::Paired([1; 32]),
+        ] {
             assert!(!visible(&mut issued.clone(), principal));
         }
         let issued = serde_json::to_value(issued).unwrap();

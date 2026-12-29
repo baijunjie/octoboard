@@ -75,15 +75,16 @@ pub(crate) fn owner_routes(state: Arc<AppState>) -> Router {
 
 #[cfg(test)]
 pub(crate) fn routes(state: Arc<AppState>, token: CancellationToken) -> Router {
-    connected_routes(state, token.clone(), token.child_token())
+    connected_routes(state, [0; 32], token.clone(), token.child_token())
 }
 
 pub(crate) fn connected_routes(
     state: Arc<AppState>,
+    device: [u8; 32],
     grant: CancellationToken,
     token: CancellationToken,
 ) -> Router {
-    let mut admission = Admission::paired(grant);
+    let mut admission = Admission::paired(grant, device);
     admission.connection = Some(token.clone());
     Router::new()
         .route("/ws/control", get(crate::server::control::control_ws))
@@ -108,6 +109,7 @@ async fn upgrade(
 
 pub(crate) fn dispatch(
     state: Arc<AppState>,
+    device: [u8; 32],
     grant: CancellationToken,
     connection: Arc<Connection>,
     tasks: TaskTracker,
@@ -115,7 +117,7 @@ pub(crate) fn dispatch(
     Box::pin(async move {
         let admission = grant.child_token();
         let _disconnect = admission.clone().drop_guard();
-        let router = connected_routes(state, grant, admission.clone());
+        let router = connected_routes(state, device, grant, admission.clone());
         while let Ok(stream) = connection.accept_stream().await {
             let end = admission.clone();
             let router = router.clone();

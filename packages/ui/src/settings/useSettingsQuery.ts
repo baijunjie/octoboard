@@ -52,13 +52,14 @@ export function useSettingsQuery({ sectionIds, sectionLabel, initialId }: {
   const settings = useDaemonStoreOrEmpty((s) => s.settings);
   const unsentSettings = useDaemonStoreOrEmpty((s) => s.unsentSettings);
   const externalMcp = useDaemonStoreOrEmpty((s) => s.host?.external_mcp === true);
+  const accessVia = useDaemonStoreOrEmpty((s) => s.host?.access_via);
   const direct = useDaemonStoreOrEmpty((s) => s.host?.direct_access === true);
   const remoteAccess = useDaemonStoreOrEmpty((s) => s.remoteAccess);
   const reads = useSettingsReads();
   const [query, setQuery] = useState("");
   const [currentId, setCurrentId] = useState(initialId);
   // A row that waits on a read of the system is counted from the answer on, in step with the row itself.
-  const context: SettingsSearchContext = { platform, keepAwake, applicationDaemon, settings, unsentSettings, remoteAccess, direct, externalMcp, reads: searchReads(reads) };
+  const context: SettingsSearchContext = { platform, keepAwake, applicationDaemon, settings, unsentSettings, remoteAccess, direct, accessVia, externalMcp, reads: searchReads(reads) };
   const words = queryWords(query, language);
   const searching = words.length > 0;
   // The permissions are counted from what they are now, so a search keeps that read up to date.

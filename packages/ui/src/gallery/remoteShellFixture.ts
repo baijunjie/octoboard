@@ -36,8 +36,15 @@ export function fixtureRemoteFiles(): RemoteFilesCapability {
  * `fixtures/remoteDaemons.ts`, the daemon the remote window scenarios are open on. */
 const DEFAULT_TARGET: RemoteConnectionTarget = { host: "staging.example.com", port: 22 };
 
-/** The window's SSH connection as the shell holds it: up for good, so that a retry is immediate and a drop is never
- * reported, and going to `target`. */
-export function fixtureRemoteConnection(target: RemoteConnectionTarget = DEFAULT_TARGET): RemoteConnectionCapability {
-  return { retryNow: async () => {}, target: async () => ({ ...target }), onUp: () => () => {} };
+/** The window's connection stays up. A paired window has no SSH target. */
+export function fixtureRemoteConnection(target: RemoteConnectionTarget = DEFAULT_TARGET, direct = false): RemoteConnectionCapability {
+  return {
+    ...(direct && { direct: true }),
+    retryNow: async () => {},
+    target: async () => {
+      if (direct) throw new Error("This window holds no SSH connection.");
+      return { ...target };
+    },
+    onUp: () => () => {},
+  };
 }

@@ -195,12 +195,13 @@ browser port that equals the daemon's own is refused, naming both.
 not. Any other user of the server can take the browser port whenever the daemon is not holding it (it stopped, or is
 restarting), and a browser that reconnects through the owner's forward then hands them the owner key, which opens
 everything the owner can do. That is why the port is off until the owner turns it on, and `browser on` says so each time.
-Turn it on on a server only one person uses, or accept the cost knowingly; on a shared server keep to the socket. Anything
-that runs commands as the owner, an agent included, can run `octoboardd browser on`; the owner key stays a thing a
-browser cannot use to turn it on or move it (a request from a connection the owner key opened is refused), and an agent
-running as the owner can read the owner key with `octoboardd address` anyway. Turning it off closes the port and cuts off
-the connections made through it, and leaves the socket serving, so an address forwarded from the socket keeps opening
-the daemon.
+On a shared server, prefer forwarding the socket. Anyone running commands as the owner, including
+an agent, can run `octoboardd browser on` and read the owner key with `octoboardd address`.
+
+**Managing the browser port without a desktop.** A browser forwarded to the socket can use
+Settings → **Access** to pair devices and manage the separate browser port. Closing that port
+disconnects pages using it and leaves the socket open. For the controls available over each
+connection, see "In a remote window" in `docs/product/remote-access-settings.md`.
 
 **Why the daemon's own port moved.** The daemon's own TCP port serves only local programs (the command line, the agents'
 helpers, the MCP bridge), which find it in the daemon's records, so it no longer needs to be a fixed port: without

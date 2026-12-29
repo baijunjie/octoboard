@@ -10,6 +10,16 @@
   },
   "$ref": "#/$defs/Event",
   "$defs": {
+    "AccessVia": {
+      "type": "string",
+      "enum": [
+        "local",
+        "ssh",
+        "browser",
+        "direct"
+      ],
+      "description": "The listener or authenticated transport carrying this control connection. SSH includes\nbrowsers forwarded to the owner socket. Browser is the independent loopback browser port."
+    },
     "Account": {
       "type": "object",
       "properties": {
@@ -3661,6 +3671,10 @@
         "connected": {
           "type": "boolean",
           "description": "Derived from live authenticated sessions, never persisted."
+        },
+        "current": {
+          "type": "boolean",
+          "description": "Present and true on the device carrying this Direct control connection. It cannot revoke itself."
         },
         "paired_at": {
           "type": "integer",
@@ -9933,13 +9947,17 @@
           "type": "boolean",
           "description": "Whether `export_configuration` reads `projects`: always true for this daemon. Absent from\na daemon that predates it, which exports every project of the workspace asked for whatever\nthe request lists, so a client offers the choice of projects only where this is true."
         },
+        "access_via": {
+          "description": "The access path protected from disconnection. Absent on older daemons, where remote\nwindows and browsers only inspect access settings.",
+          "$ref": "#/$defs/AccessVia"
+        },
         "direct_access": {
           "type": "boolean",
-          "description": "True when this connection can read Direct status and devices. Only the local daemon\nlistener with the launch key permits changes. Absent means unavailable."
+          "description": "True when this connection can read Direct status and devices. Absent means unavailable."
         },
         "direct_device_rename": {
           "type": "boolean",
-          "description": "This local management connection can rename devices in the Direct roster."
+          "description": "This connection can rename devices in the Direct roster."
         },
         "external_mcp": {
           "type": "boolean",
@@ -13713,7 +13731,7 @@
             "string",
             "null"
           ],
-          "description": "The address a browser opens, `http://127.0.0.1:<port>/?key=<owner key>`; set while the\nbrowser port serves (the port is `browser_port`, which a browser on this computer opens as\nit is), else while `state` is `serving` and the daemon has an owner socket (the port is the\none the socket's forward binds on the browser's machine, which stays the same across\nlaunches, so the address can be bookmarked); null otherwise."
+          "description": "The address a browser opens, `http://127.0.0.1:<port>/?key=<owner key>`; set while the\nbrowser port serves (the port is `browser_port`, which a browser on this computer opens as\nit is), else while `state` is `serving` and the daemon has an owner socket (the port is the\none the socket's forward binds on the browser's machine, which stays the same across\nlaunches, so the address can be bookmarked); null otherwise.\nNever sent to a Direct client, since it includes the owner key."
         },
         "forward_command": {
           "type": [

@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { alertFailure } from "../components/alerts/raiseError";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useT } from "../i18n/react";
+import { useDirectHost } from "./directHost";
 import { useDaemon } from "../store";
 import type { SettingsSearchId } from "./settingsSearch";
 import { SettingRow, SettingSwitch } from "./SettingRow";
@@ -25,6 +26,7 @@ export function AccessSwitchRow({ searchId, label, description, allowed, setting
   confirmMessage: React.ReactNode;
 }): React.ReactElement {
   const t = useT();
+  const target = useDirectHost();
   const { request } = useDaemon();
   const [confirming, setConfirming] = useState(false);
 
@@ -44,6 +46,7 @@ export function AccessSwitchRow({ searchId, label, description, allowed, setting
       {confirming && (
         <ConfirmDialog
           title={confirmTitle}
+          subject={target.name && <bdi dir="auto" className="[overflow-wrap:anywhere]">{target.name}</bdi>}
           errorTitle={failedTitle}
           message={confirmMessage}
           confirmLabel={t("settings.remoteAccess.confirm.confirm")}

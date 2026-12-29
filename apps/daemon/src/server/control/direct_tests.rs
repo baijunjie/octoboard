@@ -26,11 +26,15 @@ async fn upgrades_require_a_live_application_principal_before_special_frame_disp
     let (state, _dir) = app_state_for_sockets("direct-admission");
     let grant = CancellationToken::new();
     grant.cancel();
-    for principal in [Principal::Anonymous, Principal::Agent, Principal::Paired] {
+    for principal in [
+        Principal::Anonymous,
+        Principal::Agent,
+        Principal::Paired([1; 32]),
+    ] {
         let mut admission = Admission::local();
         admission.principal = principal;
-        if principal == Principal::Paired {
-            admission = Admission::paired(grant.clone());
+        if let Principal::Paired(device) = principal {
+            admission = Admission::paired(grant.clone(), device);
         }
         let base = serve(&state, admission).await;
         for path in ["control", "term/x"] {
@@ -54,13 +58,13 @@ async fn paired_frames_never_expose_credentials_even_after_lag() {
         .serve_clients(crate::server::browser_router(state.clone()));
     state
         .remote_access
-        .set_port(&state, ClosedPort::new().port())
+        .set_port(&state, ClosedPort::new().port(), None)
         .unwrap();
-    state.remote_access.set_browser(&state, true).unwrap();
+    state.remote_access.set_browser(&state, true, None).unwrap();
     let owner = state.owner_key.current().unwrap();
     let remote_access = state.remote_access.info(&state).unwrap();
     assert!(remote_access.address.as_ref().unwrap().contains(&owner));
-    let base = serve(&state, Admission::paired(CancellationToken::new())).await;
+    let base = serve(&state, Admission::paired(CancellationToken::new(), [1; 32])).await;
     let (mut socket, _) = connect_async(format!("{base}/control")).await.unwrap();
 
     tokio::time::timeout(PATIENCE, async {
@@ -74,28 +78,32 @@ async fn paired_frames_never_expose_credentials_even_after_lag() {
             match event["type"].as_str().unwrap() {
                 "hello" => {}
                 "snapshot" => {
-                    assert_eq!(event.get("remote_access"), Some(&Value::Null));
+                    assert_eq!(event["host"]["access_via"], "direct");
                     assert_eq!(event["host"]["direct_access"], false);
+                    assert_eq!(event["remote_access"]["browser_state"], "serving");
+                    assert_eq!(event["remote_access"]["address"], Value::Null);
+                    assert_eq!(event["remote_access"]["forward_command"], Value::Null);
                     snapshots += 1;
                     if snapshots == 1 {
                         // No yield until the receiver has lagged by more than its capacity.
                         for _ in 0..1025 {
                             state.broadcast(Event::DirectAccessChanged {
-                                revision: "private".into(),
+                                revision: "revision".into(),
                             });
                         }
+                    } else {
                         state.broadcast(Event::RemoteAccessUpdated {
                             remote_access: remote_access.clone(),
                         });
-                        state.broadcast(Event::Ack {
-                            id: Some("caught-up".into()),
-                        });
                     }
                 }
-                "ack" => {
+                "direct_access_changed" => {}
+                "remote_access_updated" => {
                     assert_eq!(snapshots, 2);
-                    assert_eq!(event["id"], "caught-up");
-                    let request = json!({"type":"direct","id":"d","operation":{"kind":"status"}});
+                    assert_eq!(event["remote_access"]["browser_state"], "serving");
+                    assert_eq!(event["remote_access"]["address"], Value::Null);
+                    assert_eq!(event["remote_access"]["forward_command"], Value::Null);
+                    let request = json!({"type":"direct","id":"d","operation":{"kind":"disable","revision":"r"}});
                     socket.send(Wire::Text(request.to_string())).await.unwrap();
                 }
                 "error" => {
@@ -119,7 +127,7 @@ async fn paired_frames_never_expose_credentials_even_after_lag() {
 async fn revocation_rolls_back_a_paired_write_without_affecting_other_writers() {
     let (state, mut dir) = app_state_for_sockets("direct-commit");
     let grant = CancellationToken::new();
-    let base = serve(&state, Admission::paired(grant.clone())).await;
+    let base = serve(&state, Admission::paired(grant.clone(), [1; 32])).await;
     let (mut socket, _) = connect_async(format!("{base}/control")).await.unwrap();
     for kind in ["hello", "snapshot"] {
         let frame = tokio::time::timeout(PATIENCE, socket.next())

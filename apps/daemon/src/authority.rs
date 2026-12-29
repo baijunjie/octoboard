@@ -10,9 +10,13 @@ pub enum Principal {
     Agent,
     /// The launch key on the local daemon port, where the CLI can resume its own pending handle.
     LocalLaunch,
+    /// A launch or owner key presented on the owner socket or pipe.
     Launch,
     Owner,
-    Paired,
+    /// The separate browser port, including connections forwarded to it over SSH.
+    Browser,
+    /// The authenticated device ID of the live Direct grant.
+    Paired([u8; 32]),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,20 +24,29 @@ pub enum Authority {
     Application,
     DirectRead,
     DirectManagement,
+    DisableDirect,
+    EnableAccess,
+    DisableSsh,
+    ChangeBrowserPort,
+    RotateOwnerKey,
     DetachedPairing,
     LaunchOnly,
 }
 
 impl Principal {
     pub fn allows(self, authority: Authority) -> bool {
+        use Authority::*;
         match self {
             Self::Anonymous | Self::Agent => false,
             Self::LocalLaunch => true,
-            // A shared listener never grants access-setting writes, even with a launch key.
-            Self::Launch | Self::Owner => {
-                matches!(authority, Authority::Application | Authority::DirectRead)
-            }
-            Self::Paired => authority == Authority::Application,
+            Self::Launch | Self::Owner | Self::Browser | Self::Paired(_) => match authority {
+                Application | DirectRead | DirectManagement | EnableAccess => true,
+                DisableDirect => !matches!(self, Self::Paired(_)),
+                DisableSsh => !matches!(self, Self::Launch | Self::Owner),
+                ChangeBrowserPort => self != Self::Browser,
+                RotateOwnerKey => matches!(self, Self::Paired(_)),
+                DetachedPairing | LaunchOnly => false,
+            },
         }
     }
 }

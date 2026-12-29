@@ -28,14 +28,18 @@ import { PairingCode } from "../components/text/PairingCode";
 import { ExternalLink } from "../components/text/ExternalLink";
 import { errorPresentation } from "../errors/errorPresentation";
 import { DOCS_LINKS } from "../format/docsLinks";
-import { windowKind } from "../platform";
+import type { useDirectHost } from "./directHost";
 import { type Change, DirectManager, OFFICIAL_ORIGIN, serviceProblem, validName } from "./directManager";
 import { deviceSourceLabel } from "./DeviceDetails";
 import { TextInput } from "../components/form/TextInput";
 import { ActionMenu } from "../components/menus/ActionMenu";
 import { useRefocusIfLost, useSubmitValidation } from "../components/dialog/dialogHooks";
 
-export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.ReactElement {
+export function DirectAccessGroup({ readOnly, protectDirect, target }: {
+  readOnly: boolean;
+  protectDirect: boolean;
+  target: ReturnType<typeof useDirectHost>;
+}): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
   const daemon = useDaemon();
@@ -70,6 +74,7 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
     opener.current = null;
     focusAfterModalCloses(() => button);
   }, [alerts, question, issuing]);
+  const host = target.name && <InlineReference wrap dir="auto">{target.name}</InlineReference>;
   const client = question?.kind === "approve" && <InlineReference wrap dir="auto">{question.client.name}</InlineReference>;
   const devices = overview?.devices ?? [];
   const status = overview?.status;
@@ -83,7 +88,7 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
   const service = ready ? t("settings.direct.ready") : t("remoteDaemons.state.connecting");
   const announcement = enabled && !problem ? t("settings.direct.serviceStatus", { status: service }) : undefined;
   const loading = !online ? t("connection.reconnecting") : !status && !loadError ? t("common.loading") : undefined;
-  const showOrigin = status && (status.origin !== OFFICIAL_ORIGIN || problem || windowKind() === "remote");
+  const showOrigin = status && (status.origin !== OFFICIAL_ORIGIN || problem || !target.local);
   return (
     <>
       <SettingsSearchBlock id="remote-access.direct">
@@ -93,7 +98,7 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
         {loadError != null && <FailureAlert announce className="my-4" title={t("settings.direct.loadFailed")} message={errorPresentation(loadError)} pending={retrying} onRetry={() => void manager.refresh(true)} />}
         {expired && <ErrorAlert announce className="my-4" title={t("daemon.direct_expired")} />}
         {status && <>
-          {readOnly ? (
+          {readOnly || protectDirect ? (
             <ReadOnlyAccessRow label={t("settings.direct.label")} state={enabled ? "serving" : "off"} />
           ) : (
             <SettingRow compact label={t("settings.direct.allow")}
@@ -104,11 +109,14 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
           {enabled && <SettingRow compact
             label={<BadgeRow><span>{t("settings.direct.service")}</span>{!problem && <StatusBadge variant="soft" color={ready ? "success" : "default"}>{service}</StatusBadge>}</BadgeRow>}
             status={showOrigin && <bdi dir="ltr" className="font-mono [overflow-wrap:anywhere]">{status.origin}</bdi>}
-            below={problem && <ErrorAlert announce title={t("settings.direct.unavailable")}>{t(problem)}</ErrorAlert>}>
-            {!readOnly && <Button ref={pairButton} size="sm" variant="secondary" pending={issuing} unavailable={!ready || busy} onPress={() => { rememberOpener(pairButton.current); void manager.issue(); }}>{t("settings.direct.pair")}</Button>}
-          </SettingRow>}
-          {devices.length > 0 && <div className="pb-1">
-            <h4 className="pt-4 pb-1 text-sm font-medium">{t("settings.direct.devices")}</h4>
+            below={problem && <ErrorAlert announce title={t("settings.direct.unavailable")}>{t(problem)}</ErrorAlert>} />}
+          {((enabled && !readOnly) || devices.length > 0) && (
+            <SettingRow compact label={t("settings.direct.devices")}
+              description={t(enabled ? "settings.direct.authorityUnnamed" : "settings.direct.restore")}>
+              {enabled && !readOnly && <Button ref={pairButton} size="sm" variant="secondary" pending={issuing} unavailable={!ready || busy} onPress={() => { rememberOpener(pairButton.current); void manager.issue(); }}>{t("settings.direct.pair")}</Button>}
+            </SettingRow>
+          )}
+          {devices.length > 0 && (
             <SettingsTable label={t("settings.direct.devices")} actions={!readOnly} minWidth="min-w-[36rem]"
               head={<>
                 <th scope="col" className={HEADER}>{t("settings.direct.deviceColumn")}</th>
@@ -124,7 +132,7 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
                       <Icon size={16} aria-hidden className="shrink-0 text-app-muted" />
                       <BadgeRow>
                         <bdi dir="auto" className="[overflow-wrap:anywhere]">{displayName(device.name)}</bdi>
-                        {enabled && device.connected && <StatusBadge color="success" variant="soft">{t("settings.direct.ready")}</StatusBadge>}
+                        {enabled && (device.connected || device.current) && <StatusBadge color="success" variant={device.current ? "bordered" : "soft"}>{t(device.current ? "settings.direct.current" : "settings.direct.ready")}</StatusBadge>}
                       </BadgeRow>
                     </div>
                   </th>
@@ -135,27 +143,27 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
                     <div className="flex justify-end">
                       {canRename ? <ActionMenu label={t("settings.externalMcp.actions", { name: isolate(displayName(device.name)) })} items={[
                         { label: t("settings.accounts.renameDefault"), icon: Pencil, onClick: () => manager.askRename(device) },
-                        "separator",
-                        { label: t("settings.direct.revoke"), ariaLabel: t("settings.direct.revokeName", { device: isolate(displayName(device.name)) }),
-                          icon: Ban, destructive: true, onClick: () => manager.ask(device) },
-                      ]} /> : <RevokeButton name={displayName(device.name)} busy={busy} onRevoke={(button) => ask(device, button)} />}
+                        ...(device.current ? [] : ["separator" as const,
+                          { label: t("settings.direct.revoke"), ariaLabel: t("settings.direct.revokeName", { device: isolate(displayName(device.name)) }),
+                            icon: Ban, destructive: true, onClick: () => manager.ask(device) }]),
+                      ]} /> : !device.current && <RevokeButton name={displayName(device.name)} busy={busy} onRevoke={(button) => ask(device, button)} />}
                     </div>
                   </td>}
                 </tr>;
               })}
             </SettingsTable>
-          </div>}
+          )}
         </>}
       </SettingsSearchBlock>
       {question?.kind === "rename" && <RenameDeviceDialog initial={validName(question.device.name) ? question.device.name : ""}
         busy={busy} onClose={close} onSave={manager.rename} />}
       {change === "enable" && <ConfirmDialog {...confirmation} destructive title={t("settings.direct.enableTitle")}
-        subject={t("settings.direct.authorityLocal")}
+        subject={host ? <Message id="settings.direct.authority" params={{ host }} /> : t(target.local ? "settings.direct.authorityLocal" : "settings.direct.authorityUnnamed")}
         message={<div className="flex flex-col gap-3"><p><Message id="settings.direct.network" params={{ origin: <InlineReference monospace wrap dir="ltr">{overview?.status.origin}</InlineReference> }} />{" "}<ExternalLink href={privacy}>{t("remoteDaemons.prompt.learnMore")}</ExternalLink></p><p>{t("settings.direct.limits")}</p>{devices.length > 0 && <p>{t("settings.direct.restore")}</p>}</div>}
         confirmLabel={t("settings.direct.enable")} />}
       {question?.kind === "invitation" && <Dialog size="sm" title={t("settings.direct.pair")} onClose={close}
         footer={<><Button variant="secondary" onPress={close}>{t("common.cancel")}</Button>
-          <CopyButton variant="primary" text={question.uri} beforeCopyText={t("settings.direct.copy")} failedText={t("settings.direct.copyFailed")}>{t("settings.direct.copy")}</CopyButton></>}>
+          <CopyButton variant="secondary" text={question.uri} beforeCopyText={t("settings.direct.copy")} failedText={t("settings.direct.copyFailed")}>{t("settings.direct.copy")}</CopyButton></>}>
         <div className="flex flex-col items-center gap-4 text-center text-sm">
           <p>{t("settings.direct.scan")}</p>
           <QrCode rows={question.qr} size={2 * (question.qr.length + 2 * QR_QUIET_ZONE)} label={t("settings.direct.qr")} />
@@ -164,14 +172,16 @@ export function DirectAccessGroup({ readOnly }: { readOnly: boolean }): React.Re
       </Dialog>}
       {question?.kind === "approve" && <ConfirmDialog unprompted title={t("settings.direct.approveTitle")}
         errorTitle={t("settings.direct.failed")} onCancel={close} hideCancel
-        subject={<Message id="settings.direct.requestLocal" params={{ device: client }} />}
+        subject={host
+          ? <Message id="settings.direct.request" params={{ device: client, host }} />
+          : <Message id={target.local ? "settings.direct.requestLocal" : "settings.direct.requestUnnamed"} params={{ device: client }} />}
         message={<div className="flex flex-col gap-3"><p>{t("settings.direct.check")}</p>
           <PairingCode code={question.client.code} />
         </div>}
         confirmLabel={t("settings.direct.approve")} otherAction={{ label: t("settings.direct.reject"), onPress: () => manager.decide("reject") }}
         onConfirm={() => manager.decide("approve")} />}
       {change === "disable" && <ConfirmDialog {...confirmation} destructive title={t("settings.direct.disableTitle")}
-        subject={t("settings.direct.disconnectLocal")} message={<div className="flex flex-col gap-3">
+        subject={host ? <Message id="settings.direct.disconnect" params={{ host }} /> : t(target.local ? "settings.direct.disconnectLocal" : "settings.direct.disconnectUnnamed")} message={<div className="flex flex-col gap-3">
           {connected.length > 0 && <div><p>{t("settings.direct.disconnectList")}</p>
             <ul className="list-disc ps-5">{connected.map(({ device, name }) => <li key={device}><bdi dir="auto" className="[overflow-wrap:anywhere]">{displayName(name)}</bdi></li>)}</ul>
           </div>}

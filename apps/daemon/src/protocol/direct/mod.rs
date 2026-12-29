@@ -1,4 +1,4 @@
-//! Owner-only Direct management and the public receipt of a completed pairing.
+//! Direct management and the public receipt of a completed pairing.
 
 use serde::{Deserialize, Serialize};
 
@@ -146,6 +146,10 @@ pub struct DirectDevice {
     pub kind: DirectDeviceKind,
     /// Derived from live authenticated sessions, never persisted.
     pub connected: bool,
+    /// Present and true on the device carrying this Direct control connection. It cannot revoke itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub current: Option<bool>,
     pub paired_at: i64,
     pub last_used_at: Option<i64>,
     pub source: DirectSource,

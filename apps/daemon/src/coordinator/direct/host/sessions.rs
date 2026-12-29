@@ -33,6 +33,7 @@ impl Service {
         self.tasks.spawn(async move {
             let dispatch = (service.dispatch)(
                 state.clone(),
+                id,
                 live.clone(),
                 session.connection.clone(),
                 service.tasks.clone(),

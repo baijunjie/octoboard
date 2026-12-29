@@ -43,6 +43,18 @@ pub enum HostSettingsName {
     Settings,
 }
 
+/// The listener or authenticated transport carrying this control connection. SSH includes
+/// browsers forwarded to the owner socket. Browser is the independent loopback browser port.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessVia {
+    Local,
+    Ssh,
+    Browser,
+    Direct,
+}
+
 /// The daemon host's own facts, which a client takes from the host and never from its own
 /// platform, since the two may be different machines, and what a client gates on
 /// (`export_projects`).
@@ -73,12 +85,16 @@ pub struct HostInfo {
     /// a daemon that predates it, which exports every project of the workspace asked for whatever
     /// the request lists, so a client offers the choice of projects only where this is true.
     pub export_projects: bool,
-    /// True when this connection can read Direct status and devices. Only the local daemon
-    /// listener with the launch key permits changes. Absent means unavailable.
+    /// The access path protected from disconnection. Absent on older daemons, where remote
+    /// windows and browsers only inspect access settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub access_via: Option<AccessVia>,
+    /// True when this connection can read Direct status and devices. Absent means unavailable.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub direct_access: Option<bool>,
-    /// This local management connection can rename devices in the Direct roster.
+    /// This connection can rename devices in the Direct roster.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub direct_device_rename: Option<bool>,
@@ -114,6 +130,7 @@ impl HostInfo {
             keep_awake: facts.keep_awake,
             application,
             export_projects: true,
+            access_via: None,
             direct_access: Some(false),
             direct_device_rename: None,
             external_mcp: None,

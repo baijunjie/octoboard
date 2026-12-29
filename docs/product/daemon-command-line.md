@@ -364,8 +364,8 @@ to the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.m
 its loopback port (3369 until `--port` or Settings sets another, kept across restarts), and `browser off` closes the port
 and every connection made through it, and never closes the socket, the owner pipe or the connections made through them:
 on the desktop application's daemon it says that Allow apps to connect over SSH is a setting of its own and was not changed, on the
-server form that the socket keeps serving. On the server form the browser socket always serves and the port is off until
-`browser on` (see "Browser access" in `docs/product/server-form.md`). `browser on` asks nothing; it says where the
+server form that the socket keeps serving. On the server form the browser socket always serves. The port
+starts off and can be enabled in Settings or with `browser on` (see "Browser access" in `docs/product/server-form.md`). `browser on` asks nothing; it says where the
 browser is served, that `octoboardd address` prints the address that opens it, and what it costs, in the words of the
 Settings confirmation: on a computer other people also log in to, one of them can take the browser port while the daemon
 is not running or is restarting, and a browser that reconnects then sends them the key. A port that cannot be listened
@@ -378,8 +378,8 @@ With no daemon running, each says so and that nothing was changed, and exits wit
 record names, or whose key is not recorded, is reported as `address` reports it, with status 1. A daemon that serves no
 browser (its build embeds no UI, or it could not open its browser socket) has no setting, which is said, with status 1;
 so does a daemon with a socket and no browser port (a Linux desktop's).
-A change a connection opened by the owner key asks for is refused by the daemon, so a browser cannot turn its own
-access on or move it.
+For the controls available to a browser, see "In a remote window" in
+`docs/product/remote-access-settings.md`.
 
 ## Direct connection
 

@@ -6,7 +6,7 @@ import { AccessFailureAlert } from "./AccessFailureAlert";
 import { remoteIsAlwaysOn } from "./accessState";
 import { ReadOnlyAccessRow } from "./ReadOnlyAccessRow";
 
-/** The first rows of the App group in a remote window, where the section is read-only: the state of remote access
+/** The first rows of the App group when this connection cannot change the setting: the state of remote access
  * of the computer the window is connected to as a badge (or, where remote access is no setting there and it is always on,
  * no badge), what it allows, and the alert that says why it is on but not served while it is not. `announce` is for a
  * failure that appears after the section has painted. */

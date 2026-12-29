@@ -76,7 +76,13 @@ impl Accept for Releasable {
 pub fn serve_on(listener: impl Accept, router: axum::Router) -> ServeTask {
     let (closed, watching) = tokio::sync::watch::channel(());
     ServeTask {
-        task: accept_loop(listener, router.layer(axum::Extension(WayClosed(watching)))),
+        task: accept_loop(
+            listener,
+            router.layer(axum::Extension(WayClosed {
+                closed: watching,
+                browser_port: false,
+            })),
+        ),
         port: None,
         _closed: closed,
     }
@@ -89,13 +95,16 @@ pub fn serve_on(listener: impl Accept, router: axum::Router) -> ServeTask {
 /// lets Allow remote access and Allow browser access be turned off apart: the owner key admits
 /// the connections of both, and is let go only once both are closed.
 #[derive(Clone)]
-pub struct WayClosed(tokio::sync::watch::Receiver<()>);
+pub struct WayClosed {
+    closed: tokio::sync::watch::Receiver<()>,
+    pub(crate) browser_port: bool,
+}
 
 impl WayClosed {
     /// Resolves when the listener the request came through has been closed.
     pub async fn closed(&mut self) {
         // Nothing is ever sent: the sender going away is the close.
-        let _ = self.0.changed().await;
+        let _ = self.closed.changed().await;
     }
 }
 
@@ -108,7 +117,10 @@ pub fn serve_on_port(listener: tokio::net::TcpListener, router: axum::Router) ->
     ServeTask {
         task: accept_loop(
             Releasable(slot.clone()),
-            router.layer(axum::Extension(WayClosed(watching))),
+            router.layer(axum::Extension(WayClosed {
+                closed: watching,
+                browser_port: true,
+            })),
         ),
         port: Some(slot),
         _closed: closed,

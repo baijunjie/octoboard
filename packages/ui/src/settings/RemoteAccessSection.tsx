@@ -10,7 +10,7 @@ import { useHasPainted } from "../components/motion/useHasPainted";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import { daemonOs } from "../i18n/platformTerms";
-import { windowKind } from "../platform";
+import { accessControls } from "./remoteAccessOffered";
 import { useDaemonStore } from "../store";
 import { anyServing, hasBrowserPort, remoteIsAlwaysOn, servedBrowserAddress, servedConnection } from "./accessState";
 import { BrowserAndSshPanel } from "./BrowserAndSshPanel";
@@ -29,14 +29,13 @@ export function AccessContent({ navigation }: { navigation?: SettingsNavigation 
   return <RemoteAccessSection key={navigation?.nonce} initialTab={navigation?.section === "remote-access" ? navigation.accessTab : undefined} />;
 }
 
-/** Browsers can inspect Direct. Remote windows can also inspect browser and SSH settings. */
 export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "direct" | "ssh" } = {}): React.ReactElement {
   const [tab, setTab] = useState<"direct" | "ssh" | "mcp">(initialTab);
   const { shows, showsGroup } = useSettingsSearchFilter();
   const t = useT();
   const remoteAccess = useDaemonStore((s) => s.remoteAccess);
-  // In the local window the daemon whose section it is runs on this computer; a remote window shows no SSH server row.
-  const readOnly = windowKind() === "remote";
+  const accessVia = useDaemonStore((s) => s.host?.access_via);
+  const controls = accessControls({ platform: usePlatform(), remoteAccess, accessVia });
   const sshServer = sshServerWords(daemonOs());
   const loginOn = useRemoteLogin();
   // A failure that appears once the section has painted is announced; one already there as it opens is not.
@@ -45,20 +44,23 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
   // browser group's local address controls when the port stops serving, and the connection details' with remote access.
   useSectionRefocus([anyServing(remoteAccess), loginOn, servedBrowserAddress(remoteAccess) !== null, servedConnection(remoteAccess) !== null]);
 
-  const browser = usePlatform().kind === "browser" && !readOnly;
   const direct = useDaemonStore((s) => s.host?.direct_access === true);
-  const mcp = useDaemonStore((s) => s.host?.external_mcp === true) && !browser && !readOnly;
+  const mcp = useDaemonStore((s) => s.host?.external_mcp === true) && controls.local;
   const host = useDirectHost();
   const browserPort = hasBrowserPort(remoteAccess);
 
-  const directLead = direct ? (
+  const directLead = !host.local && controls.direct ? (
+    <SettingsLead>{host.name
+      ? <Message id="settings.remoteAccess.connected" params={{ host: <InlineReference wrap dir="auto">{host.name}</InlineReference> }} />
+      : t("settings.remoteAccess.connectedUnnamed")}</SettingsLead>
+  ) : direct ? (
     <SettingsLead>{host.local ? t("settings.direct.lead") : host.name
       ? <Message id="settings.direct.remote" params={{ host: <InlineReference wrap dir="auto">{host.name}</InlineReference> }} />
       : t("settings.direct.unnamed")}</SettingsLead>
   ) : null;
-  const directRows = direct && <DirectAccessGroup readOnly={!host.local} />;
+  const directRows = direct && <DirectAccessGroup target={host} readOnly={!controls.direct} protectDirect={!controls.directSwitch} />;
   const mcpRows = mcp && <ExternalMcpPanel />;
-  if (browser || !remoteAccess) return <>{directLead}{directRows}{mcpRows}</>;
+  if (!controls.network || !remoteAccess) return <>{directLead}{directRows}{mcpRows}</>;
   const directShown = shows("remote-access.direct");
   const sshShown = showsGroup("settings.remoteAccess.group.browsers") || showsGroup("settings.remoteAccess.group.login") || showsGroup("settings.remoteAccess.group.app") || showsGroup("settings.remoteAccess.group.key") || showsGroup("settings.remoteAccess.group.sshKey");
   const tabs = [
@@ -67,11 +69,11 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
     ...(mcp ? [{ id: "mcp", label: t("settings.externalMcp.label"), shown: shows("remote-access.mcp") }] : []),
   ];
   const selected = tabs.find((item) => item.id === tab && item.shown)?.id ?? tabs.find((item) => item.shown)?.id ?? tabs[0].id;
-  const accessRows = <BrowserAndSshPanel remoteAccess={remoteAccess} loginOn={loginOn} announce={hasPainted} readOnly={readOnly} />;
+  const accessRows = <BrowserAndSshPanel remoteAccess={remoteAccess} loginOn={loginOn} announce={hasPainted} controls={controls} />;
   return (
     <>
       {selected === "mcp" ? <SettingsLead>{t("settings.externalMcp.lead")}</SettingsLead> : directLead ?? <SettingsLead>
-        {readOnly
+        {!controls.local
           ? remoteIsAlwaysOn(remoteAccess)
             ? <Message id="settings.remoteAccess.leadRemoteServer" params={{ on: <InlineReference monospace>octoboardd browser on</InlineReference>, off: <InlineReference monospace>octoboardd browser off</InlineReference> }} />
             : <Message id="settings.remoteAccess.leadRemoteApp" />

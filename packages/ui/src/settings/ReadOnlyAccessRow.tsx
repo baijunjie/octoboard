@@ -17,7 +17,7 @@ const STATE_BADGES: Record<RemoteAccessState, { color: "success" | "danger" | "d
 const isKnownState = knownValues<RemoteAccessState>({ off: true, serving: true, failed: true });
 
 /**
- * The row that shows one way in of the computer a remote window is connected to, where the section is read-only: its
+ * The row that shows one way in when the current connection cannot change it: its
  * name, what it allows (`description`) and, in place of the Allow switch, its state as a badge: On, Off or Not working
  * (`state`, the daemon's own; the reason is the alert under the row). Nothing in it changes the access, as the owner key
  * the window is connected with may not (and turning it off would cut the window itself). `state` is omitted for a way in

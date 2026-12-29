@@ -71,7 +71,9 @@ async fn write_roster<T: Send + 'static>(
     let _guard = cancelled.clone().drop_guard();
     let mut operation = Some(apply);
     loop {
-        let writer = state.clone();
+        // A roster transaction owns its own SQLite hooks. The callback rechecks the
+        // issuer under the live claim, and any new room outlives the issuing grant.
+        let writer = state.daemon_state();
         let cancel = cancelled.clone();
         let (saved, pending) = tokio::task::spawn_blocking(move || {
             let result = writer.store.try_direct_write(|db| {
@@ -123,12 +125,13 @@ fn display(kind: DeviceKind) -> DirectDeviceKind {
     }
 }
 
-fn receipt(device: &Device, connected: bool) -> DirectDevice {
+fn receipt(device: &Device, connected: bool, current: bool) -> DirectDevice {
     DirectDevice {
         device: encode(device.grant.device),
         name: device.profile.name.clone(),
         kind: display(device.profile.kind),
         connected,
+        current: current.then_some(true),
         paired_at: device.paired_at,
         last_used_at: device.last_used_at,
         source: DirectSource {
@@ -163,7 +166,7 @@ impl Caller {
             gone,
         }
     }
-    fn current(&self) -> bool {
+    pub(crate) fn current(&self) -> bool {
         !self.gone.is_cancelled() && (self.revoked)().now_or_never().is_none()
     }
 }
@@ -179,6 +182,7 @@ struct Room {
 /// The host retains the authority to close the session and tracks every spawned stream.
 pub(crate) type Dispatch = fn(
     Arc<AppState>,
+    Id,
     CancellationToken,
     Arc<octoboard_direct::Connection>,
     TaskTracker,
@@ -455,6 +459,7 @@ impl Service {
                                     live.rooms
                                         .get(&d.grant.device)
                                         .is_some_and(|r| r.connected > 0),
+                                    caller.principal == Principal::Paired(d.grant.device),
                                 )
                             })
                             .collect(),
@@ -477,6 +482,9 @@ impl Service {
                         .position(|d| encode(d.grant.device) == *device)
                         .ok_or(Refusal::UnknownDevice)?;
                     let row = &host.devices[index];
+                    if caller.principal == Principal::Paired(row.grant.device) {
+                        return Err(Refusal::Forbidden);
+                    }
                     let token = live
                         .rooms
                         .get(&row.grant.device)

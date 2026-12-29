@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import examples from "../../../../contracts/direct/v1/management.json";
 import { CodedError } from "../errors/codedError";
 import { MACOS_MACHINE } from "../fixtures/builders";
-import type { DirectOperation, DirectResult } from "../protocol";
+import type { DirectDevice, DirectOperation, DirectResult, HostInfo } from "../protocol";
 import { applyDaemonEvent } from "../store";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { testDaemon } from "../test/testDaemon";
@@ -18,11 +18,16 @@ const tick = () => vi.advanceTimersByTimeAsync(0);
 const client = { ...examples.pending.result.client, code: "000123" };
 const device = examples.paired.device;
 
-async function setup({ direct = true, readOnly = false } = {}) {
+async function setup({ direct = true, readOnly = false, accessVia, devices = [{ ...device }] }: {
+  direct?: boolean;
+  readOnly?: boolean;
+  accessVia?: HostInfo["access_via"];
+  devices?: DirectDevice[];
+} = {}) {
   const requests: DirectOperation[] = [];
   const responses = {
     status: { ...examples.status.result, kind: "status" } as Extract<DirectResult, { kind: "status" }>,
-    devices: [{ ...device }],
+    devices,
     client: { ...client } as typeof client | null,
     refusal: "",
     roster: undefined as Promise<void> | undefined,
@@ -30,7 +35,7 @@ async function setup({ direct = true, readOnly = false } = {}) {
   };
   const expires_at = Date.now() - 3600_000;
   const daemon = testDaemon({
-    state: { host: { ...MACOS_MACHINE.host, direct_access: direct }, connectionState: "open" },
+    state: { host: { ...MACOS_MACHINE.host, access_via: accessVia, direct_access: direct, direct_device_rename: true }, connectionState: "open" },
     request: async (body) => {
       if (body.type !== "direct") throw new Error();
       const { operation } = body;
@@ -94,6 +99,51 @@ it("reads direct status and devices without sending changes in a read-only view"
   stop();
 
   expect(new Set(requests.map((operation) => operation.kind))).toEqual(new Set(["list", "status"]));
+});
+
+it("blocks disconnection of the current direct device but allows renaming it and revoking another device", async () => {
+  const current = { ...device, current: true };
+  const other = { ...device, device: "other" };
+  const { manager, requests, responses, stop } = await setup({ accessVia: "direct", devices: [current, other] });
+  const revision = responses.status.revision;
+  for (const change of ["disable", current] as const) {
+    manager.ask(change);
+    expect(manager.snapshot().question).toBeUndefined();
+    await manager.confirm();
+  }
+  expect(requests.map((operation) => operation.kind).sort()).toEqual(["list", "status"]);
+
+  const name = "Travel computer";
+  manager.askRename(current);
+  await manager.rename(name);
+  expect(requests).toContainEqual({ kind: "rename", device: current.device, name, revision });
+  manager.ask(other);
+  await manager.confirm();
+  expect(requests).toContainEqual({ kind: "revoke", device: other.device, revision });
+  stop();
+});
+
+it("abandons a revoke awaiting the roster when a new connection uses the target device", async () => {
+  const { manager, requests, store, responses, stop } = await setup({ accessVia: "ssh" });
+  let finishRead!: () => void;
+  responses.roster = new Promise<void>((resolve) => { finishRead = resolve; });
+  manager.ask(device);
+  expect(manager.snapshot().question?.kind).toBe("change");
+  const revoke = manager.confirm();
+
+  const current = { ...device, current: true };
+  responses.devices = [current];
+  store.setState((s) => ({
+    host: { ...s.host!, access_via: "direct" },
+    snapshotEpoch: s.snapshotEpoch + 1,
+  }));
+  finishRead();
+  await revoke;
+  await manager.refresh();
+  expect(manager.snapshot().overview?.devices).toEqual([current]);
+  expect(manager.snapshot().question).toBeUndefined();
+  expect(requests.some((op) => op.kind === "revoke")).toBe(false);
+  stop();
 });
 
 it.each(["approve", "reject"] as const)("echoes the exact observed exchange once on %s", async (kind) => {

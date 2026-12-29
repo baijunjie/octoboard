@@ -31,7 +31,7 @@ async fn the_setting_opens_and_closes_the_owner_socket_while_the_daemon_runs() {
     assert!(!browser::socket::path_in(&data).exists());
     assert!(!state.owner_key.is_held());
 
-    state.remote_access.set(&state, true).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
     assert!(state.store.allow_remote_access().unwrap());
     let on = state.remote_access.info(&state).unwrap();
     let Event::RemoteAccessUpdated { remote_access } = events.recv().await.unwrap() else {
@@ -73,7 +73,7 @@ async fn the_setting_opens_and_closes_the_owner_socket_while_the_daemon_runs() {
         .admit(Some(&format!("key={key}")))
         .expect("admitted");
 
-    state.remote_access.set(&state, false).unwrap();
+    state.remote_access.set(&state, false, None).unwrap();
     assert!(!state.store.allow_remote_access().unwrap());
     let off = state.remote_access.info(&state).unwrap();
     assert_eq!(off.state, RemoteAccessState::Off);
@@ -88,7 +88,7 @@ async fn the_setting_opens_and_closes_the_owner_socket_while_the_daemon_runs() {
         .await
         .expect("turning it off cuts off what the key opened");
 
-    state.remote_access.set(&state, true).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
     assert_eq!(state.owner_key.current().as_deref(), Some(key.as_str()));
     assert!(socket_takes(&data, &key).await.unwrap());
     drop(state.remote_access.close());
@@ -106,14 +106,14 @@ async fn a_rotation_replaces_the_address() {
     state
         .remote_access
         .serve_clients(crate::server::browser_router(state.clone()));
-    let refused = state.remote_access.rotate(&state).unwrap_err();
+    let refused = state.remote_access.rotate(&state, None).unwrap_err();
     assert_eq!(code_of(&refused), error_code::REMOTE_ACCESS_UNAVAILABLE);
     if !private {
         return;
     }
-    state.remote_access.set(&state, true).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
     let old = state.owner_key.current().unwrap();
-    state.remote_access.rotate(&state).unwrap();
+    state.remote_access.rotate(&state, None).unwrap();
     let new = state.owner_key.current().unwrap();
     assert_ne!(old, new);
     let info = state.remote_access.info(&state).unwrap();
@@ -159,7 +159,7 @@ async fn a_build_without_a_ui_says_so() {
     state
         .remote_access
         .begin_with(&state, data.clone(), false, WayIn::Socket);
-    state.remote_access.set(&state, true).unwrap();
+    state.remote_access.set(&state, true, None).unwrap();
     let info = state.remote_access.info(&state).unwrap();
     assert_eq!(info.state, RemoteAccessState::Failed);
     assert!(matches!(
@@ -176,12 +176,12 @@ async fn a_build_without_a_ui_says_so() {
 async fn a_daemon_on_its_own_offers_no_remote_access() {
     let (state, _dir) = app_state_for_sockets("remote-access-alone");
     assert_eq!(state.remote_access.info(&state), None);
-    let set = state.remote_access.set(&state, true).unwrap_err();
+    let set = state.remote_access.set(&state, true, None).unwrap_err();
     assert_eq!(code_of(&set), error_code::REMOTE_ACCESS_UNAVAILABLE);
     assert!(
         !state.store.allow_remote_access().unwrap(),
         "nothing stored"
     );
-    let rotate = state.remote_access.rotate(&state).unwrap_err();
+    let rotate = state.remote_access.rotate(&state, None).unwrap_err();
     assert_eq!(code_of(&rotate), error_code::REMOTE_ACCESS_UNAVAILABLE);
 }

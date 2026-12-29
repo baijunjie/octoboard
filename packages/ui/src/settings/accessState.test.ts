@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { remoteAccessOf } from "../fixtures/builders";
 import type { RemoteAccess } from "../protocol";
-import { offersConnectionHosts, remoteIsAlwaysOn, servedConnection } from "./accessState";
+import { anyServing, offersConnectionHosts, remoteIsAlwaysOn, servedConnection } from "./accessState";
 
 const DETAILS = { text: "octoboard+ssh://me@host:22", qr: ["1"] };
 /** A daemon that predates `remote_setting`, which omits it. */
@@ -38,4 +38,15 @@ it("says a daemon gives the connection details at a host of the client's choosin
   expect(offersConnectionHosts(remoteAccessOf({ remote_setting: false }))).toBe(true);
   expect(offersConnectionHosts(older({}))).toBe(false);
   expect(offersConnectionHosts(null)).toBe(false);
+});
+
+it.each([
+  { name: "a server with an owner socket", access: remoteAccessOf({ remote_setting: false, connection: DETAILS }), holdsKey: true },
+  { name: "a server without a connection", access: remoteAccessOf({ remote_setting: false }), holdsKey: false },
+  { name: "remote access serving", access: remoteAccessOf({ state: "serving" }), holdsKey: true },
+  { name: "browser access serving", access: remoteAccessOf({ browser_state: "serving" }), holdsKey: true },
+  { name: "both ways disabled on a desktop", access: remoteAccessOf(), holdsKey: false },
+  { name: "a daemon with no access information", access: null, holdsKey: false },
+])("tells whether $name has any connection that uses the owner key", ({ access, holdsKey }) => {
+  expect(anyServing(access)).toBe(holdsKey);
 });

@@ -430,9 +430,9 @@ function inRemoteWindow() {
 it.each([
   ["the application's window, for a daemon that offers it", { remoteAccess: remoteAccessOf(), remoteLogin: true }, true],
   ["the application's window, for a daemon with a browser port", { remoteAccess: remoteAccessOf({ browser_port: 3369 }), remoteLogin: true }, true],
-  ["a browser, whose adapter has none of the shell's capabilities", { remoteAccess: remoteAccessOf() }, false],
+  ["an older daemon in a desktop adapter without Remote Login", { remoteAccess: remoteAccessOf() }, false],
   ["a daemon that offers none", { remoteLogin: true }, false],
-] as const)("lists the Access section, between Permissions and Notifications, in the application's own window for a daemon that offers remote access, and never in a browser: %s", async (_name, updating, listed) => {
+] as const)("lists the Access section, between Permissions and Notifications, in the application's own window for an older daemon that offers remote access: %s", async (_name, updating, listed) => {
   mount({ nonce: 1, section: "general", addAgent: false }, 1440, MAC_HOST, updating as Updating);
   await act(async () => {});
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);

@@ -62,7 +62,7 @@ pub use extensions::*;
 pub use fields::*;
 pub use git_workflow::*;
 pub use history::*;
-pub use host::HostInfo;
+pub use host::{AccessVia, HostInfo};
 pub use interaction::*;
 pub use mcp_inventory::*;
 pub use memory::*;

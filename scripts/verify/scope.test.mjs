@@ -165,6 +165,7 @@ const CASES = [
   ["packages/ui/src/styles/surfaces.css", ["verify", "ui", "daemon", "ios"]],
   ["apps/desktop/scripts/native-localizations.mjs", ["verify", "desktop", "ios"]],
   ["apps/desktop/src-tauri/icons/AppIcon.icon/icon.json", ["verify", "native", "ios"]],
+  ["apps/daemon/testdata/access_controls_cases.json", ["verify", "ui", "daemon"]],
   ["apps/daemon/testdata/session_title_cases.json", ["verify", "ui", "daemon", "ios"]],
   ["apps/daemon/testdata/connector_field_cases.json", ["verify", "ui", "daemon", "ios"]],
   ["apps/daemon/testdata/transfer_scope_cases.json", ["verify", "ui", "daemon", "ios"]],

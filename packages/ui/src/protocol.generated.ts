@@ -14,6 +14,12 @@ export const PROTOCOL_GENERATION = 9;
 export type Received<T extends string> = T | (string & {});
 
 /**
+ * The listener or authenticated transport carrying this control connection. SSH includes
+ * browsers forwarded to the owner socket. Browser is the independent loopback browser port.
+ */
+export type AccessVia = "local" | "ssh" | "browser" | "direct";
+
+/**
  * A named config directory of one agent, kept once for the whole application and referred to by
  * id wherever a config directory is referred to — a workspace's per-agent setting, a session's own
  * copy of it. Every agent also has a *default* account, which is not a row here: it is the state
@@ -1958,6 +1964,10 @@ export type DirectDevice = {
    * Derived from live authenticated sessions, never persisted.
    */
   connected: boolean,
+  /**
+   * Present and true on the device carrying this Direct control connection. It cannot revoke itself.
+   */
+  current?: boolean,
   paired_at: number,
   last_used_at: number | null,
   source: DirectSource,
@@ -4367,12 +4377,16 @@ export type HostInfo = {
    */
   export_projects: boolean,
   /**
-   * True when this connection can read Direct status and devices. Only the local daemon
-   * listener with the launch key permits changes. Absent means unavailable.
+   * The access path protected from disconnection. Absent on older daemons, where remote
+   * windows and browsers only inspect access settings.
+   */
+  access_via?: Received<AccessVia>,
+  /**
+   * True when this connection can read Direct status and devices. Absent means unavailable.
    */
   direct_access?: boolean,
   /**
-   * This local management connection can rename devices in the Direct roster.
+   * This connection can rename devices in the Direct roster.
    */
   direct_device_rename?: boolean,
   /**
@@ -6372,6 +6386,7 @@ export type RemoteAccess = {
    * it is), else while `state` is `serving` and the daemon has an owner socket (the port is the
    * one the socket's forward binds on the browser's machine, which stays the same across
    * launches, so the address can be bookmarked); null otherwise.
+   * Never sent to a Direct client, since it includes the owner key.
    */
   address: string | null,
   /**
