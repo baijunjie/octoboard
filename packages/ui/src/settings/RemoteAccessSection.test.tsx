@@ -383,12 +383,19 @@ it("shows only the daemon's own words for a failure reason this build does not k
   expect(document.body.textContent).toContain("the socket could not be served for a new reason");
 });
 
-it("shows Remote Login on, or off with the way to System Settings, worded for another device's app only", async () => {
+it.each([
+  ["macOS", DESKTOP, "Open System Settings"],
+  ["Windows", WINDOWS, "Open Settings"],
+] as const)("keeps the settings shortcut when the SSH server is on in %s", async (_os, platform, buttonLabel) => {
   loginStatus.mockResolvedValue(true);
-  const on = await mount(SERVING);
-  expect(on.container.textContent).toContain("On");
-  expect(buttonNamed(on.container, "Open System Settings")).toBeUndefined();
+  const { container } = await mount(BROWSER_OFF, platform);
+  const row = container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
+  expect(row.textContent).toContain("On");
+  await click(buttonNamed(row, buttonLabel));
+  expect(openLoginSettings).toHaveBeenCalledOnce();
+});
 
+it("shows Remote Login off with the way to System Settings, worded for another device's app only", async () => {
   loginStatus.mockResolvedValue(false);
   const off = await mount(SERVING);
   const offRow = off.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;

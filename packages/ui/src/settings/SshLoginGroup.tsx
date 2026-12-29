@@ -61,7 +61,8 @@ export function SshLoginGroup({ loginOn, readOnly, details, browserPort }: {
   );
 
   const loginRow = !readOnly && <SettingRow
-    compact
+    compact={loginOn !== true}
+    wrapControls={loginOn === true}
     searchId="remote-access.remote-login"
     label={t(sshServer.label)}
     status={loginOn !== true && (
@@ -69,16 +70,17 @@ export function SshLoginGroup({ loginOn, readOnly, details, browserPort }: {
     )}
     description={t(browserPort ? "settings.remoteAccess.sshBoth" : "settings.remoteAccess.sshApp")}
   >
-    {loginOn === true ? (
-      <StatusBadge size="lg" color="success" variant="soft" separated={false} className="inline-flex items-center gap-1">
-        <CircleCheck size={16} />
-        {t("settings.remoteAccess.remoteLogin.on")}
-      </StatusBadge>
-    ) : (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {loginOn === true && (
+        <StatusBadge size="lg" color="success" variant="soft" separated={false} className="inline-flex items-center gap-1">
+          <CircleCheck size={16} />
+          {t("settings.remoteAccess.remoteLogin.on")}
+        </StatusBadge>
+      )}
       <Button size="sm" variant="secondary" focusOnPress={false} onPress={() => void openRemoteLoginSettings()}>
         {t("settings.remoteAccess.remoteLogin.openSettings")}
       </Button>
-    )}
+    </div>
   </SettingRow>;
   if (readOnly && !details) return null;
   return <SettingsGroup title="settings.remoteAccess.group.login">{loginRow}{passwordRow}</SettingsGroup>;

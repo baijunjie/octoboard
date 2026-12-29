@@ -158,7 +158,7 @@ to this one; where the daemon has a browser port, that access through the applic
 that both another computer's application and a browser log in to this one over SSH).
 When the server is off or its status is unknown, the status and directions appear above the description.
 
-- **On** (on Windows, running): a badge saying so.
+- **On** (on Windows, running): a status badge beside a button that opens the system's settings.
 - **Off** (on Windows, not running or not installed): a line saying how to turn it on in the system's settings — on
   macOS under General, then Sharing, then Remote Login; on Windows by adding OpenSSH Server under System, then Optional
   features, then starting the OpenSSH SSH Server service in Services and setting it to start automatically — with a
