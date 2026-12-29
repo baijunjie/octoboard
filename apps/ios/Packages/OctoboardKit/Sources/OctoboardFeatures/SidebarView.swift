@@ -137,15 +137,7 @@ struct SidebarView: View {
         LucideIcon.squareActivity.actionIcon()
           .frame(width: 34, height: 36)
           .overlay(alignment: .topTrailing) {
-            Text(verbatim: l.countBadge(count))
-              .font(.system(size: 10, weight: .bold).monospacedDigit())
-              .foregroundStyle(Color("StatusGlyph/success-foreground", bundle: .main))
-              .lineLimit(1)
-              .padding(.horizontal, 3)
-              .frame(minWidth: 14, minHeight: 14)
-              .background(Color("StatusGlyph/success", bundle: .main), in: Capsule())
-              .accessibilityHidden(true)
-              .allowsHitTesting(false)
+            SidebarCountBadge(count: count)
           }
           .drawingGroup()
           .padding(.horizontal, -7)
@@ -656,11 +648,29 @@ struct WorkspaceMenuSummary: Equatable {
   }
 }
 
+private struct SidebarCountBadge: View {
+  let count: Int
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    Text(verbatim: l.countBadge(count))
+      .font(.system(size: 10, weight: .bold).monospacedDigit())
+      .foregroundStyle(Color("StatusGlyph/success-foreground", bundle: .main))
+      .lineLimit(1)
+      .fixedSize()
+      .padding(.horizontal, 4)
+      .frame(minWidth: 16, minHeight: 16)
+      .background(Color("StatusGlyph/success", bundle: .main), in: Capsule())
+      .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1))
+      .accessibilityHidden(true)
+      .allowsHitTesting(false)
+  }
+}
+
 /// The top-trailing mark uses solid colors so the avatar and toolbar material don't show through.
 struct WorkspaceAvatar: View {
   let workspace: ControlOutput.Workspace?
   var badge: WorkspaceBadge?
-  @Environment(\.localizer) private var l
 
   var body: some View {
     WorkspaceTile(
@@ -669,7 +679,6 @@ struct WorkspaceAvatar: View {
     .overlay(alignment: .topTrailing) {
       if let badge {
         mark(badge)
-          .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
           .offset(Self.corner)
           .accessibilityHidden(true)
       }
@@ -714,15 +723,9 @@ struct WorkspaceAvatar: View {
     switch badge {
     case .waiting:
       Circle().fill(Color.orange).frame(width: 18, height: 18)
+        .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
     case .count(let count):
-      Text(verbatim: l.countBadge(count))
-        .font(.system(size: 11, weight: .bold).monospacedDigit())
-        .foregroundStyle(Color.white)
-        .lineLimit(1)
-        .fixedSize()
-        .padding(.horizontal, 4)
-        .frame(minWidth: 18, minHeight: 18)
-        .background(Color(.sRGB, red: 0, green: 0.38, blue: 0.21, opacity: 1), in: Capsule())
+      SidebarCountBadge(count: count)
     }
   }
 }
