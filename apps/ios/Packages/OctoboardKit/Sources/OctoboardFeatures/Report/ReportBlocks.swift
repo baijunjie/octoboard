@@ -161,7 +161,7 @@ struct ReportImageViewer: View {
       .navigationTitle(Text(verbatim: name))
       .navigationBarTitleDisplayModeInline()
       .toolbar {
-        ToolbarItem(placement: .topBarTrailingCompat) {
+        ToolbarItem(placement: .cancellationAction) {
           CloseButton { dismiss() }
         }
       }

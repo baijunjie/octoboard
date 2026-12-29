@@ -54,7 +54,7 @@ struct ProcessesOverviewScreen: View {
       .navigationTitle(l.shared("panel.processes.name"))
       .navigationBarTitleDisplayModeInline()
       .toolbar {
-        ToolbarItem(placement: .topBarTrailingCompat) {
+        ToolbarItem(placement: .cancellationAction) {
           CloseButton { sheets?.dismiss() }
         }
       }

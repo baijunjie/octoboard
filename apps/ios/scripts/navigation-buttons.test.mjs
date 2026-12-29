@@ -46,3 +46,19 @@ test("the close button of a toast takes its target in the label", () => {
 test("no close button takes the prominent confirmation placement", () => {
   assert.deepEqual(filesWith(/placement: \.confirmationAction\) \{\s*CloseButton\b/), []);
 });
+
+test("single-view sheets put Close at the leading cancellation placement", () => {
+  for (const file of [
+    "Activity/ProcessesOverviewScreen.swift",
+    "CommandFailureSheet.swift",
+    "Questions/QuestionContent.swift",
+    "Report/ReportBlocks.swift",
+    "Settings/SettingRows.swift",
+  ]) {
+    const source = readFileSync(root + features + file, "utf8");
+    assert.match(source, /placement: \.cancellationAction\) \{\s*CloseButton\b/, file);
+    assert.doesNotMatch(source, /placement: \.topBarTrailingCompat\) \{\s*CloseButton\b/, file);
+  }
+  const diagnostics = readFileSync(root + features + "CommandFailureSheet.swift", "utf8");
+  assert.match(diagnostics, /placement: \.topBarTrailingCompat\) \{\s*Button\(l\.shared\("common\.copy"\)/);
+});

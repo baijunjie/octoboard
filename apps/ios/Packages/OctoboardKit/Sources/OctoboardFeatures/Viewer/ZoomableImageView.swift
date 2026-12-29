@@ -7,6 +7,8 @@ struct ZoomableImageView: View {
   var image: PlatformImage
   /// The file's name, which names the image for VoiceOver.
   var name: String
+  var onPage: ((Int) -> Void)? = nil
+  @Environment(\.layoutDirection) private var direction
   @State private var zoom: CGFloat = 1
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @GestureState private var pinch: CGFloat = 1
@@ -30,6 +32,14 @@ struct ZoomableImageView: View {
         MagnifyGesture()
           .updating($pinch) { value, state, _ in state = value.magnification }
           .onEnded { value in zoom = min(max(zoom * value.magnification, 1), limit) }
+      )
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 24).onEnded { value in
+          let delta = value.translation
+          guard abs(delta.width) >= 44, abs(delta.width) > abs(delta.height) * 1.5 else { return }
+          onPage?((delta.width < 0) == (direction == .leftToRight) ? 1 : -1)
+        },
+        isEnabled: onPage != nil && zoom == 1 && pinch == 1
       )
       .onTapGesture(count: 2) {
         withAnimation(reduceMotion ? nil : .default) { zoom = zoom > 1 ? 1 : min(3, limit) }

@@ -93,63 +93,115 @@ struct QuestionSelection: View {
 
 struct QuestionImages: View {
   let images: [ControlOutput.QuestionImage]
-  @State private var index = 0
-  @State private var preview = false
-  @Environment(\.localizer) private var l
+  let open: (Int) -> Void
 
   var body: some View {
     LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 12)], spacing: 12) {
       ForEach(images.indices, id: \.self) { position in
         let image = images[position]
-        Button {
-          index = position
-          preview = true
+        let caption = TextMarkdown.withoutMarks(image.description)
+        DimmingTapButton(name: caption) {
+          open(position)
         } label: {
           VStack(spacing: 6) {
             QuestionImage(image: image, zoom: false)
               .frame(maxWidth: .infinity).frame(height: 104)
               .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-            Text(verbatim: TextMarkdown.withoutMarks(image.description)).font(.footnote).lineLimit(
-              2, reservesSpace: true)
+            Text(verbatim: caption).font(.footnote).lineLimit(2, reservesSpace: true)
           }
-        }
-        .buttonStyle(.plain).accessibilityLabel(Text(verbatim: TextMarkdown.withoutMarks(image.description)))
-      }
-    }
-    .toastSheet(isPresented: $preview) {
-      NavigationStack {
-        VStack {
-          QuestionImage(image: images[index], zoom: true).id(index)
-          Text(verbatim: TextMarkdown.withoutMarks(images[index].description)).font(.subheadline).padding(.horizontal)
-          if images.count > 1 {
-            HStack {
-              Button(l.shared("report.previous")) { index -= 1 }.disabled(index == 0)
-              Spacer()
-              Text(verbatim: "\(index + 1) / \(images.count)").monospacedDigit()
-              Spacer()
-              Button(l.shared("report.next")) { index += 1 }.disabled(index + 1 >= images.count)
-            }.padding()
-          }
-        }
-        .navigationBarTitleDisplayModeInline()
-        .toolbar {
-          ToolbarItem(placement: .topBarTrailingCompat) { CloseButton { preview = false } }
+          .contentShape(Rectangle())
         }
       }
     }
   }
 }
 
+struct QuestionImagePreview: View {
+  let images: [ControlOutput.QuestionImage]
+  @State var index: Int
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    NavigationStack {
+      previewContent
+        .navigationTitle(Text(verbatim: caption))
+        .navigationBarTitleDisplayModeInline()
+        .toolbar {
+          ToolbarItem(placement: .principal) {
+            SidebarText(caption).font(.headline).accessibilityAddTraits(.isHeader)
+          }
+          ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+        }
+        .onChange(of: images.count, initial: true) {
+          if !images.indices.contains(index) { dismiss() }
+        }
+    }
+  }
+
+  private var caption: String {
+    images.indices.contains(index) ? TextMarkdown.withoutMarks(images[index].description) : ""
+  }
+
+  private var previewContent: some View {
+    VStack {
+      if images.indices.contains(index) {
+        let image = images[index]
+        QuestionImage(image: image, zoom: true, onPage: images.count > 1 ? { step in move(step) } : nil)
+          .id(index)
+        if images.count > 1 {
+          HStack {
+            pageButton(.chevronLeft, label: l.shared("report.previous"), step: -1)
+            Spacer()
+            Text(verbatim: l.shared("report.position", l.number(index + 1), l.number(images.count)))
+              .foregroundStyle(.secondary)
+              .monospacedDigit()
+              .environment(\.layoutDirection, .leftToRight)
+            Spacer()
+            pageButton(.chevronRight, label: l.shared("report.next"), step: 1)
+          }
+          .padding(.horizontal)
+          .padding(.bottom, 8)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func pageButton(_ icon: LucideIcon, label: String, step: Int) -> some View {
+    let button = Button {
+      move(step)
+    } label: {
+      icon.actionIcon().flipsForRightToLeftLayoutDirection(true)
+        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    }
+    .accessibilityLabel(label)
+    .disabled(!images.indices.contains(index + step))
+
+    if #available(iOS 26, macOS 26, *) {
+      button.buttonStyle(.glass).buttonBorderShape(.circle)
+    } else {
+      button
+    }
+  }
+
+  private func move(_ step: Int) {
+    guard images.indices.contains(index + step) else { return }
+    index += step
+  }
+}
+
 private struct QuestionImage: View {
   let image: ControlOutput.QuestionImage
   let zoom: Bool
+  var onPage: ((Int) -> Void)? = nil
   @State private var loaded: PlatformImage?
 
   var body: some View {
     Group {
       if let loaded {
         if zoom {
-          ZoomableImageView(image: loaded, name: TextMarkdown.withoutMarks(image.description))
+          ZoomableImageView(image: loaded, name: TextMarkdown.withoutMarks(image.description), onPage: onPage)
         } else {
           Image(platform: loaded).resizable().scaledToFit()
         }

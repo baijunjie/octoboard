@@ -83,13 +83,13 @@ struct CommandFailureSheet: View {
             Text(verbatim: item.failure.device).font(.caption).foregroundStyle(.secondary).lineLimit(1)
           }
         }
-        ToolbarItem(placement: .topBarLeadingCompat) {
+        ToolbarItem(placement: .topBarTrailingCompat) {
           Button(l.shared("common.copy"), lucide: .copy) {
             copyToPasteboard(item.output)
             toasts?.success(kind: "copied", l.shared("common.copied"))
           }
         }
-        ToolbarItem(placement: .topBarTrailingCompat) {
+        ToolbarItem(placement: .cancellationAction) {
           CloseButton { dismiss() }
         }
       }

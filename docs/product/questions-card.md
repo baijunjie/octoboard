@@ -307,12 +307,23 @@ viewer (see "Selecting and copying" in `docs/product/file-viewer.md`).
 
 ### Images
 
-A question's images form a row of tiles that wraps onto more lines, never scrolling sideways. Every tile is the same
-**160 px** wide, **4:3** box, the image contained in it, on a dark grey ground in both themes. Under each, its caption is
-one line, faded where it is cut, with the full text as a tooltip while it is cut. Pressing a tile opens the image in the
-image dialog, which steps through the question's images (see "The image dialog" in
-`docs/product/report-page-components.md`). Only images embedded in the set are drawn, so nothing is fetched to show
-them. The iOS app draws none of more than 100 million pixels: its tile stays empty above the caption.
+Only images embedded in the set are drawn, so nothing is fetched to show them.
+
+**On desktop and web**, a question's images form a row of tiles that wraps onto more lines, never scrolling sideways.
+Every tile is the same **160 px** wide, **4:3** box, the image contained in it, on a dark grey ground in both themes.
+Under each, its caption is one line, faded where it is cut, with the full text as a tooltip while it is cut.
+Pressing a tile opens the image in the image dialog, which steps through the question's images (see "The image
+dialog" in `docs/product/report-page-components.md`).
+
+**In the iOS app**, tapping a tile opens a preview. The top bar shows the current image's caption as its title
+and Close at the leading end. Scroll the title horizontally to read a long caption. The title changes with the image.
+For images over 100 million pixels the tile stays empty above the caption.
+
+- With several images, arrows below the image flank the current image number and total. The previous arrow is
+  disabled on the first image and the next arrow on the last. A single image has no arrows or count.
+- At the initial zoom, swipe horizontally to change images. The arrows and swipe directions mirror
+  in right-to-left layouts. Pinch or double-tap to zoom. While zoomed in, dragging pans the image and the arrows
+  still change images. Each image opens fitted to the preview, even when revisited.
 
 ### The written field
 

@@ -38,7 +38,7 @@ private struct FieldHelpButton: View {
         .scrollEdgeFade()
         .navigationBarTitleDisplayModeInline()
         .toolbar {
-          ToolbarItem(placement: .topBarTrailingCompat) {
+          ToolbarItem(placement: .cancellationAction) {
             CloseButton { presented = false }
           }
         }

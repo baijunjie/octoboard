@@ -18,11 +18,16 @@ struct QuestionFields: View {
   @State private var lastEditor: String?
   @State private var quoteTarget: String?
   @State private var selecting = false
+  @State private var preview: ImageSelection?
   @State private var focusOnDismiss: String?
   @FocusState private var typing: String?
 
   /// What sets the page's introduction and each field with its card apart from the next.
   private static let groupSpacing: CGFloat = 24
+
+  private struct ImageSelection: Identifiable {
+    let id: Int
+  }
 
   private var heading: String { question.title ?? question.fields.first?.input?.label ?? "" }
   private var detail: String? {
@@ -77,6 +82,10 @@ struct QuestionFields: View {
       }
     ) {
       QuestionSelection(text: visibleText, selection: selection)
+    }
+    // The form can replace its section header, so keep the presentation and its selection on the page.
+    .toastSheet(item: $preview) { selection in
+      QuestionImagePreview(images: question.images, index: selection.id)
     }
     .onChange(of: typing) { old, _ in
       guard let old else { return }
@@ -193,7 +202,8 @@ struct QuestionFields: View {
       }
       .headerContextMenu(selectionActions)
       if !question.images.isEmpty {
-        QuestionImages(images: question.images).accessibilityRemoveTraits(.isHeader)
+        QuestionImages(images: question.images) { preview = ImageSelection(id: $0) }
+          .accessibilityRemoveTraits(.isHeader)
       }
     }
   }
