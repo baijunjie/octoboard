@@ -9,6 +9,7 @@ use std::ops::ControlFlow;
 use std::path::Path;
 
 use crate::adapter::AgentProvider;
+use crate::messaging::texts::is_notice_title;
 use crate::protocol::RecordTitles;
 use crate::records::line_file::{self, Change, LineFile};
 
@@ -55,7 +56,7 @@ impl Titles {
             }
         })
         .ok()?;
-        found
+        found.filter(|text| !is_notice_title(text))
     }
 
     /// Takes the small JSON file that names a conversation.
@@ -81,7 +82,14 @@ impl Titles {
                 .map(str::to_owned)
                 .or_else(|| self.named.as_ref().map(|(_, text)| text.clone()))
                 .or_else(|| stored.named.clone()),
-            prompt: self.prompt.clone().or_else(|| stored.prompt.clone()),
+            // A resumed segment can start with the switch notice. Keep that first slot
+            // occupied so a later follow-up cannot displace the original prompt either.
+            prompt: self
+                .prompt
+                .as_ref()
+                .filter(|text| !is_notice_title(text))
+                .cloned()
+                .or_else(|| stored.prompt.clone()),
         }
     }
 }
@@ -138,7 +146,7 @@ impl SharedTitles {
 
 /// A title an agent's record names the conversation with, on one line and bounded.
 fn named_title(text: &str) -> Option<String> {
-    tidy(text, MAX_NAMED_CHARS)
+    tidy(text, MAX_NAMED_CHARS).filter(|name| !is_notice_title(name))
 }
 
 /// A stand-in title from a prompt: its first line that is not a markdown heading, on one line and
@@ -282,6 +290,49 @@ mod tests {
         shared.refresh(adapter, &path, wanted(&[renamed]));
         assert_eq!(shared.name(mutex), None, "no longer asked for");
         assert_eq!(shared.name(renamed), Some("Renamed with /rename"));
+    }
+
+    #[test]
+    fn an_account_switch_notice_cannot_rename_the_record() {
+        let adapter = provider(AgentId::CODEX);
+        let rollout =
+            std::fs::read_to_string(capture("titles_codex_0.142.5_rollout.jsonl")).unwrap();
+        let user_message = rollout
+            .lines()
+            .find(|line| line.contains("Fix the flaky test"))
+            .unwrap();
+        let mut resumed: serde_json::Value = serde_json::from_str(user_message).unwrap();
+        resumed["payload"]["message"] = serde_json::Value::String(
+            "Message from Octoboard: your Codex account 2 reached its usage limit, so Octoboard switched you."
+                .to_owned(),
+        );
+        let resumed = resumed.to_string();
+        let mut titles = Titles::default();
+        titles.fold_line(adapter, &resumed);
+        titles.fold_line(adapter, user_message);
+        let original = RecordTitles {
+            named: None,
+            prompt: Some("Diagnose the build failure".to_owned()),
+        };
+        assert_eq!(titles.merged(None, &original), original);
+
+        let path = crate::test_support::ScratchFile::new("switch-notice-titles", "rollout.jsonl");
+        std::fs::write(&path, format!("{resumed}\n{user_message}\n")).unwrap();
+        assert_eq!(Titles::first_prompt_of(adapter, &path), None);
+    }
+
+    #[test]
+    fn an_indexed_switch_notice_cannot_replace_the_existing_name() {
+        let adapter = provider(AgentId::CODEX);
+        let index = std::fs::read_to_string(capture("titles_codex_0.163.0_index.jsonl")).unwrap();
+        let notice = "Message from Octoboard: your Codex account 2 reached its usage limit…";
+        let path = crate::test_support::ScratchFile::new("switch-notice-index", "index.jsonl");
+        std::fs::write(&path, index.replace("Renamed with /rename", notice)).unwrap();
+
+        let id = "01a143fc-9184-7b70-9728-4b5e3cefaefd";
+        let mut shared = SharedTitles::default();
+        shared.refresh(adapter, &path, HashSet::from([id.to_owned()]));
+        assert_eq!(shared.name(id), Some("Set terminal title"));
     }
 
     #[test]

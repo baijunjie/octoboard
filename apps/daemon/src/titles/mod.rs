@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::adapter::provider;
 use crate::hostfs::lexically_normalise;
+use crate::messaging::texts::is_notice_title;
 use crate::protocol::{AgentId, RecordTitles};
 
 /// The title to show for a session, `None` when nothing says what it is about. `names` yields the
@@ -20,7 +21,7 @@ pub fn resolve(
     records: &RecordTitles,
     names: impl FnOnce() -> Vec<String>,
 ) -> Option<String> {
-    if let Some(named) = &records.named {
+    if let Some(named) = records.named.as_ref().filter(|name| !is_notice_title(name)) {
         return Some(named.clone());
     }
     raw.and_then(|raw| {
@@ -30,7 +31,9 @@ pub fn resolve(
         } else {
             Vec::new()
         };
-        adapter.task_title(raw, &names)
+        adapter
+            .task_title(raw, &names)
+            .filter(|task| !is_notice_title(task))
     })
     .or_else(|| {
         // A handoff's instructions do not name the task. A saved stand-in may already contain
@@ -38,6 +41,7 @@ pub fn resolve(
         records
             .prompt
             .as_ref()
+            .filter(|prompt| !is_notice_title(prompt))
             .filter(|prompt| !prompt.starts_with(crate::messaging::texts::TAKEOVER_OPENING))
             .cloned()
     })
@@ -128,6 +132,32 @@ mod tests {
                 Some("Repair the build pipeline")
             );
         }
+    }
+
+    #[test]
+    fn previously_saved_switch_notices_yield_to_real_titles() {
+        let notice = "Message from Octoboard: your Codex account 2 reached its usage limit…";
+        let terminal = format!("| {notice} | project");
+        let resolve = |raw, titles: &RecordTitles| {
+            resolve(AgentId::CODEX, raw, titles, || vec!["project".to_owned()])
+        };
+        assert_eq!(
+            resolve(
+                Some(&terminal),
+                &records(Some(notice), Some("Fix the build"))
+            )
+            .as_deref(),
+            Some("Fix the build")
+        );
+        assert_eq!(
+            resolve(
+                Some("Review build logs | project"),
+                &records(Some(notice), Some(notice))
+            )
+            .as_deref(),
+            Some("Review build logs")
+        );
+        assert_eq!(resolve(None, &records(Some(notice), Some(notice))), None);
     }
 
     #[test]

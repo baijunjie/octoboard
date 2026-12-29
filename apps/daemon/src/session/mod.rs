@@ -686,6 +686,13 @@ impl LiveSession {
         self.action_required.load(Ordering::Acquire) || self.signals.waits()
     }
 
+    pub(crate) fn title_echoes_notice(&self, raw: &str) -> bool {
+        raw.contains(crate::messaging::texts::NOTICE_PREFIX)
+            && crate::adapter::provider(self.agent)
+                .task_title(raw, &[])
+                .is_some_and(|task| crate::messaging::texts::is_notice_title(&task))
+    }
+
     /// Notes whether `title` says only the user can act, and says whether that changed. A title
     /// says nothing of it once the program's reports do.
     pub(crate) fn observe_action_title(&self, title: Option<&str>) -> bool {

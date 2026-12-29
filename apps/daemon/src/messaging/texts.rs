@@ -29,6 +29,13 @@ macro_rules! notice_prefix {
 /// [`notice_prefix!`] as a value.
 pub(crate) const NOTICE_PREFIX: &str = notice_prefix!();
 
+/// A notice can be echoed as a truncated conversation name or prompt after a restart.
+pub(crate) fn is_notice_title(text: &str) -> bool {
+    text.trim_start()
+        .strip_prefix(NOTICE_PREFIX)
+        .is_some_and(|rest| rest.starts_with(':'))
+}
+
 /// `text` with its first letter capitalised, to begin a sentence.
 pub(crate) fn capitalised(text: &str) -> String {
     let mut chars = text.chars();

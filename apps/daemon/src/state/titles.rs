@@ -8,7 +8,7 @@ impl AppState {
     /// The live lock keeps registration/relaunch from replacing the process between checking its
     /// identity and storing its title. Only this column is written: status and user names may move
     /// concurrently. A deleted record is never recreated. An agent re-sends its title as often as
-    /// its spinner turns, so the title is always stored but published only when it changes what
+    /// its spinner turns, so a task title is stored but published only when it changes what
     /// clients are shown. Returns whether a visible action prompt has just been answered, so
     /// the observer can release queued messages without writing on the PTY reader thread.
     pub(crate) fn record_terminal_title(&self, session: &LiveSession, title: Option<&str>) -> bool {
@@ -21,16 +21,22 @@ impl AppState {
             return false;
         }
         let names = std::cell::OnceCell::new();
-        let before = match self.store.get_session(&session.id) {
-            Ok(Some(record)) => self.resolved_title(&record, &names),
+        let record = match self.store.get_session(&session.id) {
+            Ok(Some(record)) => record,
             Ok(None) => return false,
             Err(err) => {
                 tracing::warn!(session = %session.id, %err, "reading the session for its terminal title failed");
                 return false;
             }
         };
+        let before = self.resolved_title(&record, &names);
         let action_changed = session.observe_action_title(title);
-        let stored = self.store.set_terminal_title(&session.id, title);
+        // Observe activity even when the terminal merely echoes a notice as its task.
+        let stored = if title.is_some_and(|raw| session.title_echoes_notice(raw)) {
+            Ok(action_changed.then_some(record))
+        } else {
+            self.store.set_terminal_title(&session.id, title)
+        };
         drop(live);
         match stored {
             Ok(Some(record))
@@ -176,6 +182,16 @@ mod tests {
             state.session_record("s").unwrap().terminal_title.as_deref(),
             Some("First task")
         );
+        successor.on_output(
+            "before\x1b]2;◐ Message from Octoboard: your account reached its usage limit…\x07after"
+                .as_bytes(),
+        );
+        assert_eq!(
+            state.session_record("s").unwrap().terminal_title.as_deref(),
+            Some("First task"),
+            "an account switch notice preserves the original terminal title"
+        );
+        assert!(events.try_recv().is_err(), "the notice is not a new title");
         successor.on_output(b"\x1b]2;Next task\x1b\\");
         let Event::SessionUpserted { session } = events.try_recv().unwrap() else {
             panic!("expected successor title")

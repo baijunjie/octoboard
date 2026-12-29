@@ -47,6 +47,11 @@ The task title is the first of these that says something:
 3. **The user's first prompt**, for Claude Code and Codex: its first line that is not a markdown heading, on one line
    and cut to about 80 characters with an ellipsis.
 
+An automatic account switch keeps the session's task title even when the switch notice is the first prompt after
+the agent resumes. Octoboard ignores text beginning with `Message from Octoboard:` in all three sources, including
+titles already saved with the session. If a saved title contains only such a notice, the next available source
+supplies the task title. If none remains, the session appears without a task title.
+
 For an agent whose record is a tree (see "What the history lists" in `docs/product/session-history.md`), the titles its
 records give are read from the conversation's current branch only: a title named on what the user went back on does
 not count.
