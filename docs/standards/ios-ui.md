@@ -50,6 +50,20 @@ and sheets so a setting or action keeps its meaning wherever it appears.
   independently of the symbol size, except for adjacent Git recovery and More as described under Project rows.
   Native navigation controls, brand marks and status icons keep their own sizes.
 
+## Sheet introductions
+
+- Use `SheetIntroduction` for a confirmation subject or a summary of the whole sheet, such as total memory in
+  Processes. Set the main statement in primary body text and its optional explanation 8 pt below in secondary
+  subheadline text. Group both in a single native rounded row with no divider. Keep the system row insets,
+  align both lines with the row text below and let them wrap at larger text sizes. A short summary and its
+  explanation belong together even when the summary fits on one line.
+- Apply `sheetIntroductionSpacing()` to the enclosing form or list. Use a 12 pt top content margin and 16 pt
+  section spacing.
+- In a confirmation sentence, give the referenced name alone a subtle rounded backing on each line. Keep the
+  sentence readable as a whole by VoiceOver. Leave the rest of the sentence at regular weight.
+- Keep related choices and navigable items in their native groups. Use the group's header or footer for help
+  specific to that group. Keep refresh failures separate from the summary.
+
 ## Dialogs that ask for a decision
 
 - Choose the system component by what the question holds, and leave its look to the system. Do not draw a button bar, a
@@ -591,7 +605,7 @@ overflowing title's scroll view keeps the tap from the list.
 - Show a process's command, working directory, facts (memory, ports, age, child processes) and the labels of its
   actions at one size, as the desktop does: the footnote style, with the command in monospace. Use
   `Font.processCommand` and `Font.processDetail` wherever a process is listed: its card, its confirmation, the
-  processes an archive stops, and the workspace name and memory in the processes overview.
+  processes an archive stops, and the workspace name and memory in each overview row.
 - Tell the command apart by its monospace and primary colour, and the rest by secondary colour, never by size. Wrap
   the command whole in the card and the confirmation.
 

@@ -43,13 +43,13 @@ struct ConfirmSheet<Extra: View>: View {
   var body: some View {
     NavigationStack {
       Form {
-        Section {
-          Text(verbatim: subject).font(.headline)
-          if let message { Text(verbatim: message) }
+        SheetIntroduction(detail: message) {
+          ConfirmationSubject(text: subject)
         }
         extra.disabled(busy)
       }
       .scrollEdgeFade()
+      .sheetIntroductionSpacing()
       .navigationTitle(Text(verbatim: title))
       .navigationBarTitleDisplayModeInline()
       .loadingToast(busy ? l.shared("common.loading") : nil)
@@ -100,6 +100,44 @@ struct ConfirmationOption: View {
       Toggle(isOn: $isOn) { Text(verbatim: label) }
     } footer: {
       Text(verbatim: note)
+    }
+  }
+}
+
+/// Named subjects wrap one name in the localizer's directional isolate. Keep the outer pair around the
+/// entire name even when the name itself contains directional marks.
+struct ConfirmationSubject: View {
+  let text: String
+
+  var body: some View {
+    if let start = text.firstIndex(of: "\u{2068}"), let end = text.lastIndex(of: "\u{2069}"), start < end {
+      let before = Text(verbatim: String(text[..<start]))
+      let name = Text(verbatim: String(text[start...end])).fontWeight(.medium).customAttribute(Reference())
+      let after = Text(verbatim: String(text[text.index(after: end)...]))
+      Text("\(before)\(name)\(after)")
+        .lineSpacing(5)
+        .textRenderer(ReferenceRenderer())
+        .accessibilityLabel(Text(verbatim: text))
+    } else {
+      Text(verbatim: text)
+    }
+  }
+
+  private struct Reference: TextAttribute {}
+
+  private struct ReferenceRenderer: TextRenderer {
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+      for line in layout {
+        var bounds = CGRect.null
+        for run in line where run[Reference.self] != nil {
+          bounds = bounds.union(run.typographicBounds.rect)
+        }
+        if !bounds.isNull {
+          let rect = bounds.insetBy(dx: -3, dy: -1)
+          context.fill(Path(roundedRect: rect, cornerRadius: 5), with: .color(.primary.opacity(0.09)))
+        }
+        context.draw(line)
+      }
     }
   }
 }

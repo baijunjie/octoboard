@@ -634,7 +634,10 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
   `confirmationDialog` on its row (`confirmingRestore`, `confirmingUnbind`), whose action runs through
   `ConfirmedActions` (`OctoboardClient/`), once at a time. `ScreenQuestions` (`OctoboardClient/`) knows which of these a
   device's screen has open (`countedAsQuestion`, `ScreenQuestionViews.swift`), so the prompts wait for them, and holds
-  the merges its pulls ask about (`askingMerges`). A page of many grouped sections is
+  the merges its pulls ask about (`askingMerges`). `SheetIntroduction` (`SectionHint.swift`) is the shared row for a
+  confirmation subject or a sheet-wide summary with optional explanatory text, as in Processes. Apply
+  `sheetIntroductionSpacing()` from the same file to the enclosing form or list.
+  A page of many grouped sections is
   `GroupedSections` (`GroupedSections.swift`), with `LabeledPicker` for its pickers, in place of a `Form`: a `Form` with
   that many sections crashes UIKit's focus system on an iPad with a hardware keyboard while it scrolls, so a new form of
   more than about seven sections takes it. `EmptyStateView.swift` is the shared entry point for full-screen empty

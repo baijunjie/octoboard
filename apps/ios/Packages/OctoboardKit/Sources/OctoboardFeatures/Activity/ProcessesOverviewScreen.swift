@@ -25,20 +25,14 @@ struct ProcessesOverviewScreen: View {
     let overview = model.counts.map { ProcessOverview(counts: $0, store: client.store) }
     NavigationStack {
       List {
-        if overview?.isEmpty == false || model.error != nil {
-          Section {
-            if let overview, !overview.isEmpty {
-              Text(verbatim: l.shared("processes.global.totalMemory", values: ["size": l.size(overview.totalMemory)]))
-                .font(.processDetail)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            }
-            if let error = model.error { refreshFailure(error) }
-          } footer: {
-            if overview?.isEmpty == false {
-              SectionHint(l.shared("processes.global.openPanelDescription"))
-            }
+        if let overview, !overview.isEmpty {
+          SheetIntroduction(detail: l.shared("processes.global.openPanelDescription")) {
+            Text(verbatim: l.shared("processes.global.totalMemory", values: ["size": l.size(overview.totalMemory)]))
+              .monospacedDigit()
           }
+        }
+        if let error = model.error {
+          Section { refreshFailure(error) }
         }
         if let overview {
           group(
@@ -56,6 +50,7 @@ struct ProcessesOverviewScreen: View {
         }
       }
       .scrollEdgeFade()
+      .sheetIntroductionSpacing()
       .navigationTitle(l.shared("panel.processes.name"))
       .navigationBarTitleDisplayModeInline()
       .toolbar {
