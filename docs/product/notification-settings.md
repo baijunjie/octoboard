@@ -60,6 +60,10 @@ in front:
 - **A device that is no longer saved** leads nowhere. Nothing is said, and the app goes on as it would have without the
   tap, connecting to the last device used where the tap launched it.
 
+Each time a notification opens a session, the app expands its project if collapsed and scrolls the selected row
+into view, even if the session was already selected. A hidden session list stays hidden and scrolls when it next
+appears. Choosing another session or switching workspaces first cancels that scroll.
+
 Revoking permission clears the badge. Restoring permission restores the current count without replaying old
 events. Session status and workspace counts remain visible. Desktop and browser preferences are independent.
 

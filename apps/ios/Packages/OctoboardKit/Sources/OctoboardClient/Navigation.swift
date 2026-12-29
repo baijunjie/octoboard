@@ -96,6 +96,8 @@ public struct NavigationState: Equatable, Sendable {
   public var workspaceID: String?
   /// The session last selected in each workspace.
   public var selectedSessions: [String: String] = [:]
+  /// Each notification tap can reveal the same row again after the user has scrolled away.
+  public var notificationReveal: UUID?
   /// A session explicitly opened in the device view, independent of the list's remembered selection.
   public var detailSession: String?
   /// A panel opened from the list can have a device view of its own.
@@ -191,6 +193,7 @@ public struct NavigationState: Equatable, Sendable {
   /// Remembers `session` as its workspace's selected row, gives the right pane its owner and clears the panel and
   /// archive. Opening a detail is a separate action.
   public mutating func select(_ session: ControlOutput.Session) {
+    notificationReveal = nil
     workspaceID = session.workspaceId
     selectedSessions[session.workspaceId] = session.id
     owner = .own(of: session)
@@ -201,7 +204,10 @@ public struct NavigationState: Equatable, Sendable {
   /// Makes `workspace` the one shown: the right pane goes to the own owner of the session last selected there, and to
   /// nothing when none is.
   public mutating func showWorkspace(_ workspace: String, sessions: [String: ControlOutput.Session]) {
-    if workspaceID != workspace { closeDetail() }
+    if workspaceID != workspace {
+      notificationReveal = nil
+      closeDetail()
+    }
     workspaceID = workspace
     if let id = selectedSessions[workspace], let session = sessions[id] {
       owner = .own(of: session)
@@ -331,6 +337,12 @@ extension NavigationState {
   public mutating func selectSession(_ session: ControlOutput.Session) {
     select(session)
     detailSession = session.id
+  }
+
+  public mutating func openNotifiedSession(_ session: ControlOutput.Session) {
+    selectSession(session)
+    if let project = session.projectId { folds[project] = nil }
+    notificationReveal = UUID()
   }
 
   public mutating func openArchive(_ target: ArchiveTarget) {

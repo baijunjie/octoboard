@@ -23,6 +23,7 @@ struct SidebarView: View {
   @State private var deletingWorkspace: ControlOutput.Workspace?
   @State private var restoring: ControlOutput.Project?
   @State private var columnWidth: CGFloat = 0
+  @Environment(\.homeSidebar) private var homeSidebar
   @State private var processes = ProcessCountsModel()
 
   private static let headerInset: CGFloat = 8
@@ -154,6 +155,7 @@ struct SidebarView: View {
           ForEach(rows) { row in
             let shape = sidebarGroupShape(first: row.id == rows.first?.id, last: row.id == rows.last?.id)
             row.listRowBackground(row.containerValues.sidebarBackground.clipShape(shape))
+              .id(row.containerValues.sidebarSessionID.map(AnyHashable.init) ?? AnyHashable(row.id))
           }
         }
       } header: {
@@ -168,6 +170,8 @@ struct SidebarView: View {
     let noAgents = NoAgentState.reason(
       providers: client.store.providers, added: client.store.settings?.addedAgents,
       availability: client.store.agentAvailability)
+    let visible = usesHomeColumns ? homeSidebar?.binding.wrappedValue != .detailOnly : !navigation.showsDetail
+    let reveal = visible ? navigation.notificationReveal : nil
     return ScrollViewReader { proxy in
       List {
         sidebarSection {
@@ -237,8 +241,13 @@ struct SidebarView: View {
       #if os(iOS)
         .scrollContentBackground(usesHomeColumns ? .hidden : .automatic)
       #endif
+      .task(id: reveal) {
+        guard let reveal, navigation.notificationReveal == reveal, let id = navigation.selectedSession else { return }
+        proxy.scrollTo(id, anchor: .center)
+        navigation.notificationReveal = nil
+      }
       .onChange(of: navigation.workspaceID, initial: true) { _, _ in
-        guard let id = navigation.selectedSession else { return }
+        guard navigation.notificationReveal == nil, let id = navigation.selectedSession else { return }
         proxy.scrollTo(id)
       }
     }
@@ -292,6 +301,7 @@ struct SidebarView: View {
     .swipeActions(edge: .trailing, allowsFullSwipe: fullSwipe) { removal }
     .confirmingUnbind($unbinding, session: session, client: client)
     .scrollsSideways()
+    .containerValue(\.sidebarSessionID, row.id)
     .id(row.id)
     .contextMenu {
       SessionMenu(client: client, session: row.session, navigation: $navigation, unbinding: $unbinding)
@@ -361,6 +371,7 @@ extension EnvironmentValues {
 }
 
 private extension ContainerValues {
+  @Entry var sidebarSessionID: String?
   @Entry var sidebarBackground = SidebarRowBackground(selected: false, pressed: false)
 }
 

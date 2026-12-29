@@ -352,7 +352,7 @@ public final class AppModel {
     self.pendingSession = nil
     guard let record = client.store.visibleSession(pendingSession.session) else { return }
     var state = navigation[client.id] ?? NavigationState()
-    state.selectSession(record)
+    state.openNotifiedSession(record)
     setNavigation(state, for: client)
   }
 

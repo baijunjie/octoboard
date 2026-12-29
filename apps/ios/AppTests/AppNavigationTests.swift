@@ -671,6 +671,62 @@ import Testing
     #expect(model.navigation[laptop.id]?.detailSession == nil)
   }
 
+  @Test func eachNotificationRevealsItsSessionInTheCurrentWorkspace() throws {
+    let model = AppModel(storage: MemoryStorage())
+    let laptop = addDevice("laptop", to: model)
+    defer { model.devices.remove(id: laptop.id) }
+    let snapshot = ProtocolFixtures.snapshot(
+      workspaces: [
+        ProtocolFixtures.workspace(id: "work", name: "Work"),
+        ProtocolFixtures.workspace(id: "elsewhere", name: "Elsewhere"),
+      ],
+      projects: [
+        ProtocolFixtures.project(id: "target", workspace: "work", name: "Target"),
+        ProtocolFixtures.project(id: "other", workspace: "work", name: "Other"),
+      ],
+      sessions: [
+        ProtocolFixtures.session(id: "first", workspace: "work", project: "other", title: "First"),
+        ProtocolFixtures.session(id: "waiting", workspace: "work", project: "target", title: "Waiting"),
+      ])
+    laptop.store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
+    model.showSessionList(laptop)
+    let binding = model.navigationBinding(laptop)
+    let projects = laptop.store.content(workspace: "work").projects
+    let target = try #require(projects.first { $0.id == "target" })
+    let other = try #require(projects.first { $0.id == "other" })
+    let first = try #require(laptop.store.sessions["first"])
+
+    binding.wrappedValue.selectSession(first)
+    binding.wrappedValue.setCollapsed(true, target)
+    binding.wrappedValue.setCollapsed(true, other)
+
+    model.notifications.onOpen(laptop.id, "waiting")
+
+    #expect(binding.wrappedValue.workspaceID == "work")
+    #expect(binding.wrappedValue.detailSession == "waiting")
+    #expect(binding.wrappedValue.selectedSession == "waiting")
+    #expect(!binding.wrappedValue.isCollapsed(target))
+    #expect(binding.wrappedValue.isCollapsed(other))
+    let reveal = try #require(binding.wrappedValue.notificationReveal)
+
+    binding.wrappedValue.setCollapsed(true, target)
+    model.notifications.onOpen(laptop.id, "waiting")
+
+    let repeatedReveal = try #require(binding.wrappedValue.notificationReveal)
+    #expect(repeatedReveal != reveal)
+    #expect(!binding.wrappedValue.isCollapsed(target))
+
+    binding.wrappedValue.selectSession(first)
+    #expect(binding.wrappedValue.selectedSession == "first")
+    #expect(binding.wrappedValue.notificationReveal == nil)
+
+    model.notifications.onOpen(laptop.id, "waiting")
+    #expect(binding.wrappedValue.notificationReveal != nil)
+    binding.wrappedValue.showWorkspace("elsewhere", sessions: laptop.store.sessions)
+    #expect(binding.wrappedValue.workspaceID == "elsewhere")
+    #expect(binding.wrappedValue.notificationReveal == nil)
+  }
+
   @Test func aSessionNotificationWaitsForTheFirstSnapshotAndSnapshotsDoNotReopenDetails() throws {
     let model = AppModel(storage: MemoryStorage())
     let laptop = addDevice("laptop", to: model)
@@ -679,10 +735,12 @@ import Testing
     #expect(model.activeDevice === laptop)
     #expect(!model.showsDeviceDetail)
     #expect(model.navigation[laptop.id]?.detailSession == nil)
+    #expect(model.navigation[laptop.id]?.notificationReveal == nil)
 
     laptop.store.apply(try deviceSnapshot())
     model.prepareNavigation(for: laptop)
     #expect(model.navigation[laptop.id]?.detailSession == "last")
+    #expect(model.navigation[laptop.id]?.notificationReveal != nil)
     model.navigation[laptop.id]?.closeDetail()
 
     laptop.store.apply(try deviceSnapshot())
