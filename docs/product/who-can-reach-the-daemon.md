@@ -23,7 +23,9 @@ own authenticated transport. The HTTP interface checks the request's `Host` and 
 credential check between the daemon and any client the proxy lets through.
 
 **Another device can connect through Direct or SSH.** Direct requires an approved pairing. It carries
-control and terminal connections without sharing the daemon's launch or owner key. A paired connection can manage
+control and terminal connections without sharing the daemon's launch or owner key. A paired client can also
+reach services on the computer's loopback, subject to the restrictions in "Opening a page" in
+`docs/product/web-pages-on-a-device-in-the-ios-app.md`. A paired connection can manage
 other connections and devices, including approving new pairings. It can request the public SSH
 connection details. Its access settings omit the browser address containing the owner key and the
 forward command. See "Direct connection" in `docs/product/remote-access-settings.md`.

@@ -14,6 +14,9 @@ public protocol DaemonLink: AnyObject, Sendable {
   /// The link's current state.
   var state: LinkState { get async }
 
+  /// A paused Direct link will resume on unlock, so its page may wait for it.
+  var loopbackState: LinkState { get async }
+
   /// The current state, then each change, for as long as the link exists. Every call gets its own stream.
   func states() -> AsyncStream<LinkState>
 
@@ -45,6 +48,7 @@ public protocol DaemonLink: AnyObject, Sendable {
 }
 
 extension DaemonLink {
+  public var loopbackState: LinkState { get async { await state } }
   public func retry() { connect() }
   public var usesDirect: Bool { false }
   public func suspendDirect(_ value: Bool, revision: UInt64) async {}

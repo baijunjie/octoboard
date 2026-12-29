@@ -1,4 +1,4 @@
-//! One HTTP/1 upgrade per stream. There is no TCP proxy, key substitution or
+//! One HTTP/1 upgrade per stream. There is no key substitution or
 //! fallback to the regular router. Validate the unmodified target before dispatch.
 use super::*;
 use axum::{
@@ -88,6 +88,7 @@ pub(crate) fn connected_routes(
     admission.connection = Some(token.clone());
     Router::new()
         .route("/ws/control", get(crate::server::control::control_ws))
+        .route("/loopback/:family/:port", get(super::loopback::open))
         .route("/ws/term/:session", get(crate::server::terminal::term_ws))
         .layer(Extension(admission))
         .layer(middleware::from_fn_with_state(token, guard))
@@ -188,10 +189,146 @@ mod tests {
         .unwrap();
     }
 
+    async fn loopback_upgrade(
+        router: Router,
+        port: u16,
+    ) -> tokio::io::BufReader<tokio::io::DuplexStream> {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let (mut client, server) = tokio::io::duplex(4096);
+        let task = tokio::spawn(upgrade(server, router));
+        client
+            .write_all(
+                format!(
+                    "GET /loopback/4/{port} HTTP/1.1\r\nHost: localhost\r\n\
+                     Connection: Upgrade\r\nUpgrade: octoboard-loopback-v1\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+        let mut client = BufReader::new(client);
+        let mut response = String::new();
+        loop {
+            let mut line = String::new();
+            assert_ne!(client.read_line(&mut line).await.unwrap(), 0);
+            response.push_str(&line);
+            if line == "\r\n" {
+                break;
+            }
+        }
+        assert!(
+            response.starts_with("HTTP/1.1 101 Switching Protocols\r\n"),
+            "{response}"
+        );
+        assert!(response
+            .to_ascii_lowercase()
+            .contains("upgrade: octoboard-loopback-v1\r\n"));
+        task.await.unwrap();
+        client
+    }
+
+    #[tokio::test]
+    async fn paired_stream_carries_a_reply_after_the_client_half_closes() {
+        use crate::test_support::port_probe::accepted_past_probes;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (state, _dir) = app_state_for_sockets("direct-loopback");
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        tokio::time::timeout(PATIENCE, async {
+            let mut client = loopback_upgrade(
+                routes(state, CancellationToken::new()),
+                listener.local_addr().unwrap().port(),
+            )
+            .await;
+            client.write_all(b"preview request").await.unwrap();
+            client.shutdown().await.unwrap();
+
+            let mut service = accepted_past_probes(&listener).await;
+            let mut request = Vec::new();
+            service.read_to_end(&mut request).await.unwrap();
+            assert_eq!(request, b"preview request");
+            service.write_all(b"preview reply").await.unwrap();
+            service.shutdown().await.unwrap();
+
+            let mut response = Vec::new();
+            client.read_to_end(&mut response).await.unwrap();
+            assert_eq!(response, b"preview reply");
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn revocation_closes_both_ends_of_an_established_forward() {
+        use crate::test_support::port_probe::accepted_past_probes;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (state, _dir) = app_state_for_sockets("direct-loopback-revoked");
+        let grant = CancellationToken::new();
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        tokio::time::timeout(PATIENCE, async {
+            let router = connected_routes(state, [0; 32], grant.clone(), CancellationToken::new());
+            let mut client = loopback_upgrade(router, listener.local_addr().unwrap().port()).await;
+            client.write_all(b"ready").await.unwrap();
+            let mut service = accepted_past_probes(&listener).await;
+            let mut bytes = [0; 5];
+            service.read_exact(&mut bytes).await.unwrap();
+            assert_eq!(&bytes, b"ready");
+
+            grant.cancel();
+            assert_eq!(service.read(&mut bytes).await.unwrap(), 0);
+            assert_eq!(client.read(&mut bytes).await.unwrap(), 0);
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_paired_forward_refuses_the_daemon_port() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (state, _dir) = app_state_for_sockets("direct-loopback-protected-port");
+        let port = state.port;
+        let (mut client, server) = tokio::io::duplex(4096);
+        let task = tokio::spawn(upgrade(server, routes(state, CancellationToken::new())));
+        tokio::time::timeout(PATIENCE, async {
+            client
+                .write_all(
+                    format!(
+                        "GET /loopback/4/{port} HTTP/1.1\r\nHost: localhost\r\n\
+                         Connection: Upgrade\r\nUpgrade: octoboard-loopback-v1\r\n\r\n"
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+            let mut reply = String::new();
+            client.read_to_string(&mut reply).await.unwrap();
+            assert!(reply.starts_with("HTTP/1.1 403 Forbidden\r\n"), "{reply}");
+            task.await.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
     #[test]
     fn only_raw_application_upgrades_are_routable() {
         for (path, expected) in [
             ("/ws/control", true),
+            ("/loopback/4/3000", true),
+            ("/loopback/6/65535", true),
+            ("/loopback/127.0.0.1/3000", false),
+            ("/loopback/4/0", false),
+            ("/loopback/4/65536", false),
+            ("/loopback/4/%33%30%30%30", false),
+            ("/loopback/4/03000", false),
+            ("/loopback/4/3000?key=secret", false),
+            ("http://localhost/loopback/4/3000", false),
             ("/ws/term/a-__4?history=33", true),
             ("/ws/control?key=secret", false),
             ("/ws/term/a?%6bey=x", false),

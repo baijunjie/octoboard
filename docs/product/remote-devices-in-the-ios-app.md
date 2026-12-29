@@ -30,7 +30,8 @@ details requires starting over. Leaving the app clears the pasted link and cance
 
 Direct connection takes priority. After an offline or unreachable result, **Use SSH** is available if SSH details
 exist. Only the user can switch. An identity mismatch or revoked pairing stops the connection without offering
-SSH. Pair again with a new link after revocation. Starting the daemon and opening its loopback pages require SSH.
+SSH. Pair again with a new link after revocation. Starting the daemon requires SSH. For pages served on the computer's
+own loopback, see "Opening a page" in `docs/product/web-pages-on-a-device-in-the-ios-app.md`.
 Locking or backgrounding the app stops active direct connections. Once active and unlocked the app reauthenticates
 and reloads state. It never resends pending writes. Each automatic retry sequence makes at most five attempts.
 After an unreachable computer exhausts those attempts, returning to the foreground or a network change

@@ -22,6 +22,7 @@ struct DirectABI: Sendable {
   let open: Open
   let read: @convention(c) (UInt64, UInt32, Context, od_callback?) -> UInt64
   let write: @convention(c) (UInt64, od_bytes, Context, od_callback?) -> UInt64
+  let finish: Open
   let cancel: Action
   let close: Action
   let release: Action
@@ -30,7 +31,7 @@ struct DirectABI: Sendable {
     static let live = Self(
       version: od_v1_version, inspect: od_v1_inspect, pair: od_v1_pair,
       wait: od_v1_wait_approval, reopen: od_v1_reopen, reconnect: od_v1_reconnect, open: od_v1_open, read: od_v1_read,
-      write: od_v1_write, cancel: od_v1_cancel, close: od_v1_close, release: od_v1_release)
+      write: od_v1_write, finish: od_v1_finish, cancel: od_v1_cancel, close: od_v1_close, release: od_v1_release)
   #endif
 }
 
@@ -274,7 +275,7 @@ private final class BridgeSession: DirectSession {
   let trust: SessionTrust
   init(_ handle: OwnedHandle, trust: SessionTrust) { self.handle = handle; self.trust = trust }
   func close() async { handle.close() }
-  func open() async throws -> any ByteChannel {
+  func open() async throws -> any DirectStream {
     let reply = try await trust.perform {
       try await PendingCall().run(handle.abi) { handle.abi.open(handle.id, $0, $1) }
     }
@@ -312,7 +313,7 @@ actor DirectReader {
   }
 }
 
-private actor BridgeChannel: ByteChannel {
+private actor BridgeChannel: DirectStream {
   let handle: OwnedHandle
   let incoming: AsyncThrowingStream<Data, any Error>
   let trust: SessionTrust
@@ -331,6 +332,13 @@ private actor BridgeChannel: ByteChannel {
     incoming = AsyncThrowingStream(unfolding: { try await reader.next() })
   }
   func close() async { handle.close() }
+  func finishWriting() async throws {
+    let handle = handle
+    _ = try await trust.perform { @Sendable in
+      try await PendingCall().run(handle.abi) { handle.abi.finish(handle.id, $0, $1) }
+    }
+  }
+
   func write(_ data: Data) async throws {
     // A pong must not interleave with a frame that spans several native writes.
     if writing {

@@ -19,7 +19,7 @@ public final class LoopbackPages {
     public enum Reason: Equatable, Sendable {
       case unreachable(LoopbackFailure)
       /// Another app took the page's port on this phone while this app was in the background.
-      case portTaken, directUnsupported
+      case portTaken
     }
 
     public let reason: Reason
@@ -51,10 +51,6 @@ public final class LoopbackPages {
   /// Opens `address` of `client`'s machine. Another asked for while one is on its way or on screen is left out.
   public func open(_ address: LoopbackAddress, on client: DeviceClient) async {
     guard !isOpening, page == nil else { return }
-    guard !client.link.usesDirect else {
-      tell(.directUnsupported, of: client, port: address.target.port, closedPage: false)
-      return
-    }
     isOpening = true
     attempt += 1
     let current = attempt
@@ -110,7 +106,9 @@ public final class LoopbackPages {
     following = Task { [weak self] in
       for await state in link.states() {
         guard !Task.isCancelled else { return }
-        switch state {
+        let effective = state == .disconnected && link.usesDirect ? await link.loopbackState : state
+        guard !Task.isCancelled else { return }
+        switch effective {
         case .disconnected, .stopped:
           self?.end(.unreachable(.disconnected))
           return

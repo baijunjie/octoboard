@@ -10,7 +10,8 @@ import Testing
 
 /// The daemon side of one `octoboardd proxy` run: answers the WebSocket handshake (or refuses the key), then sends
 /// `frames` as text frames.
-final class ScriptedChannel: ByteChannel, @unchecked Sendable {
+final class ScriptedChannel: DirectStream, @unchecked Sendable {
+  func finishWriting() async throws {}
   let incoming: AsyncThrowingStream<Data, any Error>
   private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
   private let acceptedKey: String?

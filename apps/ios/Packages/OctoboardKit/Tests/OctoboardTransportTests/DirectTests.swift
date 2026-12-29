@@ -159,7 +159,7 @@ private actor LiveFixture: DirectClient, DirectSession, DirectProvisional {
     redials += 1
     return self
   }
-  func open() async throws -> any ByteChannel {
+  func open() async throws -> any DirectStream {
     let channel = ScriptedChannel(acceptedKey: nil, frames: [hello])
     channels.append(channel)
     return channel
@@ -195,11 +195,15 @@ extension DirectTests {
     await link.suspendDirect(true, revision: 2)
     await link.suspendDirect(false, revision: 1)
     #expect(await link.state == .disconnected)
+    #expect(await link.loopbackState == .connecting)
     await link.suspendDirect(false, revision: 3)
     _ = try await reach(link, isConnected)
     #expect(await fixture.redials == 1)
     #expect(await fixture.channels.count == 2)
     #expect(connector.attempts.isEmpty)
+    link.disconnect()
+    _ = try await reach(link) { $0 == .disconnected }
+    #expect(await link.loopbackState == .disconnected)
   }
 
   @Test func oldScanCannotStartEvenWithValidWallClock() async throws {

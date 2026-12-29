@@ -370,10 +370,12 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `LoopbackPages` there holds the one page open in the whole app with its forward, which lasts as long as the page.
   `LoopbackForward` tries the device's port, listens on the phone's `127.0.0.1` and `::1` alone (`LoopbackListeners`,
   Network.framework) and carries each connection over a `LoopbackChannel`, read on demand so that a slow reader holds
-  the sender back. `ManagedDaemonLink` opens those channels only while it is connected, and its probe holds the Windows
-  rule: Win32-OpenSSH confirms a channel to a port nothing listens on and then closes it. `OctoboardSSH` makes each a
-  `direct-tcpip` channel (`LoopbackStream.swift`); SwiftNIO SSH gives a refusal's reason code only in its error's text,
-  which is parsed.
+  the sender back. `ManagedDaemonLink` opens those channels only while connected. Its `loopbackState` lets the forward
+  and page distinguish a suspended Direct link from a permanent disconnect. `DirectLoopback.swift` upgrades an
+  authenticated `DirectStream` to a loopback channel. `DirectBridge.swift` implements the stream's write-side shutdown
+  through the native bridge. `OctoboardSSH` makes each SSH forward a `direct-tcpip` channel (`LoopbackStream.swift`).
+  The SSH probe handles Win32-OpenSSH confirming a channel to a port nothing listens on and then closing it.
+  SwiftNIO SSH gives a refusal's reason code only in its error's text, which is parsed.
 - **The device list** (`OctoboardFeatures/Devices/`): `SavedDevices` owns the saved devices and their links and is the
   `LinkPrompter`. It saves nothing until `DeviceRepository` has read the file (`loadIfNeeded`, tried again as the app
   becomes active), and takes a change, retires a link and deletes a key only after the repository saved the list.

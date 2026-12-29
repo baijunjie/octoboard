@@ -16,7 +16,7 @@ private struct FailingCleanup: DirectKeyStore {
 }
 
 private final class RejectedSession: DirectSession {
-  func open() async throws -> any ByteChannel { throw DirectFailure.mismatch }
+  func open() async throws -> any DirectStream { throw DirectFailure.mismatch }
   func close() async {}
 }
 

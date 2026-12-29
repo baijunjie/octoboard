@@ -146,10 +146,16 @@ fn paired_application_rights_stop_before_launch_only_operations() {
 }
 
 #[test]
-fn only_the_two_application_upgrades_may_cross_a_direct_stream() {
-    for path in ["/ws/control", "/ws/term/abc-123"] {
+fn only_application_and_loopback_upgrades_may_cross_a_direct_stream() {
+    for path in [
+        "/ws/control",
+        "/ws/term/abc-123",
+        "/loopback/4/3000",
+        "/loopback/6/3000",
+    ] {
         assert!(direct_route("GET", path));
         assert!(!direct_route("POST", path));
+        assert!(!direct_route("CONNECT", path));
     }
     for path in [
         "/",

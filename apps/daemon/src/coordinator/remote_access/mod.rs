@@ -144,6 +144,8 @@ struct Inner {
     remote: Way,
     /// What Allow browser access opens: the browser port.
     browser: Way,
+    /// The port used at bind time. Settings may already name a replacement listener.
+    bound_browser_port: u16,
     /// The daemon's owner record, written again whenever whether it takes the owner key, or at
     /// which port, changes.
     record: Option<Owner>,
@@ -235,6 +237,11 @@ impl RemoteAccess {
                     })
                     .unwrap_or(DEFAULT_BROWSER_PORT)
             })
+    }
+
+    pub(crate) fn serves_browser_on(&self, port: u16) -> bool {
+        let inner = self.inner.lock().unwrap();
+        inner.browser.open() && inner.bound_browser_port == port
     }
 
     /// The browser port for the owner record: set while the owner key is taken at it.
@@ -559,6 +566,7 @@ impl RemoteAccess {
                 );
             }
             if let Some(opened) = opened_browser {
+                inner.bound_browser_port = port.unwrap_or(DEFAULT_BROWSER_PORT);
                 keep(
                     &mut inner.browser,
                     opened,

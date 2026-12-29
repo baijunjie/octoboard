@@ -1,4 +1,5 @@
 //! Bind the Direct host to the daemon's control credentials and application routes.
+mod loopback;
 pub(crate) mod streams;
 
 use super::access::Admission;

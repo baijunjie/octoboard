@@ -2,8 +2,7 @@
 
 A program on a device — an agent serving a video, a development server — gives its page an address on that machine's
 own loopback, such as `http://localhost:3000/`, which on the phone would lead to the phone itself. **The iOS app opens
-such an address through the device's SSH connection, in a browser inside the app**, as a remote window of the desktop
-application opens one in the computer's browser.
+such an address in a browser inside the app over the device's current connection, Direct or SSH.**
 
 - **Which addresses**: the ones a remote window forwards, by the same rule (see "Which addresses" under "Loopback
   addresses of the remote machine" in `docs/product/links-and-files-in-a-remote-window.md`), reached on the device's
@@ -15,10 +14,16 @@ application opens one in the computer's browser.
 
 ## Opening a page
 
+With **Direct**, the paired device can reach only the computer's own `127.0.0.1` and `::1` through the forward.
+The daemon's own port and its active browser port are excluded. The app never switches to SSH to open a link,
+even if the device has SSH settings.
+
 The device's port is tried once first, for up to 10 seconds, with a loading notice meanwhile. Where it cannot be
 reached, nothing opens and an alert titled that the link could not be opened says why:
 
 - **nothing listens on that port** of the device, naming both;
+- **Direct cannot open the address**, including when the computer runs an older daemon without forwarding support
+  or the link names an excluded port;
 - **the device's SSH server does not allow port forwarding**, with what to do: allow TCP forwarding in that server's
   settings, or open the address on that computer;
 - **the connection to the device is down**, with the advice to check the network and the connection. Opening does not
@@ -45,6 +50,8 @@ and carries each connection made there to the device's port.
 
 ## While a page is open
 
+- **Locking the app or sending it to the background** pauses Direct forwarding. The page stays open while the app
+  reconnects after it is active and unlocked. Revoking the pairing ends the forward.
 - **Back from the background**, the app listens again at the same port and the page goes on. Where another app has taken
   the port meanwhile, the browser closes and an alert says so and asks to open the link again. Where listening fails
   for another reason, the browser closes with an alert about an unexpected error.
@@ -54,8 +61,8 @@ and carries each connection made there to the device's port.
 - **Where the connection stops for good**, on a failure the app does not try again by itself, or the device is
   disconnected, the browser closes and an alert says that the connection is down.
 - **A server that moves between `127.0.0.1` and `::1`** while its page is open is followed, for an address that names
-  neither, except on a Windows device: there the page keeps to the one that answered first, where a remote window
-  follows the server. Close the page and open the link again.
+  neither. With SSH on a Windows device, the page keeps to the one that answered first. Close the page and open
+  the link again.
 
 ## Cookies and certificates
 

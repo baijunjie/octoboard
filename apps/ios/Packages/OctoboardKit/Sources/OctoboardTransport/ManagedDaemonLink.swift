@@ -1,7 +1,7 @@
 import Foundation
 import OctoboardProtocol
 
-/// Direct opens authenticated control and terminal streams using a stored grant. SSH signs in,
+/// Direct opens authenticated control, terminal and loopback streams using a stored grant. SSH signs in,
 /// checks the daemon address and opens a separate proxy for each stream. A link never changes
 /// transport during a retry.
 public actor ManagedDaemonLink: DaemonLink {
@@ -205,6 +205,25 @@ public actor ManagedDaemonLink: DaemonLink {
   }
 
   private func loopback(_ host: LoopbackHost, port: Int, within limit: Duration) async throws -> any LoopbackChannel {
+    if usesDirect {
+      guard case .connected = current, let active = directSession else { throw LoopbackFailure.disconnected }
+      do {
+        let channel = try await bounded(min(limit, .seconds(12)), discard: { await $0.close() }) {
+          try await DirectLoopback.open(active, host: host, port: port)
+        }
+        guard active === directSession, case .connected = current else {
+          await channel.close()
+          throw LoopbackFailure.disconnected
+        }
+        return channel
+      } catch {
+        guard active === directSession, case .connected = current else { throw LoopbackFailure.disconnected }
+        if let failure = error as? DirectFailure, [.closed, .revoked, .offline, .unreachable].contains(failure) {
+          throw LoopbackFailure.disconnected
+        }
+        throw LoopbackFailure(error)
+      }
+    }
     guard let session, case .connected = current, await session.host.isConnected else {
       throw LoopbackFailure.disconnected
     }
@@ -287,6 +306,11 @@ public actor ManagedDaemonLink: DaemonLink {
 
   private var suspended = false
   private var resumeDirect = false
+
+  public var loopbackState: LinkState {
+    if usesDirect, current == .disconnected, resumeDirect || loop != nil { return .connecting }
+    return current
+  }
 
   private var suspensionRevision: UInt64 = 0
 

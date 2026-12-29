@@ -35,7 +35,7 @@ public protocol DirectProvisional: AnyObject, Sendable {
 }
 
 public protocol DirectSession: AnyObject, Sendable {
-  func open() async throws -> any ByteChannel
+  func open() async throws -> any DirectStream
   func close() async
 }
 

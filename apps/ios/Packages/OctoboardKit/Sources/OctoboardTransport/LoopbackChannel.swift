@@ -26,6 +26,8 @@ public enum LoopbackFailure: Error, Equatable, Sendable {
   case nothingListening
   /// The machine's SSH server does not allow forwarding.
   case forwardingRefused
+  /// The Direct peer declined the loopback upgrade.
+  case directUnsupported
   /// The connection to the machine is down.
   case disconnected
   /// Anything else, in the system's words.

@@ -429,7 +429,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   the remote machine's loopback addresses to this computer, the Forwarded ports button on its rail, and the copies
   Download and open keeps of remote files.
 - [Web pages on a device in the iOS app](product/web-pages-on-a-device-in-the-ios-app.md) — how the iOS app opens an
-  address on a device's own loopback through the device's SSH connection in a browser inside the app: which links, why a
+  address on a device's own loopback over Direct or SSH in the in-app browser: which links, why a
   page does not open, the port on the phone and who can reach it, what happens in the background and when the connection
   drops, cookies and certificates.
 - [Access settings](product/remote-access-settings.md) — pairing, renaming and revoking Direct devices, managing MCP,

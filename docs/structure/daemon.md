@@ -259,9 +259,12 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 [`packages/direct`](../../packages/direct/README.md) owns peer authentication, discovery and QUIC.
 `src/coordinator/direct/host/` owns registration, invitation decisions, session lifetime and cleanup.
 `src/server/direct/` supplies the control credential check and the restricted router for paired
-control and terminal upgrades. `src/store/direct.rs` persists the roster. Each row binds to a
-protected record in `src/coordinator/direct/host/keys.rs`. The request's `AppState` shares the daemon but
-carries the live grant into SQLite commit checks, including work sent to a blocking thread.
+control, terminal and loopback upgrades. `src/authority.rs` validates loopback targets. The forward in
+`src/server/direct/loopback.rs` tracks the paired connection's admission and checks
+`RemoteAccess::serves_browser_on` in `src/coordinator/remote_access/mod.rs` to exclude the bound browser listener.
+`src/store/direct.rs` persists the roster. Each row binds to a protected record in
+`src/coordinator/direct/host/keys.rs`. The request's `AppState` shares the daemon but carries the live grant into SQLite
+commit checks, including work sent to a blocking thread.
 Revocation cancels the grant under the roster lock before waiting for durable deletion.
 The roster's `write_roster` helper in `src/coordinator/direct/host/mod.rs` uses the daemon's store. Request handlers
 revalidate the caller under the roster lock. The same module matches the authenticated device ID against roster rows
@@ -1641,7 +1644,7 @@ helpers' doc comments.
 | Write the daemon's own paste or key into a terminal | `platform::term` (`Pty::write_input` with `Input`), which a held terminal answers over the link (`holder::client::HeldTerminal`) |
 | Give a helper process the launch key | a file for the `octoboardd` helpers that take `--key-file` (`src/key_file.rs`: `write` makes it owner-only, `read` reads it), the same file for the git hook helpers, whose path the `OCTOBOARD_DAEMON_CREDENTIAL_PATH` variable carries (`src/session_git_hooks/`); Claude Code's own HTTP hook URL carries the key inside the owner-only settings file (`src/adapter/claude/`); where the key may not be is in `docs/standards/daemon-processes-and-io.md`, "Processes" |
 | Read a request's body before any answer goes out, the body limit and its `413` | `src/request_body.rs` (`drain_unread`, outermost; `buffer`, inside the guard); the daemon's router and a holder's listener layer them |
-| Classify control rights and check the Direct route allowlist | `src/authority.rs` holds principals and rights. `src/protocol/requests.rs` classifies every request, `src/server/control/mod.rs` checks admission and `src/coordinator/direct/` owns the pairing claim. |
+| Classify control rights and check the Direct route allowlist | `src/authority.rs` holds principals, rights and the Direct route allowlist. `src/protocol/requests.rs` classifies every request, `src/server/control/mod.rs` checks admission and `src/coordinator/direct/` owns the pairing claim. |
 | Check a request's Origin and Host, compare a key, make a key | `src/request_guard.rs` (`headers_allowed`, `key_matches`, `same_secret`, `generate_key`); the daemon's guard is `src/server/access.rs`, and a holder's helper routes use it too |
 | Run an agent's CLI as an account for a short query | `src/adapter/account_cli.rs`: `query` (admits the run, held to `Bounds::agent_query`), `admitted_command_in` asks the provider for a background run home inside the admission. `admitted_command_in_home` uses the same command builder for a home the caller already holds, and always admits the account's own directory; `AdmittedCommand::run`, `run_leaving_descendants` for a CLI that hands its work to an application that must outlive it, and `run_query` only where the account's directory is already held (a sign-in); `failure_detail` words a failure |
 | An account's directory | `adapter::account_dir` (the pinned directory, else the agent's default; `src/adapter/account_cli.rs`) |

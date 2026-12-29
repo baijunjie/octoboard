@@ -126,7 +126,7 @@ extension Localizer {
       // The remedy names the connection banner's button.
       let remedy = shared("error.recovery.connection", shared("connection.retry"))
       message = [shared("remoteForward.disconnected", named: named), remedy].joined(separator: "\n\n")
-    case .directUnsupported: message = app("direct.loopback")
+    case .unreachable(.directUnsupported): message = app("direct.loopback")
     case .portTaken:
       message = app("loopbackPage.portTaken")
     case .unreachable(.failed(let detail)):

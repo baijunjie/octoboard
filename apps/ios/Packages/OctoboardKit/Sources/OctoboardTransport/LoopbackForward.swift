@@ -179,13 +179,13 @@ public actor LoopbackForward {
           switch LoopbackFailure(error) {
           case .nothingListening: continue
           case .disconnected: down = true
-          case .forwardingRefused, .failed: return nil
+          case .forwardingRefused, .directUnsupported, .failed: return nil
           }
         }
         break
       }
       guard down, ContinuousClock.now < deadline else { return nil }
-      switch await link.state {
+      switch await link.loopbackState {
       case .disconnected, .stopped: return nil
       case .connecting, .connected, .waitingToRetry: break
       }

@@ -23,6 +23,7 @@ private final class Calls: @unchecked Sendable, DirectKeyStore {
     var cancels: [UInt64] = []
     var releases: [UInt64] = []
     var chunks: [Int] = []
+    var finishedStreams: [UInt64] = []
     var grant = primary
     var revoked = false
     var failedMarker = false
@@ -87,6 +88,11 @@ private final class Calls: @unchecked Sendable, DirectKeyStore {
       cb?(ctx, 2, 0, 0, od_bytes())
       return 4
     },
+    finish: { stream, ctx, cb in
+      Calls.shared.change { $0.finishedStreams.append(stream) }
+      cb?(ctx, 2, 0, 0, od_bytes())
+      return 6
+    },
     cancel: { id in Calls.shared.change { $0.cancels.append(id) } },
     close: { _ in },
     release: { id in Calls.shared.change { $0.releases.append(id) } })
@@ -126,6 +132,9 @@ private final class Calls: @unchecked Sendable, DirectKeyStore {
     let channel = try await session.open()
     try await channel.write(Data(repeating: 7, count: DirectABI.chunkSize * 2 + 1))
     #expect(calls.change { $0.chunks } == [DirectABI.chunkSize, DirectABI.chunkSize, 1])
+    try await channel.finishWriting()
+    #expect(calls.change { $0.finishedStreams } == [101])
+    #expect(calls.change { $0.releases.filter { $0 == 6 }.count } == 1)
     await #expect(throws: DirectFailure.revoked) {
       for try await _ in channel.incoming { Issue.record("Unexpected bytes") }
     }
