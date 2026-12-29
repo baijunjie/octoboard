@@ -82,6 +82,36 @@ import UIKit
     #expect(host.movingLayer?.animationKeys() == ["transform.rotation.z"])
   }
 
+  @Test func switchingLoopsOnTheSameViewMatchesAFreshView() throws {
+    var motions = try #require(StatusGlyphDescription.bundled).motions
+    motions["inline spinner"] = InlineSpinner.turn
+    let names = motions.keys.sorted()
+    for previous in names {
+      for next in names where next != previous {
+        let reused = MotionView()
+        let fresh = MotionView()
+        let first = try #require(motions[previous])
+        let second = try #require(motions[next])
+        reused.show(nil, side: Self.side, motion: first, anchor: .center)
+        reused.show(nil, side: Self.side, motion: second, anchor: .center)
+        fresh.show(nil, side: Self.side, motion: second, anchor: .center)
+
+        let freshLayer = try #require(fresh.layer.sublayers?.first)
+        let reusedLayer = try #require(reused.layer.sublayers?.first)
+        let transition = "Switching from \(previous) to \(next)"
+        let expected = Set(try #require(freshLayer.animationKeys(), "\(transition)"))
+        let actual = Set(reusedLayer.animationKeys() ?? [])
+        #expect(actual == expected, "\(transition)")
+        for key in expected.intersection(actual).sorted() {
+          let freshAnimation = try #require(freshLayer.animation(forKey: key) as? CAKeyframeAnimation)
+          let reusedAnimation = try #require(reusedLayer.animation(forKey: key) as? CAKeyframeAnimation)
+          let values = try #require(freshAnimation.values as? [Double])
+          #expect(reusedAnimation.values as? [Double] == values, "\(transition), \(key)")
+        }
+      }
+    }
+  }
+
   /// The mean difference of two pictures' pixels, 0 to 1.
   private func difference(_ first: UIImage, _ second: UIImage) throws -> Double {
     let pixels = try [first, second].map { image in

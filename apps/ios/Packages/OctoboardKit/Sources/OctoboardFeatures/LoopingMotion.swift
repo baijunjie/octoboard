@@ -207,6 +207,8 @@ struct MovingMask<Drawing: View>: View {
 
     private func play() {
       guard let motion else { return }
+      // A reused layer may still be looping properties the next motion leaves at rest.
+      picture.removeAllAnimations()
       for animation in motion.animations(side: side) {
         animation.beginTime = picture.convertTime(motion.start, from: nil)
         picture.add(animation, forKey: animation.keyPath)
