@@ -492,8 +492,10 @@ private struct DiscardedMessages: View {
         ForEach(messages, id: \.id) { message in
           HStack {
             ScrollView(.horizontal) {
-              MessageSegments.text(MessageSegments.line(message, windows: store.hostPaths.windows))
-                .fixedSize()
+              QueuedMessageText(
+                pieces: MessageSegments.line(message, windows: store.hostPaths.windows), command: message.command
+              )
+              .fixedSize()
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .scrollIndicators(.hidden)
