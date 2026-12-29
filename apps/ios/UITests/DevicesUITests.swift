@@ -1056,9 +1056,8 @@ final class DevicesUITests: UITestCase {
       ).firstMatch.waitOrFail().label
       XCTAssertTrue(message.contains("MacBook Pro"), message)
       XCTAssertTrue(message.contains("have an agent change them"), message)
-      for section in ["Agent behavior", "Agent accounts", "Trusted folders", "Access"] {
-        XCTAssertTrue(message.contains(section), "\(section) in \(message)")
-      }
+      XCTAssertTrue(
+        message.hasSuffix("For settings an agent is not allowed to change, you must use the desktop app."), message)
       alert.buttons["OK"].tap()
       alert.waitGone()
       app.terminate()

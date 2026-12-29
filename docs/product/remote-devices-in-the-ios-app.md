@@ -141,10 +141,9 @@ to sign in, add or remove accounts, edit account details, or redeem usage-limit 
 
 **Settings** in the same menu, offered whether or not the device is connected, opens the **Device settings** alert
 with one **OK** button. It says, in three sentences, that the device's settings cannot be changed in this app, that
-the user can open a hub session on the device and have an agent change them, and that Agent behavior, Agent
-accounts, Trusted folders and Access, named as the desktop app's Settings names them, can be changed only in the
-desktop app (see "Who reads and changes what" in `docs/product/agent-settings-tools.md`). Opening it leaves a
-connection under way alone.
+the user can open a hub session on the device and have an agent change them, and that the user must use
+the desktop app for settings outside the agent's authority (see "Who reads and changes what" in
+`docs/product/agent-settings-tools.md`). Opening the alert does not interrupt a connection in progress.
 
 In compact layouts tap a device to open **Sessions**. An already connected device opens immediately. Otherwise the list stays
 visible while the app connects or waits for the connection already in progress. In compact layouts adding a device starts this

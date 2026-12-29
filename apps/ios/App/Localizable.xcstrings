@@ -12643,109 +12643,109 @@
       }
     },
     "devices.settings.desktopOnly": {
-      "comment": "Last sentence of the Device settings alert's message. %@ is a list of the desktop app's Settings sections (Agent behavior, Agent accounts, Trusted folders and Access), as those sections are named there.",
+      "comment": "Last sentence of the Device settings alert. The user must change these settings personally in the desktop app.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يمكن تغيير %@ إلا في تطبيق سطح المكتب."
+            "value": "الإعدادات التي لا يملك الوكيل صلاحية تغييرها لا يمكنك تغييرها إلا في تطبيق سطح المكتب."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ lassen sich nur in der Desktop-App ändern."
+            "value": "Einstellungen, die der Agent nicht ändern darf, kannst du nur selbst in der Desktop-App ändern."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ can be changed only in the desktop app."
+            "value": "For settings an agent is not allowed to change, you must use the desktop app."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ solo se pueden cambiar en la aplicación de escritorio."
+            "value": "Los ajustes que el agente no tiene permiso para cambiar solo puedes modificarlos tú en la aplicación de escritorio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ne peuvent être modifiés que dans l’application de bureau."
+            "value": "Les réglages que l’agent n’a pas le droit de modifier ne peuvent être modifiés que par vous dans l’application de bureau."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ सिर्फ़ डेस्कटॉप ऐप में बदले जा सकते हैं।"
+            "value": "जिन सेटिंग्स को बदलने की अनुमति एजेंट को नहीं है, उन्हें सिर्फ़ आप डेस्कटॉप ऐप में बदल सकते हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ hanya dapat diubah di aplikasi desktop."
+            "value": "Pengaturan yang tidak boleh diubah oleh agen hanya dapat Anda ubah sendiri di aplikasi desktop."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ si possono modificare solo nell’applicazione desktop."
+            "value": "Le impostazioni che l’agente non è autorizzato a modificare puoi cambiarle solo tu nell’app desktop."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ は、デスクトップアプリケーションでのみ変更できます。"
+            "value": "エージェントに変更する権限がない設定は、デスクトップアプリでのみご自身で変更できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@은(는) 데스크탑 앱에서만 변경할 수 있습니다."
+            "value": "에이전트에 변경 권한이 없는 설정은 데스크톱 앱에서만 직접 변경할 수 있습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ só podem ser alterados no aplicativo de desktop."
+            "value": "Os ajustes que o agente não tem permissão para alterar só podem ser alterados por você no aplicativo para computador."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ можно изменить только в настольном приложении."
+            "value": "Настройки, которые агенту запрещено менять, можете изменить только вы в настольном приложении."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ เปลี่ยนได้เฉพาะในแอปเดสก์ท็อป"
+            "value": "การตั้งค่าที่เอเจนต์ไม่มีสิทธิ์เปลี่ยน คุณเปลี่ยนเองได้ในแอปเดสก์ท็อปเท่านั้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ yalnızca masaüstü uygulamasında değiştirilebilir."
+            "value": "Ajanın değiştirme yetkisi olmayan ayarları yalnızca masaüstü uygulamasında kendiniz değiştirebilirsiniz."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ chỉ có thể thay đổi trong ứng dụng máy tính."
+            "value": "Với những cài đặt mà tác tử không có quyền thay đổi, bạn chỉ có thể tự thay đổi trong ứng dụng máy tính."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@，只能在桌面应用中修改。"
+            "value": "智能体无权修改的设置，只能由你在桌面应用中修改。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@，只能在桌面應用程式中修改。"
+            "value": "代理程式無權修改的設定，只能由你在桌面應用程式中修改。"
           }
         }
       }

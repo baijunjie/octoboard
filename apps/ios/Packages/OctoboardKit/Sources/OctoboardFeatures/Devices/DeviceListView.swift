@@ -249,12 +249,7 @@ struct DeviceListView<Empty: View>: View {
   private func settingsNoteText(_ name: String) -> String {
     l.sentences([
       l.app("devices.settings.notHere", l.isolated(name)), l.app("devices.settings.askAgent"),
-      l.app(
-        "devices.settings.desktopOnly",
-        l.isolatedList([
-          l.shared("settings.section.agentPermissions"), l.shared("settings.section.accounts"),
-          l.shared("settings.section.trustedFolders"), l.shared("settings.section.access"),
-        ])),
+      l.app("devices.settings.desktopOnly"),
     ])
   }
 

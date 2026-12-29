@@ -62,7 +62,7 @@ private let sharedDeviceKeys = [
   "remoteDaemons.connect", "remoteDaemons.connectLabel", "remoteDaemons.state.connected",
   "remoteDaemons.state.connecting", "remoteDaemons.state.notConnected", "remoteDaemons.removeTitle",
   "remoteDaemons.removeSubject", "settings.title", "settings.section.agentPermissions", "settings.section.accounts",
-  "settings.section.trustedFolders", "settings.section.access",
+  "settings.section.trustedFolders",
   "remoteDaemons.removeMessage", "remoteDaemons.removeMessage.deviceKey", "remoteDaemons.listFailedTitle",
   "remoteDaemons.removeFailedTitle",
   "remoteDaemons.form.section.connection", "remoteDaemons.form.section.advanced", "remoteDaemons.form.name",
@@ -160,6 +160,15 @@ private let sharedDeviceKeys = [
       #expect(
         language == "en" || translated != text(key, table: "Localizable", language: "en"), "\(key) in \(language)")
     }
+  }
+
+  @Test(arguments: languages)
+  func theDesktopOnlySettingsNoticeNeedsNoList(language: String) throws {
+    let key = "devices.settings.desktopOnly"
+    let notice = try #require(text(key, table: "Localizable", language: language))
+    #expect(!notice.isEmpty)
+    #expect(!notice.contains("%@"))
+    #expect(!notice.contains("%1$@"))
   }
 
   @Test(arguments: languages)
