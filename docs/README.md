@@ -629,7 +629,8 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   identity for views that hold focus or attach in `onAppear` (`AnyLayout`, `.id` per stream, counted viewers), lifecycle
   modifiers off a `Group`, hand-off state in a parent that outlives the leaving view, hiding covered content from
   VoiceOver and a cover above sheets and alerts, controls nested in a row's label, keeping an open menu from being
-  replaced while sessions change (`SteadyMenuItems`), and capping a `@ScaledMetric` by hand.
+  replaced while sessions change (`SteadyMenuItems`), capping a `@ScaledMetric` by hand, and checking glass and toolbar
+  placement separately when dismissing a sheet on iPad.
 - [Writing screen-reader announcements and focus moves](memory/writing-screen-reader-announcements-and-focus-moves.md) —
   which VoiceOver case rules to read before claiming a match, and what to do when none matches.
 - [Writing text into a session](memory/writing-text-into-a-session.md) — the waits the per-message bound leaves

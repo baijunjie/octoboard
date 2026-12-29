@@ -125,14 +125,23 @@ private struct SheetWithHole: Shape {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
+    private var needsHostWhileHidden: Bool {
+      // A compact window can launch directly into a detail, before any tab bar has appeared.
+      if #available(iOS 26, *) { return true }
+      return false
+    }
+
     var body: some View {
-      if let icon = source?.icon, usesHomeColumns || (!hidden && icon.tab == tab) {
+      if let icon = source?.icon, usesHomeColumns || (icon.tab == tab && (!hidden || needsHostWhileHidden)) {
         // Keep the controller attached in both layouts. Removing it on iPad makes the split sidebar
         // reserve the top tab bar's height twice. The overlay draws its own hand.
         WaveHost(
           icon: icon, host: picker,
-          animate: !usesHomeColumns && icon.waiting && !icon.locked && !reduceMotion && scenePhase == .active
+          animate: !hidden && !usesHomeColumns && icon.waiting && !icon.locked && !reduceMotion && scenePhase == .active
         )
+        // A returning compact bar needs its static icon refreshed even when the last waiting session
+        // finished while the bar was hidden.
+        .id(!usesHomeColumns && hidden)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
       }
@@ -174,6 +183,15 @@ private struct SheetWithHole: Shape {
         self.icon = icon
         self.animate = animate
         if visible, wasWaiting || icon.waiting { refresh() }
+      }
+
+      override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // The presentation already dims the page with its scrim. Inheriting a second tint change makes
+        // the navigation controls flash and invalidates the content under the glass during dismissal.
+        if #available(iOS 26, *) {
+          tabBarController?.view.tintAdjustmentMode = .normal
+        }
       }
 
       override func viewDidAppear(_ animated: Bool) {

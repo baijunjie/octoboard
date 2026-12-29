@@ -430,7 +430,11 @@ struct ComposerEditor: View {
         view.listEdit = { [weak self] outdent, apply in self?.listEdit(outdent: outdent, apply: apply) ?? false }
         view.chipActions = { [weak self] in self?.chipActions() ?? [] }
         view.spokenText = { [weak self] in self?.spokenText() }
-        view.tintChanged = { [weak self] in self?.restyle(redrawChips: true) }
+        view.tintChanged = { [weak self] in
+          // Only attachment images bake in the tint. A presentation can change it for the entire view tree.
+          guard let self, !shownLooks.isEmpty else { return }
+          restyle(redrawChips: true)
+        }
       }
 
       // MARK: The draft in, and out

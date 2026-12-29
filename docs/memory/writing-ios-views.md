@@ -80,3 +80,12 @@ few seconds. Each of these does it on its own:
 
 `OpenMenuUITests` holds a menu open while the demo's sessions change (`-demoSessionTurns`); run a new menu through the
 same steps.
+
+## Check iPad glass and toolbar placement separately as a sheet dismisses
+
+On a physical iPad, dismiss Account Usage over a session. Watch the sidebar capsule edges for a flash and the
+session heading for sideways movement. A solid fill can isolate the flash, but check again with the glass visible.
+On iPadOS 27.2.1, SwiftUI glass could still flash in a background inside a `GlassEffectContainer`. Keep one
+`UIVisualEffectView` per affected capsule behind the SwiftUI controls. Create it in `makeUIView` with
+`UIGlassEffect(style: .regular)`, capsule corners and `tintAdjustmentMode = .normal`, and leave the effect in place
+during updates. For a heading that moves relative to its tools, lay both out in one `.principal` toolbar item.

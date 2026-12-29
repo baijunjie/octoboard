@@ -375,12 +375,6 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
     // Start unfolding on dismissal while the measured column still has its old, possibly dragged width.
     let covered = questions != nil || (hasPanel && layout == .covering)
     let compactBar = hasPanel || (layout != .wide && measuredWidth < 540)
-    // Leave room for the next resize tick before the navigation bar can overflow the whole item.
-    let revealWidth: CGFloat = hasPanel && homeSidebar?.binding.wrappedValue == .detailOnly ? touchTargetSide : 0
-    let sessionControls = controls(.session)
-    let compactReserve: CGFloat = sessionControls.offered.contains(.report) ? 242 : 190
-    let titleReserve: CGFloat =
-      compactBar ? compactReserve + revealWidth : min(340, 190 + max(0, measuredWidth - 300) * 0.625)
     return SessionArea(client: client, navigation: $navigation, reachable: !covered)
       .opacity(covered ? 0 : 1)
       .accessibilityHidden(covered)
@@ -397,22 +391,24 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
 
       .toolbar {
         if !covered {
-          ToolbarItem(placement: .principal) {
-            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
-          }
-          HomeTitleItem(maxWidth: max(54, measuredWidth - titleReserve)) { sessionHeading }
-          let tools = ToolbarItem(placement: .topBarTrailingCompat) {
-            SessionCapsule(
-              controls: sessionControls, menuFocus: $menuFocused, toggleFocus: $toggleFocused,
-              awaitsFocus: $hiddenByButton, expansion: compactBar ? 0 : 1
-            )
-            .fixedSize()
-            .animation(PanelColumns.animation(reduceMotion: reduceMotion), value: compactBar)
+          // Keep the heading and tools in one coordinate space. The split bar can move a
+          // leading item independently of its trailing items as a presentation dismisses.
+          let row = ToolbarItem(placement: .principal) {
+            HStack(spacing: 8) {
+              sessionHeading.frame(maxWidth: .infinity, alignment: .leading)
+              SessionCapsule(
+                controls: controls(.session), menuFocus: $menuFocused, toggleFocus: $toggleFocused,
+                awaitsFocus: $hiddenByButton, expansion: compactBar ? 0 : 1
+              )
+              .fixedSize()
+              .animation(PanelColumns.animation(reduceMotion: reduceMotion), value: compactBar)
+            }
+            .frame(minWidth: 0, idealWidth: measuredWidth > 0 ? measuredWidth : nil, maxWidth: .infinity)
           }
           if #available(iOS 26, macOS 26, *) {
-            tools.sharedBackgroundVisibility(.hidden)
+            row.sharedBackgroundVisibility(.hidden)
           } else {
-            tools
+            row
           }
         }
       }

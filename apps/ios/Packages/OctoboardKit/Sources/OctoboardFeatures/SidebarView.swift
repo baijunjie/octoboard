@@ -8,6 +8,24 @@ import SwiftUI
   import AppKit
 #endif
 
+#if os(iOS)
+  /// Keep one glass view per capsule across modal tint changes. SwiftUI owns the
+  /// controls above it, so menu and badge updates never replace the effect.
+  @available(iOS 26, *)
+  private struct SidebarGlass: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+      let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+      view.cornerConfiguration = .capsule()
+      view.tintAdjustmentMode = .normal
+      view.isUserInteractionEnabled = false
+      view.accessibilityElementsHidden = true
+      return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {}
+  }
+#endif
+
 /// The Sessions tab root, shared by compact and wide windows.
 struct SidebarView: View {
   let client: DeviceClient
@@ -30,6 +48,18 @@ struct SidebarView: View {
   private static let headerGap: CGFloat = 8
   static let switcherInset: CGFloat = 8
 
+  @ViewBuilder private var headerBackground: some View {
+    #if os(iOS)
+      if #available(iOS 26, *), usesHomeColumns {
+        SidebarGlass().allowsHitTesting(false).accessibilityHidden(true)
+      } else {
+        Color.clear.homeToolbarCapsule()
+      }
+    #else
+      Color.clear.homeToolbarCapsule()
+    #endif
+  }
+
   var body: some View {
     let store = client.store
     let workspace = navigation.workspaceID.flatMap { store.workspaces[$0] }
@@ -37,12 +67,12 @@ struct SidebarView: View {
     VStack(spacing: 0) {
       HStack(spacing: 0) {
         WorkspaceSwitcher(client: client, navigation: $navigation, width: columnWidth)
-          .homeToolbarCapsule()
+          .background { headerBackground }
         Spacer(minLength: Self.headerGap)
         if let workspace {
           workspaceActions(workspace)
             .fixedSize()
-            .homeToolbarCapsule()
+            .background { headerBackground }
         }
       }
       .buttonStyle(.plain)
@@ -63,7 +93,7 @@ struct SidebarView: View {
     .background {
       #if os(iOS)
         if usesHomeColumns {
-          Color.sidebarPage.ignoresSafeArea(.container, edges: .vertical)
+          Color.sidebarPage.ignoresSafeArea(.container)
         } else {
           Rectangle().fill(.background)
         }
