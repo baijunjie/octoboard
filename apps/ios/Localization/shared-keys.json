@@ -68,6 +68,8 @@
     "titleBar.sidebar.show",
     "titleBar.report.show",
     "titleBar.report.hide",
+    "titleBar.report.showNew",
+    "titleBar.report.hideNew",
     "titleBar.terminal.show",
     "titleBar.terminal.hide",
     "titleBar.files.show",

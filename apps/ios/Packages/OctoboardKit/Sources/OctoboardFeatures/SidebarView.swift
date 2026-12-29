@@ -111,7 +111,7 @@ struct SidebarView: View {
       LucideIcon.squareActivity.actionIcon()
         .frame(width: 34, height: 36)
         .overlay(alignment: .topTrailing) {
-          SidebarCountBadge(count: count)
+          ToolbarCountBadge(count: count)
         }
         .drawingGroup()
         .contentShape(Rectangle())
@@ -619,19 +619,21 @@ struct WorkspaceMenuSummary: Equatable {
   }
 }
 
-private struct SidebarCountBadge: View {
+struct ToolbarCountBadge: View {
+  enum Tone: String { case success, warning }
+  var tone: Tone = .success
   let count: Int
   @Environment(\.localizer) private var l
 
   var body: some View {
     Text(verbatim: l.countBadge(count))
       .font(.system(size: 10, weight: .bold).monospacedDigit())
-      .foregroundStyle(Color("StatusGlyph/success-foreground", bundle: .main))
+      .foregroundStyle(Color("StatusGlyph/\(tone.rawValue)-foreground", bundle: .main))
       .lineLimit(1)
       .fixedSize()
       .padding(.horizontal, 4)
       .frame(minWidth: 16, minHeight: 16)
-      .background(Color("StatusGlyph/success", bundle: .main), in: Capsule())
+      .background(Color("StatusGlyph/\(tone.rawValue)", bundle: .main), in: Capsule())
       .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1))
       .accessibilityHidden(true)
       .allowsHitTesting(false)
@@ -695,7 +697,7 @@ struct WorkspaceAvatar: View {
       Circle().fill(Color.orange).frame(width: 18, height: 18)
         .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
     case .count(let count):
-      SidebarCountBadge(count: count)
+      ToolbarCountBadge(count: count)
     }
   }
 }

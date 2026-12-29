@@ -2,11 +2,16 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
+extension EnvironmentValues {
+  @Entry var reportVisible = true
+}
+
 /// The content of a session's Report panel (a hub session's, or a project's selected session's): the pages it
-/// pushed, all read-only, opening at the newest page (`docs/product/report-panel.md`).
+/// pushed, all read-only, opening at the oldest unseen page or the newest page (`docs/product/report-panel.md`).
 struct ReportPanel: View {
   let client: DeviceClient
   var session: String
+  @State private var ready = false
   @Environment(\.panelModels) private var panelModels
   @Environment(\.localizer) private var l
 
@@ -14,8 +19,17 @@ struct ReportPanel: View {
     let model =
       panelModels?.model("report:\(session)") { ReportModel(client: client, session: session) }
       ?? ReportModel(client: client, session: session)
-    ReportPanelContent(model: model)
-      .task { await model.run() }
+    ZStack {
+      if ready {
+        ReportPanelContent(model: model)
+      } else {
+        LoadingIndicator().frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    }
+    .task {
+      ready = false
+      await model.run { ready = true }
+    }
   }
 }
 
@@ -26,6 +40,7 @@ struct ReportPanel: View {
 
 private struct ReportPanelContent: View {
   var model: ReportModel
+  @Environment(\.reportVisible) private var visible
   @Environment(\.announce) private var announce
   @Environment(\.localizer) private var l
 
@@ -57,6 +72,11 @@ private struct ReportPanelContent: View {
               model.position.go(to: page, in: pages.pages)
             }
           }
+      }
+      .onChange(of: visible ? pages.pages[index] : nil, initial: true) { previous, page in
+        guard let page else { return }
+        if previous == nil { model.showOldestUnseen() }
+        if model.position.anchor == page.id { model.client.reports.seen(page) }
       }
       .onChange(of: model.arrivals) { announce(l.shared("report.pageArrived")) }
     }

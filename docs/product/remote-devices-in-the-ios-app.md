@@ -194,7 +194,8 @@ visit or app launch. If the remembered session has been removed or archived, the
 take its place in the list. The list also has controls to start a session.
 
 On iPhone and in iPad windows narrower than 680 points, tap a row for full-screen detail. Back returns to the
-same list position and project folds, with the tabs visible. Use **More** or swipe left to open a panel.
+same list position and project folds, with the tabs visible. Tap the Report button to open Report, use **More**
+for the other panels, or swipe left to open a panel.
 Swipe left again to cycle through panels, or swipe right to close the panel.
 
 A raised hand on the Sessions icon means a session on the current device is waiting for you.
@@ -215,9 +216,10 @@ tabs without leaving the current page. Release over a tab to open it or outside 
 Reduce Motion skips the animations. A docked keyboard covers the tabs, leaving the composer directly above
 the keys. Dismiss the keyboard to bring the tabs back. A floating keyboard leaves the tabs in place.
 
-In **Sessions**, tap a panel button at the top right to open the panel. When the session
-is narrow, the buttons fold into **More**. While a panel is beside the session, **More** checks that panel:
-choose another to switch, or the checked one to hide it. The button at the panel's top left also hides it.
+In **Sessions**, tap a panel button at the top right to open the panel. When space is tight, the buttons
+other than Report fold into **More** (see "The panel toggles in the top bar" in
+`docs/product/right-pane-panels.md`). Tap another panel's button or menu item to switch. The button at the
+top left of a panel beside the session hides it.
 
 In iPad windows at least 680 points wide, the sidebar takes up its own column in both orientations.
 In landscape from 960 points wide, the panel opens beside the session whether the sidebar is open or closed.

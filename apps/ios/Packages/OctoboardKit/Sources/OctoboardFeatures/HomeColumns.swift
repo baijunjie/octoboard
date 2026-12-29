@@ -368,7 +368,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
             .toolbar(removing: showsRevealButton ? .sidebarToggle : nil)
-            .contentMargins(.bottom, cover == nil && underSidebar && bottomInset > 0 ? bottomInset : nil, for: .scrollContent)
+            .contentMargins(
+              .bottom, cover == nil && underSidebar && bottomInset > 0 ? bottomInset : nil, for: .scrollContent
+            )
             .withholdsPageBackground()
             .modifier(SidebarSurface())
             // Outermost: a preference transformed around it would keep the width from the split.

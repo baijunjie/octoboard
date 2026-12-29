@@ -649,8 +649,8 @@ export async function buildStatusGlyphs() {
   const statuses = shownStatuses(readFileSync(SOURCES.shownStatuses, "utf8"), readFileSync(SOURCES.wireStatuses, "utf8"));
   const { images, tones, description } = statusGlyphs(await renderStatusMarkup(statuses), animations, spinner);
   const variables = themeVariables(colours);
-  // The process count uses the solid HeroUI badge pair alongside the status foregrounds.
-  const tokens = new Set([...tones, "app-muted", "danger", "success", "success-foreground"]);
+  // Process and report counts use the solid HeroUI badge pair alongside the status foregrounds.
+  const tokens = new Set([...tones, "app-muted", "danger", "success", "success-foreground", "warning", "warning-foreground"]);
   for (const role of ["success", "warning", "danger"]) {
     tokens.add(`${role}-soft-foreground`);
     tokens.add(`tint-${role}-fg`);

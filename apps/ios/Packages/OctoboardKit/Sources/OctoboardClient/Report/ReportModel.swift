@@ -30,6 +30,12 @@ public final class ReportModel {
   public let session: String
   public private(set) var pages = ReportPages()
   public var position = ReportPosition()
+
+  public func showOldestUnseen() {
+    if let id = client.reports.oldestUnseen(in: pages.pages, session: session) {
+      position = ReportPosition(anchor: id)
+    }
+  }
   /// Live pushes that left the reader on an existing page, for VoiceOver.
   public private(set) var arrivals = 0
   /// Why the last listing failed, until one succeeds.
@@ -51,27 +57,37 @@ public final class ReportModel {
 
   // MARK: - Following the daemon
 
+  @ObservationIgnored private var listing = 0
+  @ObservationIgnored private var presentation = 0
+
   /// Follows the session's pages while the panel is on screen: lists them, then keeps them current from the daemon's
   /// announcements. The place paged to is not kept across the panel going and coming back.
   /// Returns once the task running it is cancelled (the panel went).
-  public func run() async {
+  public func run(onReady: () -> Void = {}) async {
+    presentation += 1
+    let current = presentation
     position = ReportPosition()
-    let (events, continuation) = AsyncStream.makeStream(of: ControlOutput.Event.self)
-    let observer = client.addObserver { event in continuation.yield(event) }
+    let (snapshots, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    let observer = client.addObserver { [weak self] event in
+      guard let self, presentation == current else { return }
+      // Apply broadcasts even while the listing is in flight so the first page includes intervening pushes.
+      if case .snapshot = event { continuation.yield(()) } else { hear(event) }
+    }
     defer { client.removeObserver(observer) }
     await list()
-    // A reopened panel can still display cached pages when the initial listing fails or the device is offline.
+    guard !Task.isCancelled, current == presentation else { return }
+    position = ReportPosition()
+    showOldestUnseen()
     position.reconcile(in: pages.pages)
-    // Ends when the task is cancelled.
-    for await event in events { hear(event) }
+    onReady()
+    for await _ in snapshots {
+      guard current == presentation else { return }
+      await list()
+    }
   }
 
   private func hear(_ event: ControlOutput.Event) {
     switch event {
-    case .snapshot:
-      // Pages are not in a snapshot, and a `page_created` this client was too far behind to receive is only found by
-      // asking again.
-      Task { await list() }
     case .pageCreated(let created) where created.page.sessionId == session:
       let previousCount = pages.pages.count
       pages.created(created.page)
@@ -94,17 +110,26 @@ public final class ReportModel {
 
   /// Asks the daemon for the session's pages.
   public func list() async {
+    listing += 1
+    let request = listing
     guard client.isConnected else { return }
     do {
       let event = try await client.request(.listPages(.init(session: session)))
-      guard case .pageList(let listed) = event, listed.sessionId == session else { return }
+      guard !Task.isCancelled, listing == request,
+        case .pageList(let listed) = event, listed.sessionId == session
+      else { return }
       let previous = pages.pages
-      pages.list(listed.pages)
+      let ids = client.reports.confirmedPages(for: session)
+      let included = Set(listed.pages.map(\.id))
+      let live = previous.filter { ids.contains($0.id) && !included.contains($0.id) }
+      pages.list(listed.pages.filter { ids.contains($0.id) } + live)
+      if position.anchor == nil { showOldestUnseen() }
       position.reconcile(in: pages.pages)
       discardReplacedForms(previous)
       listFailure = nil
       prune()
     } catch {
+      guard !Task.isCancelled, listing == request else { return }
       listFailure = error
     }
   }

@@ -38,6 +38,25 @@ private let session = "s"
     try await stage.expect("e", of: ["a", "b", "c", "d", "e", "f"])
   }
 
+  @Test func onlyThePageShownLeavesTheUnseenCount() async throws {
+    let stage = try await ReportStage([page("a")])
+    defer { stage.close() }
+    try await stage.expect("a", of: ["a"])
+
+    stage.live.daemon.push(page("b"))
+    stage.live.daemon.push(page("c"))
+    try await stage.expect("a", of: ["a", "b", "c"])
+    let reports = stage.live.client.reports
+    #expect(reports.unseenCount(for: session) == 2)
+
+    try stage.live.turn(to: "b")
+    try await stage.expect("b", of: ["a", "b", "c"])
+    try await eventually { reports.unseenCount(for: session) == 1 }
+    try stage.live.turn(to: "c")
+    try await stage.expect("c", of: ["a", "b", "c"])
+    try await eventually { reports.unseenCount(for: session) == 0 }
+  }
+
   @Test func aWithdrawnPageGivesWayToTheNewestAndAnotherLeavesAReaderOfHistoryInPlace() async throws {
     let stage = try await ReportStage(["a", "b", "c", "d"].map { page($0) })
     defer { stage.close() }

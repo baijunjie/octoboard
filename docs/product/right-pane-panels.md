@@ -166,13 +166,14 @@ while the current workspace does, and none while nothing owns it (see "The top b
   same fill the rail's Scheduled tasks or Remote devices button has while its page shows, which it keeps under the
   pointer and while pressed.
 - It tells assistive technology whether its panel is expanded: expanded while the panel is on screen.
-- **In the iOS app**, iPhone and iPad windows under 680 points use **More**. Its menu lists each offered
-  panel by its name alone (Report, Terminal, Files, Processes), including Terminal without a shell. The panel opens as
-  a page over the session, without **More**, so nothing in the menu is checked. Back closes the panel and returns
-  VoiceOver focus to **More**.
+- **In the iOS app**, Report has its own button whenever the panel is available. It comes after **Terminal size**
+  when that button is present, before the other panel buttons or **More**. Report never appears in **More**.
+  On iPhone and in iPad windows under 680 points, **More** lists the other available panels by name, including
+  Terminal without a shell. A panel opens as a page over the session. Back closes it and returns VoiceOver focus
+  to the Report button for Report or to **More** for the other panels.
   Larger iPad windows allow one active panel with the sidebar shown or hidden. A panel covering the session keeps
-  the individual panel buttons. When the panel sits beside the session, **More** in the session toolbar marks
-  the open panel with a checkmark. Choosing it closes the panel.
+  the individual panel buttons. Beside the session, Report can be closed with its button. For the other panels,
+  **More** marks the open panel with a checkmark. Choosing it closes the panel.
   See "The device list" in `docs/product/remote-devices-in-the-ios-app.md` for the iPad columns and how Questions covers the session.
 
 A panel counts as **on screen** while docked, maximized, in a revealed floating group, or floating alone at 768 px and

@@ -489,9 +489,10 @@ helpers of `scripts/brand-assets.mjs`:
   per status, at the regular and the compact size, which layers are drawn in what size and colour and which motions
   they run, read from the stylesheets' `--animate-*` declarations and keyframes.
 - `OctoboardFeatures/SemanticForeground.swift` shares the `StatusGlyph/` colour sets. The generator includes the
-  marks, field errors, muted foreground and state text even when no glyph needs them. The sidebar process count
-  uses the same generator for the solid HeroUI badge pair, `--success` and `--success-foreground`. It resolves HeroUI's default
-  theme together with `packages/ui/src/styles/surfaces.css` and `packages/ui/src/styles/palette.css`.
+  marks, field errors, muted foreground and state text even when no glyph needs them. `ToolbarCountBadge` in
+  `SidebarView.swift` uses the generated solid HeroUI pairs `--success` and `--success-foreground` for Processes,
+  and `--warning` and `--warning-foreground` for Report. The generator resolves HeroUI's default theme together
+  with `packages/ui/src/styles/surfaces.css` and `packages/ui/src/styles/palette.css`.
 
 Everything else is system controls and system fonts. `OctoboardFeatures/StatusGlyph.swift` draws a glyph from that
 description (nothing where the bundle has none), with the window's motion, still under reduced motion.
@@ -530,7 +531,7 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
 | `Packages/OctoboardKit/Sources/OctoboardClient/Activity/`, `OctoboardFeatures/Activity/` | The Accounts page’s quota readings and meters, what an account's usage bar shows in a picker (`AccountUsage.swift`), and the processes overview (process trees and memory counted per project and hub session, with a jump to the owner’s Processes panel). While trees are running, the sidebar toolbar shows their count on the button that opens the processes overview. |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/Settings/` | The app-wide Settings root and Appearance form (`LocalAppearanceSettings.swift`), the language and app lock rows (`LocalGeneralSettings.swift`), app-wide settings and notifications environment (`AppEnvironment.swift`), local permission, notification delivery and icon badging (`SystemNotifications.swift`, which calls the system's completion handlers on the main actor, since UIKit stops the app when they are called elsewhere), and the lock's cover and LocalAuthentication (`AppLockGate.swift`). The device menu opens `Accounts/AccountAccessScreen.swift`. The same directory holds the no-agent state and provider and sign-in wording used by sessions and prompts. |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Terminal/`, `OctoboardFeatures/Terminal/` | Terminals: the stream and its engine interface, `DeviceTerminals`, pasted images, path and web links (`Links/`), standing notices, `QuotedText`, the Terminal panel's tab rules (`ShellTabs`); the SwiftTerm surface, `TerminalScreen`, the session terminal, the standing notice banner, the Terminal panel (see "Terminals") |
-| `Packages/OctoboardKit/Sources/OctoboardClient/Composer/`, `OctoboardFeatures/Composer/` | The session composer below the terminal (see "The session composer"): the draft and its chips (`ComposerDraft`), attachments and uploads (`SessionComposer`, `AttachmentUpload`, `UploadSlots`), the pickers' logic (`Mentions`, `MentionPicker`), live Markdown (the syntax tree `MarkdownTree` with its parser in `MarkdownTree+Parser.swift`, the inline parser `MarkdownInline`, `LiveMarkdown`, `MarkdownLists` with `MarkdownListDocument`, what its commands read from the tree), the composer queue, transferring a queued message and its VoiceOver hand-off (`ComposerQueue`, `QueueTransfer`, `QueueHandoff`); `ComposerBar` with the attach control and send-mode menu, its text view `ComposerEditor`, `MentionPickerView`, `QueuedMessageList`, and `ComposerInput`, through which Files and the viewer write into the selected session's composer |
+| `Packages/OctoboardKit/Sources/OctoboardClient/Composer/`, `OctoboardFeatures/Composer/` | The session composer below the terminal (see "The session composer"): the draft and its chips (`ComposerDraft`), attachments and uploads (`SessionComposer`, `AttachmentUpload`, `UploadSlots`), the pickers' logic (`Mentions`, `MentionPicker`), live Markdown (the syntax tree `MarkdownTree` with its parser in `MarkdownTree+Parser.swift`, the inline parser `MarkdownInline`, `LiveMarkdown`, `MarkdownLists` with `MarkdownListDocument`, what its commands read from the tree), the composer queue, transferring a queued message and its VoiceOver hand-off (`ComposerQueue`, `QueueTransfer`, `QueueHandoff`); `ComposerBar` with the attach control and send-mode menu, its text view `ComposerEditor`, `MentionPickerView`, `QueuedMessageList`, `ComposerInput` for paths from Files, and `ComposerReveal` for returning to the draft after Files or a viewer writes into it |
 | `Packages/OctoboardKit/Sources/OctoboardClient/ScheduledTasks/`, `Memory/`, `OctoboardFeatures/ScheduledTasks/`, `Memory/` | The scheduled tasks page and the memory screens with their state (see "Scheduled tasks and memory") |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/` | The screens: `DevicesRoot` (the four tabs and the error alert), `DeviceScreen` (connection screens, the Sessions navigation stack and its compact panel pages and adaptive iPad columns), `SidebarView` (workspace switcher, session and project rows at the root), `PanelViews`, `StatusGlyph`, `SideSwipeGesture` (a UIKit pan recognizer), `RowTapStyle.swift` (the tap of a list row's button and of the controls beside it), `ConnectionViews`, `Localizer` with `DaemonErrorWording.swift` (its daemon failure wording), `NoticeToast` (a daemon notice about a session as a toast), `DialogFailures.swift` (a dialog's failure alert, its remedies, the failures a sheet hands up, and the queue a page steered away from stops saying), the shared small views and modifiers (`pendingLabel`, `SoftBadge`, `BadgedTitle`, `CopyBox`, `TypeToConfirm`, `UnsavedChanges`, `FittingLabeledContent`, `ConfirmSheet`, `PlainTextInput.swift`, `AccessibilityModifiers.swift`, `GroupedSections.swift`, see "Where new code goes"), and `DemoDevices` with `Demo/`, the scripted daemon's answers per area (debug builds only) |
 | `Packages/OctoboardKit/` | The local Swift package with the app's code outside the app target, one library per responsibility: `OctoboardProtocol` (the wire types), `OctoboardTransport` (Direct and SSH transport), `OctoboardClient` (the client state of each device) and `OctoboardFeatures` (the screens) |
@@ -1041,9 +1042,11 @@ they extend under the bar. The split and the panel start below the status bar. `
 The shared picker tracks a fractional tab position while a touch is held. Release inside the bar and native button
 activation commit through the same action.
 
-The session measures its width to switch between direct panel buttons and `PanelMenu`. Beside an open panel it
-uses the menu, which checks the current panel and closes it when chosen again. The panel's own leading button
-closes it through the same action. `PanelFocusHandoff` moves VoiceOver focus back to the control that shows it.
+The session measures its width to switch between direct panel buttons and `PanelMenu`. `TopBarContent` and
+`SessionCapsule` keep the Report toggle between the terminal size button and the other panel controls, including
+when those controls fold into More. Beside an open panel the session uses the menu, which checks the current
+panel when it is among the menu entries and closes it when chosen again. The panel's own leading button closes
+it through the same action. `PanelFocusHandoff` moves VoiceOver focus back to the control that shows it.
 A covering panel carries the session's panel controls in its own toolbar.
 
 `ColumnEdges.swift` holds both edges. On iPadOS 26 and later, `PanelEdge` resizes a side-by-side panel and draws
@@ -1052,9 +1055,9 @@ resizes the sidebar itself. `SidebarEdge` observes those touches (`SidebarResize
 when `EdgeHold` says so. The workspace swipe leaves those touches alone. `PanelEdge` also draws the session's
 shadow on the panel (`SessionShadow`).
 
-In compact layouts, `PanelMenu` opens one full-width `PanelPage` on the session's stack.
-Only the current panel supplies navigation bar actions. The session's More menu lists every offered panel,
-including Terminal when there is no shell and swipes skip it. The terminal menu acts on the selected shell.
+In compact layouts, the Report toggle and `PanelMenu` open one full-width `PanelPage` on the session's stack.
+Only the current panel supplies navigation bar actions. More lists the other offered panels, including Terminal
+when there is no shell and swipes skip it. The terminal menu acts on the selected shell.
 Processes and Report leave the trailing side of the navigation bar empty.
 Back, a leading-edge pop or one interior backward swipe returns to the same session. The session keeps its
 terminal engine and stream while covered, so returning preserves scrollback and the composer draft. A panel
@@ -1063,9 +1066,14 @@ opened directly from the project list returns to the list.
 `OctoboardFeatures/Panels/PanelContent.swift` routes a panel to its owner's content: a project's `FilesPanel`
 (`Files/`, opening files in `Viewer/`), `TerminalPanel` (`Terminal/`), `ProcessesPanel` (`Processes/`) and, for its
 selected session, `ReportPanel` (`Report/`); a hub session's `ReportPanel` and `ProcessesPanel`. A project
-session's Report panel is offered only while the session has pages (`ReportPresence`, `DeviceClient.reports`: listed
-when the session is selected, kept by `page_created` and `pages_deleted`; a failed listing offers it, so it can say
-why). State that must survive a panel switch or a return to the session
+session's Report panel takes its availability from `ReportPresence` (`DeviceClient.reports`). The device screen
+requests a listing when the session is selected or after a snapshot, and a failed project listing offers the panel
+so it can explain the failure. `ReportPresence` also tracks unseen page IDs per session from `page_created` and
+`page_updated`. It merges listings with live announcements and removes withdrawn pages from the count.
+`PanelToggles` reads that count for the Report badge and its accessible name. `ReportModel` chooses the first
+displayed page after the initial listing, preferring the oldest unseen page. `ReportPanel` marks the displayed
+revision seen while the device screen's `reportVisible` environment and the active scene allow it.
+State that must survive a panel switch or a return to the session
 is kept per device in `PanelModels` (`@Environment(\.panelModels)`), each panel under its own key. Their
 pure rules and their models are in `OctoboardClient` (`Files/`, `Report/` with `ReportModel`, `Processes/`,
 `Terminal/` with `TerminalPanelModel`), tested on the host.
@@ -1098,8 +1106,10 @@ answered by its own `Demo/Demo<Panel>.swift`.
   and syntax colours applied a visible page at a time. Copy and Quote can span lines and pages. In a rendered
   document, selection stays within a Textual prose piece or a code fence. In a patch it stays within a code row,
   leaving the line numbers, markers and expansion controls out. Use the source view for a contiguous selection.
-  Quote checks the selected session's composer again before appending. The sheet's dismissal uncovers that session
-  and requests keyboard focus at the end of the draft. No terminal paste or send is involved.
+  Quote checks the selected session's composer again before appending. On sheet dismissal it uses
+  `ComposerReveal` to return keyboard focus to the draft. Files also uses `ComposerReveal` after Add as context,
+  leaving keyboard focus alone. It calls `NavigationState.revealComposer`, which clears the panel only when it
+  covers the composer’s session and that session is still selected.
 - **Links and selection in rendered Markdown** go through a view of Textual's laid over the text, which can be left
   without the text's layout when a document appears and fills within one frame, as in an iPad column.
   `MarkdownView` puts `SelectableTextRefresh` on each prose piece, which hands the layout over again, and

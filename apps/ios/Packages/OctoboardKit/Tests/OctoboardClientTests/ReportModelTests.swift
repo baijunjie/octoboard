@@ -37,8 +37,12 @@ private typealias F = ProtocolFixtures
     let task: Task<Void, Never>
   }
 
-  /// A model following session `s`, whose one page is `page`, with its listing in.
   private func running(_ page: ControlOutput.Page) async -> Running {
+    await running([page])
+  }
+
+  /// A model following session `s` after the daemon has announced `live` and returned its listing.
+  private func running(_ pages: [ControlOutput.Page], live: [ControlOutput.Page] = []) async -> Running {
     let submissions = Submissions()
     let link = ScriptedLink(deviceID: "d") { connection in
       connection.deliver(F.snapshot())
@@ -46,7 +50,7 @@ private typealias F = ProtocolFixtures
         guard let id = request.id else { return }
         switch request.body {
         case .listPages:
-          connection.deliver(.pageList(.init(id: id, sessionId: "s", pages: [page])))
+          connection.deliver(.pageList(.init(id: id, sessionId: "s", pages: pages)))
         case .submitPage(let submit):
           submissions.held.withLock { $0.append((id, submit.page)) }
         default:
@@ -58,15 +62,90 @@ private typealias F = ProtocolFixtures
     let client = DeviceClient(id: "d", name: "Mac", link: link, errors: errors)
     client.start()
     await eventually { client.state == .connected }
+    for page in live { link.current?.deliver(.pageCreated(.init(page: page))) }
+    await eventually { client.reports.unseenCount(for: "s") == live.count }
     let model = ReportModel(client: client, session: "s")
-    let task = Task { await model.run() }
-    await eventually { model.pages.pages.count == 1 }
+    let task = await open(model)
     return Running(
       model: model, connection: link.current!, submissions: submissions, errors: errors, task: task)
   }
 
+  private func open(_ model: ReportModel) async -> Task<Void, Never> {
+    var ready = false
+    let task = Task { await model.run { ready = true } }
+    await eventually { ready }
+    return task
+  }
+
   private func press(_ running: Running, _ page: ControlOutput.Page) async {
     await running.model.press(page, key: "k", submitter: nil, failureTitle: "Could not submit")
+  }
+
+  @Test func reopeningStartsAtTheOldestUnseenInHistoryOrderThenFallsBackToTheNewest() async throws {
+    let pages = try ["history", "first", "second", "newest"].enumerated().map { index, id in
+      var page = try Self.page()
+      page.id = id
+      page.createdAt = index
+      return page
+    }
+    let running = await running(pages, live: [pages[2], pages[1]])
+    defer { running.model.client.stop() }
+    let model = running.model
+    defer { running.task.cancel() }
+    #expect(model.position.index(in: model.pages.pages) == 1)
+
+    model.client.reports.seen(pages[1])
+    running.task.cancel()
+    await running.task.value
+    let reopened = await open(model)
+    defer { reopened.cancel() }
+    #expect(model.position.index(in: model.pages.pages) == 2)
+
+    model.client.reports.seen(pages[2])
+    reopened.cancel()
+    await reopened.value
+    let readAll = await open(model)
+    defer { readAll.cancel() }
+    #expect(model.position.index(in: model.pages.pages) == 3)
+  }
+
+  @Test func arrivalsWhileTheInitialListingIsPendingCanBeTheFirstPageShown() async throws {
+    let pages = try ["a", "b", "c"].enumerated().map { index, id in
+      var page = try Self.page()
+      page.id = id
+      page.createdAt = index
+      return page
+    }
+    let link = ScriptedLink(deviceID: "d") { connection in
+      connection.deliver(F.snapshot())
+      connection.setOnSend { request, connection in
+        guard case .listPages = request.body, let id = request.id else { return }
+        connection.deliver(.pageCreated(.init(page: pages[1])))
+        connection.deliver(.pageCreated(.init(page: pages[2])))
+        connection.deliver(.pageList(.init(id: id, sessionId: "s", pages: [pages[0]])))
+      }
+    }
+    let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter())
+    defer { client.stop() }
+    client.start()
+    await eventually { client.isConnected }
+
+    let model = ReportModel(client: client, session: "s")
+    var ready = false
+    var firstShown: String?
+    let following = Task {
+      await model.run {
+        if let index = model.position.index(in: model.pages.pages) {
+          firstShown = model.pages.pages[index].id
+        }
+        ready = true
+      }
+    }
+    defer { following.cancel() }
+    await eventually { ready }
+    #expect(firstShown == "b")
+    await eventually { model.pages.pages.map(\.id) == ["a", "b", "c"] }
+    #expect(client.reports.unseenCount(for: "s") == 2)
   }
 
   @Test func arrivalsKeepTheInitialPageAndItsReplacementAfterWithdrawal() async throws {

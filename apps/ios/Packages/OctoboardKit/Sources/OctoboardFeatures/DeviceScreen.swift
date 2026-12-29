@@ -35,6 +35,7 @@ struct DeviceScreen: View {
   @Environment(\.localizer) private var appLocalizer
   let panelModels: PanelModels
   let isActive: Bool
+  @Environment(\.scenePhase) private var scenePhase
   @Environment(\.savedDevices) private var saved
   @Environment(\.toasts) private var toasts
 
@@ -102,6 +103,11 @@ struct DeviceScreen: View {
     ) { _, covered in
       onCoverChange(covered)
     }
+    .environment(
+      \.reportVisible,
+      isActive && scenePhase == .active && navigation.panel == .report && sheets.current == nil && !questionsCovering
+        && inlineQuestions == nil && navigation.archive == nil
+    )
     .environment(\.screenQuestions, questions)
     .environment(\.deviceClient, client)
     .opensLoopbackPages(of: client)
@@ -191,8 +197,10 @@ struct DeviceScreen: View {
     .environment(\.viewerNavigation, viewerNavigation)
     // A project session's pages are listed when it is selected, and again after each snapshot (pages are not in
     // one), so its Report panel is offered only while it has some.
-    .task(id: ReportListing(session: selectedProjectSession, snapshots: client.store.snapshots)) {
-      guard let session = selectedProjectSession else { return }
+    .task(id: ReportListing(session: navigation.detailSession, snapshots: client.store.snapshots)) {
+      guard let session = navigation.detailSession,
+        selectedProjectSession != nil || client.reports.unseenCount(for: session) > 0
+      else { return }
       await client.reports.list(session, on: client)
     }
     .onChange(of: selectedProjectSession.map(client.reports.arrivalCount)) { old, new in
@@ -226,6 +234,7 @@ private struct NarrowLayout: View {
   let viewerNavigation: HeldBinding<NavigationState>
   @Environment(\.localizer) private var l
   @AccessibilityFocusState private var menuFocused: Bool
+  @AccessibilityFocusState private var toggleFocused: PanelKind?
 
   var body: some View {
     let panels = availablePanels(client, navigation: navigation)
@@ -243,7 +252,7 @@ private struct NarrowLayout: View {
           }
           TopBarContent(
             client: client, navigation: navigation, offered: panels.offered,
-            content: navigation.panel == nil ? .session : .panel, menuFocus: $menuFocused,
+            content: navigation.panel == nil ? .session : .panel, menuFocus: $menuFocused, reportFocus: $toggleFocused,
             togglePanel: { navigation.togglePanel($0) })
         }
         .sideSwipes(reservesBackEdge: true) { direction, _ in
@@ -275,7 +284,7 @@ private struct NarrowLayout: View {
       navigation.closeDetail()
     } else {
       navigation.togglePanel(kind)
-      menuFocused = true
+      if kind == .report { toggleFocused = .report } else { menuFocused = true }
     }
   }
 }
@@ -368,7 +377,10 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
     let compactBar = hasPanel || (layout != .wide && measuredWidth < 540)
     // Leave room for the next resize tick before the navigation bar can overflow the whole item.
     let revealWidth: CGFloat = hasPanel && homeSidebar?.binding.wrappedValue == .detailOnly ? touchTargetSide : 0
-    let titleReserve: CGFloat = compactBar ? 190 + revealWidth : min(340, 190 + max(0, measuredWidth - 300) * 0.625)
+    let sessionControls = controls(.session)
+    let compactReserve: CGFloat = sessionControls.offered.contains(.report) ? 242 : 190
+    let titleReserve: CGFloat =
+      compactBar ? compactReserve + revealWidth : min(340, 190 + max(0, measuredWidth - 300) * 0.625)
     return SessionArea(client: client, navigation: $navigation, reachable: !covered)
       .opacity(covered ? 0 : 1)
       .accessibilityHidden(covered)
@@ -391,7 +403,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
           HomeTitleItem(maxWidth: max(54, measuredWidth - titleReserve)) { sessionHeading }
           let tools = ToolbarItem(placement: .topBarTrailingCompat) {
             SessionCapsule(
-              controls: controls(.session), menuFocus: $menuFocused, toggleFocus: $toggleFocused,
+              controls: sessionControls, menuFocus: $menuFocused, toggleFocus: $toggleFocused,
               awaitsFocus: $hiddenByButton, expansion: compactBar ? 0 : 1
             )
             .fixedSize()
@@ -523,6 +535,7 @@ private struct TopBarContent: ToolbarContent {
   let content: Destination
   /// Whether the panel toggles fold into the More menu.
   var menuFocus: AccessibilityFocusState<Bool>.Binding? = nil
+  var reportFocus: AccessibilityFocusState<PanelKind?>.Binding? = nil
   var activePanel: PanelKind? = nil
   var togglePanel: (PanelKind) -> Void
   @Environment(\.localizer) private var l
@@ -556,13 +569,29 @@ private struct TopBarContent: ToolbarContent {
     }
   }
 
+  var foldingPanels: [PanelKind] { offered.filter { $0 != .report } }
+
+  private var reportCount: Int {
+    navigation.detailSession.map { client.reports.unseenCount(for: $0) } ?? 0
+  }
+
+  @ViewBuilder func reportButton(side: CGFloat? = nil, focus: AccessibilityFocusState<PanelKind?>.Binding?) -> some View
+  {
+    if offered.contains(.report) {
+      PanelToggles(
+        offered: [.report], activePanel: activePanel, toggle: togglePanel, reportCount: reportCount,
+        buttonSide: side, focus: focus)
+    }
+  }
+
   @ViewBuilder private var actions: some View {
     sizeButton()
     if let menuFocus {
-      PanelMenu(offered: offered, activePanel: activePanel, open: togglePanel)
+      reportButton(focus: reportFocus)
+      PanelMenu(offered: foldingPanels, activePanel: activePanel, open: togglePanel)
         .accessibilityFocused(menuFocus)
     } else {
-      PanelToggles(offered: offered, activePanel: activePanel, toggle: togglePanel)
+      PanelToggles(offered: offered, activePanel: activePanel, toggle: togglePanel, reportCount: reportCount)
     }
   }
 }
@@ -587,14 +616,16 @@ private struct SessionCapsule: View, Animatable {
     let showMenu = progress < 0.5
     HStack(spacing: 8 + 6 * progress) {
       controls.sizeButton(side: touchTargetSide)
-      if !controls.offered.isEmpty {
+      controls.reportButton(side: touchTargetSide, focus: toggleFocus)
+      let folding = controls.foldingPanels
+      if !folding.isEmpty {
         let gap: CGFloat = 14
-        let travel = CGFloat(controls.offered.count - 1) * (touchTargetSide + gap)
+        let travel = CGFloat(folding.count - 1) * (touchTargetSide + gap)
         let width = touchTargetSide + travel * progress
         ZStack(alignment: .trailing) {
           HStack(spacing: gap) {
             PanelToggles(
-              offered: controls.offered, activePanel: nil, toggle: controls.togglePanel, buttonSide: touchTargetSide,
+              offered: folding, activePanel: nil, toggle: controls.togglePanel, buttonSide: touchTargetSide,
               focus: toggleFocus)
           }
           .fixedSize()
@@ -604,7 +635,7 @@ private struct SessionCapsule: View, Animatable {
           .allowsHitTesting(!showMenu)
           .accessibilityHidden(showMenu)
           PanelMenu(
-            offered: controls.offered, activePanel: controls.activePanel, open: controls.togglePanel, inCapsule: true
+            offered: folding, activePanel: controls.activePanel, open: controls.togglePanel, inCapsule: true
           )
           .frame(width: touchTargetSide, height: touchTargetSide)
           .overlay { LucideIcon.ellipsisVertical.actionIcon().allowsHitTesting(false).accessibilityHidden(true) }
@@ -618,7 +649,8 @@ private struct SessionCapsule: View, Animatable {
     .buttonStyle(.plain)
     // Keep the glass outside the menu’s presentation source so dismissal cannot clip the size button.
     .background { Color.clear.homeToolbarCapsule() }
-    .modifier(PanelFocusHandoff(hidden: $awaitsFocus, togglesShown: !showMenu, focus: toggleFocus))
+    .modifier(
+      PanelFocusHandoff(hidden: $awaitsFocus, togglesShown: !showMenu || awaitsFocus == .report, focus: toggleFocus))
   }
 }
 

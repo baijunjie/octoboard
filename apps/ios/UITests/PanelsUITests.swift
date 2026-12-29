@@ -453,7 +453,7 @@ final class PanelsUITests: UITestCase {
       "-demoDevice", "0", "-demoSession", "s-coord", "-demoEmptyReport", "YES", "-demoEmptyProcesses", "YES",
     ])
     tap("More")
-    choosePanel("Processes")
+    tapMenuItem("Processes")
     let processes = text("No processes").waitOrFail()
     XCTAssertFalse(button("Filter by session").exists)
     let processY = processes.frame.midY

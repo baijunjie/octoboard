@@ -65,6 +65,7 @@ struct PanelToggles: View {
   var offered: [PanelKind]
   var activePanel: PanelKind?
   var toggle: (PanelKind) -> Void
+  var reportCount = 0
   var buttonSide: CGFloat? = nil
   /// Holds VoiceOver focus on the button of the panel it names.
   var focus: AccessibilityFocusState<PanelKind?>.Binding? = nil
@@ -73,17 +74,27 @@ struct PanelToggles: View {
   var body: some View {
     ForEach(offered, id: \.self) { kind in
       let on = activePanel == kind
+      let count = kind == .report ? reportCount : 0
       let button = Button {
         toggle(kind)
       } label: {
         kind.symbol.actionIcon()
           .frame(width: 30, height: 30)
           .background(on ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 7))
+          .overlay(alignment: .topTrailing) {
+            if count > 0 { ToolbarCountBadge(tone: .warning, count: count).offset(x: 3, y: -3) }
+          }
+          .padding(4)
+          .drawingGroup()
+          .padding(-4)
           .frame(width: buttonSide, height: buttonSide)
           .touchTarget()
       }
       // The name says what pressing does, so the state is not told again as a selection.
-      .accessibilityLabel(l.shared(on ? kind.hideKey : kind.showKey))
+      .accessibilityLabel(
+        count > 0
+          ? l.shared(on ? "titleBar.report.hideNew" : "titleBar.report.showNew", count)
+          : l.shared(on ? kind.hideKey : kind.showKey))
       if let focus { button.accessibilityFocused(focus, equals: kind) } else { button }
     }
   }

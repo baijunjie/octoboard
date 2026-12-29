@@ -29,6 +29,21 @@ final class ReportPagesUITests: UITestCase {
     }
   }
 
+  @MainActor
+  func testReportHasItsOwnButtonBetweenTerminalSizeAndMore() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+    launchDetail(["-demoDevice", "0", "-demoSession", "s-coord"])
+    let size = button("Terminal size").waitOrFail().restingFrame()
+    let report = button("Show report panel").waitOrFail().restingFrame()
+    let more = button("More").waitOrFail()
+    XCTAssertLessThan(size.midX, report.midX)
+    XCTAssertLessThan(report.midX, more.restingFrame().midX)
+
+    more.tap()
+    button("Processes").waitOrFail()
+    XCTAssertFalse(button("Report").exists)
+  }
+
   /// The place paged to is not kept: the panel opened again shows the newest page.
   @MainActor
   func testThePanelOpenedAgainShowsTheNewestPage() throws {
@@ -278,8 +293,7 @@ final class ReportPagesUITests: UITestCase {
 
   @MainActor
   private func openReport() {
-    tap("More")
-    choosePanel("Report")
+    tap("Show report panel")
   }
 
   @MainActor

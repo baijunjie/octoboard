@@ -101,8 +101,17 @@ panel while it is not on screen, hide it while it is, each with the number of un
 **99+**, while the label gives the full count. At zero there is no badge and the label is the toggle's plain one.
 
 On reconnect, the window keeps its counts and drops withdrawn pages as it refreshes each session's page list.
-Reloading the window clears all counts. On iOS, the panel opens on the newest page. While it is open, the page total and the
-Next page button reflect new arrivals. The app keeps no unseen count.
+Reloading the window clears all counts.
+
+**The iOS app** counts unseen pages per session on each device. Live updates to the same page count once
+until its latest revision is shown. Reconnecting keeps the counts and a refreshed list removes withdrawn pages.
+The Report button has an amber badge shaped like the Processes badge. VoiceOver reads the full count with the
+button's action.
+Opening Report shows a loading indicator until the first listing finishes, then starts at the oldest unseen page
+or, if there are none, the newest page. A new page leaves the page being read in place and updates the total
+and **Next page**. Only the displayed revision counts as seen, and only while the app is active and the report
+is visible. Switching tabs or covering the report with Questions leaves arrivals unseen. When the report comes
+back into view it shows the oldest unseen page, if any.
 
 ## Reading back the pages pushed
 

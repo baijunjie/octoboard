@@ -33,7 +33,30 @@ public final class ReportPresence {
     }
   }
 
+  private var unseen: [String: Set<String>] = [:]
+  @ObservationIgnored private var revisions: [String: [String: Int]] = [:]
+
+  @ObservationIgnored private var confirmed: [String: Set<String>] = [:]
+  @ObservationIgnored private var withdrawn: [String: Set<String>] = [:]
+
   public init() {}
+
+  public func unseenCount(for session: String) -> Int { unseen[session]?.count ?? 0 }
+
+  func confirmedPages(for session: String) -> Set<String> { confirmed[session] ?? [] }
+
+  func oldestUnseen(in pages: [ControlOutput.Page], session: String) -> String? {
+    guard let ids = unseen[session], !ids.isEmpty else { return nil }
+    return pages.first { ids.contains($0.id) }?.id
+  }
+
+  /// The panel can still show the previous revision while the new one waits in its event stream.
+  public func seen(_ page: ControlOutput.Page) {
+    guard unseen[page.sessionId]?.contains(page.id) == true,
+      (page.contentRevision ?? 0) >= (revisions[page.sessionId]?[page.id] ?? 0)
+    else { return }
+    unseen[page.sessionId]?.remove(page.id)
+  }
 
   public func arrivalCount(of session: String) -> ArrivalCount {
     ArrivalCount(session: session, count: arrivals[session] ?? 0)
@@ -51,9 +74,7 @@ public final class ReportPresence {
   /// Lists `session`'s pages on `client`. A listing the connection could not carry changes nothing.
   public func list(_ session: String, on client: DeviceClient) async {
     do {
-      let event = try await client.request(.listPages(.init(session: session)))
-      guard case .pageList(let reply) = event, reply.sessionId == session else { return }
-      listed(session, pages: reply.pages.map(\.id))
+      _ = try await client.request(.listPages(.init(session: session)))
     } catch .daemon {
       known[session] = .failed
     } catch {
@@ -63,28 +84,70 @@ public final class ReportPresence {
 
   /// A listing answered with `pages`.
   public func listed(_ session: String, pages: [String]) {
-    known[session] = .pages(Set(pages))
+    let ids = Set(pages)
+    known[session] = .pages(ids)
+    unseen[session]?.formIntersection(ids)
   }
 
   /// Takes the page announcements.
   public func apply(_ event: ControlOutput.Event) {
     switch event {
+    case .snapshot(let snapshot):
+      let sessions = Set(snapshot.sessions.map(\.id))
+      unseen = unseen.filter { sessions.contains($0.key) }
+      revisions = revisions.filter { sessions.contains($0.key) }
+      confirmed.removeAll()
+      withdrawn.removeAll()
+      known = known.filter { sessions.contains($0.key) }
+      arrivals = arrivals.filter { sessions.contains($0.key) }
+    case .pageList(let list):
+      // Replies can trail pushes and withdrawals. The snapshot starts a fresh set of confirmed pages.
+      let session = list.sessionId
+      var ids = confirmed[session] ?? []
+      var current = revisions[session] ?? [:]
+      for page in list.pages where withdrawn[session]?.contains(page.id) != true {
+        ids.insert(page.id)
+        current[page.id] = max(page.contentRevision ?? 0, current[page.id] ?? 0)
+      }
+      confirmed[session] = ids
+      revisions[session] = current.filter { ids.contains($0.key) }
+      listed(session, pages: Array(ids))
     case .pageCreated(let created):
-      let session = created.page.sessionId
-      var pages: Set<String> = []
-      if case .pages(let held) = known[session] { pages = held }
-      if pages.isEmpty { arrivals[session, default: 0] += 1 }
-      pages.insert(created.page.id)
-      known[session] = .pages(pages)
+      arrived(created.page)
+    case .pageUpdated(let updated):
+      arrived(updated.page)
     case .pagesDeleted(let deleted):
+      withdrawn[deleted.sessionId, default: []].formUnion(deleted.pages)
+      confirmed[deleted.sessionId]?.subtract(deleted.pages)
+      unseen[deleted.sessionId]?.subtract(deleted.pages)
+      for id in deleted.pages { revisions[deleted.sessionId]?[id] = nil }
       guard case .pages(var pages) = known[deleted.sessionId] else { return }
       pages.subtract(deleted.pages)
       known[deleted.sessionId] = .pages(pages)
     case .sessionDeleted(let gone):
+      confirmed[gone.session] = nil
+      withdrawn[gone.session] = nil
+      unseen[gone.session] = nil
+      revisions[gone.session] = nil
       known[gone.session] = nil
       arrivals[gone.session] = nil
     default:
       break
     }
+  }
+
+  private func arrived(_ page: ControlOutput.Page) {
+    let session = page.sessionId
+    let revision = page.contentRevision ?? 0
+    guard withdrawn[session]?.contains(page.id) != true else { return }
+    confirmed[session, default: []].insert(page.id)
+    guard revision > (revisions[session]?[page.id] ?? -1) else { return }
+    revisions[session, default: [:]][page.id] = revision
+    unseen[session, default: []].insert(page.id)
+    var pages: Set<String> = []
+    if case .pages(let held) = known[session] { pages = held }
+    if pages.isEmpty { arrivals[session, default: 0] += 1 }
+    pages.insert(page.id)
+    known[session] = .pages(pages)
   }
 }

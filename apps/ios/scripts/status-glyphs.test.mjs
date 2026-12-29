@@ -14,8 +14,10 @@ import {
   lineBounds,
   oklab,
   parseMarkup,
+  readStylesheets,
   svgDocument,
   themeVariables,
+  toneColours,
 } from "./status-glyphs.mjs";
 
 const SHOWN_STATUS = new URL("../Packages/OctoboardKit/Sources/OctoboardClient/SessionStatus.swift", import.meta.url);
@@ -50,6 +52,13 @@ test("every status the app shows has a glyph drawn from the desktop's, with its 
   const smallPing = description.motions[description.small.delegated.layers[0].motion];
   assert.equal(smallPing.frames.at(-1).scale, 1.4);
   assert.equal(description.motions[description.glyphs.delegated.layers[0].motion].frames.at(-1).scale, 1.6);
+});
+
+test("the report count badge has the desktop warning colours for each appearance", async () => {
+  const { colours } = await buildStatusGlyphs();
+  const variables = themeVariables(readStylesheets().colours);
+  assert.deepEqual(colours.warning, toneColours("warning", variables));
+  assert.deepEqual(colours["warning-foreground"], toneColours("warning-foreground", variables));
 });
 
 test("the statuses are the window's shown statuses, followed through the types they unite", () => {
