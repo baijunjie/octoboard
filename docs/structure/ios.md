@@ -788,11 +788,12 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
 
 ## Questions
 
-Compact layouts present the selected live session's pending set in a native full-screen cover after
-dialogs, prompts and panel pages close. In iPad columns, the set replaces the visible panel without
-mutating the panel selection. Submission, withdrawal or collapse restores the previous layout.
-Collapsing leaves a button over the session showing the number of visible
-questions. Both hub and project sessions use this path. Neither terminal prompts nor report pages open it.
+In compact layouts, `QuestionPresentation` presents the selected live session's pending set in a native
+full-screen cover after dialogs, prompts and panel pages close. In iPad columns, `TabletDetail` supplies
+`QuestionsPanel` to the `HomeSplitView` cover and hides the trailing panel while preserving its selection.
+Submission, withdrawal or collapse restores the previous layout. Collapsing leaves a button over the session
+showing the number of visible questions. Both hub and project sessions use this path. Neither terminal prompts
+nor report pages open it.
 
 - `DeviceClient.questions` follows snapshots, session updates and deletions even off screen. `QuestionStore` keeps
   one draft per pending set in memory, including the page and attachments. Only a matching `supersedes` carries
@@ -1008,7 +1009,7 @@ The composer points to the terminal when the agent is waiting for input, includi
 
 ## Panels
 
-`NavigationState.panel` holds one selection across window changes. On iPad, `TabletWorkspace` uses
+`NavigationState.panel` holds one selection across window changes. On iPad, `TabletDetail` uses
 `HomeSplitView` with a sidebar `List`. Both layouts use the row button for session selection and share the same press and
 selection background. The iPad section supplies the first and last row corners.
 In `DeviceScreen.swift`, `PanelColumns.layout` chooses how `HomeSplitView` positions the panel. A landscape
@@ -1019,9 +1020,17 @@ the covered session's toolbar and disables interaction. `SplitPresentation` also
 elements and ends native editing while covered.
 
 `HomeSplitView` positions one panel navigation stack in all three layouts. It enters and exits from the trailing
-edge. A forward swipe animates the keyed page inside the clipped `PanelContent`. Questions temporarily occupy the
-panel without changing the stored selection. A panel opened directly from the list still uses the split's detail.
-The window measurement excludes keyboard changes.
+edge. A forward swipe animates the keyed page inside the clipped `PanelContent`. A panel opened directly from the
+list still uses the split's detail. The window measurement excludes keyboard changes.
+
+The optional Questions cover uses the width left by the sidebar and slides in and out at the bottom edge.
+`HomeSplitView` skips the slide with Reduce Motion and applies the same detail accessibility and editing rules as
+for a covering panel. `QuestionsPanel` uses the shared sidebar binding to offer Show sessions when the sidebar is
+hidden.
+
+The Questions cover uses the tab row's space. `DeviceScreen` and `DevicesRoot` share `expandedQuestions(in:)`
+so the cover and the tab picker's visibility follow the same pending set. The overlay keeps measuring the
+window bottom while the picker is hidden.
 
 In `DevicesRoot.swift`, `HomeTabOverlay` centers the shared picker at the bottom of the window. It ignores the
 keyboard safe area. `HomeTabInset` reports each tab's detail bottom to `HomeTabHost`, so the overlay can disable

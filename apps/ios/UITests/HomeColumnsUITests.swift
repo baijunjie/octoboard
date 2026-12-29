@@ -396,6 +396,57 @@ final class HomeColumnsUITests: UITestCase {
   }
 
   @MainActor
+  func testQuestionsCoverAndReopenOverTheLandscapeConversation() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let device = XCUIDevice.shared
+    let original = device.orientation
+    defer {
+      if original.isPortrait || original.isLandscape { device.orientation = original }
+    }
+    launchDetail(["-demoDevice", "0", "-demoQuestions", "YES"])
+    turnWindow(to: .landscapeLeft)
+    let sidebar = button("Switch workspace").waitOrFail()
+    let questions = app.navigationBars["Questions"].waitOrFail()
+    let terminal = app.otherElements["Terminal input"]
+    let devicesTab = homeTab("Devices")
+    text("How often should the summary be sent?").waitOrFail()
+    devicesTab.waitGone()
+    let cover = questions.restingFrame()
+    let next = button("Next").waitOrFail().restingFrame()
+    keepPanelScreenshot("iPad landscape Questions cover")
+    XCTAssertTrue(sidebar.isHittable)
+    XCTAssertTrue(terminal.isOutOfReach)
+    XCTAssertLessThanOrEqual(sidebar.frame.maxX, cover.minX)
+    XCTAssertEqual(app.frame.maxX, cover.maxX, accuracy: 1)
+    tap("Collapse questions")
+    questions.waitGone()
+    expectHomeTabs()
+    XCTAssertGreaterThan(next.maxY, homeTabsFrame().minY)
+    let conversation = terminal.waitOrFail().restingFrame()
+    XCTAssertLessThanOrEqual(cover.minX, conversation.minX + 1)
+    XCTAssertGreaterThanOrEqual(cover.maxX, conversation.maxX - 1)
+    tap("Show questions")
+    questions.waitOrFail()
+    eventually("Reopened Questions should cover the terminal") { terminal.isOutOfReach }
+    devicesTab.waitGone()
+    XCTAssertTrue(sidebar.isHittable)
+
+    let answer = app.textViews["Additional instructions (optional)"]
+    let draft = "Include the release notes"
+    replaceText(in: answer, with: draft)
+    tap("Hide keyboard")
+    button(startingWith: "Coordinate the iOS app,").waitOrFail().tap()
+    questions.waitGone()
+    app.navigationBars["Coordinate the iOS app"].waitOrFail()
+    expectHomeTabs()
+
+    button(startingWith: "Review the iOS sidebar,").waitOrFail().tap()
+    questions.waitOrFail()
+    devicesTab.waitGone()
+    XCTAssertEqual(answer.waitOrFail().value as? String, draft)
+  }
+
+  @MainActor
   func testSidebarChoiceSurvivesQuestionsPanelsAndRotation() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     let device = XCUIDevice.shared
@@ -407,12 +458,27 @@ final class HomeColumnsUITests: UITestCase {
     let questions = app.navigationBars["Questions"].waitOrFail()
     turnWindow(to: .landscapeLeft)
     let sidebar = button("Switch workspace").waitOrFail()
-    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    XCTAssertTrue(sidebar.isHittable)
+    let terminal = app.otherElements["Terminal input"]
+    func expectQuestionsWithSidebarHidden() {
+      sidebar.waitGone()
+      eventually("Questions should cover the full detail with the sidebar hidden") {
+        questions.exists && abs(questions.frame.minX - self.app.frame.minX) <= 1 && terminal.isOutOfReach
+      }
+    }
     tap("Hide Sidebar")
-    sidebar.waitGone()
-    XCTAssertLessThanOrEqual(terminal.frame.maxX, questions.frame.minX)
+    expectQuestionsWithSidebarHidden()
+    tap(Self.revealBesidePanel)
+    eventually("The sidebar should reappear beside the expanded Questions") {
+      sidebar.exists && sidebar.isHittable && questions.exists
+        && sidebar.frame.maxX <= questions.frame.minX && terminal.isOutOfReach
+    }
+    tap("Hide Sidebar")
+    expectQuestionsWithSidebarHidden()
     tap("Collapse questions")
+    questions.waitGone()
     let files = button("Sources").waitOrFail()
+    terminal.waitOrFail()
     XCTAssertFalse(sidebar.exists)
     XCTAssertLessThan(terminal.frame.maxX, files.frame.minX)
     turnWindow(to: .portrait)

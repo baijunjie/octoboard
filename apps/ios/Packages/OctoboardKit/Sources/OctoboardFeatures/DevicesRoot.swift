@@ -484,7 +484,7 @@ public struct DevicesRoot<Empty: View>: View {
     .environment(\.horizontalSizeClass, split ? .regular : .compact)
     .overlay {
       if split {
-        HomeTabOverlay(host: tabHost, selection: tabSelection, waiting: count, l: l)
+        HomeTabOverlay(host: tabHost, selection: tabSelection, waiting: count, l: l, hidden: questionsCoverTabs)
           .ignoresSafeArea(.keyboard)
       }
     }
@@ -569,6 +569,13 @@ public struct DevicesRoot<Empty: View>: View {
   private var waitingSessionCount: Int {
     guard let client = model.activeDevice, client.isConnected, client.store.hasSnapshot else { return 0 }
     return WaitingRule.shownCount(client.store.sessions)
+  }
+
+  private var questionsCoverTabs: Bool {
+    guard model.homeTab == .sessions, sessionsHasColumns, let client = model.activeDevice,
+      let navigation = model.navigation[client.id]
+    else { return false }
+    return client.expandedQuestions(in: navigation) != nil
   }
 
   private var sessionsHasColumns: Bool {
@@ -876,18 +883,23 @@ private struct HomeTabOverlay: View {
   @Binding var selection: HomeTab
   let waiting: Int
   let l: Localizer
+  let hidden: Bool
 
   var body: some View {
     GeometryReader { geometry in
       let bottom = geometry.frame(in: .global).maxY
       let covered = (host.pageBottoms[selection] ?? bottom) < bottom - 1
-      HomePicker(selection: $selection, host: host, waiting: waiting, l: l)
-        .transaction { $0.animation = nil }
-        .frame(width: HomeTabHost.barWidth(in: geometry.size.width), height: HomeTabHost.height)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .accessibilityHidden(covered)
-        .allowsHitTesting(!covered)
-        .onChange(of: bottom, initial: true) { _, value in host.bottom = value }
+      ZStack {
+        if !hidden {
+          HomePicker(selection: $selection, host: host, waiting: waiting, l: l)
+            .transaction { $0.animation = nil }
+            .frame(width: HomeTabHost.barWidth(in: geometry.size.width), height: HomeTabHost.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .accessibilityHidden(covered)
+            .allowsHitTesting(!covered)
+        }
+      }
+      .onChange(of: bottom, initial: true) { _, value in host.bottom = value }
     }
   }
 }

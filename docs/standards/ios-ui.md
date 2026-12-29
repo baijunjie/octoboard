@@ -349,7 +349,8 @@ In compact layouts:
   above the raised page background, which all but equals the session's.
   Use a sidebar-style `List` and keep grouped forms in the detail. Use native selection except in Sessions (see Project rows).
   Only add a third column when the landscape workspace has room. Keep all four tabs available across columns,
-  including when a detail pushes another page. Center the four tabs at the bottom of the app window,
+  including when a detail pushes another page. Expanded Questions covers the tabs and uses their space until
+  the user returns to a detail without expanded Questions. Center the four tabs at the bottom of the app window,
   below the composer. Slide one selection capsule between tabs. Lift it on press and follow the finger
   continuously while highlighting the nearest icon and title. Commit once on release inside the bar and
   return to the active tab on cancellation. Keep the bar fixed as tabs change and columns open, close or resize.

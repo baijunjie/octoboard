@@ -6,6 +6,15 @@ import SwiftUI
   import UIKit
 #endif
 
+extension DeviceClient {
+  func expandedQuestions(in navigation: NavigationState) -> PendingQuestions? {
+    guard navigation.archive == nil, let id = navigation.detailSession,
+      let session = store.sessions[id], let questions = self.questions.offered(session), !questions.collapsed
+    else { return nil }
+    return questions
+  }
+}
+
 /// The screen of one connected device: its connection state while it has no state to show, otherwise the main screen
 /// in the layout the window's width calls for.
 struct DeviceScreen: View {
@@ -87,8 +96,8 @@ struct DeviceScreen: View {
     .presentingSheets(sheets, localizer: localizer)
     .onChange(
       of: sheets.current != nil || questionsCovering
-        || ((!usesHomeColumns || panelLayout == .covering || navigation.panelDetail)
-          && (navigation.panel != nil || inlineQuestions != nil)),
+        || inlineQuestions != nil
+        || ((!usesHomeColumns || panelLayout == .covering || navigation.panelDetail) && navigation.panel != nil),
       initial: true
     ) { _, covered in
       onCoverChange(covered)
@@ -106,10 +115,7 @@ struct DeviceScreen: View {
   }
 
   private var inlineQuestions: PendingQuestions? {
-    guard usesHomeColumns, navigation.archive == nil, let id = navigation.detailSession,
-      let session = client.store.sessions[id], let questions = client.questions.offered(session), !questions.collapsed
-    else { return nil }
-    return questions
+    usesHomeColumns ? client.expandedQuestions(in: navigation) : nil
   }
 
   private var sidebar: some View {
@@ -324,19 +330,29 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
   }
 
   var body: some View {
-    let hasPanel = navigation.archive == nil && !navigation.panelDetail && (questions != nil || panel != nil)
+    let hasPanel = navigation.archive == nil && !navigation.panelDetail && panel != nil
     HomeSplitView(layout: layout) {
       sidebar()
     } detail: {
       if let target = navigation.archive {
         archive(target)
-      } else if navigation.panelDetail && (questions != nil || panel != nil) {
+      } else if navigation.panelDetail && panel != nil {
         auxiliary
       } else {
         session(hasPanel: hasPanel)
       }
     } panel: {
       hasPanel ? auxiliary : nil
+    } cover: {
+      questions.flatMap { questions in
+        client.store.sessions[questions.session].map { session in
+          QuestionsPanel(client: client, session: session, questions: questions)
+            .id(questions.id)
+        }
+      }
+    }
+    .onChange(of: questions != nil) {
+      if navigation.panel == nil { postLayoutChanged() }
     }
     .onChange(of: panel) { _, shown in
       if shown != nil { hiddenByButton = nil }
@@ -347,7 +363,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
   private func session(hasPanel: Bool) -> some View {
     // A landscape split leaves at least 540 pt once the panel exits, even with the widest sidebar.
     // Start unfolding on dismissal while the measured column still has its old, possibly dragged width.
-    let covered = hasPanel && layout == .covering
+    let covered = questions != nil || (hasPanel && layout == .covering)
     let compactBar = hasPanel || (layout != .wide && measuredWidth < 540)
     // Leave room for the next resize tick before the navigation bar can overflow the whole item.
     let revealWidth: CGFloat = hasPanel && homeSidebar?.binding.wrappedValue == .detailOnly ? touchTargetSide : 0
@@ -403,10 +419,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
   }
 
   @ViewBuilder private var auxiliary: some View {
-    if let questions, let session = client.store.sessions[questions.session] {
-      QuestionsPanel(client: client, session: session, questions: questions)
-        .id(questions.id)
-    } else if let panel, let owner = client.store.existing(navigation.owner) {
+    if let panel, let owner = client.store.existing(navigation.owner) {
       let separate = layout != .covering && !navigation.panelDetail
       PanelContent(client: client, kind: panel, owner: owner, pageChange: panelSwipe)
         .id(owner)
@@ -463,10 +476,6 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
   }
 
   private func toggle(_ kind: PanelKind) {
-    if let questions {
-      client.questions.collapse(questions, true)
-      if navigation.panel == kind { return }
-    }
     if kind == .terminal && navigation.panel == kind {
       terminalPanelClosed(client, owner: client.store.existing(navigation.owner), l: l)
     }

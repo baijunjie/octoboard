@@ -204,7 +204,9 @@ struct QuestionFields: View {
     let first = input.name == question.names.first
     let written = if case .textarea = input.kind { true } else { false }
     let labelled = question.labels(input)
-    let rowTopInset: CGFloat = written ? 4 : 0
+    // Form clips even a transparent row. Leave the glass shadow room inside its mask.
+    let rowTopInset: CGFloat = written ? 8 : 0
+    let shadowSpace: CGFloat = written ? 12 : 0
     // A field's label sits closest to its control. The page's introduction stands as far from a field with a name of its
     // own as two fields do from each other, and closer to the one it names.
     let gap: CGFloat = labelled ? 8 : question.title == nil ? 12 : Self.groupSpacing
@@ -226,7 +228,13 @@ struct QuestionFields: View {
     return Section {
       if written {
         control(field, input: input, name: name)
-          .listRowInsets(EdgeInsets(top: rowTopInset, leading: 0, bottom: 6, trailing: 0))
+          .padding(EdgeInsets(top: rowTopInset, leading: 8, bottom: shadowSpace, trailing: 8))
+          .mask {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+              .padding(4)
+              .blur(radius: 2)
+          }
+          .listRowInsets(EdgeInsets())
           .listRowBackground(Color.clear)
           .listRowSeparator(.hidden)
       } else {
@@ -252,6 +260,9 @@ struct QuestionFields: View {
         Text(verbatim: issue.wording(l)).font(.footnote).foregroundStyle(SemanticForeground.fieldError.color)
       }
     }
+    #if os(iOS)
+      .listSectionSpacing(Self.groupSpacing - shadowSpace)
+    #endif
   }
 
   @ViewBuilder private func control(_ field: ControlOutput.Component, input: ReportInput, name: String) -> some View {

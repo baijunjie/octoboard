@@ -264,7 +264,7 @@ private struct SidebarSurface: ViewModifier {
 }
 
 /// The sidebar and session share a native split. The optional panel owns its own navigation.
-struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
+struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: View {
   @Environment(\.localizer) private var l
   @Environment(\.homePicker) private var tabHost
   @State private var preferredPanelWidth: CGFloat?
@@ -280,22 +280,25 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
   private let sidebar: Sidebar
   private let detail: () -> Detail
   private let panel: Panel?
+  private let cover: Cover?
 
   init(@ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: @escaping () -> Detail)
-  where Panel == EmptyView {
+  where Panel == EmptyView, Cover == EmptyView {
     self.sidebar = sidebar()
     self.detail = detail
     panel = nil
+    cover = nil
     layout = .wide
   }
 
   init(
     layout: PanelColumns.Layout, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: @escaping () -> Detail,
-    panel: () -> Panel?
+    panel: () -> Panel?, cover: () -> Cover?
   ) {
     self.sidebar = sidebar()
     self.detail = detail
     self.panel = panel()
+    self.cover = cover()
     self.layout = layout
   }
 
@@ -365,7 +368,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
             .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
             .toolbar(removing: showsRevealButton ? .sidebarToggle : nil)
-            .contentMargins(.bottom, underSidebar && bottomInset > 0 ? bottomInset : nil, for: .scrollContent)
+            .contentMargins(.bottom, cover == nil && underSidebar && bottomInset > 0 ? bottomInset : nil, for: .scrollContent)
             .withholdsPageBackground()
             .modifier(SidebarSurface())
             // Outermost: a preference transformed around it would keep the width from the split.
@@ -377,7 +380,8 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
             .transaction(value: panel != nil) { $0.animation = nil }
             #if os(iOS)
               .background {
-                SplitPresentation(visibility: visibility, appearance: appearance, detailCovered: covering)
+                SplitPresentation(
+                  visibility: visibility, appearance: appearance, detailCovered: covering || cover != nil)
               }
               .toolbar {
                 if #available(iOS 26, *), showsRevealButton {
@@ -424,7 +428,18 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
           .transition(.move(edge: .trailing))
           .zIndex(1)
         }
+
+        if let cover {
+          cover
+            .padding(.top, 1 / scale)
+            .continuesPageBackground()
+            .background(.background)
+            .frame(width: coverWidth)
+            .transition(.move(edge: .bottom))
+            .zIndex(2)
+        }
       }
+      .animation(motion, value: cover != nil)
       .animation(motion, value: panel != nil)
       .animation(motion, value: covering)
     }

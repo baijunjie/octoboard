@@ -117,6 +117,8 @@ struct QuestionsPanel: View {
   let session: ControlOutput.Session
   let questions: PendingQuestions
   @Environment(\.localizer) private var l
+  @Environment(\.usesHomeColumns) private var usesHomeColumns
+  @Environment(\.homeSidebar) private var homeSidebar
   @State private var labels = QuestionLabels()
   @State private var reveal = AnswerReveal()
 
@@ -149,11 +151,19 @@ struct QuestionsPanel: View {
       .navigationBarTitleDisplayModeInline()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(l.shared("questions.collapse"), systemImage: "chevron.up") {
+          Button(l.shared("questions.collapse"), systemImage: "chevron.down") {
             client.questions.collapse(questions, true)
           }
           .labelStyle(.iconOnly)
           .tint(.systemBarButton)
+        }
+        if usesHomeColumns, let sidebar = homeSidebar?.binding, sidebar.wrappedValue == .detailOnly {
+          ToolbarItem(placement: .topBarLeadingCompat) {
+            Button(l.shared("titleBar.sidebar.show"), systemImage: "sidebar.leading") {
+              withAnimation { sidebar.wrappedValue = .all }
+            }
+            .labelStyle(.iconOnly)
+          }
         }
         if let draft = questions.draft, draft.pages.count > 1 {
           ToolbarItem(placement: .topBarTrailingCompat) {

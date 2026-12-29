@@ -173,7 +173,7 @@ while the current workspace does, and none while nothing owns it (see "The top b
   Larger iPad windows allow one active panel with the sidebar shown or hidden. A panel covering the session keeps
   the individual panel buttons. When the panel sits beside the session, **More** in the session toolbar marks
   the open panel with a checkmark. Choosing it closes the panel.
-  See "The device list" in `docs/product/remote-devices-in-the-ios-app.md` for the iPad columns and how Questions replaces a panel.
+  See "The device list" in `docs/product/remote-devices-in-the-ios-app.md` for the iPad columns and how Questions covers the session.
 
 A panel counts as **on screen** while docked, maximized, in a revealed floating group, or floating alone at 768 px and
 below. Cards in a hidden floating group are not on screen.

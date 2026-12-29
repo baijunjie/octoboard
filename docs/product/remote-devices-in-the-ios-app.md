@@ -244,9 +244,16 @@ Switching panels keeps the panel's edge in place. The app remembers separate pan
 windows and the split that requires hiding the sidebar. It restores each width as space permits.
 Reduce Motion replaces page slides with a fade and skips the column slide.
 
-Questions take the panel's place until answered, withdrawn or collapsed. The previous panel then returns.
-If none was open, the terminal fills the space again. Rotation and window resizing keep the selected session,
-panel and drafts.
+In iPad windows at least 680 points wide, **Questions** slides up from the bottom to cover the session,
+any open panel and the bottom tabs. Reduce Motion skips the slide. Tap the down arrow to collapse Questions.
+The tabs and any previous panel return. The same happens when the questions are answered or withdrawn.
+To reopen collapsed questions, tap the banner on the session.
+
+The sidebar stays available. If it is hidden, use **Show sessions** in the Questions toolbar to bring it
+back. Selecting another session hides the first session’s questions. The tabs return unless the new
+session has its own questions expanded. Switch back while the same questions are pending to resume
+your draft. Questions you left expanded reopen automatically, and collapsed questions stay collapsed.
+Rotation and window resizing keep the selected session, panel and drafts.
 
 When no device is selected, **Sessions** can use a connected device. Disconnecting keeps the remembered session,
 and removing a saved device clears it. If you disconnect or remove the selected device, another connected device

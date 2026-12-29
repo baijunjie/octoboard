@@ -299,22 +299,35 @@ final class PanelsUITests: UITestCase {
   }
 
   @MainActor
-  func testQuestionsGiveTheColumnBackToFiles() throws {
+  func testQuestionsCoverTheConversationAndRestoreFiles() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     let device = XCUIDevice.shared
     let original = device.orientation
     defer { device.orientation = original }
-    device.orientation = .portrait
     openFiles(["-demoQuestions", "YES"])
-    button("Switch workspace").waitOrFail()
-    app.navigationBars["Questions"].waitOrFail()
-    XCTAssertFalse(button("Sources").exists)
-    button("Terminal size").waitGone()
-    device.orientation = .landscapeLeft
-    XCTAssertTrue(button("Terminal size").waitOrFail().isHittable)
-    app.navigationBars["Questions"].waitOrFail()
+    let sidebar = button("Switch workspace").waitOrFail()
+    let questions = app.navigationBars["Questions"].waitOrFail()
+    let terminal = app.otherElements["Terminal input"]
+    let terminalSize = button("Terminal size")
+    let files = button("Sources")
+    turnWindow(to: .portrait)
+    eventually("Questions should cover the portrait detail, leaving the sidebar accessible") {
+      questions.exists && sidebar.isHittable && terminal.isOutOfReach && terminalSize.isOutOfReach
+        && files.isOutOfReach
+    }
+    turnWindow(to: .landscapeLeft)
+    eventually("Questions should cover the conversation and Files after rotation") {
+      questions.exists && sidebar.isHittable && terminal.isOutOfReach && terminalSize.isOutOfReach
+        && files.isOutOfReach
+    }
+    let covered = questions.restingFrame()
+    XCTAssertLessThanOrEqual(sidebar.frame.maxX, covered.minX)
+    XCTAssertEqual(covered.maxX, app.frame.maxX, accuracy: 1)
     tap("Collapse questions")
-    button("Sources").waitOrFail()
+    questions.waitGone()
+    files.waitOrFail()
+    XCTAssertTrue(terminalSize.waitOrFail().isHittable)
+    XCTAssertLessThan(covered.minX, terminal.waitOrFail().frame.midX)
     tap("More")
     XCTAssertTrue(panelMenuItem("Files").waitOrFail().isSelected)
   }
