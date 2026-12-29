@@ -287,6 +287,28 @@ private func daemon(_ version: String) -> DaemonVersion {
     client.stop()
   }
 
+  @Test func aDirectOpenKeepsItsLastFailureWithoutOfferingFallbackBeforeItStops() async {
+    let link = OrderedLink()
+    let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
+    let failure = LinkFailure.direct(.offline)
+    let problem = ConnectionProblem.link(failure)
+    var outcomes: [ConnectionProblem?] = []
+    client.onConnectionOutcome = { outcomes.append($0) }
+    client.start()
+    defer { client.stop() }
+
+    link.tell(.waitingToRetry(failure, retryAt: .distantFuture))
+    await eventually { client.state == .reconnecting(problem) }
+    #expect(client.state == .reconnecting(problem))
+    #expect(outcomes.isEmpty)
+    #expect(client.directFailure == nil)
+
+    link.tell(.stopped(failure))
+    await eventually { client.state == .disconnected(problem) }
+    #expect(outcomes == [problem])
+    #expect(client.directFailure?.offersSSH == true)
+  }
+
   @Test func aStoppedLinkIsDisconnectedUntilRetried() async throws {
     let link = ScriptedLink(deviceID: "d")
     link.failNextAttempts([.authenticationFailed(detail: "Permission denied")])

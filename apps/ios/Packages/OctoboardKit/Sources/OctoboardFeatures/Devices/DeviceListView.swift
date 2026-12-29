@@ -304,10 +304,13 @@ struct DeviceListView<Empty: View>: View {
         failure?.message.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
         presenting: failure
       ) { detail in
+        let canRetryDirect =
+          detail.message.direct?.offersSSH == true
+          && detail.device.flatMap { saved.client(of: $0) }?.directFailure?.offersSSH == true
         if let error = detail.message.direct {
-          if error.offersSSH, let device = detail.device {
+          if canRetryDirect, let device = detail.device {
             Button(l.app("direct.retry")) { model.openDevice(device) }
-            if device.hasSSH, saved.client(of: device)?.directFailure?.offersSSH == true {
+            if device.hasSSH {
               Button(l.app("direct.fallback")) {
                 if let client = saved.switchToSSH(device) { model.openDevice(client) }
               }
@@ -324,7 +327,7 @@ struct DeviceListView<Empty: View>: View {
         }
         Button(
           l.shared(
-            detail.message.direct?.offersSSH == true || detail.message.direct == .permission
+            canRetryDirect || detail.message.direct == .permission
               ? "common.cancel" : "error.acknowledge"), role: .cancel
         ) {}
       } message: { detail in
@@ -525,8 +528,16 @@ struct DeviceListView<Empty: View>: View {
       && saved.problem == nil && model.devices.errors.current == nil
   }
 
+  private func retryingDirect(_ client: DeviceClient) -> Bool {
+    if case .reconnecting(.link(.direct(_))?) = client.state { return true }
+    return false
+  }
+
   private var connectionLoadingMessage: String? {
     guard let client = model.opening, canShowConnectionFeedback else { return nil }
+    if retryingDirect(client) {
+      return l.isolated(client.name) + "\n" + l.shared("remoteDaemons.state.reconnecting")
+    }
     return l.app("connection.connecting", l.isolated(client.name))
   }
 
@@ -832,7 +843,8 @@ struct DeviceListView<Empty: View>: View {
   private func status(of row: DeviceRowItem) -> Status {
     let idle = Status(text: l.shared("remoteDaemons.state.notConnected"))
     guard let client = row.client else { return idle }
-    if model.opening === client {
+    // Opening stays pending across Direct retries. Keep the failure visible during backoff.
+    if model.opening === client, !retryingDirect(client) {
       return Status(text: l.shared("remoteDaemons.state.connecting"), tint: .blue, glyph: .busy)
     }
     func failed(_ message: FailureMessage) -> Status {
