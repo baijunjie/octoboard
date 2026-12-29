@@ -69,7 +69,7 @@ struct WaitingMessageEntry: View {
     case .queued(let message, _):
       let pieces = MessageSegments.shown(message, windows: client.store.hostPaths.windows)
       if !pieces.isEmpty {
-        MessageSegments.text(pieces).font(message.command ? .callout.monospaced() : .callout)
+        QueuedMessageText(pieces: pieces, command: message.command)
       }
     case .held(let message):
       // Each line in its own direction.

@@ -2,6 +2,10 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
+#if canImport(UIKit)
+  import UIKit
+#endif
+
 /// The composer's VoiceOver focus as it tracks it: each element of a queued message's row (its text and badges, Send
 /// now, its menu), to tell that focus is in the row a hand-off is for (`QueueHandoff`), and the field. Focus
 /// is put only on a row's menu, never on its Send now, where a repeated activation would send it, or on the field
@@ -124,11 +128,13 @@ struct QueuedMessageList: View {
       .navigationDestination(item: $viewedID) { id in
         if let message = messages.first(where: { $0.id == id }) {
           ScrollView {
-            MessageSegments.text(MessageSegments.shown(message, windows: client.store.hostPaths.windows))
-              .font(message.command ? .body.monospaced() : .body)
-              .textSelection(.enabled)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding()
+            QueuedMessageText(
+              pieces: MessageSegments.shown(message, windows: client.store.hostPaths.windows),
+              command: message.command, style: .body
+            )
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
           }
           .scrollEdgeFade()
           .navigationTitle(Text(verbatim: l.shared("queue.label")))
@@ -255,8 +261,7 @@ private struct QueuedMessageRow: View {
       let pieces = MessageSegments.line(message, windows: client.store.hostPaths.windows)
       if !pieces.isEmpty {
         Button(action: view) {
-          MessageSegments.text(pieces)
-            .font(message.command ? .callout.monospaced() : .callout)
+          QueuedMessageText(pieces: pieces, command: message.command)
             .multilineTextAlignment(.leading)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
@@ -568,11 +573,24 @@ private struct QueueTransferItems: View {
   }
 }
 
-extension MessageSegments {
-  /// A queued message: its text, and each mention, image and file as a chip in its
-  /// place, display only: its glyph and its name in the accent tint.
-  static func text(_ pieces: [Shown]) -> Text {
-    pieces.reduce(Text(verbatim: "")) { line, piece in
+/// The inline chips stay in the text so they wrap and truncate with the message.
+struct QueuedMessageText: View {
+  let pieces: [MessageSegments.Shown]
+  let command: Bool
+  var style: Font.TextStyle = .callout
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    let font = Font.system(style)
+    message.font(command ? font.monospaced() : font)
+  }
+
+  private var message: Text {
+    #if canImport(UIKit)
+      let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+      let font = UIFont.preferredFont(forTextStyle: style == .body ? .body : .callout, compatibleWith: traits)
+    #endif
+    return pieces.reduce(Text(verbatim: "")) { line, piece in
       let chip: (symbol: LucideIcon, name: String)
       switch piece {
       case .text(let text): return Text("\(line)\(Text(verbatim: text))")
@@ -581,7 +599,14 @@ extension MessageSegments {
       case .image(let name): chip = (.image, name)
       case .file(let name): chip = (.file, name)
       }
-      let shown = Text("\(Image(lucide: chip.symbol))\(Text(verbatim: "\u{2009}" + chip.name))")
+      var icon = Text(Image(lucide: chip.symbol))
+      #if canImport(UIKit)
+        // A plain image sits entirely above the baseline. Center it on the capital letters.
+        if let height = chip.symbol.uiImage?.size.height {
+          icon = icon.baselineOffset((font.capHeight - height) / 2)
+        }
+      #endif
+      let shown = Text("\(icon)\(Text(verbatim: "\u{2009}" + chip.name))")
         .foregroundStyle(Color.accentColor)
       return Text("\(line)\(shown)")
     }
