@@ -240,7 +240,7 @@ private struct NarrowLayout: View {
             content: navigation.panel == nil ? .session : .panel, menuFocus: $menuFocused,
             togglePanel: { navigation.togglePanel($0) })
         }
-        .sideSwipes(reservesBackEdge: true) { direction in
+        .sideSwipes(reservesBackEdge: true) { direction, _ in
           guard navigation.panel == nil, direction == .towardLeading else { return }
           navigation.advancePanel(in: panels)
         }
@@ -290,7 +290,7 @@ private struct PanelPage: View {
       .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(client: client) }
       .navigationTitle(Text(verbatim: l.shared(kind.nameKey)))
       .navigationBarTitleDisplayModeInline()
-      .sideSwipes(reservesBackEdge: true) { direction in
+      .sideSwipes(reservesBackEdge: true) { direction, _ in
         switch direction {
         case .towardLeading:
           navigation.advancePanel(in: panels)
@@ -312,6 +312,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var measuredWidth: CGFloat = 0
+  @Environment(\.homeSidebar) private var homeSidebar
   @State private var panelSwipe = 0
   /// The panel its own button hid, until VoiceOver focus moves to the button that shows it again.
   @State private var hiddenByButton: PanelKind?
@@ -349,14 +350,16 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
     let covered = hasPanel && layout == .covering
     let compactBar = hasPanel || (layout != .wide && measuredWidth < 540)
     // Leave room for the next resize tick before the navigation bar can overflow the whole item.
-    let titleReserve: CGFloat = compactBar ? 190 : min(340, 190 + max(0, measuredWidth - 300) * 0.625)
+    let revealWidth: CGFloat = hasPanel && homeSidebar?.binding.wrappedValue == .detailOnly ? touchTargetSide : 0
+    let titleReserve: CGFloat = compactBar ? 190 + revealWidth : min(340, 190 + max(0, measuredWidth - 300) * 0.625)
     return SessionArea(client: client, navigation: $navigation, reachable: !covered)
+      .opacity(covered ? 0 : 1)
       .accessibilityHidden(covered)
       .allowsHitTesting(!covered)
       .contentShape(Rectangle())
       .sideSwipes(onSwipe: swipe)
       .navigationBarTitleDisplayModeInline()
-      .navigationTitle(Text(verbatim: sessionTitle))
+      .navigationTitle(Text(verbatim: covered ? "" : sessionTitle))
       .onGeometryChange(for: CGFloat.self) {
         $0.size.width
       } action: {
@@ -438,11 +441,18 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
       content: content, activePanel: panel, togglePanel: toggle)
   }
 
-  private func swipe(_ direction: SwipeDirection) {
+  private func swipe(_ direction: SwipeDirection, fromEdge: Bool) {
+    if direction == .towardTrailing, fromEdge, let homeSidebar {
+      if homeSidebar.binding.wrappedValue == .detailOnly {
+        withAnimation(PanelColumns.animation(reduceMotion: reduceMotion)) { homeSidebar.binding.wrappedValue = .all }
+      }
+      return
+    }
     guard questions == nil else { return }
     if direction == .towardTrailing {
       if let panel { toggle(panel) }
     } else {
+      guard panel != nil || fromEdge else { return }
       if panel != nil { panelSwipe += 1 }
       navigation.advancePanel(in: availablePanels(client, navigation: navigation))
     }

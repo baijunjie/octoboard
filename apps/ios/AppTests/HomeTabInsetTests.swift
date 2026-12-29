@@ -9,6 +9,14 @@ import UIKit
 @Suite struct HomeTabInsetTests {
   private let red: [UInt8] = [255, 0, 0, 255]
 
+  @Test(arguments: [CGFloat(744), CGFloat(1024), CGFloat(1366)])
+  func onlyAColumnExtendingIntoTheCenteredRowNeedsSpace(windowWidth: CGFloat) {
+    let gap = (windowWidth - HomeTabHost.barWidth(in: windowWidth)) / 2
+    #expect(!HomeTabHost.overlapsBar(sideWidth: 0, windowWidth: windowWidth))
+    #expect(!HomeTabHost.overlapsBar(sideWidth: gap, windowWidth: windowWidth))
+    #expect(HomeTabHost.overlapsBar(sideWidth: gap + 1, windowWidth: windowWidth))
+  }
+
   @Test func theDeclaredBackgroundFillsWhatThePageLeaves() async throws {
     let host = HomeTabHost()
     let (window, view) = try shown(Color.blue.declaresPageBackground(.green), host: host)
@@ -28,13 +36,24 @@ import UIKit
     let host = HomeTabHost()
     let (window, view) = try shown(Color.blue.declaresPageBackground(.green), host: host)
     defer { window.isHidden = true }
-    _ = await drawn(view)
-    // The tabs' own row stays at the window's bottom, so a keyboard as tall leaves nothing to reserve.
-    host.bottom = view.bounds.maxY - view.safeAreaInsets.bottom + HomeTabHost.height
-    let image = await drawn(view)
+    let original = await drawn(view)
     let edge = view.bounds.maxY - view.safeAreaInsets.bottom
-    let page = try pixel(image, y: view.bounds.midY)
-    #expect(try pixel(image, y: edge - 4) == page)
+    let page = try pixel(original, y: view.bounds.midY)
+    let row = try pixel(original, y: edge - 4)
+    try #require(page != row)
+
+    host.bottom = edge + HomeTabHost.height / 2
+    let partlyCovered = await drawn(view)
+    #expect(try pixel(partlyCovered, y: edge - HomeTabHost.height * 0.75) == page)
+    #expect(try pixel(partlyCovered, y: edge - HomeTabHost.height * 0.25) == row)
+
+    host.bottom = edge + HomeTabHost.height
+    let covered = await drawn(view)
+    #expect(try pixel(covered, y: edge - 4) == page)
+
+    host.bottom = edge
+    let uncovered = await drawn(view)
+    #expect(try pixel(uncovered, y: edge - 4) == row)
   }
 
   @Test func aPlainPageIsLeftAsItIs() async throws {

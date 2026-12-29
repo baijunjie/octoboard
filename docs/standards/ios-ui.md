@@ -335,13 +335,15 @@ In compact layouts:
   above the raised page background, which all but equals the session's.
   Use a sidebar-style `List` and keep grouped forms in the detail. Use native selection except in Sessions (see Project rows).
   Only add a third column when the landscape workspace has room. Keep all four tabs available across columns,
-  including when a detail pushes another page. Center the four tabs at the bottom of the detail column,
+  including when a detail pushes another page. Center the four tabs at the bottom of the app window,
   below the composer. Slide one selection capsule between tabs. Lift it on press and follow the finger
   continuously while highlighting the nearest icon and title. Commit once on release inside the bar and
-  return to the active tab on cancellation. Move the shared bar between column centers independently of page selection.
+  return to the active tab on cancellation. Keep the bar fixed as tabs change and columns open, close or resize.
   Respect Reduce Motion. Keep the bar at the window bottom behind a docked keyboard and give the reserved space
   back to the detail. Keep the bar available when the keyboard leaves the bottom edge clear.
-  Leave the sidebar and the trailing panel at full height.
+  Keep the sidebar full height behind the tab bar. Where they overlap, reserve room at the end of the
+  sidebar’s scrolling content so the last row clears the bar. Reserve space in the trailing panel only
+  where the tab bar overlaps it.
   Give a panel in the third column a button that hides it, `sidebar.trailing` at the leading end of its own bar, named
   as the panel's toggle is (**Hide files panel**). Leave that place to Back on a page pushed over the panel. A panel that
   replaces the session keeps its toggle instead, and a pushed one its Back button. Once the panel is hidden, move

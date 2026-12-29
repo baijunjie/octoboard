@@ -10,7 +10,7 @@ import SwiftUI
   /// cancels none of their touches; nothing follows the finger. `onSwipe` gets the physical direction: right or not.
   struct SideSwipeGesture: UIGestureRecognizerRepresentable {
     var reservedEdge: HorizontalEdge? = nil
-    var onSwipe: (_ right: Bool) -> Void
+    var onSwipe: (_ right: Bool, _ fromEdge: Bool) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
       Coordinator(reservedEdge: reservedEdge)
@@ -43,7 +43,7 @@ import SwiftUI
         let outcome = coordinator.tracker.move(
           dx: translation.x, dy: translation.y, touches: recognizer.numberOfTouches)
         if before == .undecided, case .swiped(let right) = outcome, !coordinator.contentScrolls(right: right) {
-          onSwipe(right)
+          onSwipe(right, coordinator.startEdge == (right ? .leading : .trailing))
         }
       default:
         break
@@ -52,6 +52,7 @@ import SwiftUI
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
       var tracker = SwipeTracker()
+      private(set) var startEdge: HorizontalEdge?
       private weak var touch: UITouch?
       private var scrollsLeft = false
       private var scrollsRight = false
@@ -77,11 +78,18 @@ import SwiftUI
         return navigation.controller?.interactiveContentPopGestureRecognizer === other
       }
 
+      static func edge(at x: CGFloat, width: CGFloat) -> HorizontalEdge? {
+        let inset: CGFloat = 24
+        if x < inset { return .leading }
+        if width - x < inset { return .trailing }
+        return nil
+      }
+
       func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if let reservedEdge, let window = touch.window {
-          let x = touch.location(in: window).x
-          let distance = reservedEdge == .leading ? x : window.bounds.width - x
-          if distance < 24 { return false }
+        startEdge = nil
+        if let window = touch.window {
+          startEdge = Self.edge(at: touch.location(in: window).x, width: window.bounds.width)
+          if let reservedEdge, startEdge == reservedEdge { return false }
         }
         self.touch = touch
         let views = Self.ancestors(of: touch.view)
@@ -170,7 +178,7 @@ extension View {
 
   /// Cycles and closes panels by sideways swipes, mirrored under right-to-left languages.
   @ViewBuilder
-  func sideSwipes(reservesBackEdge: Bool = false, onSwipe: @escaping (SwipeDirection) -> Void)
+  func sideSwipes(reservesBackEdge: Bool = false, onSwipe: @escaping (SwipeDirection, Bool) -> Void)
     -> some View
   {
     #if canImport(UIKit)
@@ -184,7 +192,7 @@ extension View {
 #if canImport(UIKit)
   private struct SideSwipeModifier: ViewModifier {
     var reservesBackEdge: Bool
-    var onSwipe: (SwipeDirection) -> Void
+    var onSwipe: (SwipeDirection, Bool) -> Void
     @Environment(\.layoutDirection) private var layoutDirection
 
     func body(content: Content) -> some View {
@@ -192,8 +200,8 @@ extension View {
         SideSwipeGesture(
           reservedEdge: reservesBackEdge ? (layoutDirection == .rightToLeft ? .trailing : .leading) : nil
         ) {
-          right in
-          onSwipe(SwipeTracker.direction(right: right, rightToLeft: layoutDirection == .rightToLeft))
+          right, fromEdge in
+          onSwipe(SwipeTracker.direction(right: right, rightToLeft: layoutDirection == .rightToLeft), fromEdge)
         })
     }
   }

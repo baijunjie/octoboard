@@ -1,9 +1,11 @@
 # Touch swipes
 
-In a window 768 px or narrower — where the sidebar is a sidebar overlay that comes in from the start side, with the rail
-in it (see `docs/product/sidebar-drawer.md`), and the right pane's panels float over the conversation view one at a time from the
-end side (see "At 768 px and below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`) — a
-finger swiping sideways opens and closes them. Above 768 px swipes do nothing.
+On desktop and web, swipe sideways with a finger to open and close panes in a window 768 px or narrower.
+The sidebar slides in with the rail from the start side (see `docs/product/sidebar-drawer.md`). The right pane's
+panels float over the conversation view one at a time from the end side (see "At 768 px and below: one panel
+floats over the conversation view" in `docs/product/right-pane-panels.md`). Above 768 px swipes do nothing.
+For the iOS app's panel gestures and the window edges used to open iPad columns, see "The device list"
+in `docs/product/remote-devices-in-the-ios-app.md`.
 
 ## What counts as a swipe
 

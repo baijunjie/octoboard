@@ -1020,12 +1020,14 @@ edge. A forward swipe animates the keyed page inside the clipped `PanelContent`.
 panel without changing the stored selection. A panel opened directly from the list still uses the split's detail.
 The window measurement excludes keyboard changes.
 
-Inside the split, `HomeTabInset` reserves space for the shared tab row and reports the actual column bounds. A
-covering panel uses the same keyboard-aware reservation from `HomeTabHost.inset(at:)`. The split and the panel
-start below the status bar. `continuesPageBackground()` (`GroupedSections.swift`) extends the relevant page
-background behind them. The split uses the detail's background. The shared picker tracks a fractional tab position
-while a touch is held. Release inside the bar and native button activation commit through the same action.
-Only the picker overlay ignores the keyboard safe area.
+In `DevicesRoot.swift`, `HomeTabOverlay` centers the shared picker at the bottom of the window. It ignores the
+keyboard safe area. `HomeTabInset` reports each tab's detail bottom to `HomeTabHost`, so the overlay can disable
+touches and accessibility when the keyboard covers it. The detail uses `HomeTabHost.inset(at:)` to reserve the
+uncovered part of the tab row. `HomeSplitView` uses the same reservation for the sidebar and trailing panel where
+they extend under the bar. The split and the panel start below the status bar. `continuesPageBackground()`
+(`GroupedSections.swift`) extends the relevant page background behind them. The split uses the detail's background.
+The shared picker tracks a fractional tab position while a touch is held. Release inside the bar and native button
+activation commit through the same action.
 
 The session measures its width to switch between direct panel buttons and `PanelMenu`. Beside an open panel it
 uses the menu, which checks the current panel and closes it when chosen again. The panel's own leading button

@@ -188,7 +188,7 @@ final class HomeColumnsUITests: UITestCase {
       XCTAssertGreaterThanOrEqual(row.frame.width, 320)
     }
 
-    device.orientation = .landscapeLeft
+    turnWindow(to: .landscapeLeft)
     try XCTSkipUnless(app.frame.width >= 960)
     tap("Show files panel")
     let files = button("Sources").waitOrFail()
@@ -199,19 +199,19 @@ final class HomeColumnsUITests: UITestCase {
     }
     expectHomeTabs()
     let originalFrame = homeTabsFrame()
-    XCTAssertEqual(originalFrame.midX, terminal.frame.midX, accuracy: 3)
+    XCTAssertEqual(originalFrame.midX, app.frame.midX, accuracy: 3)
     homeTab("Settings").tap()
     app.navigationBars["General"].waitOrFail()
     // A row spans the detail evenly, while the detail's bar runs on behind the sidebar on iPadOS 26.
     let settings = app.buttons["app-language"].firstMatch.waitOrFail()
     expectSidebar("Settings", row: button("General"), beside: "General", content: settings)
-    eventually("One bar should move to the center of Settings") {
+    eventually("The tab bar should stay centered when switching to Settings") {
       guard self.homeTabs("Settings").count == 1 else { return false }
       let frame = self.homeTabsFrame()
-      return abs(frame.midX - settings.frame.midX) <= 3 && frame.midX > originalFrame.midX
+      return abs(frame.midX - originalFrame.midX) <= 1 && abs(frame.midY - originalFrame.midY) <= 1
     }
     homeTab("Sessions").tap()
-    eventually("The bar should return below the session without moving the panel") {
+    eventually("Returning to Sessions should leave the bar and panel in place") {
       let frame = self.homeTabsFrame()
       return files.exists && abs(frame.midX - originalFrame.midX) <= 1
         && abs(frame.midY - originalFrame.midY) <= 1
@@ -241,7 +241,7 @@ final class HomeColumnsUITests: UITestCase {
   }
 
   @MainActor
-  func testTheTabBarStaysCenteredUnderTheDetailInEitherDirection() throws {
+  func testTheTabBarStaysCenteredInTheWindowInEitherDirection() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     XCUIDevice.shared.orientation = .landscapeLeft
     for (language, sessions, ends) in [
@@ -251,12 +251,10 @@ final class HomeColumnsUITests: UITestCase {
       launch(
         ["-demoDevice", "0", "-demoLanguage", language] + (mirrored ? ["-AppleTextDirection", "YES"] : []))
       try XCTSkipUnless(usesHomeColumns)
-      let sidebar = app.navigationBars[sessions].waitOrFail().restingFrame()
-      let detail = mirrored ? 0...sidebar.minX : sidebar.maxX...app.frame.maxX
-      eventually("The tabs in \(language) should be centered in \(detail)") {
+      app.navigationBars[sessions].waitOrFail()
+      eventually("The tabs in \(language) should be centered in the window") {
         let bar = self.homeTab(ends[0]).frame.union(self.homeTab(ends[1]).frame)
-        return detail.contains(bar.minX) && detail.contains(bar.maxX)
-          && abs(bar.midX - (detail.lowerBound + detail.upperBound) / 2) <= 12
+        return abs(bar.midX - self.app.frame.midX) <= 2
       }
     }
   }
@@ -453,7 +451,30 @@ final class HomeColumnsUITests: UITestCase {
     try XCTSkipUnless(usesHomeColumns)
 
     let sidebar = button("Switch workspace").waitOrFail()
-    let tools = app.navigationBars["Review the iOS sidebar"].waitOrFail().buttons
+    let hide = button("Hide Sidebar")
+    func expectDockedSidebar() {
+      eventually("The portrait sidebar should leave the session visible beside it") {
+        sidebar.isHittable && hide.isHittable && terminal.isHittable && terminal.frame.minX >= hide.frame.maxX
+      }
+    }
+    expectDockedSidebar()
+    expectHomeTabs()
+    let tabs = homeTabsFrame()
+    XCTAssertEqual(tabs.midX, app.frame.midX, accuracy: 2)
+    let lastActions = button("project-actions-p-daemon")
+    scrollSidebar(to: lastActions)
+    XCTAssertTrue(lastActions.isHittable)
+    XCTAssertLessThanOrEqual(lastActions.restingFrame().maxY, tabs.minY)
+    func expectFixedTabs() {
+      let frame = homeTabsFrame()
+      XCTAssertEqual(frame.midX, tabs.midX, accuracy: 1)
+      XCTAssertEqual(frame.midY, tabs.midY, accuracy: 1)
+      XCTAssertEqual(frame.width, tabs.width, accuracy: 1)
+    }
+    let sessionBar = app.navigationBars["Review the iOS sidebar"].waitOrFail()
+    // The terminal has equal horizontal insets. Its navigation bar can extend behind the sidebar.
+    let sessionStart = 2 * terminal.restingFrame().midX - app.frame.maxX
+    let tools = sessionBar.buttons
     let show = tools["Show files panel"].firstMatch
     let more = tools["More"].firstMatch
     eventually("The session toolbar should offer Files directly or through More") {
@@ -471,7 +492,7 @@ final class HomeColumnsUITests: UITestCase {
     func expectCoveringSession() {
       eventually("Files should cover the session while the sidebar remains usable") {
         sidebar.isHittable && terminal.isOutOfReach && sources.isHittable
-          && sources.frame.minX >= sidebar.frame.maxX
+          && sources.frame.minX >= sidebar.frame.maxX && abs(files.frame.minX - sessionStart) <= 2
       }
     }
 
@@ -482,12 +503,14 @@ final class HomeColumnsUITests: UITestCase {
     }
 
     expectCoveringSession()
+    expectFixedTabs()
     keepPanelScreenshot("Portrait panel with sidebar")
 
     tap("Hide Sidebar")
     expectBesideSession()
     let initial = files.restingFrame()
     XCTAssertEqual(initial.width, app.frame.width / 2, accuracy: 4)
+    expectFixedTabs()
     keepPanelScreenshot("Portrait panel at half width")
 
     let start = app.coordinate(withNormalizedOffset: .zero)
@@ -498,6 +521,7 @@ final class HomeColumnsUITests: UITestCase {
     }
     expectBesideSession()
     let resized = files.restingFrame()
+    expectFixedTabs()
     keepPanelScreenshot("Portrait panel after resizing")
 
     tap(Self.revealBesidePanel)
@@ -512,6 +536,20 @@ final class HomeColumnsUITests: UITestCase {
     files.waitGone()
     terminal.waitOrFail()
     XCTAssertFalse(sidebar.exists)
+    func drag(from x: CGFloat, by distance: CGFloat) {
+      let start = app.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: x, dy: terminal.frame.midY))
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)))
+    }
+    drag(from: 8, by: 180)
+    expectDockedSidebar()
+    expectFixedTabs()
+    keepPanelScreenshot("Portrait session beside sidebar")
+    drag(from: app.frame.width - 80, by: -160)
+    expectDockedSidebar()
+    XCTAssertFalse(files.exists)
+    drag(from: app.frame.width - 8, by: -180)
+    expectCoveringSession()
     expectHomeTabs()
   }
 

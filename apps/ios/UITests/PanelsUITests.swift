@@ -212,7 +212,7 @@ final class PanelsUITests: UITestCase {
           XCTAssertEqual(size.frame.midY, toggle.frame.midY, accuracy: 2)
           XCTAssertLessThanOrEqual(size.frame.maxX, toggle.frame.minX)
           XCTAssertLessThanOrEqual(toggle.frame.maxX, bar.frame.minX)
-          XCTAssertEqual(tabStrip.midX, session.frame.midX, accuracy: 3)
+          XCTAssertEqual(tabStrip.midX, app.frame.midX, accuracy: 3)
           XCTAssertGreaterThanOrEqual(tabStrip.minY, session.frame.maxY)
           let hide = button("Hide \(kind) panel").waitOrFail()
           XCTAssertGreaterThanOrEqual(hide.frame.minX, bar.frame.minX, "The panel's own bar holds its button")

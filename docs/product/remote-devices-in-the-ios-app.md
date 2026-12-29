@@ -195,6 +195,7 @@ take its place in the list. The list also has controls to start a session.
 
 On iPhone and in iPad windows narrower than 680 points, tap a row for full-screen detail. Back returns to the
 same list position and project folds, with the tabs visible. Use **More** or swipe left to open a panel.
+Swipe left again to cycle through panels, or swipe right to close the panel.
 
 A raised hand on the Sessions icon means a session on the current device is waiting for you.
 VoiceOver announces the waiting count.
@@ -204,24 +205,31 @@ with the sidebar open. Hide or show it in any tab and the other three follow imm
 selections and edits. The choice lasts while the window is open. The list narrows as space runs out
 to leave room for the detail and any side-by-side panel. Use the sidebar button to hide the list and
 tap it again to bring the list back. The detail stays open. Opening or closing panels, answering questions
-and rotating the iPad preserve that choice. The four tabs sit at the bottom of the detail column.
-When you switch tabs, the page changes immediately and the bar moves to the new column center.
-Tap to slide the highlight to another tab, or press and drag to preview tabs without leaving the current page.
-Release over a tab to open it or release outside the bar to cancel. Reduce Motion skips the animations.
-The tabs stay below the composer as you resize the column.
-A docked keyboard covers them, leaving the composer directly above the keys. Dismiss the keyboard
-to bring them back. A floating keyboard leaves the tabs in place.
+and rotating the iPad preserve that choice.
+
+In iPad windows with columns, the four tabs stay centered at the bottom of the app window as you switch tabs
+or open, close or resize a column. The composer stays above the bar. The sidebar and panel each leave room
+at the bottom only when the bar overlaps that column.
+Tap a tab to switch pages immediately. The highlight slides to the selected tab. Press and drag to preview
+tabs without leaving the current page. Release over a tab to open it or outside the bar to cancel.
+Reduce Motion skips the animations. A docked keyboard covers the tabs, leaving the composer directly above
+the keys. Dismiss the keyboard to bring the tabs back. A floating keyboard leaves the tabs in place.
 
 In **Sessions**, tap a panel button at the top right to open the panel. When the session
 is narrow, the buttons fold into **More**. While a panel is beside the session, **More** checks that panel:
-choose another to switch, or the checked one to hide it. The button at the panel's top left also hides it. Swipe left
-to cycle or right to close.
+choose another to switch, or the checked one to hide it. The button at the panel's top left also hides it.
 
 In iPad windows at least 680 points wide, the sidebar takes up its own column in both orientations.
 In landscape from 960 points wide, the panel opens beside the session whether the sidebar is open or closed.
-In other windows in this size range, opening a panel with the sidebar visible covers just the session.
-Hide the sidebar to see the session and panel side by side, initially sharing the space equally.
-Showing the sidebar again covers the session and keeps your draft.
+In other windows with columns, the panel fills the entire session column while the sidebar is open.
+Close the panel to see the session beside the sidebar, or hide the sidebar to see the session beside the panel.
+The session and panel initially share the space equally. Showing the sidebar again hides the session and keeps your draft.
+
+In **Sessions** with columns, swipe right from the left edge of the window to bring back the sidebar, even
+with a panel open. Swipe left from the right edge to open a panel. Each gesture must start less than 24 points
+from its edge. With a panel open, swipe left to cycle through panels or right from the interior to close the panel.
+The edges and directions reverse in right-to-left languages.
+
 On iPadOS 26 or later, drag the edge between two columns, the sidebar's included, to adjust their widths. Nothing marks
 the edge until you press it. A line then shows along it until you let go. The session keeps at least 240 points. With VoiceOver, the panel's edge is
 an adjustable element, **Resize panel area**: swipe up or down on it to widen or narrow the panel. Before iPadOS 26 the panel's width is fixed

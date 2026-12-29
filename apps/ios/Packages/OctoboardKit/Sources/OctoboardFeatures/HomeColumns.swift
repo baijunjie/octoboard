@@ -272,6 +272,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
   private let layout: PanelColumns.Layout
   /// The sidebar's width as laid out, which the system lets people drag past the one asked for.
   @State private var sidebarWidth: CGFloat?
+  @State private var detailWidth: CGFloat?
   @State private var appearance = SplitAppearance()
   @Environment(\.homeSidebar) private var homeSidebar
   @Environment(\.displayScale) private var scale
@@ -345,8 +346,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
         layout == .wide
         ? preferredPanelWidth ?? (width - primary - inset - 500 - hairline)
         : pairedPanelWidth ?? available / 2
-      let panelWidth = covering ? max(0, available) : PanelColumns.panelWidth(ideal, available: available)
-      let bottomInset = covering ? tabHost?.inset(at: geometry.frame(in: .global).maxY) ?? 0 : 0
+      // The native split's inset varies with the window. Cover the actual detail up to its leading edge.
+      let coverWidth = min(width, detailWidth ?? max(0, available))
+      let panelWidth = covering ? coverWidth : PanelColumns.panelWidth(ideal, available: available)
+      let bottomInset = tabHost?.inset(at: geometry.frame(in: .global).maxY) ?? 0
+      let trailingSpace = panel == nil || covering ? 0 : panelWidth + divider
+      let sidebarExtent = detailWidth.map { width - trailingSpace - $0 } ?? sidebarSpace
+      let underSidebar = HomeTabHost.overlapsBar(sideWidth: sidebarExtent, windowWidth: width)
+      let underPanel = HomeTabHost.overlapsBar(sideWidth: panelWidth, windowWidth: width)
 
       let motion = PanelColumns.animation(reduceMotion: reduceMotion)
 
@@ -358,6 +365,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
             .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
             .toolbar(removing: showsRevealButton ? .sidebarToggle : nil)
+            .contentMargins(.bottom, underSidebar && bottomInset > 0 ? bottomInset : nil, for: .scrollContent)
             .withholdsPageBackground()
             .modifier(SidebarSurface())
             // Outermost: a preference transformed around it would keep the width from the split.
@@ -365,6 +373,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
         } detail: {
           detail()
             .modifier(HomeTabInset())
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { detailWidth = $0 } }
             .transaction(value: panel != nil) { $0.animation = nil }
             #if os(iOS)
               .background {
@@ -374,7 +383,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
                 if #available(iOS 26, *), showsRevealButton {
                   ToolbarItem(placement: .topBarLeading) {
                     Button {
-                      withAnimation { visibility.wrappedValue = .all }
+                      withAnimation(motion) { visibility.wrappedValue = .all }
                     } label: {
                       Label(l.shared("titleBar.sidebar.show"), systemImage: "sidebar.leading")
                       .labelStyle(.iconOnly)
@@ -392,7 +401,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
         .navigationSplitViewStyle(.balanced)
         // The split starts below the status bar, so nothing inside it draws there.
         .continuesPageBackground()
-        .padding(.trailing, panel == nil || covering ? 0 : panelWidth + divider)
+        .padding(.trailing, trailingSpace)
 
         if let panel {
           HStack(spacing: 0) {
@@ -400,8 +409,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
             // A stack flush against the top edge extends its bar into the system safe area.
             NavigationStack { panel }
               .padding(.top, 1 / scale)
-              .padding(.bottom, bottomInset)
-              // A covering panel also paints the space behind the shared tabs.
+              .padding(.bottom, underPanel ? bottomInset : 0)
               .continuesPageBackground()
               .background(.background)
               .frame(width: panelWidth)
@@ -436,6 +444,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
       controller.visibility = visibility
       controller.detailCovered = detailCovered
       controller.configureColumns()
+      controller.checkLayout()
     }
 
     final class Controller: UIViewController {
@@ -443,6 +452,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
       var appearance: SplitAppearance?
       var detailCovered = false
       private let edge = SidebarEdge()
+      private var splitBehavior: NSKeyValueObservation?
+      private var displayPreference: NSKeyValueObservation?
+      private var checkingLayout = false
 
       override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -458,6 +470,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
         // A split shown for the first time takes its default layout only now.
         applyVisibility()
         configureColumns()
+        // Inset columns can switch to overlays without changing the detail view's bounds.
+        splitBehavior = splitViewController?.observe(\.preferredSplitBehavior) { [weak self] _, _ in
+          MainActor.assumeIsolated { self?.checkLayout() }
+        }
+        displayPreference = splitViewController?.observe(\.preferredDisplayMode) { [weak self] _, _ in
+          MainActor.assumeIsolated { self?.checkLayout() }
+        }
+        checkLayout()
         // From here on a change is someone's choice. Waiting for `viewDidAppear` would drop the ones made while the
         // tabs are still changing over, which takes up to a second.
         appearance?.followsWindow = true
@@ -470,7 +490,31 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
         super.viewWillDisappear(animated)
         appearance?.followsWindow = false
         appearance?.held = visibility?.wrappedValue
+        splitBehavior = nil
+        displayPreference = nil
         edge.stop()
+      }
+
+      override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if splitViewController?.displayMode == .oneOverSecondary { checkLayout() }
+      }
+
+      func checkLayout() {
+        // Wait until SwiftUI has finished applying both the column sizes and the sidebar toggle.
+        guard !checkingLayout else { return }
+        checkingLayout = true
+        DispatchQueue.main.async { [weak self] in
+          guard let self else { return }
+          checkingLayout = false
+          guard appearance?.followsWindow == true, visibility?.wrappedValue == .all,
+            let split = splitViewController, !split.isCollapsed, split.displayMode == .oneOverSecondary
+          else { return }
+          configureColumns()
+          if split.preferredDisplayMode != .oneBesideSecondary {
+            split.preferredDisplayMode = .oneBesideSecondary
+          }
+        }
       }
 
       private func applyVisibility() {
@@ -484,8 +528,6 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View>: View {
       }
 
       func configureColumns() {
-        // An automatic split can float the primary above the session in portrait, especially
-        // when the panel has just released the space that the sidebar needs.
         guard let split = splitViewController else { return }
         if split.preferredSplitBehavior != .tile { split.preferredSplitBehavior = .tile }
         // SwiftUI's accessibilityHidden leaves the native text editor and navigation title exposed.

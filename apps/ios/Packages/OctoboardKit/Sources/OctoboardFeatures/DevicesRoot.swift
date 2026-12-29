@@ -443,7 +443,6 @@ public struct DevicesRoot<Empty: View>: View {
     self.empty = empty
   }
 
-  // Each split reserves space for the same selection in its detail column alone.
   public var body: some View {
     GeometryReader { geometry in
       let split = HomeColumns.isEnabled(for: geometry.size.width)
@@ -824,14 +823,18 @@ extension EnvironmentValues {
 @MainActor
 @Observable
 final class HomeTabHost {
-  // Retained splits can lay out offscreen. Each tab reports only its own bounds.
-  var columns: [HomeTab: CGRect] = [:]
+  // Retained tabs can report different keyboard safe areas.
+  var pageBottoms: [HomeTab: CGFloat] = [:]
   var bottom: CGFloat = 0
   static let height: CGFloat = 70
 
   /// Only the part of the tab row still visible above the keyboard needs space.
   func inset(at pageBottom: CGFloat) -> CGFloat {
     max(0, Self.height - max(0, bottom - pageBottom))
+  }
+
+  static func overlapsBar(sideWidth: CGFloat, windowWidth: CGFloat) -> Bool {
+    sideWidth > (windowWidth - barWidth(in: windowWidth)) / 2
   }
 
   static func barWidth(in column: CGFloat) -> CGFloat {
@@ -852,12 +855,12 @@ struct HomeTabInset: ViewModifier {
   func body(content: Content) -> some View {
     if enabled, let host, let owner {
       GeometryReader { geometry in
-        let frame = geometry.frame(in: .global)
+        let bottom = geometry.frame(in: .global).maxY
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(.bottom, host.inset(at: frame.maxY))
-          .onChange(of: frame, initial: true) { _, rect in host.columns[owner] = rect }
+          .padding(.bottom, host.inset(at: bottom))
+          .onChange(of: bottom, initial: true) { _, value in host.pageBottoms[owner] = value }
           .onDisappear {
-            if host.columns[owner] == frame { host.columns[owner] = nil }
+            if host.pageBottoms[owner] == bottom { host.pageBottoms[owner] = nil }
           }
       }
       // The reserved row lifts the page off the bottom safe area, so the page's own background stops above it.
@@ -873,37 +876,18 @@ private struct HomeTabOverlay: View {
   @Binding var selection: HomeTab
   let waiting: Int
   let l: Localizer
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.layoutDirection) private var direction
-  @State private var column: CGRect?
 
   var body: some View {
     GeometryReader { geometry in
-      let frame = geometry.frame(in: .global)
-      ZStack {
-        if let column {
-          HomePicker(selection: $selection, host: host, waiting: waiting, l: l)
-            .transaction { $0.animation = nil }
-            .geometryGroup()
-            .frame(width: HomeTabHost.barWidth(in: column.width))
-            // A position is measured from the leading edge, a frame from the left one.
-            .position(
-              x: direction == .rightToLeft ? frame.maxX - column.midX : column.midX - frame.minX,
-              y: frame.height - HomeTabHost.height / 2
-            )
-            .accessibilityHidden(column.maxY < frame.maxY - 1)
-            .allowsHitTesting(column.maxY >= frame.maxY - 1)
-        }
-      }
-      .onChange(of: frame.maxY, initial: true) { _, bottom in host.bottom = bottom }
-      .onChange(of: host.columns[selection], initial: true) { _, target in
-        // A split can report intermediate bounds as UIKit installs its sidebar.
-        // Retarget the same motion from the current position on every correction.
-        guard let target, target.width > 0 else { return }
-        withAnimation(column == nil || reduceMotion ? nil : .smooth(duration: 0.24)) {
-          column = target
-        }
-      }
+      let bottom = geometry.frame(in: .global).maxY
+      let covered = (host.pageBottoms[selection] ?? bottom) < bottom - 1
+      HomePicker(selection: $selection, host: host, waiting: waiting, l: l)
+        .transaction { $0.animation = nil }
+        .frame(width: HomeTabHost.barWidth(in: geometry.size.width), height: HomeTabHost.height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .accessibilityHidden(covered)
+        .allowsHitTesting(!covered)
+        .onChange(of: bottom, initial: true) { _, value in host.bottom = value }
     }
   }
 }

@@ -6,7 +6,9 @@ import UIKit
 
 /// Every tab's split shows the window's one choice, and a split laid out as its tab opens never changes it.
 @MainActor
-@Suite(.serialized, .enabled { await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad } })
+@Suite(
+  .serialized, .timeLimit(.minutes(1)), .enabled { await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad } }
+)
 struct SidebarAcrossTabsTests {
   @Test func aTabOpenedForTheFirstTimeKeepsTheSidebarHidden() async throws {
     let tabs = try Tabs()
@@ -26,7 +28,7 @@ struct SidebarAcrossTabsTests {
     try await tabs.open(2)
     for tab in [0, 1, 2, 0] {
       try await tabs.open(tab)
-      #expect(try tabs.split().displayMode != .secondaryOnly, "Tab \(tab)")
+      #expect(try tabs.split().displayMode == .oneBesideSecondary, "Tab \(tab)")
       #expect(tabs.window.sidebar == .all, "Tab \(tab)")
       try await tabs.setSidebar(shown: false)
       try await tabs.setSidebar(shown: true)
@@ -63,6 +65,36 @@ struct SidebarAcrossTabsTests {
     #expect(tabs.window.sidebar == .all)
   }
 
+  @Test func aShownSidebarReturnsToItsColumnAfterAnOverlayLayout() async throws {
+    let tabs = try Tabs(size: CGSize(width: 744, height: 1133))
+    defer { tabs.close() }
+    try await tabs.open(0)
+    let split = try tabs.split()
+    try #require(split.displayMode == .oneBesideSecondary)
+
+    // Reproduce UIKit selecting an overlay during a layout change without touching the sidebar toggle.
+    UIView.performWithoutAnimation {
+      split.preferredSplitBehavior = .overlay
+      split.preferredDisplayMode = .oneOverSecondary
+      split.view.setNeedsLayout()
+      split.view.layoutIfNeeded()
+    }
+    try await tabs.expectSidebar(shown: true)
+    try await tabs.setSidebar(shown: false)
+  }
+
+  @Test(arguments: [CGFloat(744), CGFloat(1024)])
+  func aSwipeStartCountsAsAnEdgeOnlyInTheOuter24Points(width: CGFloat) {
+    let edge = SideSwipeGesture.Coordinator.edge(at:width:)
+    #expect(edge(0, width) == .leading)
+    #expect(edge(23.5, width) == .leading)
+    #expect(edge(24, width) == nil)
+    #expect(edge(width / 2, width) == nil)
+    #expect(edge(width - 24, width) == nil)
+    #expect(edge(width - 23.5, width) == .trailing)
+    #expect(edge(width, width) == .trailing)
+  }
+
   @Observable @MainActor final class WindowState {
     var tab = 0
     var sidebar: NavigationSplitViewVisibility = .all
@@ -96,9 +128,10 @@ struct SidebarAcrossTabsTests {
     let window = WindowState()
     private let host: UIWindow
 
-    init() throws {
+    init(size: CGSize? = nil) throws {
       let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
       host = UIWindow(windowScene: scene)
+      if let size { host.frame.size = size }
       host.rootViewController = UIHostingController(rootView: Root(window: window))
       host.isHidden = false
     }
@@ -133,9 +166,17 @@ struct SidebarAcrossTabsTests {
     func setSidebar(shown: Bool) async throws {
       let split = try self.split()
       if shown { split.show(.primary) } else { split.hide(.primary) }
+      try await expectSidebar(shown: shown)
+    }
+
+    /// The window's choice and the native layout can arrive on separate passes.
+    func expectSidebar(shown: Bool) async throws {
+      let split = try self.split()
       let expected: NavigationSplitViewVisibility = shown ? .all : .detailOnly
-      for _ in 0..<40 where window.sidebar != expected { try await Task.sleep(for: .milliseconds(50)) }
+      let mode: UISplitViewController.DisplayMode = shown ? .oneBesideSecondary : .secondaryOnly
+      await eventually { window.sidebar == expected && split.displayMode == mode }
       try #require(window.sidebar == expected, "The window should follow a change made on screen")
+      try #require(split.displayMode == mode, "The sidebar should be tiled when shown and leave the detail when hidden")
     }
 
     /// The current tab's split, once it is on screen.
