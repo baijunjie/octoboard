@@ -1696,7 +1696,14 @@ async fn handle_inner(
                 effort,
                 compatibility: compatibility.unwrap_or_default(),
             };
-            let started = crate::session_request::answer(state, &asked, approve, edits).await?;
+            let (started, browser) =
+                crate::session_request::answer_client(state, &asked, approve, edits).await?;
+            if let Some(mut browser) = browser {
+                if let Event::ConnectorSignInStarted { id, .. } = &mut *browser {
+                    *id = request_id;
+                }
+                return Ok(Some(*browser));
+            }
             Ok(started.map(|session| Event::SessionOpened {
                 id: request_id,
                 session: state.wire_session(session),

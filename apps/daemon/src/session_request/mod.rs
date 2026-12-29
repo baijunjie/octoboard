@@ -88,7 +88,7 @@ pub(crate) use change::{
     ask_to_change, run_replacing, run_to_the_end, run_unasked, Change, Edits, Perform, Performed,
     TaskPerform,
 };
-pub(crate) use extension::{ask_to_change_extension, ExtensionChange};
+pub(crate) use extension::{ask_to_change_extension, ExtensionChange, ExtensionPerform};
 pub(crate) use outcome::branch_outcome;
 pub use registry::SessionRequests;
 use registry::Waiting;
@@ -408,12 +408,22 @@ async fn wait_for_answer(
 /// An approval returns the session it started or brought back, or, for a switch or a handoff, the
 /// session it moved or the one that took its place; for a scheduled task change, none. `edits` are
 /// the values the user changed in the dialog of a switch or a handoff.
+#[cfg(test)]
 pub async fn answer(
     state: &Arc<AppState>,
     request_id: &str,
     approve: bool,
     edits: Edits,
 ) -> Result<Option<Session>> {
+    Ok(answer_client(state, request_id, approve, edits).await?.0)
+}
+
+pub async fn answer_client(
+    state: &Arc<AppState>,
+    request_id: &str,
+    approve: bool,
+    edits: Edits,
+) -> Result<(Option<Session>, Option<Box<Event>>)> {
     // Taking the answer consumes the request and owes the caller an outcome.
     let daemon = state.admit_job()?;
     let state = &*daemon;
@@ -444,7 +454,9 @@ where
     R: FnOnce(String) -> RFut,
     RFut: Future<Output = Result<()>>,
 {
-    answer_with(state, request_id, approve, Edits::default(), launch, resume).await
+    answer_with(state, request_id, approve, Edits::default(), launch, resume)
+        .await
+        .map(|pair| pair.0)
 }
 
 /// [`answer`], starting a session through `launch` and bringing one back through `resume`.
@@ -455,7 +467,7 @@ pub(crate) async fn answer_with<F, Fut, R, RFut>(
     edits: Edits,
     launch: F,
     resume: R,
-) -> Result<Option<Session>>
+) -> Result<(Option<Session>, Option<Box<Event>>)>
 where
     F: FnOnce(OpenRequest) -> Fut,
     Fut: Future<Output = Result<Session>>,
@@ -484,15 +496,17 @@ where
             waiting.request.untouched(),
             waiting.request.do_not_ask_again(),
         )));
-        return Ok(None);
+        return Ok((None, None));
     }
     match carry_out(state, &waiting.request, edits, launch, resume).await {
         Ok(approved) => {
             // The call may be gone by now, so the outcome is also written into the session, after
             // the result so that a call still waiting has it first.
             let _ = waiting.answer.send(Ok(approved.result));
-            tell_the_caller(state, &approved.caller_id, approved.message).await;
-            Ok(approved.started)
+            if approved.browser.is_none() {
+                tell_the_caller(state, &approved.caller_id, approved.message).await;
+            }
+            Ok((approved.started, approved.browser))
         }
         Err(err) => {
             let _ = waiting.answer.send(Err(format!(

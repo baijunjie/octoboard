@@ -54,6 +54,10 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
                a launch would give it; changes nothing and asks nothing",
     },
     GuidedTool {
+        name: "sign_in_connector",
+        when: "ask the user to sign in to an OAuth connector or plugin server on their device; always asks, then sends the outcome by message",
+    },
+    GuidedTool {
         name: "add_extension_marketplace",
         when: "add a marketplace (a folder, a git URL or `owner/repo`) to install plugins from",
     },
@@ -146,7 +150,7 @@ const CHANGING: &str = "Change the library only when the user asked you to. Each
     the user has chosen to have extension changes approved automatically, in which case it runs \
     at once. A refusal, or no answer in time, comes back as an error and changes nothing; what \
     could never be carried out (an unknown package, a built-in one's deletion) is refused before \
-    the user is asked. Cancelling the call withdraws the request.";
+    the user is asked. Cancelling the call withdraws the request. OAuth sign-in always needs an explicit answer on the device that will open the browser.";
 
 /// What the guide says to a session that only reads the library.
 const READING_ONLY: &str = "You read the library only: a hub session changes it, with the \
@@ -210,7 +214,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            20
+            21
         );
         assert_eq!(
             read(SessionKind::Project, true)["tools"]

@@ -2536,6 +2536,7 @@ export const ja: Translation<"other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} が、コネクタ {name} を変更するよう求めています。",
   "dialog.sessionRequest.updatePluginServer.title": "MCP サーバーの設定を変更しますか？",
   "dialog.sessionRequest.updatePluginServer.confirm": "設定を変更",
+  "dialog.sessionRequest.question.signInConnector": "{requester} が {name} へのログインを求めています。",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} が、プラグイン {plugin} の MCP サーバー {server} の設定を変更するよう求めています。",
   "dialog.sessionRequest.extension.valuesTakenBack": "なし: これまでに指定した値はすべて取り消されます。",
   "dialog.sessionRequest.extension.newName": "新しい名前",

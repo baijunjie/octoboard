@@ -2537,6 +2537,7 @@ export const ko: Translation<"other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester}이(가) 커넥터 {name}을(를) 변경하도록 요청합니다.",
   "dialog.sessionRequest.updatePluginServer.title": "MCP 서버 설정을 변경하겠습니까?",
   "dialog.sessionRequest.updatePluginServer.confirm": "설정 변경",
+  "dialog.sessionRequest.question.signInConnector": "{requester}에서 {name} 로그인을 요청합니다.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester}이(가) 플러그인 {plugin}의 MCP 서버 {server}의 설정을 변경하도록 요청합니다.",
   "dialog.sessionRequest.extension.valuesTakenBack": "없음: 전에 준 모든 값이 되돌려집니다.",
   "dialog.sessionRequest.extension.newName": "새 이름",

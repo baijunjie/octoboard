@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { onTestFinished, vi } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
+import type { PlatformAdapter } from "../platform";
 import type { RequestHandler } from "../requests";
 import type { Daemon, State } from "../store";
 import { TestHost } from "../test/TestHost";
@@ -30,8 +31,8 @@ export interface MountedDialog {
  */
 export function mountPendingQuestionDialog(
   state: Partial<State>,
-  reply: () => Promise<unknown>,
-  { under, after, strict = false }: { under?: React.ReactNode; after?: React.ReactNode; strict?: boolean } = {},
+  reply: (body: Parameters<RequestHandler>[0]) => Promise<unknown>,
+  { under, after, strict = false, platform }: { under?: React.ReactNode; after?: React.ReactNode; strict?: boolean; platform?: PlatformAdapter } = {},
 ): MountedDialog {
   const daemon: Daemon = testDaemon({
     state,
@@ -50,7 +51,7 @@ export function mountPendingQuestionDialog(
     container.remove();
   });
   const tree = (
-    <TestHost daemon={daemon}>
+    <TestHost daemon={daemon} platform={platform}>
       {under}
       <PendingQuestionDialog />
       {after}

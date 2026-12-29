@@ -37,6 +37,9 @@ and "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`).
 ends, the outcome message and how the dialog behaves; what this doc says of the session an approval starts, its brief
 and the branches it is handed does not apply to it.
 
+A hub session's `sign_in_connector` request always needs the user's approval. The sign-in then continues in the
+browser (see "Requesting an OAuth sign-in" in `docs/product/skill-and-plugin-tools.md`).
+
 **The user's confirmation is enforced by Octoboard, not by a prompt.** Nothing is started, resumed, claimed, switched,
 handed off or changed on the call alone: the call waits while the user is asked, and only the user's approval acts — or the
 user's standing approval, where they have chosen to have requests of that kind approved automatically (see "Approving
@@ -94,10 +97,10 @@ transfer (see "Transferring branches" below).
 
 ## Approving requests automatically
 
-Each kind of request has an application setting of its own, all seven **off by default** and independent of one
+Seven kinds of requests have application settings, all **off by default** and independent of one
 another: **Automatically approve session requests** for `request_session`, **Automatically approve resume requests**
 for `request_resume_session`, **Automatically approve branch claims** for `claim_branches`, **Automatically approve
-skill and plugin changes** for a hub session's skill and plugin tools that write, **Automatically approve
+skill, plugin and connector changes** for a hub session's library changes, **Automatically approve
 account switches** for an owner's `switch_session_account`,
 **Automatically approve handoffs** for an owner's `handoff_session`, and **Automatically approve scheduled task
 changes** for the scheduled task tools that write (see the sections of the same names in
@@ -219,7 +222,7 @@ connected window.
 
 | Ending | What the call returns | What changes |
 |---|---|---|
-| The user approves | The result described under "On approval" below; for `request_resume_session`, under "On approval" in `docs/product/requests-to-resume-a-conversation.md`; for `claim_branches`, under "On approval" in `docs/product/claiming-branches.md`; for a switch, a handoff, a scheduled task change or a skill and plugin change, the tool's own result (see "Switching from an owner's tool" in `docs/product/switching-session-accounts.md`, "Handing off from an owner's tool" in `docs/product/handing-off-sessions.md`, "Changing tasks from a session" in `docs/product/scheduled-tasks.md` and "Changing the library" in `docs/product/skill-and-plugin-tools.md`). | The session is started, brought back, switched or handed off, the branches claimed, the task created, changed, turned on or off, deleted or run, or the skill and plugin change made, as described there. |
+| The user approves | The result described under "On approval" below; for `request_resume_session`, under "On approval" in `docs/product/requests-to-resume-a-conversation.md`; for `claim_branches`, under "On approval" in `docs/product/claiming-branches.md`; for a switch, a handoff, a scheduled task change or a skill and plugin change, the tool's own result (see "Switching from an owner's tool" in `docs/product/switching-session-accounts.md`, "Handing off from an owner's tool" in `docs/product/handing-off-sessions.md`, "Changing tasks from a session" in `docs/product/scheduled-tasks.md` and "Changing the library" in `docs/product/skill-and-plugin-tools.md`). | The session is started, brought back, switched or handed off, the branches claimed, the task created, changed, turned on or off, deleted or run, the skill and plugin change made, or the requested OAuth sign-in started (see "Requesting an OAuth sign-in" in `docs/product/skill-and-plugin-tools.md`). |
 | The user refuses — the **Refuse** button, Escape or the dialog's close button | A tool error in fixed prose saying the user refused the request and nothing was started (for `request_resume_session`, nothing was resumed); it ends by telling the agent not to ask again unless the user tells it to, to tell the user in its terminal what it wanted the session for, and to follow the user's direction on continuing its own work or leaving notes for the next session and ending. For a switch, a handoff, a claim on branches, a scheduled task change or a skill and plugin change it says that nothing was changed (for `claim_branches`, that nothing was claimed; for `run_scheduled_task`, that the task was not run), and ends by telling the agent not to ask again unless the user tells it to, to tell the user in its terminal why it wanted the change, and to follow their direction on what to do instead. | Nothing. |
 | Nobody answers within the time limit | A tool error of the same shape, saying the user did not respond within the limit. | Nothing. |
 | The request is withdrawn | A tool error saying the request was withdrawn before the user answered and nothing was started (nothing resumed, nothing claimed, nothing changed, or the task not run, for the other tools), where the call is still there to receive it. | Nothing. |
@@ -231,8 +234,8 @@ A request is **withdrawn** on the signals Octoboard sees for every agent alike:
 - the caller's process ends — it is interrupted, archived, deleted or exits;
 - the call's connection to the daemon is dropped;
 - the agent cancels the call over MCP, which gets it a tool error saying the call was cancelled. This holds for
-  `request_session`, `request_resume_session`, `claim_branches`, `switch_session_account`, `handoff_session`, the
-  scheduled task tools that write and the skill and plugin tools that write only. A switch, a handoff, a scheduled task
+  `request_session`, `request_resume_session`, `claim_branches`, `switch_session_account`, `handoff_session`, `sign_in_connector`,
+  the scheduled task tools that write and the skill and plugin tools that write only. A switch, a handoff, a scheduled task
   change or a skill and plugin change made without asking is left to finish (see
   "Approving requests automatically" above), and so is a call of any
   other Octoboard tool, cancelled or not, even when its connection to the daemon goes part-way, as when the agent's
@@ -363,7 +366,7 @@ the delivery every message takes (see "Messages held until a session can take th
 `docs/product/message-delivery.md`). It opens as a notice from Octoboard ("Message from Octoboard:", see
 `docs/product/message-headers.md`) saying it concerns the caller's call that made the request, naming its tool —
 `request_session`, `request_resume_session`, `claim_branches`, `switch_session_account`, `handoff_session`, a
-scheduled task tool that writes or a skill and plugin tool that writes — then carries the same note
+scheduled task tool that writes, a skill and plugin tool that writes or `sign_in_connector` — then carries the same note
 as the result, and says there is nothing more to do if the call already returned it. This is how a caller
 whose agent gave up on the call by a time limit of its own, without any signal reaching Octoboard, still learns what
 came of its request (see "Waiting for the answer" above).

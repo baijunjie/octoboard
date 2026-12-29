@@ -13,7 +13,7 @@ public enum ExtensionRequests {
     switch action {
     case .addExtensionMarketplace, .removeExtensionMarketplace, .installMarketplacePlugin, .importExtension,
       .installExtensionUpdate, .setExtensionAutoUpdate, .setExtensionEnabled, .deleteExtension, .setExtensionRules,
-      .createConnector, .updateConnector, .updatePluginServer:
+      .createConnector, .updateConnector, .updatePluginServer, .signInConnector:
       true
     default:
       false
@@ -43,6 +43,9 @@ public enum ExtensionRequests {
       guard has(asked.extension), asked.connector.map(serverKnown) ?? true else { return false }
       return has(asked.newName) || asked.description != nil || asked.descriptionCleared == true
         || asked.connector != nil
+    case .signInConnector:
+      return has(asked.extension) && has(asked.name)
+        && ((asked.kind == .connector && asked.server == nil) || (asked.kind == .plugin && has(asked.server)))
     case .updatePluginServer:
       guard has(asked.extension), has(asked.server), let given = asked.pluginServer else { return false }
       return [given.variables, given.env, given.headers].allSatisfy { valuesKnown($0 ?? [:]) }
@@ -118,6 +121,7 @@ public enum ExtensionRequests {
     case .setExtensionRules: return "dialog.sessionRequest.extensionRules.title"
     case .createConnector: return "dialog.sessionRequest.createConnector.title"
     case .updateConnector: return "dialog.sessionRequest.updateConnector.title"
+    case .signInConnector: return "settings.signInPage.title"
     case .updatePluginServer: return "dialog.sessionRequest.updatePluginServer.title"
     default: return "dialog.sessionRequest.title"
     }
@@ -140,6 +144,7 @@ public enum ExtensionRequests {
     case .setExtensionRules: "dialog.sessionRequest.extensionRules.confirm"
     case .createConnector: "dialog.sessionRequest.createConnector.confirm"
     case .updateConnector: "dialog.sessionRequest.updateConnector.confirm"
+    case .signInConnector: "settings.extensions.connector.signIn.signIn"
     case .updatePluginServer: "dialog.sessionRequest.updatePluginServer.confirm"
     default: "dialog.sessionRequest.confirm"
     }
@@ -182,6 +187,7 @@ public enum ExtensionRequests {
     case .setExtensionRules: return ask("extensionRules\(kind)", [name])
     case .createConnector: return ask("createConnector", [named(asked.name, asked.name)])
     case .updateConnector: return ask("updateConnector", [named(asked.name, asked.extension)])
+    case .signInConnector: return ask("signInConnector", [asked.server.map(words.isolate) ?? name])
     case .updatePluginServer:
       return ask("updatePluginServer", [named(asked.server, asked.server), name])
     default: return ""
@@ -272,6 +278,10 @@ public enum ExtensionRequests {
       }
       if request.action == .createConnector, let rules = rulesRow("dialog.sessionRequest.extension.rules") {
         rows.append(rules)
+      }
+    case .signInConnector:
+      if asked.server != nil, let name = asked.name {
+        rows.append(Row(words.shared("settings.extensions.kind.plugin", []), name))
       }
     case .updatePluginServer:
       if let given = asked.pluginServer { rows += pluginServerRows(given, words) }

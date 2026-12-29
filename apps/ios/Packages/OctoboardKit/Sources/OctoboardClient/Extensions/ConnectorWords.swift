@@ -70,8 +70,7 @@ public enum ConnectorWords {
 
   /// The sign-in actions a connector's or plugin server's row offers in the app: Cancel while a sign-in waits, Sign out
   /// while signed in, held (shown pending and not pressable) while a sign-in waits, as the desktop window's
-  /// `ConnectorSignIn.tsx` holds it. Signing in is never offered: the sign-in page returns to the daemon's computer,
-  /// where it is done.
+  /// `ConnectorSignIn.tsx` holds it. A hub session can separately request sign-in through the approval sheet.
   public struct SignInActions: Equatable, Sendable {
     public var cancel: Bool
     public var signOut: Bool

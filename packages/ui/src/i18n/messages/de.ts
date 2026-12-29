@@ -2441,6 +2441,7 @@ export const de: Translation<"one" | "other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} möchte den Konnektor {name} ändern.",
   "dialog.sessionRequest.updatePluginServer.title": "Einstellungen eines MCP-Servers ändern?",
   "dialog.sessionRequest.updatePluginServer.confirm": "Einstellungen ändern",
+  "dialog.sessionRequest.question.signInConnector": "{requester} bittet dich, dich bei {name} anzumelden.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} möchte die Einstellungen des MCP-Servers {server} des Plugins {plugin} ändern.",
   "dialog.sessionRequest.extension.valuesTakenBack": "Keine: Alle zuvor angegebenen Werte werden zurückgenommen.",
   "dialog.sessionRequest.extension.newName": "Neuer Name",

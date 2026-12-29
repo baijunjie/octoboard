@@ -4,7 +4,7 @@
 //! connector) while the user has not
 //! chosen to have extension changes approved without asking: the same wait, hand and answer as a
 //! request for a session (see `super`), with the tool's own operation to approve, handed over as a
-//! [`TaskPerform`] and run once on an approval. The dialog is told what the call asks for ([`ExtensionAsked`]); it has
+//! [`ExtensionPerform`] and run once on an approval. The dialog is told what the call asks for ([`ExtensionAsked`]); it has
 //! nothing for the user to edit. With the setting on, the operation runs at once through
 //! `change::run_replacing`.
 
@@ -17,7 +17,10 @@ use serde_json::Value;
 use crate::protocol::{ExtensionAsked, Session, SessionRequestAction};
 use crate::state::AppState;
 
-use super::{wait_for_answer, Ask, Change, Request, TaskPerform};
+use super::{wait_for_answer, Ask, Change, Perform, Request};
+
+/// The browser page is a private reply to the approving socket and never part of the tool result.
+pub(crate) type ExtensionPerform = Perform<(), (Value, Option<Box<crate::protocol::Event>>)>;
 
 /// A change to the extension library, as the call asked for it and the dialog tells it.
 pub(crate) struct ExtensionChange {
@@ -25,7 +28,7 @@ pub(crate) struct ExtensionChange {
     pub tool: &'static str,
     pub action: SessionRequestAction,
     pub asked: ExtensionAsked,
-    pub perform: TaskPerform,
+    pub perform: ExtensionPerform,
 }
 
 impl ExtensionChange {
@@ -50,6 +53,13 @@ impl ExtensionChange {
         asked: &ExtensionAsked,
     ) -> Option<String> {
         match action {
+            SessionRequestAction::SignInConnector => {
+                let package = asked.extension.as_deref()?;
+                Some(format!(
+                    "{package}\0{}",
+                    asked.server.as_deref().unwrap_or_default()
+                ))
+            }
             SessionRequestAction::RemoveExtensionMarketplace => asked.marketplace.clone(),
             SessionRequestAction::SetExtensionEnabled => {
                 let package = asked.extension.as_deref()?;
@@ -85,6 +95,7 @@ impl ExtensionChange {
             }
             SessionRequestAction::SetExtensionEnabled => "request to turn a package on or off",
             SessionRequestAction::DeleteExtension => "request to delete a package",
+            SessionRequestAction::SignInConnector => "request to sign in to an MCP server",
             SessionRequestAction::CreateConnector => "request to create a connector",
             SessionRequestAction::UpdateConnector => "request to change a connector",
             SessionRequestAction::UpdatePluginServer => {
@@ -98,7 +109,7 @@ impl ExtensionChange {
 /// The ask of the extension library tools that write: asks the user to approve `change` and waits
 /// up to `limit` for the answer, as `ask_to_change` does. What it could never be carried out for is
 /// refused by the caller before this. What the call returns is the result `change`'s
-/// [`TaskPerform`] gives. The request is placed in the caller's own workspace, with the caller's
+/// [`ExtensionPerform`] gives. The request is placed in the caller's own workspace, with the caller's
 /// agent: the library is the application's, so it has no place of its own.
 pub(crate) async fn ask_to_change_extension(
     state: &Arc<AppState>,

@@ -15324,6 +15324,11 @@
           "type": "string",
           "const": "update_plugin_server",
           "description": "Configures the MCP server `extension.server` of the plugin `extension.extension`, as\n`extension.plugin_server` says."
+        },
+        {
+          "type": "string",
+          "const": "sign_in_connector",
+          "description": "Opens the OAuth sign-in of the connector or plugin server on the approving client."
         }
       ],
       "description": "What approving a `session_request` does."

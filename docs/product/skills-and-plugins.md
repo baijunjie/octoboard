@@ -438,7 +438,7 @@ every session the connector is given to, whatever its agent and account, and wha
   session's tool or restored from a configuration document keep the supplied settings.
   The first connection test must receive a 401 Bearer challenge to an anonymous `initialize`, and the authorization
   server must publish both authorization and token endpoints. If confirmed, Octoboard turns on OAuth with the client
-  ID blank. The server stays signed out until the user chooses **Sign in**. A timeout or inconclusive result leaves
+  ID blank. The server stays signed out until the user authorizes it. A timeout or inconclusive result leaves
   the setting alone. The result cannot overwrite a saved edit or apply to a disabled server or a different plugin
   version. Later connection tests and plugin updates do not choose the setting again.
 - **Settings.** The connector's editor has the OAuth switch, and for a server that offers no dynamic client registration
@@ -446,15 +446,16 @@ every session the connector is given to, whatever its agent and account, and wha
   secrets are; a client secret needs a client id. A server over SSE, or at an `http` address other
   than a loopback one, cannot sign in with OAuth. The connector's row shows whether Octoboard is signed in, signed out or its sign-in expired, with
   **Sign in** and **Sign out**.
-- **Signing in.** Octoboard has 30 seconds to prepare the authorization page and confirm that it opened. Preparation
-  finds the authorization server as specified by MCP and registers a client where the connector names none. In the
-  desktop app, confirmation comes when the system accepts the request to open the page. In the browser interface,
-  the user opens the page and confirms that it is visible. A valid OAuth callback also confirms that the page
-  opened. If opening the page fails, Octoboard cancels the sign-in and shows an error.
+- **Signing in.** The user can start in Settings or approve a hub session's request (see "Requesting an OAuth
+  sign-in" in `docs/product/skill-and-plugin-tools.md`). Octoboard has 30 seconds to prepare the authorization page
+  and confirm that it opened. Preparation finds the authorization server as specified by MCP and registers a client
+  where the connector names none. The desktop app confirms when the system accepts its request to open the page.
+  In the web interface, the user opens the page and confirms that it is visible. On iOS, the app confirms when
+  it presents the in-app browser. A valid OAuth callback also confirms that the page opened. If opening the page
+  fails, Octoboard cancels the sign-in and shows an error.
   Once the page opening is confirmed, the sign-in has 10 minutes for the browser to return and for the authorization
-  code to be exchanged for a token. The browser returns to a loopback address on the daemon's computer. A browser
-  on another computer can use a remote window's forward of that port or the address pasted into **Paste address**
-  (see `docs/product/completing-sign-ins-from-another-computer.md`). The sign-in times out if either period
+  code to be exchanged for a token. The redirect must reach the daemon's loopback address. For other devices see
+  `docs/product/completing-sign-ins-from-another-computer.md`. The sign-in times out if either period
   elapses. The user can cancel a pending sign-in. Starting another sign-in cancels the one it replaces. Each
   sign-in has its own run number and appears in the library's listing (`waiting_run`) while it waits.
 - **The token** is kept as a connector's secret is (see "Connectors" above), never in `octoboard.db`, and refreshed by Octoboard as it runs

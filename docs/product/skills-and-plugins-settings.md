@@ -78,8 +78,10 @@ for the browser, the status reads **Signing in…** (announced) with **Cancel** 
 sign-in another window started included. When the sign-in this window started ends, a success is a notice, a failure or
 a timeout (and an ending the app does not know, read as a failure) is an error alert, and a cancel says nothing; this
 holds while Settings is closed too, for as long as the window is open. Sign out ends with a notice. A refused request
-is an error alert, and so is a failed Sign out or Cancel. The sign-in page sends the browser back to the daemon's
-computer, so it has to be opened there.
+is an error alert, and so is a failed Sign out or Cancel. For a hub session's request, the approving window can open the
+sign-in page and show any prompts with Settings closed (see "Connectors that sign in with OAuth" in
+`docs/product/skills-and-plugins.md` and "For a connector or a plugin's MCP server" in
+`docs/product/completing-sign-ins-from-another-computer.md`).
 
 ### The status badge
 
@@ -503,9 +505,12 @@ A failure of any of them is an error alert over the confirmation.
 The iOS app has no Extensions section: its Settings tab holds only what the app keeps itself (see "The device list" in
 `docs/product/remote-devices-in-the-ios-app.md`), and no other screen of it manages the library or copies an account's
 MCP server into the connectors. The library is managed in Settings on desktop or web, or by a hub session through
-its tools (see `docs/product/skill-and-plugin-tools.md`), and the sign-in of a connector or of a plugin's MCP server is
-done from its row in Settings on the daemon's computer. Sessions started from the app are given what the rules match all
-the same.
+its tools (see `docs/product/skill-and-plugin-tools.md`). Sessions started from the app are given what the rules match
+all the same.
+
+Approving a hub session's OAuth sign-in request on the phone opens the server's page in Safari inside the app.
+The user finishes signing in there (see "Approving a connector sign-in on iOS" in
+`docs/product/completing-sign-ins-from-another-computer.md`).
 
 An agent's request to change the library is still shown and answered in the app: it opens as a sheet with what the
 request carries, a package's current rules beside the new ones included, and the user approves or refuses it (see "The

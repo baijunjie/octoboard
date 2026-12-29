@@ -319,6 +319,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "refresh_extension_marketplace",
             "check_extension_updates",
             "test_connector",
+            "sign_in_connector",
             "add_extension_marketplace",
             "remove_extension_marketplace",
             "install_marketplace_plugin",

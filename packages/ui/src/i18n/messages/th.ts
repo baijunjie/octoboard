@@ -2535,6 +2535,7 @@ export const th: Translation<"other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} ขอเปลี่ยนคอนเนคเตอร์ {name}",
   "dialog.sessionRequest.updatePluginServer.title": "เปลี่ยนการตั้งค่าของเซิร์ฟเวอร์ MCP หรือไม่?",
   "dialog.sessionRequest.updatePluginServer.confirm": "เปลี่ยนการตั้งค่า",
+  "dialog.sessionRequest.question.signInConnector": "{requester} ขอให้คุณลงชื่อเข้าใช้ {name}",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} ขอเปลี่ยนการตั้งค่าของเซิร์ฟเวอร์ MCP {server} ของปลั๊กอิน {plugin}",
   "dialog.sessionRequest.extension.valuesTakenBack": "ไม่มี: ค่าทั้งหมดที่ให้ไว้ก่อนหน้านี้จะถูกเอาคืน",
   "dialog.sessionRequest.extension.newName": "ชื่อใหม่",

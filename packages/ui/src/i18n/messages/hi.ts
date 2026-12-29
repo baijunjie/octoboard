@@ -2410,6 +2410,7 @@ export const hi: Translation<"one" | "other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} कनेक्टर {name} को बदलने का अनुरोध कर रहा है।",
   "dialog.sessionRequest.updatePluginServer.title": "MCP सर्वर की सेटिंग बदलें?",
   "dialog.sessionRequest.updatePluginServer.confirm": "सेटिंग बदलें",
+  "dialog.sessionRequest.question.signInConnector": "{requester} आपसे {name} में साइन इन करने का अनुरोध कर रहा है।",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} प्लगइन {plugin} के MCP सर्वर {server} की सेटिंग बदलने का अनुरोध कर रहा है।",
   "dialog.sessionRequest.extension.valuesTakenBack": "कोई नहीं: पहले दिए गए सभी मान वापस ले लिए जाते हैं।",
   "dialog.sessionRequest.extension.newName": "नया नाम",

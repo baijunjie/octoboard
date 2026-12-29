@@ -2597,6 +2597,7 @@ export const tr: Translation<"one" | "other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester}, {name} bağlayıcısını değiştirmek istiyor.",
   "dialog.sessionRequest.updatePluginServer.title": "MCP sunucusunun ayarları değiştirilsin mi?",
   "dialog.sessionRequest.updatePluginServer.confirm": "Ayarları değiştir",
+  "dialog.sessionRequest.question.signInConnector": "{requester}, {name} için oturum açmanızı istiyor.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester}, {plugin} eklentisinin {server} MCP sunucusunun ayarlarını değiştirmek istiyor.",
   "dialog.sessionRequest.extension.valuesTakenBack": "Yok: daha önce verilen tüm değerler geri alınır.",
   "dialog.sessionRequest.extension.newName": "Yeni ad",

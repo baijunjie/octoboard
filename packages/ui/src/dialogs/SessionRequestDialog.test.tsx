@@ -16,6 +16,8 @@ import { findButton, mountPendingQuestionDialog, pressButton } from "./pendingQu
 import { fakeTimers } from "../test/clock";
 import { availabilityOf } from "../fixtures/fixtureProviders";
 import { TEST_PROVIDERS } from "../test/testProviders";
+import { BROWSER_HOST } from "../test/hosts";
+import type { RequestHandler } from "../requests";
 import { scheduledTaskOf } from "../fixtures/scheduledTaskBuilders";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -1305,4 +1307,56 @@ it.each<[string, object, boolean]>([
 it("shows the account Automatic for a create that names an agent alone", () => {
   mountTask(taskRequest({ ...create, launch: { agent: "claude", compatibility: {} } }));
   expect(dialogText()).toContain("AccountAutomatic");
+});
+
+it.each([
+  { packageKind: "connector", server: undefined, subject: "Acme" },
+  { packageKind: "plugin", server: "docs", subject: "docs" },
+] as const)("opens the approved $packageKind sign-in on request and waits for browser confirmation", async ({ packageKind, server, subject }) => {
+  const authorization_url = "https://example.com/authorize";
+  const open = vi.fn(async () => {});
+  const reply: RequestHandler = async (body) => body.type === "answer_session_request"
+    ? { type: "connector_sign_in_started", id: null, extension: "ext-1", server, run: 7, authorization_url, confirm_browser_open: true }
+    : { type: "ack", id: null };
+  const asked: SessionRequest = { ...workspaceRequest, action: "sign_in_connector", extension: "ext-1", name: "Acme", packageKind, server };
+  const dialog = mountPendingQuestionDialog({ sessionRequests: [asked] }, reply, {
+    platform: { kind: "browser", host: BROWSER_HOST, links: { open, openAuthorizationPage: open } },
+  });
+  expect(dialogText()).toContain(`asks you to sign in to ${subject}.`);
+  if (server) expect(dialogText()).toContain("Acme");
+  expect(open).not.toHaveBeenCalled();
+
+  await pressButton("Sign in");
+  act(() => dialog.store.setState({ sessionRequests: [] }));
+
+  const accepted = { type: "answer_session_request", request_id: workspaceRequest.requestId, approve: true };
+  expect(dialog.sent()).toEqual([accepted]);
+  expect(open).not.toHaveBeenCalled();
+  expect(findButton("Page is open")?.disabled).toBe(true);
+  expect(findButton("Open authorization page")).toBeDefined();
+
+  await pressButton("Open authorization page");
+
+  expect(open).toHaveBeenCalledExactlyOnceWith(authorization_url);
+  expect(dialog.sent()).toEqual([accepted]);
+  expect(findButton("Page is open")?.disabled).toBe(false);
+
+  await pressButton("Page is open");
+
+  expect(dialog.sent()).toEqual([
+    accepted,
+    { type: "confirm_connector_sign_in_open", extension: "ext-1", ...(server && { server }), run: 7 },
+  ]);
+});
+
+it("refuses a sign-in without opening a browser", async () => {
+  const open = vi.fn(async () => {});
+  const asked: SessionRequest = { ...workspaceRequest, action: "sign_in_connector", extension: "ext-1", name: "Acme", packageKind: "connector" };
+  const dialog = mountPendingQuestionDialog({ sessionRequests: [asked] }, ack, {
+    platform: { kind: "browser", host: BROWSER_HOST, links: { open, openAuthorizationPage: open } },
+  });
+  expect(dialogText()).toContain("asks you to sign in to Acme.");
+  await pressButton("Refuse");
+  expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: workspaceRequest.requestId, approve: false }]);
+  expect(open).not.toHaveBeenCalled();
 });

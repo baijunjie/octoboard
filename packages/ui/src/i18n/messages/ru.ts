@@ -2411,6 +2411,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} просит изменить коннектор {name}.",
   "dialog.sessionRequest.updatePluginServer.title": "Изменить настройки MCP-сервера?",
   "dialog.sessionRequest.updatePluginServer.confirm": "Изменить настройки",
+  "dialog.sessionRequest.question.signInConnector": "{requester} просит вас войти в {name}.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} просит изменить настройки MCP-сервера {server} плагина {plugin}.",
   "dialog.sessionRequest.extension.valuesTakenBack": "Нет: все значения, заданные ранее, отзываются.",
   "dialog.sessionRequest.extension.newName": "Новое имя",

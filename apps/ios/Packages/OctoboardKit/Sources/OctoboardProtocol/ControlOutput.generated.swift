@@ -23310,6 +23310,7 @@ extension ControlOutput {
     case createConnector
     case updateConnector
     case updatePluginServer
+    case signInConnector
     /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
     case unrecognized(String)
 
@@ -23339,6 +23340,7 @@ extension ControlOutput {
       case "create_connector": self = .createConnector
       case "update_connector": self = .updateConnector
       case "update_plugin_server": self = .updatePluginServer
+      case "sign_in_connector": self = .signInConnector
       default: self = .unrecognized(rawValue)
       }
     }
@@ -23369,6 +23371,7 @@ extension ControlOutput {
       case .createConnector: "create_connector"
       case .updateConnector: "update_connector"
       case .updatePluginServer: "update_plugin_server"
+      case .signInConnector: "sign_in_connector"
       case .unrecognized(let value): value
       }
     }

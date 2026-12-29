@@ -578,6 +578,27 @@ pub(crate) fn connector_not_found() -> String {
     "Octoboard has no such connector that signs in with OAuth any more".to_string()
 }
 
+pub(crate) fn connector_sign_in_outcome(
+    run: u64,
+    extension: &str,
+    server: Option<&str>,
+    outcome: Option<crate::protocol::ConnectorSignInOutcome>,
+) -> String {
+    use crate::protocol::ConnectorSignInOutcome;
+    let result = match outcome {
+        Some(ConnectorSignInOutcome::Succeeded) => "succeeded",
+        Some(ConnectorSignInOutcome::Failed) => "failed",
+        Some(ConnectorSignInOutcome::Cancelled) => "was cancelled",
+        Some(ConnectorSignInOutcome::TimedOut) => "timed out",
+        None => "could not be tracked. Check list_extensions",
+    };
+    let target = server.map_or_else(
+        || extension.to_owned(),
+        |name| format!("{extension} (server {name:?})"),
+    );
+    format!("OAuth sign-in run {run} for {target} {result}.")
+}
+
 /// The outcome written into the caller's session when its tool call may have stopped waiting.
 pub(crate) fn session_request_outcome(tool: &str, note: &str) -> String {
     format!(

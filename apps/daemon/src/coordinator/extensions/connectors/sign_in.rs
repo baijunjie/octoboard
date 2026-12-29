@@ -451,11 +451,19 @@ struct Prepared {
 
 /// The subject's OAuth settings, refused unless it is a connector, or a plugin's MCP server,
 /// that signs in with OAuth.
-fn oauth_subject(state: &AppState, subject: &Subject) -> Result<()> {
-    match &subject.server {
-        None => oauth_connector(state, &subject.id).map(|_| ()),
-        Some(server) => plugin_oauth(state, &subject.id, server).map(|_| ()),
+pub(crate) fn sign_in_package(
+    state: &AppState,
+    extension: &str,
+    server: Option<&str>,
+) -> Result<ExtensionPackage> {
+    match server {
+        None => oauth_connector(state, extension).map(|(package, ..)| package),
+        Some(name) => plugin_oauth(state, extension, name).map(|(package, ..)| package),
     }
+}
+
+fn oauth_subject(state: &AppState, subject: &Subject) -> Result<()> {
+    sign_in_package(state, &subject.id, subject.server.as_deref()).map(|_| ())
 }
 
 /// The plugin `extension`'s MCP server `server` with the OAuth settings Octoboard signs in to it

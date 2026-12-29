@@ -12,7 +12,7 @@ import { useT } from "../i18n/react";
 import { useOptionalPlatform } from "../platform/react";
 import { Button } from "../primitives";
 import type { LoopbackCallback } from "../protocol";
-import { callbackAddress, useCallbackForward } from "../remoteDaemons/callbackForwards";
+import { callbackAddress, useCallbackForwardFor } from "../remoteDaemons/callbackForwards";
 import { useDaemon, type CallbackSignIn } from "../store";
 
 /** How a sign-in offers the field for the address its browser was sent back to:
@@ -31,12 +31,19 @@ export type CallbackPaste = "hidden" | "prompt" | "secondary";
  * `tauri` platform); a browser page counted local by its loopback address keeps it, folded, since an SSH forward to a
  * daemon elsewhere reaches it at a loopback address too; a window that cannot tell counts as elsewhere. */
 export function useCallbackPaste(signIn: CallbackSignIn, callback: LoopbackCallback | undefined): CallbackPaste {
+  return useCallbackPasteFor()(signIn, callback);
+}
+
+export function useCallbackPasteFor(): (signIn: CallbackSignIn, callback: LoopbackCallback | undefined) => CallbackPaste {
+  const forwardFor = useCallbackForwardFor();
   const { isLocal } = useDaemon();
   const desktop = useOptionalPlatform()?.kind === "tauri";
-  const forward = useCallbackForward(signIn);
-  if (!callback || (isLocal === true && desktop)) return "hidden";
-  if (isLocal === true) return "secondary";
-  return forward?.status === "forwarding" || forward?.status === "forwarded" ? "secondary" : "prompt";
+  return (signIn, callback) => {
+    const forward = forwardFor(signIn);
+    if (!callback || (isLocal === true && desktop)) return "hidden";
+    if (isLocal === true) return "secondary";
+    return forward?.status === "forwarding" || forward?.status === "forwarded" ? "secondary" : "prompt";
+  };
 }
 
 /** The refusals that find the pasted address itself wrong, worded under the field with the address kept. Any other

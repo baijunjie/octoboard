@@ -254,6 +254,7 @@ async fn dispatch(
             extensions::refresh_extension_marketplace(state, arguments).await
         }
         "check_extension_updates" => extensions::check_extension_updates(state).await,
+        "sign_in_connector" => extensions::sign_in_connector(state, &session, arguments).await,
         "test_connector" => extensions::test_connector(state, arguments).await,
         "add_extension_marketplace" => {
             extensions::add_extension_marketplace(state, &session, arguments).await

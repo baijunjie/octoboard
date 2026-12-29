@@ -2768,6 +2768,7 @@ export const en = {
   "dialog.sessionRequest.question.updateConnector": "{requester} asks to change the connector {name}.",
   "dialog.sessionRequest.updatePluginServer.title": "Change an MCP server’s settings?",
   "dialog.sessionRequest.updatePluginServer.confirm": "Change settings",
+  "dialog.sessionRequest.question.signInConnector": "{requester} asks you to sign in to {name}.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} asks to change the settings of the MCP server {server} of the plugin {plugin}.",
   "dialog.sessionRequest.extension.valuesTakenBack": "None: every value given before is taken back.",
   "dialog.sessionRequest.extension.newName": "New name",

@@ -10,11 +10,12 @@ import { Message, useT } from "../../i18n/react";
 import { InlineReference } from "../../i18n/InlineReference";
 import { Button, Spinner } from "../../primitives";
 import type { AddressChangedThrough, ConnectorSignIn as ConnectorSignInRecord, SignInExpiry } from "../../protocol";
+import { trackConnectorSignIn, useDaemon } from "../../store";
 import { knownValues } from "../../values/knownValue";
-import { useCallbackPaste } from "../CallbackAddressField";
+import { useCallbackPaste, useCallbackPasteFor } from "../CallbackAddressField";
 import { AuthorizationPageDialog } from "../AuthorizationPageDialog";
 import { ConnectorCallbackDialog } from "./ConnectorCallbackDialog";
-import { type ConnectorSignIns, signInStateOf, signInWaits, type SignInTarget } from "./useConnectorSignIns";
+import { useConnectorSignIns, type ConnectorSignIns, signInStateOf, signInWaits, type SignInTarget } from "./useConnectorSignIns";
 
 /** The line under a server that signs in with OAuth: while a sign-in waits, that it waits for the browser (announced);
  * signed in, since when; signed out, that sessions cannot use it until it is signed in; nothing once expired, which the
@@ -60,7 +61,7 @@ export function ConnectorSignInActions({ target, signIns, signInUnavailable }: {
   const run = signIns.runs.get(target.key);
   const waiting = signInWaits(target.signIn, run);
   const preparing = run?.preparation !== undefined;
-  const browserRun = run?.browserPage && !run.cancelling ? run.daemonRun : undefined;
+  const browserRun = run?.browserPage && !run.requestedBySession && !run.cancelling ? run.daemonRun : undefined;
   const callback = waiting && !preparing ? run?.callback : undefined;
   const paste = useCallbackPaste({ kind: "connector_sign_in", key: target.key }, callback);
   const [pasting, setPasting] = useState(false);
@@ -88,14 +89,7 @@ export function ConnectorSignInActions({ target, signIns, signInUnavailable }: {
       )}
       {callback && dialogOpen && <ConnectorCallbackDialog target={target} signIns={signIns} callback={callback} paste={paste} onClose={() => setPasting(false)} />}
       {browserRun !== undefined && (
-        <AuthorizationPageDialog
-          key={browserRun}
-          subject={<Message id="settings.extensions.connector.signIn.signInLabel" params={{ name: <InlineReference dir="auto" wrap>{target.name}</InlineReference> }} />}
-          onOpen={() => signIns.openPage(target, browserRun)}
-          onConfirm={() => signIns.confirmPage(target, browserRun)}
-          onFailure={(cause) => signIns.failPage(target, browserRun, cause)}
-          onClose={() => signIns.cancel(target, browserRun)}
-        />
+        <ConnectorAuthorization target={target} signIns={signIns} browserRun={browserRun} />
       )}
       {(waiting || preparing) && (
         <Button id={cancelId} size="xs" variant="tertiary" focusOnPress={false} pending={run?.cancelling === true} label={t("settings.extensions.connector.signIn.cancelLabel", { name })} onPress={() => signIns.cancel(target)}>
@@ -136,4 +130,39 @@ export function signInExpiryWords(t: ReturnType<typeof useT>, signIn: ConnectorS
     }
   }
   return t(pluginServer ? "settings.extensions.pluginServer.signIn.expiredNoWhy" : "settings.extensions.connector.signIn.expiredNoWhy");
+}
+
+
+function ConnectorAuthorization({ target, signIns, browserRun }: { target: SignInTarget; signIns: ConnectorSignIns; browserRun: number }): React.ReactElement {
+  return (
+    <AuthorizationPageDialog
+      key={browserRun}
+      initiallyOpened={signIns.runs.get(target.key)?.browserPageOpened}
+      subject={<Message id="settings.extensions.connector.signIn.signInLabel" params={{ name: <InlineReference dir="auto" wrap>{target.name}</InlineReference> }} />}
+      onOpen={() => signIns.openPage(target, browserRun)}
+      onConfirm={() => signIns.confirmPage(target, browserRun)}
+      onFailure={(cause) => signIns.failPage(target, browserRun, cause)}
+      onClose={() => signIns.cancel(target, browserRun)}
+    />
+  );
+}
+
+export function RequestedAuthorization(): React.ReactElement | null {
+  const signIns = useConnectorSignIns();
+  const { store } = useDaemon();
+  const pasteFor = useCallbackPasteFor();
+  let prompt: React.ReactElement | null = null;
+  for (const [key, run] of signIns.runs) {
+    if (!run.requestedBySession || run.cancelling || run.abandoned || run.daemonRun === undefined) continue;
+    const target = { ...run.requestedBySession, key, name: run.name, signIn: undefined };
+    if (run.browserPage) return <ConnectorAuthorization key={run.daemonRun} target={target} signIns={signIns} browserRun={run.daemonRun} />;
+    if (!prompt && !run.preparation && run.callback && pasteFor({ kind: "connector_sign_in", key }, run.callback) === "prompt") {
+      const close = () => {
+        const held = store.getState().connectorSignIns.get(key);
+        if (held && held.daemonRun === run.daemonRun) trackConnectorSignIn(store, key, { ...held, requestedBySession: undefined });
+      };
+      prompt = <ConnectorCallbackDialog key={run.daemonRun} target={target} signIns={signIns} callback={run.callback} paste="prompt" onClose={close} />;
+    }
+  }
+  return prompt;
 }

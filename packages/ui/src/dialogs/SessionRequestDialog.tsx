@@ -1,3 +1,4 @@
+import { signInKey, useConnectorSignIns } from "../settings/extensions/useConnectorSignIns";
 import React, { useId, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
@@ -214,6 +215,7 @@ const ACTION_TEXT: Record<Exclude<SessionRequest["action"], "set_scheduled_task_
   set_extension_rules: { title: "dialog.sessionRequest.extensionRules.title", confirm: "dialog.sessionRequest.extensionRules.confirm" },
   create_connector: { title: "dialog.sessionRequest.createConnector.title", confirm: "dialog.sessionRequest.createConnector.confirm" },
   update_connector: { title: "dialog.sessionRequest.updateConnector.title", confirm: "dialog.sessionRequest.updateConnector.confirm" },
+  sign_in_connector: { title: "settings.signInPage.title", confirm: "settings.extensions.connector.signIn.signIn" },
   update_plugin_server: { title: "dialog.sessionRequest.updatePluginServer.title", confirm: "dialog.sessionRequest.updatePluginServer.confirm" },
 };
 
@@ -265,6 +267,7 @@ function actionText(request: SessionRequest): { title: PlainMessageKey; confirm:
 export function useSessionRequestDialogProps(request: SessionRequest | undefined): ConfirmDialogProps | undefined {
   const t = useT();
   const { request: send } = useDaemon();
+  const signIns = useConnectorSignIns();
   // What the form of a switch or a handoff ended on, which the form reports.
   const [reported, setReported] = useState<RequestFormState>();
   // A switch of a session that has been archived cannot be carried out whatever the user changes: the dialog says
@@ -282,7 +285,12 @@ export function useSessionRequestDialogProps(request: SessionRequest | undefined
   const answer = async (approve: boolean): Promise<void> => {
     const edits = approve && isChangeRequest(request) ? form?.edits : undefined;
     try {
-      await send({ type: "answer_session_request", request_id: request.requestId, approve, ...edits });
+      const reply = await send({ type: "answer_session_request", request_id: request.requestId, approve, ...edits });
+      if (approve && request.action === "sign_in_connector" && reply?.type === "connector_sign_in_started"
+        && reply.extension === request.extension && reply.server === request.server) {
+        signIns.signIn({ key: signInKey(request.extension, request.server), extension: request.extension,
+          server: request.server, name: request.server ?? request.name ?? request.extension, signIn: undefined }, reply);
+      }
     } catch (err) {
       // Answered already, here or from another client: nothing is wrong.
       if (err instanceof CodedError && err.code === CODE.session_request_answered) return;

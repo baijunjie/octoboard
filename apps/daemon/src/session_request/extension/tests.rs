@@ -9,7 +9,7 @@ fn change(action: SessionRequestAction, asked: ExtensionAsked) -> ExtensionChang
         tool: "the_tool",
         action,
         asked,
-        perform: TaskPerform::new(|()| async { Ok(json!(null)) }),
+        perform: ExtensionPerform::new(|()| async { Ok((json!(null), None)) }),
     }
 }
 

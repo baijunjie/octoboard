@@ -3,9 +3,9 @@
 Some sign-ins end with the sign-in page sending the browser back to a loopback address of the daemon's machine, where a
 listener waits for that redirect: `http://127.0.0.1:<port>/<path>?code=…&state=…`. A browser on another computer than
 the daemon's — the one a remote window of the desktop application opens pages in, or one the UI itself runs in — cannot
-reach that address as written. This document covers how such a sign-in is completed anyway: a remote window forwards
-the callback port before it opens the page, and every window except the desktop app's own window on the local daemon
-offers a field for pasting the address the browser was sent to, which the daemon then delivers to the listener.
+reach that address as written. A remote desktop window forwards the callback port before opening the page.
+Desktop windows on remote daemons and the web interface also accept a pasted callback address. The iOS app can
+deliver the callback directly for a connector sign-in approved on the phone.
 
 ## Sign-ins with a loopback callback
 
@@ -25,6 +25,18 @@ a device code to confirm, Antigravity CLI's code copied from the page, and Qwen 
 is itself an address on the daemon machine's loopback, not a redirect back to one: a remote window opens it through
 its forwarding of such addresses, as any loopback link (see "Loopback addresses of the remote machine" in
 `docs/product/links-and-files-in-a-remote-window.md`).
+
+## Approving a connector sign-in on iOS
+
+For a standalone connector or a plugin's MCP server, the app opens the HTTPS authorization page in its in-app
+browser. The phone receives the redirect on `127.0.0.1` at the port and path registered for the sign-in. It accepts
+one callback with the matching OAuth `state` and sends the address to the daemon over the existing connection.
+This works over SSH and direct connections without forwarding a port or pasting an address.
+
+Only one page can use the in-app browser at a time. If the browser is busy or the callback port is unavailable,
+the app reports the error and requests cancellation of that run. Closing the browser early also cancels that run.
+When the sign-in ends, the browser closes and the app reports any failure or timeout. After reconnecting, the app
+checks which run is still waiting and closes the page if its run has ended or been replaced.
 
 ## Forwarding the callback port in a remote window
 
@@ -55,13 +67,12 @@ anything again.
 ## Pasting the callback address
 
 Where the redirect cannot reach the listener, the browser shows that the page could not be opened, while its address bar
-holds the whole callback address with its code and state. **Every window except the desktop app's own window on the
-local daemon offers a field for that address** for every sign-in that has a callback, while the sign-in waits; that
-window, the only one to hide it, is a desktop window, not a remote one, that reaches the daemon at a loopback address
-(`localhost`, `127.0.0.1` or `[::1]`). A browser page at a loopback address cannot tell whether it runs on the daemon's
-machine or reaches it through an SSH forward, as the server form's browser access and Open in browser do, so it offers
-the field folded, as while the callback is forwarded (below); a browser at any other address offers it as the main
-prompt.
+holds the whole callback address with its code and state. **Web and remote desktop windows offer a field for that
+address** while a sign-in with a callback waits. The desktop app hides it in a local window that reaches the daemon
+at a loopback address (`localhost`, `127.0.0.1` or `[::1]`). A browser page at a loopback address cannot tell whether
+it runs on the daemon's machine or reaches it through an SSH forward, as the server form's browser access and Open
+in browser do. It offers the field folded, as while the callback is forwarded (below). A browser at any other address
+offers it as the main prompt.
 
 How prominently the field is offered depends on whether the redirect is expected to come through:
 
@@ -113,6 +124,9 @@ address. Its accessible name includes the server name. It opens a dialog titled 
 address the browser was sent to. The field has keyboard focus and the dialog offers Cancel and Send. A delivered address closes the
 dialog and is confirmed in a toast (see `docs/product/toasts.md`); a refused one stays under the field. A sign-in that
 ends while the dialog is open takes it away, keyboard focus then going to the row's Sign in or Sign out.
+
+For a hub session's request, the approving window opens the paste dialog automatically when pasting is the main
+way to finish. This works with Settings closed. Dismissing the dialog leaves the sign-in waiting.
 
 ## How the daemon delivers a pasted address
 

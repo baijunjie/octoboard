@@ -2537,6 +2537,7 @@ export const zhTW: Translation<"other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} 請求更改連接器 {name}。",
   "dialog.sessionRequest.updatePluginServer.title": "更改 MCP 伺服器的設定？",
   "dialog.sessionRequest.updatePluginServer.confirm": "更改設定",
+  "dialog.sessionRequest.question.signInConnector": "{requester} 請你為 {name} 授權。",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} 請求更改外掛 {plugin} 的 MCP 伺服器 {server} 的設定。",
   "dialog.sessionRequest.extension.valuesTakenBack": "無：之前給出的所有值都會被收回。",
   "dialog.sessionRequest.extension.newName": "新名稱",

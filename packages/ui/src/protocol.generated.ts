@@ -10378,7 +10378,7 @@ export type SessionRecordPresence = "present" | "absent" | "unknown";
 /**
  * What approving a `session_request` does.
  */
-export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector" | "update_plugin_server";
+export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector" | "update_plugin_server" | "sign_in_connector";
 
 /**
  * Why a `session_request` stopped waiting.

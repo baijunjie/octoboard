@@ -6,6 +6,7 @@ import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import { useOptionalPlatform } from "../../platform/react";
 import { openAuthorizationPage, openSignInPage } from "../../remoteDaemons/callbackForwards";
+import type { ReplyOf } from "../../requests";
 import type { ConnectorSignIn, ConnectorSignInState, ExtensionPackage, PluginServer } from "../../protocol";
 import { trackConnectorSignIn, useDaemon, useDaemonStore, type ConnectorSignInRun } from "../../store";
 import { knownValues } from "../../values/knownValue";
@@ -26,7 +27,7 @@ export interface SignInTarget {
  * from the store), and the actions. */
 export interface ConnectorSignIns {
   runs: ReadonlyMap<string, ConnectorSignInRun>;
-  signIn: (target: SignInTarget) => void;
+  signIn: (target: SignInTarget, approved?: ReplyOf<"sign_in_connector">) => void;
   signOut: (target: SignInTarget) => void;
   cancel: (target: SignInTarget, expectedRun?: number) => void;
   openPage: (target: SignInTarget, daemonRun: number) => Promise<void>;
@@ -137,16 +138,17 @@ export function useConnectorSignIns(): ConnectorSignIns {
       () => isPreparing(target.key, run.preparation));
   const pageFailure = (cause: unknown) => new ActionableError(t("settings.signInPage.openFailed"), "none", { cause });
 
-  const signIn = (target: SignInTarget) => {
+  const signIn = (target: SignInTarget, approved?: ReplyOf<"sign_in_connector">) => {
     const { key } = target;
     const existing = held(key);
-    if (existing && !existing.abandoned) return;
+    if (!approved && existing && !existing.abandoned) return;
     const preparation = Symbol();
     const preparationTimer = window.setTimeout(() => {
       failPreparation(target, preparation, new ActionableError(t("settings.signInPage.preparationTimedOut"), "none"));
     }, 30_000);
     trackConnectorSignIn(store, key, { action: "sign_in", name: target.name, daemonRun: undefined, cancelling: false, preparation });
-    request({ type: "sign_in_connector", ...subject(target), confirm_browser_open: true }).then(
+    const started = approved ? Promise.resolve(approved) : request({ type: "sign_in_connector", ...subject(target), confirm_browser_open: true });
+    started.then(
       (reply) => {
         window.clearTimeout(preparationTimer);
         if (held(key)?.preparation !== preparation) {
@@ -154,7 +156,7 @@ export function useConnectorSignIns(): ConnectorSignIns {
           return;
         }
         const url = reply.authorization_url;
-        patch(key, { daemonRun: reply.run, ...(reply.callback && { callback: reply.callback }) });
+        patch(key, { daemonRun: reply.run, requestedBySession: approved ? subject(target) : undefined, ...(reply.callback && { callback: reply.callback }) });
         if (!reply.confirm_browser_open) {
           patch(key, { preparation: undefined });
           // An older daemon has already started waiting for the browser.
@@ -180,7 +182,10 @@ export function useConnectorSignIns(): ConnectorSignIns {
   };
   const openPage = async (target: SignInTarget, daemonRun: number) => {
     const run = held(target.key);
-    if (run?.daemonRun === daemonRun && run.browserPage) await open(target, run.browserPage, run);
+    if (run?.daemonRun === daemonRun && run.browserPage) {
+      await open(target, run.browserPage, run);
+      if (held(target.key)?.daemonRun === daemonRun) patch(target.key, { browserPageOpened: true });
+    }
   };
   const confirmPage = async (target: SignInTarget, daemonRun: number) => {
     const run = held(target.key);

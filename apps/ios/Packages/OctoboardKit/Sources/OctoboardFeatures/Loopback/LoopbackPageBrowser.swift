@@ -98,7 +98,11 @@ private struct LoopbackPageBrowser: ViewModifier {
   func body(content: Content) -> some View {
     content
       #if os(iOS)
-        .background { BrowserWindowHost(page: pages.page, scheme: scheme, covered: covered) { pages.close() } }
+        .background {
+          BrowserWindowHost(page: pages.page, scheme: scheme, covered: covered, onPresented: pages.browserPresented) {
+            pages.close()
+          }
+        }
       #endif
       .onChange(of: scenePhase) { _, phase in
         if phase == .background { wasInBackground = true }
@@ -144,11 +148,13 @@ extension Localizer {
     let page: LoopbackPages.Page?
     let scheme: ColorScheme?
     let covered: Bool
+    let onPresented: (UUID) -> Void
     let onClose: () -> Void
 
     func makeUIView(context: Context) -> BrowserWindowAnchor { BrowserWindowAnchor() }
 
     func updateUIView(_ anchor: BrowserWindowAnchor, context: Context) {
+      anchor.onPresented = onPresented
       anchor.onClose = onClose
       anchor.page = page
       anchor.style = UIUserInterfaceStyle(scheme)
@@ -167,6 +173,7 @@ extension Localizer {
     var page: LoopbackPages.Page?
     var style = UIUserInterfaceStyle.unspecified
     var covered = false
+    var onPresented: (UUID) -> Void = { _ in }
     var onClose: () -> Void = {}
     private var shown: (page: LoopbackPages.Page, window: UIWindow)?
     /// The windows whose browser is still coming in, which UIKit takes off only once it is there.
@@ -205,7 +212,7 @@ extension Localizer {
       arriving.insert(browserWindow)
       root.present(browser, animated: true) {
         self.arriving.remove(browserWindow)
-        if self.shown?.window !== browserWindow { self.dismiss(browserWindow) }
+        if self.shown?.window !== browserWindow { self.dismiss(browserWindow) } else { self.onPresented(page.id) }
       }
     }
 

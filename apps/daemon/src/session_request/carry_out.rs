@@ -24,6 +24,7 @@ use super::{not_waiting, outcome_message, Edits, Performed, TaskChange};
 /// that asked.
 pub(super) struct Approved {
     pub(super) result: Value,
+    pub(super) browser: Option<Box<crate::protocol::Event>>,
     pub(super) caller_id: String,
     /// The session the approval started or brought back, or found running; none for a scheduled
     /// task change.
@@ -56,6 +57,7 @@ where
     if caller.status.has_no_process() || !state.has_process(&caller.id) {
         return Err(not_waiting(&caller.id));
     }
+    let mut browser = None;
     let (started, result, note) = match &request.ask {
         Ask::Session(action @ Action::Start { open, transfer, .. }) => {
             let started = launch(open.clone()).await?;
@@ -105,7 +107,8 @@ where
             (Some(session), result, note)
         }
         Ask::Extension(change) => {
-            let result = change.perform.start(())?.await?;
+            let (result, page) = change.perform.start(())?.await?;
+            browser = page;
             let note = result["note"].as_str().unwrap_or_default().to_string();
             (None, result, note)
         }
@@ -117,6 +120,7 @@ where
     };
     let message = outcome_message(caller.agent, request.tool(), &note);
     Ok(Approved {
+        browser,
         result,
         caller_id: caller.id,
         started,

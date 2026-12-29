@@ -2410,6 +2410,7 @@ export const vi: Translation<"other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} yêu cầu thay đổi trình kết nối {name}.",
   "dialog.sessionRequest.updatePluginServer.title": "Thay đổi cài đặt của máy chủ MCP?",
   "dialog.sessionRequest.updatePluginServer.confirm": "Thay đổi cài đặt",
+  "dialog.sessionRequest.question.signInConnector": "{requester} yêu cầu bạn đăng nhập vào {name}.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} yêu cầu thay đổi cài đặt của máy chủ MCP {server} thuộc plugin {plugin}.",
   "dialog.sessionRequest.extension.valuesTakenBack": "Không có: mọi giá trị đã đưa ra trước đó đều bị thu hồi.",
   "dialog.sessionRequest.extension.newName": "Tên mới",

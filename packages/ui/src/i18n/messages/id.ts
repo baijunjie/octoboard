@@ -2411,6 +2411,7 @@ export const id: Translation<"other"> = {
   "dialog.sessionRequest.question.updateConnector": "{requester} meminta untuk mengubah konektor {name}.",
   "dialog.sessionRequest.updatePluginServer.title": "Ubah pengaturan server MCP?",
   "dialog.sessionRequest.updatePluginServer.confirm": "Ubah pengaturan",
+  "dialog.sessionRequest.question.signInConnector": "{requester} meminta Anda masuk ke {name}.",
   "dialog.sessionRequest.question.updatePluginServer": "{requester} meminta untuk mengubah pengaturan server MCP {server} dari plugin {plugin}.",
   "dialog.sessionRequest.extension.valuesTakenBack": "Tidak ada: semua nilai yang diberikan sebelumnya ditarik kembali.",
   "dialog.sessionRequest.extension.newName": "Nama baru",

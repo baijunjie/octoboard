@@ -4,8 +4,8 @@
 import type { Event, ClientRequestBody } from "./protocol";
 
 /** The reply each request is answered with when it succeeds; a failure is an `error` for any of them. A request with
- * nothing to return is answered with `ack`; `answer_session_request` with the session it started, or `ack` when it
- * started none. A new request has to name its reply here, which `DaemonClient.request` checks every reply against. */
+ * nothing to return is answered with `ack`; `answer_session_request` with the session it started, a private authorization page,
+ * or `ack` for other actions. A new request has to name its reply here, which `DaemonClient.request` checks every reply against. */
 export const REPLY_TYPES = {
   create_workspace: "ack",
   update_workspace: "ack",
@@ -136,7 +136,7 @@ export const REPLY_TYPES = {
   delete_orphaned_memories: "ack",
   confirm_trust: "ack",
   remove_trusted_directory: "ack",
-  answer_session_request: ["session_opened", "ack"],
+  answer_session_request: ["session_opened", "ack", "connector_sign_in_started"],
   update_settings: "ack",
   refresh_git_status: "ack",
   pull_project_branch: "project_branch_pulled",

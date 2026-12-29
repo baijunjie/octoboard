@@ -19,7 +19,7 @@ const READS: [&str; 6] = [
     "list_marketplace_plugins",
 ];
 
-const WRITES: [&str; 11] = [
+const WRITES: [&str; 12] = [
     "add_extension_marketplace",
     "remove_extension_marketplace",
     "install_marketplace_plugin",
@@ -31,6 +31,7 @@ const WRITES: [&str; 11] = [
     "set_extension_rules",
     "create_connector",
     "update_connector",
+    "sign_in_connector",
 ];
 
 /// The workspace-only tools that change no package and run without asking.
@@ -1029,12 +1030,16 @@ fn the_descriptions_say_when_a_change_applies_and_that_the_user_is_asked() {
             "{tool}"
         );
     }
-    for tool in WRITES {
+    for tool in WRITES
+        .into_iter()
+        .filter(|tool| *tool != "sign_in_connector")
+    {
         assert!(
             description(tool).contains("approved automatically"),
             "{tool}"
         );
     }
+    assert!(description("sign_in_connector").contains("explicit approval"));
 }
 
 /// A hub session reads a marketplace again and checks for updates without asking the user,

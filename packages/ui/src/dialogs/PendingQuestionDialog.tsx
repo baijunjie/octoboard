@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
 
 import { cancelFocusAfterModalCloses, focusAfterModalCloses } from "../components/focus/modalFocus";
+import { RequestedAuthorization } from "../settings/extensions/ConnectorSignIn";
 import { useDaemonStore } from "../store";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useSessionRequestDialogProps } from "./SessionRequestDialog";
@@ -45,7 +46,12 @@ export function PendingQuestionDialog(): React.ReactElement | null {
     cancelFocusAfterModalCloses();
     return focusAfterModalCloses;
   }, [showing]);
-  return showing && props ? <ConfirmDialog {...props} unprompted topLayerAtMount /> : null;
+  return (
+    <>
+      <RequestedAuthorization />
+      {showing && props && <ConfirmDialog {...props} unprompted topLayerAtMount />}
+    </>
+  );
 }
 
 /** Whether `PendingQuestionDialog` shows anything, for whatever keeps out of a modal's way. */

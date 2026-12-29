@@ -201,6 +201,7 @@ private struct TrustPromptView: View {
 private struct SessionRequestView: View {
   let client: DeviceClient
   let request: ControlOutput.Event.SessionRequest
+  @Environment(\.loopbackPages) private var pages
 
   @Environment(\.localizer) private var l
   @Environment(\.dialogActionsHeld) private var held
@@ -341,9 +342,19 @@ private struct SessionRequestView: View {
     Task {
       defer { busy = false }
       do {
-        _ = try await client.request(RequestForms.answer(request, approve: approve, edits: form?.edits))
+        let reply = try await client.request(RequestForms.answer(request, approve: approve, edits: form?.edits))
+        if approve, request.action == .signInConnector, case .connectorSignInStarted(let started) = reply,
+          started.extension == request.extension?.extension, started.server == request.extension?.server
+        {
+          let name = started.server ?? request.extension?.name ?? started.extension
+          await pages?.authorize(started, on: client, name: name, words: l.words)
+        }
       } catch RequestError.daemon(let error) {
         guard !PromptFailures.isSilent(error, approve: approve) else { return }
+        if approve && request.action == .signInConnector {
+          client.report(error, title: l.shared("settings.signInPage.openFailed"))
+          return
+        }
         failure = DialogFailure(
           title: l.shared(
             approve ? "dialog.sessionRequest.approveFailedTitle" : "dialog.sessionRequest.refuseFailedTitle"),

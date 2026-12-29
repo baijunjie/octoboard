@@ -12,8 +12,9 @@ use crate::host_tools::Pace;
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{arguments, shared_workspace_state, wait_for_request};
 use crate::protocol::{
-    ConnectorServer, ConnectorServerInput, ConnectorTransport, ConnectorValue, ConnectorValueInput,
-    Event, ExtensionAsked, ExtensionKind, ExtensionPackage, SessionRequestAction,
+    ConnectorOAuthInput, ConnectorServer, ConnectorServerInput, ConnectorTransport, ConnectorValue,
+    ConnectorValueInput, Event, ExtensionAsked, ExtensionKind, ExtensionPackage, RequestBody,
+    SessionRequestAction,
 };
 use crate::session_request::{self, Edits};
 use crate::state::AppState;
@@ -502,4 +503,143 @@ async fn with_the_setting_on_the_connector_writes_run_at_once() {
         state.store.require_extension(&id).unwrap().name,
         "files-two"
     );
+}
+
+/// Starting OAuth needs consent even when ordinary extension changes are automatically approved.
+/// The approving client alone gets the browser page. The tool and the library only see its run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn oauth_sign_in_requires_consent_and_returns_the_page_only_to_the_approving_client() {
+    let stand_in = crate::extensions::oauth::test_server::serve().await;
+    let (state, _dir) = shared_workspace_state("sign-in-connector");
+    let caller = running(&state, "a");
+    state
+        .store
+        .set_auto_approve_extension_changes(true)
+        .unwrap();
+    let Some(Event::ConnectorCreated { extension, .. }) = extensions::create_connector(
+        &state,
+        None,
+        "remote".to_owned(),
+        None,
+        ConnectorServerInput::Remote {
+            url: stand_in.mcp_url(),
+            transport: ConnectorTransport::StreamableHttp,
+            headers: BTreeMap::new(),
+            oauth: Some(ConnectorOAuthInput::default()),
+        },
+        false,
+    )
+    .await
+    .unwrap() else {
+        panic!("a connector");
+    };
+
+    let requested = || {
+        spawn_call(
+            &state,
+            "sign_in_connector",
+            json!({ "extension": extension.id }),
+        )
+    };
+    let refused = requested();
+    let (action, asked) = answer(&state, false).await;
+    assert_eq!(action, SessionRequestAction::SignInConnector);
+    assert_eq!(asked.extension.as_deref(), Some(extension.id.as_str()));
+    assert_eq!(stand_in.seen.lock().unwrap().registrations, 0);
+    assert!(refused
+        .await
+        .unwrap()
+        .unwrap_err()
+        .to_string()
+        .contains("the user refused"));
+
+    let mut events = state.subscribe();
+    let approved = requested();
+    let Event::SessionRequest { request_id, .. } = wait_for_request(&state, "a").await else {
+        panic!("a session request");
+    };
+    let Some(Event::ConnectorSignInStarted {
+        id,
+        extension: target,
+        server,
+        run,
+        authorization_url,
+        callback: Some(_),
+        confirm_browser_open: Some(true),
+    }) = crate::coordinator::handle(
+        &state,
+        Some("approval-reply".to_owned()),
+        RequestBody::AnswerSessionRequest {
+            request_id,
+            approve: true,
+            agent: None,
+            account: None,
+            model: None,
+            effort: None,
+            compatibility: None,
+        },
+    )
+    .await
+    .unwrap()
+    else {
+        panic!("a private authorization page");
+    };
+    assert_eq!(id.as_deref(), Some("approval-reply"));
+    assert_eq!(target, extension.id);
+    assert!(server.is_none());
+    assert!(authorization_url.starts_with(&format!("{}/authorize?", stand_in.base)));
+
+    let result = approved.await.unwrap().unwrap();
+    assert_eq!(result["extension"], extension.id);
+    assert_eq!(result["server"], Value::Null);
+    assert_eq!(result["run"], run);
+    assert!(result["note"].is_string());
+    assert_eq!(result.as_object().unwrap().len(), 4);
+    let listed = call(&state, "a", "list_extensions", &arguments(json!({})))
+        .await
+        .unwrap();
+    let shown = listed["extensions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|package| package["id"] == extension.id)
+        .unwrap();
+    assert_eq!(
+        shown["connector_sign_in"],
+        json!({ "state": "signed_out", "waiting_run": run })
+    );
+    assert!(!listed.to_string().contains(&authorization_url));
+    while let Ok(event) = events.try_recv() {
+        assert!(!matches!(event, Event::ConnectorSignInStarted { .. }));
+    }
+    extensions::cancel_connector_sign_in(&state, &extension.id, None, Some(run))
+        .await
+        .unwrap();
+    let told = crate::test_support::output_containing(&caller, "was cancelled");
+    assert!(
+        told.contains("sign_in_connector") && told.contains(&format!("run {run}")),
+        "{told}"
+    );
+    assert!(!told.contains(&authorization_url), "{told}");
+}
+
+#[tokio::test]
+async fn sign_in_refuses_a_connector_without_oauth_before_asking() {
+    let (state, _dir) = shared_workspace_state("sign-in-without-oauth");
+    let _caller = running(&state, "a");
+    let package = connector_with_secret(&state, "remote").await;
+
+    let error = call(
+        &state,
+        "a",
+        "sign_in_connector",
+        &arguments(json!({ "extension": package.id })),
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("does not sign in with OAuth"),
+        "{error:#}"
+    );
+    nobody_waits(&state).await;
 }

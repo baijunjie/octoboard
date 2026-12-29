@@ -20,7 +20,7 @@ const isRequestAction = knownValues<SessionRequestAction>({
   create_scheduled_task: true, update_scheduled_task: true, set_scheduled_task_enabled: true, delete_scheduled_task: true, run_scheduled_task: true,
   add_extension_marketplace: true, remove_extension_marketplace: true, install_marketplace_plugin: true, import_extension: true,
   install_extension_update: true, set_extension_auto_update: true, set_extension_enabled: true, delete_extension: true, set_extension_rules: true,
-  create_connector: true, update_connector: true, update_plugin_server: true,
+  create_connector: true, update_connector: true, update_plugin_server: true, sign_in_connector: true,
 });
 
 /** What every session request says, whatever an approval does. */
@@ -182,6 +182,10 @@ export type SessionRequest = SessionRequestBase & (
     server?: ConnectorServer;
   })
   | (AskedPackage & {
+    action: "sign_in_connector";
+    server?: string;
+  })
+  | (AskedPackage & {
     action: "update_plugin_server";
     /** The plugin's MCP server it configures. */
     server: string;
@@ -221,7 +225,7 @@ const TASK_ACTIONS = ["create_scheduled_task", "update_scheduled_task", "set_sch
 const EXTENSION_ACTIONS = [
   "add_extension_marketplace", "remove_extension_marketplace", "install_marketplace_plugin", "import_extension",
   "install_extension_update", "set_extension_auto_update", "set_extension_enabled", "delete_extension", "set_extension_rules",
-  "create_connector", "update_connector", "update_plugin_server",
+  "create_connector", "update_connector", "update_plugin_server", "sign_in_connector",
 ] as const satisfies readonly SessionRequestAction[];
 
 /** The requests that change the extension library. */
@@ -360,6 +364,10 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
         descriptionCleared: extension.description_cleared ?? false,
         server: extension.connector,
       };
+    }
+    case "sign_in_connector": {
+      if (!extension?.extension || !extension.name || (extension.kind === "plugin" ? !extension.server : extension.kind !== "connector" || extension.server !== undefined)) return undefined;
+      return { ...base, action, extension: extension.extension, name: extension.name, packageKind: isExtensionKind(extension.kind) ? extension.kind : undefined, server: extension.server };
     }
     case "update_plugin_server": {
       if (!extension?.extension || !extension.server || !extension.plugin_server || !askedKnown(extension.plugin_server)) return undefined;

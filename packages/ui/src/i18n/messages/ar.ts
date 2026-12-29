@@ -2411,6 +2411,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "dialog.sessionRequest.question.updateConnector": "يطلب {requester} تغيير الموصّل {name}.",
   "dialog.sessionRequest.updatePluginServer.title": "تغيير إعدادات خادم MCP؟",
   "dialog.sessionRequest.updatePluginServer.confirm": "تغيير الإعدادات",
+  "dialog.sessionRequest.question.signInConnector": "يطلب {requester} منك تسجيل الدخول إلى {name}.",
   "dialog.sessionRequest.question.updatePluginServer": "يطلب {requester} تغيير إعدادات خادم MCP {server} من الإضافة {plugin}.",
   "dialog.sessionRequest.extension.valuesTakenBack": "لا شيء: تُسحب كل القيم المعطاة سابقًا.",
   "dialog.sessionRequest.extension.newName": "الاسم الجديد",

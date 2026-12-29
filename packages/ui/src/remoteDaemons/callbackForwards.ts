@@ -18,9 +18,9 @@ export function callbackAddress(callback: LoopbackCallback): string {
 /** Where the forward of the loopback callback of `signIn` stands in this window: `undefined` where none was asked for
  * (a sign-in with no loopback callback, any window but a remote one, a sign-in this window did not open, or one that
  * ended). What the paste field of a sign-in reads, to tell whether the redirect is expected to come through. */
-export function useCallbackForward(signIn: CallbackSignIn): CallbackForward | undefined {
-  const key = callbackSignInKey(signIn);
-  return useDaemonStore((state) => state.callbackForwards.get(key));
+export function useCallbackForwardFor(): (signIn: CallbackSignIn) => CallbackForward | undefined {
+  const forwards = useDaemonStore((state) => state.callbackForwards);
+  return (signIn) => forwards.get(callbackSignInKey(signIn));
 }
 
 /** Whether `signIn` has not ended, as the store has it: an account's login starting or waiting, or a sign-in to a server
@@ -65,7 +65,7 @@ async function forwardCallback(store: StoreApi<State>, forwards: RemoteForwardsC
 /** Opens the page of `signIn` in the user's browser. In a remote window a sign-in whose browser is sent back to a
  * loopback address of the daemon's machine (`callback`) has that port forwarded to the same number on this computer
  * first, so that the redirect reaches the daemon's machine; the page opens whether or not that worked, the store noting
- * which (`useCallbackForward`). A page that is itself on the daemon machine's loopback opens through the window's
+ * which (`useCallbackForwardFor`). A page that is itself on the daemon machine's loopback opens through the window's
  * forwarding of such addresses, as any link does (`LinkCapability.open`). A caller can stop the open after forwarding
  * with `isCurrent`. Rejects as `LinkCapability.open` does. */
 export async function openSignInPage(platform: PlatformAdapter | undefined, store: StoreApi<State>, signIn: CallbackSignIn, url: string, callback: LoopbackCallback | undefined, isCurrent?: () => boolean): Promise<void> {

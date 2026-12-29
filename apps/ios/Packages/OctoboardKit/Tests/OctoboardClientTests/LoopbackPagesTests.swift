@@ -1,4 +1,5 @@
 import Foundation
+import OctoboardProtocol
 import OctoboardTestSupport
 import OctoboardTransport
 import Synchronization
@@ -66,6 +67,7 @@ private final class PagesLink: DaemonLink, Sendable {
   private let link = PagesLink()
   private let client: DeviceClient
   private let pages = LoopbackPages()
+  private let words = RequestSentence.Words(shared: { key, _ in key }, app: { key, _ in key })
 
   init() {
     client = DeviceClient(id: "d", name: "Studio", link: link, errors: ErrorCenter())
@@ -177,6 +179,104 @@ private final class PagesLink: DaemonLink, Sendable {
     #expect(pages.failure == nil)
     try await reaches(try #require(pages.page?.url.port))
     pages.close()
+  }
+
+  @Test(arguments: [false, true])
+  func authorizationOpensThePageAndFinishesOnlyItsRun(browserReturns: Bool) async throws {
+    let (client, link) = await connectedDaemon { request, connection in
+      connection.deliver(ProtocolFixtures.ack(id: request.id))
+    }
+    defer { client.stop() }
+    let port = freeLoopbackPort()
+    let url = "https://example.com/authorize?state=chosen"
+    let run = ControlOutput.Event.ConnectorSignInStarted(
+      extension: "kit", server: "docs", authorizationUrl: url, run: 7,
+      callback: .init(scheme: "http", host: "127.0.0.1", port: port, path: "/callback"),
+      confirmBrowserOpen: true)
+
+    await pages.authorize(run, on: client, name: "Docs", words: words)
+    let page = try #require(pages.page)
+    let connection = try #require(link.current)
+    let confirm = ControlInput.RequestBody.confirmConnectorSignInOpen(
+      .init(extension: "kit", server: "docs", run: 7))
+    #expect(!connection.sent.contains { $0.body == confirm })
+    pages.browserPresented(page.id)
+    await eventually { connection.sent.contains { $0.body == confirm } }
+    #expect(pages.page?.url.absoluteString == url)
+    #expect(await takesConnections(port))
+    let cancel = ControlInput.RequestBody.cancelConnectorSignIn(.init(extension: "kit", server: "docs", run: 7))
+    if browserReturns {
+      let browser = try await LoopbackClient.connect(port)
+      defer { browser.close() }
+      let host = "127.0.0.1:\(port)"
+      let path = "/callback?code=approved&state=chosen"
+      try await browser.send(Data("GET \(path) HTTP/1.1\r\nHost: \(host)\r\n\r\n".utf8))
+      let submit = ControlInput.RequestBody.submitConnectorSignInCallback(
+        .init(extension: "kit", server: "docs", address: "http://\(host)\(path)"))
+      await eventually { connection.sent.contains { $0.body == submit } }
+      connection.deliver(.connectorSignInEnded(.init(extension: "kit", server: "docs", run: 7, outcome: .succeeded)))
+      await eventually { pages.page == nil }
+      #expect(!connection.sent.contains { $0.body == cancel })
+    } else {
+      pages.close()
+      #expect(pages.page == nil)
+      await eventually { connection.sent.contains { $0.body == cancel } }
+    }
+    await eventually { !(await takesConnections(port)) }
+  }
+
+  @Test(arguments: [7, 8])
+  func reconnectChecksTheWaitingRunBeforeClosingAuthorization(waitingRun: Int) async throws {
+    let package = ControlOutput.ExtensionPackage(
+      id: "docs", kind: .connector, origin: .created, name: "Docs", skills: [],
+      autoUpdate: false, enabled: true, createdAt: 0, currentVersion: "", versions: [],
+      connectorSignIn: .init(state: .signedOut, waitingRun: waitingRun))
+    let (client, link) = await connectedDaemon { request, connection in
+      if request.body == .listExtensions {
+        connection.deliver(.extensionList(.init(id: request.id, extensions: [package])))
+      } else {
+        connection.deliver(ProtocolFixtures.ack(id: request.id))
+      }
+    }
+    defer { client.stop() }
+    let port = freeLoopbackPort()
+    let run = ControlOutput.Event.ConnectorSignInStarted(
+      extension: "docs", authorizationUrl: "https://example.com/authorize?state=chosen", run: 7,
+      callback: .init(scheme: "http", host: "127.0.0.1", port: port, path: "/callback"),
+      confirmBrowserOpen: true)
+    await pages.authorize(run, on: client, name: "Docs", words: words)
+    let page = try #require(pages.page)
+    let original = try #require(link.current)
+    pages.browserPresented(page.id)
+    await eventually {
+      original.sent.contains { $0.body == .confirmConnectorSignInOpen(.init(extension: "docs", run: 7)) }
+    }
+
+    link.dropCurrent()
+    await eventually {
+      guard let current = link.current, current !== original else { return false }
+      return current.sent.contains { $0.body == .listExtensions }
+    }
+
+    if waitingRun == run.run {
+      #expect(pages.page == page)
+      let browser = try await LoopbackClient.connect(port)
+      defer { browser.close() }
+      let host = "127.0.0.1:\(port)"
+      let path = "/callback?code=approved&state=chosen"
+      try await browser.send(Data("GET \(path) HTTP/1.1\r\nHost: \(host)\r\n\r\n".utf8))
+      await eventually {
+        link.current?.sent.contains {
+          $0.body == .submitConnectorSignInCallback(.init(extension: "docs", address: "http://\(host)\(path)"))
+        } == true
+      }
+      #expect(pages.page == page)
+      pages.close()
+    } else {
+      await eventually { pages.page == nil }
+      #expect(link.current?.sent.contains { $0.body.tag == "cancel_connector_sign_in" } == false)
+    }
+    await eventually { !(await takesConnections(port)) }
   }
 
   @Test func theUserClosingThePageLetsThePortGoAndSaysNothing() async throws {

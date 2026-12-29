@@ -28,13 +28,15 @@ use crate::protocol::{
     ExtensionPackage, ExtensionRule, Session, SessionRequestAction, EXTENSION_MAX_RULES,
 };
 use crate::session_request::{
-    self, run_replacing, ExtensionChange, TaskPerform, ANSWER_TIME_LIMIT,
+    self, run_replacing, ExtensionChange, ExtensionPerform, ANSWER_TIME_LIMIT,
 };
 use crate::state::AppState;
 use crate::store::PluginPart;
 
 use super::CallFuture;
 
+mod sign_in;
+pub(in crate::mcp) use sign_in::sign_in_connector;
 mod connectors;
 pub(in crate::mcp) use connectors::{create_connector, update_connector};
 mod plugin_servers;
@@ -91,6 +93,7 @@ fn describe_package(package: &ExtensionPackage, rules: &[ExtensionRule]) -> Valu
         "marketplace": package.marketplace,
         "marketplace_name": package.marketplace_name,
         "connector": package.connector,
+        "connector_sign_in": package.connector_sign_in,
         "connector_missing_variables": package.connector_missing_variables,
         "overridden_by": package.overridden_by,
         "connection": package.connection,
@@ -289,7 +292,7 @@ async fn submit(
         tool,
         action,
         asked,
-        perform: TaskPerform::new(move |()| operation),
+        perform: ExtensionPerform::new(move |()| async move { Ok((operation.await?, None)) }),
     };
     session_request::ask_to_change_extension(state, caller, change, ANSWER_TIME_LIMIT).await
 }

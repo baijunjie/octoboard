@@ -12,6 +12,7 @@ workspace's: every session reads the same library.
 |---|---|---|---|
 | `extensions_guide`, `list_extensions`, `list_extension_files`, `read_extension_file`, `list_extension_marketplaces`, `list_marketplace_plugins` | yes | yes | yes |
 | `refresh_extension_marketplace`, `check_extension_updates`, `test_connector` | yes | — | — |
+| `sign_in_connector` | yes, always with the user's explicit approval | — | — |
 | `add_extension_marketplace`, `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`, `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`, `update_connector`, `update_plugin_server` | yes, with the user's approval | — | — |
 
 The role descriptions and the hub session's instruction file name only `extensions_guide` for the library, and
@@ -25,15 +26,15 @@ with the rule for every session, and that it is the user's), what a connector is
 over a plugin's or the account's own server of the same name, its secrets never shown, only whether each is set), that a
 plugin's MCP server stays the plugin's and is only given values, that a change reaches only sessions started or
 restarted afterwards, and, to a hub session, that it changes the library only when the user asked, that each
-change waits for the user's approval unless they chose to have such changes approved automatically, how a refusal or
+library change waits for approval unless the user chose automatic approval, that OAuth sign-in always asks, how a refusal or
 a withdrawal ends, and that a token is given only as a `${VAR}` reference or as a secret the user fills in Settings; to
 a project session, that it only reads. `tools` lists the extension tools the caller is offered, each `{tool, when}`.
 
 ## Reading the library
 
 - **`list_extensions`** (no arguments) returns `extensions`, each `{id, kind, origin, name, description, version,
-  auto_update, enabled, skills, servers, marketplace, marketplace_name, connector, connector_missing_variables,
-  overridden_by, connection, rules}`: `kind` is `skill`, `plugin` or `connector`; `origin` is `marketplace`, `import`,
+  auto_update, enabled, skills, servers, marketplace, marketplace_name, connector, connector_sign_in,
+  connector_missing_variables, overridden_by, connection, rules}`: `kind` is `skill`, `plugin` or `connector`; `origin` is `marketplace`, `import`,
   `built_in` or, for a connector, `created`; `skills` is a plugin's skills, each `{name, enabled}` (empty for a
   standalone skill, which is turned on or off as one, and for a connector); `servers` is the MCP servers a plugin
   declares, each `{name, enabled, definition, named_variables, variables, env, headers, oauth, sign_in, revision,
@@ -41,6 +42,8 @@ a project session, that it only reads. `tools` lists the extension tools the cal
   `connector` is a connector's MCP server as `create_connector` takes it, each secret shown only as `{kind: "secret",
   set}`, never its value (`null` for any other package); and `rules` the package's rules in order (see "Arguments and
   shapes" below). Optional fields absent are `null`.
+- `connector_sign_in` is a standalone OAuth connector's sign-in record, in the same form as a plugin server's
+  `sign_in` (see "A plugin's MCP servers" below). It is `null` for other entries.
 - For a connector, `connector_missing_variables` is the variables its references name that the environment, as the
   daemon last read it, does not set and that have no default, which keep it from sessions (empty where there are none,
   and until the daemon has read the environment once, and for any other package). Listing the library has the
@@ -112,8 +115,8 @@ A hub session also has:
 
 Turning a connector on and off, its rules and its deletion are `set_extension_enabled`, `set_extension_rules` and
 `delete_extension`, as for any package. A plugin's MCP server is turned on and off with `set_extension_enabled` and its
-`server`; it has no rules and no deletion of its own. Signing in and out, of a connector or of a plugin's server, has no
-tool: the user does it in Settings.
+`server`; it has no rules and no deletion of its own. A hub session can ask the user to sign in (see
+"Requesting an OAuth sign-in" below). Signing out is available in Settings only.
 
 The descriptions and the notes say that a change reaches sessions started or restarted afterwards only.
 
@@ -121,7 +124,7 @@ The descriptions and the notes say that a change reaches sessions started or res
 
 A connector's server is `{type: "local", command, args?, env?, cwd?}` or `{type: "remote", url, transport, headers?,
 oauth?}` (`transport` `streamable_http` or `sse`), checked as the Settings section checks it. `oauth`, for a server over
-streamable HTTP only, says that it signs in with OAuth, which the user does in Settings (see "Connectors that sign in
+streamable HTTP only, says that Octoboard signs in with OAuth (see "Connectors that sign in
 with OAuth" in `docs/product/skills-and-plugins.md`): `{}`, or `{client_id, client_secret?}` for a server that offers no
 dynamic client registration, `client_secret` only ever `{kind: "secret"}` or, kept, `{kind: "secret", set: true}`. An
 `update_connector` whose `server` leaves `oauth` out turns OAuth off, which signs Octoboard out. Each environment variable and
@@ -186,6 +189,26 @@ compared without regard to case. A rule is `{workspace_ids?, session_kinds, agen
 sessions it matches (absent for every workspace), `session_kinds` `hub`, `project` or `both`, and `agents` the agent
 ids whose sessions it matches (absent for every agent; an empty list matches none). A `path` to import is absolute or
 starts with `~`, or is a git source in one of the forms of "Sources" in `docs/product/importing-skills-and-plugins.md`.
+
+## Requesting an OAuth sign-in
+
+A hub session calls `sign_in_connector` with `extension`, the package id from `list_extensions`. For a standalone
+connector, omit `server`. For a plugin, supply its MCP server's name as `server`. Octoboard checks that the target
+exists and has OAuth enabled before asking the user. If the package name, version or selected server's configuration
+changes before the page is ready, the call fails. Trying again requires a new approval.
+
+**The user must approve each sign-in**, even with automatic approval of extension changes on. The request names the
+package and, for a plugin, the server. It waits up to 8 minutes (see "Waiting for the answer" in
+`docs/product/session-requests.md`). A repeat request from the same session for the same target replaces the one
+still waiting. A refusal, timeout or withdrawal opens no page. Only the client that approves receives the sign-in
+page, where the user completes authorization (see "Connectors that sign in with OAuth" in
+`docs/product/skills-and-plugins.md`).
+
+The tool returns `{extension, server, run, note}` once the page is ready, with `server` set to `null` for a standalone
+connector. The run still awaits the user. A separate message to the requesting session identifies the run and reports
+success, failure, cancellation or timeout. If Octoboard loses track of the run, the message asks the agent to check
+`list_extensions`. Look for `state` and `waiting_run` in `connector_sign_in` or the matching entry's `servers[].sign_in`.
+The tool result and messages contain no authorization URL, callback address or credentials.
 
 ## The user's approval of a change
 

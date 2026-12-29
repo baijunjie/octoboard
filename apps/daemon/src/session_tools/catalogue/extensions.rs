@@ -67,7 +67,7 @@ macro_rules! package_fields {
          `marketplace_name` (the name of that marketplace, kept after it is removed; null for any \
          other package), `connector` (for a connector, its MCP server, as `create_connector` takes \
          it, each secret shown only as `{kind: \"secret\", set}`, never its value; null for any \
-         other package), `connector_missing_variables` (for a connector, the variables its `env` \
+         other package), `connector_sign_in` (OAuth state and optional waiting_run, null without OAuth), `connector_missing_variables` (for a connector, the variables its `env` \
          references lack), `overridden_by` and `connection` (as for a plugin's server, for a \
          connector) and `rules` (its assignment rules, in order)."
     };
@@ -267,6 +267,12 @@ pub(super) const CHECK_EXTENSION_UPDATES: ToolDef = ToolDef {
                   `{extension, version, latest_version}`: the package's id, the version it is at \
                   and the version offered (each null where none is stated).",
     schema: || object_schema(json!({}), &[]),
+};
+
+pub(super) const SIGN_IN_CONNECTOR: ToolDef = ToolDef {
+    name: "sign_in_connector",
+    description: "Ask the user to sign Octoboard in with OAuth to a connector or a plugin's MCP server. Only when requested. Always waits for explicit approval, even with automatic changes on. Returns {extension, server, run, note} when the browser flow starts, not when signed in. Wait for the matching outcome message before testing. Check connector_sign_in or servers[].sign_in in list_extensions if needed. Never ask for credentials or callback URLs. Do not retry a refusal.",
+    schema: TEST_CONNECTOR.schema,
 };
 
 pub(super) const TEST_CONNECTOR: ToolDef = ToolDef {
@@ -604,7 +610,7 @@ fn connector_server_schema(description: &str) -> Value {
             "oauth": {
                 "type": "object",
                 "description": "For `remote` over `streamable_http` only: the server signs in \
-                                with OAuth, which the user does once in Settings; Octoboard \
+                                with OAuth, which the user does via sign_in_connector or Settings; Octoboard \
                                 holds the sign-in and forwards the sessions' requests, so no \
                                 agent holds a token. Leave out for a server that does not. \
                                 `{}` registers a client at each sign-in, where the server \
@@ -695,7 +701,7 @@ pub(super) const UPDATE_PLUGIN_SERVER: ToolDef = ToolDef {
          the user configures it: `variables` gives values to the `${NAME}` references the \
          definition names, used ahead of the launch's environment and the reference's default; \
          `env` (local server) and `headers` (remote server) replace or add entries; `oauth` has \
-         Octoboard sign in to a remote server over streamable HTTP, which the user does once in \
+         Octoboard sign in to a remote server over streamable HTTP, which the user does via sign_in_connector or \
          Settings. Each is left as it is where not given, taken back where null, and replaces the \
          whole where an object: send back a secret that is set as `list_extensions` shows it \
          (`{kind: \"secret\", set: true}`) to keep it; one left out is removed. A secret cannot be \

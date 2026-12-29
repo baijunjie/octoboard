@@ -107,7 +107,7 @@ public final class PromptStore {
       return TaskRequests.isComplete(request)
     case .addExtensionMarketplace, .removeExtensionMarketplace, .installMarketplacePlugin, .importExtension,
       .installExtensionUpdate, .setExtensionAutoUpdate, .setExtensionEnabled, .deleteExtension, .setExtensionRules,
-      .createConnector, .updateConnector, .updatePluginServer:
+      .createConnector, .updateConnector, .updatePluginServer, .signInConnector:
       return ExtensionRequests.isComplete(request)
     case .unrecognized:
       return false

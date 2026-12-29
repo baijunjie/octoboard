@@ -216,3 +216,21 @@ it.each([
 ])("does not offer $name", ({ action, asked }) => {
   expect(sessionRequestOf(extensionEvent(action, asked))).toBeUndefined();
 });
+
+it.each([
+  { kind: "connector", name: "Acme", server: undefined },
+  { kind: "plugin", name: "Acme", server: "docs" },
+])("offers sign-in for the $kind and carries its subject", ({ kind, name, server }) => {
+  const asked = sessionRequestOf({ ...extensionEvent("sign_in_connector", { extension: "e1", kind, name, server }), kind: "hub", project: null });
+  expect(asked).toMatchObject({ action: "sign_in_connector", extension: "e1", packageKind: kind, name, server });
+  expect(isExtensionRequest(asked!)).toBe(true);
+});
+
+it.each([
+  undefined,
+  { extension: "e1", name: "Acme", kind: "plugin" },
+  { extension: "e1", name: "Acme", kind: "connector", server: "docs" },
+  { extension: "e1", name: "Acme", kind: "future" },
+])("does not offer a sign-in with a missing or ambiguous target (%j)", (asked) => {
+  expect(sessionRequestOf(extensionEvent("sign_in_connector", asked))).toBeUndefined();
+});

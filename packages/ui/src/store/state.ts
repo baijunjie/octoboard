@@ -38,6 +38,9 @@ export interface ConnectorSignInRun {
   preparation?: symbol;
   /** The URL to open manually in a browser that needs the user to confirm it is visible. */
   browserPage?: string;
+  browserPageOpened?: boolean;
+  /** A session approval has no Settings row on screen to host its browser dialog. */
+  requestedBySession?: { extension: string; server?: string };
   /** The window reported a failure and requested cleanup; the library may still list this run. */
   abandoned?: boolean;
   /** A cancel of the sign-in is out. */

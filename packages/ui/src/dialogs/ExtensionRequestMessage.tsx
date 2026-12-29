@@ -168,6 +168,10 @@ export function ExtensionRequestMessage({ request }: { request: ExtensionRequest
       if (request.server) rows.push(...serverRows(request.server, t, true));
       reaches = true;
       break;
+    case "sign_in_connector":
+      question = <Message id="dialog.sessionRequest.question.signInConnector" params={{ requester, name: recordReference(request.server ?? request.name, request.extension) }} />;
+      if (request.server) rows.push({ label: t("settings.extensions.kind.plugin"), value: <span dir="auto">{request.name ?? request.extension}</span> });
+      break;
     case "update_plugin_server":
       question = <Message id="dialog.sessionRequest.question.updatePluginServer" params={{ requester, server: recordReference(request.server, request.server), plugin: recordReference(request.name, request.extension) }} />;
       rows.push(...pluginServerRows(request.asked, t));

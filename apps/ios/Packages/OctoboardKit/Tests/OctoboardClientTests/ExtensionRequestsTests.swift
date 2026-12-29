@@ -66,6 +66,7 @@ private let requester = "dialog.sessionRequest.requester.hub[Plan]"
       "set_extension_rules": ["extension": "e1", "rules": rules],
       "create_connector": ["name": "docs", "connector": local, "rules": rules],
       "update_connector": ["extension": "c1", "new_name": "files"],
+      "sign_in_connector": ["extension": "c1", "name": "Docs", "kind": "connector"],
       "update_plugin_server": ["extension": "p1", "server": "docs", "plugin_server": ["variables": F.Fields()]],
     ]
     for (action, asked) in complete {
@@ -109,6 +110,19 @@ private let requester = "dialog.sessionRequest.requester.hub[Plan]"
       #expect(try !offered("create_connector", ["name": "docs", "connector": server, "rules": rules]))
       #expect(try !offered("update_connector", ["extension": "c1", "connector": server]))
     }
+  }
+
+  @Test func anOAuthRequestMustIdentifyTheConnectorOrPluginServer() throws {
+    let plugin: F.Fields = ["extension": "p1", "name": "Kit", "kind": "plugin"]
+    let connector: F.Fields = ["extension": "c1", "name": "Docs", "kind": "connector"]
+    #expect(!PromptStore.isOffered(try request("sign_in_connector", plugin)))
+    #expect(
+      !PromptStore.isOffered(try request("sign_in_connector", connector.merging(["server": "docs"]) { _, new in new })))
+    let asked = try request("sign_in_connector", plugin.merging(["server": "docs"]) { _, new in new })
+    #expect(PromptStore.isOffered(asked))
+    #expect(
+      ExtensionRequests.question(asked, store: try store(), words)
+        == "dialog.sessionRequest.question.signInConnector[\(requester)|docs]")
   }
 
   @Test func aChangeOfAConnectorIsOfferedOnlyWhereItChangesSomething() throws {

@@ -1579,6 +1579,8 @@ pub enum SessionRequestAction {
     /// Configures the MCP server `extension.server` of the plugin `extension.extension`, as
     /// `extension.plugin_server` says.
     UpdatePluginServer,
+    /// Opens the OAuth sign-in of the connector or plugin server on the approving client.
+    SignInConnector,
 }
 
 /// Why a `session_request` stopped waiting.
