@@ -26,6 +26,23 @@ import SwiftUI
   }
 #endif
 
+extension View {
+  @ViewBuilder fileprivate func sessionsHeader(_ title: String) -> some View {
+    #if os(iOS)
+      if UIDevice.current.userInterfaceIdiom == .phone {
+        // Keep the glass shadows above the list background at the shared edge.
+        zIndex(1)
+          .navigationTitle(Text(verbatim: title))
+          .toolbar(.hidden, for: .navigationBar)
+      } else {
+        homeSidebarTitle(title)
+      }
+    #else
+      homeSidebarTitle(title)
+    #endif
+  }
+}
+
 /// The Sessions tab root, shared by compact and wide windows.
 struct SidebarView: View {
   let client: DeviceClient
@@ -66,9 +83,14 @@ struct SidebarView: View {
     let count = processes.counts.map { ProcessOverview(counts: $0, store: store).total } ?? 0
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        WorkspaceSwitcher(client: client, navigation: $navigation, width: columnWidth)
+        WorkspaceSwitcher(client: client, navigation: $navigation, width: columnWidth, showsProcesses: count > 0)
           .background { headerBackground }
         Spacer(minLength: Self.headerGap)
+        if count > 0 {
+          processesButton(count: count)
+            .background { headerBackground }
+            .padding(.trailing, workspace == nil ? 0 : Self.headerGap)
+        }
         if let workspace {
           workspaceActions(workspace)
             .fixedSize()
@@ -77,7 +99,7 @@ struct SidebarView: View {
       }
       .buttonStyle(.plain)
       .padding(.horizontal, Self.headerInset)
-      .homeSidebarTitle(l.app("home.sessions"))
+      .sessionsHeader(l.app("home.sessions"))
       if let workspace {
         list(
           store.content(workspace: workspace.id, order: clientSettings?.settings.sessionOrder ?? .standard),
@@ -94,6 +116,8 @@ struct SidebarView: View {
       #if os(iOS)
         if usesHomeColumns {
           Color.sidebarPage.ignoresSafeArea(.container)
+        } else if UIDevice.current.userInterfaceIdiom == .phone {
+          Color.groupedPage.ignoresSafeArea()
         } else {
           Rectangle().fill(.background)
         }
@@ -105,13 +129,6 @@ struct SidebarView: View {
       $0.size.width
     } action: {
       columnWidth = $0
-    }
-    .toolbar {
-      if count > 0 {
-        ToolbarItem(placement: .topBarTrailingCompat) {
-          processesButton(count: count)
-        }
-      }
     }
     // Unbound or gone meanwhile, whether or not its row is there: the question does not come back if it is bound again.
     .onChange(
@@ -126,8 +143,8 @@ struct SidebarView: View {
     }
   }
 
-  static func workspaceNameWidth(width: CGFloat, othersWaiting: Bool) -> CGFloat {
-    let actions = touchTargetSide * 2
+  static func workspaceNameWidth(width: CGFloat, othersWaiting: Bool, showsProcesses: Bool) -> CGFloat {
+    let actions = touchTargetSide * 2 + (showsProcesses ? touchTargetSide + headerGap : 0)
     let switcherIcons: CGFloat = 28 + 16 + 2 * 8 + (othersWaiting ? 7 + 8 : 0)
     return max(0, width - 2 * headerInset - headerGap - actions - 2 * switcherInset - switcherIcons)
   }
@@ -144,6 +161,7 @@ struct SidebarView: View {
           ToolbarCountBadge(count: count)
         }
         .drawingGroup()
+        .frame(width: touchTargetSide, height: touchTargetSide)
         .contentShape(Rectangle())
     }
     .accessibilityLabel(l.shared("panel.processes.name"))
@@ -505,6 +523,7 @@ private struct WorkspaceSwitcher: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
   let width: CGFloat
+  let showsProcesses: Bool
   @Environment(\.localizer) private var l
   @Environment(\.sheets) private var sheets
   @Environment(\.self) private var environment
@@ -531,7 +550,7 @@ private struct WorkspaceSwitcher: View {
     let summaries = WorkspaceMenuSummary.byWorkspace(store.sessions.values, statuses: store.statuses)
     let othersWaiting = workspaces.contains { $0.id != current?.id && summaries[$0.id]?.waiting == true }
     let nameWidth = SidebarView.workspaceNameWidth(
-      width: width, othersWaiting: othersWaiting)
+      width: width, othersWaiting: othersWaiting, showsProcesses: showsProcesses)
     let shown = ShownWorkspaces(
       options: workspaces.map { .init(workspace: $0, summary: summaries[$0.id] ?? WorkspaceMenuSummary()) },
       current: navigation.workspaceID, accent: Color.accentColor.resolve(in: environment),

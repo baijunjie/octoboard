@@ -9,7 +9,7 @@ import Testing
 @Suite struct WorkspaceMenuSummaryTests {
   @Test func workspaceNameUsesTheWidthBesideTwoIndependentActions() {
     func nameWidth(_ width: CGFloat, waiting: Bool = false) -> CGFloat {
-      SidebarView.workspaceNameWidth(width: width, othersWaiting: waiting)
+      SidebarView.workspaceNameWidth(width: width, othersWaiting: waiting, showsProcesses: false)
     }
 
     for width: CGFloat in [260, 320, 370, 390, 400] {
@@ -21,6 +21,15 @@ import Testing
     #expect(nameWidth(390) == 202)
     #expect(nameWidth(180) == 0)
     #expect(nameWidth(370) > nameWidth(320))
+  }
+
+  @Test func workspaceNameReclaimsTheProcessButtonAndItsGapWhenIdle() {
+    for waiting in [false, true] {
+      let idle = SidebarView.workspaceNameWidth(width: 320, othersWaiting: waiting, showsProcesses: false)
+      let active = SidebarView.workspaceNameWidth(width: 320, othersWaiting: waiting, showsProcesses: true)
+      #expect(idle - active == 52)
+    }
+    #expect(SidebarView.workspaceNameWidth(width: 220, othersWaiting: true, showsProcesses: true) == 0)
   }
 
   @Test func countsEachUnarchivedSessionUnderItsWorkspace() throws {

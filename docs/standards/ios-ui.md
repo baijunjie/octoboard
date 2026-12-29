@@ -380,9 +380,9 @@ In compact layouts:
 - Show the raised hand on the Sessions icon while any session on the current device is waiting. Keep the
   accessible count and omit the numeric badge.
 
-- In the Sessions root on iPhone and iPad, keep global actions beside the Sessions title. Show Processes
-  there only for a positive count. Reserve the row below for the workspace switcher, New hub session and
-  the workspace menu. Use the same two rows in compact layouts and iPad columns.
+- On the Sessions root, omit the title row on iPhone and keep it on iPad. Place the device-wide Processes
+  button in its own capsule between the workspace switcher and the New hub session and workspace menu group.
+  When no processes are running, omit the capsule and its gap and let the workspace name use the space.
   In compact layouts use system Back to return from a pushed session or archive. Use the same `SidebarText` for the centered
   session title as in iPad columns.
   In iPad columns use `homeSidebarTitle` across all four tabs. Align the single-line headline with the leading
@@ -390,8 +390,8 @@ In compact layouts:
   add action. Leave the title free of button glass, retain the navigation bar name and expose one accessible
   heading. Keep the add action where present and the native toggle on the trailing side. Use the localized
   Sessions title without a waiting suffix in the sidebar. Keep the waiting indicator on the tab itself.
-  Below the title, give the workspace switcher its own glass capsule and group the trailing actions in a
-  second one. Use regular material on older systems. Keep both capsules 44 pt tall with 8 pt outer insets,
+  Give the workspace switcher its own glass capsule and group the workspace actions in another one.
+  Use regular material on older systems. Keep all capsules 44 pt tall with 8 pt outer insets,
   at least 8 pt between them and 8 pt inside each end of the switcher to align the avatar with the title.
   Keep the avatar, secondary picker indicator, waiting marks and independent 44 pt action targets visible.
   Give the name the remaining width, truncate it on one line and retain the full name in the menu and for

@@ -109,7 +109,7 @@ on its avatar is a **preview**:
 
 ## In the iOS app
 
-On iPhone and iPad, tap the current workspace's avatar and name below the **Sessions** title to open the
+On iPhone and iPad, tap the current workspace's avatar and name at the top of the session list to open the
 workspace menu. When space is tight, the switcher keeps the avatar and chevron visible and the menu shows
 the full name. Both the switcher and the menu show the saved image cropped to fill a rounded square.
 Transparent areas stay clear here and in the form preview. Only a missing or unreadable image falls back

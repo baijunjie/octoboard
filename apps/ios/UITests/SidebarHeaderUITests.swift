@@ -55,15 +55,15 @@ final class SidebarHeaderUITests: UITestCase {
   }
 
   @MainActor
-  func testHeaderOpensProcessesAboveWorkspaceActions() {
+  func testHeaderOpensDeviceProcessesBetweenTheWorkspaceControls() {
     launch(["-demoDevice", "0"] + largeTextArguments)
     if UIDevice.current.userInterfaceIdiom == .phone {
       turnWindow(to: .portrait)
     }
     expectSessionList()
     assertSessionHeader()
-    let bar = app.navigationBars["Sessions"].waitOrFail()
-    let processes = bar.buttons["Processes"].waitOrFail()
+    let bar = app.navigationBars["Sessions"]
+    let processes = button("Processes").waitOrFail()
     let switcher = button("Switch workspace").waitOrFail()
     let add = button("New hub session").waitOrFail()
     let more = button("Actions for workspace \(isolated("Octoboard"))").waitOrFail()
@@ -72,15 +72,19 @@ final class SidebarHeaderUITests: UITestCase {
       (processes.value as? String)?.contains("9 processes are running") == true
     }
     XCTAssertFalse((more.value as? String)?.contains("processes are running") == true)
-    XCTAssertTrue(processes.isHittable)
-    XCTAssertLessThan(processes.frame.midY, switcher.frame.midY)
-    XCTAssertGreaterThanOrEqual(add.frame.minX - switcher.frame.maxX, 7)
-    for action in [switcher, add, more] {
+    XCTAssertFalse(bar.buttons["Processes"].exists)
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      XCTAssertTrue(bar.isOutOfReach)
+    } else {
+      XCTAssertLessThanOrEqual(bar.waitOrFail().frame.maxY, switcher.frame.minY)
+    }
+    XCTAssertGreaterThanOrEqual(processes.frame.minX - switcher.frame.maxX, 7)
+    XCTAssertGreaterThanOrEqual(add.frame.minX - processes.frame.maxX, 7)
+    for action in [switcher, processes, add, more] {
       XCTAssertTrue(action.isHittable)
       XCTAssertGreaterThanOrEqual(action.frame.width, 44)
       XCTAssertGreaterThanOrEqual(action.frame.height, 44)
       XCTAssertEqual(action.frame.midY, switcher.frame.midY, accuracy: 1)
-      XCTAssertGreaterThanOrEqual(action.frame.minY, bar.frame.maxY)
       XCTAssertLessThanOrEqual(action.frame.maxY, heading.frame.minY)
     }
     XCTAssertEqual(add.frame.maxX, more.frame.minX, accuracy: 1)
@@ -91,6 +95,12 @@ final class SidebarHeaderUITests: UITestCase {
     processes.tap()
     app.navigationBars["Processes"].waitOrFail()
     tap("Close")
+
+    tap("Switch workspace")
+    selectWorkspaceMenuOption("Personal")
+    eventually("The process count should stay device-wide after switching workspaces") {
+      self.shownWorkspace() == "Personal" && (processes.value as? String)?.contains("9 processes are running") == true
+    }
   }
 
   @MainActor
