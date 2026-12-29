@@ -4,7 +4,7 @@ description: "Los comandos de octoboardd en un servidor Linux, un Mac y un PC co
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd es el programa que ejecuta {productName} (la app lo llama el servicio). En un servidor Linux lo instalas y lo inicias tú. En un Mac o en un PC con Windows viene dentro de la app, que lo inicia al abrirse y lo detiene al cerrarse. Sus comandos son los mismos en los tres, salvo las diferencias que se indican abajo.
 
@@ -28,6 +28,48 @@ Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el
 | <code dir="ltr">{commands.status}</code> | Indica si octoboardd está en marcha. |
 | <code dir="ltr">{commands.stop}</code> | Detiene octoboardd, lo que interrumpe todas las sesiones; puedes reanudar cada una cuando octoboardd vuelva a ejecutarse. Si hay trabajo en curso, lo enumera y no detiene nada; <code dir="ltr">{commands.stopForce}</code> lo detiene de todos modos. |
 | <code dir="ltr">{commands.restart}</code> | Solo en un servidor Linux. Reinicia octoboardd y mantiene todas las sesiones en marcha; si se interrumpiera alguna, las enumera y pregunta antes. La dirección del navegador no cambia. |
+
+<span id="mcp-cli"></span>
+
+### Acceso MCP
+
+| Comando | Qué hace |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Activar el acceso local y mostrar la URL. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Consultar el estado y la dirección. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Emitir un token para una aplicación. Guárdalo ahora, solo se muestra una vez. |
+| <code dir="ltr">{commands.mcpList}</code> | Ver nombres e ID sin revelar los tokens. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Sustituir el marcador por el ID completo para revocar el token. |
+| <code dir="ltr">{commands.mcpOff}</code> | Detener las llamadas nuevas y conservar los tokens. |
+
+Cada token permite actuar en tu nombre en todos los espacios de trabajo, incluso aprobar solicitudes. Usa un terminal privado y un token por aplicación de confianza. En el mismo equipo, configura Streamable HTTP con la URL indicada (por ejemplo, <code dir="ltr">{mcp.local}</code>) y envía <code dir="ltr">{mcp.header}</code> en cada solicitud. Nunca pongas el token en la URL.
+
+<details>
+<summary>Conexión desde otro equipo o la nube</summary>
+
+Cambia los nombres de host, el usuario y el puerto de los ejemplos. Consulta el puerto con <code dir="ltr">{commands.mcpStatus}</code>. Ejecuta este comando en el otro equipo y mantén SSH abierto para usar la misma URL local.
+
+<Code code={mcp.forward} lang="bash" />
+
+Para un cliente en la nube que admita tokens Bearer, usa HTTPS, por ejemplo <code dir="ltr">{mcp.remote}</code>. Si el servicio está en un servidor Linux público, reenvía solo la ruta MCP. Mantén privados los puertos de control y del navegador. Elige una opción. El fragmento de Nginx va dentro de un bloque de servidor HTTPS existente.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Si el servicio se ejecuta en casa, ejecuta allí este comando para conectar con ese proxy por SSH. Limita la escucha del servidor a la interfaz de bucle local.
+
+<Code code={mcp.reverse} lang="bash" />
+
+También puedes usar estas reglas en un [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) administrado localmente en el equipo del servicio. El servicio que termina TLS puede leer el token. Usa un servicio de confianza y evita registrar credenciales. Desactiva la ruta antes de cerrar MCP o el túnel para que otro proceso no reciba los tokens en el puerto liberado.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

@@ -4,7 +4,7 @@ description: "Linux サーバー、Mac、Windows PC での octoboardd のコマ�
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd は {productName} を動かすプログラムです（アプリでは「デーモン」と呼びます）。Linux サーバーでは、自分でインストールして起動します。Mac や Windows PC ではアプリに含まれていて、アプリが開くと起動し、終了すると停止します。コマンドは 3 つの環境で共通で、違いは以下のとおりです。
 
@@ -28,6 +28,48 @@ octoboardd は {productName} を動かすプログラムです（アプリでは
 | <code dir="ltr">{commands.status}</code> | octoboardd が動いているかどうかを表示します。 |
 | <code dir="ltr">{commands.stop}</code> | octoboardd を停止し、すべてのセッションを中断します。各セッションは、octoboardd が再び動いてから再開できます。作業が進行中の場合は、その作業を一覧で示して何も停止しません。<code dir="ltr">{commands.stopForce}</code> を使うと、それでも停止します。 |
 | <code dir="ltr">{commands.restart}</code> | Linux サーバーのみ。octoboardd を再起動し、すべてのセッションを動かしたままにします。中断されるセッションがある場合は、それを一覧で示して先に確認します。ブラウザのアドレスは変わりません。 |
+
+<span id="mcp-cli"></span>
+
+### MCP アクセス
+
+| コマンド | 動作 |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | ローカル接続を有効にして URL を表示します。 |
+| <code dir="ltr">{commands.mcpStatus}</code> | 待ち受け状態と URL を確認します。 |
+| <code dir="ltr">{commands.mcpCreate}</code> | アプリ用のトークンを発行します。表示は一度だけなので、すぐに保存してください。 |
+| <code dir="ltr">{commands.mcpList}</code> | 秘密情報を除き、名前と ID を一覧表示します。 |
+| <code dir="ltr">{commands.mcpRevoke}</code> | プレースホルダーを完全な ID に置き換えてトークンを失効させます。 |
+| <code dir="ltr">{commands.mcpOff}</code> | 新しい呼び出しを停止し、トークンは保持します。 |
+
+トークンを持つアプリはすべてのワークスペースであなたに代わって操作でき、リクエストの承認も可能です。他人に見られないターミナルで、信頼するアプリごとに発行してください。同じマシンの Streamable HTTP クライアントでは、表示された URL（例：<code dir="ltr">{mcp.local}</code>）を使い、毎回 <code dir="ltr">{mcp.header}</code> を送信します。トークンは URL に含めないでください。
+
+<details>
+<summary>別のマシンやクラウドから接続する</summary>
+
+例のホスト名とユーザー名を変更し、ポートは <code dir="ltr">{commands.mcpStatus}</code> の出力に合わせてください。別のマシンでは次のコマンドで SSH 接続を維持し、同じローカル URL を使います。
+
+<Code code={mcp.forward} lang="bash" />
+
+Bearer トークンに対応するクラウドクライアントには HTTPS の URL（例：<code dir="ltr">{mcp.remote}</code>）を指定します。公開 Linux サーバーでデーモンが動いている場合は、次のいずれかで MCP のパスだけを転送します。ブラウザ用と制御用のポートは公開しないでください。Nginx の例は既存の HTTPS サーバーブロックに追加します。
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+自宅でデーモンを実行する場合は、自宅のマシンから次のコマンドで上記のプロキシに SSH 接続します。サーバー側の待ち受けはループバックに限定してください。
+
+<Code code={mcp.reverse} lang="bash" />
+
+デーモンと同じマシンでローカル管理の [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) に次のルールを設定する方法もあります。TLS を終端するサービスはトークンを読めるため、信頼できるサービスを選び、認証情報を記録しないでください。別のプロセスにトークンが渡らないよう、MCP やトンネルを閉じる前に公開ルートを停止してください。
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

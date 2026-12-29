@@ -377,7 +377,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   page whose key is refused, `--port`, and the example systemd user unit.
 - [Running in the background from the command line](product/daemon-command-line.md) — the
   `octoboardd start/stop/restart/status/address` commands (on Windows too, and against the desktop app's daemon),
-  `direct` for Direct connection and scripted pairing, `browser`, `address --rotate`, `proxy`, `address --json` and `connection`:
+  `direct` for Direct connection and scripted pairing, `mcp` for local access and tokens,
+  `browser`, `address --rotate`, `proxy`, `address --json` and `connection`:
   how they find the daemon, waiting out a planned restart caught half-way, exit statuses, and how a successor is
   recognised.
 - [Planned restart and planned stop](product/planned-restart-and-planned-stop.md) — handing sessions and shell
@@ -434,7 +435,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   drops, cookies and certificates.
 - [Access settings](product/remote-access-settings.md) — pairing, renaming and revoking Direct devices, managing MCP,
   browser and SSH access, connection details, key rotation and which controls protect the active connection.
-- [External MCP access](product/external-mcp.md) — connecting a local app as the user, issuing and revoking tokens,
+- [External MCP access](product/external-mcp.md) — connecting an app as the user, managing tokens from the desktop or CLI,
   opening sessions, following progress and answering requests.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the
   desktop app's own state files, and the database's schema version check.

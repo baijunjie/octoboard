@@ -69,7 +69,7 @@ pub(super) fn find_daemon_unchanged(wait: Duration, through_unrecorded: bool) ->
 
 /// A command that reports stopped separately from an unsettled handover must preserve the
 /// difference between a successor that never came and one that may still arrive at the deadline.
-pub(super) fn find_for_direct(wait: Duration) -> Result<Found> {
+pub(super) fn find_for_access(wait: Duration) -> Result<Found> {
     find_daemon_looking(
         wait,
         false,

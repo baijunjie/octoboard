@@ -4,7 +4,7 @@ description: "Linux 서버, Mac, Windows PC에서 쓰는 octoboardd 명령입니
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd는 {productName}을(를) 실행하는 프로그램입니다(앱에서는 ‘데몬’이라고 부릅니다). Linux 서버에서는 직접 설치하고 시작합니다. Mac이나 Windows PC에서는 앱에 포함되어 있으며, 앱이 열릴 때 시작하고 종료될 때 멈춥니다. 명령은 아래의 차이를 빼면 세 곳 모두 같습니다.
 
@@ -28,6 +28,48 @@ octoboardd는 {productName}을(를) 실행하는 프로그램입니다(앱에서
 | <code dir="ltr">{commands.status}</code> | octoboardd가 실행 중인지 알려 줍니다. |
 | <code dir="ltr">{commands.stop}</code> | octoboardd를 중지하며, 모든 세션이 중단됩니다. octoboardd가 다시 실행되면 각 세션을 재개할 수 있습니다. 진행 중인 작업이 있으면 그 작업을 나열하고 아무것도 중지하지 않습니다. <code dir="ltr">{commands.stopForce}</code>을(를) 쓰면 그래도 중지합니다. |
 | <code dir="ltr">{commands.restart}</code> | Linux 서버 전용입니다. octoboardd를 다시 시작하고 모든 세션을 계속 실행합니다. 중단되는 세션이 있으면 목록을 보여 주고 먼저 물어봅니다. 브라우저 주소는 그대로입니다. |
+
+<span id="mcp-cli"></span>
+
+### MCP 접근
+
+| 명령 | 동작 |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | 로컬 접근을 켜고 URL을 표시합니다. |
+| <code dir="ltr">{commands.mcpStatus}</code> | 수신 상태와 주소를 확인합니다. |
+| <code dir="ltr">{commands.mcpCreate}</code> | 앱에 토큰을 발급합니다. 비밀 값은 한 번만 표시되므로 바로 저장해 주세요. |
+| <code dir="ltr">{commands.mcpList}</code> | 비밀 값을 제외하고 이름과 ID를 나열합니다. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | 자리표시자를 전체 ID로 바꿔 토큰을 폐기합니다. |
+| <code dir="ltr">{commands.mcpOff}</code> | 새 호출을 차단하고 토큰을 유지합니다. |
+
+토큰을 가진 앱은 모든 워크스페이스에서 요청 승인 등 사용자 권한으로 작업할 수 있습니다. 다른 사람이 볼 수 없는 터미널에서 신뢰하는 앱마다 토큰을 따로 발급해 주세요. 같은 컴퓨터의 Streamable HTTP 클라이언트에 표시된 주소(예: <code dir="ltr">{mcp.local}</code>)를 입력하고 요청마다 <code dir="ltr">{mcp.header}</code> 헤더를 보내세요. URL에 토큰을 넣지 마세요.
+
+<details>
+<summary>다른 컴퓨터나 클라우드에서 연결</summary>
+
+예시의 호스트와 사용자 이름을 바꾸고 <code dir="ltr">{commands.mcpStatus}</code> 명령에 표시된 포트를 사용하세요. 다른 컴퓨터에서 다음 명령으로 SSH 연결을 유지하면 같은 로컬 URL을 쓸 수 있습니다.
+
+<Code code={mcp.forward} lang="bash" />
+
+Bearer 토큰을 지원하는 클라우드 클라이언트에는 HTTPS 주소(예: <code dir="ltr">{mcp.remote}</code>)를 사용하세요. 공개 Linux 서버에서 데몬이 실행 중이면 아래 방법 중 하나로 MCP 경로만 전달하세요. 브라우저 및 제어 포트는 공개하지 마세요. Nginx 예시는 기존 HTTPS 서버 블록에 넣으세요.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+집에서 데몬을 실행한다면 해당 컴퓨터에서 아래 명령으로 위 프록시에 SSH로 연결하세요. 서버 쪽에서는 루프백 주소에서만 수신해야 합니다.
+
+<Code code={mcp.reverse} lang="bash" />
+
+데몬 호스트에서 로컬로 관리하는 [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/)에 아래 규칙을 적용해도 됩니다. TLS를 종료하는 서비스는 토큰을 읽을 수 있으므로 신뢰하는 서비스를 사용하고 인증 정보를 기록하지 마세요. 다른 프로세스가 포트를 차지해 토큰을 받지 않도록 MCP나 터널을 닫기 전에 공개 경로를 비활성화하세요.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

@@ -4,7 +4,7 @@ description: "Bir Linux sunucusunda, Mac’te ve Windows bilgisayarda octoboardd
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd, {productName}’u çalıştıran programdır (uygulama ona “hizmet” der). Linux sunucusunda onu kendiniz kurar ve başlatırsınız. Mac’te veya Windows bilgisayarda uygulamanın içinde gelir; uygulama açılırken onu başlatır, kapanırken durdurur. Komutlar üçünde de aynıdır, aşağıdaki farklar dışında.
 
@@ -28,6 +28,48 @@ Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalı
 | <code dir="ltr">{commands.status}</code> | octoboardd’nin çalışıp çalışmadığını söyler. |
 | <code dir="ltr">{commands.stop}</code> | octoboardd’yi durdurur ve her oturumu kesintiye uğratır; octoboardd yeniden çalışınca her birini sürdürebilirsiniz. Devam eden bir iş varsa o işi listeler ve hiçbir şeyi durdurmaz; <code dir="ltr">{commands.stopForce}</code> yine de durdurur. |
 | <code dir="ltr">{commands.restart}</code> | Yalnızca Linux sunucusunda. octoboardd’yi yeniden başlatır ve her oturumu çalışır durumda tutar; bazıları kesintiye uğrayacaksa onları listeler ve önce sorar. Tarayıcı adresi aynı kalır. |
+
+<span id="mcp-cli"></span>
+
+### MCP erişimi
+
+| Komut | Ne yapar |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Yerel erişimi açıp URL’yi gösterir. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Durumu ve adresi gösterir. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Uygulama için belirteç oluşturur. Yalnızca bir kez gösterildiği için hemen kaydedin. |
+| <code dir="ltr">{commands.mcpList}</code> | Gizli değerler olmadan adları ve kimlikleri listeler. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Belirteci iptal etmek için yer tutucuyu tam kimlikle değiştirin. |
+| <code dir="ltr">{commands.mcpOff}</code> | Yeni çağrıları durdurur ve belirteçleri saklar. |
+
+Her belirteç uygulamanın tüm çalışma alanlarında sizin adınıza işlem yapmasına ve istekleri onaylamasına izin verir. Özel bir terminalde her güvenilir uygulama için ayrı bir belirteç oluşturun. Aynı bilgisayardaki Streamable HTTP istemcisinde gösterilen URL’yi (örneğin <code dir="ltr">{mcp.local}</code>) kullanın ve her istekte <code dir="ltr">{mcp.header}</code> gönderin. Belirteci URL’ye eklemeyin.
+
+<details>
+<summary>Başka bir bilgisayardan veya buluttan bağlanma</summary>
+
+Örneklerdeki ana bilgisayar, kullanıcı ve bağlantı noktasını değiştirin. Bağlantı noktasını <code dir="ltr">{commands.mcpStatus}</code> ile öğrenin. Diğer bilgisayarda bu komutu çalıştırın ve aynı yerel URL için SSH bağlantısını açık tutun.
+
+<Code code={mcp.forward} lang="bash" />
+
+Bearer belirteci kabul eden bulut istemcisi için HTTPS kullanın, örneğin <code dir="ltr">{mcp.remote}</code>. Arka plan hizmeti herkese açık bir Linux sunucusunda çalışıyorsa yalnızca MCP yolunu yönlendirin. Tarayıcı ve denetim bağlantı noktalarını dışarıya açmayın. Örneklerden birini seçin. Nginx örneğini mevcut HTTPS sunucu bloğuna ekleyin.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Hizmet evde çalışıyorsa bu komutu evde çalıştırarak SSH üzerinden yukarıdaki vekil sunucuya bağlanın. Sunucu tarafında yalnızca geri döngü adresini dinleyin.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Hizmetin çalıştığı bilgisayarda yerel olarak yönetilen [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) için şu kuralları da kullanabilirsiniz. TLS bağlantısını sonlandıran hizmet belirteci okuyabilir. Güvenilir bir hizmet seçin ve kimlik bilgilerini günlüğe kaydetmeyin. Başka bir işlemin boşalan bağlantı noktasında belirteçleri almasını önlemek için MCP veya tüneli kapatmadan önce rotayı devre dışı bırakın.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

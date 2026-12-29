@@ -17,6 +17,7 @@ mod cleanup;
 mod connection;
 mod control;
 mod direct;
+mod external_mcp;
 mod holder;
 pub(crate) mod hook;
 mod installation;
@@ -447,28 +448,17 @@ pub(crate) enum Command {
         #[arg(long)]
         registry_dir: Option<std::path::PathBuf>,
     },
-    /// Serve the Octoboard MCP tools for one session over stdio. This is what the adapters
-    /// register as the session's MCP server; it is not meant to be run by hand.
+    /// Manage external MCP access and tokens on the running daemon.
+    #[command(
+        arg_required_else_help = true,
+        args_conflicts_with_subcommands = true,
+        subcommand_negates_reqs = true
+    )]
     Mcp {
-        #[arg(long)]
-        session: String,
-        #[arg(long)]
-        kind: McpKind,
-        #[arg(long, hide = true)]
-        workspace_tools: bool,
-        /// The session is a worker, which narrows what it is offered.
-        #[arg(long)]
-        worker: bool,
-        /// Octoboard's memory was on at the session's launch, which offers the memory tools.
-        #[arg(long)]
-        memory: bool,
-        #[arg(long)]
-        port: u16,
-        /// The owner-only file holding the key the daemon requires of every connection.
-        #[arg(long)]
-        key_file: std::path::PathBuf,
-        #[arg(long)]
-        token: String,
+        #[command(subcommand)]
+        action: Option<external_mcp::Action>,
+        #[command(flatten)]
+        bridge: Option<StdioBridge>,
     },
     /// Bridge one session's agent to a connector that signs in with OAuth over stdio, forwarding
     /// its MCP messages to the daemon, which adds the sign-in's token. This is what a launch gives
@@ -489,6 +479,27 @@ pub(crate) enum Command {
         #[arg(long)]
         token: String,
     },
+}
+
+/// Existing session configurations start this bridge without a subcommand.
+#[derive(clap::Args)]
+pub(crate) struct StdioBridge {
+    #[arg(long, hide = true)]
+    session: String,
+    #[arg(long, hide = true)]
+    kind: McpKind,
+    #[arg(long, hide = true)]
+    workspace_tools: bool,
+    #[arg(long, hide = true)]
+    worker: bool,
+    #[arg(long, hide = true)]
+    memory: bool,
+    #[arg(long, hide = true)]
+    port: u16,
+    #[arg(long, hide = true)]
+    key_file: std::path::PathBuf,
+    #[arg(long, hide = true)]
+    token: String,
 }
 
 /// The `--channel` values `update` accepts.
@@ -672,25 +683,24 @@ pub(crate) fn run(command: Command) -> Result<()> {
             holder_id,
             registry_dir,
         } => holder::run(holder_id, registry_dir),
-        // The MCP child owns its stdout for the protocol, so it installs no log subscriber either.
         Command::Mcp {
-            workspace_tools,
-            session,
-            kind,
-            worker,
-            memory,
-            port,
-            key_file,
-            token,
+            action: Some(action),
+            ..
+        } => std::process::exit(external_mcp::run(action)?),
+        // The MCP child owns its stdout for the protocol.
+        Command::Mcp {
+            bridge: Some(bridge),
+            ..
         } => mcp::stdio::run(
-            session,
-            (kind.into(), workspace_tools),
-            worker,
-            memory,
-            port,
-            &key_file,
-            token,
+            bridge.session,
+            (bridge.kind.into(), bridge.workspace_tools),
+            bridge.worker,
+            bridge.memory,
+            bridge.port,
+            &bridge.key_file,
+            bridge.token,
         ),
+        Command::Mcp { .. } => anyhow::bail!("expected an MCP command. See octoboardd mcp --help"),
         // Its stdout belongs to the protocol too.
         Command::Connector {
             id,
@@ -1433,7 +1443,10 @@ mod tests {
         .unwrap();
         assert!(matches!(
             mcp.command,
-            Some(Command::Mcp { key_file, .. }) if key_file == Path::new("/k")
+            Some(Command::Mcp {
+                action: None,
+                bridge: Some(StdioBridge { key_file, .. }),
+            }) if key_file == Path::new("/k")
         ));
         let connector = parse(&[
             "connector",

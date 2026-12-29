@@ -1,13 +1,14 @@
 # Running in the background from the command line
 
-Eight commands act on the daemon running against the data directory of the user who runs them (`~/.octoboard`), whoever
-started that daemon, the desktop application included: `start`, `stop`, `restart`, `status` and `address` below, `browser` and `direct` (see "Browser access" and "Direct connection" below), and
-`proxy` (see "Another device reaching the daemon over SSH" below). Whether a daemon runs is told by `daemon.lock` alone; which
-process it is and where it listens, by `daemon.owner`, and its key by `daemon.key` (see
+Nine commands act on the daemon running against the data directory of the user who runs them (`~/.octoboard`), whoever
+started that daemon, the desktop application included. This page covers `start`, `stop`, `restart`, `status`, `address`,
+`browser`, `direct` and `proxy`. For `mcp`, see "Managing access from the command line" in `docs/product/external-mcp.md`.
+
+`daemon.lock` alone tells whether a daemon is running. `daemon.owner` identifies the process and its listening
+address, and `daemon.key` holds its key (see
 `docs/product/files-octoboard-owns.md`). Checking takes the lock for an instant, as a shared lock, so that commands
 checking at the same moment do not take each other for a daemon, and a daemon starting at that very instant waits up to
-a second for it rather than refusing to start. All eight work on Windows too; where Windows differs, the command says so
-below.
+a second for it rather than refusing to start. All nine work on Windows too. Each command lists any differences.
 
 **A planned restart caught half-way is waited out.** The daemon of a planned restart removes `daemon.owner` before it
 releases the lock, and the next daemon records itself only once it holds the lock, so for a moment the lock is held with
@@ -17,7 +18,7 @@ and `daemon.handover` names a daemon whose next one may still take the lock: as 
 runs, since one that starts its next daemon itself waits for that one to report listening, and, once it has ended, for
 as long as a service manager may still start its next daemon (see "Whether a service manager may still start the next
 daemon" below). `start`, `stop` and `restart` also wait while a daemon holds the lock without a usable `daemon.owner`
-naming it; `status`, `address` and `direct` do so only once they have seen a handover pending, and only while its
+naming it; `status`, `address`, `direct` and `mcp` do so only once they have seen a handover pending, and only while its
 `daemon.handover` is still there, for the next daemon to record itself: the file is removed after the record is written,
 so a daemon that holds the lock with no record and no file will not record, and they never wait on one that cannot
 record itself. The wait lasts up to **90 seconds**. The daemon that then holds the lock and has recorded itself is the

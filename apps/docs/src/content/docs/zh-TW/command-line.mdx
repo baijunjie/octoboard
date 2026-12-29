@@ -4,7 +4,7 @@ description: "Linux 伺服器、Mac 與 Windows 電腦上的 octoboardd 指令�
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景服務」）。在 Linux 伺服器上，需要你自己安裝並啟動它；在 Mac 或 Windows 電腦上，它內建於應用程式中，應用程式開啟時啟動它，結束時停止它。三種系統上的指令相同，只有下面幾處不同。
 
@@ -28,6 +28,48 @@ octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景
 | <code dir="ltr">{commands.status}</code> | 顯示 octoboardd 是否正在執行。 |
 | <code dir="ltr">{commands.stop}</code> | 停止 octoboardd，同時中斷所有工作階段；octoboardd 再次執行後，可以恢復每個工作階段。如果有工作正在進行，它會列出這些工作且不停止任何東西；<code dir="ltr">{commands.stopForce}</code> 則無論如何都會停止。 |
 | <code dir="ltr">{commands.restart}</code> | 僅限 Linux 伺服器。重新啟動 octoboardd，所有工作階段維持執行；如果有工作階段會被中斷，它會先列出來再詢問。瀏覽器位址不變。 |
+
+<span id="mcp-cli"></span>
+
+### MCP 存取
+
+| 指令 | 作用 |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | 開啟本機存取並顯示網址。 |
+| <code dir="ltr">{commands.mcpStatus}</code> | 查看監聽狀態和網址。 |
+| <code dir="ltr">{commands.mcpCreate}</code> | 為應用程式核發權杖。密鑰只會顯示一次，請立即儲存。 |
+| <code dir="ltr">{commands.mcpList}</code> | 列出權杖名稱和 ID，隱藏密鑰。 |
+| <code dir="ltr">{commands.mcpRevoke}</code> | 將預留位置換成完整的權杖 ID，即可撤銷權杖。 |
+| <code dir="ltr">{commands.mcpOff}</code> | 停止接受新的呼叫，保留權杖。 |
+
+持有權杖的應用程式能以你的身分操作所有工作區，包括核准請求。請在私密的終端機中為每個信任的應用程式分別核發權杖。同一台電腦上的 Streamable HTTP 用戶端使用顯示的網址（例如 <code dir="ltr">{mcp.local}</code>），每次請求都要傳送 <code dir="ltr">{mcp.header}</code>。請勿將權杖放在網址中。
+
+<details>
+<summary>從另一台電腦或雲端連線</summary>
+
+請替換範例中的主機名稱、使用者名稱和連接埠，連接埠以 <code dir="ltr">{commands.mcpStatus}</code> 的輸出為準。在另一台電腦上執行下列指令並保持 SSH 連線，就能使用相同的本機網址。
+
+<Code code={mcp.forward} lang="bash" />
+
+雲端用戶端若支援 Bearer 權杖，請使用 HTTPS 網址（例如 <code dir="ltr">{mcp.remote}</code>）。如果背景服務已在公開的 Linux 伺服器上執行，請選擇下列一種方式，只轉送 MCP 路徑。請勿公開瀏覽器和控制連接埠。將 Nginx 範例放入現有的 HTTPS 伺服器區塊。
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+若背景服務在家中的電腦上執行，請在這台電腦執行下列指令，透過 SSH 連到上述代理伺服器。伺服器端只能監聽回送位址。
+
+<Code code={mcp.reverse} lang="bash" />
+
+也可在執行背景服務的電腦上，為本機管理的 [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) 設定下列入口規則。終止 TLS 的服務能讀取權杖，請使用可信任的服務並避免記錄憑證。關閉 MCP 或通道前請先停用公開入口，以免其他程序接手連接埠後收到權杖。
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

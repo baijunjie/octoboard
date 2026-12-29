@@ -33,6 +33,31 @@ You can manage tokens even while the service is off.
 A failed list read offers a retry. Reconnecting clears pending edits and confirmations and waits
 for fresh data. A new token already displayed remains available until its dialog closes.
 
+## Managing access from the command line
+
+Run these commands on the host where the daemon is running, as the same operating system user.
+An SSH shell works. The commands read the local launch key and share the switch, port and tokens
+with Settings. Changes take effect without a confirmation prompt. The session's stdio bridge
+(`octoboardd mcp --session …`) takes separate arguments that cannot be combined with these commands.
+
+| Command | Result |
+| --- | --- |
+| `octoboardd mcp on` | Enables access for all unrevoked tokens and shows the loopback URL. |
+| `octoboardd mcp status` | Shows the loopback URL when listening or reports that access is off. |
+| `octoboardd mcp off` | Stops new calls and keeps the tokens. |
+| `octoboardd mcp token create <name>` | Prints the secret once, alone on one line of standard output. The warning goes to standard error. |
+| `octoboardd mcp token list` | Prints each full ID, a tab and the quoted, escaped name, or reports an empty list. Secrets are never listed. |
+| `octoboardd mcp token revoke <id>` | Revokes the token by its full ID from the list. An unknown ID fails. |
+
+Use a private terminal to create tokens. If a reply is lost, check the status and token list before
+retrying. Revoke any token whose secret you lost.
+
+Exit status is 0 on success, including a status check when access is off, 3 when the daemon is
+not running, 2 for command syntax errors and 1 for other failures. Management fails during cleanup,
+when the launch key is unavailable or when the daemon lacks support. If access is enabled but the
+listener cannot open its port, `on` and `status` fail with the port number when known. Free the
+port and run `octoboardd mcp on` again.
+
 ## Connecting an app
 
 Turn access on before issuing a token to use **Copy MCP config**. Paste the JSON only
@@ -51,9 +76,10 @@ with the secret replaced by a placeholder looks like this.
 }
 ```
 
-For manual setup, use the exact URL shown in Settings and send one `Authorization: Bearer <token>`
-header on each request. The service uses stateless MCP Streamable HTTP with JSON responses on its
-own IPv4 loopback port. A missing, invalid, duplicated or revoked credential gets HTTP 401.
+For manual setup, use the exact URL shown in Settings or by `octoboardd mcp status`. Send one
+`Authorization: Bearer <token>` header on each request. The service uses stateless MCP
+Streamable HTTP with JSON responses on its own IPv4 loopback port. A missing, invalid,
+duplicated or revoked credential gets HTTP 401.
 A query string or an unacceptable `Host` or `Origin` gets HTTP 403. The browser key and the tokens
 issued to Octoboard sessions do not grant access here.
 

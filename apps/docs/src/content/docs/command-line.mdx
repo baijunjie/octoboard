@@ -4,7 +4,7 @@ description: "The octoboardd commands on a Linux server, a Mac and a Windows PC:
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../commands.ts";
 
 octoboardd is the program that runs {productName} (the app calls it the daemon). On a Linux server you install and start it yourself. On a Mac or a Windows PC it comes inside the app, which starts it when it opens and stops it when it quits. Its commands are the same on all three, apart from the differences below.
 
@@ -28,6 +28,48 @@ Run the commands as the user who runs {productName}. They act on that user's oct
 | <code dir="ltr">{commands.status}</code> | Says whether octoboardd is running. |
 | <code dir="ltr">{commands.stop}</code> | Stops octoboardd, which interrupts every session; you can resume each one once octoboardd runs again. If work is in progress, it lists that work and stops nothing; <code dir="ltr">{commands.stopForce}</code> stops anyway. |
 | <code dir="ltr">{commands.restart}</code> | Linux server only. Restarts octoboardd and keeps every session running; if some would be interrupted, it lists them and asks first. The browser address stays the same. |
+
+<span id="mcp-cli"></span>
+
+### MCP access
+
+| Command | What it does |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Enable access on loopback and print the URL. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Check the listener and its address. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Issue a token for one app. Save the secret now. It appears only once. |
+| <code dir="ltr">{commands.mcpList}</code> | List names and IDs without secrets. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Replace the placeholder with the full ID to revoke access. |
+| <code dir="ltr">{commands.mcpOff}</code> | Stop new calls and keep the tokens. |
+
+Each token lets an app act as you in every workspace, including approving requests. Use a private terminal and a separate token per trusted app. In a Streamable HTTP client on the same host, use the URL shown by the command (for example, <code dir="ltr">{mcp.local}</code>) and send <code dir="ltr">{mcp.header}</code> on every request. Never put the token in the URL.
+
+<details>
+<summary>Connect from another computer or the cloud</summary>
+
+Replace the sample hosts, user and port with your own values. Use the port from <code dir="ltr">{commands.mcpStatus}</code>. For a second computer, run this there and keep SSH open. Use the same local URL.
+
+<Code code={mcp.forward} lang="bash" />
+
+For a cloud client that accepts a Bearer token, use HTTPS, for example <code dir="ltr">{mcp.remote}</code>. On a public Linux server running the daemon, forward only the MCP path. Keep browser and control ports private. Choose one of these examples. The Nginx snippet goes inside an existing HTTPS server block.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+If the daemon runs at home, run this there to reach the same proxy over SSH. Keep the server end bound to loopback only.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Alternatively, use this ingress in a locally managed [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) on the daemon host. The TLS terminator can read the token. Choose a trusted provider and disable credential logging. Stop the route before closing MCP or the tunnel so another process cannot receive tokens on the released port.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

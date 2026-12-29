@@ -4,7 +4,7 @@ description: "Les commandes d’octoboardd sur un serveur Linux, un Mac et un PC
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd est le programme qui exécute {productName} (l’app l’appelle le service). Sur un serveur Linux, vous l’installez et le démarrez vous-même. Sur un Mac ou un PC Windows, il est fourni dans l’app, qui le démarre à son ouverture et l’arrête quand elle se ferme. Ses commandes sont les mêmes sur les trois, aux différences près indiquées ci-dessous.
 
@@ -28,6 +28,48 @@ Exécutez les commandes sous le compte de l’utilisateur qui exécute {productN
 | <code dir="ltr">{commands.status}</code> | Indique si octoboardd tourne. |
 | <code dir="ltr">{commands.stop}</code> | Arrête octoboardd, ce qui interrompt toutes les sessions ; vous pouvez reprendre chacune d’elles quand octoboardd tourne de nouveau. Si un travail est en cours, elle le liste et n’arrête rien ; <code dir="ltr">{commands.stopForce}</code> arrête quand même. |
 | <code dir="ltr">{commands.restart}</code> | Serveur Linux uniquement. Redémarre octoboardd et laisse toutes les sessions en marche ; si certaines devaient être interrompues, elle les liste et demande d’abord. L’adresse de navigateur reste la même. |
+
+<span id="mcp-cli"></span>
+
+### Accès MCP
+
+| Commande | Ce qu’elle fait |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Activer l’accès local et afficher l’URL. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Vérifier l’état du service et son adresse. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Créer un jeton par application. Enregistrez-le dès maintenant, il ne s’affiche qu’une fois. |
+| <code dir="ltr">{commands.mcpList}</code> | Afficher les noms et identifiants sans les secrets. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Remplacer le paramètre par l’identifiant complet du jeton à révoquer. |
+| <code dir="ltr">{commands.mcpOff}</code> | Arrêter les nouveaux appels et conserver les jetons. |
+
+Chaque jeton permet d’agir en votre nom dans tous les espaces de travail et d’approuver des demandes. Dans un terminal privé, créez un jeton par application de confiance. Sur la même machine, utilisez l’URL affichée (par exemple <code dir="ltr">{mcp.local}</code>) avec Streamable HTTP et envoyez <code dir="ltr">{mcp.header}</code> à chaque requête. Ne mettez jamais le jeton dans l’URL.
+
+<details>
+<summary>Connexion depuis un autre ordinateur ou le cloud</summary>
+
+Adaptez les hôtes, le compte et le port des exemples. Le port figure dans la sortie de <code dir="ltr">{commands.mcpStatus}</code>. Sur le second ordinateur, exécutez cette commande et gardez SSH ouvert pour utiliser la même URL locale.
+
+<Code code={mcp.forward} lang="bash" />
+
+Pour un client cloud acceptant les jetons Bearer, utilisez HTTPS, par exemple <code dir="ltr">{mcp.remote}</code>. Si le service tourne sur un serveur Linux public, ne publiez que le chemin MCP. Gardez privés les ports du navigateur et de contrôle. Choisissez un exemple. L’extrait Nginx se place dans un bloc serveur HTTPS existant.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Si le service tourne chez vous, lancez cette commande depuis chez vous pour joindre ce proxy via SSH. Limitez l’écoute côté serveur à l’adresse de bouclage.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Vous pouvez aussi ajouter ces règles à un [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) géré localement sur l’hôte du service. Le service qui termine TLS peut lire le jeton. Choisissez un service de confiance et désactivez la journalisation des identifiants. Désactivez la route avant de fermer MCP ou le tunnel pour éviter qu’un autre processus ne reçoive les jetons sur le port libéré.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

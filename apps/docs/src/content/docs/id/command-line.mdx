@@ -4,7 +4,7 @@ description: "Perintah octoboardd di server Linux, Mac, dan PC Windows: memulai,
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd adalah program yang menjalankan {productName} (aplikasi menyebutnya daemon). Di server Linux, Anda memasang dan memulainya sendiri. Di Mac atau PC Windows, program ini sudah ada di dalam aplikasi, yang memulainya saat dibuka dan menghentikannya saat ditutup. Perintahnya sama di ketiganya, kecuali perbedaan di bawah.
 
@@ -28,6 +28,48 @@ Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini 
 | <code dir="ltr">{commands.status}</code> | Menyatakan apakah octoboardd sedang berjalan. |
 | <code dir="ltr">{commands.stop}</code> | Menghentikan octoboardd, sehingga semua sesi terinterupsi; Anda bisa melanjutkan tiap sesi setelah octoboardd berjalan lagi. Jika ada pekerjaan yang sedang berjalan, perintah ini mencantumkannya dan tidak menghentikan apa pun; <code dir="ltr">{commands.stopForce}</code> tetap menghentikannya. |
 | <code dir="ltr">{commands.restart}</code> | Hanya untuk server Linux. Memulai ulang octoboardd dan menjaga semua sesi tetap berjalan; jika ada yang akan terganggu, perintah ini mencantumkannya dan bertanya lebih dulu. Alamat browser tetap sama. |
+
+<span id="mcp-cli"></span>
+
+### Akses MCP
+
+| Perintah | Fungsinya |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Aktifkan akses lokal dan tampilkan URL. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Periksa status dan alamat. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Terbitkan token untuk aplikasi. Segera simpan karena hanya ditampilkan sekali. |
+| <code dir="ltr">{commands.mcpList}</code> | Lihat nama dan ID tanpa nilai rahasia. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Ganti penanda dengan ID lengkap untuk mencabut token. |
+| <code dir="ltr">{commands.mcpOff}</code> | Hentikan panggilan baru dan simpan token. |
+
+Token memungkinkan aplikasi bertindak atas nama Anda di semua ruang kerja, termasuk menyetujui permintaan. Gunakan terminal pribadi dan token terpisah untuk setiap aplikasi tepercaya. Pada komputer yang sama, gunakan URL yang muncul (misalnya <code dir="ltr">{mcp.local}</code>) di klien Streamable HTTP dan kirim <code dir="ltr">{mcp.header}</code> di setiap permintaan. Jangan masukkan token ke URL.
+
+<details>
+<summary>Menghubungkan dari komputer lain atau cloud</summary>
+
+Ganti host, pengguna, dan port contoh. Lihat port dengan <code dir="ltr">{commands.mcpStatus}</code>. Jalankan perintah ini di komputer lain dan biarkan SSH terhubung agar URL lokal yang sama dapat digunakan.
+
+<Code code={mcp.forward} lang="bash" />
+
+Untuk klien cloud yang menerima token Bearer, gunakan HTTPS, misalnya <code dir="ltr">{mcp.remote}</code>. Jika daemon berjalan di server Linux publik, teruskan jalur MCP saja. Jangan buka port browser dan kontrol ke publik. Pilih satu contoh. Letakkan cuplikan Nginx di blok server HTTPS yang sudah ada.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Jika daemon berjalan di rumah, jalankan perintah ini di sana untuk menghubungi proksi tersebut melalui SSH. Batasi port server ke alamat loopback.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Anda juga dapat memakai aturan ini di [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) yang dikelola secara lokal pada host daemon. Layanan yang mengakhiri TLS dapat membaca token. Gunakan layanan tepercaya dan jangan catat kredensial. Nonaktifkan rute sebelum menutup MCP atau terowongan agar proses lain tidak menerima token di port yang dilepas.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

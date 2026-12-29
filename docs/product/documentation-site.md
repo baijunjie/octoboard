@@ -110,7 +110,11 @@ navigation" in `docs/product/website.md`). The pages cover:
 - **Command line** distinguishes direct pairing from `octoboardd connection` for SSH and `octoboardd address` for
   the browser. The `command-line/#direct-cli` section covers checking the service, enabling or disabling access,
   issuing a QR code or private link, checking and approving a request, listing devices and revoking one by its full
-  ID. The guide shows how to run the program as the Octoboard user on each system, from the PATH on a Linux server,
+  ID. The `command-line/#mcp-cli` section covers the loopback MCP service, token management and the Bearer
+  header. An expandable guide shows SSH forwarding, HTTPS proxies with Caddy or Nginx on a Linux server,
+  reverse SSH and Cloudflare Tunnel. It explains which ports to keep private, who can read the token and
+  when to disable the public route.
+  The guide shows how to run the program as the Octoboard user on each system, from the PATH on a Linux server,
   after installing the command-line tool on macOS, or by its full path in PowerShell on Windows. The reference
   covers starting and stopping the daemon, checking its status, managing browser access and keys, getting connection
   details and checking the version. It identifies Linux-only operations such as restarting, upgrading, rolling back

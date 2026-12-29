@@ -4,7 +4,7 @@ description: "Команды octoboardd на сервере Linux, на Mac и �
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd — программа, которая запускает {productName} (в приложении она называется «служба»). На сервере Linux вы устанавливаете и запускаете её сами. На Mac и на компьютере с Windows она входит в приложение: оно запускает её при открытии и останавливает при закрытии. Команды на всех трёх одинаковы, кроме различий ниже.
 
@@ -28,6 +28,48 @@ octoboardd — программа, которая запускает {productNam
 | <code dir="ltr">{commands.status}</code> | Сообщает, запущен ли octoboardd. |
 | <code dir="ltr">{commands.stop}</code> | Останавливает octoboardd, при этом прерываются все сеансы; каждый из них можно возобновить, когда octoboardd снова запустится. Если идёт работа, команда перечисляет её и ничего не останавливает; <code dir="ltr">{commands.stopForce}</code> всё равно остановит. |
 | <code dir="ltr">{commands.restart}</code> | Только на сервере Linux. Перезапускает octoboardd, все сеансы продолжают работать; если какие-то сеансы прервутся, команда перечисляет их и сначала спрашивает. Адрес для браузера остаётся прежним. |
+
+<span id="mcp-cli"></span>
+
+### Доступ по MCP
+
+| Команда | Что делает |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Включить локальный доступ и показать URL. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Проверить состояние и адрес. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Выпустить токен для приложения. Сохраните его сразу, он появится только один раз. |
+| <code dir="ltr">{commands.mcpList}</code> | Показать имена и идентификаторы без секретных значений. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Подставить полный идентификатор вместо заполнителя, чтобы отозвать токен. |
+| <code dir="ltr">{commands.mcpOff}</code> | Остановить новые вызовы и сохранить токены. |
+
+Токен позволяет действовать от вашего имени во всех рабочих пространствах, включая одобрение запросов. В терминале, к которому есть доступ только у вас, выпустите отдельный токен для каждого доверенного приложения. На том же компьютере укажите в клиенте Streamable HTTP полученный URL (например, <code dir="ltr">{mcp.local}</code>) и отправляйте <code dir="ltr">{mcp.header}</code> с каждым запросом. Не добавляйте токен в URL.
+
+<details>
+<summary>Подключение с другого компьютера или из облака</summary>
+
+Замените имена хостов и пользователя в примерах. Узнайте порт с помощью <code dir="ltr">{commands.mcpStatus}</code> и подставьте его. На другом компьютере выполните команду и оставьте SSH открытым, чтобы использовать тот же локальный URL.
+
+<Code code={mcp.forward} lang="bash" />
+
+Для облачного клиента с поддержкой токенов Bearer используйте HTTPS, например <code dir="ltr">{mcp.remote}</code>. Если служба работает на публичном сервере Linux, перенаправляйте только путь MCP. Не открывайте порты браузера и управления. Выберите один вариант. Пример для Nginx вставьте в существующий блок сервера HTTPS.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Если служба запущена дома, выполните там эту команду для подключения к прокси по SSH. На сервере привяжите порт только к петлевому адресу.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Можно также использовать эти правила для локально управляемого [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) на машине со службой. Сервис, завершающий TLS, видит токен. Выберите доверенный сервис и отключите запись учётных данных в журнал. Перед остановкой MCP или туннеля отключите маршрут, чтобы другой процесс не получил токены на освободившемся порту.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

@@ -4,7 +4,7 @@ description: "أوامر octoboardd على خادم Linux وجهاز Mac وكم�
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd هو البرنامج الذي يشغّل {productName} (يسمّيه التطبيق «الخدمة»). على خادم Linux تثبّته وتشغّله بنفسك. أما على جهاز Mac أو كمبيوتر Windows فيأتي داخل التطبيق، الذي يشغّله عند فتحه ويوقفه عند إغلاقه. أوامره هي نفسها في الأنظمة الثلاثة، باستثناء الفروق الواردة أدناه.
 
@@ -28,6 +28,48 @@ octoboardd هو البرنامج الذي يشغّل {productName} (يسمّيه
 | <code dir="ltr">{commands.status}</code> | يبيّن هل octoboardd قيد التشغيل. |
 | <code dir="ltr">{commands.stop}</code> | يوقف octoboardd، فتنقطع كل الجلسات؛ ويمكنك استئناف كل جلسة منها عندما يعمل octoboardd من جديد. وإذا كان هناك عمل جارٍ، فإنه يعرضه ولا يوقف شيئًا؛ أما <code dir="ltr">{commands.stopForce}</code> فيوقفه على أي حال. |
 | <code dir="ltr">{commands.restart}</code> | على خادم Linux فقط. يعيد تشغيل octoboardd ويُبقي كل الجلسات قيد التشغيل؛ وإن كانت هناك جلسات ستنقطع فإنه يعرضها ويسألك أولًا. يبقى عنوان المتصفح كما هو. |
+
+<span id="mcp-cli"></span>
+
+### الوصول عبر MCP
+
+| الأمر | ما يفعله |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | تفعيل الوصول المحلي وعرض العنوان. |
+| <code dir="ltr">{commands.mcpStatus}</code> | فحص حالة الخدمة وعنوانها. |
+| <code dir="ltr">{commands.mcpCreate}</code> | إصدار رمز لتطبيق. احفظه فورًا فهو يظهر مرة واحدة فقط. |
+| <code dir="ltr">{commands.mcpList}</code> | عرض الأسماء والمعرّفات دون القيم السرية. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | استبدل العنصر النائب بالمعرّف الكامل لإلغاء الرمز. |
+| <code dir="ltr">{commands.mcpOff}</code> | إيقاف الاستدعاءات الجديدة والاحتفاظ بالرموز. |
+
+يتيح الرمز للتطبيق التصرف باسمك في كل مساحات العمل، بما في ذلك الموافقة على الطلبات. استخدم طرفية خاصة وأصدر رمزًا لكل تطبيق موثوق. على الجهاز نفسه، استخدم العنوان المعروض مثل <code dir="ltr">{mcp.local}</code> في عميل Streamable HTTP وأرسل <code dir="ltr">{mcp.header}</code> مع كل طلب. لا تضع الرمز في العنوان.
+
+<details>
+<summary>الاتصال من جهاز آخر أو من السحابة</summary>
+
+استبدل أسماء المضيفين والمستخدم والمنفذ في الأمثلة. يعرض <code dir="ltr">{commands.mcpStatus}</code> المنفذ المطلوب. نفّذ هذا الأمر على الجهاز الآخر وأبقِ اتصال SSH مفتوحًا لاستخدام العنوان المحلي نفسه.
+
+<Code code={mcp.forward} lang="bash" />
+
+إذا كان عميل السحابة يقبل رموز Bearer فاستخدم HTTPS مثل <code dir="ltr">{mcp.remote}</code>. إذا كانت الخدمة تعمل على خادم Linux عام فمرّر مسار MCP وحده. أبقِ منافذ المتصفح والتحكم خاصة. اختر أحد المثالين وضع مقتطف Nginx داخل كتلة خادم HTTPS موجودة.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+إذا كانت الخدمة تعمل في المنزل فنفّذ هذا الأمر هناك للاتصال بالوكيل السابق عبر SSH. احصر الاستماع على الخادم في عنوان الاسترجاع المحلي.
+
+<Code code={mcp.reverse} lang="bash" />
+
+يمكنك أيضًا استخدام هذه القواعد مع [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) تديره محليًا على جهاز الخدمة. تستطيع الجهة التي تنهي اتصال TLS قراءة الرمز. اختر خدمة موثوقة وعطّل تسجيل بيانات الاعتماد. عطّل المسار قبل إغلاق MCP أو النفق كي لا تتلقى عملية أخرى الرموز على المنفذ المتاح.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

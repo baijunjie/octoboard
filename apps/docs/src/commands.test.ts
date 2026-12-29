@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { FALLBACK_LANGUAGE, LANGUAGES } from "@octoboard/ui/languages";
 import appConfig from "../../../config/app.json" with { type: "json" };
 import { loadWithEnv } from "../moduleTestSupport.ts";
 
@@ -48,6 +49,64 @@ test("the example local ports of the guides are not the browser port, and every 
   assert.ok(tunnel.visitorForwardWindowsAny.includes("listenaddress=127.0.0.1 listenport=<local port> "));
   assert.ok(sshAccess.checkPasswordOffMapped.includes(`-p ${sshAccess.mappedPort} `));
   assert.ok(sshAccess.checkPasswordOffMapped.endsWith("@127.0.0.1"));
+});
+
+test("every command-line translation shows the same external MCP commands and connection examples", () => {
+  const { commands } = load();
+  const management = {
+    mcpOn: "octoboardd mcp on",
+    mcpOff: "octoboardd mcp off",
+    mcpStatus: "octoboardd mcp status",
+    mcpCreate: 'octoboardd mcp token create "My app"',
+    mcpList: "octoboardd mcp token list",
+    mcpRevoke: "octoboardd mcp token revoke <id>",
+  };
+  for (const [key, command] of Object.entries(management)) assert.equal(commands[key], command);
+  for (const language of LANGUAGES) {
+    const directory = language === FALLBACK_LANGUAGE ? "" : `${language}/`;
+    const page = readFileSync(new URL(`./content/docs/${directory}command-line.mdx`, import.meta.url), "utf8");
+    for (const key of Object.keys(management)) {
+      assert.ok(page.includes(`| <code dir="ltr">{commands.${key}}</code> |`), `${language} omits ${key}`);
+    }
+    for (const key of ["local", "remote", "header", "forward", "reverse", "caddy", "nginx", "cloudflare"]) {
+      assert.ok(page.includes(`{mcp.${key}}`), `${language} omits the ${key} example`);
+    }
+    assert.doesNotMatch(page, /obmcp_[0-9a-f]{64}/i, language);
+  }
+});
+
+test("MCP connection examples preserve the token header and forward only to the loopback MCP listener", () => {
+  const { mcp } = loadWithEnv(commandsModule, ["mcp"]) as unknown as { mcp: Record<string, string> };
+  const local = new URL(mcp.local);
+  const remote = new URL(mcp.remote);
+  assert.equal(local.hostname, "127.0.0.1");
+  assert.ok(local.port);
+  assert.notEqual(local.port, String(appConfig.defaultBrowserPort));
+  assert.equal(remote.protocol, "https:");
+  for (const url of [local, remote]) {
+    assert.equal(url.pathname, "/mcp");
+    assert.equal(url.search, "");
+    assert.equal(url.username, "");
+    assert.equal(url.password, "");
+  }
+  assert.equal(mcp.header, "Authorization: Bearer <token>");
+  assert.doesNotMatch(Object.values(mcp).join("\n"), /obmcp_[0-9a-f]{64}/i);
+
+  for (const [direction, command] of [["-L", mcp.forward], ["-R", mcp.reverse]] as const) {
+    assert.ok(command.startsWith("ssh "));
+    assert.ok(command.includes(` ${direction} ${local.host}:${local.host} `));
+  }
+  assert.ok(mcp.caddy.includes(`handle ${local.pathname} {`));
+  assert.ok(mcp.caddy.includes(`reverse_proxy ${local.host} {`));
+  assert.match(mcp.caddy, /header_up Host \{upstream_hostport\}/);
+  assert.doesNotMatch(mcp.caddy, /header_up\s+[-+]?Authorization\b/i);
+  assert.ok(mcp.nginx.includes(`location = ${local.pathname} {`));
+  assert.ok(mcp.nginx.includes(`proxy_pass ${local.origin};`));
+  assert.match(mcp.nginx, /proxy_set_header Host \$proxy_host;/);
+  assert.doesNotMatch(mcp.nginx, /proxy_set_header\s+Authorization\b/i);
+  assert.ok(mcp.cloudflare.includes(`path: ^${local.pathname}$`));
+  assert.ok(mcp.cloudflare.includes(`service: ${local.origin}\n`));
+  assert.ok(mcp.cloudflare.includes(`httpHostHeader: ${local.host}`));
 });
 
 test("the file that turns off password sign-in sorts before the system's own drop-ins, is the one the commands write, and is the one the undo commands remove", () => {

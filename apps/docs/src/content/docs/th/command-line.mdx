@@ -4,7 +4,7 @@ description: "คำสั่งของ octoboardd บนเซิร์ฟเ
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd คือโปรแกรมที่รัน {productName} (แอปเรียกว่า “ดีมอน”) บนเซิร์ฟเวอร์ Linux ต้องติดตั้งและเริ่มเอง ส่วนบน Mac หรือพีซี Windows โปรแกรมนี้มาอยู่ในแอป ซึ่งจะเริ่มให้เมื่อเปิดแอปและหยุดให้เมื่อปิดแอป คำสั่งของทั้งสามแบบเหมือนกัน ยกเว้นความต่างด้านล่าง
 
@@ -28,6 +28,48 @@ octoboardd คือโปรแกรมที่รัน {productName} (แ�
 | <code dir="ltr">{commands.status}</code> | บอกว่า octoboardd กำลังทำงานอยู่หรือไม่ |
 | <code dir="ltr">{commands.stop}</code> | หยุด octoboardd ซึ่งจะขัดจังหวะทุกเซสชัน และดำเนินแต่ละเซสชันต่อได้เมื่อ octoboardd ทำงานอีกครั้ง หากมีงานที่กำลังทำอยู่ จะแสดงรายการงานนั้นและไม่หยุดอะไรเลย ส่วน <code dir="ltr">{commands.stopForce}</code> จะหยุดให้ไม่ว่ากรณีใด |
 | <code dir="ltr">{commands.restart}</code> | ใช้ได้เฉพาะบนเซิร์ฟเวอร์ Linux รีสตาร์ท octoboardd และคงทุกเซสชันไว้ให้ทำงานต่อ หากบางเซสชันจะถูกขัดจังหวะ จะแสดงรายการเซสชันเหล่านั้นและถามก่อน ที่อยู่ของเบราว์เซอร์ยังเหมือนเดิม |
+
+<span id="mcp-cli"></span>
+
+### การเข้าถึง MCP
+
+| คำสั่ง | สิ่งที่ทำ |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | เปิดการเข้าถึงในเครื่องและแสดง URL |
+| <code dir="ltr">{commands.mcpStatus}</code> | ตรวจสอบสถานะและที่อยู่ |
+| <code dir="ltr">{commands.mcpCreate}</code> | ออกโทเค็นให้แอป บันทึกไว้ทันทีเพราะจะแสดงเพียงครั้งเดียว |
+| <code dir="ltr">{commands.mcpList}</code> | แสดงชื่อและ ID โดยไม่เปิดเผยค่าลับ |
+| <code dir="ltr">{commands.mcpRevoke}</code> | แทนที่ตัวยึดตำแหน่งด้วย ID แบบเต็มเพื่อเพิกถอนโทเค็น |
+| <code dir="ltr">{commands.mcpOff}</code> | หยุดรับการเรียกใหม่และเก็บโทเค็นไว้ |
+
+แอปที่มีโทเค็นทำงานแทนคุณได้ในทุกพื้นที่ทำงาน รวมถึงอนุมัติคำขอ ใช้เทอร์มินัลส่วนตัวและออกโทเค็นแยกให้แต่ละแอปที่เชื่อถือ ในเครื่องเดียวกันให้ใช้ URL ที่แสดง เช่น <code dir="ltr">{mcp.local}</code> ในไคลเอนต์ Streamable HTTP และส่ง <code dir="ltr">{mcp.header}</code> ทุกครั้งที่ส่งคำขอ อย่าใส่โทเค็นใน URL
+
+<details>
+<summary>เชื่อมต่อจากคอมพิวเตอร์เครื่องอื่นหรือคลาวด์</summary>
+
+เปลี่ยนโฮสต์ ชื่อผู้ใช้ และพอร์ตในตัวอย่าง ดูพอร์ตด้วย <code dir="ltr">{commands.mcpStatus}</code> เรียกใช้คำสั่งนี้ในอีกเครื่องและเปิด SSH ค้างไว้เพื่อใช้ URL ในเครื่องเดียวกัน
+
+<Code code={mcp.forward} lang="bash" />
+
+สำหรับไคลเอนต์บนคลาวด์ที่รองรับโทเค็น Bearer ให้ใช้ HTTPS เช่น <code dir="ltr">{mcp.remote}</code> หากดีมอนทำงานบนเซิร์ฟเวอร์ Linux สาธารณะ ให้ส่งต่อเฉพาะเส้นทาง MCP อย่าเปิดพอร์ตเบราว์เซอร์หรือพอร์ตควบคุมสู่สาธารณะ เลือกหนึ่งตัวอย่าง โดยใส่โค้ด Nginx ในบล็อกเซิร์ฟเวอร์ HTTPS ที่มีอยู่
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+หากดีมอนอยู่ที่บ้าน ให้เรียกใช้คำสั่งนี้ที่บ้านเพื่อเชื่อมต่อกับพร็อกซีข้างต้นผ่าน SSH ตั้งให้ฝั่งเซิร์ฟเวอร์รับฟังเฉพาะที่อยู่ลูปแบ็ก
+
+<Code code={mcp.reverse} lang="bash" />
+
+หรือใช้กฎต่อไปนี้กับ [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) ที่จัดการในเครื่องที่รันดีมอน บริการที่ยุติการเชื่อมต่อ TLS อ่านโทเค็นได้ จึงควรใช้บริการที่เชื่อถือและไม่บันทึกข้อมูลรับรอง ปิดเส้นทางก่อนปิด MCP หรืออุโมงค์เพื่อไม่ให้โปรเซสอื่นรับโทเค็นผ่านพอร์ตที่ว่างลง
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

@@ -21,6 +21,39 @@ const websiteUrl = `${site.origin}${site.websiteBase}`;
 
 export const productName = site.productName;
 
+// External MCP uses the URL returned by apps/daemon/src/mcp/external/mod.rs.
+// The port in apps/daemon/PROTOCOL.md is an example. The OS chooses the actual port.
+const mcpHost = `${loopback}:49237`;
+const mcpSite = "mcp.example.com";
+const mcpPath = "/mcp";
+export const mcp = {
+  local: `http://${mcpHost}${mcpPath}`,
+  header: "Authorization: Bearer <token>",
+  remote: `https://${mcpSite}${mcpPath}`,
+  forward: `ssh -N -o ExitOnForwardFailure=yes -L ${mcpHost}:${mcpHost} alex@server.example.com`,
+  reverse: `ssh -N -o ExitOnForwardFailure=yes -R ${mcpHost}:${mcpHost} alex@server.example.com`,
+  caddy: `${mcpSite} {
+    handle ${mcpPath} {
+        reverse_proxy ${mcpHost} {
+            header_up Host {upstream_hostport}
+        }
+    }
+    respond 404
+}`,
+  nginx: `location = ${mcpPath} {
+    proxy_pass http://${mcpHost};
+    proxy_set_header Host $proxy_host;
+    proxy_read_timeout 90s;
+}`,
+  cloudflare: `ingress:
+  - hostname: ${mcpSite}
+    path: ^${mcpPath}$
+    service: http://${mcpHost}
+    originRequest:
+      httpHostHeader: ${mcpHost}
+  - service: http_status:404`,
+};
+
 export const commands = {
   // `--proto '=https' --tlsv1.2` keeps curl on https and a current TLS version while it fetches the script.
   install: `curl --proto '=https' --tlsv1.2 -fsSL ${websiteUrl}install.sh | sh`,
@@ -49,6 +82,13 @@ export const commands = {
   directList: "octoboardd direct list",
   directOff: "octoboardd direct off",
   directRevoke: "octoboardd direct revoke <device-id>",
+  // External access commands from apps/daemon/src/cli/external_mcp.rs.
+  mcpOn: "octoboardd mcp on",
+  mcpStatus: "octoboardd mcp status",
+  mcpCreate: 'octoboardd mcp token create "My app"',
+  mcpList: "octoboardd mcp token list",
+  mcpRevoke: "octoboardd mcp token revoke <id>",
+  mcpOff: "octoboardd mcp off",
   address: "octoboardd address",
   browserOn: "octoboardd browser on",
   browserOff: "octoboardd browser off",

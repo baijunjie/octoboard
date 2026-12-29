@@ -4,7 +4,7 @@ description: "Các lệnh của octoboardd trên máy chủ Linux, máy Mac và 
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd là chương trình chạy {productName} (ứng dụng gọi nó là daemon). Trên máy chủ Linux, bạn tự cài và khởi động nó. Trên máy Mac hoặc máy tính Windows, nó nằm sẵn trong ứng dụng, ứng dụng khởi động nó khi mở và dừng nó khi thoát. Các lệnh giống nhau trên cả ba, trừ những điểm khác dưới đây.
 
@@ -28,6 +28,48 @@ Chạy các lệnh với tư cách người dùng đang chạy {productName}. C�
 | <code dir="ltr">{commands.status}</code> | Cho biết octoboardd có đang chạy hay không. |
 | <code dir="ltr">{commands.stop}</code> | Dừng octoboardd, việc này làm gián đoạn mọi phiên; bạn có thể tiếp tục từng phiên khi octoboardd chạy lại. Nếu có công việc đang chạy, lệnh liệt kê công việc ấy và không dừng gì cả; <code dir="ltr">{commands.stopForce}</code> vẫn dừng dù thế nào. |
 | <code dir="ltr">{commands.restart}</code> | Chỉ dành cho máy chủ Linux. Khởi động lại octoboardd và giữ mọi phiên tiếp tục chạy; nếu có phiên bị gián đoạn, lệnh liệt kê các phiên đó và hỏi trước. Địa chỉ trình duyệt vẫn như cũ. |
+
+<span id="mcp-cli"></span>
+
+### Truy cập MCP
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Bật truy cập cục bộ và hiện URL. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Kiểm tra trạng thái và địa chỉ. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Cấp mã thông báo cho ứng dụng. Hãy lưu ngay vì mã chỉ hiện một lần. |
+| <code dir="ltr">{commands.mcpList}</code> | Liệt kê tên và ID, ẩn giá trị bí mật. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Thay phần giữ chỗ bằng ID đầy đủ để thu hồi mã. |
+| <code dir="ltr">{commands.mcpOff}</code> | Ngừng nhận lệnh gọi mới và giữ các mã. |
+
+Mỗi mã cho phép ứng dụng thay mặt bạn thao tác trong mọi không gian làm việc, kể cả phê duyệt yêu cầu. Dùng cửa sổ dòng lệnh riêng tư và cấp mã riêng cho từng ứng dụng đáng tin cậy. Trên cùng máy, dùng URL đã hiện (ví dụ <code dir="ltr">{mcp.local}</code>) với Streamable HTTP và gửi <code dir="ltr">{mcp.header}</code> trong mỗi yêu cầu. Không đưa mã vào URL.
+
+<details>
+<summary>Kết nối từ máy khác hoặc đám mây</summary>
+
+Thay tên máy, người dùng và cổng trong ví dụ. Xem cổng bằng <code dir="ltr">{commands.mcpStatus}</code>. Chạy lệnh sau trên máy kia và giữ kết nối SSH để dùng cùng URL cục bộ.
+
+<Code code={mcp.forward} lang="bash" />
+
+Với ứng dụng đám mây hỗ trợ mã Bearer, hãy dùng HTTPS, ví dụ <code dir="ltr">{mcp.remote}</code>. Nếu daemon chạy trên máy chủ Linux công khai, chỉ chuyển tiếp đường dẫn MCP. Giữ kín cổng trình duyệt và cổng điều khiển. Chọn một ví dụ. Đặt đoạn Nginx trong khối máy chủ HTTPS hiện có.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Nếu daemon chạy ở nhà, hãy chạy lệnh này tại đó để kết nối với proxy qua SSH. Phía máy chủ chỉ lắng nghe trên địa chỉ loopback.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Hoặc dùng các quy tắc sau cho [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) được quản lý cục bộ trên máy chạy daemon. Dịch vụ kết thúc TLS có thể đọc mã. Chỉ dùng dịch vụ đáng tin cậy và không ghi nhật ký thông tin xác thực. Tắt tuyến công khai trước khi đóng MCP hoặc đường hầm để tiến trình khác không nhận mã trên cổng vừa được giải phóng.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

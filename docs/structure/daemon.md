@@ -90,7 +90,11 @@ a control connection opened with the launch key (`src/cli/control.rs`). `direct`
 control socket helper for Direct connection status, enablement, pairing and revocation. Its `client.rs` checks the
 generation and capability and reads correlated replies. Its `pairing.rs` keeps interactive comparisons on the
 issuing connection and takes scripted decisions over private stdin. Both `direct pair` and `connection` render
-terminal QR codes with `src/cli/connection.rs`'s `qr_lines`. `stop` first asks the running daemon what a stop would interrupt
+terminal QR codes with `src/cli/connection.rs`'s `qr_lines`.
+`mcp` management subcommands (`src/cli/external_mcp.rs`) use the same launch-key control connection to manage
+the external listener and tokens through the desktop settings panel's private requests. Both `mcp` management
+and `direct` locate the running daemon through `find_for_access` in `src/cli/succession.rs`.
+`stop` first asks the running daemon what a stop would interrupt
 (`POST /stop-check`, answered by `coordinator/stop_check.rs`, which counts what the application's quit confirmation
 counts and mirrors the UI's `quitHolders`; the asking and the refusal's wording are `src/cli/stop_guard.rs`) and refuses
 without `--force`; the desktop application's own copy of `octoboardd` (macOS) starts and quits the application instead of
@@ -130,7 +134,8 @@ once it is gone; where its ordinary stop is refused, `uninstall` has it make tha
 each item and each result. `uninstall.rs` reaches the daemon, `systemctl` and `loginctl` through the `Host` trait and
 the paths through `Installation`, so its tests inject them. No client connection and no MCP tool reaches it.
 The CLI modes other processes start are `hook`, `channel`, `git-ref`, `gate-hook`, `guard-hook`, `status-line`,
-`agent-helper`, `mcp`, `connector` and `holder`: their dispatch, with the user's modes, is `src/cli/mod.rs`, and their code is
+`agent-helper`, `mcp --session …`, `connector` and `holder`. `src/cli/mod.rs` dispatches both groups of modes and
+parses the session MCP arguments as `StdioBridge`. The code for the modes started by other processes is in
 `src/cli/hook.rs` (`hook`), `src/adapter/helper.rs` and a provider's `AgentProvider::run_helper` (`agent-helper`),
 `src/cli/channel.rs` (`channel`), a provider's `StatusLine` (`status-line`; `src/cli/mod.rs` only finds the provider's
 and hands over, Claude Code's is `src/adapter/claude/status_line.rs`), `src/session_git_hooks/` (`git-ref`, `gate-hook`),
@@ -174,7 +179,7 @@ listening), call the daemon its owner record names with its recorded key (`src/s
   and starts no runtime.
 - `status-line` — the status line a provider that declares `Capabilities::status_line` injects (`--provider <id>`):
   posts the context window to `POST /context-window/:session` and runs the user's own status line with the same input.
-- `mcp` — the MCP server each adapter registers for a session: speaks MCP on stdin/stdout and forwards tool calls to
+- `mcp --session …` — the MCP server each adapter registers for a session: speaks MCP on stdin/stdout and forwards tool calls to
   `POST /mcp/:token`; on answering its first `tools/list` it posts `{"listed": true}` there too, which the route
   (`server::callbacks::mcp`) takes as no call and notes with `AppState::note_mcp_tools_listed`.
 - `connector` — the stdio server a launch gives a session in place of a connector's remote server that signs in with OAuth
@@ -1355,7 +1360,8 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
 - `src/mcp/` — the MCP servers for sessions and external connectors. The session server uses the catalogue in
   `src/session_tools/`.
   - `external/` serves the independent loopback Streamable HTTP `/mcp` endpoint with user authority. `mod.rs` owns
-    the listener and token lifecycle. `restore` runs at daemon startup and `manage` handles the private management
+    the listener and token lifecycle and shares its token name and secret-format validation with the CLI.
+    `restore` runs at daemon startup and `manage` handles the private management
     requests admitted by `src/server/control/mod.rs`. `src/store/external_mcp.rs` persists the listener settings
     and token digests. `catalogue.rs` explicitly selects the user tools, and `tools.rs` uses the shared MCP reads
     and sends user operations through `coordinator::handle_for_connector`, which can wait for an agent launch to finish.

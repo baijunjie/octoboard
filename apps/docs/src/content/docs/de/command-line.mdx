@@ -4,7 +4,7 @@ description: "Die octoboardd-Befehle auf einem Linux-Server, einem Mac und einem
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd ist das Programm, das {productName} ausführt (die App nennt es den Hintergrunddienst). Auf einem Linux-Server installierst und startest du es selbst. Auf einem Mac oder einem Windows-PC steckt es in der App, die es beim Öffnen startet und beim Beenden stoppt. Seine Befehle sind auf allen dreien gleich, abgesehen von den Unterschieden unten.
 
@@ -28,6 +28,48 @@ Führe die Befehle als der Benutzer aus, der {productName} ausführt. Sie wirken
 | <code dir="ltr">{commands.status}</code> | Sagt, ob octoboardd läuft. |
 | <code dir="ltr">{commands.stop}</code> | Beendet octoboardd und unterbricht damit jede Sitzung; du kannst jede davon fortsetzen, sobald octoboardd wieder läuft. Ist Arbeit im Gange, listet er diese Arbeit auf und beendet nichts; <code dir="ltr">{commands.stopForce}</code> beendet es trotzdem. |
 | <code dir="ltr">{commands.restart}</code> | Nur Linux-Server. Startet octoboardd neu und lässt alle Sitzungen weiterlaufen; würden einige unterbrochen, listet er sie auf und fragt vorher nach. Die Browser-Adresse bleibt gleich. |
+
+<span id="mcp-cli"></span>
+
+### MCP-Zugriff
+
+| Befehl | Was er tut |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | Lokalen Zugriff aktivieren und URL anzeigen. |
+| <code dir="ltr">{commands.mcpStatus}</code> | Status und Adresse prüfen. |
+| <code dir="ltr">{commands.mcpCreate}</code> | Token für eine App ausstellen. Speichere es sofort, es erscheint nur einmal. |
+| <code dir="ltr">{commands.mcpList}</code> | Namen und IDs ohne Tokenwerte anzeigen. |
+| <code dir="ltr">{commands.mcpRevoke}</code> | Platzhalter durch die vollständige ID ersetzen, um das Token zu widerrufen. |
+| <code dir="ltr">{commands.mcpOff}</code> | Neue Aufrufe stoppen und Tokens behalten. |
+
+Mit dem Token kann eine App in allen Arbeitsbereichen in deinem Namen handeln und Anfragen genehmigen. Erstelle in einem privaten Terminal für jede vertrauenswürdige App ein eigenes Token. Verwende auf demselben Rechner mit Streamable HTTP die angezeigte URL (etwa <code dir="ltr">{mcp.local}</code>) und sende bei jeder Anfrage <code dir="ltr">{mcp.header}</code>. Ein Token gehört nie in die URL.
+
+<details>
+<summary>Von einem anderen Rechner oder aus der Cloud verbinden</summary>
+
+Ersetze Hostnamen, Benutzer und Port in den Beispielen. Den Port zeigt <code dir="ltr">{commands.mcpStatus}</code> an. Führe auf dem zweiten Rechner diesen Befehl aus und nutze bei offener SSH-Verbindung dieselbe lokale URL.
+
+<Code code={mcp.forward} lang="bash" />
+
+Für Cloud-Clients mit Bearer-Token brauchst du HTTPS, etwa <code dir="ltr">{mcp.remote}</code>. Läuft der Hintergrunddienst auf einem öffentlichen Linux-Server, leite nur den MCP-Pfad weiter. Halte Browser- und Steuerport privat. Wähle eine Variante. Das Nginx-Beispiel gehört in einen vorhandenen HTTPS-Serverblock.
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+Läuft der Hintergrunddienst zu Hause, verbinde ihn von dort per SSH mit diesem Proxy. Binde den Port auf dem Server nur an die Loopback-Adresse.
+
+<Code code={mcp.reverse} lang="bash" />
+
+Alternativ kannst du auf dem Rechner mit dem Hintergrunddienst diese Regeln für einen lokal verwalteten [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) verwenden. Der Dienst am TLS-Endpunkt kann das Token lesen. Nutze einen vertrauenswürdigen Dienst ohne Protokollierung von Zugangsdaten. Deaktiviere die Route vor dem Schließen von MCP oder Tunnel, damit kein anderer Prozess am freien Port Tokens empfängt.
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

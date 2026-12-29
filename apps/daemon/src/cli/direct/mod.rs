@@ -14,7 +14,7 @@ use clap::{Args, Subcommand};
 use serde_json::json;
 
 use super::background::{not_running, NOT_RUNNING, RESTART_WAIT};
-use super::succession::{find_for_direct, Found};
+use super::succession::{find_for_access, Found};
 use client::{Client, Device, Status};
 
 #[derive(Args)]
@@ -187,7 +187,7 @@ fn execute(options: Options) -> Result<i32> {
         clear: clear_input,
         heartbeat: HEARTBEAT,
     };
-    let found = find_for_direct(RESTART_WAIT);
+    let found = find_for_access(RESTART_WAIT);
     let Some(owner) = owner(found)? else {
         eprintln!("{} for this user", not_running());
         return Ok(NOT_RUNNING);

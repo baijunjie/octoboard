@@ -4,7 +4,7 @@ description: "Linux सर्वर, Mac और Windows PC पर octoboardd क
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
+import { commands, mcp, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd वह प्रोग्राम है जो {productName} को चलाता है (ऐप इसे डेमन कहता है)। Linux सर्वर पर आप इसे खुद इंस्टॉल करके शुरू करते हैं। Mac या Windows PC पर यह ऐप के भीतर ही आता है; ऐप खुलने पर इसे शुरू करता है और बंद होने पर इसे रोक देता है। इसकी कमांड तीनों पर एक जैसी हैं, सिवाय नीचे बताए अंतरों के।
 
@@ -28,6 +28,48 @@ octoboardd वह प्रोग्राम है जो {productName} को
 | <code dir="ltr">{commands.status}</code> | बताती है कि octoboardd चल रहा है या नहीं। |
 | <code dir="ltr">{commands.stop}</code> | octoboardd को बंद करती है, जिससे हर सेशन में रुकावट आती है; octoboardd के दोबारा चलने पर आप हर सेशन फिर से शुरू कर सकते हैं। अगर कोई काम चल रहा है, तो यह उसे सूची में दिखाती है और कुछ बंद नहीं करती; <code dir="ltr">{commands.stopForce}</code> फिर भी बंद कर देती है। |
 | <code dir="ltr">{commands.restart}</code> | केवल Linux सर्वर पर। octoboardd को रीस्टार्ट करती है और हर सेशन को चालू रखती है; अगर कुछ सेशन में रुकावट आएगी, तो उन्हें सूची में दिखाकर पहले पूछती है। ब्राउज़र पता वही रहता है। |
+
+<span id="mcp-cli"></span>
+
+### MCP ऐक्सेस
+
+| कमांड | यह क्या करती है |
+| --- | --- |
+| <code dir="ltr">{commands.mcpOn}</code> | लोकल ऐक्सेस चालू करें और URL देखें। |
+| <code dir="ltr">{commands.mcpStatus}</code> | सेवा की स्थिति और पता देखें। |
+| <code dir="ltr">{commands.mcpCreate}</code> | ऐप के लिए टोकन बनाएँ। इसे अभी सेव करें क्योंकि यह सिर्फ़ एक बार दिखता है। |
+| <code dir="ltr">{commands.mcpList}</code> | गुप्त मान के बिना नाम और आईडी देखें। |
+| <code dir="ltr">{commands.mcpRevoke}</code> | टोकन रद्द करने के लिए प्लेसहोल्डर की जगह पूरी आईडी डालें। |
+| <code dir="ltr">{commands.mcpOff}</code> | नए कॉल रोकें और टोकन सहेजकर रखें। |
+
+हर टोकन से ऐप सभी वर्कस्पेस में आपकी ओर से काम कर सकता है और अनुरोध मंज़ूर कर सकता है। निजी टर्मिनल में हर भरोसेमंद ऐप के लिए अलग टोकन बनाएँ। उसी कंप्यूटर पर Streamable HTTP क्लाइंट में दिखाया गया URL (जैसे <code dir="ltr">{mcp.local}</code>) इस्तेमाल करें और हर अनुरोध में <code dir="ltr">{mcp.header}</code> भेजें। URL में कभी टोकन न डालें।
+
+<details>
+<summary>दूसरे कंप्यूटर या क्लाउड से कनेक्ट करें</summary>
+
+उदाहरण में होस्ट, उपयोगकर्ता और पोर्ट बदलें। पोर्ट देखने के लिए <code dir="ltr">{commands.mcpStatus}</code> चलाएँ। दूसरे कंप्यूटर पर यह कमांड चलाएँ और वही लोकल URL इस्तेमाल करने के लिए SSH कनेक्शन खुला रखें।
+
+<Code code={mcp.forward} lang="bash" />
+
+Bearer टोकन स्वीकार करने वाले क्लाउड क्लाइंट के लिए HTTPS इस्तेमाल करें, जैसे <code dir="ltr">{mcp.remote}</code>। अगर डेमन सार्वजनिक Linux सर्वर पर चलता है तो सिर्फ़ MCP पाथ फ़ॉरवर्ड करें। ब्राउज़र और कंट्रोल पोर्ट निजी रखें। कोई एक उदाहरण चुनें। Nginx का कोड मौजूदा HTTPS सर्वर ब्लॉक में डालें।
+
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+<Code code={mcp.caddy} lang="text" />
+
+[Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+<Code code={mcp.nginx} lang="nginx" />
+
+अगर डेमन घर पर चलता है तो SSH से ऊपर दिए गए प्रॉक्सी तक पहुँचने के लिए वहीं यह कमांड चलाएँ। सर्वर पर सिर्फ़ लूपबैक पते पर सुनें।
+
+<Code code={mcp.reverse} lang="bash" />
+
+आप डेमन वाले कंप्यूटर पर स्थानीय रूप से प्रबंधित [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) में ये नियम भी इस्तेमाल कर सकते हैं। TLS कनेक्शन समाप्त करने वाली सेवा टोकन पढ़ सकती है। भरोसेमंद सेवा चुनें और लॉग में क्रेडेंशियल न रखें। MCP या टनल बंद करने से पहले रूट बंद करें ताकि खाली पोर्ट पर किसी और प्रोसेस को टोकन न मिले।
+
+<Code code={mcp.cloudflare} lang="yaml" />
+
+</details>
 
 <span id="direct-cli"></span>
 

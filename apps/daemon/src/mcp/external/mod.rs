@@ -57,9 +57,18 @@ pub(crate) async fn restore(state: &Arc<AppState>) {
     }
 }
 
-fn token_name(input: &str) -> Result<String> {
+pub(crate) const TOKEN_NAME_LIMIT: usize = 100;
+const TOKEN_PREFIX: &str = "obmcp_";
+
+pub(crate) fn valid_secret(secret: &str) -> bool {
+    secret
+        .strip_prefix(TOKEN_PREFIX)
+        .is_some_and(request_guard::is_key)
+}
+
+pub(crate) fn token_name(input: &str) -> Result<String> {
     let name = validate::required_text("name", input)?;
-    validate::check_text_length("name", &name, 100)?;
+    validate::check_text_length("name", &name, TOKEN_NAME_LIMIT)?;
     Ok(name)
 }
 
@@ -106,7 +115,7 @@ pub(crate) async fn manage(
         }
         RequestBody::IssueExternalMcpToken { name } => {
             let name = token_name(&name)?;
-            let token = format!("obmcp_{}", request_guard::generate_key()?);
+            let token = format!("{TOKEN_PREFIX}{}", request_guard::generate_key()?);
             state.store.issue_external_mcp_token(
                 &name,
                 &Sha256::digest(token.as_bytes()),
@@ -215,12 +224,7 @@ async fn authorize(State(endpoint): State<Endpoint>, mut request: Request, next:
     else {
         return unauthorized();
     };
-    if values.next().is_some()
-        || !scheme.eq_ignore_ascii_case("Bearer")
-        || !token
-            .strip_prefix("obmcp_")
-            .is_some_and(request_guard::is_key)
-    {
+    if values.next().is_some() || !scheme.eq_ignore_ascii_case("Bearer") || !valid_secret(token) {
         return unauthorized();
     }
     let grant = Grant(Sha256::digest(token.as_bytes()).into());
