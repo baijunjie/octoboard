@@ -175,7 +175,12 @@ final class AcceptanceTerminalUITests: AcceptanceTestCase {
     choosePanel("Files")
     menu(on: button("README.md"))
     tapMenuItem("Add as context")
+    eventually("Add as context did not uncover the composer with the added path") {
+      self.composer.isHittable && (self.composer.value as? String ?? "").contains("README.md")
+    }
 
+    tap("More")
+    choosePanel("Files")
     tap("attachments")
     tap("Sample.swift")
     app.navigationBars["Sample.swift"].waitOrFail()
@@ -185,10 +190,10 @@ final class AcceptanceTerminalUITests: AcceptanceTestCase {
     element("Select all").waitOrFail().tap()
     if !element("Quote").waitForExistence(timeout: 1) { start.tap() }
     element("Quote").waitOrFail().tap()
-    composer.waitOrFail()
-    eventually("The message does not hold the file and the quote") {
+    eventually("Quote did not uncover the composer with the file and the quote") {
       let message = self.composer.value as? String ?? ""
-      return message.contains("README.md") && message.contains("> func sample() -> Int { 42 }")
+      return self.composer.isHittable && message.contains("README.md")
+        && message.contains("> func sample() -> Int { 42 }")
     }
   }
 

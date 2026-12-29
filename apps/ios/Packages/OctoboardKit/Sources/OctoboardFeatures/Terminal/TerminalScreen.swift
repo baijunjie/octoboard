@@ -17,6 +17,7 @@ enum TerminalCover: Equatable {
 
 /// The terminal surface and connection covers shared by sessions and shells.
 struct TerminalScreen: View {
+  var reveal = ComposerReveal()
   @State private var quoted: SessionComposer?
   let client: DeviceClient
   let stream: TerminalStream
@@ -112,7 +113,7 @@ struct TerminalScreen: View {
     .toastSheet(
       item: $linkedFile,
       onDismiss: {
-        quoted?.viewerFocusPending = true
+        if let quoted { reveal(quoted, focus: true) }
         quoted = nil
       }
     ) { file in

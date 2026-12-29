@@ -108,6 +108,41 @@ private let projectPanels = PanelAvailability(
     #expect(state.panel == nil)
   }
 
+  @Test func addingToTheComposerClosesAPanelCoveringItsSession() throws {
+    var state = try withProjectSession()
+    state.detailSession = "s1"
+    state.togglePanel(.files)
+
+    let revealed = state.revealComposer(for: "s1", panelCoversSession: true)
+    #expect(revealed)
+    #expect(state.panel == nil)
+    #expect(state.detailSession == "s1")
+  }
+
+  @Test func addingToTheComposerKeepsAPanelBesideItsSession() throws {
+    var state = try withProjectSession()
+    state.detailSession = "s1"
+    state.togglePanel(.files)
+    let showing = state
+
+    let revealed = state.revealComposer(for: "s1", panelCoversSession: false)
+    #expect(revealed)
+    #expect(state == showing)
+  }
+
+  @Test func addingToTheComposerOfAPreviousSessionLeavesTheCurrentSessionAndPanelAlone() throws {
+    var state = try withProjectSession()
+    let other = try session(F.session(id: "s2", workspace: "c1", project: "p1", title: ""))
+    state.select(other)
+    state.detailSession = other.id
+    state.togglePanel(.files)
+    let showing = state
+
+    let revealed = state.revealComposer(for: "s1", panelCoversSession: true)
+    #expect(!revealed)
+    #expect(state == showing)
+  }
+
   @Test func aPushedPageUsesOnlyAnEmptyColumnUnlessTheReportWasClosed() throws {
     var state = try withProjectSession()
     state.detailSession = "s1"

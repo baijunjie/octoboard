@@ -521,10 +521,11 @@ these differences:
   replaces the send action.
   While the session is working, **Stop** takes the last spot when the draft is empty and sits beside the
   primary action when there is a draft or a queue edit.
-- **Text from elsewhere**: **Quote** in the conversation view's editing menu writes into the composer, keyboard focus
-  going to the field; the app has no Quote into the terminal. The Files panel offers **Add as context** in a row's
-  menu, and the file viewer **Quote** in its More menu, only while the session selected in the sidebar is the panel's
-  project's and shows a composer; they write into that session's composer. The viewer's Quote opens the file's text in
-  a sheet where the part to quote is selected, then quoted with Quote in the sheet's toolbar or in the selection's
-  menu. After the viewer's Quote and Add as context, VoiceOver says that the text was added to the message, which is
-  out of view behind the panel.
+- **Text from elsewhere**. **Quote** in the conversation view's editing menu writes into the composer and focuses
+  the field. The app has no Quote into the terminal. For project files, the selected session must belong to that
+  project and have a composer. **Add as context** in a file or folder's menu in the Files panel appends its path
+  to the draft. VoiceOver announces the addition. **Quote** in the file viewer's selection menu appends the selected
+  text as a block quote, closes the viewer and places keyboard focus at the end of the draft.
+  After either action, a panel covering the session closes to show the draft. A panel beside the session stays open.
+  This also applies to files opened from links in the Terminal panel. If the selected session has changed, the app
+  leaves the current session and its panel in place.

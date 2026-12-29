@@ -110,6 +110,13 @@ public struct NavigationState: Equatable, Sendable {
     panel = nil
   }
 
+  @discardableResult
+  public mutating func revealComposer(for session: String, panelCoversSession: Bool) -> Bool {
+    guard detailSession == session else { return false }
+    if panelCoversSession { panel = nil }
+    return true
+  }
+
   public var owner: PaneOwner?
   public var panel: PanelKind?
   /// The panel last shown per kind of owner, used when swiping from the session.

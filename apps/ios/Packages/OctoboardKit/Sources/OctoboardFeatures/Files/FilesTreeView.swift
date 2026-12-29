@@ -101,6 +101,7 @@ private struct RowMenu: ViewModifier {
   var open: (FilesRoute) -> Void
   @Environment(\.localizer) private var l
   @Environment(\.toasts) private var toasts
+  var reveal = ComposerReveal()
   @Environment(\.composerInput) private var composerInput
 
   func body(content: Content) -> some View {
@@ -115,6 +116,7 @@ private struct RowMenu: ViewModifier {
       if let composerInput {
         Button {
           composerInput.addContext(FilePaths.displayed(path), announcing: l.app("composer.addedToMessage"))
+          reveal(composerInput.composer, focus: false)
         } label: {
           Label(l.shared("browser.addAsContext"), lucide: .messageSquarePlus)
         }

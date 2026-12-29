@@ -262,6 +262,7 @@ private struct NarrowLayout: View {
   @ViewBuilder private var panelPage: some View {
     if let kind = navigation.panel, let owner = client.store.existing(navigation.owner) {
       PanelPage(client: client, navigation: $navigation, owner: owner, kind: kind, close: closePanel)
+        .environment(\.panelCoversSession, true)
         .environment(\.selectedSessionID, navigation.detailSession)
         .environment(\.viewerNavigation, viewerNavigation)
     }
@@ -423,6 +424,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
       let separate = layout != .covering && !navigation.panelDetail
       PanelContent(client: client, kind: panel, owner: owner, pageChange: panelSwipe)
         .id(owner)
+        .environment(\.panelCoversSession, !separate)
         .environment(\.panelHasNavigationBar, separate)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The clip that keeps a sliding page inside the panel also keeps its background from under the bar.

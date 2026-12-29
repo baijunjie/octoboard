@@ -47,16 +47,12 @@ private struct LocalFilesPanel: View {
 private struct FilesScreen: View {
   let client: DeviceClient
   @Bindable var model: FilesModel
-  @Environment(\.viewerNavigation) private var viewerNavigation
+  var reveal = ComposerReveal()
   @State private var quoted: SessionComposer?
 
   private func revealQuote() {
-    defer { quoted = nil }
-    guard let quoted, let navigation = viewerNavigation?.binding,
-      navigation.wrappedValue.detailSession == quoted.session
-    else { return }
-    navigation.wrappedValue.panel = nil
-    quoted.viewerFocusPending = true
+    if let quoted { reveal(quoted, focus: true) }
+    quoted = nil
   }
 
   @State private var path: [FilesRoute] = []

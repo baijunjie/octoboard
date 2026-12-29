@@ -59,6 +59,22 @@ final class PanelsUITests: UITestCase {
   }
 
   @MainActor
+  func testAddContextRevealsSession() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+    openFiles()
+    let folder = button("Sources").waitOrFail()
+    let draft = app.textViews["Message to the session"]
+    XCTAssertTrue(draft.isOutOfReach)
+    menu(on: folder)
+    tapMenuItem("Add as context")
+
+    eventually("The session did not show the added folder") {
+      draft.isHittable && (draft.value as? String ?? "").contains("Sources")
+    }
+    XCTAssertTrue(folder.isOutOfReach)
+  }
+
+  @MainActor
   func testCollapseTargetsTheFilteredTree() {
     openFiles()
     button("Sources").waitOrFail()

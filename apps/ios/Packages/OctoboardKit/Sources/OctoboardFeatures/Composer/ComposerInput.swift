@@ -29,4 +29,17 @@ struct ComposerInput {
 
 extension EnvironmentValues {
   @Entry var composerInput: ComposerInput? = nil
+  @Entry var panelCoversSession = false
+}
+
+@MainActor
+struct ComposerReveal: DynamicProperty {
+  @Environment(\.viewerNavigation) private var navigation
+  @Environment(\.panelCoversSession) private var covered
+
+  func callAsFunction(_ composer: SessionComposer, focus: Bool) {
+    guard navigation?.binding.wrappedValue.revealComposer(for: composer.session, panelCoversSession: covered) == true
+    else { return }
+    if focus { composer.viewerFocusPending = true }
+  }
 }
