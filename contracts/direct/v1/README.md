@@ -12,7 +12,7 @@ Tell the owner before enablement and both clients before connecting that the int
 
 ## Encoding and limits
 
-- Use the indicated definition in the closed draft 2020-12 schema for each channel. Reject extra or duplicate members, invalid UTF-8, lone surrogates, non-integer numbers, unknown variants and other versions. Require canonical unpadded base64url (decode then re-encode identically), exact sizes and safe integers. Times are Unix milliseconds. Bound the raw input before decoding. A deadline is exclusive. Allow up to 30,000 ms of relative wall-clock skew for remote timestamps. For a validity interval [start,end), require start − 30,000 ≤ local wall time < end + 30,000. An upper bound measured from receipt also allows that skew once. Never add skew to the issuer’s own expiry, a signed lifetime difference or a local elapsed timer. Expire at the earliest applicable bound. Use monotonic elapsed time including sleep, abort on wake if unavailable or time continuity was lost. Clock estimates never authorize a peer. If the observed timestamps indicate more than 30 seconds of skew, stop and prompt the user to check the date and time on both devices and, if self-hosted, the service. Where expiry and clock skew cannot be distinguished, include that suggestion without claiming the clock is wrong.
+- Use the indicated definition in the closed draft 2020-12 schema for each channel, except for the local-only signal constraints in [Local introduction for saved grants](#local-introduction-for-saved-grants). Reject extra or duplicate members, invalid UTF-8, lone surrogates, non-integer numbers, unknown variants and other versions. Require canonical unpadded base64url (decode then re-encode identically), exact sizes and safe integers. Times are Unix milliseconds. Bound the raw input before decoding. A deadline is exclusive. Allow up to 30,000 ms of relative wall-clock skew for remote timestamps. For a validity interval [start,end), require start − 30,000 ≤ local wall time < end + 30,000. An upper bound measured from receipt also allows that skew once. Never add skew to the issuer’s own expiry, a signed lifetime difference or a local elapsed timer. Expire at the earliest applicable bound. Use monotonic elapsed time including sleep, abort on wake if unavailable or time continuity was lost. Clock estimates never authorize a peer. If the observed timestamps indicate more than 30 seconds of skew, stop and prompt the user to check the date and time on both devices and, if self-hosted, the service. Where expiry and clock skew cannot be distinguished, include that suggestion without claiming the clock is wrong.
 - `J(x)` is UTF-8 [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical JSON, with no BOM or trailing newline. `F(p,x)` concatenates ASCII `octoboard-direct/v1/`, ASCII purpose p, one NUL byte and J(x). `H` is SHA-256. Sign with pure [Ed25519](https://www.rfc-editor.org/rfc/rfc8032#section-5.1) (32 raw public bytes, 64 signature bytes), strictly verifying key encodings and signatures. A signed object excludes exactly its own top-level signature unless specified otherwise. Compare secrets and HMAC-SHA256 tags in constant time. All keys, nonces, challenges and opaque handles use independent OS cryptographic randomness, 32 bytes for each seed or random value except for the explicitly marked client nonce below.
 - Validate **every** Ed25519 public key before use or persistence, including invitations, rooms, admission keys, identities, TLS leaves, pins, keys loaded from storage and those derived from seeds. Require canonical point decoding and exact re-encoding per [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032#section-5.1.3). Require a nonidentity point in the prime-order subgroup. Reject invalid encodings, off-curve points, all small-order points (including all-zero bytes and the identity) and mixed-order points. Use a maintained library with checked decoding, explicit identity rejection and a full subgroup check. Rejecting only small-order points is insufficient. A successful signature check alone does not validate a key.
 - `origin` is exactly `wss://` plus a lowercase ASCII DNS hostname (A-labels, 1–63 bytes per label, letters/digits and interior hyphens, at least two labels, at most 253 bytes total) and optionally a decimal port 1–65535 other than 443 with no leading zero. Reject IP literals, trailing dot or slash, credentials, paths, query, fragments, percent escapes, redirects and non-canonical input. Require normal system TLS chain and hostname verification for that origin, including self-hosting. Never substitute a default or follow an operator-supplied address. The default is supplied by the deployment.
@@ -80,6 +80,31 @@ pins and approval flow stay unchanged. No registration, address or hint survives
   limits with the separate purpose `LAN probe`. After both proofs give this path a 100 ms head start when
   available, then race the public paths under the original deadline. All paths use the same mutual TLS,
   single selection, authorization, cancellation and revocation rules.
+
+## Local introduction for saved grants
+
+A reconnect can independently discover the computer without STUN or the introduction service. This path is
+unavailable for enrollment. The service-assisted path above stays compatible with older peers.
+
+1. While enabled with a saved grant, announce one DNS-SD instance under `_octoboard._tcp.local.`. The instance
+   label is `ob-` followed by the first 16 bytes of SHA-256 of the raw computer public key as lowercase hex.
+   The SRV target is that label under `.local.`. Publish the temporary TCP port and no identifying TXT data.
+   Observers can correlate this stable label across networks. Treat every discovery result as untrusted.
+2. Apply the single-hop IPv4 subnet and port checks above to the TCP peer, using the route to that peer.
+   The computer sends the 32-byte SHA-256 fingerprint of its temporary TLS leaf and a 64-byte Ed25519
+   signature by its identity over ASCII `Octoboard Direct local TLS v1`, a zero octet and the fingerprint.
+   Verify against the saved computer pin. Establish TLS 1.3 on that socket with SNI `direct.invalid`, that exact
+   leaf and CertificateVerify. Only then send the 32 raw room bytes inside TLS to select a live registration.
+3. Exchange the four signed signals inside TLS, each preceded by a two-byte big-endian length (1–4096).
+   Require reconnect mode, the saved room and keys, fresh attempts and proofs, and empty candidate lists
+   on this channel only. The signal schema in `wire.schema.json` retains the WSS minimum of one candidate.
+   Use the LAN marker, challenges, encrypted endpoint and probes above, selecting the
+   local interface by the TCP peer. Require the decrypted computer IP to match the TCP peer.
+4. Allow up to four seconds for local discovery and QUIC readiness within the overall dial deadline.
+   Only start a service-assisted attempt if this fails or times out. A successful local introduction
+   consumes no matched-client allowance. Computer registration continues independently.
+   Only one ready channel may receive SELECT. Resume, authorization, version checks and revocation apply
+   unchanged. Failure of DNS-SD or local transport alone cannot change a grant.
 
 ## Version negotiation
 

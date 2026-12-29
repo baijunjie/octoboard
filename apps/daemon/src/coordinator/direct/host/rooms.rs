@@ -152,6 +152,7 @@ impl Service {
             }
             (claim.enabled.clone(), claim.host.devices.clone())
         };
+        self.discover(enabled.clone());
         self.watch_network(enabled);
         for row in rows {
             self.spawn_room(state, row);
@@ -248,14 +249,17 @@ impl Service {
     }
 
     pub(super) fn spawn_room(self: &Arc<Self>, state: &Arc<AppState>, row: Device) {
+        let (tx, rx) = tokio::sync::mpsc::channel(2);
         let (live, identity) = {
-            let claim = self.live.lock().unwrap();
-            let Some(room) = claim.rooms.get(&row.grant.device) else {
-                return;
-            };
+            let mut claim = self.live.lock().unwrap();
             if !claim.host.devices.iter().any(|d| d.grant == row.grant) {
                 return;
             }
+            let Some(room) = claim.rooms.get_mut(&row.grant.device) else {
+                return;
+            };
+            room.local = Some(tx);
+            self.room_added.notify_one();
             (
                 room.live.clone(),
                 claim
@@ -275,7 +279,8 @@ impl Service {
             tokio::select! {
                 biased;
                 () = live.cancelled() => {}
-                _ = worker.run(identity) => {}
+                _ = worker.run(identity.clone()) => {}
+                _ = worker.local(&identity,rx) => {}
             }
         });
     }
@@ -335,6 +340,36 @@ impl Reconnect {
         })
         .await
         .unwrap_or(Err(Error::Permission))
+    }
+
+    async fn local(
+        &self,
+        identity: &(Id, String),
+        mut incoming: tokio::sync::mpsc::Receiver<Box<dyn Mailbox>>,
+    ) {
+        let mut registration = None;
+        while let Some(mut mail) = incoming.recv().await {
+            if registration.is_none() {
+                registration = self.load_registration(identity).await.ok();
+            }
+            let Some(reg) = registration.as_mut() else {
+                continue;
+            };
+            let outcome = tokio::time::timeout(
+                Duration::from_secs(12),
+                reg.accept(
+                    &mut *mail,
+                    &*self.service.network,
+                    self,
+                    CancellationToken::new(),
+                ),
+            )
+            .await;
+            if let Ok(Ok(Incoming::Ready(session))) = outcome {
+                self.service
+                    .serve(&self.state, &self.row, self.live.child_token(), session);
+            }
+        }
     }
 
     async fn run(&self, identity: (Id, String)) {

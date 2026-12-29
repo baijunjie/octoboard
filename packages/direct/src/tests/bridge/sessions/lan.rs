@@ -170,3 +170,239 @@ async fn the_public_route_still_works_with_an_unusable_lan_or_an_old_worker() {
             .await;
     }
 }
+
+#[cfg(not(target_os = "ios"))]
+mod offline {
+    use super::*;
+    use crate::offline::{Listener, TEST_ADDRESS};
+
+    struct NoRendezvous;
+
+    impl Network for NoRendezvous {
+        fn local_discovery(&self) -> bool {
+            true
+        }
+
+        fn connect<'a>(
+            &'a self,
+            _: &'a str,
+            _: [u8; 32],
+            _: String,
+        ) -> BoxFuture<'a, Result<Box<dyn Mailbox>>> {
+            Box::pin(async { Err(Error::Discovery) })
+        }
+
+        fn servers(&self) -> BoxFuture<'_, Result<Servers>> {
+            panic!("offline reconnect must not ask for STUN servers")
+        }
+    }
+
+    async fn paired() -> (Peers, Grant) {
+        let peers = Peers::new().await;
+        let (host, grant, client) = peers.pair().await;
+        client.close();
+        drop(host);
+        (peers, grant)
+    }
+
+    async fn reconnect_local(
+        peers: &Peers,
+        grant: Grant,
+        authority: &dyn Authority,
+    ) -> (Result<Box<dyn Session>>, Result<Incoming>) {
+        let mut registration = peers.registration();
+        let (mut listener, address) = Listener::test_bind(peers.private.clone()).await.unwrap();
+        let network = Arc::new(NoRendezvous);
+        let client = DirectClient::new(peers.client.store.clone(), network.clone());
+        tokio::join!(
+            TEST_ADDRESS.scope(
+                Some(address),
+                client.reconnect(grant.clone(), CancellationToken::new())
+            ),
+            async {
+                let (room, mut mailbox) = listener.accept().await.unwrap();
+                assert_eq!(room, grant.room);
+                registration
+                    .accept(
+                        &mut *mailbox,
+                        &*network,
+                        authority,
+                        CancellationToken::new(),
+                    )
+                    .await
+            }
+        )
+    }
+
+    #[tokio::test]
+    async fn reconnects_and_exchanges_stream_data_with_no_rendezvous_or_stun() {
+        TEST_LOCAL
+            .scope(
+                Ipv4Addr::LOCALHOST,
+                within(async {
+                    let (peers, grant) = paired().await;
+                    let (client, host) = reconnect_local(&peers, grant.clone(), &peers.store).await;
+                    let Incoming::Ready(host) = host.unwrap() else {
+                        panic!("the existing pairing must reconnect without approval")
+                    };
+                    let client = client.unwrap();
+                    assert_eq!(host.connection.remote().ip(), Ipv4Addr::LOCALHOST);
+                    assert!(peers.store.0.lock().unwrap().as_ref().unwrap().grant == grant);
+                    send_stream(&host, client.as_ref()).await;
+                }),
+            )
+            .await;
+    }
+
+    struct Revoked;
+
+    impl Authority for Revoked {
+        fn authorize(&self) -> BoxFuture<'_, Result<()>> {
+            Box::pin(async { Err(Error::Revoked) })
+        }
+
+        fn commit<'a>(
+            &'a self,
+            _: Option<&'a Grant>,
+            _: &'a ComputerGrant,
+        ) -> BoxFuture<'a, Result<()>> {
+            panic!("a revoked pairing must not be committed")
+        }
+    }
+
+    #[tokio::test]
+    async fn offline_reconnect_requires_current_host_authorization() {
+        TEST_LOCAL
+            .scope(
+                Ipv4Addr::LOCALHOST,
+                within(async {
+                    let (peers, grant) = paired().await;
+                    let (client, host) = reconnect_local(&peers, grant, &Revoked).await;
+                    assert_eq!(host.err(), Some(Error::Revoked));
+                    assert!(client.is_err());
+                }),
+            )
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_discovered_computer_with_the_wrong_identity_receives_no_room() {
+        TEST_LOCAL
+            .scope(
+                Ipv4Addr::LOCALHOST,
+                within(async {
+                    let (peers, grant) = paired().await;
+                    let private = Registration::generate_identity().unwrap();
+                    let (mut stranger, address) = Listener::test_bind(private).await.unwrap();
+                    let client =
+                        DirectClient::new(peers.client.store.clone(), Arc::new(NoRendezvous));
+                    tokio::select! {
+                        biased;
+                        incoming = stranger.accept() => {
+                            incoming.unwrap();
+                            panic!("a different computer received the saved room");
+                        }
+                        result = TEST_ADDRESS.scope(
+                            Some(address),
+                            client.reconnect(grant, CancellationToken::new()),
+                        ) => assert_eq!(result.err(), Some(Error::Discovery)),
+                    }
+                }),
+            )
+            .await;
+    }
+
+    struct PublicRoute(Arc<Persistent>);
+
+    impl Network for PublicRoute {
+        fn local_discovery(&self) -> bool {
+            true
+        }
+
+        fn connect<'a>(
+            &'a self,
+            origin: &'a str,
+            computer: [u8; 32],
+            authorization: String,
+        ) -> BoxFuture<'a, Result<Box<dyn Mailbox>>> {
+            self.0.connect(origin, computer, authorization)
+        }
+
+        fn servers(&self) -> BoxFuture<'_, Result<Servers>> {
+            self.0.servers()
+        }
+    }
+
+    #[tokio::test]
+    async fn resumes_via_rendezvous_when_local_discovery_finds_nothing() {
+        within(async {
+            let (peers, grant) = paired().await;
+            let mut registration = peers.registration();
+            let mut mailbox = registration
+                .register(&*peers.service, &CancellationToken::new())
+                .await
+                .unwrap();
+            let client = DirectClient::new(
+                peers.client.store.clone(),
+                Arc::new(PublicRoute(peers.service.clone())),
+            );
+            let (client, host) = tokio::join!(
+                TEST_ADDRESS.scope(None, client.reconnect(grant, CancellationToken::new())),
+                registration.accept(
+                    &mut *mailbox,
+                    &*peers.service,
+                    &peers.store,
+                    CancellationToken::new(),
+                )
+            );
+            let Incoming::Ready(host) = host.unwrap() else {
+                panic!("the existing pairing must reconnect without approval")
+            };
+            send_stream(&host, client.unwrap().as_ref()).await;
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn cancellation_closes_a_local_introduction_waiting_for_the_computer() {
+        TEST_LOCAL
+            .scope(
+                Ipv4Addr::LOCALHOST,
+                within(async {
+                    let (peers, grant) = paired().await;
+                    let (mut listener, address) =
+                        Listener::test_bind(peers.private.clone()).await.unwrap();
+                    let admission = peers.store.0.lock().unwrap().as_ref().unwrap().admission;
+                    let client =
+                        DirectClient::new(peers.client.store.clone(), Arc::new(NoRendezvous));
+                    let cancel = CancellationToken::new();
+                    let (client, ()) = tokio::join!(
+                        TEST_ADDRESS.scope(
+                            Some(address),
+                            client.reconnect(grant.clone(), cancel.clone()),
+                        ),
+                        async {
+                            loop {
+                                let (room, mut mailbox) = listener.accept().await.unwrap();
+                                if room != grant.room {
+                                    continue;
+                                }
+                                let text = mailbox.receive().await.unwrap();
+                                crate::signal::Signal::receive(
+                                    &text,
+                                    crate::Role::Client,
+                                    admission,
+                                )
+                                .unwrap();
+                                cancel.cancel();
+                                assert_eq!(mailbox.receive().await.err(), Some(Error::Discovery));
+                                break;
+                            }
+                        }
+                    );
+                    assert_eq!(client.err(), Some(Error::Cancelled));
+                }),
+            )
+            .await;
+    }
+}

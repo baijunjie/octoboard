@@ -64,6 +64,17 @@ impl Certificate {
         })
     }
 
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn local_server(&self) -> Result<rustls::ServerConfig> {
+        let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .map_err(|_| Error::Identity)?
+            .with_no_client_auth()
+            .with_cert_resolver(self.credential.clone());
+        config.send_tls13_tickets = 0;
+        Ok(config)
+    }
+
     pub fn fingerprint(&self) -> [u8; 32] {
         self.fingerprint
     }

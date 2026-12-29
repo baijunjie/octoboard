@@ -18,7 +18,8 @@ pub fn public_log_target(target: &str) -> bool {
     !matches!(
         target.split("::").next(),
         Some(
-            "quinn"
+            "mdns_sd"
+                | "quinn"
                 | "quinn_proto"
                 | "quinn_udp"
                 | "rustls"
@@ -42,6 +43,7 @@ pub(crate) mod signal;
 pub use invitation::{DeviceKind, Grant, Profile, SecretLink, Target};
 pub use signal::{Mailbox, Network};
 pub(crate) mod lan;
+pub mod offline;
 pub(crate) mod path;
 pub(crate) mod streams;
 pub(crate) mod stun;

@@ -52,21 +52,35 @@ Changes to the affected devices require fresh confirmation. Neither action chang
 
 ### Direct on the same local network
 
-During pairing and reconnection, Direct tries a local route first when the app, target computer and
-connection service support it and both devices report the same public IPv4 address in their signed
-offers. Existing pairings work without a new invitation. Even on the same Wi-Fi, both devices need
-the connection service and STUN. Direct never scans the network or broadcasts to find devices.
+**Already paired devices can reconnect without internet access.** Both ends must support local
+discovery, Direct must be enabled on the computer and the pairing must still be valid. The connection
+service can show as offline. No new invitation, connection service or STUN lookup is needed for this
+route. Sharing a Wi-Fi network is only enough if it allows discovery and traffic between the devices.
 
-After verifying the client's proof, the computer can send its private IPv4 address and temporary UDP
-port encrypted for that client. The connection service sees the public candidates and whether the
-computer sent this information, but cannot read the private address or port. **A valid invitation can
-reveal this address and port to its holder before approval.** Access still requires the owner's approval
-for a new pairing. Both routes enforce the same identity checks and revocations.
+With at least one pairing, the enabled computer advertises one Bonjour (mDNS) service on eligible
+local networks. The announcement exposes its local address, temporary TCP port and a stable label
+derived from its public key. Observers can recognize the computer across networks. The announcement
+contains no device names or pairing list. The client verifies the computer against its saved key
+before sending the pairing identifier over an encrypted connection. Both ends check the saved
+identities and the computer enforces revocations. Discovery alone grants no access.
 
-For the local route, each device accepts only another private IPv4 host on its own subnet (RFC 1918,
-prefix length 8 to 30) and a port of 1024 or higher. Local packets have a TTL of 1.
-The local route gets a 100 ms head start, then public routes compete within the same time limit.
-If the local route is unavailable or unsupported, Direct can still connect over a public route.
+On reconnect, the app first allows up to four seconds to find the computer locally and establish
+a secure route. It contacts the connection service only if this attempt fails or times out.
+A successful local reconnect uses no client matching quota. The computer still registers with
+the service in the background for remote connections. Those registrations count separately.
+
+**New pairings require the connection service and STUN**, even on the same Wi-Fi. An existing
+pairing can also use these services, including when either end lacks local discovery support.
+When the app, computer and service support a local route and both signed offers report the same
+public IPv4 address, the computer can send its private IPv4 address and temporary UDP port encrypted
+for the client after verifying its proof. The service sees the public candidates and whether the
+computer sent this information, but cannot read the private address or port. **A valid invitation
+can reveal this address and port to its holder before approval.** New access still requires the
+owner's approval. This local route gets a 100 ms head start over public routes.
+
+For either local route, each device accepts only another private IPv4 host on its own subnet
+(RFC 1918, prefix length 8 to 30) and a port of 1024 or higher. Local data packets have a TTL of 1.
+If local connections are blocked, Direct can still use a public route through service-assisted discovery.
 
 ## MCP
 

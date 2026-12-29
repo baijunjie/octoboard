@@ -18,6 +18,11 @@ use crate::{
 };
 
 pub trait Mailbox: Send {
+    /// A dedicated local introduction has no public candidates.
+    fn local_peer(&self) -> Option<SocketAddr> {
+        None
+    }
+
     /// Whether this service can forward an encrypted LAN endpoint on the last proof.
     fn supports_lan(&self) -> bool {
         false
@@ -47,6 +52,11 @@ pub trait Mailbox: Send {
 }
 
 pub trait Network: Sync + Send {
+    /// Custom transports opt in to opening sockets on the local network.
+    fn local_discovery(&self) -> bool {
+        false
+    }
+
     /// Only for an explicit reopen or manual retry. Automated attempts and
     /// network changes must respect the service delay.
     fn reopened(&self, _origin: &str, _computer: [u8; 32]) {}
@@ -265,13 +275,20 @@ impl Signal {
     }
 
     pub fn check_offer(&self, trust: Trust<'_>) -> Result<(Offer, u16)> {
+        self.check_route(trust, false)
+    }
+    pub fn check_route(&self, trust: Trust<'_>, offline: bool) -> Result<(Offer, u16)> {
         let Body::Offer(body) = &self.body else {
             return Err(Error::Invalid);
         };
         require(
             body.kind == "offer"
                 && body.max_version > 0
-                && (1..=2).contains(&body.candidates.len()),
+                && if offline {
+                    matches!(trust, Trust::Reconnect { .. }) && body.candidates.is_empty()
+                } else {
+                    (1..=2).contains(&body.candidates.len())
+                },
         )?;
         let public_key = key(&body.identity)?;
         let bytes = self.offer_bytes()?;
@@ -460,12 +477,16 @@ impl Attempt<'_> {
     pub async fn introduce(
         &self,
         mail: &mut dyn Mailbox,
-        servers: Servers,
+        network: &dyn Network,
         first: Option<(Offer, u16)>,
         retry: Option<&mut Retry<'_>>,
     ) -> Result<IntroductionPaths> {
         let certificate = tls::Certificate::generate()?;
-        let paths = stun::gather(servers).await?;
+        let paths = if mail.local_peer().is_some() {
+            Vec::new()
+        } else {
+            stun::gather(network.servers().await?).await?
+        };
         let (peer, exchange, remote_max, lan) = self
             .authenticate(mail, &certificate, &paths, first, retry)
             .await?;
@@ -504,6 +525,7 @@ impl Attempt<'_> {
         );
         let offer = Signal::offer(&self.context, &local, self.identity, self.trust.secret())?
             .signed(self.admission)?;
+        let offline = mail.local_peer().is_some();
         let (remote, remote_max) = if let Some(first) = first {
             discovery::validate_offer(&local, &first.0, paths)?;
             mail.send(offer).await?;
@@ -513,7 +535,7 @@ impl Attempt<'_> {
             let remote = self
                 .receive(mail, Role::Computer, None)
                 .await?
-                .check_offer(self.trust)?;
+                .check_route(self.trust, offline)?;
             discovery::validate_offer(&local, &remote.0, paths)?;
             remote
         };
@@ -549,7 +571,7 @@ impl Attempt<'_> {
                 .check_proof(remote.public_key, &exchange)?;
             let mut sealed = None;
             if requested && mail.supports_lan() {
-                if let Some((path, value)) = setup.prepare(None).await {
+                if let Some((path, value)) = setup.prepare_route(None, mail.local_peer()).await {
                     sealed = value;
                     local_path = Some(path);
                 }
@@ -563,7 +585,10 @@ impl Attempt<'_> {
                 .check_proof(remote.public_key, &exchange)?;
             mail.complete().await?;
             if let Some(value) = sealed {
-                local_path = setup.prepare(Some(&value)).await.map(|(path, _)| path);
+                local_path = setup
+                    .prepare_route(Some(&value), mail.local_peer())
+                    .await
+                    .map(|(path, _)| path);
             }
         }
         let peer = Peer {
@@ -592,11 +617,35 @@ pub(crate) struct IntroductionPaths {
     cancel: CancellationToken,
 }
 
+pub(crate) struct Prepared {
+    ready: path::Ready,
+    role: Role,
+    exchange: [u8; 32],
+    peer: [u8; 32],
+    remote_max: u16,
+    cancel: CancellationToken,
+}
+
+impl Prepared {
+    pub async fn select(self) -> Result<Selected> {
+        if self.cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let selected = self.ready.select(self.role).await?;
+        Ok(Selected {
+            connection: Connection::new(selected, self.cancel.child_token()),
+            exchange: self.exchange,
+            peer: self.peer,
+            remote_max: self.remote_max,
+        })
+    }
+}
+
 impl IntroductionPaths {
-    pub async fn select<F: std::future::Future<Output = Result<()>>>(
+    pub async fn prepare<F: std::future::Future<Output = Result<()>>>(
         self,
         authorize: impl Fn() -> F,
-    ) -> Result<Selected> {
+    ) -> Result<Prepared> {
         let Self {
             lan,
             certificate,
@@ -607,7 +656,7 @@ impl IntroductionPaths {
             deadline,
             cancel,
         } = self;
-        let selected = path::race(
+        let ready = path::best(
             paths,
             lan,
             &peer,
@@ -616,8 +665,10 @@ impl IntroductionPaths {
             authorize,
         )
         .await?;
-        Ok(Selected {
-            connection: Connection::new(selected, cancel.child_token()),
+        Ok(Prepared {
+            ready,
+            role: peer.local_role,
+            cancel,
             exchange,
             peer: peer.public_key,
             remote_max,

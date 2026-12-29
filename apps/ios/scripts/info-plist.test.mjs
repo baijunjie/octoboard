@@ -49,3 +49,7 @@ test("every purpose string is translated into every language, its English the on
     assert.equal(localizations.en.stringUnit.value, english, key);
   }
 });
+
+test("Bonjour can resolve the Direct service advertised by paired computers", () => {
+  assert.match(read("App/Info.plist"), /<key>NSBonjourServices<\/key>\s*<array>\s*<string>_octoboard\._tcp<\/string>\s*<\/array>/);
+});

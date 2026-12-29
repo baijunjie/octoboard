@@ -2,6 +2,7 @@
 //! roster changes with admission. Neither a network wait nor a key store call holds it.
 pub(crate) mod cleanup;
 mod keys;
+mod local;
 mod pairing;
 mod rooms;
 mod sessions;
@@ -172,6 +173,7 @@ impl Caller {
 }
 
 struct Room {
+    local: Option<local::Sender>,
     live: CancellationToken,
     connected: usize,
     online: bool,
@@ -195,6 +197,7 @@ pub(crate) struct Service {
     tasks: TaskTracker,
     stopping: CancellationToken,
     live: Mutex<Live>,
+    room_added: tokio::sync::Notify,
     registration: Mutex<tokio::time::Instant>,
     changed: tokio::sync::watch::Sender<u64>,
     retry_released: tokio::sync::watch::Sender<()>,
@@ -222,6 +225,7 @@ impl Live {
         self.rooms.insert(
             device,
             Room {
+                local: None,
                 live: self.enabled.child_token(),
                 connected: 0,
                 online: false,
@@ -333,6 +337,7 @@ fn install_with(
         keys: Keys::new(data, &state.store),
         tasks: TaskTracker::new(),
         stopping: CancellationToken::new(),
+        room_added: tokio::sync::Notify::new(),
         registration: Mutex::new(tokio::time::Instant::now()),
         changed: tokio::sync::watch::channel(0).0,
         retry_released: tokio::sync::watch::channel(()).0,

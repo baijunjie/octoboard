@@ -187,13 +187,17 @@ impl DirectClient {
         }
     }
 
-    async fn dial(&self, attempt: &Attempt<'_>, expires_at: i64) -> Result<Decision> {
+    async fn dial(
+        &self,
+        attempt: &Attempt<'_>,
+        expires_at: i64,
+    ) -> Result<crate::signal::Prepared> {
         let client = encode(attempt.admission.verifying_key().to_bytes());
         let authorization =
             attempt
                 .context
                 .admission(Role::Client, &client, attempt.admission, expires_at)?;
-        let mut mail = self
+        let mail = self
             .network
             .connect(
                 &attempt.context.origin,
@@ -201,20 +205,28 @@ impl DirectClient {
                 authorization,
             )
             .await?;
+        self.establish(attempt, mail).await
+    }
+
+    async fn establish(
+        &self,
+        attempt: &Attempt<'_>,
+        mut mail: Box<dyn crate::Mailbox>,
+    ) -> Result<crate::signal::Prepared> {
         mail.expect_proof_by(attempt.deadline);
-        let servers = self.network.servers().await?;
-        let paths = attempt.introduce(&mut *mail, servers, None, None).await?;
+        let paths = attempt
+            .introduce(&mut *mail, &*self.network, None, None)
+            .await?;
         drop(mail);
-        let selected = paths
-            .select(|| async {
+        paths
+            .prepare(|| async {
                 if attempt.cancel.is_cancelled() {
                     Err(Error::Cancelled)
                 } else {
                     Ok(())
                 }
             })
-            .await?;
-        Decision::new(selected, true).await
+            .await
     }
 }
 
@@ -282,7 +294,8 @@ impl Client for DirectClient {
                     deadline,
                     cancel: cancel.child_token(),
                 };
-                let mut decision = self.dial(&attempt, started + life.min(30_000)).await?;
+                let prepared = self.dial(&attempt, started + life.min(30_000)).await?;
+                let mut decision = Decision::new(prepared.select().await?, true).await?;
                 let code = decision
                     .enroll(profile, permanent, &invite.secret.0)
                     .await?;
@@ -360,7 +373,24 @@ impl Client for DirectClient {
                     deadline,
                     cancel: cancel.child_token(),
                 };
-                let mut decision = self.dial(&attempt, started + 30_000).await?;
+                let public = self.dial(&attempt, started + 30_000);
+                let prepared = if self.network.local_discovery() {
+                    let local = async {
+                        let mail = crate::offline::connect(&grant).await?;
+                        let mut local = Attempt {
+                            context: attempt.context.clone(),
+                            cancel: attempt.cancel.child_token(),
+                            ..attempt
+                        };
+                        local.context.attempt = crate::lan::attempt()?;
+                        self.establish(&local, mail).await
+                    };
+                    crate::offline::local_first(local, public).await?
+                } else {
+                    public.await?
+                };
+                // Only the winner may send SELECT or resume the grant.
+                let mut decision = Decision::new(prepared.select().await?, true).await?;
                 if let Err(error) = decision.resume(grant.device).await {
                     if error == Error::Revoked {
                         id.revoke();

@@ -263,6 +263,8 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 
 [`packages/direct`](../../packages/direct/README.md) owns peer authentication, discovery and QUIC.
 `src/coordinator/direct/host/` owns registration, invitation decisions, session lifetime and cleanup.
+Its [`local.rs`](../../apps/daemon/src/coordinator/direct/host/local.rs) runs the computer's DNS-SD listener and hands
+local introductions to the matching room worker in `rooms.rs`.
 `src/server/direct/` supplies the control credential check and the restricted router for paired
 control, terminal and loopback upgrades. `src/authority.rs` validates loopback targets. The forward in
 `src/server/direct/loopback.rs` tracks the paired connection's admission and checks

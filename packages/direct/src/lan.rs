@@ -58,14 +58,14 @@ tokio::task_local! {
     pub(crate) static TEST_LOCAL: Ipv4Addr;
 }
 
-struct Subnet {
+pub(crate) struct Subnet {
     local: Ipv4Addr,
     mask: u32,
     own: Vec<Ipv4Addr>,
 }
 
 impl Subnet {
-    fn accepts(&self, addr: SocketAddr) -> bool {
+    pub(crate) fn accepts(&self, addr: SocketAddr) -> bool {
         let IpAddr::V4(ip) = addr.ip() else {
             return false;
         };
@@ -82,7 +82,7 @@ impl Subnet {
             && (ip.to_bits() ^ self.local.to_bits()) & self.mask == 0
     }
 
-    async fn discover(server: SocketAddr) -> Option<Self> {
+    pub(crate) async fn discover(server: SocketAddr) -> Option<Self> {
         #[cfg(test)]
         if let Ok(local) = TEST_LOCAL.try_with(|ip| *ip) {
             return local.is_loopback().then_some(Self {
@@ -100,8 +100,21 @@ impl Subnet {
         .ok()?
     }
 
+    pub(crate) fn interface(iface: &if_addrs::Interface) -> Option<Ipv4Addr> {
+        let IfAddr::V4(v4) = &iface.addr else {
+            return None;
+        };
+        let mask = v4.netmask.to_bits();
+        (iface.is_oper_up()
+            && !iface.is_p2p()
+            && v4.ip.is_private()
+            && (8..=30).contains(&mask.leading_ones())
+            && mask.leading_ones() == mask.count_ones())
+        .then_some(v4.ip)
+    }
+
     fn current(server: SocketAddr) -> Option<Self> {
-        // Ask the OS which interface it would use for our own STUN server.
+        // Ask the OS which interface it would use for this destination.
         // UDP connect here sets a route only and sends no datagram.
         let route = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
         route.connect(server).ok()?;
@@ -121,14 +134,11 @@ impl Subnet {
             .collect();
         let iface = interfaces
             .iter()
-            .find(|i| i.ip() == local && i.is_oper_up() && !i.is_p2p())?;
+            .find(|i| Self::interface(i) == Some(local))?;
         let IfAddr::V4(v4) = &iface.addr else {
             return None;
         };
         let mask = v4.netmask.to_bits();
-        if !(8..=30).contains(&mask.leading_ones()) || mask.leading_ones() != mask.count_ones() {
-            return None;
-        }
         Some(Self { local, mask, own })
     }
 }
@@ -179,12 +189,20 @@ fn open(key: &aead::LessSafeKey, exchange: &[u8; 32], encrypted: &str) -> Option
 }
 
 impl Setup<'_> {
-    pub async fn prepare(self, encrypted: Option<&str>) -> Option<(Path, Option<String>)> {
-        let local = self.local.candidates[0]?;
-        if local.ip() != self.remote.candidates[0]?.ip() {
-            return None;
-        }
-        let server = self.paths.iter().find(|path| path.mapped == local)?.server;
+    pub async fn prepare_route(
+        self,
+        encrypted: Option<&str>,
+        peer: Option<SocketAddr>,
+    ) -> Option<(Path, Option<String>)> {
+        let server = if let Some(addr) = peer {
+            addr
+        } else {
+            let local = self.local.candidates[0]?;
+            if local.ip() != self.remote.candidates[0]?.ip() {
+                return None;
+            }
+            self.paths.iter().find(|path| path.mapped == local)?.server
+        };
         let key = self.challenge.key(&self.remote.challenge, self.exchange)?;
         let subnet = Subnet::discover(server).await?;
         let socket = UdpSocket::bind((subnet.local, 0)).await.ok()?;
@@ -199,7 +217,7 @@ impl Setup<'_> {
             }
             Role::Client => {
                 let addr = open(&key, self.exchange, encrypted?)?;
-                if !subnet.accepts(addr) {
+                if !subnet.accepts(addr) || peer.is_some_and(|p| p.ip() != addr.ip()) {
                     return None;
                 }
                 (Some(addr), None)

@@ -112,7 +112,7 @@ pub(crate) fn validate_offer(local: &Offer, remote: &Offer, paths: &[Path]) -> R
     {
         return Err(Error::InvalidProof);
     }
-    if remote.candidates == [None, None] {
+    if (remote.candidates == [None, None]) != paths.is_empty() {
         return Err(Error::Candidate);
     }
     for (index, addr) in remote.candidates.iter().enumerate() {

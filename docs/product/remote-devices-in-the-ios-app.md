@@ -308,10 +308,13 @@ refuses is not sent again and again. The device row and the connection banner na
 Tap the row or choose **Try again** in the banner to retry immediately. The app asks again for what the
 connection needs, including a password or private key. If a failure stops automatic retries, tap the device row to reconnect.
 
-The first connection to a device on the local network makes iOS ask whether the app may use that network, explaining
-that the app connects to the remote devices the user adds there. The answer can be changed in the system's
-settings. The app does not look for devices itself, and it reports a connection that fails as a connection failure,
-without claiming that the permission was the cause.
+When reconnecting over Direct, the app uses Bonjour to look up the saved computer's service.
+The query can reveal which computer the app is looking for to others on the network. See
+"Direct on the same local network" in `docs/product/remote-access-settings.md`.
+
+iOS can ask for local network access on first use, including during discovery. The answer can be
+changed in the system's settings. The app reports a failed connection without assuming that the
+permission was the cause.
 
 ## This app's key
 

@@ -4,11 +4,23 @@ The daemon and desktop application use `octoboard-direct` as a Rust path depende
 
 ## Trust boundary
 
-The injected network supplies local STUN servers and a mailbox. The core derives the attempt binding and verifies admission, freshness, envelope signatures, pair MACs, pinned identities and proofs. Discovery and path selection share a 12-second deadline that includes system sleep. An internal STUN server may use a private address or a low port. Public peer candidates must satisfy the global unicast and port checks regardless of the STUN source.
+For service-assisted introductions, the injected network supplies local STUN servers and a mailbox. The core derives the attempt binding and verifies admission, freshness, envelope signatures, pair MACs, pinned identities and proofs. Discovery and path selection share a 12-second deadline that includes system sleep. An internal STUN server may use a private address or a low port. Public peer candidates must satisfy the global unicast and port checks regardless of the STUN source.
 
 The store loads a local Ed25519 PKCS#8 v2 identity with its public key and a trusted peer pin for reconnect. Missing pins fail closed. Never populate a trusted pin from an unverified introduction.
 
 The identity proofs bind the ordered offers, including fresh challenges, temporary certificate hashes and direct candidates. The endpoints finish the proof exchange before sending UDP probes. The computer keeps its registration across attempts. Each public path reuses one socket for STUN, signed probes and mutual TLS. A computer behind the same public IPv4 address can offer an encrypted private endpoint for the [single-hop LAN path](../../contracts/direct/v1/README.md#optional-single-hop-lan-path). The LAN socket is separate and starts 100 ms ahead of public paths when available. Each path verifies at most 16 probes and admits at most four handshakes. A remote close or an invalid probe cannot establish an identity mismatch. A local TLS verification failure is reported only if all paths fail. Only the client selects a path. There is no relay or retry of application writes.
+
+## Local introductions
+
+[`src/offline/`](src/offline/) owns DNS-SD discovery and the TLS mailbox for
+[local reconnects](../../contracts/direct/v1/README.md#local-introduction-for-saved-grants). The adapters are
+[`desktop.rs`](src/offline/desktop.rs) for daemon and desktop mDNS and [`ios.rs`](src/offline/ios.rs) for iOS
+Bonjour. [`lan.rs`](src/lan.rs) owns subnet checks and the single-hop UDP path shared with service-assisted
+introductions.
+
+- `Network::local_discovery` enables the local path for the standard `Rendezvous` network.
+- `offline::Listener::bind` publishes the computer's service and opens its local TLS listener.
+- `offline::Listener::accept` returns a room and its mailbox to the daemon for dispatch to the live grant.
 
 ## Native endpoints
 

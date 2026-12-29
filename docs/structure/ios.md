@@ -293,9 +293,11 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `connect()` and `disconnect()`, and a `LinkPrompter` the app supplies for the password or pasted key, a host key to
   confirm and an offer to start the daemon.
 - **Direct connection** uses `Direct.swift` for invitation lifetime, the protected spent-link ledger and typed errors.
-  `DirectBridge.swift` owns native callbacks and handles. `DirectKeychain.swift` keeps each grant and its keys
-  together, including protected version updates and revocation. Project generation stages the locked Rust
-  XCFramework and notices. The manifest always declares the binary. The host test script stages it before
+  `DirectBridge.swift` owns native callbacks and handles. The
+  [Direct transport](../../packages/direct/README.md#local-introductions) resolves saved computers through Bonjour,
+  with the service type declared in [`apps/ios/App/Info.plist`](../../apps/ios/App/Info.plist).
+  `DirectKeychain.swift` keeps each grant and its keys together, including protected version updates and revocation.
+  Project generation stages the locked Rust XCFramework and notices. The manifest always declares the binary. The host test script stages it before
   SwiftPM validation and uses the declarations in `DirectHeaders` and scripted peers at runtime.
   `PairDeviceView` routes both kinds of codes to the observable `DirectPairing` flow. `SavedDevices` removes
   orphaned keys after a successful list load, installs approved grants and starts a new SSH link

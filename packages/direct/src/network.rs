@@ -248,6 +248,10 @@ fn retry_after(value: &str) -> Option<Duration> {
 }
 
 impl Network for Rendezvous {
+    fn local_discovery(&self) -> bool {
+        true
+    }
+
     fn reopened(&self, origin: &str, computer: [u8; 32]) {
         self.resume(origin, computer);
     }

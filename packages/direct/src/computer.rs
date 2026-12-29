@@ -302,7 +302,8 @@ impl Registration {
                 remote_max: saved.grant.client_max,
             },
         };
-        let first = signal.check_offer(trust)?;
+        let offline = mail.local_peer().is_some();
+        let first = signal.check_route(trust, offline)?;
         let computer = self.identity.verifying_key().to_bytes();
         let room = self.room.verifying_key().to_bytes();
         require(![self.client, computer, room].contains(&first.0.public_key))?;
@@ -335,15 +336,19 @@ impl Registration {
                 Kind::Reconnect(saved) => Some(saved.grant.device),
                 Kind::Pair { .. } => None,
             };
-            let mut retry = resume.map(|_| crate::signal::Retry {
+            let mut retry = resume.filter(|_| !offline).map(|_| crate::signal::Retry {
                 used: &self.used,
                 next,
             });
             let paths = attempt
-                .introduce(mail, network.servers().await?, Some(first), retry.as_mut())
+                .introduce(mail, network, Some(first), retry.as_mut())
                 .await?;
             let establish = async {
-                let selected = paths.select(|| authority.authorize()).await?;
+                let selected = paths
+                    .prepare(|| authority.authorize())
+                    .await?
+                    .select()
+                    .await?;
                 let mut decision = Decision::new(selected, false).await?;
                 if let Some(device) = resume {
                     decision.expect_resume(device).await?;

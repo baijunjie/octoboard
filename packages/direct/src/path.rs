@@ -15,6 +15,7 @@ use crate::{
     Error, Result, Role,
 };
 
+const LAN_HEAD_START: Duration = Duration::from_millis(100);
 const PUNCH_INTERVAL: Duration = Duration::from_millis(200);
 const PUNCH_ATTEMPTS: usize = 8;
 #[cfg(test)]
@@ -42,7 +43,7 @@ pub(crate) struct Channel {
     pub connection: quinn::Connection,
 }
 
-struct Ready {
+pub(crate) struct Ready {
     channel: Channel,
     send: SendStream,
     recv: RecvStream,
@@ -50,7 +51,7 @@ struct Ready {
 
 impl Ready {
     // Only the client chooses. Never send SELECT on a second connection.
-    async fn select(mut self, role: Role) -> Result<Channel> {
+    pub(crate) async fn select(mut self, role: Role) -> Result<Channel> {
         if role == Role::Client {
             finish(&mut self.send, SELECT).await?;
             expect_end(&mut self.recv, ACCEPT).await?;
@@ -66,6 +67,7 @@ impl Ready {
     }
 }
 
+#[cfg(test)]
 pub(crate) async fn race<F: Future<Output = Result<()>>>(
     paths: Vec<Path>,
     lan: Option<crate::lan::Path>,
@@ -74,6 +76,20 @@ pub(crate) async fn race<F: Future<Output = Result<()>>>(
     deadline: Instant,
     authorize: impl Fn() -> F,
 ) -> Result<Channel> {
+    best(paths, lan, peer, cert, deadline, authorize)
+        .await?
+        .select(peer.local_role)
+        .await
+}
+
+pub(crate) async fn best<F: Future<Output = Result<()>>>(
+    paths: Vec<Path>,
+    lan: Option<crate::lan::Path>,
+    peer: &Peer,
+    cert: &Certificate,
+    deadline: Instant,
+    authorize: impl Fn() -> F,
+) -> Result<Ready> {
     let pin = tls::Pin::new(peer.fingerprint);
     let mut attempts = FuturesUnordered::new();
     let prefer_lan = lan.is_some();
@@ -102,7 +118,7 @@ pub(crate) async fn race<F: Future<Output = Result<()>>>(
         // Keep competing paths alive through reauthorization. Once SELECT
         // can be on the wire we must not choose another channel.
         drop(attempts);
-        return ready.select(peer.local_role).await;
+        return Ok(ready);
     }
     Err(pin.failure())
 }
@@ -165,7 +181,7 @@ async fn prepare(
         Route::Local(local) => local.open(peer).await?,
         Route::Public(udp, addr, prefer_lan) => {
             if prefer_lan {
-                tokio::time::sleep(Duration::from_millis(100)).await;
+                tokio::time::sleep(LAN_HEAD_START).await;
             }
             punch(&udp, addr, peer).await?;
             (udp, addr)
