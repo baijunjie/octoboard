@@ -379,9 +379,10 @@ In compact layouts:
 - Show the raised hand on the Sessions icon while any session on the current device is waiting. Keep the
   accessible count and omit the numeric badge.
 
-- In compact layouts put the workspace switcher on the leading side of the Sessions root toolbar. Keep New
-  session, Processes (only for a positive count) and the workspace menu on the trailing side, in that order.
-  Use system Back to return from a pushed session or archive. Use the same `SidebarText` for the centered
+- In the Sessions root on iPhone and iPad, keep global actions beside the Sessions title. Show Processes
+  there only for a positive count. Reserve the row below for the workspace switcher, New hub session and
+  the workspace menu. Use the same two rows in compact layouts and iPad columns.
+  In compact layouts use system Back to return from a pushed session or archive. Use the same `SidebarText` for the centered
   session title as in iPad columns.
   In iPad columns use `homeSidebarTitle` across all four tabs. Align the single-line headline with the leading
   edge of the sidebar content, mirroring in RTL. Keep the same inset, height and weight with or without an

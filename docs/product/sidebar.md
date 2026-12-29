@@ -11,10 +11,11 @@ What workspaces, projects and sessions are is in `docs/product/workspaces.md`, `
 `docs/product/sidebar-session-rows.md`, and the order it lists them in, with pinning, in
 `docs/product/order-of-projects-and-sessions.md`.
 
-In the native iOS app, the Sessions navigation bar shows the workspace switcher on the leading side. The trailing
-controls are **New hub session** (+), **Processes** and **More**, in that order. **Processes** appears only
-while processes are running, shows their count and opens the overview directly. **More** contains only workspace
-actions. Without a selected workspace, only **Processes** can appear on the trailing side. In compact windows, use Back to return to the list.
+On iPhone and iPad, **Processes** appears beside the **Sessions** title while background processes are running.
+Its badge counts running process trees across all workspaces on the connected device. Tapping it opens the
+processes overview. The row below holds the workspace switcher and, when a workspace is selected, just two
+actions at the trailing edge, **New hub session** (+) and **More**. **More** contains only workspace actions.
+In compact windows, use Back to return to the list.
 In the persistent iPad sidebar, **Hub sessions** and **Projects** stay expanded. Their headings show the
 counts without disclosure arrows. Right-hand panels remain available in the session.
 On both iPhone and iPad, dividers between projects start at the folder column. Within a project they start at the

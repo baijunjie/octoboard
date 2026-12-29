@@ -7,28 +7,20 @@ import Testing
 
 @MainActor
 @Suite struct WorkspaceMenuSummaryTests {
-  @Test func sidebarNameLeavesEachActionAnIndependentTarget() {
-    func nameWidth(_ width: CGFloat, processes: Bool = true, waiting: Bool = false) -> CGFloat {
-      SidebarView.workspaceNameWidth(
-        width: width, inSidebar: true, showsProcesses: processes, othersWaiting: waiting)
+  @Test func workspaceNameUsesTheWidthBesideTwoIndependentActions() {
+    func nameWidth(_ width: CGFloat, waiting: Bool = false) -> CGFloat {
+      SidebarView.workspaceNameWidth(width: width, othersWaiting: waiting)
     }
 
-    for width: CGFloat in [260, 320, 370, 400] {
-      #expect(nameWidth(width, processes: false) - nameWidth(width) == 44)
+    for width: CGFloat in [260, 320, 370, 390, 400] {
       #expect(nameWidth(width, waiting: true) < nameWidth(width))
       #expect(nameWidth(width, waiting: true) > 0)
     }
-    #expect(nameWidth(320) == 88)
-    #expect(nameWidth(320, waiting: true) == 73)
+    #expect(nameWidth(320) == 132)
+    #expect(nameWidth(320, waiting: true) == 117)
+    #expect(nameWidth(390) == 202)
     #expect(nameWidth(180) == 0)
     #expect(nameWidth(370) > nameWidth(320))
-  }
-
-  @Test func compactHeaderStillReservesTheProcessButtonInTheToolbar() {
-    #expect(
-      SidebarView.workspaceNameWidth(width: 390, inSidebar: false, showsProcesses: true, othersWaiting: false) == 56)
-    #expect(
-      SidebarView.workspaceNameWidth(width: 390, inSidebar: false, showsProcesses: false, othersWaiting: false) == 100)
   }
 
   @Test func countsEachUnarchivedSessionUnderItsWorkspace() throws {

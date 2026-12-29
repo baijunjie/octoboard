@@ -109,10 +109,11 @@ on its avatar is a **preview**:
 
 ## In the iOS app
 
-The iOS app has no rail: the workspaces are switched from the top of the sidebar, where the current workspace's avatar and
-name open a menu. A narrow iPad sidebar keeps the avatar and chevron and shows the name in the menu. Both the toolbar and the menu show each workspace's saved image, cropped to fill a rounded
-square. Transparent areas stay clear here and in the form preview. Only a missing or unreadable image falls back
-to the initial on the accent color. The toolbar avatar shows an
+On iPhone and iPad, tap the current workspace's avatar and name below the **Sessions** title to open the
+workspace menu. When space is tight, the switcher keeps the avatar and chevron visible and the menu shows
+the full name. Both the switcher and the menu show the saved image cropped to fill a rounded square.
+Transparent areas stay clear here and in the form preview. Only a missing or unreadable image falls back
+to the initial on the accent color. The switcher's avatar shows an
 orange hand or a white count on solid dark green at its top trailing corner. The menu lists every workspace in the
 order they were created, followed by **New workspace**. Each item shows the avatar and the workspace's name followed
 by the localized number of unarchived project and hub sessions in parentheses, including

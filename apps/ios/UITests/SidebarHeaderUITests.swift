@@ -44,8 +44,8 @@ final class SidebarHeaderUITests: UITestCase {
   func testOnlyTheSessionListShowsWorkspaceActions() {
     launch(["-demoDevice", "0"])
     assertSessionHeader()
-    XCTAssertEqual(app.navigationBars.buttons["New hub session"].exists, !usesHomeColumns)
-    XCTAssertEqual(app.navigationBars.buttons["Switch workspace"].exists, !usesHomeColumns)
+    XCTAssertFalse(app.navigationBars.buttons["New hub session"].exists)
+    XCTAssertFalse(app.navigationBars.buttons["Switch workspace"].exists)
     button(startingWith: "Review the iOS sidebar,").waitOrFail().tap()
     app.otherElements["Terminal input"].waitOrFail()
     XCTAssertFalse(button("Show sessions").exists)
@@ -55,37 +55,39 @@ final class SidebarHeaderUITests: UITestCase {
   }
 
   @MainActor
-  func testHeaderOpensProcessesBetweenNewSessionAndWorkspaceActions() {
+  func testHeaderOpensProcessesAboveWorkspaceActions() {
     launch(["-demoDevice", "0"] + largeTextArguments)
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      turnWindow(to: .portrait)
+    }
     expectSessionList()
     assertSessionHeader()
+    let bar = app.navigationBars["Sessions"].waitOrFail()
+    let processes = bar.buttons["Processes"].waitOrFail()
+    let switcher = button("Switch workspace").waitOrFail()
+    let add = button("New hub session").waitOrFail()
     let more = button("Actions for workspace \(isolated("Octoboard"))").waitOrFail()
-    let processes = button("Processes").waitOrFail()
+    let heading = app.staticTexts["Hub sessions (1)"].waitOrFail()
     eventually("The Processes button does not announce the running process count") {
       (processes.value as? String)?.contains("9 processes are running") == true
     }
     XCTAssertFalse((more.value as? String)?.contains("processes are running") == true)
-    XCTAssertLessThan(button("New hub session").frame.midX, processes.frame.midX)
-    XCTAssertLessThan(processes.frame.midX, more.frame.midX)
-    XCTAssertTrue(processes.isHittable && more.isHittable)
-    if usesHomeColumns {
-      let bar = app.navigationBars["Sessions"].waitOrFail()
-      let switcher = button("Switch workspace").waitOrFail()
-      let add = button("New hub session")
-      let heading = app.staticTexts["Hub sessions (1)"].waitOrFail()
-      XCTAssertGreaterThanOrEqual(add.frame.minX - switcher.frame.maxX, 7)
-      for action in [switcher, add, processes, more] {
-        XCTAssertGreaterThanOrEqual(action.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
-        XCTAssertEqual(action.frame.midY, processes.frame.midY, accuracy: 1)
-        XCTAssertGreaterThanOrEqual(action.frame.minY, bar.frame.maxY)
-        XCTAssertLessThanOrEqual(action.frame.maxY, heading.frame.minY)
-      }
-      XCTAssertEqual(add.frame.maxX, processes.frame.minX, accuracy: 1)
-      XCTAssertEqual(processes.frame.maxX, more.frame.minX, accuracy: 1)
-    } else {
-      XCTAssertTrue(app.navigationBars.buttons["Processes"].exists)
+    XCTAssertTrue(processes.isHittable)
+    XCTAssertLessThan(processes.frame.midY, switcher.frame.midY)
+    XCTAssertGreaterThanOrEqual(add.frame.minX - switcher.frame.maxX, 7)
+    for action in [switcher, add, more] {
+      XCTAssertTrue(action.isHittable)
+      XCTAssertGreaterThanOrEqual(action.frame.width, 44)
+      XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+      XCTAssertEqual(action.frame.midY, switcher.frame.midY, accuracy: 1)
+      XCTAssertGreaterThanOrEqual(action.frame.minY, bar.frame.maxY)
+      XCTAssertLessThanOrEqual(action.frame.maxY, heading.frame.minY)
     }
+    XCTAssertEqual(add.frame.maxX, more.frame.minX, accuracy: 1)
+    let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    screenshot.name = "Sessions header"
+    screenshot.lifetime = .keepAlways
+    self.add(screenshot)
     processes.tap()
     app.navigationBars["Processes"].waitOrFail()
     tap("Close")

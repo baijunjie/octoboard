@@ -113,7 +113,7 @@ struct DeviceScreen: View {
   }
 
   private var sidebar: some View {
-    SidebarView(width: windowSize.width, client: client, navigation: $navigation)
+    SidebarView(client: client, navigation: $navigation)
       .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(client: client) }
       .navigationBarTitleDisplayModeInline()
   }

@@ -10,7 +10,6 @@ import SwiftUI
 
 /// The Sessions tab root, shared by compact and wide windows.
 struct SidebarView: View {
-  let width: CGFloat
   let client: DeviceClient
   @Binding var navigation: NavigationState
   @Environment(\.localizer) private var l
@@ -34,24 +33,20 @@ struct SidebarView: View {
     let store = client.store
     let workspace = navigation.workspaceID.flatMap { store.workspaces[$0] }
     let count = processes.counts.map { ProcessOverview(counts: $0, store: store).total } ?? 0
-    let switcher = WorkspaceSwitcher(
-      client: client, navigation: $navigation, width: usesHomeColumns ? columnWidth : width,
-      inSidebar: usesHomeColumns, showsProcesses: count > 0)
     VStack(spacing: 0) {
-      if usesHomeColumns {
-        HStack(spacing: 0) {
-          switcher.homeToolbarCapsule()
-          Spacer(minLength: Self.headerGap)
-          HStack(spacing: 0) {
-            headerActions(workspace, count: count)
-          }
-          .fixedSize()
+      HStack(spacing: 0) {
+        WorkspaceSwitcher(client: client, navigation: $navigation, width: columnWidth)
           .homeToolbarCapsule()
+        Spacer(minLength: Self.headerGap)
+        if let workspace {
+          workspaceActions(workspace)
+            .fixedSize()
+            .homeToolbarCapsule()
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, Self.headerInset)
-        .homeSidebarTitle(l.app("home.sessions"))
       }
+      .buttonStyle(.plain)
+      .padding(.horizontal, Self.headerInset)
+      .homeSidebarTitle(l.app("home.sessions"))
       if let workspace {
         list(
           store.content(workspace: workspace.id, order: clientSettings?.settings.sessionOrder ?? .standard),
@@ -81,10 +76,9 @@ struct SidebarView: View {
       columnWidth = $0
     }
     .toolbar {
-      if !usesHomeColumns {
-        ToolbarItem(placement: .topBarLeadingCompat) { switcher }
-        ToolbarItemGroup(placement: .topBarTrailingCompat) {
-          headerActions(workspace, count: count)
+      if count > 0 {
+        ToolbarItem(placement: .topBarTrailingCompat) {
+          processesButton(count: count)
         }
       }
     }
@@ -101,21 +95,33 @@ struct SidebarView: View {
     }
   }
 
-  static func workspaceNameWidth(
-    width: CGFloat, inSidebar: Bool, showsProcesses: Bool, othersWaiting: Bool
-  ) -> CGFloat {
-    guard inSidebar else {
-      return showsProcesses ? max(24, width - 334) : max(56, width - 290)
-    }
-
-    let actions = touchTargetSide * (showsProcesses ? 3 : 2)
+  static func workspaceNameWidth(width: CGFloat, othersWaiting: Bool) -> CGFloat {
+    let actions = touchTargetSide * 2
     let switcherIcons: CGFloat = 28 + 16 + 2 * 8 + (othersWaiting ? 7 + 8 : 0)
     return max(0, width - 2 * headerInset - headerGap - actions - 2 * switcherInset - switcherIcons)
   }
 
-  @ViewBuilder private func headerActions(_ workspace: ControlOutput.Workspace?, count: Int) -> some View {
-    let side: CGFloat? = usesHomeColumns ? touchTargetSide : nil
-    if let workspace {
+  private func processesButton(count: Int) -> some View {
+    Button {
+      sheets?.present(
+        ActivityDialogs.processes(
+          client: client, navigation: $navigation, counts: processes.counts))
+    } label: {
+      LucideIcon.squareActivity.actionIcon()
+        .frame(width: 34, height: 36)
+        .overlay(alignment: .topTrailing) {
+          SidebarCountBadge(count: count)
+        }
+        .drawingGroup()
+        .contentShape(Rectangle())
+    }
+    .accessibilityLabel(l.shared("panel.processes.name"))
+    .accessibilityValue(l.shared("rail.processes", count))
+  }
+
+  private func workspaceActions(_ workspace: ControlOutput.Workspace) -> some View {
+    let side = touchTargetSide
+    return HStack(spacing: 0) {
       Button {
         sheets?.present(
           SessionDialogs.newSession(
@@ -126,27 +132,6 @@ struct SidebarView: View {
           .contentShape(Rectangle())
       }
       .accessibilityLabel(l.shared("sidebar.hubSessions.new"))
-    }
-    if count > 0 {
-      Button {
-        sheets?.present(
-          ActivityDialogs.processes(
-            client: client, navigation: $navigation, counts: processes.counts))
-      } label: {
-        LucideIcon.squareActivity.actionIcon()
-          .frame(width: 34, height: 36)
-          .overlay(alignment: .topTrailing) {
-            SidebarCountBadge(count: count)
-          }
-          .drawingGroup()
-          .padding(.horizontal, -7)
-          .frame(width: side, height: side)
-          .contentShape(Rectangle())
-      }
-      .accessibilityLabel(l.shared("panel.processes.name"))
-      .accessibilityValue(l.shared("rail.processes", count))
-    }
-    if let workspace {
       Menu {
         WorkspaceMenu(client: client, workspace: workspace, navigation: $navigation, deleting: $deletingWorkspace)
       } label: {
@@ -479,8 +464,6 @@ private struct WorkspaceSwitcher: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
   let width: CGFloat
-  let inSidebar: Bool
-  let showsProcesses: Bool
   @Environment(\.localizer) private var l
   @Environment(\.sheets) private var sheets
   @Environment(\.self) private var environment
@@ -507,7 +490,7 @@ private struct WorkspaceSwitcher: View {
     let summaries = WorkspaceMenuSummary.byWorkspace(store.sessions.values, statuses: store.statuses)
     let othersWaiting = workspaces.contains { $0.id != current?.id && summaries[$0.id]?.waiting == true }
     let nameWidth = SidebarView.workspaceNameWidth(
-      width: width, inSidebar: inSidebar, showsProcesses: showsProcesses, othersWaiting: othersWaiting)
+      width: width, othersWaiting: othersWaiting)
     let shown = ShownWorkspaces(
       options: workspaces.map { .init(workspace: $0, summary: summaries[$0.id] ?? WorkspaceMenuSummary()) },
       current: navigation.workspaceID, accent: Color.accentColor.resolve(in: environment),
@@ -552,8 +535,8 @@ private struct WorkspaceSwitcher: View {
           Circle().fill(SemanticForeground.warningMark.color).frame(width: 7, height: 7)
         }
       }
-      .padding(.horizontal, inSidebar ? SidebarView.switcherInset : 0)
-      .frame(minHeight: inSidebar ? touchTargetSide : nil)
+      .padding(.horizontal, SidebarView.switcherInset)
+      .frame(minHeight: touchTargetSide)
       .contentShape(Rectangle())
       .touchTarget()
     }
@@ -572,7 +555,7 @@ private struct WorkspaceSwitcher: View {
   }
 
   private func avatarImage(_ workspace: ControlOutput.Workspace) -> Image {
-    // ImageRenderer creates a separate view tree. Inherit the toolbar's accent and appearance: with the environment
+    // ImageRenderer creates a separate view tree. Inherit the switcher's accent and appearance: with the environment
     // inside the menu, the tile has no colour.
     let renderer = ImageRenderer(
       content: WorkspaceAvatar(workspace: workspace, badge: nil)
@@ -644,7 +627,7 @@ private struct SidebarCountBadge: View {
   }
 }
 
-/// The top-trailing mark uses solid colors so the avatar and toolbar material don't show through.
+/// The top-trailing mark uses solid colors so the avatar and capsule material don't show through.
 struct WorkspaceAvatar: View {
   let workspace: ControlOutput.Workspace?
   var badge: WorkspaceBadge?
@@ -660,7 +643,7 @@ struct WorkspaceAvatar: View {
           .accessibilityHidden(true)
       }
     }
-    // Flatten the overlapping layers before the toolbar applies its glass treatment.
+    // Flatten the overlapping layers before the capsule applies its glass treatment.
     // Include the badge overhang in the drawing bounds without changing the layout.
     .padding(7)
     .drawingGroup()
@@ -678,8 +661,7 @@ struct WorkspaceAvatar: View {
     }
   }
 
-  /// How far the badge reaches past the tile's corner. SwiftUI mirrors an offset in a right-to-left layout. A 36 pt
-  /// toolbar leaves 4 pt above the tile: keep 2 pt clear of its clipping edge.
+  /// How far the badge reaches past the tile's corner. SwiftUI mirrors an offset in a right-to-left layout.
   private static let corner = CGSize(width: 6, height: -2)
 
   static func image(fromDataURL url: String?) -> Image? {
