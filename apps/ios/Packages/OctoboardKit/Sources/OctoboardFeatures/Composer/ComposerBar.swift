@@ -348,6 +348,9 @@ struct ComposerBar: View {
   private var attachControl: ComposerAttachControl {
     ComposerAttachControl(
       capabilities: capabilities, attachImage: attachImage, attachFile: attachFile,
+      attachLibraryItem: { item in
+        composer.attachLibraryItem(item, capabilities: capabilities, request: request, failed: failed)
+      },
       unreadableImage: { failed(SessionComposer.unreadable(Self.imageName(nil))) })
   }
 
@@ -814,6 +817,59 @@ private func composerGlyph(_ icon: some View) -> some View {
     .contentShape(Rectangle())
 }
 
+/// Photos owns the temporary URL only during import. An open handle keeps the bytes readable while the
+/// upload waits for a slot, even after the picker removes its file.
+struct LibraryVideo: Transferable, AttachmentSource {
+  let name: String
+  let size: Int
+  private let handle: FileHandle
+
+  init(url: URL) throws {
+    name = url.lastPathComponent
+    handle = try FileHandle(forReadingFrom: url)
+    size = Int(try handle.seekToEnd())
+  }
+
+  func read(offset: Int, count: Int) throws -> Data {
+    try handle.seek(toOffset: UInt64(offset))
+    return try handle.read(upToCount: count) ?? Data()
+  }
+
+  static var transferRepresentation: some TransferRepresentation {
+    FileRepresentation(importedContentType: .movie) { try LibraryVideo(url: $0.file) }
+  }
+
+  static func isVideo(_ types: [UTType]) -> Bool {
+    types.contains { $0.conforms(to: .movie) }
+      && !types.contains { $0.conforms(to: .image) || $0.conforms(to: .livePhoto) }
+  }
+}
+
+extension SessionComposer {
+  func attachLibraryItem(
+    _ item: PhotosPickerItem, capabilities: ComposerCapabilities, request: @escaping Request,
+    failed: @escaping @MainActor (DaemonError) -> Void
+  ) {
+    let movie = LibraryVideo.isVideo(item.supportedContentTypes)
+    let suffix = item.supportedContentTypes.first { $0.conforms(to: .movie) }?.preferredFilenameExtension
+    let videoName = "video-\(Int(Date().timeIntervalSince1970))" + (suffix.map { ".\($0)" } ?? "")
+    attachLibraryItem(
+      name: movie ? videoName : ComposerBar.imageName(nil), isVideo: movie,
+      load: {
+        if movie {
+          guard let video = try? await item.loadTransferable(type: LibraryVideo.self) else { return nil }
+          return .file(name: video.name, source: video)
+        }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+          let bytes = ImageConversion.prepared(data, converting: .jpeg)
+        else { return nil }
+        let format = PastedImage.format(of: bytes)
+        return .image(name: ComposerBar.imageName(format), data: bytes, format: format)
+      },
+      capabilities: capabilities, request: request, failed: failed)
+  }
+}
+
 /// The attachment menu offers the photo library, camera and Files where supported.
 struct ComposerAttachControl: View {
   let capabilities: ComposerCapabilities
@@ -821,6 +877,7 @@ struct ComposerAttachControl: View {
   var attachImage: (Data, ImageConversion) -> Void
   /// Takes a file picked from Files.
   var attachFile: (URL) -> Void
+  var attachLibraryItem: (PhotosPickerItem) -> Void
   /// Told of an image picked or taken whose bytes could not be loaded.
   var unreadableImage: () -> Void
   @Environment(\.localizer) private var l
@@ -844,13 +901,14 @@ struct ComposerAttachControl: View {
     @Binding var choosingPhotos: Bool
     @Binding var choosingFiles: Bool
     @Binding var takingPhoto: Bool
+    let videos: Bool
     let receiver: Latest<Receiver>
 
     func body(content: Content) -> some View {
       content
         .photosPicker(
           isPresented: $choosingPhotos, selection: $picked, maxSelectionCount: AttachmentRoute.maxImagesPerMessage,
-          matching: .images, preferredItemEncoding: .compatible
+          matching: videos ? .any(of: [.images, .videos]) : .images, preferredItemEncoding: .compatible
         )
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {
           result in
@@ -883,21 +941,13 @@ struct ComposerAttachControl: View {
         .modifier(
           Pickers(
             picked: $picked, choosingPhotos: $choosingPhotos, choosingFiles: $choosingFiles, takingPhoto: $takingPhoto,
-            receiver: receiver)
+            videos: capabilities.canAttachFiles, receiver: receiver)
         )
         .onChange(of: picked) {
           let items = picked
           guard !items.isEmpty else { return }
           picked = []
-          Task {
-            for item in items {
-              if let data = try? await item.loadTransferable(type: Data.self) {
-                attachImage(data, .jpeg)
-              } else {
-                unreadableImage()
-              }
-            }
-          }
+          for item in items { attachLibraryItem(item) }
         }
     }
   }

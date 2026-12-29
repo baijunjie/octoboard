@@ -420,7 +420,12 @@ these differences:
 - **Against a daemon that predates the queue** the composer stays, for a session with a process: each message is sent
   at once, as `send_message` sends one, a lone slash command as `send_command` sends one where the agent takes slash
   commands, with no queue, no When to send and no note on the session's state.
-- **Attaching** uses the **Attach** menu for the photo library (up to 10 photos at a time), the camera and Files.
+- **Attaching** uses the **Attach** menu for the photo library, the camera and Files. In messages and written
+  answers, the photo library lets you pick up to 10 items at a time. When the daemon accepts files, you can mix
+  photos and videos in one selection. Otherwise the picker offers only photos. Videos go as files and Live Photos
+  go as photos. Chips appear immediately in the order the picker returns the items. While any chip in
+  the text is still waiting for its item to load or upload, you cannot send the message, save the edit or
+  submit the answers.
   The **Paste** button is enabled only when the clipboard holds an image. Tapping it requests the image,
   and iOS may ask for permission to paste. Image actions appear when the agent takes images
   or the daemon takes files. The Files option requires a daemon that takes files. The **+** button appears

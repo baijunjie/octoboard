@@ -120,6 +120,8 @@ public final class SessionComposer {
   public internal(set) var editKeptUntold = false
   /// The session's queue as the daemon last sent it; nil until it has sent one since this composer was made.
   @ObservationIgnored var queue: [ControlOutput.QueuedMessage]?
+  // Photos compete for the remaining image slots in selection order, even when one needs an iCloud download.
+  @ObservationIgnored private var lastPhotoImport: Task<Void, Never>?
   @ObservationIgnored var uploads: [UUID: Task<Void, Never>] = [:]
   /// The upload slots of the device's connection, shared by all its composers.
   @ObservationIgnored private let slots: UploadSlots
@@ -268,15 +270,88 @@ public final class SessionComposer {
       }
       image = bytes
     }
+    let id = reserve(name: name, route: route, total: source.size, trailingSpace: trailingSpace)
+    upload(
+      id, source: source, name: name, route: route, image: image, capabilities: capabilities, request: request,
+      failed: failed)
+  }
+
+  public enum LibraryItem: Sendable {
+    case image(name: String, data: Data, format: PastedImage.Format?)
+    case file(name: String, source: any AttachmentSource & Sendable)
+  }
+
+  /// Place the chip before Photos starts exporting, so sending, editing and cancelling see the whole selection.
+  public func attachLibraryItem(
+    name: String, isVideo: Bool, load: @escaping @MainActor () async -> LibraryItem?,
+    capabilities: ComposerCapabilities, request: @escaping Request, failed: @escaping @MainActor (DaemonError) -> Void
+  ) {
+    let id = reserve(name: name, route: .file, total: 0, trailingSpace: true)
+    let previous = isVideo ? nil : lastPhotoImport
+    let task = Task { [weak self] in
+      await previous?.value
+      guard !Task.isCancelled else { return }
+      let loaded = await load()
+      guard !Task.isCancelled, let self else { return }
+      guard let loaded else {
+        finish(id, .failed(Self.unreadable(name)), failed: failed)
+        return
+      }
+      let source: any AttachmentSource
+      let filename: String
+      let image: Data?
+      let format: PastedImage.Format?
+      switch loaded {
+      case .image(let name, let bytes, let type):
+        (filename, source, image, format) = (name, DataAttachmentSource(bytes), bytes, type)
+      case .file(let name, let file):
+        (filename, source, image, format) = (name, file, nil, nil)
+      }
+      let held: Int
+      if let aside = editing?.setAside, aside.attachments.contains(where: { $0.id == id }) {
+        let placed = Set(ComposerDraft.placedAttachments(in: aside.draft))
+        held = aside.attachments.filter { placed.contains($0.id) && $0.route == .messageImage }.count
+      } else {
+        held = imagesHeld
+      }
+      let size = source.size
+      guard
+        let route = AttachmentRoute.of(
+          imageFormat: format, size: size, takesImages: capabilities.takesImages, imagesHeld: held,
+          limits: capabilities.attachmentLimits)
+      else {
+        finish(id, .failed(Self.imagesOnly(filename)), failed: failed)
+        return
+      }
+      updateAttachment(id) {
+        $0.name = filename
+        $0.route = route
+        $0.state = .waiting(total: size)
+      }
+      upload(
+        id, source: source, name: filename, route: route, image: image, capabilities: capabilities, request: request,
+        failed: failed)
+    }
+    uploads[id] = task
+    if !isVideo { lastPhotoImport = task }
+  }
+
+  private func reserve(name: String, route: AttachmentRoute, total: Int, trailingSpace: Bool) -> UUID {
     let id = UUID()
+    attachments.append(ComposerAttachment(id: id, name: name, route: route, state: .waiting(total: total)))
+    let addedSpace = place(ComposerDraft.marker(.attachment(id)) + (trailingSpace ? " " : ""))
+    updateAttachment(id) { $0.addedSpace = addedSpace }
+    return id
+  }
+
+  private func upload(
+    _ id: UUID, source: sending any AttachmentSource, name: String, route: AttachmentRoute, image: Data?,
+    capabilities: ComposerCapabilities, request: @escaping Request, failed: @escaping @MainActor (DaemonError) -> Void
+  ) {
     let session = session
     let total = source.size
     let slots = slots
     let kind: UploadSlots.Kind = route == .messageImage ? .image : .attachment
-    // Held before its chip is placed, so the chip shows its name from the first.
-    attachments.append(ComposerAttachment(id: id, name: name, route: route, state: .waiting(total: total)))
-    let addedSpace = place(ComposerDraft.marker(.attachment(id)) + (trailingSpace ? " " : ""))
-    updateAttachment(id) { $0.addedSpace = addedSpace }
     uploads[id] = Task { [weak self] in
       guard await slots.acquire(kind) else { return }
       defer { slots.release(kind) }
@@ -332,6 +407,7 @@ public final class SessionComposer {
   public func discard() {
     for upload in uploads.values { upload.cancel() }
     uploads.removeAll()
+    lastPhotoImport = nil
     attachments.removeAll()
     editing = nil
   }

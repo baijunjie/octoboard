@@ -45,6 +45,12 @@ struct QuestionEditor: View {
       lineHeight: lineHeight,
       attach: ComposerAttachControl(
         capabilities: capabilities, attachImage: { attachImage($0, $1) }, attachFile: { attachFile($0) },
+        attachLibraryItem: { item in
+          guard enabled else { return }
+          let upload = SessionComposer(session: session.id, slots: DeviceTerminals.of(client).uploadSlots)
+          upload.attachLibraryItem(item, capabilities: capabilities, request: request, failed: failed)
+          place(upload)
+        },
         unreadableImage: unreadable),
       focused: focused,
       dismissEditor: {
@@ -190,6 +196,10 @@ struct QuestionEditor: View {
       source, name: name, imageFormat: format, trailingSpace: trailingSpace, capabilities: capabilities,
       request: request,
       failed: failed)
+    place(upload)
+  }
+
+  private func place(_ upload: SessionComposer) {
     guard let file = upload.attachments.first else { return }
     draft.attachments[key, default: []].append(file)
     if let insert = placement.insert {
