@@ -4,7 +4,7 @@ import SwiftUI
 
 extension View {
   /// Presents the prompts the daemon addresses to the user: folder trust prompts, session requests and requests to
-  /// resume a conversation. They go through the device's one sheet, one at a time, trust prompts first and each kind
+  /// resume a conversation. Connector sign-in uses an alert, the rest a sheet. They appear one at a time, trust first, each kind
   /// in the order it arrived, and wait while another sheet or a question of the screen is open or the device view is
   /// inactive.
   func devicePrompts(client: DeviceClient, isActive: Bool) -> some View {
@@ -20,18 +20,86 @@ private struct DevicePromptsModifier: ViewModifier {
   @Environment(\.sheets) private var sheets
   @Environment(\.screenQuestions) private var questions
 
+  @Environment(\.localizer) private var l
+  @Environment(\.loopbackPages) private var pages
+  @State private var window = PresentedOverWindow()
+  @State private var shown: ControlOutput.Event.SessionRequest?
+  @State private var answering: String?
+
+  private var signIn: ControlOutput.Event.SessionRequest? {
+    guard case .request(let request)? = client.prompts.current, request.action == .signInConnector else { return nil }
+    return request
+  }
+
   func body(content: Content) -> some View {
     content
+      .background(PresentedOverWindow.Reader(window: window))
+      .alert(
+        l.shared("settings.signInPage.title"),
+        isPresented: Binding(
+          get: { shown != nil }, set: { if !$0 { shown = nil } }
+        ), presenting: shown
+      ) { request in
+        Button(l.shared("dialog.sessionRequest.refuse"), role: .cancel) { answer(request, approve: false) }
+        Button(l.shared(ExtensionRequests.confirmKey(request))) { answer(request, approve: true) }
+      } message: { request in
+        Text(verbatim: ExtensionRequests.question(request, store: client.store, l.words))
+      }
+      .countedAsQuestion(shown != nil)
+      .task(id: isActive && answering == nil ? signIn?.requestId : nil) {
+        shown = nil
+        guard isActive, answering == nil, let request = signIn else { return }
+        await offer(request)
+      }
       .onChange(of: client.prompts.current?.id, initial: true) { _, _ in sync() }
       .onChange(of: questions?.isAsking) { _, _ in sync() }
       .onChange(of: isActive) { _, _ in sync() }
       .onChange(of: sheets?.current?.id) { _, _ in sync() }
   }
 
+  /// A sheet can still be sliding away after its route clears. Retry if the system missed the alert.
+  private func offer(_ request: ControlOutput.Event.SessionRequest) async {
+    var looks = 0
+    while !Task.isCancelled, signIn?.requestId == request.requestId {
+      if shown != nil {
+        if window.showsAlert(titled: l.shared("settings.signInPage.title")) { return }
+        looks += 1
+        if looks > ScreenQuestions.looksToAppear { shown = nil }
+      } else if answering == nil, sheets?.current == nil, questions?.isAsking != true, window.isClear {
+        looks = 0
+        shown = request
+      }
+      do { try await Task.sleep(for: ScreenQuestions.looking) } catch { return }
+    }
+  }
+
+  private func answer(_ request: ControlOutput.Event.SessionRequest, approve: Bool) {
+    guard answering == nil, signIn?.requestId == request.requestId else { return }
+    answering = request.requestId
+    Task {
+      defer { answering = nil }
+      do {
+        let reply = try await client.request(RequestForms.answer(request, approve: approve, edits: nil))
+        if approve, case .connectorSignInStarted(let started) = reply,
+          started.extension == request.extension?.extension, started.server == request.extension?.server
+        {
+          let name = started.server ?? request.extension?.name ?? started.extension
+          await pages?.authorize(started, on: client, name: name, words: l.words)
+        }
+      } catch RequestError.daemon(let error) {
+        guard !PromptFailures.isSilent(error, approve: approve) else { return }
+        client.report(
+          error, title: l.shared(approve ? "settings.signInPage.openFailed" : "dialog.sessionRequest.refuseFailedTitle")
+        )
+      } catch {
+      }
+    }
+  }
+
   /// Opens the sheet for the prompt waiting, when nothing else is open; closes it once nothing waits.
   private func sync() {
     guard isActive, let sheets else { return }
-    if client.prompts.current != nil {
+    if client.prompts.current != nil, signIn == nil {
       if sheets.current == nil, questions?.isAsking != true {
         sheets.present(SheetRoute(id: promptRouteID) { PromptSheet(client: client) })
       }
@@ -58,7 +126,9 @@ private struct PromptSheet: View {
     case .trust(let prompt)?:
       TrustPromptView(client: client, prompt: prompt).id("trust:\(prompt.session)")
     case .request(let request)?:
-      SessionRequestView(client: client, request: request).id("request:\(request.requestId)")
+      if request.action != .signInConnector {
+        SessionRequestView(client: client, request: request).id("request:\(request.requestId)")
+      }
     case nil:
       Color.clear
     }
@@ -201,8 +271,6 @@ private struct TrustPromptView: View {
 private struct SessionRequestView: View {
   let client: DeviceClient
   let request: ControlOutput.Event.SessionRequest
-  @Environment(\.loopbackPages) private var pages
-
   @Environment(\.localizer) private var l
   @Environment(\.dialogActionsHeld) private var held
   @State private var busy = false
@@ -342,19 +410,9 @@ private struct SessionRequestView: View {
     Task {
       defer { busy = false }
       do {
-        let reply = try await client.request(RequestForms.answer(request, approve: approve, edits: form?.edits))
-        if approve, request.action == .signInConnector, case .connectorSignInStarted(let started) = reply,
-          started.extension == request.extension?.extension, started.server == request.extension?.server
-        {
-          let name = started.server ?? request.extension?.name ?? started.extension
-          await pages?.authorize(started, on: client, name: name, words: l.words)
-        }
+        _ = try await client.request(RequestForms.answer(request, approve: approve, edits: form?.edits))
       } catch RequestError.daemon(let error) {
         guard !PromptFailures.isSilent(error, approve: approve) else { return }
-        if approve && request.action == .signInConnector {
-          client.report(error, title: l.shared("settings.signInPage.openFailed"))
-          return
-        }
         failure = DialogFailure(
           title: l.shared(
             approve ? "dialog.sessionRequest.approveFailedTitle" : "dialog.sessionRequest.refuseFailedTitle"),

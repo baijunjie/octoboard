@@ -416,13 +416,14 @@ of an owner's handoff" in `docs/product/handing-off-sessions.md`, what a schedul
 confirmation of a task change" in `docs/product/scheduled-tasks.md`, and what a skill and plugin change's says is in
 "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`.
 
-In the iOS app the buttons are in the sheet's navigation bar, which has less room: those that reopen, resume, switch or
-hand off a session, add or remove a marketplace, or change automatic updates show the verb alone, and VoiceOver reads
-the whole name. The buttons cannot be used for half a second after the sheet has come up, after the next request takes
-the place of the one answered, or after the app comes back from the background, so that a tap meant for what was there
-before answers nothing. A request that arrives while a sheet of the device's screen, or a confirmation asked
-outside one (restoring changes, merging a pull, unbinding or deleting a session, deleting a workspace, closing a
-terminal), is open waits for it to close.
+On iOS, a `sign_in_connector` request appears in a centered system alert. The user can refuse or approve immediately.
+Approval opens the sign-in page in the in-app browser. Other session requests use a sheet with buttons in its
+navigation bar. To fit the available space, buttons that reopen, resume, switch or hand off a session, add or remove
+a marketplace, or change automatic updates show the verb alone, and VoiceOver reads the whole name. The sheet's
+buttons cannot be used for half a second after the sheet appears, after the next request replaces the one answered,
+or after the app returns from the background, so a tap meant for what was there before answers nothing. Any request
+that arrives while a sheet or a confirmation outside one (restoring changes, merging a pull, unbinding or deleting
+a session, deleting a workspace, closing a terminal) is open on the device's screen waits for it to close.
 
 - **One sentence says who asks and for what.** It names the requesting session by its displayed name (see
   "Displayed names" in `docs/product/session-titles.md`; its id where the window does not know the session) and where

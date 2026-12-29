@@ -76,7 +76,8 @@ and sheets so a setting or action keeps its meaning wherever it appears.
   | A list, a switch, fields to edit or a longer explanation | A form sheet: `ConfirmSheet`, or a `NavigationStack` with a `Form` |
 
 - Choose for the action, not for one occasion of it: archiving keeps its form sheet when there is nothing to list, and
-  every session request shares one form sheet. Keep the system `alert` for errors and for a question that has no row or
+  session requests share one form sheet except for connector sign-in, a single question in a system `alert`.
+  Keep the system `alert` for errors and for a question that has no row or
   button to belong to. These rules are for dialogs that ask for a decision, not for forms that are filled in, such as
   a password’s.
 - Attach a `confirmationDialog` to the row or button that asked. Its answer closes it at once, so run the action through

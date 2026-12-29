@@ -76,6 +76,7 @@ function countsOf(pattern) {
 /** The questions a device's screen asks outside its one sheet, which what opens by itself waits for. */
 const screenQuestions = {
   "Projects/ProjectConfirmations.swift": { confirmationDialog: 1, alert: 1 },
+  "Prompts/DevicePrompts.swift": { alert: 1 },
   "Sessions/SessionActionDialogs.swift": { confirmationDialog: 1 },
   "Terminal/TerminalPanel.swift": { confirmationDialog: 1 },
   "TypeToConfirm.swift": { alert: 1 },
