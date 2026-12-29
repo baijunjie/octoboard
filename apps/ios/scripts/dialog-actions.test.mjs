@@ -90,6 +90,7 @@ const otherQuestions = {
   "Devices/DeviceListView.swift": { alert: 5, confirmationDialog: 1 },
   "Memory/MemoryScreen.swift": { confirmationDialog: 1 },
   "ScheduledTasks/ScheduledTasksScreen.swift": { confirmationDialog: 1 },
+  "Sessions/BindSessionSheet.swift": { confirmationDialog: 1 },
   "Sessions/SessionChangeDialogs.swift": { confirmationDialog: 2 },
   "Sessions/SessionDialog.swift": { confirmationDialog: 1 },
   "UnsavedChanges.swift": { confirmationDialog: 1 },

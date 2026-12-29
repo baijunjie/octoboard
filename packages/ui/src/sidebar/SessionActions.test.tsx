@@ -21,7 +21,7 @@ import { fakeTimers, runOutTimers } from "../test/clock";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(session: Session, inspect: RequestHandler, state: Partial<State> = {}, others: Session[] = []) {
-  const handlers = { onOpenDialog: vi.fn(), onArchiveSession: vi.fn(), onCopySessionId: vi.fn(), onBindSession: vi.fn() } as unknown as SidebarHandlers;
+  const handlers = { onOpenDialog: vi.fn(), onArchiveSession: vi.fn(), onCopySessionId: vi.fn() } as unknown as SidebarHandlers;
   const request = vi.fn(inspect);
   const daemon = testDaemon({ state: { sessions: new Map([session, ...others].map((s) => [s.id, s])), ...state }, request });
   const container = document.body.appendChild(document.createElement("div"));
@@ -340,30 +340,14 @@ describe("the Bind to entry of a session's menu", () => {
     return mounted;
   };
   const menuLabels = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].map((el) => el.textContent ?? "");
-  const openBind = async () => {
-    await act(async () => {
-      const item = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((el) => el.textContent?.startsWith("Bind to"))!;
-      item.focus();
-      item.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    });
-  };
+  it("opens the session picker from the menu without sending a bind request", async () => {
+    const { handlers, request } = await openMenu(free, [hub, coordinator]);
+    const bind = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((el) => el.textContent?.startsWith("Bind to"))!;
+    press(bind, "mouse");
+    await act(async () => {});
 
-  it("is offered to an independent project session, listing the sessions that can own it", async () => {
-    const handlers = (await openMenu(free, [hub, coordinator])).handlers;
-    expect(menuLabels().some((label) => label.startsWith("Bind to"))).toBe(true);
-    await openBind();
-    const groups = [...document.querySelectorAll("[role=group]")].map((group) => [...group.querySelectorAll("[role=menuitem]")].map((el) => el.textContent));
-    expect(groups).toEqual([["Hub"], ["Coordinator"]]);
-    await act(async () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((el) => el.textContent === "Coordinator")!.click());
-    expect(handlers.onBindSession).toHaveBeenCalledExactlyOnceWith(free, coordinator);
-  });
-
-  it("lists no project session while a session, archived too, is bound to this one", async () => {
-    const archivedChild = sessionOf("child", "workspace", "project", "Child", "archived", { bound_to: "free" });
-    await openMenu(free, [hub, coordinator, archivedChild]);
-    await openBind();
-    const groups = [...document.querySelectorAll("[role=group]")].map((group) => [...group.querySelectorAll("[role=menuitem]")].map((el) => el.textContent));
-    expect(groups).toEqual([["Hub"]]);
+    expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "bind-session", session: free });
+    expect(request.mock.calls.map(([body]) => body.type)).not.toContain("bind_session");
   });
 
   it.each<[string, Session, string[]]>([

@@ -6,9 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActionMenuEntry, ActionMenuItem, ActionMenuSubmenu } from "../components/menus/menuEntries";
 import { SessionRelativeTime } from "../components/status/SessionMetadata";
 import { accountOf, workspaceOf, gitStatusOf, sessionOf } from "../fixtures/builders";
-import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 import { format } from "../i18n/catalog";
-import { isolate } from "../i18n/isolate";
 import type { Translate } from "../i18n/catalog";
 import type { Account, GitStatus, Project, Session } from "../protocol";
 import { archiveSubmenu, workspaceMenu, type MenuPlacement, projectMenu, sessionMenu } from "./menus";
@@ -467,21 +465,21 @@ describe("the order of a session's action menu", () => {
     ["a live project session in the list", project(), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
       ["Copy session ID"],
-      ["Change model", "Switch account", "Hand off"],
+      ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
     ["a live project session in its focus mode", project(), "focused", true, stored, [
       ["Lock"],
       ["Copy session ID"],
-      ["Change model", "Switch account", "Hand off"],
+      ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
     ["a live project session with nowhere to focus", project(), "list", false, stored, [
       ["Lock", "Pin"],
       ["Copy session ID"],
-      ["Change model", "Switch account", "Hand off"],
+      ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
@@ -504,7 +502,7 @@ describe("the order of a session's action menu", () => {
     ["an unused project session", project({ has_conversation: false }), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
       ["Copy session ID"],
-      ["Change model", "Switch account", "Hand off"],
+      ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Delete"],
     ]],
@@ -518,7 +516,7 @@ describe("the order of a session's action menu", () => {
     ["a session that is still starting", sessionOf("s", "c", "p", "Title", "starting", { has_conversation: false }), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
       ["Copy session ID"],
-      ["Change model", "Hand off"],
+      ["Change model", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
@@ -877,93 +875,37 @@ it("offers unbinding only on a bound session that is not archived", () => {
 
 describe("the Bind to entry", () => {
   const free = sessionOf("free", "c", "p", "Free", "idle");
-  const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
-  const coordinator = sessionOf("coord", "c", "p", "Coordinator", "idle", { agent: "codex" });
-  const menuOf = (session: Session, bindOwners: { workspace: Session[]; project: Session[] } | undefined, handlers = {} as SidebarHandlers, switching = false) =>
-    sessionMenu(t, handlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching, bindOwners });
+  const menuOf = (session: Session, handlers = {} as SidebarHandlers, switching = false) =>
+    sessionMenu(t, handlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching });
   const bindOf = (menu: ActionMenuEntry[]) => menu.find((entry) => typeof entry === "object" && entry.label === "Bind to");
   const labelsOf = (menu: ActionMenuEntry[]) => menu.map((entry) => (entry === "separator" ? entry : entry.label));
 
-  it("is offered where Unbind would be, right after Hand off", () => {
-    const labels = labelsOf(menuOf(free, { workspace: [hub], project: [] }));
+  it("opens the session picker directly from the entry after Hand off", () => {
+    const handlers = { onOpenDialog: vi.fn() } as unknown as SidebarHandlers;
+    const menu = menuOf(free, handlers);
+    const labels = labelsOf(menu);
     expect(labels.indexOf("Bind to")).toBe(labels.indexOf("Hand off") + 1);
     expect(labels).not.toContain("Unbind");
+
+    const bind = bindOf(menu) as ActionMenuItem;
+    expect(bind.icon).toBe(Link);
+    expect(bind).not.toHaveProperty("items");
+    bind.onClick();
+    expect(handlers.onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "bind-session", session: free });
   });
 
-  it("is a submenu with the Link icon", () => {
-    const entry = bindOf(menuOf(free, { workspace: [hub], project: [] })) as ActionMenuSubmenu;
-    expect(entry.items).toBeInstanceOf(Array);
-    expect(entry.icon).toBe(Link);
-  });
-
-  it("is not offered when the menu is given no owners", () => {
-    expect(bindOf(menuOf(free, undefined))).toBeUndefined();
-  });
-
-  it("is not offered on a bound session that is given no owners, which offers Unbind instead", () => {
+  it("offers Unbind on a bound session", () => {
     const bound = sessionOf("bound", "c", "p", "Bound", "idle", { bound_to: "hub" });
-    const menu = menuOf(bound, undefined);
+    const menu = menuOf(bound);
     expect(bindOf(menu)).toBeUndefined();
     expect(labelsOf(menu)).toContain("Unbind");
   });
 
-  it("groups the owners under a Hub sessions and a Project sessions heading, with a separator between the groups", () => {
-    const entry = bindOf(menuOf(free, { workspace: [hub], project: [coordinator] })) as ActionMenuSubmenu;
-    expect(entry.items.map((item) => (item === "separator" ? item : item.label))).toEqual(["Hub sessions", "Hub", "separator", "Project sessions", "Coordinator"]);
-    expect(entry.items[0]).toMatchObject({ heading: true });
-    expect(entry.items[3]).toMatchObject({ heading: true });
-  });
-
-  it("shows only the heading of the group that has owners, with no separator", () => {
-    const only = (owners: { workspace: Session[]; project: Session[] }) => (bindOf(menuOf(free, owners)) as ActionMenuSubmenu).items.map((item) => (item === "separator" ? item : item.label));
-    expect(only({ workspace: [hub], project: [] })).toEqual(["Hub sessions", "Hub"]);
-    expect(only({ workspace: [], project: [coordinator] })).toEqual(["Project sessions", "Coordinator"]);
-  });
-
-  it("keeps the owners in the order given", () => {
-    const second = sessionOf("hub2", "c", undefined, "Second", "idle");
-    const entry = bindOf(menuOf(free, { workspace: [second, hub], project: [] })) as ActionMenuSubmenu;
-    expect(entry.items.slice(1).map((item) => (item as ActionMenuItem).label)).toEqual(["Second", "Hub"]);
-  });
-
-  it("binds the session to the owner that is chosen, showing the owner's agent", () => {
-    const handlers = { onBindSession: vi.fn() } as unknown as SidebarHandlers;
-    const entry = bindOf(menuOf(free, { workspace: [], project: [coordinator] }, handlers)) as ActionMenuSubmenu;
-    const item = entry.items[1] as ActionMenuItem;
-    expect(item.icon).toBeTruthy();
-    expect(item).toHaveProperty("content");
-    item.onClick();
-    expect(handlers.onBindSession).toHaveBeenCalledExactlyOnceWith(free, coordinator);
-  });
-
-  it("names each owner for assistive technology by its title and its agent with the account it runs under", () => {
-    const plain = sessionOf("hub2", "c", undefined, "Second hub", "idle");
-    const onAccount = sessionOf("hub3", "c", undefined, "Third hub", "idle", { account_id: "w", config_dir: "/home/w" });
-    const menu = sessionMenu(t, {} as SidebarHandlers, free, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, bindOwners: { workspace: [plain, onAccount], project: [] } });
-    const items = (bindOf(menu) as ActionMenuSubmenu).items.filter((item): item is ActionMenuItem => typeof item === "object" && "onClick" in item);
-    const agent = format("en", "provider.claude.label");
-    const agentOn = (name: string) => format("en", "session.agentAccount", { agent: isolate(agent), account: isolate(name) });
-    const withAccount = agentOn("w");
-    expect(items[0]!.ariaLabel).toBe(format("en", "sidebar.session.bindOwnerName", { title: isolate("Second hub"), agent: isolate(agentOn(DEFAULT_ACCOUNT_NAME)) }));
-    expect(items[1]!.ariaLabel).toBe(format("en", "sidebar.session.bindOwnerName", { title: isolate("Third hub"), agent: isolate(withAccount) }));
-  });
-
-  it("is a submenu of a single disabled item when no session can own it", () => {
-    const entry = bindOf(menuOf(free, { workspace: [], project: [] })) as ActionMenuSubmenu;
-    expect(entry.items).toHaveLength(1);
-    expect(entry.items[0]).toMatchObject({ label: "No possible owners", disabled: true, icon: Inbox });
-  });
-
-  it("is a disabled plain item, not a submenu, while the session is still starting", () => {
-    const entry = bindOf(menuOf(sessionOf("new", "c", "p", "New", "starting"), { workspace: [hub], project: [] }));
-    expect(entry).toMatchObject({ label: "Bind to", disabled: true });
-    expect(entry).not.toHaveProperty("items");
-  });
-
-  it("is a disabled plain item, not a submenu, while an account switch holds the session", () => {
-    const entry = bindOf(menuOf(free, { workspace: [hub], project: [] }, {} as SidebarHandlers, true));
-    expect(entry).toMatchObject({ label: "Bind to", disabled: true });
-    expect(entry).not.toHaveProperty("items");
+  it.each([
+    ["the session is starting", { ...free, status: "starting" }, false],
+    ["an account switch holds the session", free, true],
+  ] as const)("disables the menu entry while %s", (_, session, switching) => {
+    expect(bindOf(menuOf(session, {} as SidebarHandlers, switching))).toMatchObject({ disabled: true });
   });
 });
 
@@ -1069,7 +1011,7 @@ it("offers no Git submenu without a git status, or for a project that is not a r
 
 describe("the menu of a session in a status this client does not know", () => {
   const nativeApp = { label: "Open in Claude app", seen: true, onOpen: () => {} };
-  const labelsOf = (session: Session) => sessionMenu(t, {} as SidebarHandlers, session, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp, bindOwners: { workspace: [sessionOf("hub", "c", undefined, "Hub", "idle")], project: [] } })
+  const labelsOf = (session: Session) => sessionMenu(t, {} as SidebarHandlers, session, [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp })
     .flatMap((entry) => (typeof entry === "object" && "label" in entry ? [entry.label] : []));
 
   it("offers no Change model, Switch account, Hand off, Open in app, Bind to or Unbind, which depend on the status", () => {
@@ -1084,7 +1026,8 @@ describe("the menu of a session in a status this client does not know", () => {
 
   it("offers them all on a known status, so the omission above is the status's", () => {
     const labels = labelsOf(sessionOf("s", "c", "p", "Title", "interrupted", { bound_to: "hub" }));
-    for (const label of ["Change model", "Switch account", "Hand off", "Open in Claude app", "Bind to", "Unbind"]) expect(labels).toContain(label);
+    for (const label of ["Change model", "Switch account", "Hand off", "Open in Claude app", "Unbind"]) expect(labels).toContain(label);
+    expect(labelsOf(sessionOf("free", "c", "p", "Free", "interrupted"))).toContain("Bind to");
   });
 });
 

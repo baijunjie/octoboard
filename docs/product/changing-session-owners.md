@@ -226,31 +226,37 @@ confirmation open for another try (see "The error alert" in `docs/product/error-
 
 ## Binding a session from the window
 
-**Bind to** in the menu of an independent project session — one with no parent that is not archived (see "Session rows"
-in `docs/product/sidebar-session-rows.md`) — is a submenu of the sessions that can own it, as they stand when the menu
-opens:
+**Bind to** in an independent project session's menu opens a searchable list of possible owners (see "Session rows"
+in `docs/product/sidebar-session-rows.md`). The desktop window opens a dialog with focus in the search field.
+The iOS app opens a sheet that can expand from medium to full height.
 
-- under the heading **Hub sessions**, the running hub sessions of the session's workspace;
-- then, after a divider, under the heading **Project sessions**, the running project coordinators of its project other
-  than itself — listed only while the session has no sessions of its own, archived ones included, since bound to a
-  project session it could own none.
+The list updates while it is open. It shows **Hub sessions** in the same workspace first, then **Project sessions**
+that are other coordinators in the same project. The second group is available only if the session being bound has
+no child sessions, even archived ones. Both groups list running sessions newest first by start time, excluding
+sessions that are starting, interrupted or archived.
 
-Running means having a process: a session that is starting, interrupted or archived is not listed. Each group lists
-the newest first, by when it started, and a group with nobody in it is left out together with its heading. Each item
-shows the owner's displayed title, fading where it is clipped, with its agent's icon; its accessible name is the title
-followed by the agent with its account, so two owners with the same title are told apart. With nobody to list, the
-submenu holds a single disabled item saying there are no possible owners. While the session is *starting* or shown as
-switching its account, **Bind to** is a disabled item with no submenu.
+Each row shows the session's title and agent icon, with the agent and its account, when known, below the title.
+The accessible name includes the same details. Search filters by title, agent or account. Empty groups disappear
+with their headings. The list distinguishes having no possible owners from a search that matches none of them.
 
-Choosing an owner binds the session at once, with no confirmation — **Unbind** undoes it — under the rules of "Who can
-own a session" above: bound to a hub session it stays a coordinator and keeps the sessions it started; bound to a
-project coordinator it becomes a worker, can no longer start or drive sessions, and every report panel page it pushed is
-withdrawn (see "When a session becomes a worker" in `docs/product/report-panel.md`). Every connected window shows it
-in its new place at once. The window's request is `bind_session`, naming the `session` and the `owner`, and is
-refused with the codes of "Who can own a session" above. A refused bind opens an error alert titled that the session
-could not be bound (see "The error alert" in `docs/product/error-alerts.md`); for `owner_cannot_own` it names the owner
-and says it cannot own the session now — it is no longer running or can no longer have sessions of its own, or the
-session now has sessions of its own.
+Choosing a row opens a confirmation naming both sessions. It explains that the session will take instructions from
+the chosen owner and report to it, and what the choice means for its own work.
+
+- With a **hub session** as owner, it stays a coordinator and can still start and manage sessions of its own.
+- With a **project coordinator** as owner, it becomes a worker, loses the ability to start or manage other sessions
+  and has its report pages withdrawn (see "When a session becomes a worker" in `docs/product/report-panel.md`).
+
+**Cancel** returns to the list with the search intact. If the selected owner becomes ineligible before confirmation,
+the choice is cleared. If the session being bound can no longer use **Bind to**, the picker closes.
+
+Only **Bind** sends `bind_session`, naming the `session` and the `owner`. The desktop confirmation waits for the
+answer. On iOS the sheet closes and **Bind to** is disabled for that session until the answer arrives. On success,
+every connected window shows the session in its new place. The user can release it again with **Unbind**.
+
+A refusal uses the codes in "Who can own a session" above and opens an error alert saying the session could not
+be bound (see "The error alert" in `docs/product/error-alerts.md`). For `owner_cannot_own` it names the owner and
+explains why it may no longer qualify. On desktop, the confirmation stays open for another try if both sessions
+still qualify.
 
 The request is answered as soon as the binding is written; the messages below follow it, so neither holds up the
 answer. **Both are told**, by messages written through the delivery every message takes (queued while one cannot take a

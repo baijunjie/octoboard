@@ -9,6 +9,7 @@ public final class ConfirmedActions {
   public enum Action: Hashable, Sendable {
     case restoreChanges(project: String)
     case mergePull(project: String)
+    case bind(session: String)
     case unbind(session: String)
     case deleteWorkspace(String)
     case deleteSession(String)

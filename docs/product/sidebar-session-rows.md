@@ -123,14 +123,12 @@ A session row's action menu offers:
   below). Present only for a project session with a parent — a project session bound to a hub session or to a
   project session; an archived session has no such entry. Disabled while the session is *starting* and while it is shown
   as switching its account.
-- **Bind to** — a submenu of the sessions that can own the session, the running hub sessions of its workspace and,
-  while it has no sessions of its own, the running coordinators of its project, each group under its own heading;
-  choosing one binds the session to it at once, with no confirmation (see "Binding a session from the window" in
-  `docs/product/changing-session-owners.md`); its row then shows it with its owner (see "Project rows" in
-  `docs/product/sidebar-project-rows.md` and "The binding badge" below). Present only for an independent project
-  session — one with no parent that is not archived — in the place a bound session has **Unbind**; a hub
-  session has neither. While the session is *starting* or shown as switching its account, it is a disabled item with no
-  submenu.
+- **Bind to** — opens a searchable list of possible owners. Choosing one asks for confirmation (see "Binding a
+  session from the window" in `docs/product/changing-session-owners.md`). Once bound, the row shows the new owner
+  through its nesting or binding badge (see "Project rows" in `docs/product/sidebar-project-rows.md` and "The
+  binding badge" below). Only an independent, unarchived project session offers **Bind to** in place of **Unbind**.
+  A hub session offers neither. **Bind to** is disabled while the session is *starting* or shown as switching its
+  account.
 - **Archive** — archives the session (see "Archiving, interruption and resuming" in
   `docs/product/archiving-and-resuming-sessions.md` for when confirmation is required). If the archived row held
   keyboard focus, focus goes to the conversation view. For a hub session archiving itself, see "A session
@@ -180,8 +178,7 @@ the session the menu belongs to under "Menu keyboard shortcuts" in `docs/product
 | Delete | D |
 
 Focus mode is separate from these fixed letters: when offered, it shows and takes the current Enter focus mode
-combination described above. Colour, Switch account and Bind to open submenus or a panel, so none of them has a
-temporary letter shortcut.
+combination described above. Colour, Switch account and Bind to have no temporary letter shortcut.
 
 ## The binding badge
 

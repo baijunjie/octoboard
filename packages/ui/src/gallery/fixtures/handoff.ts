@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
-import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
+import { FIXTURE_AGENTS, FIXTURE_PROVIDERS } from "../../fixtures/fixtureProviders";
 import type { Ui } from "../../fixtures/interact";
+import { sessionAgentLabel, sessionDisplayTitle } from "../../sessions/sessionLabel";
 import type { Scenario } from "../scenario";
 import { accountOf, SAMPLE, branchItemOf, minutesAgo, processTreeOf, queuedMessage, sessionOf, snapshotState, worktreeItemOf, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { WINDOWS_HOST } from "../../test/hosts";
@@ -170,23 +171,24 @@ const restingTrees = [
   processTreeOf("701:1", resting, "vitest --watch --reporter=dot", 30, { process_count: 2, memory_bytes: 96_000_000 }),
 ];
 // An independent project session beside what could own it: two hub sessions, and two running coordinators of its
-// project, one of them with a title that runs past the menu. The sessions that cannot own it stay in the sidebar: a
-// worker and a coordinator of another project.
+// project. One coordinator has a long title to show how it fits in the picker and the confirmation.
+// The other project and the worker give both kinds of ineligible session a row in the sidebar.
 const bindable = sessionOf("s-bind-free", workspace_.id, api.id, "Add idempotency keys", "waiting_user", { started_at: minutesAgo(30) });
 const bindHubSessions = [
   hub,
   sessionOf("s-bind-hub-codex", workspace_.id, undefined, "Release coordinator", "working", { agent: "codex", ordinal: 2, colour: "blue", started_at: minutesAgo(70) }),
 ];
+const longBindCoordinator = sessionOf(
+  "s-bind-coordinator-long",
+  workspace_.id,
+  api.id,
+  "Migrate every endpoint to the new pagination scheme and update the clients, the fixtures and the documentation",
+  "working",
+  { agent: "codex", account_id: "a-codex-work", started_at: minutesAgo(20) },
+);
 const bindCoordinators = [
   sessionOf("s-bind-coordinator", workspace_.id, api.id, "Rework the search index", "idle", { bound_to: hub.id, role: "coordinator", started_at: minutesAgo(50) }),
-  sessionOf(
-    "s-bind-coordinator-long",
-    workspace_.id,
-    api.id,
-    "Migrate every endpoint to the new pagination scheme and update the clients, the fixtures and the documentation",
-    "working",
-    { agent: "codex", started_at: minutesAgo(20) },
-  ),
+  longBindCoordinator,
 ];
 const bindExcluded = [
   sessionOf("s-bind-worker", workspace_.id, api.id, "Update the search fixtures", "idle", { bound_to: "s-bind-coordinator", started_at: minutesAgo(40) }),
@@ -207,6 +209,10 @@ const openMenu = (title: string) => (ui: Ui) => ui.press(ui.t("sidebar.session.a
 const openHandoff = (title: string) => [
   openMenu(title),
   (ui: Ui) => ui.press(ui.t("sidebar.session.handoff")),
+];
+const openBind = [
+  openMenu(bindable.title),
+  (ui: Ui) => ui.pressMenuItem(ui.t("sidebar.session.bind")),
 ];
 const openUnbind = (title: string) => [
   openMenu(title),
@@ -244,8 +250,8 @@ export const handoffScenarios: Scenario[] = [
     id: "sidebar-session-menu-unbound",
     group: GROUP,
     category: "normal",
-    title: "Menu of an unbound project session, Bind to in place of Unbind",
-    description: "The selected independent project session's Focus mode entry shows the current global shortcut and enters Search API's focus mode. Hand off is enabled and is followed by Bind to, with a chevron and the link icon, in the place a bound session shows Unbind, then a divider, then Rename, then a divider, then Archive: with no owner to be released from, there is no Unbind entry.",
+    title: "Menu of an unbound project session",
+    description: "The selected independent project session's Focus mode entry shows the current global shortcut and enters Search API's focus mode. Bind to sits after Hand off, with a link icon. It opens the Bind session picker. A divider separates these actions from Rename.",
     state,
     steps: [(ui) => ui.press(ui.session(bare.title)), openMenu(bare.title)],
   },
@@ -253,19 +259,34 @@ export const handoffScenarios: Scenario[] = [
     id: "sidebar-session-menu-bind",
     group: GROUP,
     category: "normal",
-    title: "Bind to submenu of an independent project session",
-    description: "The Bind to submenu is open on the independent session, in the place a bound session's menu shows Unbind. It lists two groups: first the hub sessions under the heading Hub sessions, then a divider, then the project sessions under the heading Project sessions. Each row is the session's title with its agent icon, newest first; the long title is clipped with a fade, not wrapped. The two headings are small muted text that cannot be chosen or focused. A worker and a coordinator of another project are in the sidebar but are not listed. Choosing a row binds the session at once, with no confirmation, and it moves under that owner in the sidebar, after which its menu offers Unbind here.",
+    title: "Choose a session to bind to",
+    description: "The Bind session picker has a search field above the Hub sessions and Project sessions groups. Each group shows eligible owners newest first. The rows show the session title, agent icon, and agent and account names. The long project session title fades at the edge of its row. Search matches titles and agent or account names. Choosing a row opens the binding confirmation.",
     state: bindState,
-    steps: [openMenu(bindable.title), (ui) => ui.press(ui.t("sidebar.session.bind"))],
+    steps: openBind,
+  },
+  {
+    id: "dialog-bind-session",
+    group: GROUP,
+    category: "normal",
+    title: "Confirm binding to a project session",
+    description: "The confirmation names the session and its proposed owner, and explains that the session will lose the ability to start and manage other sessions and that its report pages will be withdrawn. The owner's long title wraps inside the confirmation. Cancel returns to the picker. Bind applies the choice.",
+    state: bindState,
+    steps: [
+      ...openBind,
+      (ui) => ui.press(ui.t("sidebar.session.bindOwnerName", {
+        title: sessionDisplayTitle(ui.t, longBindCoordinator),
+        agent: sessionAgentLabel(ui.t, FIXTURE_PROVIDERS, longBindCoordinator, settings.accounts, settings.default_account_names),
+      })),
+    ],
   },
   {
     id: "sidebar-session-menu-bind-none",
     group: GROUP,
-    category: "exceptional",
-    title: "Bind to submenu with no session able to own it",
-    description: "The Bind to submenu is open on an independent project session that no running hub session or coordinator could own, and holds one greyed-out item, No possible owners, with the empty-data (inbox) icon in place of the link icon and no headings.",
+    category: "normal",
+    title: "Bind session picker with no eligible owners",
+    description: "The Bind session picker keeps its search field visible and shows No possible owners below it. There are no group headings or selectable rows.",
     state: bindNoneState,
-    steps: [openMenu(bindable.title), (ui) => ui.press(ui.t("sidebar.session.bind"))],
+    steps: openBind,
   },
   {
     id: "sidebar-hub-session-menu-handoff",

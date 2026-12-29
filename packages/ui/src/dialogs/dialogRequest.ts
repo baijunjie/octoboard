@@ -41,7 +41,8 @@ export type DialogRequest =
   | { kind: "session-model"; session: Session }
   /** Hands `session` off to a new session of another agent. */
   | { kind: "handoff"; session: Session }
-  /** Releases `session` from its owner. */
+  | { kind: "bind-session"; session: Session }
+  /** Releases the session from its owner. */
   | { kind: "unbind-session"; session: Session }
   | { kind: "delete-session"; session: Session }
   /** Every archived session of `project`, or every archived session bound to `hubSession`, or

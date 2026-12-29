@@ -2,6 +2,63 @@ import XCTest
 
 final class SessionRowActionsUITests: UITestCase {
   @MainActor
+  func testBindPickerAsksBeforeChangingAProjectSessionOwner() {
+    launch(["-demoDevice", "0", "-demoStill", "YES"])
+    let title = "Review the iOS sidebar"
+    let row = button(startingWith: "\(title),")
+    scrollSidebar(to: row)
+    menu(on: row)
+    tapMenuItem("Bind to")
+
+    let picker = app.navigationBars["Bind session"].waitOrFail()
+    let search = app.searchFields.firstMatch
+    search.waitOrFail()
+    text("Hub sessions").waitOrFail()
+    text("Project sessions").waitOrFail()
+    let ownerTitle = "Lead the navigation milestone"
+    let owner = button(startingWith: "\u{2068}\(ownerTitle)")
+    owner.waitOrFail()
+    attachBindScreen("Bind session picker")
+
+    owner.tap()
+    let question = text(containing: "will take instructions from").waitOrFail()
+    XCTAssertTrue(question.label.contains(title))
+    XCTAssertTrue(question.label.contains(ownerTitle))
+    XCTAssertTrue(question.label.contains("report pages will be withdrawn"))
+    button("Bind").waitOrFail()
+    attachBindScreen("Bind session confirmation")
+
+    let popover = app.popovers.containing(.button, identifier: "Bind").firstMatch
+    if popover.exists {
+      // Tap the wider margin beside the popover. Its frame can overlap the navigation bar.
+      let bounds = popover.frame
+      let sheet = picker.frame
+      let left = (sheet.minX + bounds.minX) / 2
+      let right = (bounds.maxX + sheet.maxX) / 2
+      let x = bounds.minX - sheet.minX >= sheet.maxX - bounds.maxX ? left : right
+      let origin = app.frame.origin
+      app.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: x - origin.x, dy: bounds.midY - origin.y))
+        .tap()
+    } else {
+      frontButton("Cancel").waitOrFail().tap()
+    }
+    question.waitGone()
+    owner.waitOrFail()
+    tap("Cancel")
+    picker.waitGone()
+    XCTAssertFalse(row.waitOrFail().label.contains("Bound to"))
+  }
+
+  @MainActor
+  private func attachBindScreen(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  @MainActor
   func testLeadingDeleteConfirmsTheOnlySelectedUnusedHubSession() {
     launch(["-demoDevice", "0", "-demoHubSession", "unused", "-demoSession", "s-coord"])
     let title = "Coordinate the iOS app"

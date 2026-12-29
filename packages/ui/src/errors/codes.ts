@@ -405,8 +405,7 @@ const CORE_CODES = {
   not_a_git_repository: { origin: "daemon", recovery: "repository", recordIds: ["project"], nameParams: ["project"] },
   not_on_a_branch: { origin: "daemon", recovery: "branch" },
   outside_scope: { origin: "daemon", recovery: "scope", codeParams: ["path"] },
-  // The owner chosen under Bind to, or the session, changed after the menu opened, which lists only the sessions that
-  // can own it as it opens; the message says what can have changed, and there is no remedy of its own to give.
+  // Either session can change between confirmation and the daemon's check. The message already explains why.
   owner_cannot_own: { origin: "daemon", recovery: "none", recordIds: ["owner"], nameParams: ["owner"] },
   page_already_submitted: { origin: "daemon", recovery: "refresh" },
   page_not_current: { origin: "daemon", recovery: "refresh" },

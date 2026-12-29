@@ -4,8 +4,7 @@ import SwiftUI
 
 /// The actions of a session, as a session row's context menu and wherever else a session's actions are offered. Which
 /// items show and which are disabled is `SessionMenuModel`'s; nothing that opens something on the daemon's machine (the
-/// agent's own app, a system terminal) is offered. The dialogs that change a running session come from
-/// `SessionChangeDialogs`, and every confirmation from `SessionActionDialogs`.
+/// agent's own app, a system terminal) is offered.
 struct SessionMenu: View {
   let client: DeviceClient
   let session: ControlOutput.Session
@@ -74,7 +73,14 @@ struct SessionMenu: View {
         sheets?.present(SessionChangeDialogs.handoff(client: client, session: session, navigation: $navigation))
       }
     }
-    if let bind = model.bind { bindMenu(bind) }
+    if let bind = model.bind {
+      Button {
+        sheets?.present(BindSessionSheet.route(client: client, session: session))
+      } label: {
+        Label(l.shared("sidebar.session.bind"), lucide: .link)
+      }
+      .disabled(!bind.item.isEnabled || ConfirmedActions.of(client).isRunning(.bind(session: session.id)))
+    }
     if let unbind = model.unbind {
       Button {
         unbinding = session
@@ -91,42 +97,6 @@ struct SessionMenu: View {
     }
     Divider()
     removal(model)
-  }
-
-  /// Bind to: the sessions this one can be bound to, the hub sessions and the project coordinators under their own
-  /// headings. The submenu explains an empty list, and the action is disabled while a session is busy.
-  @ViewBuilder
-  private func bindMenu(_ bind: SessionMenuModel.BindItem) -> some View {
-    Menu {
-      if bind.owners.isEmpty {
-        Button(l.shared("sidebar.session.bindNone")) {}
-          .disabled(true)
-      }
-      if !bind.owners.hub.isEmpty {
-        Section(l.shared("sidebar.session.bindHubSessions")) {
-          ForEach(bind.owners.hub, id: \.id) { ownerButton($0) }
-        }
-      }
-      if !bind.owners.project.isEmpty {
-        Section(l.shared("sidebar.session.bindProjectSessions")) {
-          ForEach(bind.owners.project, id: \.id) { ownerButton($0) }
-        }
-      }
-    } label: {
-      Label(l.shared("sidebar.session.bind"), lucide: .link)
-    }
-    .disabled(!bind.item.isEnabled)
-  }
-
-  private func ownerButton(_ owner: ControlOutput.Session) -> some View {
-    let agent = client.store.provider(owner.agent)?.label ?? owner.agent
-    return Button {
-      SessionSelection.send(SessionActionRequests.bind(session, to: owner), client: client, localizer: l)
-    } label: {
-      Text(verbatim: SessionFormat.title(owner))
-    }
-    .accessibilityLabel(
-      l.shared("sidebar.session.bindOwnerName", l.isolated(SessionFormat.title(owner)), l.isolated(agent)))
   }
 
   private var copyID: some View {

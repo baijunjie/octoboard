@@ -7,18 +7,17 @@ import { ExternalLinkIcon } from "../components/text/ExternalLinkIcon";
 import { RepositoryIcon } from "../components/icons/RepositoryIcon";
 import { repositoryLink } from "../git/repositoryLink";
 import { FadeOverflow } from "../components/text/FadeOverflow";
-import { sessionChoiceItem, sessionItem } from "../components/menus/sessionItem";
+import { sessionItem } from "../components/menus/sessionItem";
 import { SessionRelativeTime } from "../components/status/SessionMetadata";
 import { PathText } from "../components/text/PathText";
 import type { Translate } from "../i18n/catalog";
 import type { Account, AccountSharing, Agent, Workspace, GitStatus, Project, ProviderInfo, Session, Settings } from "../protocol";
 import { PANEL_META } from "../panels/panelMeta";
 import { accountUsage } from "../quota/accountUsage";
-import { sessionAgentLabel } from "../sessions/sessionLabel";
 import { ShortcutKbd } from "../shortcuts/ShortcutKbd";
 import { ariaBinding, type ModifierHost } from "../shortcuts/binding";
 import { bindingFor, matchesCommand } from "../shortcuts/store";
-import { archivePreviewSessions, type BindOwners, isUnusedSession } from "../sessions/order";
+import { archivePreviewSessions, isUnusedSession } from "../sessions/order";
 import { openInAppBlock, openInAppNote } from "../sessions/nativeApp";
 import { isKnownSessionStatus } from "../sessions/sessionStatus";
 import { SessionColourSwatches } from "./SessionColourSwatches";
@@ -346,24 +345,8 @@ function colourSubmenu(t: Translate, handlers: SidebarHandlers, session: Session
   };
 }
 
-/** Bind: a submenu of the sessions `session` can be bound to, the hub sessions and the project coordinators each
- * under their own heading, choosing one binding it at once; a disabled item saying so when there is none. A session
- * still starting, or switching account, is refused by the daemon, so it offers a disabled item instead. */
-function bindEntry(t: Translate, handlers: SidebarHandlers, session: Session, owners: BindOwners, busy: boolean, agentOf: (owner: Session) => string): ActionMenuEntry {
-  const label = t("sidebar.session.bind");
-  if (busy) return { label, icon: Link, disabled: true, onClick: () => {} };
-  const ownerItem = (owner: Session): ActionMenuItem => sessionChoiceItem(t, owner, agentOf(owner), () => handlers.onBindSession(session, owner));
-  const items: ActionMenuEntry[] = [
-    ...(owners.workspace.length > 0 ? [{ label: t("sidebar.session.bindHubSessions"), heading: true as const }, ...owners.workspace.map(ownerItem)] : []),
-    ...(owners.workspace.length > 0 && owners.project.length > 0 ? ["separator" as const] : []),
-    ...(owners.project.length > 0 ? [{ label: t("sidebar.session.bindProjectSessions"), heading: true as const }, ...owners.project.map(ownerItem)] : []),
-  ];
-  if (items.length === 0) items.push(emptyMenuItem(t("sidebar.session.bindNone")));
-  return { label, icon: Link, items };
-}
-
 /** A session's actions: pin, lock, rename, colour (a hub session's), focus mode, change model, switch account,
- * hand off, bind (offered when given `bindOwners`, which only an independent project session has) or unbind (a bound
+ * hand off, bind (for independent project sessions) or unbind (a bound
  * session's), both disabled while it is still starting or switching account, which the daemon refuses, and archive;
  * an archived session (listed in focus mode) and one never used offer deleting instead.
  * `hasBoundSessions` says whether any session is bound to this one, which makes it used. Resuming
@@ -385,7 +368,7 @@ export function sessionMenu(
   session: Session,
   accounts: Account[],
   defaultNames: Settings["default_account_names"],
-  { host, placement = "list", focusTarget, focusShortcut, hasBoundSessions = false, canHandoff = true, switching, nativeApp, quota, providers, sharing, disabledDefaults, accountOrder, bindOwners }: {
+  { host, placement = "list", focusTarget, focusShortcut, hasBoundSessions = false, canHandoff = true, switching, nativeApp, quota, providers, sharing, disabledDefaults, accountOrder }: {
     host: ModifierHost;
     placement?: MenuPlacement;
     focusTarget?: FocusTarget;
@@ -399,7 +382,6 @@ export function sessionMenu(
     sharing?: Map<string, AccountSharing>;
     disabledDefaults?: Agent[];
     accountOrder?: Settings["account_order"];
-    bindOwners?: BindOwners;
   },
 ): ActionMenuEntry[] {
   const focused = placement === "focused";
@@ -454,7 +436,7 @@ export function sessionMenu(
     ...(switchAccount ? [switchAccount] : []),
     ...(known ? [{ ...handoffItem(t, handlers, session, canHandoff, { switching, ownChanging: sharing?.get(session.account_id ?? "")?.progress !== undefined }), shortcut: "H" }] : []),
     ...(openInApp && known ? [openInApp] : []),
-    ...(bindOwners && known ? [bindEntry(t, handlers, session, bindOwners, session.status === "starting" || switching, (owner) => sessionAgentLabel(t, providers, owner, accounts, defaultNames))] : []),
+    ...(known && session.kind === "project" && !session.bound_to ? [{ label: t("sidebar.session.bind"), icon: Link, disabled: session.status === "starting" || switching, onClick: () => handlers.onOpenDialog({ kind: "bind-session", session }) }] : []),
     ...(session.bound_to && known ? [{ label: t("sidebar.session.unbind"), shortcut: "U", icon: Unlink, disabled: session.status === "starting" || switching, onClick: () => handlers.onOpenDialog({ kind: "unbind-session", session }) }] : []),
     "separator",
     { label: t("sidebar.session.rename"), shortcut: "R", icon: Pencil, onClick: () => handlers.onOpenDialog({ kind: "rename-session", session }) },

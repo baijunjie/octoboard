@@ -780,7 +780,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     stablePushProjectBranch,
     stableLoadProjectBranches,
     stableSetLocked,
-    stableBindSession,
     stableSetPinned,
   } = useRowRequests(stableOpenDialogWhenFree);
   usePaneSwipe({
@@ -890,7 +889,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         onLoadProjectBranches={stableLoadProjectBranches}
         onSetSessionColour={stableSetSessionColour}
         onSetLocked={stableSetLocked}
-        onBindSession={stableBindSession}
         onSetPinned={stableSetPinned}
         onReopenSession={stableReopenSession}
         onArchiveSession={stableArchiveSession}

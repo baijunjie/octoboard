@@ -16,6 +16,7 @@ import { OpenSessionInAppDialog } from "./confirmations/OpenSessionInAppDialog";
 import { MemoryDialog } from "./memory/MemoryDialog";
 import { PullMergeProjectBranchDialog } from "./confirmations/PullMergeProjectBranchDialog";
 import { RestoreProjectChangesDialog } from "./confirmations/RestoreProjectChangesDialog";
+import { BindSessionDialog } from "./confirmations/BindSessionDialog";
 import { UnbindSessionDialog } from "./confirmations/UnbindSessionDialog";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import type { DialogRequest } from "./dialogRequest";
@@ -163,6 +164,8 @@ export function RequestedDialog({
           {(session) => <HandoffDialog session={session} onClose={onClose} onHandedOff={onSessionOpened} />}
         </LiveSession>
       );
+    case "bind-session":
+      return <BindSessionDialog requested={dialog.session} onClose={onClose} />;
     case "unbind-session":
       return <UnbindSessionDialog sessionId={dialog.session.id} onClose={onClose} />;
     case "delete-session":

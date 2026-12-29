@@ -133,17 +133,21 @@ final class AcceptanceSessionActionsUITests: AcceptanceTestCase {
     menu(on: row("Reports to nobody"))
     XCTAssertFalse(button("Unbind").exists, "A session without an owner can be unbound")
     tapMenuItem("Bind to")
+    let picker = app.navigationBars["Bind session"].waitOrFail()
+    app.searchFields.firstMatch.waitOrFail()
     let owner = { (title: String) in
       let name = "\(self.isolated(title))｜\(self.isolated(self.workspace))"
-      return self.button("\(self.isolated(name)), \(self.isolated("Codex"))")
+      return self.button(startingWith: "\(self.isolated(name)), ")
     }
     XCTAssertTrue(owner("Lead").waitOrFail().isEnabled)
+    XCTAssertTrue(owner("Lead").label.contains("Codex"))
     XCTAssertFalse(owner("Ended").exists, "A session that is not running is offered as an owner")
     attach("Owners offered")
+    tap("Cancel")
+    picker.waitGone()
 
     // The owner goes first: a running one would be told that its session ended.
     for session in [lead, bound] { quit(session) }
-    // A fresh launch leaves the open menu behind.
     try open(reset: false)
     let child = row("Reports to Lead").waitOrFail()
     XCTAssertTrue(child.label.contains("Bound to"), child.label)
