@@ -31855,109 +31855,109 @@
       }
     },
     "direct.saved": {
-      "comment": "Direct connection. Saved %1$@. Future connections will try a direct connection first.",
+      "comment": "Shown below the saved device name after successful Direct pairing.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم حفظ %1$@. ستكون الأولوية للاتصال المباشر."
+            "value": "تم حفظ الجهاز. ستكون الأولوية للاتصال المباشر."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ gespeichert. Die Direktverbindung hat künftig Vorrang."
+            "value": "Gerät gespeichert. Die Direktverbindung hat künftig Vorrang."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved %1$@. Future connections will try a direct connection first."
+            "value": "Device saved. Future connections will try a direct connection first."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se guardó %1$@. Se dará prioridad a la conexión directa."
+            "value": "Se guardó el dispositivo. Se dará prioridad a la conexión directa."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ enregistré. La connexion directe sera prioritaire."
+            "value": "Appareil enregistré. La connexion directe sera prioritaire."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ सेव किया गया। सीधे कनेक्शन को प्राथमिकता मिलेगी।"
+            "value": "डिवाइस सेव हो गया है। सीधे कनेक्शन को प्राथमिकता मिलेगी।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ disimpan. Koneksi langsung akan diutamakan."
+            "value": "Perangkat disimpan. Koneksi langsung akan diutamakan."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ salvato. La connessione diretta avrà la priorità."
+            "value": "Dispositivo salvato. La connessione diretta avrà la priorità."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ を保存しました。次回は直接接続を優先します。"
+            "value": "デバイスを保存しました。次回は直接接続を優先します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 저장 완료. 다음부터 직접 연결을 우선합니다."
+            "value": "기기를 저장했습니다. 다음부터 직접 연결을 우선합니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ salvo. A conexão direta terá prioridade."
+            "value": "Dispositivo salvo. A conexão direta terá prioridade."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ сохранён. Прямое подключение будет приоритетным."
+            "value": "Устройство сохранено. Прямое подключение будет приоритетным."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "บันทึก %1$@ แล้ว ครั้งหน้าจะเชื่อมต่อโดยตรงก่อน"
+            "value": "บันทึกอุปกรณ์แล้ว ครั้งหน้าจะเชื่อมต่อโดยตรงก่อน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ kaydedildi. Doğrudan bağlantıya öncelik verilecek."
+            "value": "Cihaz kaydedildi. Doğrudan bağlantıya öncelik verilecek."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đã lưu %1$@. Sẽ ưu tiên kết nối trực tiếp."
+            "value": "Đã lưu thiết bị. Sẽ ưu tiên kết nối trực tiếp."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存 %1$@。下次连接时会优先使用直连。"
+            "value": "设备已保存。下次连接时优先使用直连。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已儲存 %1$@。下次連線時會優先使用直連。"
+            "value": "裝置已儲存。下次連線時優先使用直連。"
           }
         }
       }

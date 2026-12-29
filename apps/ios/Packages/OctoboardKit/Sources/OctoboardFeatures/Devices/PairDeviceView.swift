@@ -34,6 +34,7 @@ struct PairDeviceView: View {
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.scenePhase) private var phase
   @Environment(\.appLock) private var lock
+  @ScaledMetric(relativeTo: .largeTitle) private var successSize: CGFloat = 64
   @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 52
   var body: some View {
     ZStack {
@@ -53,25 +54,29 @@ struct PairDeviceView: View {
           }, onCancel: { model.interrupt() })
       } else {
         NavigationStack {
-          Form {
+          VStack(spacing: 0) {
             if let paired = model.paired {
               success(paired)
-            } else if let pending = model.pending, let target = model.target {
-              waiting(pending.code, target: target)
-            } else if model.work != nil {
-              HStack {
-                LoadingIndicator.inline(tint: .primary).accessibilityHidden(true)
-                Text(verbatim: progress).fixedSize(horizontal: false, vertical: true)
-              }
-            } else if let target = model.target, model.invitation != nil {
-              review(target)
-            } else if model.pasting {
-              paste
             } else {
-              choices
+              Form {
+                if let pending = model.pending, let target = model.target {
+                  waiting(pending.code, target: target)
+                } else if model.work != nil {
+                  HStack {
+                    LoadingIndicator.inline(tint: .primary).accessibilityHidden(true)
+                    Text(verbatim: progress).fixedSize(horizontal: false, vertical: true)
+                  }
+                } else if let target = model.target, model.invitation != nil {
+                  review(target)
+                } else if model.pasting {
+                  paste
+                } else {
+                  choices
+                }
+              }
+              .scrollEdgeFade()
             }
           }
-          .scrollEdgeFade()
           .navigationTitle(title)
           .navigationBarTitleDisplayModeInline()
           .toolbar {
@@ -263,15 +268,40 @@ struct PairDeviceView: View {
   }
 
   private func success(_ device: Device) -> some View {
-    Section {
-      VStack(spacing: 14) {
-        Image(systemName: "checkmark.circle.fill").font(.largeTitle)
-          .foregroundStyle(SemanticForeground.successMark.color).accessibilityHidden(true)
-        Text(verbatim: l.app("direct.success")).font(.title2.bold())
-        Text(verbatim: l.app("direct.saved", l.isolated(device.displayName))).foregroundStyle(.secondary)
-      }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical)
-      Button(l.app("direct.sessions")) { open(device) }.frame(maxWidth: .infinity)
+    ScrollView {
+      VStack(spacing: 28) {
+        VStack(spacing: 16) {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: successSize))
+            .foregroundStyle(SemanticForeground.successMark.color)
+            .accessibilityHidden(true)
+          Text(verbatim: l.app("direct.success"))
+            .font(.title.bold())
+            .accessibilityAddTraits(.isHeader)
+          VStack(spacing: 8) {
+            Text(verbatim: l.isolated(device.displayName)).font(.headline)
+            Text(verbatim: l.app("direct.saved")).font(.subheadline).foregroundStyle(.secondary)
+          }
+        }
+        Button {
+          open(device)
+        } label: {
+          Text(verbatim: l.app("direct.sessions"))
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.primary)
+        .controlSize(.large)
+        .frame(maxWidth: 320)
+      }
+      .multilineTextAlignment(.center)
+      .frame(maxWidth: 420)
+      .padding(24)
+      .frame(maxWidth: .infinity)
     }
+    .scrollEdgeFade()
+    .defaultScrollAnchor(.center, for: .alignment)
+    .scrollBounceBehavior(.basedOnSize)
   }
-
 }
