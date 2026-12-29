@@ -350,9 +350,9 @@ final class Gate {
     await eventually { composer.attachments.allSatisfy { $0.path != nil } }
     #expect(composer.canSend)
 
-    // Each is placed as a chip at the end of the draft where no editor shows.
-    #expect(
-      ComposerDraft.placedAttachments(in: composer.draft) == composer.attachments.map(\.id))
+    // Each is placed at the end of the draft where no editor shows.
+    let chips = composer.attachments.map { ComposerDraft.marker(.attachment($0.id)) + " " }
+    #expect(composer.draft == chips.joined())
 
     // A slash command with attachments is a message, not a command; each goes where its chip stands.
     composer.draft = "/look at these " + composer.draft
@@ -365,6 +365,7 @@ final class Gate {
             segments: [
               .text(.init(text: "/look at these ")),
               .image(.init(path: "/home/me/.octoboard/run/s1/pasted/paste-1-0.png")),
+              .text(.init(text: " ")),
               .file(.init(path: "/home/me/.octoboard/run/s1/attachments/notes.txt")),
             ])))
     #expect(composer.attachments.isEmpty)
@@ -478,17 +479,29 @@ final class Gate {
     #expect(failures.first?.params == ["name": "notes.txt", "limit_mib": "10"])
   }
 
-  @Test func aRefusedUploadIsToldAndDropped() async {
+  @Test(arguments: [false, true])
+  func aRefusedUploadLeavesOnlyTheOriginalText(reusesSpace: Bool) async throws {
     let daemon = ComposerDaemon()
     daemon.refuseSave = DaemonError(code: "session_not_running", message: "not running")
     let composer = SessionComposer(session: "s1")
+    let original = reusesSpace ? "see now" : "see\nnow"
+    composer.draft = original
+    composer.placer = { [unowned composer] marker in
+      let inserted = reusesSpace ? String(marker.dropLast()) : marker
+      let index = composer.draft.index(composer.draft.startIndex, offsetBy: 3)
+      composer.draft.insert(contentsOf: inserted, at: index)
+      return !reusesSpace
+    }
     var failures: [DaemonError] = []
     composer.attach(
       DataAttachmentSource(Data("x".utf8)), name: "notes.txt", imageFormat: nil,
       capabilities: ComposerCapabilities(takesImages: false, takesCommands: false, attachmentLimits: limits),
       request: { body throws(RequestError) in try await daemon.handle(body) }, failed: { failures.append($0) })
+    let id = try #require(composer.attachments.first?.id)
+    let marker = ComposerDraft.marker(.attachment(id))
+    #expect(composer.draft == "see" + marker + (reusesSpace ? " now" : " \nnow"))
     await eventually { composer.attachments.isEmpty }
-    #expect(composer.attachments.isEmpty)
+    #expect(composer.draft == original)
     #expect(failures == [daemon.refuseSave!])
   }
 
@@ -592,7 +605,10 @@ final class Gate {
     let daemon = ComposerDaemon()
     let composer = SessionComposer(session: "s1")
     var placed: [String] = []
-    composer.placer = { placed.append($0) }
+    composer.placer = {
+      placed.append($0)
+      return false
+    }
     let capabilities = ComposerCapabilities(takesImages: false, takesCommands: false, attachmentLimits: limits)
     let request: SessionComposer.Request = { body throws(RequestError) in try await daemon.handle(body) }
     composer.draft = "hello"
@@ -621,7 +637,10 @@ final class Gate {
   @Test func anAttachmentIsHeldBeforeItsChipIsPlaced() {
     let composer = SessionComposer(session: "s1")
     var heldWhenPlaced: [String] = []
-    composer.placer = { _ in heldWhenPlaced = composer.attachments.map(\.name) }
+    composer.placer = { [unowned composer] in
+      heldWhenPlaced = composer.attachments.map(\.name)
+      return $0.hasSuffix(" ")
+    }
     composer.attach(
       DataAttachmentSource(Data("x".utf8)), name: "notes.txt", imageFormat: nil,
       capabilities: ComposerCapabilities(takesImages: false, takesCommands: false, attachmentLimits: limits),
@@ -735,5 +754,62 @@ final class Gate {
         return .ack(.init(id: "r"))
       })
     #expect(!removedWhileSending)
+  }
+}
+
+@MainActor
+@Suite(.timeLimit(.minutes(1))) struct ComposerQuestionAttachmentTests {
+  @Test func aFailedAttachmentFromAnEarlierQuestionSetCleansTheInheritedAnswer() async throws {
+    let content = ControlOutput.PageContent(
+      body: [.section(.init(children: [.textarea(.init(name: "notes", label: "Notes"))], heading: "Report"))])
+    let initial = ControlOutput.QuestionSet(id: "q1", sessionId: "s1", content: content, createdAt: 0)
+    let replacement = ControlOutput.QuestionSet(id: "q2", sessionId: "s1", content: content, createdAt: 1)
+    let first = ProtocolFixtures.session(
+      id: "s1", workspace: "c1", title: "Work", status: "waiting_user",
+      ["pending_question_set": ["id": initial.id, "status_beneath": "idle"]])
+    let next = ProtocolFixtures.session(
+      id: "s1", workspace: "c1", title: "Work", status: "waiting_user",
+      ["pending_question_set": ["id": replacement.id, "status_beneath": "idle", "supersedes": initial.id]])
+    let link = ScriptedLink(deviceID: "d") { connection in
+      connection.deliver(ProtocolFixtures.snapshot(sessions: [first]))
+      connection.setOnSend { request, connection in
+        if case .getQuestionSet = request.body {
+          connection.deliver(.questionSet(.init(id: request.id, session: "s1", questionSet: replacement)))
+        } else {
+          connection.deliver(ProtocolFixtures.ack(id: request.id))
+        }
+      }
+    }
+    let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
+    client.start()
+    defer { client.stop() }
+    await eventually { client.store.sessions["s1"]?.pendingQuestionSet?.id == initial.id }
+    let oldSession = try #require(client.store.sessions["s1"])
+    let oldEntry = try #require(client.questions.offered(oldSession))
+
+    let added = ComposerAttachment(
+      id: UUID(), name: "first.txt", route: .file, state: .waiting(total: 1), addedSpace: true)
+    let reused = ComposerAttachment(id: UUID(), name: "second.txt", route: .file, state: .waiting(total: 1))
+    let addedChip = ComposerDraft.marker(.attachment(added.id))
+    let reusedChip = ComposerDraft.marker(.attachment(reused.id))
+    var draft = QuestionDraft(initial)
+    draft[text: "notes"] = "see" + addedChip + " \nnotes" + reusedChip + " now"
+    draft.attachments["notes"] = [added, reused]
+    client.questions.edit(oldEntry, draft: draft)
+
+    let connection = try #require(link.current)
+    connection.deliver(ProtocolFixtures.sessionUpserted(next))
+    await eventually { client.store.sessions["s1"]?.pendingQuestionSet?.id == replacement.id }
+    let newSession = try #require(client.store.sessions["s1"])
+    let newEntry = try #require(client.questions.offered(newSession))
+    await newEntry.load(on: client)
+    #expect(newEntry.draft?[text: "notes"] == draft[text: "notes"])
+    #expect(newEntry.draft?.attachments["notes"] == [added, reused])
+
+    draft[text: "notes"] = "see\nnotes now"
+    draft.attachments["notes"] = []
+    client.questions.edit(oldEntry, draft: draft)
+    #expect(newEntry.draft?[text: "notes"] == "see\nnotes now")
+    #expect(newEntry.draft?.attachments["notes"] == [])
   }
 }

@@ -49,7 +49,7 @@ struct ComposerEditor: View {
   /// Cancel on a chip.
   var readOnly = false
   /// Given the editor's way to put a chip's marker at its caret while it shows, and nil as it goes.
-  var onPlacer: ((@MainActor (String) -> Void)?) -> Void = { _ in }
+  var onPlacer: ((@MainActor (String) -> Bool)?) -> Void = { _ in }
   let client: DeviceClient
   let session: ControlOutput.Session
   var composer: SessionComposer?
@@ -465,7 +465,7 @@ struct ComposerEditor: View {
             }
           }
         }
-        editor.onPlacer { [weak self] marker in self?.place(marker) }
+        editor.onPlacer { [weak self] marker in self?.place(marker) ?? false }
         placeholder?.isHidden = !view.text.isEmpty
       }
 
@@ -582,8 +582,8 @@ struct ComposerEditor: View {
       }
 
       /// Puts a chip's marker at the caret, in place of any selection, as one undoable step.
-      private func place(_ marker: String) {
-        guard let view else { return }
+      private func place(_ marker: String) -> Bool {
+        guard let view else { return false }
         view.unmarkText()
         let range = view.selectedRange
         let end = NSMaxRange(range)
@@ -595,6 +595,7 @@ struct ComposerEditor: View {
         let caret = range.location + text.length + (reuse ? 1 : 0)
         replace(range, with: text, selection: NSRange(location: caret, length: 0))
         view.scrollRangeToVisible(view.selectedRange)
+        return marker.hasSuffix(" ") && !reuse
       }
 
       /// Inserts a pasted clip's chips in place of the selection, as one undoable step; false for a clip the composer

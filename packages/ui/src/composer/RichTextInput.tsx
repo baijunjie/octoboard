@@ -42,16 +42,17 @@ function clipboardOrigin(session: Session): string {
   return JSON.stringify([...WINDOW_ORIGIN, session.host_id]);
 }
 
-/** Only raw image pastes add separators. A copied sequence of chips already carries its own text. */
-function pasteSlot(slot: DraftSlot, editor: ComposerEditorHandle | null, readOnly: boolean): DraftSlot {
+/** Picked files and pasted images add separators. A copied sequence of chips already carries its own text. */
+function attachmentSlot(slot: DraftSlot, editor: ComposerEditorHandle | null, readOnly: boolean, source: "pick" | "paste"): DraftSlot {
   if (!editor) return slot;
   return {
     ...slot,
     place: (attachments) => {
-      if (!attachments.some((attachment) => attachment.image)) return slot.place(attachments);
-      const reuseSpace = !readOnly && editor.value().charAt(editor.selection().to) === " " && attachments.at(-1)?.image === true;
+      const spaced = (attachment: ComposerAttachment) => source === "pick" || attachment.image;
+      if (!attachments.some(spaced)) return slot.place(attachments);
+      const reuseSpace = !readOnly && editor.value().charAt(editor.selection().to) === " " && spaced(attachments[attachments.length - 1]!);
       const placed = attachments.map((attachment, index) =>
-        attachment.image && (index < attachments.length - 1 || !reuseSpace) ? { ...attachment, addedSpace: true } : attachment);
+        spaced(attachment) && (index < attachments.length - 1 || !reuseSpace) ? { ...attachment, addedSpace: true } : attachment);
       slot.add(placed);
       const text = placed.map(({ id, addedSpace }) => tokenMarker({ kind: "attachment", id }) + (addedSpace ? " " : "")).join("");
       editor.place(text, reuseSpace);
@@ -309,11 +310,11 @@ export function RichTextInput({
       // where reading the clipboard asks for permission. A paste with text is left to the editor.
       if (!clipboard?.readImage || !desktop || !upload().takesImages(current.session) || event.clipboardData?.getData("text/plain")) return false;
       event.preventDefault();
-      attachClipboardImage(pasteSlot(current, editorRef.current, readOnly), () => clipboard.readImage!(), upload);
+      attachClipboardImage(attachmentSlot(current, editorRef.current, readOnly, "paste"), () => clipboard.readImage!(), upload);
       return true;
     }
     event.preventDefault();
-    attachFiles(pasteSlot(current, editorRef.current, readOnly), files.map((file): DroppedFile => ({ file, folder: false })), upload);
+    attachFiles(attachmentSlot(current, editorRef.current, readOnly, "paste"), files.map((file): DroppedFile => ({ file, folder: false })), upload);
     return true;
   };
 
@@ -331,7 +332,7 @@ export function RichTextInput({
 
   const pick = (files: FileList | null) => {
     const picked = Array.from(files ?? []).map((file): DroppedFile => ({ file, folder: false }));
-    attachFiles(slot, picked, uploads);
+    attachFiles(attachmentSlot(slot, editorRef.current, readOnly, "pick"), picked, uploads);
     if (pickerRef.current) pickerRef.current.value = "";
   };
 

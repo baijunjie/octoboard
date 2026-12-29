@@ -15,7 +15,7 @@ export interface ComposerAttachment {
   id: string;
   name: string;
   image: boolean;
-  /** Remove the separator inserted with a pending image if the paste fails. */
+  /** Remove the separator inserted with a pending attachment if the upload fails. */
   addedSpace?: boolean;
   path?: string;
 }

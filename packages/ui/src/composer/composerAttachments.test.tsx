@@ -17,7 +17,7 @@ import type { Daemon } from "../store";
 import { click } from "../test/dom";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
-import { editApart, editorField, editorOf, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
+import { editApart, editorCaret, editorField, editorOf, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
 import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
 import { testDaemon } from "../test/testDaemon";
 import { editQueuedMessage } from "./composerActions";
@@ -766,15 +766,45 @@ describe("SessionComposer attachments", () => {
     expect(section.hasAttribute("data-file-drop")).toBe(false);
   });
 
-  it("takes the files picked with the attach button", async () => {
-    const { daemon, container, sent } = setUp();
+  async function pickFiles(container: HTMLElement, files: File[]) {
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    Object.defineProperty(input, "files", { configurable: true, value: [new File(["hello"], "notes.txt", { type: "text/plain" })] });
+    Object.defineProperty(input, "files", { configurable: true, value: files });
     await act(async () => {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await attached(daemon.store, 1);
-    expect(sent.map((body) => body.type)).toEqual(["create_attachment_upload", "write_attachment_part", "save_attachment"]);
+  }
+
+  it.each([
+    { suffix: " now", remaining: "now" },
+    { suffix: "\nnow", remaining: "\nnow" },
+  ])("adds a space after each picked attachment before $suffix", async ({ suffix, remaining }) => {
+    const { daemon, container, sent, field } = setUp();
+    typeInEditor(field(), `see selected${suffix}`);
+    setEditorSelection(field(), 4, 12);
+    await pickFiles(container, [
+      new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" }),
+      new File(["hello"], "notes.txt", { type: "text/plain" }),
+    ]);
+    await attached(daemon.store, 2);
+    expect(sent.map((body) => body.type)).toEqual(["save_pasted_image", "create_attachment_upload", "write_attachment_part", "save_attachment"]);
+    const { attachments } = composerDraft(daemon.store, "s");
+    expect(attachments.map(({ name }) => name)).toEqual(["shot.png", "notes.txt"]);
+    const inserted = attachments.map(({ id }) => tokenMarker({ kind: "attachment", id }) + " ").join("");
+    expect(editorValue(field())).toBe(`see ${inserted}${remaining}`);
+    expect(editorCaret(field())).toBe(4 + inserted.length);
+  });
+
+  it.each(["existing space", "no existing space"])("keeps only the original text after a picked attachment fails with %s", async (space) => {
+    const { daemon, container, field } = setUp({ refuseSave: true });
+    const text = space === "existing space" ? "see now" : "see\nnow";
+    typeInEditor(field(), text);
+    setEditorSelection(field(), 3);
+    await pickFiles(container, [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+    await act(async () => {
+      await vi.waitFor(() => expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("terminal.dropFileFailedTitle")));
+    });
+    expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+    expect(editorValue(field())).toBe(text);
   });
 
   it("leaves a file the daemon refused out of the message, and raises an alert for it", async () => {

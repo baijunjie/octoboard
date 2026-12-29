@@ -38,8 +38,9 @@ public final class QuestionStore {
         if let changed = draft.attachments[name]?.first(where: { $0.id == file.id }) {
           inherited[index] = changed
         } else {
+          target[text: name] = ComposerDraft.removingAttachment(
+            file.id, from: target[text: name], attachments: inherited)
           inherited.remove(at: index)
-          target[text: name] = ComposerDraft.removing(attachments: [file.id], from: target[text: name])
         }
       }
       target.attachments[name] = inherited

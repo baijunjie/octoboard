@@ -152,6 +152,13 @@ public enum ComposerDraft {
     }
   }
 
+  public static func removingAttachment(_ id: UUID, from draft: String, attachments: [ComposerAttachment]) -> String {
+    let addedSpace = attachments.first { $0.id == id }?.addedSpace == true
+    let marker = marker(.attachment(id))
+    let text = addedSpace ? draft.replacingOccurrences(of: marker + " ", with: "") : draft
+    return removing(attachments: [id], from: text)
+  }
+
   /// `draft` with the chips of the attachments `ids` taken out.
   public static func removing(attachments ids: Set<UUID>, from draft: String) -> String {
     guard !ids.isEmpty else { return draft }

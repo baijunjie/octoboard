@@ -347,7 +347,7 @@ struct ComposerBar: View {
 
   private var attachControl: ComposerAttachControl {
     ComposerAttachControl(
-      capabilities: capabilities, attachImage: { attachImage($0, converting: $1) }, attachFile: attachFile,
+      capabilities: capabilities, attachImage: attachImage, attachFile: attachFile,
       unreadableImage: { failed(SessionComposer.unreadable(Self.imageName(nil))) })
   }
 
@@ -550,21 +550,21 @@ struct ComposerBar: View {
   /// Attaches an image from the photo library, the camera or the clipboard, one in a format the daemon does not take
   /// converted first (`ImageConversion`) on either route, so that its name says what it holds. An image that cannot be
   /// read is told.
-  private func attachImage(_ data: Data, converting: ImageConversion, pasted: Bool = false) {
+  private func attachImage(_ data: Data, converting: ImageConversion) {
     guard let prepared = ImageConversion.prepared(data, converting: converting) else {
       failed(SessionComposer.unreadable(Self.imageName(nil)))
       return
     }
     let format = PastedImage.format(of: prepared)
     composer.attach(
-      DataAttachmentSource(prepared), name: Self.imageName(format), imageFormat: format, trailingSpace: pasted,
+      DataAttachmentSource(prepared), name: Self.imageName(format), imageFormat: format,
       capabilities: capabilities,
       request: request, failed: failed)
   }
 
   private func pastedImage(_ data: Data?) {
     guard let data else { return failed(SessionComposer.unreadable(Self.imageName(nil))) }
-    attachImage(data, converting: .png, pasted: true)
+    attachImage(data, converting: .png)
   }
 
   /// The name an image without one is attached under, with the extension of its format where it has one.

@@ -25,7 +25,7 @@ struct QuestionEditor: View {
   @State private var focused = false
   @State private var caret: Int?
   private final class Placement {
-    var insert: (@MainActor (String) -> Void)?
+    var insert: (@MainActor (String) -> Bool)?
   }
   @State private var placement = Placement()
   @State private var history = 0
@@ -44,7 +44,7 @@ struct QuestionEditor: View {
     ComposerCard(
       lineHeight: lineHeight,
       attach: ComposerAttachControl(
-        capabilities: capabilities, attachImage: { attachImage($0, $1) }, attachFile: attachFile,
+        capabilities: capabilities, attachImage: { attachImage($0, $1) }, attachFile: { attachFile($0) },
         unreadableImage: unreadable),
       focused: focused,
       dismissEditor: {
@@ -115,7 +115,7 @@ struct QuestionEditor: View {
         } else if capabilities.canAttachFiles {
           _ = provider.loadDataRepresentation(for: .fileURL) { data, _ in
             guard let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL else { return }
-            Task { @MainActor in attachFile(url) }
+            Task { @MainActor in attachFile(url, trailingSpace: false) }
           }
         }
       }
@@ -126,7 +126,7 @@ struct QuestionEditor: View {
   private func loadImage(_ provider: NSItemProvider) {
     _ = provider.loadDataRepresentation(for: .image) { data, _ in
       Task { @MainActor in
-        if let data { attachImage(data, .png) } else { unreadable() }
+        if let data { attachImage(data, .png, trailingSpace: false) } else { unreadable() }
       }
     }
   }
@@ -144,8 +144,8 @@ struct QuestionEditor: View {
 
   private func remove(_ id: UUID) {
     history += 1
+    text.wrappedValue = ComposerDraft.removingAttachment(id, from: text.wrappedValue, attachments: attachments)
     draft.attachments[key]?.removeAll { $0.id == id }
-    text.wrappedValue = ComposerDraft.removing(attachments: [id], from: text.wrappedValue)
   }
 
   private func paste(_ clip: ComposerClip) -> String? {
@@ -161,36 +161,45 @@ struct QuestionEditor: View {
 
   private func pastedImage(_ data: Data?) {
     guard let data else { return unreadable() }
-    attachImage(data, .png, pasted: true)
+    attachImage(data, .png)
   }
 
-  private func attachImage(_ data: Data, _ conversion: ImageConversion, pasted: Bool = false) {
+  private func attachImage(_ data: Data, _ conversion: ImageConversion, trailingSpace: Bool = true) {
     guard let bytes = ImageConversion.prepared(data, converting: conversion) else { return unreadable() }
     let format = PastedImage.format(of: bytes)
-    attach(DataAttachmentSource(bytes), name: ComposerBar.imageName(format), format: format, pasted: pasted)
+    attach(
+      DataAttachmentSource(bytes), name: ComposerBar.imageName(format), format: format, trailingSpace: trailingSpace)
   }
 
-  private func attachFile(_ url: URL) {
+  private func attachFile(_ url: URL, trailingSpace: Bool = true) {
     guard let file = try? FileAttachmentSource(url: url) else {
       return failed(SessionComposer.unreadable(url.lastPathComponent))
     }
     let head = (try? file.read(offset: 0, count: 12)) ?? Data()
-    attach(file, name: url.lastPathComponent, format: PastedImage.format(of: head))
+    attach(file, name: url.lastPathComponent, format: PastedImage.format(of: head), trailingSpace: trailingSpace)
   }
 
   /// Hold one upload until completion, sharing the device's slots. Only its own chip changes as progress arrives,
   /// even if the page closed and another editor has since opened on this draft.
   private func attach(
-    _ source: sending any AttachmentSource, name: String, format: PastedImage.Format?, pasted: Bool = false
+    _ source: sending any AttachmentSource, name: String, format: PastedImage.Format?, trailingSpace: Bool = true
   ) {
     guard enabled else { return }
     let upload = SessionComposer(session: session.id, slots: DeviceTerminals.of(client).uploadSlots)
     upload.attach(
-      source, name: name, imageFormat: format, trailingSpace: pasted, capabilities: capabilities, request: request,
+      source, name: name, imageFormat: format, trailingSpace: trailingSpace, capabilities: capabilities,
+      request: request,
       failed: failed)
     guard let file = upload.attachments.first else { return }
     draft.attachments[key, default: []].append(file)
-    if let insert = placement.insert { insert(upload.draft) } else { text.wrappedValue += upload.draft }
+    if let insert = placement.insert {
+      let addedSpace = insert(upload.draft)
+      if let index = attachments.firstIndex(where: { $0.id == file.id }) {
+        draft.attachments[key]?[index].addedSpace = addedSpace
+      }
+    } else {
+      text.wrappedValue += upload.draft
+    }
     observe(upload, id: file.id)
   }
 
@@ -199,7 +208,8 @@ struct QuestionEditor: View {
       upload.discard()
       return
     }
-    guard let file = upload.attachments.first else { return remove(id) }
+    guard var file = upload.attachments.first else { return remove(id) }
+    file.addedSpace = attachments[index].addedSpace
     if attachments[index] != file { draft.attachments[key]?[index] = file }
     guard file.path == nil else { return }
     withObservationTracking {

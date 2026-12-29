@@ -57,6 +57,7 @@ public struct ComposerAttachment: Identifiable, Equatable, Sendable {
   public var name: String
   public var route: AttachmentRoute
   public var state: State
+  public var addedSpace = false
 
   /// The part uploaded, from 0 to 1.
   public var fraction: Double {
@@ -146,7 +147,8 @@ public final class SessionComposer {
   /// Puts a chip's marker in the draft at the editor's caret, as an edit of the user's (one undo step), where the editor
   /// is on screen; set by the editor while it shows. Without one, or while a message is on its way (when the editor's
   /// text is read-only), the marker goes at the end of the draft.
-  @ObservationIgnored public var placer: (@MainActor (String) -> Void)?
+  /// Returns whether the edit added a space of its own after the chip.
+  @ObservationIgnored public var placer: (@MainActor (String) -> Bool)?
 
   /// Adds `text` to the end of the draft as a block quote (`QuotedText`), without sending it, and asks for the
   /// composer's focus. Nothing happens for text with nothing to quote.
@@ -245,7 +247,7 @@ public final class SessionComposer {
   /// or removed. `imageFormat` is the format of an image the daemon takes as it is, nil for any other file. A file that
   /// cannot be attached (or read) is told to `failed` and not held; a dropped connection drops it quietly.
   public func attach(
-    _ source: sending any AttachmentSource, name: String, imageFormat: PastedImage.Format?, trailingSpace: Bool = false,
+    _ source: sending any AttachmentSource, name: String, imageFormat: PastedImage.Format?, trailingSpace: Bool = true,
     capabilities: ComposerCapabilities, request: @escaping Request,
     failed: @escaping @MainActor (DaemonError) -> Void
   ) {
@@ -273,7 +275,8 @@ public final class SessionComposer {
     let kind: UploadSlots.Kind = route == .messageImage ? .image : .attachment
     // Held before its chip is placed, so the chip shows its name from the first.
     attachments.append(ComposerAttachment(id: id, name: name, route: route, state: .waiting(total: total)))
-    place(ComposerDraft.marker(.attachment(id)) + (trailingSpace ? " " : ""))
+    let addedSpace = place(ComposerDraft.marker(.attachment(id)) + (trailingSpace ? " " : ""))
+    updateAttachment(id) { $0.addedSpace = addedSpace }
     uploads[id] = Task { [weak self] in
       guard await slots.acquire(kind) else { return }
       defer { slots.release(kind) }
@@ -308,20 +311,20 @@ public final class SessionComposer {
     // The text is read-only while a message is on its way, as the editor offers no Remove meanwhile.
     guard !sending else { return }
     uploads.removeValue(forKey: id)?.cancel()
+    draft = ComposerDraft.removingAttachment(id, from: draft, attachments: attachments)
     attachments.removeAll { $0.id == id }
-    draft = ComposerDraft.removing(attachments: [id], from: draft)
     histories += 1
   }
 
   /// Puts `marker` in the draft: at the editor's caret where it is on screen (`placer`), else at the end. While a
   /// message is on its way the editor's text is read-only (`type`), so it goes at the end, where it stays once the
   /// message has gone (`left(after:in:)`).
-  private func place(_ marker: String) {
+  private func place(_ marker: String) -> Bool {
     if let placer, !sending {
-      placer(marker)
-    } else {
-      draft += marker
+      return placer(marker)
     }
+    draft += marker
+    return marker.hasSuffix(" ")
   }
 
   /// Drops every attachment, cancelling the uploads under way and those waiting their turn, for a session that is
@@ -387,11 +390,12 @@ public final class SessionComposer {
       let placed =
         ComposerDraft.placedAttachments(in: draft).contains(id)
         || ComposerDraft.placedAttachments(in: editing?.setAside.draft ?? "").contains(id)
+      draft = ComposerDraft.removingAttachment(id, from: draft, attachments: attachments)
       attachments.removeAll { $0.id == id }
-      draft = ComposerDraft.removing(attachments: [id], from: draft)
       if var edit = editing {
+        edit.setAside.draft = ComposerDraft.removingAttachment(
+          id, from: edit.setAside.draft, attachments: edit.setAside.attachments)
         edit.setAside.attachments.removeAll { $0.id == id }
-        edit.setAside.draft = ComposerDraft.removing(attachments: [id], from: edit.setAside.draft)
         editing = edit
       }
       if inEditor { histories += 1 }

@@ -294,8 +294,10 @@ dropped onto the composer, which shows the same drop target as a terminal while 
 drop target" in `docs/product/dropping-files-onto-a-terminal.md`); a composer covered by the archive view takes no drop.
 Each becomes a chip at the caret, in place of any selection, those of one pick, paste or drop one after another in that
 order, and is sent at that place among the text, an image wherever the agent can take it there (see "Chips" above).
-Pasting an image leaves a space after its chip, reusing an existing space at the insertion point. Chips copied
-from the editor keep their original spacing.
+
+**Attach files** leaves a space after each image or file chip, as does pasting an image. The caret moves past
+the space so the user can keep typing. The editor reuses a space immediately after the caret or selection and
+leaves line breaks intact. Chips copied from the editor keep their original spacing.
 
 - **A file dropped in the desktop application's main window**, whose daemon runs on this computer, is taken from where
   it is on this computer:
@@ -321,8 +323,9 @@ word, and a clipboard that could not be read takes it away and raises the same e
 terminal. A browser never reads the clipboard this way, and a session whose agent takes no images leaves such a paste
 to the editor.
 
-A file refused or cancelled on its way leaves the editor with its chip, its failure told as a dropped file's is —
-several refused from one pick or drop in one error alert. An image or file whose chip the user deletes stays with what
+If an upload fails or is cancelled, the editor removes the chip and any space it added directly after it.
+A space the editor reused stays in place. Failures are reported as for dropped files, with one error alert for
+several files refused from one pick or drop. An image or file whose chip the user deletes stays with what
 is being written, so an undo brings its chip back, but while its chip is not in the text it is neither sent nor waited
 for.
 
@@ -423,9 +426,9 @@ these differences:
   or the daemon takes files. The Files option requires a daemon that takes files. The menu also offers terminal
   shortcuts when available and disappears when it has no actions.
   In messages and written answers, the field’s Paste command also accepts images when the clipboard has
-  neither a usable composer clip nor text. Pasted images appear in clipboard order. The caret moves past a
-  space after each image, reusing a space already there and leaving line breaks intact. An image in
-  a format other than PNG, JPEG, GIF or WebP is converted before it is attached, to JPEG from the library or the camera
+  neither a usable composer clip nor text. Pasted images appear in clipboard order. The **Attach** menu and
+  image pastes follow the spacing rule in "Attaching files" above. An image in a format other than PNG, JPEG,
+  GIF or WebP is converted before it is attached, to JPEG from the library or the camera
   and to PNG from the clipboard. A file starts going to the daemon as soon as it is attached, two files and two images
   at a time on a connection, its chip placed at the caret (at the end of the text where the field is not on screen or a
   message is on its way), showing a ring of how much has arrived while it is on its way. A file whose chip is deleted
