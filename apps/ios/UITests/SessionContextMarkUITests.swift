@@ -57,7 +57,7 @@ final class SessionContextMarkUITests: UITestCase {
     }
     XCTAssertEqual(ring.frame.maxX, trailing, accuracy: 1)
     XCTAssertEqual(row.frame.height, rowHeight, accuracy: 1)
-    assertTarget(ring, beside: row, minimumWidth: 44)
+    assertTarget(ring, beside: row)
     ring.tap()
     text("25% used").waitOrFail()
   }
@@ -317,9 +317,9 @@ final class SessionContextMarkUITests: UITestCase {
   }
 
   @MainActor
-  private func assertTarget(_ ring: XCUIElement, beside row: XCUIElement, minimumWidth: CGFloat = 33) {
+  private func assertTarget(_ ring: XCUIElement, beside row: XCUIElement) {
     // XCTest rounds the edges of each frame separately to the simulator's pixel grid.
-    XCTAssertGreaterThanOrEqual(ring.frame.width, minimumWidth - 0.5)
+    XCTAssertGreaterThanOrEqual(ring.frame.width, 43.5)
     XCTAssertGreaterThanOrEqual(ring.frame.height, 43.5)
     XCTAssertLessThan(ring.frame.intersection(row.frame).width, 0.5, "The ring reaches into the row's own target")
   }

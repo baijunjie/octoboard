@@ -740,6 +740,7 @@ struct SessionRow: View {
     let usage = SessionContextUsage(session.context)
     let stacked =
       dynamicTypeSize.isAccessibilitySize && (colour != nil || session.locked || session.pinned || usage != nil)
+    let ringBesideTitle = !stacked && !session.locked && !session.pinned && usage != nil
     let layout =
       stacked
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
@@ -756,6 +757,7 @@ struct SessionRow: View {
           if let colour, !stacked {
             SessionColourSwatch.Dot(colour)
               .frame(width: columns.width)
+              .padding(.trailing, ringBesideTitle ? -columns.menuOverhang : 0)
           }
         }
         .contentShape(Rectangle())
@@ -788,8 +790,7 @@ struct SessionRow: View {
             .ignoresTaps()
         }
         if let usage {
-          SessionContextMark(
-            session: session.id, usage: usage, hasRoomBefore: stacked || session.locked || session.pinned)
+          SessionContextMark(session: session.id, usage: usage, hasRoomBefore: !ringBesideTitle)
         }
       }
       .padding(.bottom, stacked ? 4 : 0)

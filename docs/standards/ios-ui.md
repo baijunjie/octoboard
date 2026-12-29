@@ -433,8 +433,8 @@ overflowing title's scroll view keeps the tap from the list.
   Include every trailing mark. In reading order, show the color dot, lock, pin and context ring for workspace and
   project sessions, and the collapsed status, Git recovery, pin and More for projects.
 - Keep the context ring (`SessionContextMark`) as a session row’s only trailing action, in the last column, with a
-  target 44 pt high that never overlaps the row’s button. Give it its own VoiceOver label and leave the context size
-  out of the row’s.
+  centered target of at least 44 × 44 pt that never overlaps the row’s button. Give it its own VoiceOver label and
+  leave the context size out of the row’s.
 - Give a row’s button and every control beside it the row’s own tap (`RowTapStyle`, or `DimmingTapButton` for a
   control with no row highlight), never a system button style, which also takes taps that land beside it.
 - At the accessibility text sizes put a session row’s trailing marks on a line of their own below its text, aligned to

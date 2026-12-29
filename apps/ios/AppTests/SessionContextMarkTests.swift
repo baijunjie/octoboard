@@ -83,16 +83,22 @@ import UIKit
     #expect(size(.accessibility5, in: CGSize(width: 300, height: 120)).height <= 120.5)
   }
 
-  /// The ring reaches into the margins around its column without taking room from the title or moving another mark.
-  @Test(arguments: [true, false], [DynamicTypeSize.large, .accessibility5])
-  func theRingTakesOneColumn(hasRoomBefore: Bool, size: DynamicTypeSize) throws {
-    func width(_ view: some View) -> CGFloat {
-      UIHostingController(rootView: view.dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 1_000, height: 1_000))
-        .width
+  /// The trailing inset and decorative marks can share space with the ring. The title needs its own tap area.
+  @Test(arguments: [DynamicTypeSize.large, .accessibility5])
+  func theRingReservesItsLeadingMarginBesideTheTitle(type: DynamicTypeSize) throws {
+    func size(_ view: some View) -> CGSize {
+      UIHostingController(rootView: view.dynamicTypeSize(type))
+        .sizeThatFits(in: CGSize(width: 1_000, height: 1_000))
     }
-    let mark = SessionContextMark(
-      session: "s1", usage: try usage(100_000, window: 200_000, percent: 50), hasRoomBefore: hasRoomBefore)
-    #expect(abs(width(mark) - width(Column())) < 0.5)
+    let usage = try usage(100_000, window: 200_000, percent: 50)
+    let besideMark = size(SessionContextMark(session: "s1", usage: usage, hasRoomBefore: true))
+    let besideTitle = size(SessionContextMark(session: "s1", usage: usage, hasRoomBefore: false))
+    let column = size(Column()).width
+    let leadingMargin = max(0, (44 - column) / 2)
+    #expect(abs(besideMark.width - column) < 0.5)
+    #expect(abs(besideTitle.width - (column + leadingMargin)) < 0.5)
+    #expect(besideMark.height >= 44)
+    #expect(besideTitle.height >= 44)
   }
 
   /// A size without a window is told from an unused window's track by its dashes, not by color alone.

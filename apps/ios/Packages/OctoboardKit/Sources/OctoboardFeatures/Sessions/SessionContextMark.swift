@@ -61,11 +61,11 @@ extension SessionContextUsage.Level {
   }
 }
 
-/// A session's context ring, one icon column wide. Its tap opens the context details and leaves the session where it is.
+/// Tapping the ring in the last icon column opens context details without selecting the session.
 struct SessionContextMark: View {
   let session: String
   let usage: SessionContextUsage
-  /// Whether the target may reach into the margin before the column. It may not where another target ends there.
+  /// Share the leading margin with noninteractive marks. Beside the row button, reserve it in the layout.
   let hasRoomBefore: Bool
   @State private var shown = false
   @Environment(\.localizer) private var l
@@ -75,16 +75,13 @@ struct SessionContextMark: View {
   var body: some View {
     let wording = SessionContextWording(usage, l)
     let overhang = columns.menuOverhang
-    let leading = hasRoomBefore ? overhang : 0
     DimmingTapButton(name: wording.details) {
       shown = true
     } label: {
       SessionContextRing(usage: usage, side: side)
         .frame(width: side, height: side)
-        .frame(width: columns.width)
+        .frame(width: columns.menuWidth)
         .frame(minHeight: touchTargetSide)
-        .padding(.leading, leading)
-        .padding(.trailing, overhang)
         .contentShape(Rectangle())
     }
     .accessibilityIdentifier("session-context-\(session)")
@@ -92,7 +89,7 @@ struct SessionContextMark: View {
       SessionContextDetails(usage: usage, wording: wording)
         .popoverContent()
     }
-    .padding(.leading, -leading)
+    .padding(.leading, hasRoomBefore ? -overhang : 0)
     .padding(.trailing, -overhang)
   }
 }
