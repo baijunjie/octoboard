@@ -121,7 +121,7 @@ function withShares(stack: PanelStack, kinds: readonly string[], shares: readonl
 }
 
 /** The stack with `kind` opened. It takes an even share, `1 / n` of `n` panels, from the others in
- * proportion to theirs. A maximized panel stays maximized. */
+ * proportion to theirs. Report opens maximized. Other panels leave maximization alone. */
 export function openPanel(stack: PanelStack, kind: string, order: Order = PANEL_KINDS): PanelStack {
   const open = ordered(stack.open, order);
   if (open.includes(kind)) return stack;
@@ -129,7 +129,8 @@ export function openPanel(stack: PanelStack, kind: string, order: Order = PANEL_
   const share = 1 / kinds.length;
   const others = sharesOf(stack, open).map((existing) => existing * (1 - share));
   const shares = kinds.map((candidate) => (candidate === kind ? share : others[open.indexOf(candidate)]));
-  return withShares(stack, kinds, shares);
+  const next = withShares(stack, kinds, shares);
+  return kind === "report" && kinds.includes(kind) ? { ...next, maximized: kind } : next;
 }
 
 /** The stack with `kind` closed, its share given to the others in proportion to theirs; closing the

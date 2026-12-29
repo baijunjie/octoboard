@@ -143,8 +143,8 @@ The leading column is on the left in a left-to-right language and on the right i
 alone in a column take its full height; a pair divides its column using its height weights. Resizing the pane can
 switch two panels between side by side and stacked without restarting their content or discarding their weights.
 
-In docked mode, opening the first panel shows the pane at once and takes its width from the conversation view, which is
-resized (see "The character grid and its size" in `docs/product/terminal-output-scrollback-and-size.md`).
+In docked mode, opening the first panel at its normal size shows the pane at once and takes its width from the
+conversation view, which is resized (see "The character grid and its size" in `docs/product/terminal-output-scrollback-and-size.md`).
 
 ## The panel toggles in the top bar
 
@@ -180,9 +180,8 @@ below. Cards in a hidden floating group are not on screen.
 
 While docked, pressing a toggle:
 
-- **while its panel is not open** opens it, which shows the docked pane if no panel was open; opening the Terminal
-  panel this way also starts a shell when its project or workspace has none (see "Starting a terminal" in
-  `docs/product/terminal-panel.md`);
+- **while its panel is not open** opens it. Report opens maximized (see "Maximizing a panel" below). Terminal also
+  starts a shell when its project or workspace has none (see "Starting a terminal" in `docs/product/terminal-panel.md`).
 - **while its panel is on screen** closes it, a maximized panel included, and closing the last panel hides the pane.
 
 While the whole group floats, pressing a panel toggle opens a closed card and reveals the group. **If the group is
@@ -342,8 +341,14 @@ resize handle is shown while a panel is maximized; restoring it brings those han
 ## Maximizing a panel
 
 The Report and Terminal panels can be maximized, from **Maximize panel** in their headers (see "A panel's header"
-above), while docked, alone or beside other panels. Only one panel is maximized at a time; maximizing the other puts its
-predecessor back in the docked layout. The Report panel also maximizes when a page arrives while no report is in view
+above), while docked, alone or beside other panels. Only one panel is maximized at a time. Maximizing the other puts
+its predecessor back in the docked layout.
+
+Above 768 px, **opening a closed Report panel from the top bar maximizes it**, even after restoring and closing it.
+If Terminal was maximized, it returns to the docked pane beside Report. When the group floats above 768 px, the
+maximization takes effect on docking. Revealing a group with Report already open preserves its size.
+
+The Report panel also maximizes when a page arrives while no report is in view
 (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 
 **Maximized, the card leaves the docked layout and covers the conversation view's area** — or what stands in
@@ -364,11 +369,9 @@ its place, the archive view included. The other panels remain visible.
   height weights and chosen column proportion. Their height handles are hidden until Restore. The column-width
   handle remains while two columns are docked, and the pane's width handle stays with the docked panels.
 - **With no other panel open, the docked pane folds away**: the conversation view's area, and the maximized card over it, reach
-  the window's end edge, and the pane's width handle goes with it. Opening or closing another panel meanwhile — its
-  toggle, Open panel in a project's action menu — brings the docked pane back or folds it again, and leaves the
-  maximized panel maximized.
-- **Opening another panel**: with the docked pane folded away, pressing another panel's toggle opens it beside the
-  maximized card. Hovering the toggle leaves it closed.
+  the window's end edge, and the pane's width handle goes with it.
+- **Opening another panel** brings the docked pane back. The new panel sits beside the maximized card unless it is
+  Report, which takes the maximized position as described above. Hovering the toggle leaves the panel closed.
 
 If keyboard focus was in the conversation view's area when Maximize panel is pressed, it moves into the maximized panel first,
 where `F6` would land in it (see "Moving focus between regions with F6" in

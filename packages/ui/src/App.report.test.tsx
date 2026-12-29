@@ -159,6 +159,7 @@ it("keeps Files and Terminal shared across a project's sessions and the Report p
   expect(reportCard()).toBeNull();
   await pressElement(toggle("Show report panel"));
   expect(reportSession()).toBe("s-one");
+  expect(reportCard()?.hasAttribute("data-panel-maximized")).toBe(true);
 });
 
 it("preserves the report reader through arrivals and the Questions card restoring the pane", async () => {

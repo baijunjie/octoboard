@@ -112,6 +112,21 @@ it("makes a kind's toggle open the panel when it is not open, and close it when 
   expect(toggleKind(empty, "fake", ORDER).open).toEqual(["fake"]);
 });
 
+it.each(["project", "report"] as const)("maximizes Report when opened from the %s stack's toggle", (owner) => {
+  const order = OWNER_KINDS[owner];
+  const terminal = toggleMaximized(openPanel(empty, "terminal", order), "terminal");
+  const opened = toggleKind(terminal, "report", order);
+
+  expect(maximizedKind(opened, order)).toBe("report");
+  expect(stackedKinds(opened, order)).toEqual(["terminal"]);
+
+  const restored = restoreStack(opened);
+  expect(maximizedKind(openPanel(restored, "report", order), order)).toBeUndefined();
+  const closed = toggleKind(restored, "report", order);
+  expect(shownKinds(closed, order)).toEqual(["terminal"]);
+  expect(maximizedKind(toggleKind(closed, "report", order), order)).toBe("report");
+});
+
 it("makes the toggles close a panel beside a maximized one, and the maximized one itself", () => {
   const maximized = toggleMaximized(openPanel(openPanel(empty, "files", ORDER), "fake", ORDER), "fake");
   const files = toggleKind(maximized, "files", ORDER);
