@@ -464,7 +464,7 @@ public struct DevicesRoot<Empty: View>: View {
     let icon = SessionsTabIcon(
       // The shared iPad bar reads selection directly.
       tab: split ? nil : model.homeTab, scheme: settings.theme.colorScheme ?? scheme, accent: settings.accent,
-      waiting: count > 0, locked: model.appLock.isLocked)
+      waiting: count > 0, locked: model.appLock.isLocked, inline: !split && verticalSizeClass == .compact)
     return TabView(selection: tabSelection) {
       Tab(value: HomeTab.devices) {
         DeviceListView(model: model, empty: empty).environment(\.horizontalSizeClass, tabSizeClass)

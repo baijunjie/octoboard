@@ -24,6 +24,7 @@ struct SessionsTabIcon: Equatable {
   let accent: ClientSettings.Accent
   let waiting: Bool
   let locked: Bool
+  let inline: Bool
 
   @MainActor var still: Image {
     #if canImport(UIKit)
@@ -46,7 +47,7 @@ struct SessionsTabMark: View {
     #if canImport(UIKit)
       if let icon = source?.icon, let hand = SessionsTabIcon.layer {
         let moving = !reduceMotion && !icon.locked
-        // In the compact tab's picture the bubble is 20 pt wide. The hand sits 13 pt to its right and 4 pt above it.
+        // In the stacked tab's picture the bubble is 20 pt wide. The hand sits 13 pt to its right and 4 pt above it.
         let unit = size / 20
         let box = CGRect(x: 13 * unit, y: -4 * unit, width: 14 * unit, height: 14 * unit)
         LucideIcon.messageSquare.view(fixed: size)
@@ -239,12 +240,13 @@ private struct SheetWithHole: Shape {
     fileprivate static let hand = layer?.image.flatMap { UIImage(named: "StatusGlyph/\($0)") }
     fileprivate static let tone = layer.flatMap { UIColor(named: "StatusGlyph/\($0.tone)") }
 
-    fileprivate struct Palette: Equatable {
+    fileprivate struct FrameStyle: Equatable {
+      let inline: Bool
       let bubble: UIColor
       let hand: UIColor
     }
 
-    fileprivate static var palette: Palette?
+    fileprivate static var frameStyle: FrameStyle?
     fileprivate static var frames: [Int: UIImage] = [:]
 
     fileprivate static func angle(at date: Date) -> Int {
@@ -257,27 +259,34 @@ private struct SheetWithHole: Shape {
       if #available(iOS 26, *) { return normal ?? .label } else { return normal ?? .secondaryLabel }
     }
 
-    fileprivate func frame(angle: Int, bar: UITabBar?) -> UIImage? {
+    func frame(angle: Int, bar: UITabBar?) -> UIImage? {
       guard let bubble = Self.bubble, let layer = Self.layer, let hand = Self.hand,
         let tone = Self.tone
       else { return nil }
       let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
       let normal = bar?.unselectedItemTintColor ?? bar?.standardAppearance.stackedLayoutAppearance.normal.iconColor
       let tint = bubbleTint(selected: tab == .sessions, normal: normal)
-      let colors = Palette(bubble: tint.resolvedColor(with: traits), hand: tone.resolvedColor(with: traits))
-      if Self.palette != colors {
-        Self.palette = colors
+      let style = FrameStyle(
+        inline: inline, bubble: tint.resolvedColor(with: traits), hand: tone.resolvedColor(with: traits))
+      if Self.frameStyle != style {
+        Self.frameStyle = style
         Self.frames.removeAll(keepingCapacity: true)
       }
       if let frame = Self.frames[angle] { return frame }
 
-      let size = CGSize(width: 38, height: 30)
-      let inset = UIEdgeInsets(top: 5, left: 9, bottom: 5, right: 9)
+      // Inline tabs measure the image beside the title. Keep the entire wave inside the
+      // ordinary icon width so the title stays in place when the hand appears.
+      let margin: CGFloat = inline ? 0 : 9
+      let inset = UIEdgeInsets(top: 5, left: margin, bottom: 5, right: margin)
+      let size = CGSize(width: 20 + 2 * margin, height: 30)
       let frame = UIGraphicsImageRenderer(size: size).image { renderer in
-        bubble.withTintColor(colors.bubble, renderingMode: .alwaysOriginal)
+        bubble.withTintColor(style.bubble, renderingMode: .alwaysOriginal)
           .draw(in: CGRect(origin: .zero, size: size).inset(by: inset))
         let context = renderer.cgContext
-        let box = CGRect(x: 22, y: 1, width: 14, height: 14)
+        let box =
+          inline
+          ? CGRect(x: 7, y: 1, width: 11, height: 11)
+          : CGRect(x: 22, y: 1, width: 14, height: 14)
         let wrist = CGPoint(x: box.minX + layer.anchor[0] * box.width, y: box.minY + layer.anchor[1] * box.height)
         context.translateBy(x: wrist.x, y: wrist.y)
         context.rotate(by: CGFloat(angle) * .pi / 180)
@@ -285,7 +294,7 @@ private struct SheetWithHole: Shape {
         context.setBlendMode(.clear)
         context.fillEllipse(in: box.insetBy(dx: -0.5, dy: -0.5))
         context.setBlendMode(.normal)
-        hand.withTintColor(colors.hand, renderingMode: .alwaysOriginal).draw(in: box)
+        hand.withTintColor(style.hand, renderingMode: .alwaysOriginal).draw(in: box)
       }.withAlignmentRectInsets(inset).withRenderingMode(.alwaysOriginal)
       Self.frames[angle] = frame
       return frame
