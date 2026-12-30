@@ -876,8 +876,20 @@ final class HomeTabHost {
   #endif
 }
 
+struct TabClearance: ViewModifier {
+  let height: CGFloat
+  let scrolling: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.bottom, scrolling ? 0 : height)
+      .contentMargins(.bottom, scrolling && height > 0 ? height + ComposerBar.outerInset : nil, for: .scrollContent)
+  }
+}
+
 struct HomeTabInset: ViewModifier {
   var enabled = true
+  var scrolling = false
   @Environment(\.homePicker) private var host
   @Environment(\.homeTabOwner) private var owner
   @Environment(\.homeWindowWidth) private var windowWidth
@@ -887,7 +899,7 @@ struct HomeTabInset: ViewModifier {
       GeometryReader { geometry in
         let bottom = HomeTabHost.Edge(width: windowWidth, bottom: geometry.frame(in: .global).maxY)
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(.bottom, host.inset(at: bottom))
+          .modifier(TabClearance(height: host.inset(at: bottom), scrolling: scrolling))
           .onChange(of: bottom, initial: true) { _, value in host.pageBottoms[owner] = value }
           .onDisappear {
             if host.pageBottoms[owner] == bottom { host.pageBottoms[owner] = nil }

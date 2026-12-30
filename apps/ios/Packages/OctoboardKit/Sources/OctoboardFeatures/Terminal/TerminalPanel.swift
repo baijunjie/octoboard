@@ -8,7 +8,6 @@ import SwiftUI
 struct TerminalPanel: View {
   let client: DeviceClient
   var project: String
-  @Environment(\.panelHasNavigationBar) private var inNavigation
   @Environment(\.panelModels) private var panelModels
   @Environment(\.localizer) private var l
   @Environment(\.sheets) private var sheets
@@ -34,7 +33,6 @@ struct TerminalPanel: View {
                 terminals: terminals, shown: shown, windows: client.store.hostPaths.windows,
                 selection: Binding(get: { shown.id }, set: { model.shown = $0 })
               )
-              if !inNavigation { newTerminal(model).buttonStyle(.borderless) }
               terminalActions(model, shown: shown, terminals: terminals)
             }
             .padding(.trailing, 6)
@@ -74,11 +72,7 @@ struct TerminalPanel: View {
     }
     .groupedPageBackground()
     .toolbar {
-      if inNavigation {
-        ToolbarItem(placement: .topBarTrailingCompat) {
-          newTerminal(model)
-        }
-      }
+      ToolbarItem(placement: .topBarTrailingCompat) { newTerminal(model) }
     }
   }
 
@@ -86,11 +80,7 @@ struct TerminalPanel: View {
     Button {
       start(model)
     } label: {
-      if inNavigation {
-        LucideIcon.plus.actionIcon(size: 22)
-      } else {
-        ListActionIcon(lucide: .plus)
-      }
+      LucideIcon.plus.actionIcon(size: 22)
     }
     .disabled(model.starting)
     .accessibilityLabel(l.shared("shellTerminal.new"))

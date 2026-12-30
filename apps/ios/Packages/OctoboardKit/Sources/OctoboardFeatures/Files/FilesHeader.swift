@@ -1,72 +1,44 @@
 import OctoboardClient
 import SwiftUI
 
-extension EnvironmentValues {
-  /// Pushed panels and third columns have their own toolbar. A replacement shares it with panel toggles.
-  @Entry var panelHasNavigationBar = false
-}
-
 struct FilesHeader: ViewModifier {
   @Bindable var model: FilesModel
   var open: (FilesRoute) -> Void
   @Environment(\.localizer) private var l
-  @Environment(\.panelHasNavigationBar) private var inNavigation
 
   func body(content: Content) -> some View {
     layout(content)
       .background {
         #if os(iOS)
-          if inNavigation && model.mode == .git {
+          if model.mode == .git {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea(.container, edges: .top)
           }
         #endif
       }
       .toolbar {
-        if inNavigation {
-          ToolbarItemGroup(placement: .topBarTrailingCompat) {
-            actions
-          }
-        }
+        ToolbarItemGroup(placement: .topBarTrailingCompat) { actions }
       }
   }
 
   @ViewBuilder
   private func layout(_ content: Content) -> some View {
-    if inNavigation {
-      if #available(iOS 26, macOS 26, *) {
-        content.safeAreaBar(edge: .top, spacing: 0) { header }
-      } else {
-        content.safeAreaInset(edge: .top, spacing: 0) { header }
-      }
+    if #available(iOS 26, macOS 26, *) {
+      content.safeAreaBar(edge: .top, spacing: 0) { header }
     } else {
-      VStack(spacing: 0) {
-        header
-        content
-      }
+      content.safeAreaInset(edge: .top, spacing: 0) { header }
     }
   }
 
   private var header: some View {
-    HStack(spacing: 0) {
-      Picker(l.shared("browser.modes"), selection: $model.mode) {
-        Text(verbatim: l.shared("browser.mode.files")).tag(FilesMode.files)
-        Text(verbatim: l.shared("git.view.changes")).tag(FilesMode.git)
-      }
-      .pickerStyle(.segmented)
-      .systemPickerTint()
-      .labelsHidden()
-      if !inNavigation {
-        actions
-      }
+    Picker(l.shared("browser.modes"), selection: $model.mode) {
+      Text(verbatim: l.shared("browser.mode.files")).tag(FilesMode.files)
+      Text(verbatim: l.shared("git.view.changes")).tag(FilesMode.git)
     }
+    .pickerStyle(.segmented)
+    .systemPickerTint()
+    .labelsHidden()
     .padding(.horizontal)
     .padding(.vertical, 8)
-  }
-
-  private func actionIcon(_ icon: LucideIcon) -> some View {
-    icon.actionIcon()
-      .frame(minWidth: inNavigation ? nil : touchTargetSide, minHeight: inNavigation ? nil : touchTargetSide)
-      .contentShape(Rectangle())
   }
 
   @ViewBuilder
@@ -74,7 +46,7 @@ struct FilesHeader: ViewModifier {
     Button {
       open(.search(directory: nil))
     } label: {
-      actionIcon(.textSearch)
+      LucideIcon.textSearch.actionIcon()
     }
     .accessibilityLabel(l.shared("contentSearch.title"))
 
@@ -82,7 +54,7 @@ struct FilesHeader: ViewModifier {
     Menu {
       SteadyMenuItems(shown: shown, actions: model) { latest in items(shown, latest) }
     } label: {
-      actionIcon(.ellipsisVertical)
+      LucideIcon.ellipsisVertical.actionIcon()
     }
     .menuOrder(.fixed)
     .accessibilityLabel(l.shared("common.moreActions"))

@@ -10,11 +10,10 @@ final class PanelsUITests: UITestCase {
     launchDetail(["-demoDevice", "0"] + opening("files") + arguments)
   }
 
-  /// Opens or hides a panel on an iPad where no other stands beside the session: from More while the session shows in a
-  /// column narrower than 540 pt, whose bar folds the buttons, and with the panel's button in the bar otherwise.
+  /// Opens a panel from the session's toolbar. In narrow portrait columns its buttons fold into More.
   @MainActor
-  private func togglePanel(_ name: String, hide: Bool = false) {
-    let direct = button("\(hide ? "Hide" : "Show") \(name.lowercased()) panel")
+  private func togglePanel(_ name: String) {
+    let direct = button("Show \(name.lowercased()) panel")
     let more = app.navigationBars.buttons["More"].firstMatch
     let column = app.frame.width - app.navigationBars["Sessions"].waitOrFail().restingFrame().maxX
     if app.otherElements["Terminal input"].exists, app.frame.width < app.frame.height, column < 540 {
@@ -140,15 +139,22 @@ final class PanelsUITests: UITestCase {
       XCTAssertFalse(button("Hide files panel").exists)
       togglePanel("Files")
       button("Sources").waitOrFail()
-      XCTAssertEqual(
-        app.otherElements["Terminal input"].exists, app.frame.width >= 960 && app.frame.width > app.frame.height)
-      let beside = app.otherElements["Terminal input"].exists
+      let beside = app.frame.width >= 960 && app.frame.width > app.frame.height
+      let terminal = app.otherElements["Terminal input"]
+      eventually("The terminal should be reachable only when Files is beside it") {
+        beside ? terminal.isHittable : terminal.isOutOfReach
+      }
       if beside {
         tap("More")
         XCTAssertTrue(panelMenuItem("Files").waitOrFail().isSelected)
         XCTAssertFalse(panelMenuItem("Processes").isSelected)
         choosePanel("Processes")
       } else {
+        let files = app.navigationBars["Files"].waitOrFail()
+        assertFilesColumnToolbar(files)
+        files.buttons["Hide files panel"].tap()
+        files.waitGone()
+        app.otherElements["Terminal input"].waitOrFail()
         togglePanel("Processes")
       }
       button("Sources").waitGone()
@@ -158,7 +164,8 @@ final class PanelsUITests: UITestCase {
         XCTAssertFalse(panelMenuItem("Files").isSelected)
         choosePanel("Processes")
       } else {
-        togglePanel("Processes", hide: true)
+        let processes = app.navigationBars["Processes"].waitOrFail()
+        processes.buttons["Hide processes panel"].waitOrFail().tap()
       }
     }
     app.otherElements["Terminal input"].waitOrFail()
@@ -174,8 +181,14 @@ final class PanelsUITests: UITestCase {
     app.navigationBars["Processes"].waitOrFail()
     button("Sources").waitGone()
     swipe(from: 0.65, to: 0.93)
-    button("Show processes panel").waitOrFail()
+    app.navigationBars["Processes"].waitGone()
     app.otherElements["Terminal input"].waitOrFail()
+    let sessionBar = app.navigationBars["Review the iOS sidebar"].waitOrFail()
+    let direct = sessionBar.buttons["Show processes panel"]
+    let more = sessionBar.buttons["More"]
+    eventually("The session toolbar should offer Processes after the swipe") {
+      direct.isHittable || more.isHittable
+    }
     expectSessionList()
   }
 
@@ -274,21 +287,23 @@ final class PanelsUITests: UITestCase {
     field.typeText("Keep this draft")
     togglePanel("Files")
     let files = button("Sources").waitOrFail()
-    field.waitGone()
+    let sourceName = app.staticTexts["Sources"].firstMatch.waitOrFail()
     let size = app.navigationBars.buttons["Terminal size"]
-    size.waitGone()
-    // The row's name: here the row itself runs on underneath the sidebar.
-    XCTAssertLessThan(row.frame.maxX, app.staticTexts["Sources"].firstMatch.frame.minX)
-    device.orientation = .landscapeLeft
-    field.waitOrFail()
+    field.waitGone()
+    eventually("Files should cover the portrait session toolbar") { size.isOutOfReach }
+    // The native split lets the row's accessibility frame extend behind the sidebar.
+    XCTAssertLessThan(row.frame.maxX, sourceName.frame.minX)
+    turnWindow(to: .landscapeLeft)
+    eventually("The composer should be reachable beside Files in landscape") { field.isHittable }
     XCTAssertTrue(row.isSelected)
     XCTAssertEqual(field.value as? String, "Keep this draft")
     XCTAssertLessThan(row.frame.maxX, field.frame.minX)
-    XCTAssertLessThan(field.frame.maxX, files.frame.minX)
+    XCTAssertLessThan(field.frame.maxX, sourceName.frame.minX)
     app.navigationBars["Review the iOS sidebar"].waitOrFail()
     app.navigationBars["Files"].waitOrFail()
     button("More").waitOrFail()
-    let title = app.navigationBars.staticTexts["Review the iOS sidebar"].firstMatch.waitOrFail()
+    let title = app.navigationBars.staticTexts["session-heading"].firstMatch.waitOrFail()
+    XCTAssertEqual(title.label, "Review the iOS sidebar")
     XCTAssertEqual(size.waitOrFail().value as? String, "This device’s size when active")
     XCTAssertGreaterThan(title.frame.width, 0)
     XCTAssertLessThanOrEqual(title.frame.maxX, size.frame.minX)
@@ -303,15 +318,52 @@ final class PanelsUITests: UITestCase {
     tap("More")
     choosePanel("Files")
     files.waitOrFail()
-    device.orientation = .portrait
-    size.waitGone()
+    turnWindow(to: .portrait)
     field.waitGone()
-    button("Sources").waitOrFail()
-    togglePanel("Files", hide: true)
-    XCTAssertEqual(field.waitOrFail().value as? String, "Keep this draft")
-    size.waitOrFail()
+    eventually("Files should cover the portrait session toolbar again") { files.isHittable && size.isOutOfReach }
+    let filesBar = app.navigationBars["Files"].waitOrFail()
+    assertFilesColumnToolbar(filesBar)
+    filesBar.buttons["Hide files panel"].tap()
+    eventually("Closing Files should restore the composer and its toolbar") { field.isHittable && size.isHittable }
+    XCTAssertEqual(field.value as? String, "Keep this draft")
     XCTAssertTrue(row.isSelected)
     expectSessionList()
+  }
+
+  @MainActor
+  func testTabletRotationKeepsTheOpenedFileViewer() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let device = XCUIDevice.shared
+    let original = device.orientation
+    defer { device.orientation = original }
+    device.orientation = .portrait
+    openFiles()
+    turnWindow(to: .portrait)
+    try XCTSkipUnless(usesHomeColumns)
+    button("Switch workspace").waitOrFail()
+    tap("Sources")
+    tap("Sidebar")
+    tap("SessionRow.swift")
+    let viewer = app.navigationBars["SessionRow.swift"]
+    let close = viewer.buttons["Close"]
+    close.waitOrFail()
+
+    for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait] {
+      turnWindow(to: orientation)
+      _ = close.waitOrFail().restingFrame()
+      XCTAssertTrue(close.isHittable)
+    }
+
+    close.tap()
+    viewer.waitGone()
+    let files = app.navigationBars["Files"].waitOrFail()
+    assertFilesColumnToolbar(files)
+    let selected = app.buttons.matching(
+      NSPredicate(
+        format: "label CONTAINS %@ AND label ENDSWITH %@", "SessionRow.swift", ", selected")
+    ).firstMatch
+    XCTAssertTrue(selected.waitOrFail().isHittable)
+    expectHomeTabs()
   }
 
   @MainActor
@@ -346,6 +398,26 @@ final class PanelsUITests: UITestCase {
     XCTAssertLessThan(covered.minX, terminal.waitOrFail().frame.midX)
     tap("More")
     XCTAssertTrue(panelMenuItem("Files").waitOrFail().isSelected)
+  }
+
+  @MainActor
+  private func assertFilesColumnToolbar(_ bar: XCUIElement) {
+    let hide = bar.buttons["Hide files panel"].waitOrFail().restingFrame()
+    let title = bar.staticTexts["Files"].firstMatch.waitOrFail().restingFrame()
+    let search = bar.buttons["Find in files"].waitOrFail().restingFrame()
+    let more = bar.buttons["More actions"].waitOrFail().restingFrame()
+    let mode = app.segmentedControls.containing(.button, identifier: "Changes").firstMatch.waitOrFail().restingFrame()
+    // The native inset sidebar can shift the title's center by half its 10 pt inset.
+    XCTAssertEqual(title.midX, mode.midX, accuracy: 6)
+    XCTAssertEqual(hide.midY, title.midY, accuracy: 2)
+    XCTAssertEqual(search.midY, title.midY, accuracy: 2)
+    XCTAssertEqual(more.midY, title.midY, accuracy: 2)
+    XCTAssertLessThan(hide.midX, title.midX)
+    XCTAssertLessThan(title.midX, search.midX)
+    XCTAssertLessThan(search.midX, more.midX)
+    XCTAssertFalse(bar.buttons["More"].exists)
+    XCTAssertFalse(bar.buttons["Show terminal panel"].exists)
+    XCTAssertFalse(bar.buttons["Show processes panel"].exists)
   }
 
   @MainActor

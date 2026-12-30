@@ -6,15 +6,22 @@ final class ColumnEdgesUITests: UITestCase {
   private static let panels = ["Files", "Terminal", "Processes", "Report"]
 
   @MainActor
-  private func launchColumns(_ arguments: [String], session: String = "s-sidebar") throws {
+  private func launchColumns(
+    _ arguments: [String], session: String = "s-sidebar", orientation: UIDeviceOrientation = .landscapeLeft
+  ) throws {
     guard #available(iOS 26, *) else { throw XCTSkip("Column resizing requires iPadOS 26") }
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     let device = XCUIDevice.shared
     let original = device.orientation
     addTeardownBlock { @MainActor in device.orientation = original }
-    device.orientation = .landscapeLeft
+    device.orientation = orientation
     launchDetail(["-demoSavedLaptop", "YES", "-demoDevice", "0", "-demoSession", session] + arguments)
-    try XCTSkipUnless(app.frame.width >= 960)
+    if orientation.isLandscape {
+      try XCTSkipUnless(app.frame.width >= 960)
+    } else {
+      turnWindow(to: orientation)
+      try XCTSkipUnless(usesHomeColumns)
+    }
   }
 
   @MainActor
@@ -35,6 +42,26 @@ final class ColumnEdgesUITests: UITestCase {
       let sidebar = app.navigationBars[bar].waitOrFail()
       checkEdge("The sidebar's edge in \(tab)", of: sidebar, \.maxX, drag: -40)
     }
+  }
+
+  @MainActor
+  func testSidebarEdgeResizesFromTheFilesSideInPortrait() throws {
+    try launchColumns(["-demoPanel", "files"], orientation: .portrait)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let files = app.navigationBars["Files"].waitOrFail()
+    let sources = button("Sources").waitOrFail()
+    let sourceName = app.staticTexts["Sources"].firstMatch.waitOrFail()
+    let before = sourceName.restingFrame()
+    let drag: CGFloat = sidebar.restingFrame().maxX > 300 ? -50 : 50
+    // A file row takes a stationary press for its context menu. Start in the blank list below the last file.
+    let lastFileBottom = button("README.md").waitOrFail().restingFrame().maxY
+    let tabsTop = homeTabsFrame().minY
+    XCTAssertLessThan(lastFileBottom, tabsTop)
+    checkEdge(
+      "The sidebar's edge beside Files", of: sidebar, \.maxX, drag: drag, offset: 10,
+      touchY: (lastFileBottom + tabsTop) / 2, heights: [0.08, 0.25, 0.5, 0.75, 0.85])
+    XCTAssertTrue(files.exists && sources.isHittable)
+    XCTAssertGreaterThan((sourceName.restingFrame().minX - before.minX) * drag, 0)
   }
 
   /// The system resizes from well beside the edge too, over the columns' content, and not from further away.
@@ -278,16 +305,19 @@ final class ColumnEdgesUITests: UITestCase {
   @MainActor
   private func checkEdge(
     _ name: String, of column: XCUIElement, _ side: KeyPath<CGRect, CGFloat>, drag: CGFloat,
+    offset: CGFloat = 0, touchY: CGFloat? = nil, heights: [CGFloat] = [0.2, 0.4, 0.6],
     file: StaticString = #filePath, line number: UInt = #line
   ) {
     let edge = column.restingFrame()[keyPath: side]
-    let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: edge, dy: app.frame.midY))
+    let y = touchY ?? app.frame.midY
+    let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: edge + offset, dy: y))
     let before = shot()
     let still = held { start.press(forDuration: $0) }
     XCTAssertTrue(
-      still.allSatisfy { self.line(in: $0, over: before, near: edge) != nil },
-      "\(name) should show while it is held still", file: file, line: number)
-    XCTAssertNil(line(in: shot(), over: before, near: edge), "\(name) stays after a press", file: file, line: number)
+      still.allSatisfy { self.line(in: $0, over: before, near: edge, at: heights) != nil },
+      "\(name) should show while it is held still at (\(edge + offset), \(y))", file: file, line: number)
+    XCTAssertNil(
+      line(in: shot(), over: before, near: edge, at: heights), "\(name) stays after a press", file: file, line: number)
 
     var dragged: [Capture] = []
     let resized = resizes(column, side, from: edge) {
@@ -301,7 +331,7 @@ final class ColumnEdgesUITests: UITestCase {
     let moved = column.restingFrame()[keyPath: side]
     let after = shot()
     XCTAssertTrue(
-      dragged.contains { self.line(in: $0.pixels, over: after, near: moved) != nil },
+      dragged.contains { self.line(in: $0.pixels, over: after, near: moved, at: heights) != nil },
       "\(name) should stay marked where it was dragged", file: file, line: number)
     XCTAssertNil(line(in: after, near: moved), "\(name) stays after a drag", file: file, line: number)
   }
@@ -387,8 +417,10 @@ final class ColumnEdgesUITests: UITestCase {
 
   /// The middle of a line that `held` draws near `edge` and `rest` does not, at most 4 pt wide and at each height read.
   @MainActor
-  private func line(in held: ScreenPixels, over rest: ScreenPixels, near edge: CGFloat) -> CGFloat? {
-    let heights = [0.2, 0.4, 0.6].map { app.frame.height * $0 }
+  private func line(
+    in held: ScreenPixels, over rest: ScreenPixels, near edge: CGFloat, at heights: [CGFloat] = [0.2, 0.4, 0.6]
+  ) -> CGFloat? {
+    let heights = heights.map { app.frame.height * $0 }
     let columns = stride(from: edge - 16, through: edge + 16, by: 0.5).filter { x in
       heights.allSatisfy { y in
         zip(held.color(at: CGPoint(x: x, y: y)), rest.color(at: CGPoint(x: x, y: y))).contains { abs($0 - $1) > 24 }

@@ -300,7 +300,6 @@ private struct PanelPage: View {
   var body: some View {
     let panels = availablePanels(client, navigation: navigation)
     PanelContent(client: client, kind: kind, owner: owner, pageChange: kind)
-      .environment(\.panelHasNavigationBar, true)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(Rectangle())
       .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(client: client) }
@@ -313,6 +312,7 @@ private struct PanelPage: View {
         case .towardTrailing: close()
         }
       }
+      .modifier(FilesViewerHost(client: client, owner: kind == .files ? owner : nil))
       .onChange(of: kind) { postLayoutChanged() }
   }
 }
@@ -341,18 +341,22 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
 
   var body: some View {
     let hasPanel = navigation.archive == nil && !navigation.panelDetail && panel != nil
-    HomeSplitView(layout: layout) {
+    // The native split must own both sides of the divider, including touches just inside the panel.
+    let inDetail = navigation.archive == nil && panel != nil && (navigation.panelDetail || layout == .covering)
+    HomeSplitView(layout: layout, scrollingPanel: panel != .terminal, panelInDetail: inDetail) {
       sidebar()
     } detail: {
       if let target = navigation.archive {
         archive(target)
-      } else if navigation.panelDetail && panel != nil {
-        auxiliary
       } else {
-        session(hasPanel: hasPanel)
+        // Keep the live terminal attached and preserve its scrollback while the panel is open.
+        ZStack {
+          if !navigation.panelDetail { session(hasPanel: hasPanel) }
+          if inDetail { auxiliary.transition(.move(edge: .trailing)) }
+        }
       }
     } panel: {
-      hasPanel ? auxiliary : nil
+      hasPanel && !inDetail ? auxiliary : nil
     } cover: {
       questions.flatMap { questions in
         client.store.sessions[questions.session].map { session in
@@ -361,6 +365,8 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
         }
       }
     }
+    .modifier(FilesViewerHost(client: client, owner: panel == .files ? navigation.owner : nil))
+    .environment(\.panelCoversSession, inDetail)
     .onChange(of: questions != nil) {
       if navigation.panel == nil { postLayoutChanged() }
     }
@@ -374,15 +380,16 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
     // A landscape split leaves at least 540 pt once the panel exits, even with the widest sidebar.
     // Start unfolding on dismissal while the measured column still has its old, possibly dragged width.
     let covered = questions != nil || (hasPanel && layout == .covering)
-    let compactBar = hasPanel || (layout != .wide && measuredWidth < 540)
+    let compactBar = hasPanel || (layout == .covering && measuredWidth < 540)
+    let title = covered ? (panel.map { l.shared($0.nameKey) } ?? "") : sessionTitle
     return SessionArea(client: client, navigation: $navigation, reachable: !covered)
-      .opacity(covered ? 0 : 1)
+      .opacity(questions == nil ? 1 : 0)
       .accessibilityHidden(covered)
       .allowsHitTesting(!covered)
       .contentShape(Rectangle())
       .sideSwipes(onSwipe: swipe)
       .navigationBarTitleDisplayModeInline()
-      .navigationTitle(Text(verbatim: covered ? "" : sessionTitle))
+      .navigationTitle(Text(verbatim: title))
       .onGeometryChange(for: CGFloat.self) {
         $0.size.width
       } action: {
@@ -397,8 +404,8 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
             HStack(spacing: 8) {
               sessionHeading.frame(maxWidth: .infinity, alignment: .leading)
               SessionCapsule(
-                controls: controls(.session), menuFocus: $menuFocused, toggleFocus: $toggleFocused,
-                awaitsFocus: $hiddenByButton, expansion: compactBar ? 0 : 1
+                controls: controls, toggleFocus: $toggleFocused,
+                awaitsFocus: $hiddenByButton, staysFolded: compactBar && !hasPanel, expansion: compactBar ? 0 : 1
               )
               .fixedSize()
               .animation(PanelColumns.animation(reduceMotion: reduceMotion), value: compactBar)
@@ -424,44 +431,39 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
         }
       }
       SidebarText(sessionTitle).font(.headline).accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("session-heading")
     }
   }
 
   @ViewBuilder private var auxiliary: some View {
     if let panel, let owner = client.store.existing(navigation.owner) {
-      let separate = layout != .covering && !navigation.panelDetail
       PanelContent(client: client, kind: panel, owner: owner, pageChange: panelSwipe)
         .id(owner)
-        .environment(\.panelCoversSession, !separate)
-        .environment(\.panelHasNavigationBar, separate)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The clip that keeps a sliding page inside the panel also keeps its background from under the bar.
         .continuesPageBackground()
+        .background(.background)
         .contentShape(Rectangle())
         .sideSwipes(onSwipe: swipe)
         .navigationBarTitleDisplayModeInline()
         .navigationTitle(Text(verbatim: l.shared(panel.nameKey)))
         .toolbar {
-          if separate {
-            ToolbarItem(placement: .topBarLeadingCompat) {
-              Button(l.shared(panel.hideKey), systemImage: "sidebar.trailing") {
-                hiddenByButton = panel
-                toggle(panel)
-              }
-              .labelStyle(.iconOnly)
-              .tint(.systemBarButton)
+          ToolbarItem(placement: .topBarLeadingCompat) {
+            Button(l.shared(panel.hideKey), systemImage: "sidebar.trailing") {
+              hiddenByButton = navigation.panelDetail ? nil : panel
+              toggle(panel)
             }
-          } else {
-            controls(.panel)
+            .labelStyle(.iconOnly)
+            .tint(.systemBarButton)
           }
         }
     }
   }
 
-  private func controls(_ content: TopBarContent.Destination) -> TopBarContent {
+  private var controls: TopBarContent {
     TopBarContent(
       client: client, navigation: navigation, offered: availablePanels(client, navigation: navigation).offered,
-      content: content, activePanel: panel, togglePanel: toggle)
+      content: .session, menuFocus: $menuFocused, activePanel: panel, togglePanel: toggle)
   }
 
   private func swipe(_ direction: SwipeDirection, fromEdge: Bool) {
@@ -529,8 +531,7 @@ private struct TopBarContent: ToolbarContent {
   var offered: [PanelKind]
   enum Destination { case session, panel }
   let content: Destination
-  /// Whether the panel toggles fold into the More menu.
-  var menuFocus: AccessibilityFocusState<Bool>.Binding? = nil
+  let menuFocus: AccessibilityFocusState<Bool>.Binding
   var reportFocus: AccessibilityFocusState<PanelKind?>.Binding? = nil
   var activePanel: PanelKind? = nil
   var togglePanel: (PanelKind) -> Void
@@ -582,13 +583,9 @@ private struct TopBarContent: ToolbarContent {
 
   @ViewBuilder private var actions: some View {
     sizeButton()
-    if let menuFocus {
-      reportButton(focus: reportFocus)
-      PanelMenu(offered: foldingPanels, activePanel: activePanel, open: togglePanel)
-        .accessibilityFocused(menuFocus)
-    } else {
-      PanelToggles(offered: offered, activePanel: activePanel, toggle: togglePanel, reportCount: reportCount)
-    }
+    reportButton(focus: reportFocus)
+    PanelMenu(offered: foldingPanels, activePanel: activePanel, open: togglePanel)
+      .accessibilityFocused(menuFocus)
   }
 }
 
@@ -596,10 +593,10 @@ private struct TopBarContent: ToolbarContent {
 /// while the other panel slots fold into it, carrying the size button with the leading edge.
 private struct SessionCapsule: View, Animatable {
   let controls: TopBarContent
-  let menuFocus: AccessibilityFocusState<Bool>.Binding
   let toggleFocus: AccessibilityFocusState<PanelKind?>.Binding
   /// The panel whose button takes VoiceOver focus once it has unfolded.
   @Binding var awaitsFocus: PanelKind?
+  let staysFolded: Bool
   nonisolated var expansion: CGFloat
 
   nonisolated var animatableData: CGFloat {
@@ -635,7 +632,7 @@ private struct SessionCapsule: View, Animatable {
           )
           .frame(width: touchTargetSide, height: touchTargetSide)
           .overlay { LucideIcon.ellipsisVertical.actionIcon().allowsHitTesting(false).accessibilityHidden(true) }
-          .accessibilityFocused(menuFocus)
+          .accessibilityFocused(controls.menuFocus)
           .opacity(max(0, 1 - 2 * progress))
           .allowsHitTesting(showMenu)
           .accessibilityHidden(!showMenu)
@@ -646,7 +643,9 @@ private struct SessionCapsule: View, Animatable {
     // Keep the glass outside the menu’s presentation source so dismissal cannot clip the size button.
     .background { Color.clear.homeToolbarCapsule() }
     .modifier(
-      PanelFocusHandoff(hidden: $awaitsFocus, togglesShown: !showMenu || awaitsFocus == .report, focus: toggleFocus))
+      PanelFocusHandoff(
+        hidden: $awaitsFocus, togglesShown: !showMenu || awaitsFocus == .report, focus: toggleFocus,
+        menu: staysFolded ? { controls.menuFocus.wrappedValue = true } : nil))
   }
 }
 

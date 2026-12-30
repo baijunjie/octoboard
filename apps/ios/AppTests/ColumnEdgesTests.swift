@@ -90,32 +90,71 @@ import UIKit
 
   @Test func focusGoesToThePanelsButtonOnceItIsShown() async throws {
     let state = Bar()
-    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    let window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(rootView: BarView(bar: state))
-    window.isHidden = false
+    let (window, view) = try shown(state)
     defer { window.isHidden = true }
-    _ = await drawn(try #require(window.rootViewController?.view))
+    _ = await drawn(view)
 
     state.hidden = .files
-    _ = await drawn(try #require(window.rootViewController?.view))
+    _ = await drawn(view)
     #expect(state.asked.isEmpty, "The buttons are still folded")
     state.togglesShown = true
-    for _ in 0..<200 where state.asked.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+    await settleHandoff(state, in: view)
     #expect(state.asked == [.files])
-    #expect(state.hidden == nil)
 
     // Folding and unfolding again asks for nothing more.
     for shown in [false, true] {
       state.togglesShown = shown
-      _ = await drawn(try #require(window.rootViewController?.view))
+      _ = await drawn(view)
     }
     #expect(state.asked == [.files])
+  }
+
+  @Test(arguments: [PanelKind.files, .report])
+  func focusCanReturnToAnAlreadyAvailableToolbarItem(kind: PanelKind) async throws {
+    let state = Bar()
+    state.menuShown = true
+    state.togglesShown = kind == .report
+    let (window, view) = try shown(state)
+    defer { window.isHidden = true }
+    _ = await drawn(view)
+
+    state.hidden = kind
+    await settleHandoff(state, in: view)
+    let direct: [PanelKind] = kind == .report ? [.report] : []
+    let menuRequests = kind == .files ? 1 : 0
+    #expect(state.asked == direct)
+    #expect(state.menuRequests == menuRequests)
+
+    for shown in [false, true] {
+      state.togglesShown = shown
+      _ = await drawn(view)
+    }
+    #expect(state.asked == direct, "The request was already handled")
+    #expect(state.menuRequests == menuRequests, "The request was already handled")
+  }
+
+  private func shown(_ state: Bar) throws -> (UIWindow, UIView) {
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    let controller = UIHostingController(rootView: BarView(bar: state))
+    window.rootViewController = controller
+    window.isHidden = false
+    return (window, controller.view)
+  }
+
+  private func settleHandoff(_ state: Bar, in view: UIView) async {
+    let deadline = ContinuousClock.now + .seconds(5)
+    repeat {
+      _ = await drawn(view)
+    } while state.hidden != nil && ContinuousClock.now < deadline
+    #expect(state.hidden == nil)
   }
 
   @MainActor @Observable fileprivate final class Bar {
     var hidden: PanelKind?
     var togglesShown = false
+    var menuShown = false
+    var menuRequests = 0
     var asked: [PanelKind] = []
   }
 
@@ -125,7 +164,11 @@ import UIKit
 
     var body: some View {
       Color.clear
-        .modifier(PanelFocusHandoff(hidden: $bar.hidden, togglesShown: bar.togglesShown, focus: $focus))
+        .modifier(
+          PanelFocusHandoff(
+            hidden: $bar.hidden, togglesShown: bar.togglesShown, focus: $focus,
+            menu: bar.menuShown ? { bar.menuRequests += 1 } : nil)
+        )
         .environment(\.requestPanelFocus) { _, kind in bar.asked.append(kind) }
     }
   }

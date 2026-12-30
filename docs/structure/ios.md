@@ -1016,21 +1016,20 @@ The composer points to the terminal when the agent is waiting for input, includi
 `NavigationState.panel` holds one selection across window changes. On iPad, `TabletDetail` uses
 `HomeSplitView` with a sidebar `List`. Both layouts use the row button for session selection and share the same press and
 selection background. The iPad section supplies the first and last row corners.
-In `DeviceScreen.swift`, `PanelColumns.layout` chooses how `HomeSplitView` positions the panel. A landscape
-window at least 960 pt wide reserves a trailing column. Other regular layouts cover just the session while the
-sidebar is visible. With the sidebar hidden, the panel sits beside the session and starts at half the available
-width. The covered `SessionArea` stays mounted, keeping its selection and composer draft. `TabletDetail` removes
-the covered session's toolbar and disables interaction. `SplitPresentation` also hides the UIKit detail's accessibility
-elements and ends native editing while covered.
+In `DeviceScreen.swift`, `PanelColumns.layout` selects where `TabletDetail` places the panel. A covering panel
+lives in the native split's detail column, so UIKit owns the divider and its resize gestures on both sides.
+`TabletDetail` keeps the covered `SessionArea` mounted to preserve the live terminal and draft. It hides the
+session's toolbar and disables its interaction. The native composer editor follows the session's reachability
+to dismiss focus and stay out of the accessibility tree while covered.
 
-`HomeSplitView` positions one panel navigation stack in all three layouts. It enters and exits from the trailing
-edge. A forward swipe animates the keyed page inside the clipped `PanelContent`. A panel opened directly from the
-list still uses the split's detail. The window measurement excludes keyboard changes.
+`HomeSplitView` supplies a trailing navigation stack when the panel sits beside the session. A panel opened
+directly from the list uses the native detail as well. A forward swipe animates the keyed page inside the
+clipped `PanelContent`. The window measurement excludes keyboard changes.
 
 The optional Questions cover uses the width left by the sidebar and slides in and out at the bottom edge.
-`HomeSplitView` skips the slide with Reduce Motion and applies the same detail accessibility and editing rules as
-for a covering panel. `QuestionsPanel` uses the shared sidebar binding to offer Show sessions when the sidebar is
-hidden.
+`HomeSplitView` skips the slide with Reduce Motion. `SplitPresentation` hides the underlying UIKit detail's
+accessibility elements and ends native editing. `QuestionsPanel` uses the shared sidebar binding to offer
+Show sessions when the sidebar is hidden.
 
 The Questions cover uses the tab row's space. `DeviceScreen` and `DevicesRoot` share `expandedQuestions(in:)`
 so the cover and the tab picker's visibility follow the same pending set. The overlay keeps measuring the
@@ -1039,8 +1038,9 @@ window bottom while the picker is hidden.
 In `DevicesRoot.swift`, `HomeTabOverlay` centers the shared picker at the bottom of the window. It ignores the
 keyboard safe area. `HomeTabInset` reports each tab's detail bottom to `HomeTabHost`, so the overlay can disable
 touches and accessibility when the keyboard covers it. The detail uses `HomeTabHost.inset(at:)` to reserve the
-uncovered part of the tab row. `HomeSplitView` uses the same reservation for the sidebar and trailing panel where
-they extend under the bar. The split and the panel start below the status bar. `continuesPageBackground()`
+uncovered part of the tab row. `TabClearance` applies that reservation as a bottom scroll margin for the
+sidebar and the overlapping scrolling panels, with the same gap as the composer. It reserves layout space
+for the session and shell terminals. The split and the panel start below the status bar. `continuesPageBackground()`
 (`GroupedSections.swift`) extends the relevant page background behind them. The split uses the detail's background.
 The shared picker tracks a fractional tab position while a touch is held. Release inside the bar and native button
 activation commit through the same action.
@@ -1049,14 +1049,15 @@ The session measures its width to switch between direct panel buttons and `Panel
 `SessionCapsule` keep the Report toggle between the terminal size button and the other panel controls, including
 when those controls fold into More. Beside an open panel the session uses the menu, which checks the current
 panel when it is among the menu entries and closes it when chosen again. The panel's own leading button closes
-it through the same action. `PanelFocusHandoff` moves VoiceOver focus back to the control that shows it.
-A covering panel carries the session's panel controls in its own toolbar.
+it through the same action. `PanelFocusHandoff` returns VoiceOver focus to the session's direct panel button
+or the More menu if the toolbar stays folded. The panel supplies its own title and toolbar actions in both
+the native detail and the trailing stack.
 
 `ColumnEdges.swift` holds both edges. On iPadOS 26 and later, `PanelEdge` resizes a side-by-side panel and draws
 the held edge. `HomeSplitView` stores separate preferred widths for the wide and paired layouts. The split
-resizes the sidebar itself. `SidebarEdge` observes those touches (`SidebarResize`) and draws the same line
-when `EdgeHold` says so. The workspace swipe leaves those touches alone. `PanelEdge` also draws the session's
-shadow on the panel (`SessionShadow`).
+resizes the sidebar beside either the session or a covering panel. `SidebarEdge` observes those touches
+(`SidebarResize`) and draws the same line when `EdgeHold` says so. The workspace swipe leaves those touches
+alone. `PanelEdge` also draws the session's shadow on the panel (`SessionShadow`).
 
 In compact layouts, the Report toggle and `PanelMenu` open one full-width `PanelPage` on the session's stack.
 Only the current panel supplies navigation bar actions. More lists the other offered panels, including Terminal
@@ -1081,9 +1082,10 @@ is kept per device in `PanelModels` (`@Environment(\.panelModels)`), each panel 
 pure rules and their models are in `OctoboardClient` (`Files/`, `Report/` with `ReportModel`, `Processes/`,
 `Terminal/` with `TerminalPanelModel`), tested on the host.
 
-For both Files and Changes, `FilesHeader` places Find in files and More actions in that order in the navigation
-bar on a pushed or side-by-side panel, and beside the segmented picker when the panel covers the session or opens
-directly in the detail.
+For both Files and Changes, `FilesHeader` places Find in files and More actions in that order in the
+navigation bar. `FilesViewerHost` in `Files/FilesPanel.swift` owns the viewer's sheet and navigation path.
+`TabletDetail` installs it above the split so the viewer survives a move between columns, and `PanelPage`
+installs it on the pushed panel in compact layouts.
 Find in files opens project-wide content search. More actions offers the current mode's file-name filter, folder
 controls and Refresh. Changes also offers the layout switch and shows folder controls only in tree layout.
 Collapse all folders acts on the visible tree, so folding filtered results leaves the regular tree's expansion intact.

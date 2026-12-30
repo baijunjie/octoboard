@@ -209,8 +209,9 @@ tap it again to bring the list back. The detail stays open. Opening or closing p
 and rotating the iPad preserve that choice.
 
 In iPad windows with columns, the four tabs stay centered at the bottom of the app window as you switch tabs
-or open, close or resize a column. The composer stays above the bar. The sidebar and panel each leave room
-at the bottom only when the bar overlaps that column.
+or open, close or resize a column. Where the tabs overlap the sidebar, Files, Processes or Report, the
+content scrolls behind them. At the end of the list or page, the last item clears the tabs with the same
+gap as the composer. The composer and shell terminals stay clear of the tabs throughout.
 Tap a tab to switch pages immediately. The highlight slides to the selected tab. Press and drag to preview
 tabs without leaving the current page. Release over a tab to open it or outside the bar to cancel.
 Reduce Motion skips the animations. A docked keyboard covers the tabs, leaving the composer directly above
@@ -218,25 +219,29 @@ the keys. Dismiss the keyboard to bring the tabs back. A floating keyboard leave
 
 In **Sessions**, tap a panel button at the top right to open the panel. When space is tight, the buttons
 other than Report fold into **More** (see "The panel toggles in the top bar" in
-`docs/product/right-pane-panels.md`). Tap another panel's button or menu item to switch. The button at the
-top left of a panel beside the session hides it.
+`docs/product/right-pane-panels.md`). While the session is visible, tap another panel's button or menu item
+to switch.
 
 In iPad windows at least 680 points wide, the sidebar takes up its own column in both orientations.
 In landscape from 960 points wide, the panel opens beside the session whether the sidebar is open or closed.
 In other windows with columns, the panel fills the entire session column while the sidebar is open.
 Close the panel to see the session beside the sidebar, or hide the sidebar to see the session beside the panel.
 The session and panel initially share the space equally. Showing the sidebar again hides the session and keeps your draft.
+With both the sidebar and panel hidden, the session fills the window.
 
 In **Sessions** with columns, swipe right from the left edge of the window to bring back the sidebar, even
 with a panel open. Swipe left from the right edge to open a panel. Each gesture must start less than 24 points
 from its edge. With a panel open, swipe left to cycle through panels or right from the interior to close the panel.
 The edges and directions reverse in right-to-left languages.
 
-On iPadOS 26 or later, drag the edge between two columns, the sidebar's included, to adjust their widths. Nothing marks
-the edge until you press it. A line then shows along it until you let go. The session keeps at least 240 points. With VoiceOver, the panel's edge is
-an adjustable element, **Resize panel area**: swipe up or down on it to widen or narrow the panel. Before iPadOS 26 the panel's width is fixed
-and a thin line separates it from the session. Only one panel is visible at a time. Files
-opens its viewer, search results and changes in a sheet.
+On iPadOS 26 or later, drag the edge between two columns to adjust their widths. You can start on either
+side of the sidebar's edge, whether the session or a panel is next to it. A full-height line marks the edge
+while you hold it. The session keeps at least 240 points. With VoiceOver, swipe up or down on **Resize panel
+area** between the session and panel to widen or narrow the panel. Before iPadOS 26 the panel's width is
+fixed and a thin line separates it from the session.
+
+Files opens its viewer, search results and changes in a sheet. The sheet stays open when you rotate the iPad
+between two layouts with columns.
 
 On iPhone and iPad, a swipe to the next panel slides the current page out to the left and the next page
 in from the right. The direction mirrors in right-to-left languages. Back or a reverse swipe still closes

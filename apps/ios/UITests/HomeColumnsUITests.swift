@@ -538,7 +538,7 @@ final class HomeColumnsUITests: UITestCase {
       XCTAssertEqual(frame.width, tabs.width, accuracy: 1)
     }
     let sessionBar = app.navigationBars["Review the iOS sidebar"].waitOrFail()
-    // The terminal has equal horizontal insets. Its navigation bar can extend behind the sidebar.
+    // The terminal and Files mode picker have symmetric insets, even when accessibility frames span behind the sidebar.
     let sessionStart = 2 * terminal.restingFrame().midX - app.frame.maxX
     let tools = sessionBar.buttons
     let show = tools["Show files panel"].firstMatch
@@ -554,11 +554,20 @@ final class HomeColumnsUITests: UITestCase {
     }
     let sources = button("Sources").waitOrFail()
     let files = app.navigationBars["Files"].waitOrFail()
+    let sidebarBar = app.navigationBars["Sessions"]
+    let sourceName = app.staticTexts["Sources"].firstMatch
+    let modes = app.segmentedControls.containing(.button, identifier: "Changes").firstMatch
+    let hideFiles = files.buttons["Hide files panel"].firstMatch
 
     func expectCoveringSession() {
       eventually("Files should cover the session while the sidebar remains usable") {
-        sidebar.isHittable && terminal.isOutOfReach && sources.isHittable
-          && sources.frame.minX >= sidebar.frame.maxX && abs(files.frame.minX - sessionStart) <= 2
+        guard sidebar.isHittable, terminal.isOutOfReach, sources.isHittable, hideFiles.isHittable,
+          sourceName.exists, modes.exists
+        else { return false }
+        let left = sidebarBar.frame.maxX
+        let filesStart = 2 * modes.frame.midX - self.app.frame.maxX
+        return sourceName.frame.minX >= left && hideFiles.frame.minX >= left && modes.frame.minX >= left
+          && abs(filesStart - sessionStart) <= 2
       }
     }
 

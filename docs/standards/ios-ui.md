@@ -356,12 +356,12 @@ In compact layouts:
   return to the active tab on cancellation. Keep the bar fixed as tabs change and columns open, close or resize.
   Respect Reduce Motion. Keep the bar at the window bottom behind a docked keyboard and give the reserved space
   back to the detail. Keep the bar available when the keyboard leaves the bottom edge clear.
-  Keep the sidebar full height behind the tab bar. Where they overlap, reserve room at the end of the
-  sidebar’s scrolling content so the last row clears the bar. Reserve space in the trailing panel only
-  where the tab bar overlaps it.
-  Give a panel in the third column a button that hides it, `sidebar.trailing` at the leading end of its own bar, named
-  as the panel's toggle is (**Hide files panel**). Leave that place to Back on a page pushed over the panel. A panel that
-  replaces the session keeps its toggle instead, and a pushed one its Back button. Once the panel is hidden, move
+  Keep the sidebar and scrolling panels full height behind the tab bar. Where the bar overlaps a column,
+  reserve room at the end of its scrolling content so the last row clears the bar and aligns with the composer.
+  Keep a shell terminal above the bar.
+  Give a panel beside the sidebar or session its own title and actions, with a button that hides it,
+  `sidebar.trailing` at the leading end of its bar, named as the panel's toggle is (**Hide files panel**).
+  A pushed panel or page keeps its Back button. Once the panel is hidden, move
   VoiceOver focus to the button that shows it again, after the session's bar has unfolded it. Make the panel's edge an
   adjustable element with a name and its share of the window as the value.
   Run each page's own background from the top edge of the window to the bottom, behind the status bar and the tabs,

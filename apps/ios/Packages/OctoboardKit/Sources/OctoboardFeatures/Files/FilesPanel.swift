@@ -47,15 +47,14 @@ private struct LocalFilesPanel: View {
 private struct FilesScreen: View {
   let client: DeviceClient
   @Bindable var model: FilesModel
-  var reveal = ComposerReveal()
-  @State private var quoted: SessionComposer?
-
-  private func revealQuote() {
-    if let quoted { reveal(quoted, focus: true) }
-    quoted = nil
+  @Environment(FilesViewerNavigation.self) private var viewer
+  private var path: [FilesRoute] {
+    get { viewer.path }
+    nonmutating set {
+      viewer.model = model
+      viewer.path = newValue
+    }
   }
-
-  @State private var path: [FilesRoute] = []
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.selectedSessionID) private var selectedSession
 
@@ -69,23 +68,6 @@ private struct FilesScreen: View {
       }
     }
     .modifier(FilesHeader(model: model, open: { path.append($0) }))
-    .toastSheet(isPresented: viewerPresented, onDismiss: revealQuote) {
-      NavigationStack(path: viewerPath) {
-        if let first = path.first {
-          destination(first)
-            .toolbar {
-              ToolbarItem(placement: .cancellationAction) {
-                CloseButton { path.removeAll() }
-              }
-            }
-            .navigationDestination(for: FilesRoute.self) { destination($0) }
-        }
-      }
-      .viewerSelection(client: client, project: model.project) { composer in
-        quoted = composer
-        path.removeAll()
-      }
-    }
     // Add as context write into the selected session's composer, where it is this project's and shows one.
     .environment(
       \.composerInput,
@@ -141,6 +123,65 @@ private struct FilesScreen: View {
       // Another branch is another list: a change open from the previous one closes.
       path.removeAll { if case .change = $0 { true } else { false } }
     }
+  }
+}
+
+/// The split can move Files between navigation stacks while its viewer is still on screen.
+@MainActor @Observable
+private final class FilesViewerNavigation {
+  var model: FilesModel?
+  var path: [FilesRoute] = []
+}
+
+struct FilesViewerHost: ViewModifier {
+  let client: DeviceClient
+  let owner: PaneOwner?
+  @State private var viewer = FilesViewerNavigation()
+
+  func body(content: Content) -> some View {
+    content
+      .environment(viewer)
+      .onChange(of: owner) { viewer.path.removeAll() }
+      .background {
+        if let model = viewer.model {
+          FilesViewer(client: client, model: model, path: Bindable(viewer).path)
+        }
+      }
+  }
+}
+
+private struct FilesViewer: View {
+  let client: DeviceClient
+  let model: FilesModel
+  var reveal = ComposerReveal()
+  @State private var quoted: SessionComposer?
+
+  private func revealQuote() {
+    if let quoted { reveal(quoted, focus: true) }
+    quoted = nil
+  }
+
+  @Binding var path: [FilesRoute]
+  var body: some View {
+    Color.clear
+      .allowsHitTesting(false)
+      .toastSheet(isPresented: viewerPresented, onDismiss: revealQuote) {
+        NavigationStack(path: viewerPath) {
+          if let first = path.first {
+            destination(first)
+              .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                  CloseButton { path.removeAll() }
+                }
+              }
+              .navigationDestination(for: FilesRoute.self) { destination($0) }
+          }
+        }
+        .viewerSelection(client: client, project: model.project) { composer in
+          quoted = composer
+          path.removeAll()
+        }
+      }
   }
 
   /// Files keep their own stack in a sheet so opening a panel cannot change the session's navigation path.

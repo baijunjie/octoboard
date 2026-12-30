@@ -178,8 +178,12 @@ while the current workspace does, and none while nothing owns it (see "The top b
   On iPhone and in iPad windows under 680 points, **More** lists the other available panels by name, including
   Terminal without a shell. A panel opens as a page over the session. Back closes it and returns VoiceOver focus
   to the Report button for Report or to **More** for the other panels.
-  Larger iPad windows allow one active panel with the sidebar shown or hidden. A panel covering the session keeps
-  the individual panel buttons. Beside the session, Report can be closed with its button. For the other panels,
+  Larger iPad windows allow one active panel with the sidebar shown or hidden. Whether the panel sits beside
+  the session or fills its column, it has its own toolbar. The button at the start hides the panel. The title
+  is centered, with the panel's actions at the end. In Files, search and the actions menu sit above the
+  **Files** and **Changes** selector. If you opened the panel from a session, hiding it with its button
+  returns VoiceOver focus to the session's button for that panel or to **More** if the button is in the menu.
+  When the session is beside the panel, its Report button can also close Report. For the other panels,
   **More** marks the open panel with a checkmark. Choosing it closes the panel.
   See "The device list" in `docs/product/remote-devices-in-the-ios-app.md` for the iPad columns and how Questions covers the session.
 

@@ -114,14 +114,15 @@ struct PanelFocusHandoff: ViewModifier {
   @Binding var hidden: PanelKind?
   var togglesShown: Bool
   var focus: AccessibilityFocusState<PanelKind?>.Binding
+  var menu: (@MainActor () -> Void)? = nil
   @Environment(\.requestPanelFocus) private var requestFocus
 
   func body(content: Content) -> some View {
     // A task starts after the update that brings the buttons out of hiding, when they can take focus.
-    content.task(id: togglesShown ? hidden : nil) {
-      guard togglesShown, let kind = hidden else { return }
+    content.task(id: togglesShown || menu != nil ? hidden : nil) {
+      guard let kind = hidden, togglesShown || menu != nil else { return }
       hidden = nil
-      requestFocus(focus, kind)
+      if togglesShown { requestFocus(focus, kind) } else { menu?() }
     }
   }
 }

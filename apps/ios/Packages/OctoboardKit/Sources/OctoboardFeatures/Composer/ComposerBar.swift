@@ -181,6 +181,7 @@ struct ComposerBar: View {
     // the two squeezed the growing field between line heights, and the layout never settled as its text wrapped (the
     // app froze under a conversation longer than the screen).
     .fixedSize(horizontal: false, vertical: true)
+    .onChange(of: reachable) { if !reachable { focused = false } }
     // Text written into the draft for the user to go on typing (a quote, an edit begun) brings the keyboard up.
     .onChange(of: reachable && composer.viewerFocusPending, initial: true) { _, requested in
       guard requested else { return }
@@ -363,7 +364,8 @@ struct ComposerBar: View {
       draft: editorDraft, attachments: composer.attachments,
       placeholder: placeholder,
       name: composer.editing == nil ? l.app("composer.label") : l.shared("composer.editLabel"),
-      maxLines: budget.fieldLines, history: history, focused: $focused, caretRequest: $caretRequest,
+      maxLines: budget.fieldLines, reachable: reachable, history: history, focused: $focused,
+      caretRequest: $caretRequest,
       sessionTitle: { id in client.store.sessions[id].map(SessionFormat.title) },
       uploadStatus: uploadStatus,
       onOpen: open,

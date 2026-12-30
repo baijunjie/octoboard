@@ -33,6 +33,35 @@ import UIKit
     }
   }
 
+  @Test func aScrollingPageCanPassBehindTheTabsAndClearThemAtTheEnd() async throws {
+    let host = HomeTabHost()
+
+    let (topWindow, topView) = try shown(scrollPage(anchor: .top), host: host, scrolling: true)
+    defer { topWindow.isHidden = true }
+    let top = await drawn(topView)
+    let topEdge = topView.bounds.maxY - topView.safeAreaInsets.bottom
+    let contentColor = try pixel(top, y: topView.bounds.midY)
+    let backgroundColor = try pixel(top, y: 4)
+    try #require(contentColor != backgroundColor && contentColor != red)
+    #expect(try pixel(top, y: topEdge - 4) == contentColor, "Rows can scroll behind the tabs")
+
+    let (endWindow, endView) = try shown(scrollPage(anchor: .bottom), host: host, scrolling: true)
+    defer { endWindow.isHidden = true }
+    let end = await drawn(endView)
+    let endEdge = endView.bounds.maxY - endView.safeAreaInsets.bottom
+    #expect(try pixel(end, y: endView.bounds.midY) == contentColor)
+    #expect(
+      try pixel(end, y: endEdge - HomeTabHost.height + 4) == backgroundColor, "The final row clears the tabs")
+  }
+
+  private func scrollPage(anchor: UnitPoint) -> some View {
+    ScrollView {
+      Color.blue.frame(height: 3000)
+    }
+    .defaultScrollAnchor(anchor)
+    .declaresPageBackground(.green)
+  }
+
   @Test(arguments: [CGFloat(744), CGFloat(1133)])
   func aTabBarStillUsingTheOtherOrientationKeepsItsSpace(pageWidth: CGFloat) {
     let host = HomeTabHost()
@@ -135,11 +164,11 @@ import UIKit
 
   /// `page` over the row for the tabs, in a window that shows red wherever nothing is drawn.
   private func shown(
-    _ page: some View, host: HomeTabHost, style: UIUserInterfaceStyle = .light
+    _ page: some View, host: HomeTabHost, style: UIUserInterfaceStyle = .light, scrolling: Bool = false
   ) throws -> (UIWindow, UIView) {
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     let controller = UIHostingController(
-      rootView: page.modifier(HomeTabInset())
+      rootView: page.modifier(HomeTabInset(scrolling: scrolling))
         .environment(\.homePicker, host)
         .environment(\.homeTabOwner, .devices)
         .environment(\.homeWindowWidth, windowWidth))

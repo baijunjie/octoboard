@@ -23,6 +23,7 @@ struct ComposerEditor: View {
   var placeholder: String
   var name: String
   var maxLines: Int
+  var reachable = true
   /// Counts the times the draft became another text to write (`SessionComposer.histories`): as it changes, the
   /// editor's undo history starts afresh, so an undo never brings back what went.
   var history = 0
@@ -62,7 +63,6 @@ struct ComposerEditor: View {
   var body: some View {
     #if os(iOS)
       ComposerTextView(editor: self)
-        .fieldName(name)
         .toastSheet(isPresented: $showingMentions, onDismiss: finishMention) {
           if let mention {
             MentionPickerView(client: client, session: session, picker: mention.picker) { choice in
@@ -252,8 +252,16 @@ struct ComposerEditor: View {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeUIView(context: Context) -> ComposerUITextView {
-      let view = ComposerUITextView()
+    // SwiftUI controls the represented view's visibility. Keep the editor in a native container
+    // so covering the session can hide it from VoiceOver without losing the selection or undo stack.
+    final class Container: UIView {
+      let field = ComposerUITextView()
+    }
+
+    func makeUIView(context: Context) -> Container {
+      let container = Container()
+      let view = container.field
+      view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       NativeScrollEdgeFade.replaceNativeEffects(in: view)
       view.backgroundColor = .clear
       view.insertSubview(view.markdown, at: 0)
@@ -289,22 +297,33 @@ struct ComposerEditor: View {
         (view: ComposerUITextView, _) in
         context.coordinator.restyle(redrawChips: true)
       }
-      return view
+      return container
     }
 
-    static func dismantleUIView(_ view: ComposerUITextView, coordinator: Coordinator) {
+    static func dismantleUIView(_ container: Container, coordinator: Coordinator) {
       coordinator.editor?.onPlacer(nil)
-      view.undoManager?.removeAllActions(withTarget: coordinator)
+      container.field.undoManager?.removeAllActions(withTarget: coordinator)
     }
 
-    func updateUIView(_ view: ComposerUITextView, context: Context) {
+    func updateUIView(_ container: Container, context: Context) {
       let coordinator = context.coordinator
+      let view = container.field
+      view.accessibilityLabel = editor.name
+      if editor.reachable {
+        if view.superview == nil {
+          view.frame = container.bounds
+          container.addSubview(view)
+        }
+      } else if view.superview != nil {
+        view.removeFromSuperview()
+      }
       view.pasteImage = editor.onPasteImage
       coordinator.editor = editor
       coordinator.update()
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: ComposerUITextView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView container: Container, context: Context) -> CGSize? {
+      let view = container.field
       let width = proposal.width ?? view.bounds.width
       guard width > 0, width.isFinite else { return nil }
       var fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height

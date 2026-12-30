@@ -300,6 +300,8 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
   @State private var preferredPanelWidth: CGFloat?
   @State private var pairedPanelWidth: CGFloat?
   private let layout: PanelColumns.Layout
+  private let scrollingPanel: Bool
+  private let panelInDetail: Bool
   /// The sidebar's width as laid out, which the system lets people drag past the one asked for.
   @State private var sidebarWidth: CGFloat?
   @State private var detailWidth: CGFloat?
@@ -319,10 +321,13 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
     panel = nil
     cover = nil
     layout = .wide
+    scrollingPanel = false
+    panelInDetail = false
   }
 
   init(
-    layout: PanelColumns.Layout, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: @escaping () -> Detail,
+    layout: PanelColumns.Layout, scrollingPanel: Bool, panelInDetail: Bool, @ViewBuilder sidebar: () -> Sidebar,
+    @ViewBuilder detail: @escaping () -> Detail,
     panel: () -> Panel?, cover: () -> Cover?
   ) {
     self.sidebar = sidebar()
@@ -330,6 +335,8 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
     self.panel = panel()
     self.cover = cover()
     self.layout = layout
+    self.scrollingPanel = scrollingPanel
+    self.panelInDetail = panelInDetail
   }
 
   private var visibility: Binding<NavigationSplitViewVisibility> { homeSidebar?.binding ?? .constant(.all) }
@@ -366,24 +373,23 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
   var body: some View {
     GeometryReader { geometry in
       let width = geometry.size.width
-      let covering = panel != nil && layout == .covering
       let reserved: CGFloat = panel != nil && layout == .wide ? 680 : 440
       let primary = max(260, min(370, width - reserved))
       // The inset iPad sidebar occupies ten points beyond its requested column width.
       let inset: CGFloat = 10
       let sidebarSpace = visibility.wrappedValue == .detailOnly ? 0 : (sidebarWidth ?? primary) + inset
-      let divider = covering ? 0 : hairline
+      let divider = hairline
       let available = width - sidebarSpace - divider
       let ideal =
         layout == .wide
         ? preferredPanelWidth ?? (width - primary - inset - 500 - hairline)
         : pairedPanelWidth ?? available / 2
       // The native split's inset varies with the window. Cover the actual detail up to its leading edge.
-      let coverWidth = covering || cover != nil ? min(width, detailWidth ?? max(0, available)) : 0
-      let panelWidth = covering ? coverWidth : PanelColumns.panelWidth(ideal, available: available)
+      let coverWidth = cover != nil ? min(width, detailWidth ?? max(0, available)) : 0
+      let panelWidth = PanelColumns.panelWidth(ideal, available: available)
       let edge = HomeTabHost.Edge(width: width, bottom: geometry.frame(in: .global).maxY)
       let bottomInset = tabHost?.inset(at: edge) ?? 0
-      let trailingSpace = panel == nil || covering ? 0 : panelWidth + divider
+      let trailingSpace = panel == nil ? 0 : panelWidth + divider
       // During rotation UIKit can still report a detail wider than the new window. Use the
       // sidebar's own width so the detail's layout cannot change the sidebar's scroll margins.
       let underSidebar = HomeTabHost.overlapsBar(sideWidth: sidebarSpace, windowWidth: width)
@@ -399,22 +405,20 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
             .toolbar(removing: showsRevealButton ? .sidebarToggle : nil)
-            .contentMargins(
-              .bottom, cover == nil && underSidebar && bottomInset > 0 ? bottomInset : nil, for: .scrollContent
-            )
+            .modifier(TabClearance(height: cover == nil && underSidebar ? bottomInset : 0, scrolling: true))
             .withholdsPageBackground()
             .modifier(SidebarSurface())
             // Outermost: a preference transformed around it would keep the width from the split.
             .navigationSplitViewColumnWidth(min: 260, ideal: primary, max: 400)
         } detail: {
           detail()
-            .modifier(HomeTabInset())
+            .modifier(HomeTabInset(scrolling: panelInDetail && scrollingPanel))
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { detailWidth = $0 } }
             .transaction(value: panel != nil) { $0.animation = nil }
             #if os(iOS)
               .background {
                 SplitPresentation(
-                  visibility: visibility, appearance: appearance, detailCovered: covering || cover != nil)
+                  visibility: visibility, appearance: appearance, detailCovered: cover != nil)
               }
               .toolbar {
                 if #available(iOS 26, *), showsRevealButton {
@@ -446,14 +450,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             // A stack flush against the top edge extends its bar into the system safe area.
             NavigationStack { panel }
               .padding(.top, 1 / scale)
-              .padding(.bottom, underPanel ? bottomInset : 0)
+              .modifier(TabClearance(height: underPanel ? bottomInset : 0, scrolling: scrollingPanel))
               .continuesPageBackground()
               .background(.background)
               .frame(width: panelWidth)
           }
           #if os(iOS)
             .modifier(
-              PanelEdge(panelWidth: panelWidth, available: available, windowWidth: width, enabled: !covering) { width in
+              PanelEdge(panelWidth: panelWidth, available: available, windowWidth: width) { width in
                 if layout == .wide { preferredPanelWidth = width } else { pairedPanelWidth = width }
               })
           #endif
@@ -474,7 +478,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
       }
       .animation(motion, value: cover != nil)
       .animation(motion, value: panel != nil)
-      .animation(motion, value: covering)
+      .animation(motion, value: panelInDetail)
     }
   }
 }

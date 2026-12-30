@@ -20,7 +20,7 @@ extension ComposerBar {
     return sizes.width >= 500 && availableHeight < minimum
   }
 
-  private static let outerInset: CGFloat = 7
+  static let outerInset: CGFloat = 7
   var cardInset: CGFloat { tight ? 0 : ComposerCardLayout.bottomInset }
   var verticalPadding: CGFloat { tight ? 0 : Self.outerInset }
 
