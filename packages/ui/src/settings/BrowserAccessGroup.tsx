@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 
 import { CopyCommand } from "../components/controls/CopyBox";
+import { ROW_ICON_BUTTON_CLASS } from "../components/controls/RowControls";
 import { useExternalLinkAction } from "../components/text/ExternalLink";
 import { ExternalLinkIcon } from "../components/text/ExternalLinkIcon";
 import { Message, useT } from "../i18n/react";
@@ -95,8 +96,8 @@ function OpenLocalAddress({ address }: { address: string }): React.ReactElement 
   const t = useT();
   const action = useExternalLinkAction({ href: address });
   return (
-    <Button size="xs" variant="ghost" iconOnly label={t("settings.remoteAccess.local.open")} tooltip={t("settings.remoteAccess.local.open")} pending={action.busy} focusOnPress={false} onPress={action.activate}>
-      <ExternalLinkIcon className="size-3.5" />
+    <Button size="xs" variant="ghost" iconOnly className={ROW_ICON_BUTTON_CLASS} label={t("settings.remoteAccess.local.open")} tooltip={t("settings.remoteAccess.local.open")} pending={action.busy} focusOnPress={false} onPress={action.activate}>
+      <ExternalLinkIcon className="size-4" />
     </Button>
   );
 }
