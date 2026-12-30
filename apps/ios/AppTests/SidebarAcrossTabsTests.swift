@@ -2,6 +2,7 @@ import SwiftUI
 import Testing
 import UIKit
 
+@testable import OctoboardClient
 @testable import OctoboardFeatures
 
 /// Every tab's split shows the window's one choice, and a split laid out as its tab opens never changes it.
@@ -63,6 +64,48 @@ struct SidebarAcrossTabsTests {
     }
     try await tabs.open(0)
     #expect(tabs.window.sidebar == .all)
+  }
+
+  @Test(arguments: [CGFloat(680), CGFloat(744)])
+  func aPortraitWindowOpensWithTheSidebarBesideItsSelectedSession(width: CGFloat) async throws {
+    let saved = SavedList()
+    defer { saved.discard() }
+    let model = saved.model()
+    let snapshot = ProtocolFixtures.snapshot(
+      workspaces: [ProtocolFixtures.workspace(id: "work", name: "Work")],
+      sessions: [ProtocolFixtures.session(id: "session", workspace: "work", title: "Selected session")])
+    let link = ScriptedLink(deviceID: "portrait") { $0.deliver(snapshot) }
+    let client = model.devices.add(id: "portrait", name: "Mac", link: link)
+    defer { model.devices.remove(id: client.id) }
+    await eventually { client.isConnected && client.store.hasSnapshot }
+    try #require(client.isConnected && client.store.hasSnapshot)
+    model.show(device: client.id, session: "session")
+    try #require(model.navigation[client.id]?.detailSession == "session")
+
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.frame.size = CGSize(width: width, height: 1133)
+    let host = AppearanceHost(
+      rootView: DevicesRoot(model: model) { _ in EmptyView() }.environment(\.scenePhase, .inactive))
+    window.rootViewController = host
+    defer { window.isHidden = true }
+    window.isHidden = false
+    window.layoutIfNeeded()
+
+    // Read the first layout with visible detail content, even if a later layout changes its display mode.
+    var openingMode: UISplitViewController.DisplayMode?
+    await eventually {
+      openingMode =
+        Self.visibleSplits(in: window).first {
+          guard let detail = $0.viewController(for: .secondary)?.viewIfLoaded else { return false }
+          return detail.window === window && !detail.bounds.isEmpty
+        }?.displayMode
+      return openingMode != nil
+    }
+    #expect(openingMode == .oneBesideSecondary)
+
+    // Let UIKit finish opening the host before hiding the window.
+    await eventually { host.appeared }
   }
 
   @Test func aShownSidebarReturnsToItsColumnAfterAnOverlayLayout() async throws {
@@ -187,11 +230,22 @@ struct SidebarAcrossTabsTests {
     }
 
     /// The splits on screen: two while one tab takes the place of another.
-    private var shownSplits: [UISplitViewController] {
-      func splits(in controller: UIViewController) -> [UISplitViewController] {
-        ([controller as? UISplitViewController].compactMap { $0 }) + controller.children.flatMap { splits(in: $0) }
-      }
-      return host.rootViewController.map { splits(in: $0).filter { $0.viewIfLoaded?.window != nil } } ?? []
+    private var shownSplits: [UISplitViewController] { SidebarAcrossTabsTests.visibleSplits(in: host) }
+  }
+
+  private static func visibleSplits(in window: UIWindow) -> [UISplitViewController] {
+    func splits(in controller: UIViewController) -> [UISplitViewController] {
+      ([controller as? UISplitViewController].compactMap { $0 }) + controller.children.flatMap { splits(in: $0) }
+    }
+    return window.rootViewController.map { splits(in: $0).filter { $0.viewIfLoaded?.window === window } } ?? []
+  }
+
+  private final class AppearanceHost<Content: View>: UIHostingController<Content> {
+    private(set) var appeared = false
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      appeared = true
     }
   }
 

@@ -471,12 +471,15 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
       private let edge = SidebarEdge()
       private var splitBehavior: NSKeyValueObservation?
       private var displayPreference: NSKeyValueObservation?
+      private var actualMode: NSKeyValueObservation?
       private var checkingLayout = false
+      private var correctedOverlayWidth: CGFloat?
 
       override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         appearance?.followsWindow = false
         appearance?.held = nil
+        correctedOverlayWidth = nil
         // UIKit retains an offscreen split's old layout until its next appearance. Apply
         // the window's choice before it can animate the old layout into the new tab.
         applyVisibility()
@@ -486,8 +489,10 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         super.viewIsAppearing(animated)
         // A split shown for the first time takes its default layout only now.
         applyVisibility()
-        configureColumns()
         // Inset columns can switch to overlays without changing the detail view's bounds.
+        actualMode = splitViewController?.observe(\.displayMode) { [weak self] _, _ in
+          MainActor.assumeIsolated { self?.checkLayout() }
+        }
         splitBehavior = splitViewController?.observe(\.preferredSplitBehavior) { [weak self] _, _ in
           MainActor.assumeIsolated { self?.checkLayout() }
         }
@@ -507,14 +512,20 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         super.viewWillDisappear(animated)
         appearance?.followsWindow = false
         appearance?.held = visibility?.wrappedValue
+        actualMode = nil
         splitBehavior = nil
         displayPreference = nil
         edge.stop()
       }
 
+      override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        checkLayout()
+      }
+
       override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if splitViewController?.displayMode == .oneOverSecondary { checkLayout() }
+        if correctedOverlayWidth != nil || splitViewController?.displayMode == .oneOverSecondary { checkLayout() }
       }
 
       func checkLayout() {
@@ -524,23 +535,41 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         DispatchQueue.main.async { [weak self] in
           guard let self else { return }
           checkingLayout = false
-          guard appearance?.followsWindow == true, visibility?.wrappedValue == .all,
-            let split = splitViewController, !split.isCollapsed, split.displayMode == .oneOverSecondary
-          else { return }
-          configureColumns()
-          if split.preferredDisplayMode != .oneBesideSecondary {
-            split.preferredDisplayMode = .oneBesideSecondary
+          guard appearance?.followsWindow == true, let split = splitViewController, !split.isCollapsed else { return }
+          guard split.displayMode == .oneOverSecondary else {
+            correctedOverlayWidth = nil
+            return
           }
+          // A split that was too narrow during presentation can still be overlaid at its final width.
+          let width = split.view.bounds.width
+          guard visibility?.wrappedValue == .all, width > 0, correctedOverlayWidth != width else { return }
+          correctedOverlayWidth = width
+          configureColumns()
+          tileOverlay(split)
         }
       }
 
       private func applyVisibility() {
+        configureColumns()
         guard let split = splitViewController, !split.isCollapsed, let visibility else { return }
         let hidden = visibility.wrappedValue == .detailOnly
-        guard hidden != (split.displayMode == .secondaryOnly) else { return }
+        if hidden != (split.displayMode == .secondaryOnly) {
+          // Settle a retained tab's old visibility before accepting a tap on its native toggle.
+          UIView.performWithoutAnimation {
+            if hidden { split.hide(.primary) } else { split.show(.primary) }
+            split.view.layoutIfNeeded()
+          }
+        }
+        if !hidden { tileOverlay(split) }
+      }
+
+      private func tileOverlay(_ split: UISplitViewController) {
+        guard split.displayMode == .oneOverSecondary else { return }
         UIView.performWithoutAnimation {
-          if hidden { split.hide(.primary) } else { split.show(.primary) }
-          split.view.layoutIfNeeded()
+          // UIKit ignores show(.primary) for an overlay. Invalidate a stale preference so UIKit
+          // recomputes the actual mode even when the requested mode already says side by side.
+          if split.preferredDisplayMode == .oneBesideSecondary { split.preferredDisplayMode = .automatic }
+          split.preferredDisplayMode = .oneBesideSecondary
         }
       }
 
