@@ -8,6 +8,7 @@ import UIKit
 @MainActor
 @Suite struct HomeTabInsetTests {
   private let red: [UInt8] = [255, 0, 0, 255]
+  private let windowWidth: CGFloat = 744
 
   @Test(arguments: [CGFloat(744), CGFloat(1024), CGFloat(1366)])
   func onlyAColumnExtendingIntoTheCenteredRowNeedsSpace(windowWidth: CGFloat) {
@@ -32,6 +33,33 @@ import UIKit
     }
   }
 
+  @Test(arguments: [CGFloat(744), CGFloat(1133)])
+  func aTabBarStillUsingTheOtherOrientationKeepsItsSpace(pageWidth: CGFloat) {
+    let host = HomeTabHost()
+    let barWidth: CGFloat = pageWidth == 744 ? 1133 : 744
+    let page = HomeTabHost.Edge(width: pageWidth, bottom: 700)
+    let bar = HomeTabHost.Edge(width: barWidth, bottom: page.bottom + HomeTabHost.height + 10)
+    host.barEdge = bar
+    host.keyboardPresented = true
+
+    #expect(bar.overlap(by: page) == 0)
+    #expect(host.inset(at: page) == HomeTabHost.height)
+  }
+
+  @Test func differentBottomsAtTheSameWidthKeepTheRowUntilTheKeyboardAppears() {
+    let host = HomeTabHost()
+    host.barEdge = .init(width: windowWidth, bottom: 1113)
+    let page = HomeTabHost.Edge(width: windowWidth, bottom: 724)
+
+    #expect(host.inset(at: page) == HomeTabHost.height)
+
+    host.keyboardPresented = true
+    #expect(host.inset(at: page) == 0)
+
+    host.keyboardPresented = false
+    #expect(host.inset(at: page) == HomeTabHost.height)
+  }
+
   @Test func aKeyboardOverTheRowGivesItBackToThePage() async throws {
     let host = HomeTabHost()
     let (window, view) = try shown(Color.blue.declaresPageBackground(.green), host: host)
@@ -42,16 +70,17 @@ import UIKit
     let row = try pixel(original, y: edge - 4)
     try #require(page != row)
 
-    host.bottom = edge + HomeTabHost.height / 2
+    host.keyboardPresented = true
+    host.barEdge = .init(width: windowWidth, bottom: edge + HomeTabHost.height / 2)
     let partlyCovered = await drawn(view)
     #expect(try pixel(partlyCovered, y: edge - HomeTabHost.height * 0.75) == page)
     #expect(try pixel(partlyCovered, y: edge - HomeTabHost.height * 0.25) == row)
 
-    host.bottom = edge + HomeTabHost.height
+    host.barEdge = .init(width: windowWidth, bottom: edge + HomeTabHost.height)
     let covered = await drawn(view)
     #expect(try pixel(covered, y: edge - 4) == page)
 
-    host.bottom = edge
+    host.barEdge = .init(width: windowWidth, bottom: edge)
     let uncovered = await drawn(view)
     #expect(try pixel(uncovered, y: edge - 4) == row)
   }
@@ -112,7 +141,8 @@ import UIKit
     let controller = UIHostingController(
       rootView: page.modifier(HomeTabInset())
         .environment(\.homePicker, host)
-        .environment(\.homeTabOwner, .devices))
+        .environment(\.homeTabOwner, .devices)
+        .environment(\.homeWindowWidth, windowWidth))
     let window = UIWindow(windowScene: scene)
     window.overrideUserInterfaceStyle = style
     window.rootViewController = controller

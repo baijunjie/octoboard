@@ -491,6 +491,14 @@ public struct DevicesRoot<Empty: View>: View {
     .environment(\.sessionsTabIcon, tabIcon)
     .onChange(of: icon, initial: true) { _, icon in tabIcon.icon = icon }
     .environment(\.homePicker, split ? tabHost : nil)
+    #if os(iOS)
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+        tabHost.keyboardPresented = true
+      }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+        tabHost.keyboardPresented = false
+      }
+    #endif
     .onChange(of: model.activeDevice?.id, initial: true) { _, _ in
       model.rememberActiveDevice()
     }
@@ -830,14 +838,28 @@ extension EnvironmentValues {
 @MainActor
 @Observable
 final class HomeTabHost {
+  struct Edge: Equatable {
+    let width: CGFloat
+    let bottom: CGFloat
+
+    // The tab row and its page can receive the new window size in different layout passes.
+    func overlap(by page: Edge) -> CGFloat {
+      width == page.width ? max(0, bottom - page.bottom) : 0
+    }
+  }
+
+  // A detail can keep its old bottom even after receiving the new window width. Only a
+  // keyboard presentation can cover the row. Keep measuring through interactive dismissal.
+  var keyboardPresented = false
   // Retained tabs can report different keyboard safe areas.
-  var pageBottoms: [HomeTab: CGFloat] = [:]
-  var bottom: CGFloat = 0
+  var pageBottoms: [HomeTab: Edge] = [:]
+  var barEdge: Edge?
   static let height: CGFloat = 70
 
   /// Only the part of the tab row still visible above the keyboard needs space.
-  func inset(at pageBottom: CGFloat) -> CGFloat {
-    max(0, Self.height - max(0, bottom - pageBottom))
+  func inset(at page: Edge) -> CGFloat {
+    guard keyboardPresented else { return Self.height }
+    return max(0, Self.height - (barEdge?.overlap(by: page) ?? 0))
   }
 
   static func overlapsBar(sideWidth: CGFloat, windowWidth: CGFloat) -> Bool {
@@ -858,11 +880,12 @@ struct HomeTabInset: ViewModifier {
   var enabled = true
   @Environment(\.homePicker) private var host
   @Environment(\.homeTabOwner) private var owner
+  @Environment(\.homeWindowWidth) private var windowWidth
 
   func body(content: Content) -> some View {
     if enabled, let host, let owner {
       GeometryReader { geometry in
-        let bottom = geometry.frame(in: .global).maxY
+        let bottom = HomeTabHost.Edge(width: windowWidth, bottom: geometry.frame(in: .global).maxY)
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
           .padding(.bottom, host.inset(at: bottom))
           .onChange(of: bottom, initial: true) { _, value in host.pageBottoms[owner] = value }
@@ -887,8 +910,8 @@ private struct HomeTabOverlay: View {
 
   var body: some View {
     GeometryReader { geometry in
-      let bottom = geometry.frame(in: .global).maxY
-      let covered = (host.pageBottoms[selection] ?? bottom) < bottom - 1
+      let bottom = HomeTabHost.Edge(width: geometry.size.width, bottom: geometry.frame(in: .global).maxY)
+      let covered = host.keyboardPresented && (host.pageBottoms[selection].map { bottom.overlap(by: $0) > 1 } ?? false)
       ZStack {
         if !hidden {
           HomePicker(selection: $selection, host: host, waiting: waiting, l: l)
@@ -899,7 +922,7 @@ private struct HomeTabOverlay: View {
             .allowsHitTesting(!covered)
         }
       }
-      .onChange(of: bottom, initial: true) { _, value in host.bottom = value }
+      .onChange(of: bottom, initial: true) { _, value in host.barEdge = value }
     }
   }
 }

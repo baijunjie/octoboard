@@ -350,12 +350,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         ? preferredPanelWidth ?? (width - primary - inset - 500 - hairline)
         : pairedPanelWidth ?? available / 2
       // The native split's inset varies with the window. Cover the actual detail up to its leading edge.
-      let coverWidth = min(width, detailWidth ?? max(0, available))
+      let coverWidth = covering || cover != nil ? min(width, detailWidth ?? max(0, available)) : 0
       let panelWidth = covering ? coverWidth : PanelColumns.panelWidth(ideal, available: available)
-      let bottomInset = tabHost?.inset(at: geometry.frame(in: .global).maxY) ?? 0
+      let edge = HomeTabHost.Edge(width: width, bottom: geometry.frame(in: .global).maxY)
+      let bottomInset = tabHost?.inset(at: edge) ?? 0
       let trailingSpace = panel == nil || covering ? 0 : panelWidth + divider
-      let sidebarExtent = detailWidth.map { width - trailingSpace - $0 } ?? sidebarSpace
-      let underSidebar = HomeTabHost.overlapsBar(sideWidth: sidebarExtent, windowWidth: width)
+      // During rotation UIKit can still report a detail wider than the new window. Use the
+      // sidebar's own width so the detail's layout cannot change the sidebar's scroll margins.
+      let underSidebar = HomeTabHost.overlapsBar(sideWidth: sidebarSpace, windowWidth: width)
       let underPanel = HomeTabHost.overlapsBar(sideWidth: panelWidth, windowWidth: width)
 
       let motion = PanelColumns.animation(reduceMotion: reduceMotion)
