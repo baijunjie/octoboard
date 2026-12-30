@@ -6,7 +6,8 @@
 // before it, at a line's start, middle and end and on a line holding nothing else, with the caret's association to
 // either side, and compares the drawn caret with one beside plain text. A paste also checks that the caret, resting
 // after the space added behind a pasted image, follows as the image's chip widens when the saved path replaces its
-// temporary name.
+// temporary name. The Questions card also checks that a press below a short answer reaches the editable region,
+// places the caret at the end, and lets the user keep typing.
 //
 //   pnpm gallery:caret [--url <origin>]
 //
@@ -14,10 +15,10 @@
 // WebKit, the engine the desktop app runs in (`pnpm exec playwright install webkit`, run from this package, fetches it),
 // and writes each case into the editor itself. A caret is drawn only on a line the selection touches, which shows its
 // Markdown marks, so the lines rendered around the caret's line (a hidden fence or heading underline, a rule) are
-// checked from the line beside them. The page load takes a heavy-step slot of the machine-wide lock `pnpm verify` also
-// takes (`scripts/verify/lock.mjs`).
+// checked from the line beside them. It then checks the four-line answer in `questions-fields`. The page loads take
+// a heavy-step slot of the machine-wide lock `pnpm verify` also takes (`scripts/verify/lock.mjs`).
 //
-// Exit status: 0 when every caret matches, 1 when any does not, 2 when the check could not run, 128 plus the signal's
+// Exit status: 0 when all checks pass, 1 on a failed check, 2 when the check could not run, 128 plus the signal's
 // number when interrupted.
 
 import path from "node:path";
@@ -27,7 +28,8 @@ import { acquireSlot, describeWait } from "../../../scripts/verify/lock.mjs";
 import { createRun, firstLine, launchWebkit, loadFrame, READ_TIMEOUT_MS, SetupError, startGalleryServer, within } from "./gallery-browser.mjs";
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SCENARIO = "composer-attachments-overflow";
+const COMPOSER_SCENARIO = "composer-attachments-overflow";
+const QUESTIONS_SCENARIO = "questions-fields";
 /** How far a caret may be from the plain-text caret's top and height, in CSS pixels. */
 const TOLERANCE = 0.5;
 
@@ -103,7 +105,8 @@ const CASES = [
 const USAGE = `Usage: pnpm gallery:caret [--url <origin>]
 
 Checks in WebKit that the composer's caret beside every widget the editor draws is as tall as, and level with, the
-caret beside plain text, and follows a pasted image chip as it widens.
+caret beside plain text, and follows a pasted image chip as it widens. Also checks that the blank area below a
+short answer in the Questions card takes focus and typing.
 
   --url <origin>  Use the gallery served at this origin (a running \`pnpm gallery\`) instead of starting a dev
                   server of this checkout.
@@ -218,6 +221,36 @@ async function measure({ cases, tolerance }) {
   return { results };
 }
 
+async function checkAnswerClicks(page) {
+  const editor = page.getByRole("textbox", { name: "What changed?", exact: true });
+  const otherField = page.getByRole("textbox", { name: "Version", exact: true });
+  const results = [];
+  for (const [name, before] of [["an empty answer", ""], ["a one-line answer", "a"]]) {
+    await editor.fill(before);
+    await otherField.focus();
+    const { x, y, hitEditor, belowText } = await editor.evaluate((content) => {
+      const frame = content.closest(".composer-editor").getBoundingClientRect();
+      const x = frame.left + frame.width / 2;
+      const y = frame.top + frame.height * 0.75;
+      const lastLine = content.querySelector(".cm-line:last-child").getBoundingClientRect();
+      return { x, y, hitEditor: content.contains(document.elementFromPoint(x, y)), belowText: y > lastLine.bottom };
+    });
+    if (!belowText) throw new SetupError(`The test point does not fall below the text for ${name}`);
+    if ((await editor.textContent()) !== before) throw new SetupError(`Unexpected starting text for ${name}`);
+
+    await page.mouse.click(x, y);
+    const focused = await editor.evaluate((content) => content === document.activeElement);
+    await page.keyboard.type("b");
+    const after = await editor.textContent();
+    const problem = !hitEditor ? "the blank area was outside the editable region"
+      : !focused ? "clicking the blank area did not focus the editor"
+        : after !== before + "b" ? "typing did not append to the answer"
+          : null;
+    results.push({ name: `click below ${name}`, problem });
+  }
+  return results;
+}
+
 function parse() {
   try {
     const { values } = parseArgs({ options: { url: { type: "string" }, help: { type: "boolean", short: "h" } } });
@@ -244,15 +277,23 @@ async function main() {
     const origin = options.url ?? (await startGalleryServer((server) => run.own("Vite server", server))).origin;
     const browser = run.own("WebKit", await launchWebkit());
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    const url = `${origin}/gallery-frame.html?${new URLSearchParams({ scenario: SCENARIO, lang: "en", theme: "light" })}`;
-    const problems = await loadFrame(page, url, { readyTimeoutMs: 60_000, settleMs: 150 });
-    if (problems.length > 0) throw new SetupError(`The ${SCENARIO} scenario did not load cleanly:\n  ${problems.join("\n  ")}`);
+    const open = async (scenario, settleMs) => {
+      const url = `${origin}/gallery-frame.html?${new URLSearchParams({ scenario, lang: "en", theme: "light" })}`;
+      const problems = await loadFrame(page, url, { readyTimeoutMs: 60_000, settleMs });
+      if (problems.length > 0) throw new SetupError(`The ${scenario} scenario did not load cleanly:\n  ${problems.join("\n  ")}`);
+    };
+    await open(COMPOSER_SCENARIO, 150);
     const outcome = await within(READ_TIMEOUT_MS, page.evaluate(measure, { cases: CASES, tolerance: TOLERANCE }), "Measuring caret geometry");
     if (outcome.setup) throw new SetupError(`Could not measure: ${outcome.setup}`);
     const failed = outcome.results.filter((result) => result.problem);
     for (const result of failed) console.log(`FAIL  ${result.name}\n      ${result.problem}`);
     console.log(`${outcome.results.length} caret measurements: ${outcome.results.length - failed.length} passed, ${failed.length} failed`);
-    return failed.length > 0 ? 1 : 0;
+    await open(QUESTIONS_SCENARIO, 0);
+    const answers = await checkAnswerClicks(page);
+    const failedAnswers = answers.filter((result) => result.problem);
+    for (const result of failedAnswers) console.log(`FAIL  ${result.name}\n      ${result.problem}`);
+    console.log(`${answers.length} answer click checks: ${answers.length - failedAnswers.length} passed, ${failedAnswers.length} failed`);
+    return failed.length > 0 || failedAnswers.length > 0 ? 1 : 0;
   } finally {
     await run.close();
     release();

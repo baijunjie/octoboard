@@ -81,9 +81,10 @@ manual command, excluded from automatic checks; see "Comparing gallery screensho
 fetches it), that the composer's editor draws its caret beside every widget it shows in place of text (chips, list
 marks, task boxes, inline code's edges, the lines beside hidden fences, underlines and rules) as tall as, and level with,
 the caret beside plain text, and on the right side of inline code's tint. It loads the `composer-attachments-overflow`
-scenario on a dev server of its own (or `--url`), writes each case into the editor and exits 1 naming each mismatch. Run
-it after changing a widget or decoration of the editor (`src/composer/editor/`); it is manual, excluded from automatic
-checks.
+scenario on a dev server of its own (or `--url`) and writes each case into the editor. In `questions-fields`, it
+checks that clicking below an empty or one-line answer reaches the editable area, focuses it and lets you type.
+It exits 1 naming each mismatch. Run it after changing editor layout, widgets or decorations
+(`src/composer/editor/`). This manual check is excluded from automatic checks.
 
 ## Read next
 
