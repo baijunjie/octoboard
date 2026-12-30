@@ -282,7 +282,7 @@ impl Service {
             biased;
             _ = cancel.cancelled() => return Err(Refusal::Cancelled),
             _ = octoboard_direct::clock::sleep_until(expires) => return Err(Refusal::Expired),
-            result = self.register(&registration, &origin, computer, None, &cancel) => result.map_err(|e| match e {
+            result = self.register(&registration, &origin, computer, rooms::Purpose::Pair, &cancel) => result.map_err(|e| match e {
                 Error::Expired => Refusal::Expired,
                 Error::Incompatible => Refusal::Incompatible,
                 Error::Cancelled => Refusal::Cancelled,

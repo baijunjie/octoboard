@@ -14,27 +14,60 @@ const ORIGIN: &str = "wss://service.example.org";
 pub(super) struct Local {
     registrations: tokio::sync::Notify,
     paused: std::sync::atomic::AtomicBool,
-    replaced: bool,
+    first_close: Mutex<Option<oneshot::Receiver<SocketClose>>>,
     refusal: Mutex<Option<Error>>,
     first_receive: Mutex<Option<Error>>,
     on_register: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
-struct RegistrationSocket(bool, Option<Error>);
+impl Local {
+    fn limit_next_registration(self: &Arc<Self>) {
+        *self.refusal.lock().unwrap() = Some(Error::Limit);
+        let network = Arc::downgrade(self);
+        *self.on_register.lock().unwrap() = Some(Box::new(move || {
+            network
+                .upgrade()
+                .unwrap()
+                .paused
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        }));
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum SocketClose {
+    Lost,
+    Replaced,
+}
+
+struct RegistrationSocket {
+    close: Option<oneshot::Receiver<SocketClose>>,
+    closed: Option<SocketClose>,
+    first_receive: Option<Error>,
+}
+
 impl Mailbox for RegistrationSocket {
+    fn registered(&self) -> bool {
+        self.closed.is_none()
+    }
     fn replaced(&self) -> bool {
-        self.0
+        matches!(self.closed, Some(SocketClose::Replaced))
     }
     fn send(&mut self, _: String) -> BoxFuture<'_, octoboard_direct::Result<()>> {
         unreachable!()
     }
     fn receive(&mut self) -> BoxFuture<'_, octoboard_direct::Result<String>> {
         Box::pin(async move {
-            if let Some(error) = self.1.take() {
+            if let Some(error) = self.first_receive.take() {
                 return Err(error);
             }
-            if self.0 {
-                return Err(Error::Limit);
+            if let Some(close) = self.close.as_mut() {
+                let closed = close.await.unwrap();
+                self.closed = Some(closed);
+                return Err(match closed {
+                    SocketClose::Lost => Error::Discovery,
+                    SocketClose::Replaced => Error::Limit,
+                });
             }
             std::future::pending().await
         })
@@ -71,10 +104,11 @@ impl Network for Local {
             return Box::pin(async move { Err(error) });
         }
         Box::pin(async move {
-            Ok(Box::new(RegistrationSocket(
-                self.replaced,
-                self.first_receive.lock().unwrap().take(),
-            )) as Box<dyn Mailbox>)
+            Ok(Box::new(RegistrationSocket {
+                close: self.first_close.lock().unwrap().take(),
+                closed: None,
+                first_receive: self.first_receive.lock().unwrap().take(),
+            }) as Box<dyn Mailbox>)
         })
     }
     fn servers(&self) -> BoxFuture<'_, octoboard_direct::Result<Servers>> {
@@ -390,29 +424,145 @@ async fn issued_links_are_private_single_and_invalidated_by_disconnect_or_disabl
 }
 
 #[tokio::test]
-async fn replacement_stops_registration_until_a_network_change() {
-    let (state, dir) = app_state_for_sockets("direct-replaced");
+async fn network_changes_keep_a_healthy_registration_and_socket_loss_retries() {
+    let (state, dir) = app_state_for_sockets("direct-network-changes");
     pair_row(&state, &Keys::new(dir.to_path_buf(), &state.store));
+    let (close, first_close) = oneshot::channel();
     let local = Arc::new(Local {
-        replaced: true,
+        first_close: Mutex::new(Some(first_close)),
         ..Default::default()
     });
     install(&state, dir.to_path_buf(), local.clone()).unwrap();
     let service = state.direct.get().unwrap();
+    let caller = control_caller(Admission::local(), CancellationToken::new());
+    let status = || service.handle(&state, &caller, DirectOperation::Status);
+
     tokio::time::timeout(PATIENCE, local.registrations.notified())
         .await
         .unwrap();
+    for _ in 0..3 {
+        service.changed.send_modify(|n| *n += 1);
+        crate::test_support::runtime_settled().await;
+        assert!(matches!(
+            status().await.unwrap(),
+            DirectResult::Status {
+                service: DirectService::Online,
+                failure: None,
+                ..
+            }
+        ));
+        assert!(local.registrations.notified().now_or_never().is_none());
+    }
+    close.send(SocketClose::Lost).unwrap();
+    tokio::time::timeout(PATIENCE, local.registrations.notified())
+        .await
+        .unwrap();
+    crate::test_support::runtime_settled().await;
     assert!(matches!(
-        service.live.lock().unwrap().report().0,
-        DirectService::Offline
+        status().await.unwrap(),
+        DirectResult::Status {
+            service: DirectService::Online,
+            failure: None,
+            ..
+        }
     ));
+    stop(&state).await;
+}
+
+#[tokio::test]
+async fn replacement_stops_registration_until_a_new_network_change() {
+    let (state, dir) = app_state_for_sockets("direct-replaced");
+    pair_row(&state, &Keys::new(dir.to_path_buf(), &state.store));
+    let (close, first_close) = oneshot::channel();
+    let local = Arc::new(Local {
+        first_close: Mutex::new(Some(first_close)),
+        ..Default::default()
+    });
+    install(&state, dir.to_path_buf(), local.clone()).unwrap();
+    let service = state.direct.get().unwrap();
+    let caller = control_caller(Admission::local(), CancellationToken::new());
+    let status = || service.handle(&state, &caller, DirectOperation::Status);
+    tokio::time::timeout(PATIENCE, local.registrations.notified())
+        .await
+        .unwrap();
+    service.changed.send_modify(|n| *n += 1);
+    close.send(SocketClose::Replaced).unwrap();
+
     // Advance past even the longest ordinary retry before checking the mailbox.
     crate::test_support::runtime_advanced(Duration::from_secs(65)).await;
+    assert!(matches!(
+        status().await.unwrap(),
+        DirectResult::Status {
+            service: DirectService::Offline,
+            ..
+        }
+    ));
     assert!(local.registrations.notified().now_or_never().is_none());
+
     service.changed.send_modify(|n| *n += 1);
     tokio::time::timeout(PATIENCE, local.registrations.notified())
         .await
         .unwrap();
+    stop(&state).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_limit_is_visible_while_another_room_waits_for_its_first_registration() {
+    let (state, dir) = app_state_for_sockets("direct-shared-limit");
+    let keys = Keys::new(dir.to_path_buf(), &state.store);
+    let row = pair_row(&state, &keys);
+    pair_row(&state, &keys);
+    let (close, first_close) = oneshot::channel();
+    let local = Arc::new(Local {
+        first_close: Mutex::new(Some(first_close)),
+        ..Default::default()
+    });
+    local.limit_next_registration();
+    install(&state, dir.to_path_buf(), local.clone()).unwrap();
+    let service = state.direct.get().unwrap();
+    let caller = control_caller(Admission::local(), CancellationToken::new());
+    let status = || service.handle(&state, &caller, DirectOperation::Status);
+    tokio::time::timeout(PATIENCE, local.registrations.notified())
+        .await
+        .unwrap();
+    crate::test_support::clock::tasks_idle().await;
+    assert!(matches!(
+        status().await.unwrap(),
+        DirectResult::Status {
+            service: DirectService::Offline,
+            failure: Some(DirectFailure::ServiceLimited),
+            ..
+        }
+    ));
+    assert!(local.registrations.notified().now_or_never().is_none());
+
+    service.reopen(ORIGIN, row.grant.computer);
+    tokio::time::timeout(PATIENCE, local.registrations.notified())
+        .await
+        .unwrap();
+    local.limit_next_registration();
+    tokio::time::timeout(PATIENCE, local.registrations.notified())
+        .await
+        .unwrap();
+    crate::test_support::clock::tasks_idle().await;
+    assert!(matches!(
+        status().await.unwrap(),
+        DirectResult::Status {
+            service: DirectService::Online,
+            failure: None,
+            ..
+        }
+    ));
+    close.send(SocketClose::Lost).unwrap();
+    crate::test_support::clock::tasks_idle().await;
+    assert!(matches!(
+        status().await.unwrap(),
+        DirectResult::Status {
+            service: DirectService::Offline,
+            failure: Some(DirectFailure::ServiceLimited),
+            ..
+        }
+    ));
     stop(&state).await;
 }
 
@@ -1269,18 +1419,17 @@ async fn reopening_wakes_backoff_without_reserving_the_invitation_slot() {
         .store(true, std::sync::atomic::Ordering::SeqCst);
     install(&state, dir.to_path_buf(), local).unwrap();
     let service = state.direct.get().unwrap();
-    let mut changes = service.changed.subscribe();
     let private = Registration::generate_identity().unwrap();
     let computer = Registration::identity_pin(&private).unwrap();
     let (_, reg) = Registration::invite(&private, "Host".into(), ORIGIN.into(), None).unwrap();
     let cancel = CancellationToken::new();
-    let waiting = service.register(&reg, ORIGIN, computer, Some(&mut changes), &cancel);
+    let waiting = service.register(&reg, ORIGIN, computer, rooms::Purpose::Reconnect, &cancel);
     tokio::pin!(waiting);
     assert!(waiting.as_mut().now_or_never().is_none());
     assert!(service.registration.try_lock().is_ok());
     service.reopen(ORIGIN, computer);
     service
-        .register(&reg, ORIGIN, computer, None, &cancel)
+        .register(&reg, ORIGIN, computer, rooms::Purpose::Pair, &cancel)
         .await
         .unwrap();
     tokio::time::timeout(Duration::from_secs(3), waiting)
@@ -1290,34 +1439,36 @@ async fn reopening_wakes_backoff_without_reserving_the_invitation_slot() {
     stop(&state).await;
 }
 
-#[tokio::test(start_paused = true)]
-async fn only_network_changes_after_the_upgrade_starts_require_another_registration() {
-    let (state, dir) = app_state_for_sockets("direct-wake-order");
+#[tokio::test]
+async fn a_network_change_during_upgrade_keeps_a_successful_registration() {
+    let (state, dir) = app_state_for_sockets("direct-wake-during-upgrade");
+    pair_row(&state, &Keys::new(dir.to_path_buf(), &state.store));
     let local = Arc::new(Local::default());
     install(&state, dir.to_path_buf(), local.clone()).unwrap();
     let service = state.direct.get().unwrap();
-    let mut changes = service.changed.subscribe();
-    let private = Registration::generate_identity().unwrap();
-    let computer = Registration::identity_pin(&private).unwrap();
-    let (_, reg) = Registration::invite(&private, "Host".into(), ORIGIN.into(), None).unwrap();
-    let cancel = CancellationToken::new();
-
-    service.changed.send_modify(|n| *n += 1);
-    service
-        .register(&reg, ORIGIN, computer, Some(&mut changes), &cancel)
-        .await
-        .unwrap();
-    assert!(!changes.has_changed().unwrap());
-
     let changed = service.changed.clone();
     *local.on_register.lock().unwrap() = Some(Box::new(move || {
         changed.send_modify(|n| *n += 1);
     }));
-    service
-        .register(&reg, ORIGIN, computer, Some(&mut changes), &cancel)
+    let caller = control_caller(Admission::local(), CancellationToken::new());
+
+    tokio::time::timeout(PATIENCE, local.registrations.notified())
         .await
         .unwrap();
-    assert!(changes.has_changed().unwrap());
+    crate::test_support::runtime_advanced(PATIENCE).await;
+
+    assert!(matches!(
+        service
+            .handle(&state, &caller, DirectOperation::Status)
+            .await
+            .unwrap(),
+        DirectResult::Status {
+            service: DirectService::Online,
+            failure: None,
+            ..
+        }
+    ));
+    assert!(local.registrations.notified().now_or_never().is_none());
     stop(&state).await;
 }
 

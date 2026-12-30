@@ -12,6 +12,12 @@ thread_local! {
     static RECONNECT_WRITTEN: std::cell::RefCell<Option<Box<dyn FnOnce() + Send>>> = const { std::cell::RefCell::new(None) };
 }
 
+#[derive(PartialEq, Eq)]
+pub(super) enum Purpose {
+    Pair,
+    Reconnect,
+}
+
 struct Reconnect {
     service: Arc<Service>,
     state: Arc<AppState>,
@@ -195,7 +201,7 @@ impl Service {
         reg: &Registration,
         origin: &str,
         computer: Id,
-        changes: Option<&mut tokio::sync::watch::Receiver<u64>>,
+        purpose: Purpose,
         cancel: &CancellationToken,
     ) -> Result<Box<dyn Mailbox>> {
         // A remote hold never reserves an upgrade slot. Subscribe before
@@ -204,7 +210,7 @@ impl Service {
         loop {
             let retry = self.network.retry_in(origin, computer);
             if !retry.is_zero() {
-                if changes.is_none() {
+                if purpose == Purpose::Pair {
                     return Err(Error::Discovery);
                 }
                 tokio::select! {
@@ -216,7 +222,7 @@ impl Service {
             }
             // Reserve only the next upgrade. A new invitation has priority
             // over all the sleeping reconnects when that slot opens.
-            let pending = changes.is_some()
+            let pending = purpose == Purpose::Reconnect
                 && self
                     .live
                     .lock()
@@ -241,9 +247,6 @@ impl Service {
                 _ = cancel.cancelled() => return Err(Error::Cancelled),
                 _ = tokio::time::sleep(pause) => {},
             }
-        }
-        if let Some(changes) = changes {
-            changes.borrow_and_update();
         }
         reg.register(&*self.network, cancel).await
     }
@@ -403,7 +406,7 @@ impl Reconnect {
                         &reg,
                         &target.origin,
                         target.computer,
-                        Some(&mut changes),
+                        Purpose::Reconnect,
                         &self.live,
                     )
                     .await;
@@ -417,10 +420,11 @@ impl Reconnect {
                             let transport = CancellationToken::new();
                             let attempt =
                                 reg.accept(&mut *mail, &*self.service.network, self, transport);
+                            // Interface churn need not break the outbound socket. Let its
+                            // Ping/Pong deadline detect loss without interrupting a dial.
                             let outcome = tokio::select! {
                                 biased;
                                 _ = admission.cancelled() => return,
-                                _ = changes.changed() => { self.connecting(); continue 'register; },
                                 outcome = attempt => outcome,
                             };
                             match outcome {
@@ -432,6 +436,8 @@ impl Reconnect {
                                 }
                                 Ok(Incoming::Pending(_)) => return,
                                 Err(e) if mail.replaced() => {
+                                    // Only a change after displacement may reopen the room.
+                                    changes.borrow_and_update();
                                     self.status(Some(e));
                                     drop(mail);
                                     let _ = changes.changed().await;
@@ -439,6 +445,7 @@ impl Reconnect {
                                     continue 'register;
                                 }
                                 Err(Error::Identity) => {
+                                    changes.borrow_and_update();
                                     self.status(Some(Error::Identity));
                                     drop(mail);
                                     if changes.changed().await.is_err() {
@@ -465,7 +472,19 @@ impl Reconnect {
                             }
                         }
                     }
-                    Err(error) => self.status(Some(error)),
+                    Err(error) => {
+                        if error == Error::Limit {
+                            let retry = self
+                                .service
+                                .network
+                                .retry_in(&target.origin, target.computer);
+                            tracing::warn!(
+                                retry_seconds = retry.as_secs(),
+                                "Direct registration limited"
+                            );
+                        }
+                        self.status(Some(error));
+                    }
                 }
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }

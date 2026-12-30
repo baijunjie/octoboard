@@ -249,6 +249,14 @@ impl Live {
         {
             return (DirectService::Online, None);
         }
+        // A shared retry delay can leave another room waiting for its first attempt.
+        if self
+            .rooms
+            .values()
+            .any(|r| r.failure == Some(DirectFailure::ServiceLimited))
+        {
+            return (DirectService::Offline, Some(DirectFailure::ServiceLimited));
+        }
         if self.rooms.values().any(|r| r.failure.is_none()) {
             return (DirectService::Connecting, None);
         }

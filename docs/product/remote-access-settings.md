@@ -19,6 +19,15 @@ The **Paired devices** heading explains that paired devices can read files and r
 owner. **Pair device** sits beside that heading even before the first device has been paired. It is
 available while Direct is enabled, the service is online and no other operation is in progress.
 
+While Direct is enabled, the computer keeps a separate registration with the connection service
+for each paired device so it can receive remote connection requests even after the device goes idle.
+A network address change leaves a healthy registration in place. If the connection drops or the
+registration expires, the computer retries automatically. Each successful registration counts
+toward the default service's limit of 24 per pairing per UTC day. Heartbeats use none of this quota.
+
+The service row stays online while any registration is active. If none is active and the service
+has limited a registration, the row shows the limit even while another device is waiting to register.
+
 When the service is online, activation requests one short-lived invitation. On later visits **Pair device**
 requests a new one explicitly. Scan the QR code or copy the same link to another device. Only the issuing
 window shows it. Compare the six digits and device name before allowing or rejecting the request.
