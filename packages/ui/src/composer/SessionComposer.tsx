@@ -254,7 +254,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                           return (
                             <MenuItem key={value} id={value} textValue={label}>
                               <Icon className="size-4 shrink-0 text-app-muted" />
-                              <Label>{label}</Label>
+                              <Label className="flex-1">{label}</Label>
                               <MenuItemCheck />
                             </MenuItem>
                           );
