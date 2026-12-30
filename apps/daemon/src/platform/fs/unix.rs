@@ -343,6 +343,62 @@ pub fn read_private_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
 }
 
 pub fn read_secret(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
+    read_bounded_private_file(path, limit, false)
+}
+
+/// Managed credentials have a dedicated owner-only directory. Check it before
+/// creating a seed so that even a temporary file cannot inherit shared access.
+pub fn private_credentials_dir(path: &Path) -> bool {
+    let Ok(directory) = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+    else {
+        return false;
+    };
+    // SAFETY: geteuid takes no arguments and cannot fail.
+    let me = unsafe { libc::geteuid() };
+    directory
+        .metadata()
+        .is_ok_and(|meta| meta.uid() == me && meta.mode() & 0o077 == 0)
+        && no_extended_acl(&directory)
+}
+
+#[cfg(target_os = "macos")]
+fn no_extended_acl(file: &File) -> bool {
+    use std::os::fd::AsRawFd;
+    unsafe extern "C" {
+        fn acl_get_fd(fd: libc::c_int) -> *mut libc::c_void;
+        fn acl_free(acl: *mut libc::c_void) -> libc::c_int;
+    }
+    // Darwin's mode bits do not constrain extended allow entries. In this
+    // dedicated store require no extended ACL at all, including inherited ones.
+    // SAFETY: the descriptor stays open throughout, and we free a returned
+    // acl_t exactly once with the matching Darwin ACL API.
+    let acl = unsafe { acl_get_fd(file.as_raw_fd()) };
+    if acl.is_null() {
+        return io::Error::last_os_error().raw_os_error() == Some(libc::ENOENT);
+    }
+    // SAFETY: acl is the non-null result of acl_get_fd above.
+    unsafe { acl_free(acl) };
+    false
+}
+
+#[cfg(not(target_os = "macos"))]
+fn no_extended_acl(_file: &File) -> bool {
+    // On Linux the group mode bits mask access granted to named users and groups.
+    true
+}
+
+pub fn read_managed_secret(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
+    read_bounded_private_file(path, limit, true)
+}
+
+fn read_bounded_private_file(
+    path: &Path,
+    limit: u64,
+    managed: bool,
+) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
 
     let file = match OpenOptions::new()
@@ -357,7 +413,11 @@ pub fn read_secret(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
     let metadata = file.metadata()?;
     // SAFETY: `geteuid` takes no arguments and cannot fail.
     let me = unsafe { libc::geteuid() };
-    if !metadata.is_file() || metadata.uid() != me || metadata.mode() & 0o077 != 0 {
+    if !metadata.is_file()
+        || metadata.uid() != me
+        || metadata.mode() & 0o077 != 0
+        || (managed && !no_extended_acl(&file))
+    {
         return Ok(None);
     }
     let mut content = Vec::new();

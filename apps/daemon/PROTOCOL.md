@@ -386,10 +386,17 @@ The terminal socket has no heartbeat of its own.
 | `check_daemon_update` | — | Checks the release manifest of the daemon's channel for a newer daemon, in the background; see "Daemon updates" below. Answered with `daemon_update_check` once it is known whether a check started; the result follows as `daemon_update_status_updated`, which also announces that the check started. Nothing is started while a check or the download runs, within 30 seconds of the last one, or once an update is installed, and the reply then says so (`started` false). Refused with `daemon_update_unavailable` where `snapshot.daemon_update` is null |
 | `update_daemon` | `version?` | Downloads the update the last check found, checks it and replaces the daemon's own executable with it, in the background; as the download starts, the daemon reads that update's channel manifest once more, and a newer release it names takes the update's place (announced in `available` while `phase` is `downloading`), while any other answer leaves the update as it was; the daemon keeps running the build it started as until `restart_daemon`. Answered with `daemon_update_started` once it has started; its progress and outcome follow as `daemon_update_status_updated`, whose `install.started_at` is the reply's `started_at`. The daemon never does this on its own. Refused: `daemon_update_unavailable`, `daemon_update_running` (a download of this daemon's, or an `octoboardd update`, runs), `daemon_update_installed` (an update has replaced the executable already and awaits the restart), `daemon_update_nothing_to_install` (the last check found none), `daemon_update_not_writable` (the user the daemon runs as may not replace its executable: nothing is downloaded), `daemon_shutting_down`. With `version` it installs exactly that release instead, as `octoboardd update --to` does, whatever the last check found and with no look at a newer one (`daemon_update_nothing_to_install` does not apply; for as long as it runs `available` names that version, so every client sees what is downloaded, and the offer the last check found comes back if the install fails); it is refused, before anything is downloaded, with `daemon_update_not_newer` (the version is not newer than the running build, by semantic-version precedence), `daemon_update_no_release` (not a version, or no archive for this machine) or `daemon_update_lookup_failed` (the release host could not be asked). A daemon older than the `installs_version` field of `DaemonUpdateStatus` ignores `version` and installs the newest release, so a client sends it only where the status says `installs_version` true |
 | `restart_daemon` | — | Restarts the daemon in place, the planned restart `octoboardd restart` makes: every session keeps running, with its screen, under the daemon that starts from the file now at the daemon's launch path, on the same address and key; the connection closes and the client reconnects. Answered with `ack`. A client that restarts to run an update asks `handover_check` first, with the status's `installed.holder_floor` and `installed.version`, to tell the user which sessions the restart interrupts. Refused with `daemon_update_unavailable` where `snapshot.daemon_update` is null, with `daemon_update_running` while this daemon downloads an update (a restart would end the download), with `daemon_shutting_down` while a stop, restart or handover is under way (the stop asked for first stays the one made), with `holders_in_service` where the daemon leaves its next start to a service manager and a process holder it started runs inside its own systemd service (as for `planned_stop`), and with `agent_update_running` while an update of an agent's CLI runs (a restart would cut it off mid-install) |
-| `get_external_mcp` | none | Read the local connector state and grants. See "Connecting and calling tools" |
+| `get_external_mcp` | none | Read the local and internet connector states and grants. See "Connecting and calling tools" |
+| `refresh_external_mcp_profiles` | none | Read the managed profile from disk while preserving the live tunnel |
 | `set_external_mcp_port` | `port` (1–65535) | Change the loopback port without changing the switch or grants |
-| `set_external_mcp` | `enabled` | Start or stop the local connector listener |
-| `issue_external_mcp_token` | `name` | Issue a credential with user authority |
+| `set_external_mcp` | `enabled` | Start the local listener or stop both listeners |
+| `issue_external_mcp_token` | `name` | Issue a loopback credential with user authority |
+| `enable_external_mcp_internet` | `audience` | Approve or reconnect the secure profile while MCP is enabled |
+| `enable_managed_external_mcp` | `audience` | Approve the installed profile from the single desktop switch while internet access is off |
+| `retry_external_mcp_internet` | `audience` | Wake the current approved tunnel only if the audience still matches |
+| `disable_external_mcp_internet` | none | Withdraw internet access and stop the tunnel |
+| `issue_external_mcp_internet_token` | `name`, `audience` | Issue an app credential for the active tunnel or, if none, the last loaded profile |
+| `set_external_mcp_token_internet` | `token_id`, `audience`, `enabled` | Allow or withdraw use of one app token at a specific TLS passthrough endpoint |
 | `rename_external_mcp_token` | `token_id`, `name` | Change the display name without replacing the grant |
 | `revoke_external_mcp_token` | `token_id` | Revoke the named grant |
 | `direct` | `operation` (a tagged `DirectOperation`) | Access according to the caller matrix, answered privately with `direct_result` or `error`. See "Direct connection" |
@@ -580,7 +587,7 @@ The terminal socket has no heartbeat of its own.
 | `account_login_updated` | `login` — an `AccountLogin`, the account's whole login state, sent when it starts, moves on or ends; see "Account login" below |
 | `agent_cli_status_updated` | `status` — an `AgentCliStatus`, the agent's whole status, sent when a check of its CLI ends and when an update of it starts or ends; see "Agent CLI versions" below |
 | `daemon_update_status_updated` | `status` — a `DaemonUpdateStatus`, the daemon's whole update status, sent when a check starts or ends, when the download makes progress (at most every 256 KiB and about four times a second), ends or fails, and when the executable has been replaced; see "Daemon updates" below. Never sent by a daemon that does not update itself |
-| `external_mcp_status` | `id`, `enabled`, `address`, optional `configured_port`, optional `unavailable_port`, `tokens` and, only on issuance, `secret`. Private reply to the local management connection |
+| `external_mcp_status` | `id`, `enabled`, `address`, optional `configured_port`, optional `unavailable_port`, `tokens`, optional `internet` and, only on issuance, `secret` and `issued_token_id`. Private reply to the local management connection |
 | `direct_result` | `id`, `result` — one private success of `direct`, including any invitation |
 | `direct_device_paired` | `device` — a completed grant, broadcast to all application clients |
 | `direct_access_changed` | `revision` — refresh status and roster on connections allowed to read Direct status |
@@ -4751,7 +4758,7 @@ the store, and ending with the daemon.
 
 A shell terminal runs whatever a client types, as the daemon's own user, one request away for any client. That is no
 new kind of exposure on a daemon that already lets anything local type into an agent's terminal, and it is one more
-reason the daemon never listens beyond loopback (see "Constraint: access from another machine goes through SSH" in
+reason the daemon keeps HTTP local (see "Constraint: keep the daemon’s HTTP listeners on loopback" in
 `docs/architecture.md`).
 
 ### Uploading a pasted image in parts
@@ -6666,7 +6673,7 @@ bounded at ten minutes, as a call to Octoboard's own tools is.
 MCP servers"): `:id` is the plugin's package id and `:server` the server's name, which the bridge started with
 `--server <name>` posts to, and everything above holds for it.
 
-## `POST /mcp` on the local connector port
+## `POST /mcp` for external applications
 
 An application on the daemon's own machine can connect as the user over MCP Streamable HTTP.
 This listener binds only to IPv4 loopback. It starts disabled. On first enablement the operating
@@ -6674,17 +6681,29 @@ system picks a port. The daemon keeps it across restarts and re-enablement so sa
 continue to work. If binding fails, the setting remains on with no address. The daemon never
 switches to another port on its own.
 
+A local grant identifies the listener that can accept it. It says nothing about which
+machine runs the originating client. A port forward can deliver requests to loopback.
+The same Host, Origin and bearer checks apply. Disabling the managed tunnel does not
+stop an independent forward. Revoke a compromised grant regardless of its listener.
+
 Only the local control connection with launch authority sees `snapshot.host.external_mcp: true`.
-All six management requests below require that authority. They return a private
+All management requests below require that authority. They return a private
 `external_mcp_status` reply and never publish credentials or the token list in a snapshot or
 broadcast. An older daemon omits the host field, so a client with no such field offers no controls.
 
 | Request | Effect |
 | --- | --- |
-| `get_external_mcp` | Read the current state and token list. |
+| `get_external_mcp` | Read the current state and token list without contacting the relay or signer. |
+| `refresh_external_mcp_profiles` | Reload the profile installed on this computer. Never switch the live tunnel or modify the saved approval. |
 | `set_external_mcp_port` | Bind the proposed port before saving. If enabled, replace the listener immediately. If disabled, release the test socket. A bind failure returns `external_mcp_port_unavailable` and leaves the previous port and listener intact. |
-| `set_external_mcp` | Set `enabled`. Turning access off stops serving and preserves the tokens. |
+| `set_external_mcp` | Set `enabled`. Turning access off stops both listeners and clears internet approval. Tokens survive. Re-enabling starts only the local listener. |
 | `issue_external_mcp_token` | Trim `name` and require 1 to 100 characters. Return the new secret once, even if the listener is off. |
+| `enable_external_mcp_internet` | Require the current `audience` and the main switch on. Start the secure tunnel or retry if disconnected. |
+| `enable_managed_external_mcp` | Re-read the installed TLS profile. Require no active tunnel and the exact reviewed `audience`. A stale choice fails with `external_mcp_profile_changed` without replacing a live connection. |
+| `retry_external_mcp_internet` | Retry only the active `audience` without granting access. A stale retry after a switch or shutdown fails with `external_mcp_profile_changed`. |
+| `disable_external_mcp_internet` | Stop the tunnel and clear its approval. The local listener keeps its port and grants. |
+| `issue_external_mcp_internet_token` | Apply the local name rules. Require the active tunnel's `audience` or, if there is no active tunnel, the last loaded profile's `audience`. Return the new secret once for both addresses. |
+| `set_external_mcp_token_internet` | With `enabled: true`, allow a loopback-only token to use the active approved TLS passthrough profile. With `false`, clear the matching permission even if the profile is offline or gone. A stale ID or wrong audience fails with `external_mcp_profile_changed`. Never return a secret. |
 | `rename_external_mcp_token` | Apply the issuance name rules to `name` and change only the grant identified by `token_id`. A revoked grant returns `external_mcp_token_revoked`. |
 | `revoke_external_mcp_token` | Delete the grant by `token_id`. Revocation also takes effect while the listener is off. |
 
@@ -6692,9 +6711,38 @@ The reply has `enabled`, `address` (the complete URL or null if unavailable), an
 first. Once assigned, `configured_port` gives the saved port even while disabled. Clients offer port editing only when this field is present. When the saved port is unavailable, `unavailable_port` gives its number for troubleshooting.
 Each token has an opaque `id`, `name`, `created_at` and `last_used_at`. Times are Unix
 milliseconds. Last use is null until first use and is refreshed at most once a minute. Only the
-issue reply also has `secret`, an `obmcp_` prefix and 32 random bytes in lower-case hexadecimal.
+issue reply also has `secret`, the `obmcp_` prefix followed by
+32 random bytes in lower-case hexadecimal. The optional `issued_token_id` in that same reply identifies the grant even when several grants share a name. A refreshed list cannot reveal the secret.
 Schema 16 adds the setting and token records, storing only a SHA-256 digest of each secret.
-Neither the configuration document nor settings tools carry these grants.
+Schema 17 adds a nullable internet approval and a nullable audience on each token. Existing tokens stay
+local. Neither the configuration document nor settings tools carry these grants.
+
+Top-level `tokens` includes every app token accepted at loopback. An optional `audience` additionally
+permits that token at one TLS passthrough profile. Both entrances share one ID, secret, name and use
+history. Changing this permission preserves local access. Revoking the token removes both permissions.
+The optional `internet` object contains `enabled`, `state`, `relay`, `audience`, `address` and `tokens`.
+The `internet.tokens` list repeats the subset of app tokens with a TLS permission. Display each
+token only once. The relay and opaque
+profile identifier are null until a valid [profile](../../docs/mcp-relay.md#daemon-profile) is
+installed. Each internet grant includes its original `audience` even after a profile change.
+Rename and revoke work by ID. Internet access requires the exact approved destination.
+To authorize a different TLS destination, first withdraw permission for the old one.
+
+Internet states are `setup_required`, `invalid_configuration`, `disabled`, `connecting`, `online`,
+`reconnecting`, `replaced` and `refused`. Only `online` supplies an address. It means that the tunnel
+has registered. New secure connections also need the signer and a client that supports the TLS profile.
+A secure online status may include `signing_failed`. True means the last attempt to contact the signer or obtain a signature failed. It remains true until a new handshake obtains a signature. The daemon does not probe the signer. A client can retry the displayed address.
+
+After a refresh, the active tunnel still reports its live relay and audience. A valid change appears
+as `replacement` with the new `relay` and `audience`. If the active profile is missing or invalid on
+disk, `profile_unavailable` is true. Issuance targets the active tunnel even while it is
+reconnecting or refused. Without an active tunnel, issuance uses the last loaded profile.
+Issuance never rereads the file. Approval reads the managed file again and requires its exact
+audience, including when a replacement was shown. A missing or mismatched target for either
+request returns `external_mcp_profile_changed`. A failed approval preserves the previous tunnel.
+Approval with the main switch off returns `external_mcp_disabled`.
+Replaced and refused connections require deliberate retry. Restart restores the saved approval only
+when the same profile is present and the main switch is on.
 
 ### Connecting and calling tools
 
@@ -6702,7 +6750,20 @@ Use the exact address from Settings, for example `http://127.0.0.1:49237/mcp`, w
 `Authorization: Bearer <secret>` on every request. The token never goes in the URL. A query
 string or unacceptable Host or Origin gets HTTP 403. A missing, invalid, duplicated or revoked
 credential gets HTTP 401. Neither the launch key nor an internal session token authenticates
-here. The address is local to one network namespace. Sharing a physical computer with an
+here. On the secure route use the reported `https://<hostname>/mcp` with an app token
+allowed at that destination. Each request on the TLS connection must target exactly `/mcp`, have a single Host matching
+the enrolled SNI name (optionally with port 443), and have no Origin or a single matching HTTPS
+origin. The secure connection allows 15 seconds for the request headers and 30 seconds for the
+body, including refused uploads. The body deadline ends before tool execution. No additional management tools are available over the tunnel. A disconnect cannot undo a
+write already accepted. Check its outcome before resubmitting.
+
+The daemon admits up to eight authenticated internet requests at once and 60 in a rolling minute.
+The budget is shared by apps on the computer, including after a tunnel reconnect. It starts after
+authorization, before dispatch to MCP. A refusal here returns HTTP 429. Requests made to the
+loopback listener are outside this budget. An earlier [relay limit](../../docs/mcp-costs.md)
+can close a stream before the client receives an HTTP response.
+
+The loopback address is local to one network namespace. Sharing a physical computer with an
 isolated virtual machine does not by itself expose that address. When Octoboard stops listening,
 another process in the same network namespace could bind the released port. A connector that
 automatically retries with its saved Authorization header could then send the token to that

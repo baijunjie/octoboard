@@ -4538,8 +4538,16 @@
                 "$ref": "#/$defs/ExternalMcpToken"
               }
             },
+            "internet": {
+              "description": "Absent on daemons without internet access support.",
+              "$ref": "#/$defs/McpInternetStatus"
+            },
             "secret": {
               "type": "string"
+            },
+            "issued_token_id": {
+              "type": "string",
+              "description": "Only on issuance, to stop offering the configuration after revocation."
             },
             "type": {
               "type": "string",
@@ -9426,6 +9434,10 @@
             "null"
           ],
           "format": "int64"
+        },
+        "audience": {
+          "type": "string",
+          "description": "Absent for a loopback-only grant. Otherwise identifies one trust destination."
         }
       },
       "required": [
@@ -11580,6 +11592,76 @@
       ],
       "description": "A match within a [`ContentMatch`]'s line: `start` to `end` (exclusive), in UTF-16 code units of\nthe whole line."
     },
+    "McpInternetState": {
+      "type": "string",
+      "enum": [
+        "setup_required",
+        "invalid_configuration",
+        "disabled",
+        "connecting",
+        "online",
+        "reconnecting",
+        "replaced",
+        "refused"
+      ]
+    },
+    "McpInternetStatus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/McpInternetState"
+        },
+        "signing_failed": {
+          "type": "boolean",
+          "description": "Outcome of the latest signing attempt, independent of tunnel registration."
+        },
+        "replacement": {
+          "description": "Present only while another destination of this kind is still running.",
+          "$ref": "#/$defs/McpRelayDestination"
+        },
+        "profile_unavailable": {
+          "type": "boolean",
+          "description": "The running profile can no longer be loaded from disk."
+        },
+        "relay": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "audience": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Available only while this tunnel is registered."
+        },
+        "tokens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExternalMcpToken"
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "state",
+        "relay",
+        "audience",
+        "address",
+        "tokens"
+      ],
+      "description": "Private to the launch connection. A profile identifier conveys no authority."
+    },
     "McpInventoryFailure": {
       "oneOf": [
         {
@@ -11668,6 +11750,22 @@
         }
       ],
       "description": "Why a server of an MCP JSON would not be created. A later reason may be added; a client reads\nan unknown one as a server that would not be created."
+    },
+    "McpRelayDestination": {
+      "type": "object",
+      "properties": {
+        "relay": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "relay",
+        "audience"
+      ],
+      "description": "A managed replacement still awaiting explicit approval."
     },
     "McpRuntimeState": {
       "type": "string",

@@ -40,6 +40,8 @@ zeroize = "1"
 tokio-util = { version = "0.7", features = ["rt"] }
 # Share authenticated QUIC and rendezvous with native clients.
 octoboard-direct = { path = "../../packages/direct" }
+octoboard-mcp-device = { path = "../../packages/mcp-device" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 tokio = { version = "1", features = ["full"] }
 axum = { version = "0.7", features = ["ws"] }
 # Serving the router on the browser socket, as `axum::serve` serves a TCP listener; the same versions

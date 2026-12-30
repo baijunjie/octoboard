@@ -474,6 +474,8 @@ const CORE_CODES = {
   direct_cancelled: { origin: "daemon", causeOnly: true },
   direct_replay: { origin: "daemon", causeOnly: true },
   direct_mismatch: { origin: "daemon", causeOnly: true },
+  external_mcp_profile_changed: { origin: "daemon", recovery: "none", recoveryLine: true },
+  external_mcp_disabled: { origin: "daemon", recovery: "none", recoveryLine: true },
   external_mcp_port_unavailable: { origin: "daemon", recovery: "none", recoveryLine: true },
   external_mcp_token_revoked: { origin: "daemon", recovery: "none" },
   direct_unknown_device: { origin: "daemon", causeOnly: true },

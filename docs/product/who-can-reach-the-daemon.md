@@ -144,8 +144,10 @@ starts it once more binding the port itself: a client that sends the key to the 
 another user who took the port, and that user could then open the next daemon with it. Where a service manager starts
 the next daemon, that one makes a new launch key, and the old one opens nothing.
 
-External MCP clients use a separate loopback port and access tokens. See "Connecting an app" in
-`docs/product/external-mcp.md`.
+External MCP clients use a separate loopback port or, on an enrolled computer with internet
+access enabled, an outbound tunnel with TLS passthrough. For per-app permissions and
+independent port forwarding, see "Access tokens", "Connecting an app" and
+"Managing internet access" in `docs/product/external-mcp.md`.
 
 **On the local HTTP interface** for the app and session helpers, every request and every
 WebSocket upgrade passes two checks in turn — except a read of a file of the UI the daemon serves, which passes the

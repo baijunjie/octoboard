@@ -1,0 +1,13 @@
+{
+  "name": "@octoboard/worker-runtime",
+  "private": true,
+  "scripts": {
+    "package-service": "node scripts/package.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "workerd": "1.20261001.1",
+    "yaml": "2.9.1"
+  }
+}

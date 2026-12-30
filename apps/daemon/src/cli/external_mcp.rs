@@ -9,6 +9,7 @@ use clap::Subcommand;
 use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite::{Message, WebSocket};
 
+use crate::mcp::external::enrollment::{provision, Device};
 use crate::mcp::external::{token_name, valid_secret, TOKEN_NAME_LIMIT};
 
 use super::background::{not_running, NOT_RUNNING, RESTART_WAIT};
@@ -17,15 +18,18 @@ use super::succession::{find_for_access, Found};
 
 #[derive(Subcommand)]
 pub(crate) enum Action {
-    /// Enable the loopback listener. All unrevoked tokens regain access to all workspaces.
+    /// Enable the loopback listener. Unrevoked local tokens regain access to all workspaces.
     On,
     /// Stop new MCP calls and keep existing tokens.
     Off,
     /// Show whether MCP is enabled and the local URL when available.
     Status,
-    /// Manage access tokens even while the listener is off.
+    /// Manage local access tokens even while the listener is off.
     #[command(subcommand)]
     Token(Token),
+    /// Provision a managed relay locally. Enabling access still requires desktop consent.
+    #[command(subcommand)]
+    Device(Device),
 }
 
 #[derive(Subcommand)]
@@ -52,7 +56,16 @@ pub(super) fn run(action: Action) -> Result<i32> {
         .recorded_key()
         .context("cannot read the launch key. Run as the daemon user")?;
     let result = request(owner.port, &key, &action)?;
-    report(&action, &result, &mut io::stdout().lock())?;
+    if let Action::Device(device) = &action {
+        provision(
+            &crate::paths::data_dir().join("mcp"),
+            device,
+            io::stdin().lock(),
+            io::stdout().lock(),
+        )?;
+    } else {
+        report(&action, &result, &mut io::stdout().lock())?;
+    }
     Ok(0)
 }
 
@@ -73,7 +86,9 @@ fn request(port: u16, key: &str, action: &Action) -> Result<Value> {
         Action::On | Action::Off => {
             json!({"type":"set_external_mcp","enabled":matches!(action, Action::On)})
         }
-        Action::Status | Action::Token(Token::List) => json!({"type":"get_external_mcp"}),
+        Action::Status | Action::Device(_) | Action::Token(Token::List) => {
+            json!({"type":"get_external_mcp"})
+        }
         Action::Token(Token::Create { name }) => {
             let name = token_name(name).with_context(|| {
                 format!("use a token name of 1 to {TOKEN_NAME_LIMIT} characters")
@@ -118,6 +133,7 @@ fn send(socket: &mut WebSocket<TcpStream>, id: &str, mut body: Value) -> Result<
 fn report(action: &Action, reply: &Value, out: &mut impl Write) -> Result<()> {
     let invalid = "invalid MCP management reply";
     match action {
+        Action::Device(_) => bail!("device setup has its own output"),
         Action::Token(Token::Create { .. }) => {
             let secret = reply["secret"].as_str().context(invalid)?;
             ensure!(valid_secret(secret), invalid);
@@ -145,7 +161,7 @@ fn report(action: &Action, reply: &Value, out: &mut impl Write) -> Result<()> {
             } else if let Some(address) = reply["address"].as_str() {
                 writeln!(out, "MCP access is on at {address}")?;
                 if matches!(action, Action::On) {
-                    eprintln!("Every unrevoked MCP token grants access to all workspaces.");
+                    eprintln!("Every unrevoked local MCP token grants access to all workspaces.");
                 }
             } else {
                 let port = reply["unavailable_port"].as_u64().context(invalid)?;

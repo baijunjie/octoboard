@@ -437,7 +437,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   drops, cookies and certificates.
 - [Access settings](product/remote-access-settings.md) — pairing, renaming and revoking Direct devices, managing MCP,
   browser and SSH access, connection details, key rotation and which controls protect the active connection.
-- [External MCP access](product/external-mcp.md) — connecting an app as the user, managing tokens from the desktop or CLI,
+- [External MCP access](product/external-mcp.md) — connecting apps locally or over a controlled HTTPS tunnel, granting internet access per app,
   opening sessions, following progress and answering requests.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the
   desktop app's own state files, and the database's schema version check.
@@ -474,7 +474,10 @@ Use this index to find the engineering docs. For installation and how-to guides,
 
 ## Reference
 
-- [Workers Builds rollout](worker-builds.md) — production builds, runtime controls and rollback for Push and Direct.
+- [Worker deployments](worker-builds.md) — Workers Builds, selective Coolify deployments from main, portable packages, runtime controls and rollback for Push, Direct and the MCP relay.
+- [MCP reverse tunnel](mcp-relay.md) — TLS passthrough, managed device enrollment, profile installation and revocation checks.
+- [MCP relay budgets](mcp-costs.md) — transfer accounting, per-service limits, local measurements and deployment cost estimates.
+- [MCP TLS signer](mcp-signer.md) — private configuration, trust boundaries, wildcard renewal and recovery for controlled registrations.
 - [APNs probe results](push-probes.md) — Worker transport, signing, rotation and simulator delivery measurements.
 - [Shipping Octoboard for iOS](ios-testflight.md) — desktop beta pairing, data compatibility, signing, push, privacy, TestFlight and App Review.
 

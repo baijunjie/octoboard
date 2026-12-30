@@ -613,9 +613,16 @@ async fn handle_request(
     if matches!(
         request.body,
         RequestBody::GetExternalMcp
+            | RequestBody::RefreshExternalMcpProfiles
             | RequestBody::SetExternalMcp { .. }
             | RequestBody::SetExternalMcpPort { .. }
             | RequestBody::IssueExternalMcpToken { .. }
+            | RequestBody::EnableExternalMcpInternet { .. }
+            | RequestBody::EnableManagedExternalMcp { .. }
+            | RequestBody::RetryExternalMcpInternet { .. }
+            | RequestBody::DisableExternalMcpInternet
+            | RequestBody::IssueExternalMcpInternetToken { .. }
+            | RequestBody::SetExternalMcpTokenInternet { .. }
             | RequestBody::RenameExternalMcpToken { .. }
             | RequestBody::RevokeExternalMcpToken { .. }
     ) {
@@ -1344,9 +1351,17 @@ mod tests {
         ] {
             for request in [
                 json!({"type":"get_external_mcp"}),
+                json!({"type":"refresh_external_mcp_profiles"}),
+                json!({"type":"retry_external_mcp_internet","audience":"stale"}),
+                json!({"type":"enable_managed_external_mcp","audience":"stale"}),
                 json!({"type":"set_external_mcp","enabled":true}),
                 json!({"type":"set_external_mcp_port","port":2222}),
                 json!({"type":"issue_external_mcp_token","name":"Refused"}),
+                json!({"type":"enable_external_mcp_internet","audience":"unapproved"}),
+                json!({"type":"disable_external_mcp_internet"}),
+                json!({"type":"issue_external_mcp_internet_token","audience":"unapproved","name":"Refused"}),
+                json!({"type":"set_external_mcp_token_internet","token_id":"test","audience":"unapproved","enabled":true}),
+                json!({"type":"set_external_mcp_token_internet","token_id":"test","audience":"unapproved","enabled":false}),
                 json!({"type":"rename_external_mcp_token","token_id":"test","name":"Refused"}),
                 json!({"type":"revoke_external_mcp_token","token_id":"test"}),
             ] {
@@ -1360,9 +1375,10 @@ mod tests {
             }
             let mut event = snapshot(&state).unwrap();
             assert!(visible(&mut event, principal));
-            assert!(serde_json::to_value(event).unwrap()["host"]
-                .get("external_mcp")
-                .is_none());
+            let snapshot = serde_json::to_value(event).unwrap();
+            assert!(snapshot["host"].get("external_mcp").is_none());
+            assert!(snapshot.get("internet").is_none());
+            assert!(snapshot.get("secret").is_none());
         }
 
         let launch = Principal::LocalLaunch;
@@ -1375,6 +1391,29 @@ mod tests {
         let initial = asked(&state, json!({"type":"get_external_mcp"})).await;
         assert_eq!(initial["enabled"], false);
         assert_eq!(initial["tokens"], json!([]));
+        let refreshed = asked(&state, json!({"type":"refresh_external_mcp_profiles"})).await;
+        assert_eq!(refreshed["type"], "external_mcp_status");
+        assert!(refreshed.get("secret").is_none());
+        assert!(refreshed.get("issued_token_id").is_none());
+        let stopped = asked(
+            &state,
+            json!({"type":"retry_external_mcp_internet","audience":"stale"}),
+        )
+        .await;
+        assert_eq!(stopped["code"], "external_mcp_profile_changed", "{stopped}");
+        let unapproved = asked(
+            &state,
+            json!({"type":"enable_managed_external_mcp","audience":"stale"}),
+        )
+        .await;
+        assert_eq!(
+            unapproved["code"], "external_mcp_profile_changed",
+            "{unapproved}"
+        );
+        assert_eq!(initial["internet"]["state"], "setup_required");
+        assert_eq!(initial["internet"]["enabled"], false);
+        assert!(initial["internet"]["address"].is_null());
+        assert!(initial["internet"]["audience"].is_null());
 
         let (issued, _) = handle_request(
             &state,
@@ -1396,9 +1435,61 @@ mod tests {
         assert_eq!(issued["type"], "external_mcp_status");
         assert!(issued["secret"].as_str().is_some());
         assert_eq!(issued["tokens"][0]["name"], "Local");
+        assert_eq!(issued["issued_token_id"], issued["tokens"][0]["id"]);
+        let unapproved = asked(
+            &state,
+            json!({"type":"set_external_mcp_token_internet","token_id":issued["issued_token_id"],"audience":"unapproved","enabled":true}),
+        )
+        .await;
+        assert_eq!(
+            unapproved["code"], "external_mcp_profile_changed",
+            "{unapproved}"
+        );
+        assert!(unapproved.get("secret").is_none());
         let listed = asked(&state, json!({"type":"get_external_mcp"})).await;
         assert!(listed.get("secret").is_none());
+        assert!(listed.get("issued_token_id").is_none());
         assert_eq!(listed["tokens"], issued["tokens"]);
+    }
+
+    #[tokio::test]
+    async fn the_control_connection_refuses_requests_for_the_retired_mcp_route() {
+        use serde_json::json;
+
+        let (state, _dir) = crate::test_support::app_state("control-external-mcp-retired");
+        let audience = "compat:retired";
+        let enabled = asked(&state, json!({"type":"set_external_mcp","enabled":true})).await;
+        assert_eq!(enabled["enabled"], true, "{enabled}");
+        assert!(enabled["address"].is_string(), "{enabled}");
+
+        let refused = asked(
+            &state,
+            json!({"type":"enable_external_mcp_compatibility","audience":audience}),
+        )
+        .await;
+        assert_eq!(refused["code"], "unreadable_request", "{refused}");
+        let detail = refused["params"]["detail"].as_str().unwrap();
+        assert!(
+            detail.contains("unknown variant")
+                && detail.contains("enable_external_mcp_compatibility"),
+            "{refused}"
+        );
+
+        let request = json!({
+            "type":"enable_managed_external_mcp",
+            "audience":audience,
+            "allow_termination":true
+        });
+        let refused = asked(&state, request).await;
+        assert_eq!(refused["code"], "external_mcp_profile_changed", "{refused}");
+
+        let status = asked(&state, json!({"type":"get_external_mcp"})).await;
+        assert_eq!(status["internet"]["state"], "setup_required");
+        assert_eq!(status["internet"]["enabled"], false);
+        assert!(status.get("compatibility").is_none());
+        assert_eq!(status["address"], enabled["address"]);
+        assert!(state.store.internet_audience().unwrap().is_none());
+        asked(&state, json!({"type":"set_external_mcp","enabled":false})).await;
     }
 
     #[tokio::test]

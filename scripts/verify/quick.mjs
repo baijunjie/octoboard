@@ -150,6 +150,8 @@ export const CRATE_WIDE_TESTS = {
   ],
   native: [],
   direct: [],
+  "mcp-device": [],
+  "mcp-authority": [],
 };
 
 // Markdown a crate reads with `include_str!`, as the module filters of the files that read it (null for a file bound to
@@ -173,6 +175,8 @@ export const CRATES = {
   // Transport tests exercise several modules through the public API. Filtering
   // by the changed module would skip the loopback tests in src/tests.rs.
   direct: { dir: "packages/direct/", targets: ["-p", "octoboard-direct"], wholeCrate: true },
+  "mcp-device": { dir: "packages/mcp-device/", targets: ["-p", "octoboard-mcp-device"], wholeCrate: true },
+  "mcp-authority": { dir: "apps/mcp-authority/", targets: ["-p", "octoboard-mcp-authority"], wholeCrate: true },
 };
 
 // The module a crate source file belongs to as a libtest filter, or null when the file is not
@@ -225,7 +229,8 @@ export function rustTests(files) {
   const full = crates.filter((name) => need[name] === "full");
   const targets = crates.length === 1 ? CRATES[crates[0]].targets : [];
   if (full.length === 1 && crates.length === 1) return { mode: "related", args: [...targets] };
-  if (full.length > 0) return { mode: "full", why: "a crate root, a manifest or a file outside the sources changed, which can change any test" };
+  if (crates.every((name) => CRATES[name].wholeCrate)) return { mode: "related", args: crates.flatMap((name) => CRATES[name].targets) };
+  if (full.length > 0) return { mode: "full", why: "a shared input, a crate root, a manifest or a file outside the sources changed, which can change any test" };
   const wide = crates.flatMap((name) => CRATE_WIDE_TESTS[name].map((test) => test.filter));
   return { mode: "related", args: [...targets, "--", ...[...new Set([...crates.flatMap((name) => need[name]), ...wide])].sort()] };
 }

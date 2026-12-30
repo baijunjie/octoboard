@@ -419,7 +419,14 @@ async fn tokens_are_shown_once_survive_restart_and_can_be_revoked_individually()
     // Simulate a daemon restart without changing the stored switch. Wait for the listener's
     // shutdown to finish before the new daemon binds its saved address.
     state.request_shutdown();
-    let listener = state.external_mcp.serving.lock().await.take().unwrap();
+    let listener = state
+        .external_mcp
+        .serving
+        .lock()
+        .await
+        .local
+        .take()
+        .unwrap();
     listener.task.await.unwrap();
     drop(state);
     assert!(crate::test_support::closed_port::let_go(port));
@@ -823,3 +830,5 @@ fn a_git_refresh_reply_removes_url_credentials_from_its_error() {
     );
     assert!(!reply.to_string().contains("fixture-password"));
 }
+
+mod internet;

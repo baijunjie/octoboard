@@ -196,6 +196,11 @@ fn read_key_from_stdin() -> Result<(String, owner_record::Predecessor)> {
     Ok((key.to_string(), cli::handed_over_from(&from)))
 }
 
+// The SDK logs complete tool requests and results at verbose levels.
+fn public_log_target(target: &str) -> bool {
+    target.split("::").next() != Some("rmcp") && octoboard_direct::public_log_target(target)
+}
+
 /// Sends the daemon's log, at `INFO` and above, to stderr and to `daemon.log` (`log_file`). Never
 /// to stdout: that carries the handshake line (port and key) the application reads. Stderr gets
 /// colour codes only when it is a terminal and `NO_COLOR` is unset or empty, so a service
@@ -233,7 +238,7 @@ fn init_logging() -> log_file::LogFile {
                 .log_internal_errors(false),
         )
         .with(tracing_subscriber::filter::filter_fn(|meta| {
-            octoboard_direct::public_log_target(meta.target())
+            public_log_target(meta.target())
         }))
         .with(EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into()))
         .init();

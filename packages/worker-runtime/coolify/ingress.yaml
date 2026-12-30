@@ -1,0 +1,42 @@
+services:
+  ingress:
+    build:
+      context: ../../..
+      dockerfile: apps/mcp-relay/ingress/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 256m
+    networks: [coolify]
+    environment:
+      INGRESS_ADDRESS: 0.0.0.0
+      INGRESS_PORT: "9443"
+      INGRESS_KEY_FILE: /run/credentials/ingress.key
+      RELAY_ORIGIN: ${RELAY_ORIGIN:?Set the relay WSS origin}
+      RELAY_ZONE: ${RELAY_ZONE:?Set the device DNS suffix}
+    volumes:
+      - type: bind
+        source: ${INGRESS_CREDENTIAL_DIR:?Set an absolute directory containing ingress.key}
+        target: /run/credentials
+        read_only: true
+        bind:
+          create_host_path: false
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.tcp.routers.octoboard-mcp.entrypoints: https
+      traefik.tcp.routers.octoboard-mcp.rule: 'HostSNIRegexp(`^[0-9a-f]{32}[.]\Q${RELAY_ZONE}\E\z`)'
+      traefik.tcp.routers.octoboard-mcp.tls.passthrough: "true"
+      traefik.tcp.routers.octoboard-mcp.service: octoboard-mcp
+      traefik.tcp.services.octoboard-mcp.loadbalancer.server.port: "9443"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(9443,'127.0.0.1').on('connect',function(){this.end()})"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  coolify:
+    external: true

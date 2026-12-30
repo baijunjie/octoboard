@@ -3990,6 +3990,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "octoboard-mcp-authority"
+version = "0.3.0-beta.2"
+dependencies = [
+ "notify",
+ "octoboard-mcp-device",
+ "parking_lot",
+ "rcgen",
+ "ring",
+ "rusqlite",
+ "rustls",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "x509-parser",
+ "zeroize",
+]
+
+[[package]]
+name = "octoboard-mcp-device"
+version = "0.3.0-beta.2"
+dependencies = [
+ "curve25519-dalek",
+ "ed25519-dalek",
+ "futures-util",
+ "libc",
+ "rcgen",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tokio-util",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "octoboardd"
 version = "0.3.0-beta.2"
 dependencies = [
@@ -4013,6 +4057,7 @@ dependencies = [
  "minisign-verify",
  "notify",
  "octoboard-direct",
+ "octoboard-mcp-device",
  "portable-pty",
  "qrcode",
  "quick-xml 0.42.0",
@@ -4021,6 +4066,7 @@ dependencies = [
  "ring",
  "rmcp",
  "rusqlite",
+ "rustls",
  "schemars 1.2.2",
  "security-framework",
  "serde",

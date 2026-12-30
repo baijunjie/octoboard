@@ -78,10 +78,10 @@ pub fn key_matches(query: Option<&str>, key: &str) -> bool {
 }
 
 /// A header that is present twice, or is not text, which is as good as hostile.
-struct Malformed;
+pub(crate) struct Malformed;
 
 /// A header's value, `None` when it is absent.
-fn single_header<'a>(
+pub(crate) fn single_header<'a>(
     headers: &'a HeaderMap,
     name: &HeaderName,
 ) -> Result<Option<&'a str>, Malformed> {

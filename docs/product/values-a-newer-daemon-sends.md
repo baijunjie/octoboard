@@ -29,6 +29,11 @@ keeps working, and such a value:
 An entry of a list whose kind the window does not know is left out; a label within an entry that is still shown is left
 blank, the entry keeping the rest of its content:
 
+- **An external MCP connection** with an unknown internet state keeps its row and the
+  **Access tokens** table. It shows a warning and has no status badge or public address.
+  The user can stop a running tunnel and withdraw permissions. Enabling the tunnel or
+  granting internet access is unavailable (see "Managing internet access" in
+  `docs/product/external-mcp.md`).
 - **A quota window** of an unknown kind is not shown, and never counts toward an account being used up. An account
   whose only windows are of unknown kinds reads as one with no windows (see "Quota states" in
   `docs/product/account-quotas.md`).

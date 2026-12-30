@@ -1,0 +1,3 @@
+{
+  "environment": ["DIRECT_MODE", "DIRECT_RATE_KEY", "TRANSFER_SITE", "TRANSFER_KEY"]
+}

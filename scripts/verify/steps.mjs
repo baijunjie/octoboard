@@ -21,7 +21,9 @@ const uiTestFiles = (files) => files.length === 0 ? [] : [
   ["pnpm", "--filter", "@octoboard/ui", "test", ...files.map((file) => path.relative("packages/ui", file))],
 ];
 
+const checkPackage = (service) => ({ label: service + " portable package", cmd: ["node", "packages/worker-runtime/scripts/package.mjs", service, "--check"] });
 const DIRECT_WORKER_STEPS = [
+  checkPackage("direct"),
   lint("direct worker lint", ["apps/direct-worker"]),
   pnpm("direct worker tests", ["--filter", "@octoboard/direct-worker", "test"]),
 ];
@@ -102,7 +104,16 @@ export function checkSteps(scope) {
     pnpm("ios swift lint", ["--filter", "@octoboard/ios", "lint:swift"]),
     pnpm("ios tests", ["--filter", "@octoboard/ios", "test"], { heavy: true }),
   );
-  if (packages.includes("push")) steps.push(lint("push lint", ["apps/push-worker"]), PUSH_TESTS);
+  if (packages.includes("worker-runtime")) steps.push(
+    lint("worker runtime lint", ["packages/worker-runtime"]),
+    pnpm("worker runtime tests", ["--filter", "@octoboard/worker-runtime", "test"]),
+  );
+  if (packages.includes("mcp-relay")) steps.push(
+    lint("MCP relay lint", ["apps/mcp-relay"]),
+    pnpm("MCP relay tests", ["--filter", "@octoboard/mcp-relay", "test"]),
+    checkPackage("relay"),
+  );
+  if (packages.includes("push")) steps.push(lint("push lint", ["apps/push-worker"]), PUSH_TESTS, checkPackage("push"));
   if (packages.includes("direct-contracts")) steps.push(...DIRECT_CONTRACT_STEPS);
   if (packages.includes("direct-worker")) steps.push(...DIRECT_WORKER_STEPS);
   if (scope.builds?.includes("ui")) steps.push(pnpm("ui build", ["--filter", "@octoboard/ui", "build"], { heavy: true }));

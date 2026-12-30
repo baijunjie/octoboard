@@ -564,7 +564,12 @@ impl AppState {
             port,
             key,
             owner_key: Arc::default(),
-            external_mcp: Default::default(),
+            external_mcp: crate::mcp::external::Access::new(
+                secrets_path
+                    .parent()
+                    .expect("secrets path in the daemon data directory")
+                    .join("mcp"),
+            ),
             remote_access: Default::default(),
             remote_push: Default::default(),
             self_exe,

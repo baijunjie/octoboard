@@ -103,6 +103,14 @@ const windowsServing = snapshotState({
 
 /** Both off on Windows. */
 const windowsOff = snapshotState({ ...baseState, ...WINDOWS_MACHINE, remoteAccess: remoteAccessOf({ browser_port: 3369 }) });
+const windowsAccessConfirmation = {
+  group: GROUP,
+  category: "normal",
+  state: windowsOff,
+  host: WINDOWS_HOST,
+  desktopApp: true,
+  remoteLogin: "on",
+} as const;
 
 /** The named pipe, which another computer's app connects through, could not be opened. */
 const windowsPipeFailed = snapshotState({
@@ -276,15 +284,17 @@ export const remoteAccessScenarios: Scenario[] = [
     steps: [...OPEN_REMOTE_ACCESS, (ui) => ui.press(ui.t("settings.remoteAccess.forward.address.change", { address: "Devs-MacBook.local" }))],
   },
   {
+    ...windowsAccessConfirmation,
+    id: "settings-remote-access-ssh-allow-confirm",
+    title: "Confirm app access over SSH",
+    description: "An app with the access key can act as you, including running commands. The confirmation describes SSH sign-in and how long the key lasts.",
+    steps: [...OPEN_REMOTE_ACCESS, (ui) => ui.press(ui.t("settings.remoteAccess.allow.label"))],
+  },
+  {
+    ...windowsAccessConfirmation,
     id: "settings-remote-access-browser-allow-confirm",
-    group: GROUP,
-    category: "normal",
     title: "Allow browser access, asking first",
-    description: "Confirm access to the browser port and the privileges it grants.",
-    state: windowsOff,
-    host: WINDOWS_HOST,
-    desktopApp: true,
-    remoteLogin: "on",
+    description: "Anyone with the browser address and its key can act as you, including running commands. The confirmation explains where the browser can retain the key.",
     steps: [...OPEN_REMOTE_ACCESS, (ui) => ui.press(ui.t("settings.remoteAccess.browserAccess.label"))],
   },
   {

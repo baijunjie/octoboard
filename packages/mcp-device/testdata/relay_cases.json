@@ -1,0 +1,51 @@
+{
+  "limits": {"chunk":16384,"header":33,"maxControl":2048,"maxStreams":8,"window":4},
+  "frames": [
+    {"type":"OPEN","id":"0123456789abcdef0123456789abcdef","payload":[],"wire":[1,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102]},
+    {"type":"DATA","id":"0123456789abcdef0123456789abcdef","payload":[0,22,255,128,10],"wire":[2,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0,22,255,128,10]},
+    {"type":"CREDIT","id":"0123456789abcdef0123456789abcdef","payload":[],"wire":[3,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102]},
+    {"type":"CLOSE","id":"0123456789abcdef0123456789abcdef","payload":[],"wire":[4,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102]}
+  ],
+  "origins": [
+    {"value":"wss://relay.example.test","valid":true},
+    {"value":"wss://localhost:8765","valid":true},
+    {"value":"wss://xn--bcher-kva.example.test","valid":true},
+    {"value":"ws://relay.example.test","valid":false},
+    {"value":"https://relay.example.test","valid":false},
+    {"value":"wss://relay.example.test/","valid":false},
+    {"value":"wss://relay.example.test:443","valid":false},
+    {"value":"wss://relay.example.test/v1","valid":false},
+    {"value":"wss://relay.example.test?query=1","valid":false},
+    {"value":"wss://relay.example.test#fragment","valid":false},
+    {"value":"wss://user:pass@relay.example.test","valid":false},
+    {"value":"wss://127.0.0.1:8765","valid":false},
+    {"value":"wss://[::1]:8765","valid":false},
+    {"value":"WSS://relay.example.test","valid":false},
+    {"value":"wss://Relay.example.test","valid":false},
+    {"value":"wss://abc.secure.mcp.test.","valid":false}
+  ],
+  "zones": [
+    {"value":"secure.mcp.example.test","valid":true},
+    {"value":"mcp-1.example.test","valid":true},
+    {"value":"xn--bcher-kva.example.test","valid":true},
+    {"value":"foo.0xg","valid":true},
+    {"value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyyyyyy","valid":true},
+    {"value":"localhost","valid":false},
+    {"value":".example.test","valid":false},
+    {"value":"secure.example.test.","valid":false},
+    {"value":"Secure.example.test","valid":false},
+    {"value":"*.example.test","valid":false},
+    {"value":"127.0.0.1","valid":false},
+    {"value":"foo.01","valid":false},
+    {"value":"foo.0x7f","valid":false},
+    {"value":"foo.0x","valid":false},
+    {"value":"example.test:443","valid":false},
+    {"value":" bad.example.test","valid":false},
+    {"value":"a..example.test","valid":false},
+    {"value":"a_b.example.test","valid":false},
+    {"value":"-abc.example.test","valid":false},
+    {"value":"abc-.example.test","valid":false},
+    {"value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.example.test","valid":false},
+    {"value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyyyyyyy","valid":false}
+  ]
+}

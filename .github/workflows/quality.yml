@@ -95,15 +95,15 @@ jobs:
           profile: windows-check
       # `scripts/cargo.mjs` empties the sidecar list `tauri-build` insists on; compiling never starts it.
       # With `-p` it checks the selected crates, tests and other targets included.
-      - run: node scripts/cargo.mjs check --locked -p octoboard -p octoboard-direct
+      - run: node scripts/cargo.mjs check --locked -p octoboard -p octoboard-direct -p octoboard-mcp-device -p octoboard-mcp-authority
       # With `clippy` the script adds `--all-targets` and `-D warnings`.
       - run: node scripts/cargo.mjs clippy --locked -p octoboard
       - run: node scripts/cargo.mjs test --locked -p octoboard
-      # The daemon and Direct both gate. The daemon tests use the bundled ConPTY, which the daemon
+      # The daemon, Direct and both MCP crates gate. The daemon tests use the bundled ConPTY, which the daemon
       # loads from beside its executable.
-      - run: node scripts/cargo.mjs clippy --locked -p octoboardd -p octoboard-direct
+      - run: node scripts/cargo.mjs clippy --locked -p octoboardd -p octoboard-direct -p octoboard-mcp-device -p octoboard-mcp-authority
       - run: node scripts/fetch-conpty.mjs --arch x64
-      - run: node scripts/cargo.mjs test --locked -p octoboardd -p octoboard-direct
+      - run: node scripts/cargo.mjs test --locked -p octoboardd -p octoboard-direct -p octoboard-mcp-device -p octoboard-mcp-authority
 
   windows-bundle:
     # The unsigned installer of each architecture, built as the release builds it (`WINDOWS_SIGNING=none`, no update

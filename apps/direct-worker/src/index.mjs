@@ -1,4 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
+import { Ownership } from "../../../packages/worker-runtime/transfer/ownership.mjs";
+import { transfer } from "../../../packages/worker-runtime/transfer/service.mjs";
+import { directOwner } from "./transfer.mjs";
 import { Budget, capacity, hour, lease } from "./budget.mjs";
 import { disabled, response, serviceMode, settings, unavailable, upgrade } from "./edge.mjs";
 import { admission, digest, Refusal, signal, utf8 } from "./wire.mjs";
@@ -29,16 +32,64 @@ function attachment(ws) {
 }
 
 export class Rendezvous extends DurableObject {
+  #owner;
+
   constructor(ctx, env) {
     super(ctx, env);
-    this.budget = new Budget(ctx.storage, this.clock());
+    try {
+      this.#owner = directOwner(ctx, env, () => this.clock());
+      this.#refresh(true);
+    } catch {
+      this.#stop();
+    }
+  }
+
+  #stop() {
+    this.budget = undefined;
+    for (const ws of this.ctx.getWebSockets()) close(ws, "limited");
+  }
+
+  #write(change) {
+    return this.#owner ? this.#owner.write(change) : change();
+  }
+
+  #refresh(recovering) {
+    if (this.#owner && (!Ownership.provisioned(this.ctx.storage) || this.#owner.status().phase !== "active")) {
+      this.#stop();
+      return;
+    }
+    if (this.budget) return;
+    this.budget = this.#write(() => {
+      const { storage } = this.ctx;
+      if (storage.kv.get("direct.stagedControls")) storage.kv.delete("direct.stagedControls");
+      return new Budget(storage, this.clock(), recovering && !!this.#owner);
+    });
     if (this.budget.lost) {
-      for (const ws of ctx.getWebSockets()) close(ws, "limited");
+      for (const ws of this.ctx.getWebSockets()) close(ws, "limited");
     } else this.sweep();
   }
 
+  // Only the private namespace binding can call this method. Serialize the role transition and socket teardown
+  // so an evicted registration cannot be used on a standby. Never release a transfer packet on refresh failure.
+  async transfer(command, value) {
+    const result = await this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        if (!this.#owner) return;
+        const reply = await transfer(this.#owner, command, value);
+        const serving = !!this.budget;
+        this.#refresh(command !== "provision");
+        if (!serving && this.budget) await this.alarm();
+        return { reply };
+      } catch {
+        if (this.#owner && Ownership.provisioned(this.ctx.storage) && this.#owner.status().phase !== "active") this.#stop();
+      }
+    });
+    if (!result) throw new Error("State transfer refused");
+    return result.reply;
+  }
+
   now() {
-    return this.budget.time(this.clock());
+    return this.#write(() => this.budget.time(this.clock()));
   }
 
   clock() {
@@ -87,12 +138,13 @@ export class Rendezvous extends DurableObject {
   }
 
   schedule(at) {
-    return this.ctx.storage.setAlarm(at);
+    if (this.budget) return this.ctx.storage.setAlarm(at);
   }
 
   async alarm() {
+    if (!this.budget) return;
     const now = this.now();
-    const expiry = this.budget.purge(now);
+    const expiry = this.#write(() => this.budget.purge(now));
     const leaseEnd = this.sweep();
     const wake = Number.isFinite(leaseEnd) ? (Math.floor(now / hour) + 1) * hour : Infinity;
     const next = Math.min(expiry, leaseEnd, wake);
@@ -102,8 +154,9 @@ export class Rendezvous extends DurableObject {
   async fetch(request) {
     try {
       if (serviceMode(this.env) === "off") return disabled();
-      if (!settings(this.env)) return unavailable();
+      if (!settings(this.env) || !this.budget) return unavailable();
       const pending = await this.pendingAlarm();
+      if (!this.budget) return unavailable();
       const now = this.now();
       const next = (Math.floor(now / hour) + 1) * hour;
       const source = request.headers.get("Direct-Source");
@@ -120,7 +173,7 @@ export class Rendezvous extends DurableObject {
       const host = this.live("computer/" + room, now);
       const count = this.ctx.getWebSockets().length;
       const reject = async (error, status) => {
-        if (!spend(true)) return response(error, status, 60);
+        if (!this.#write(() => spend(true))) return response(error, status, 60);
         if (!pending || pending > next) await this.schedule(next);
         return response(error, status);
       };
@@ -145,12 +198,13 @@ export class Rendezvous extends DurableObject {
       const local = this.ctx.getWebSockets(prefix).filter((ws) => ws.readyState === 1 && ws !== replacing);
       if (!capacity(role, count - (replacing ? 1 : 0), local.length)) return response("limited", 429, 60);
       // No await between inspecting occupancy and spending the nonce and socket slot.
-      spend();
+      this.#write(spend);
       if (replacing) this.drop(host, "busy");
       const [socket, server] = Object.values(new globalThis.WebSocketPair());
       this.ctx.acceptWebSocket(server, role === "computer" ? ["computer/" + room, "allowed/" + client, prefix] : ["client/" + room, prefix]);
       server.serializeAttachment(state);
       if (Math.min(next, state.until) < (pending ?? Infinity)) await this.schedule(Math.min(next, state.until));
+      if (!this.budget) return unavailable();
       return new Response(null, { status: 101, webSocket: socket, headers: { "Direct-LAN": "1" } });
     } catch (error) {
       return error instanceof Refusal ? response(error.message, error.status, error.delay) : unavailable();
@@ -167,11 +221,12 @@ export class Rendezvous extends DurableObject {
 
   async shortenAlarm(until) {
     const pending = await this.pendingAlarm();
-    if (!pending || pending > until) await this.schedule(until);
+    if (this.budget && (!pending || pending > until)) await this.schedule(until);
   }
 
   webSocketMessage(ws, text) {
     if (ws.readyState !== 1) return;
+    if (!this.budget) return close(ws, "limited");
     try {
       const sender = attachment(ws);
       if (!settings(this.env) || sender.origin !== this.env.DIRECT_ORIGIN) return this.drop(ws, serviceMode(this.env) === "off" ? "disabled" : "limited");

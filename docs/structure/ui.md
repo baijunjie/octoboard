@@ -327,9 +327,13 @@ their cascade order does not depend on which screen opened first.
   `SettingsTabPanel.tsx`. `directHost.ts` identifies the target and whether the surface is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for status and uses `DirectDevice.current`
   for the current device's row. `directManager.ts` handles invitations, polling, confirmation and roster changes.
   `RemoteAccessSection.tsx` offers `ExternalMcpPanel.tsx` in local desktop windows whose connection
-  advertises `host.external_mcp`. The panel reads the private listener and token status on a current connection snapshot
-  and keeps the issuance secret in its result dialog. It sends `set_external_mcp_port` when editing the
-  `configured_port` from the private status reply.
+  advertises `host.external_mcp`. The panel polls private listener, relay and grant status for the current
+  connection snapshot. It renders the loopback address, port controls and one application token table on the MCP
+  page. `McpGrants` lists the top-level app tokens. Its per-app switch calls
+  `set_external_mcp_token_internet` for the reviewed TLS destination. `McpRelaySettings.tsx` owns the inline
+  internet row, address copy, profile reload and retry. Its confirmation sends `enable_managed_external_mcp`
+  for the profile shown. The panel ties the one-time result dialog's full configuration copy to the issuing
+  connection, token ID and destination. A connection change leaves only the already-issued secret available.
   `DirectPairingNotice.tsx` shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
   `SshLoginGroup.tsx` shows the SSH server state from `useRemoteLogin.ts` in `sshServerWords.ts` terms and the password
   guidance. `AccessSwitchRow.tsx` confirms app and browser access. `ConnectionDetailsRow.tsx` obtains app details from

@@ -3442,9 +3442,21 @@ extension ControlInput {
 
   public indirect enum RequestBody: Codable, Equatable, Sendable {
     case getExternalMcp
+    /// Read the managed profile without moving or starting a tunnel.
+    case refreshExternalMcpProfiles
     case setExternalMcp(SetExternalMcp)
     case setExternalMcpPort(SetExternalMcpPort)
     case issueExternalMcpToken(IssueExternalMcpToken)
+    /// Bind explicit consent to the exact secure profile in the private status reply.
+    case enableExternalMcpInternet(EnableExternalMcpInternet)
+    /// Approve the installed service only while offline. A competing approval wins.
+    case enableManagedExternalMcp(EnableManagedExternalMcp)
+    /// Wake only the currently approved tunnel. Never restore a withdrawn approval.
+    case retryExternalMcpInternet(RetryExternalMcpInternet)
+    case disableExternalMcpInternet
+    case issueExternalMcpInternetToken(IssueExternalMcpInternetToken)
+    /// Change the secure endpoint allowed for one app without rotating its secret.
+    case setExternalMcpTokenInternet(SetExternalMcpTokenInternet)
     /// Rename just the grant's display name, keeping the same key and use history.
     case renameExternalMcpToken(RenameExternalMcpToken)
     case revokeExternalMcpToken(RevokeExternalMcpToken)
@@ -4577,9 +4589,16 @@ extension ControlInput {
     public var tag: String {
       switch self {
       case .getExternalMcp: "get_external_mcp"
+      case .refreshExternalMcpProfiles: "refresh_external_mcp_profiles"
       case .setExternalMcp: "set_external_mcp"
       case .setExternalMcpPort: "set_external_mcp_port"
       case .issueExternalMcpToken: "issue_external_mcp_token"
+      case .enableExternalMcpInternet: "enable_external_mcp_internet"
+      case .enableManagedExternalMcp: "enable_managed_external_mcp"
+      case .retryExternalMcpInternet: "retry_external_mcp_internet"
+      case .disableExternalMcpInternet: "disable_external_mcp_internet"
+      case .issueExternalMcpInternetToken: "issue_external_mcp_internet_token"
+      case .setExternalMcpTokenInternet: "set_external_mcp_token_internet"
       case .renameExternalMcpToken: "rename_external_mcp_token"
       case .revokeExternalMcpToken: "revoke_external_mcp_token"
       case .createWorkspace: "create_workspace"
@@ -4766,9 +4785,16 @@ extension ControlInput {
       let tag = try decoder.container(keyedBy: DiscriminatorKey.self).decode(String.self, forKey: .tag)
       switch tag {
       case "get_external_mcp": self = .getExternalMcp
+      case "refresh_external_mcp_profiles": self = .refreshExternalMcpProfiles
       case "set_external_mcp": self = .setExternalMcp(try SetExternalMcp(from: decoder))
       case "set_external_mcp_port": self = .setExternalMcpPort(try SetExternalMcpPort(from: decoder))
       case "issue_external_mcp_token": self = .issueExternalMcpToken(try IssueExternalMcpToken(from: decoder))
+      case "enable_external_mcp_internet": self = .enableExternalMcpInternet(try EnableExternalMcpInternet(from: decoder))
+      case "enable_managed_external_mcp": self = .enableManagedExternalMcp(try EnableManagedExternalMcp(from: decoder))
+      case "retry_external_mcp_internet": self = .retryExternalMcpInternet(try RetryExternalMcpInternet(from: decoder))
+      case "disable_external_mcp_internet": self = .disableExternalMcpInternet
+      case "issue_external_mcp_internet_token": self = .issueExternalMcpInternetToken(try IssueExternalMcpInternetToken(from: decoder))
+      case "set_external_mcp_token_internet": self = .setExternalMcpTokenInternet(try SetExternalMcpTokenInternet(from: decoder))
       case "rename_external_mcp_token": self = .renameExternalMcpToken(try RenameExternalMcpToken(from: decoder))
       case "revoke_external_mcp_token": self = .revokeExternalMcpToken(try RevokeExternalMcpToken(from: decoder))
       case "create_workspace": self = .createWorkspace(try CreateWorkspace(from: decoder))
@@ -4956,6 +4982,11 @@ extension ControlInput {
       case .setExternalMcp(let value): try value.encode(to: encoder)
       case .setExternalMcpPort(let value): try value.encode(to: encoder)
       case .issueExternalMcpToken(let value): try value.encode(to: encoder)
+      case .enableExternalMcpInternet(let value): try value.encode(to: encoder)
+      case .enableManagedExternalMcp(let value): try value.encode(to: encoder)
+      case .retryExternalMcpInternet(let value): try value.encode(to: encoder)
+      case .issueExternalMcpInternetToken(let value): try value.encode(to: encoder)
+      case .setExternalMcpTokenInternet(let value): try value.encode(to: encoder)
       case .renameExternalMcpToken(let value): try value.encode(to: encoder)
       case .revokeExternalMcpToken(let value): try value.encode(to: encoder)
       case .createWorkspace(let value): try value.encode(to: encoder)
@@ -5190,6 +5221,135 @@ extension ControlInput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(name, forKey: .name)
+      }
+    }
+
+    /// Bind explicit consent to the exact secure profile in the private status reply.
+    public struct EnableExternalMcpInternet: Codable, Equatable, Sendable {
+      public var audience: String
+
+      public init(audience: String) {
+        self.audience = audience
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case audience
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.audience = try container.decode(String.self, forKey: .audience)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(audience, forKey: .audience)
+      }
+    }
+
+    /// Approve the installed service only while offline. A competing approval wins.
+    public struct EnableManagedExternalMcp: Codable, Equatable, Sendable {
+      public var audience: String
+
+      public init(audience: String) {
+        self.audience = audience
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case audience
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.audience = try container.decode(String.self, forKey: .audience)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(audience, forKey: .audience)
+      }
+    }
+
+    /// Wake only the currently approved tunnel. Never restore a withdrawn approval.
+    public struct RetryExternalMcpInternet: Codable, Equatable, Sendable {
+      public var audience: String
+
+      public init(audience: String) {
+        self.audience = audience
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case audience
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.audience = try container.decode(String.self, forKey: .audience)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(audience, forKey: .audience)
+      }
+    }
+
+    public struct IssueExternalMcpInternetToken: Codable, Equatable, Sendable {
+      public var name: String
+      public var audience: String
+
+      public init(name: String, audience: String) {
+        self.name = name
+        self.audience = audience
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case name
+        case audience
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.audience = try container.decode(String.self, forKey: .audience)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(audience, forKey: .audience)
+      }
+    }
+
+    /// Change the secure endpoint allowed for one app without rotating its secret.
+    public struct SetExternalMcpTokenInternet: Codable, Equatable, Sendable {
+      public var tokenId: String
+      public var audience: String
+      public var enabled: Bool
+
+      public init(tokenId: String, audience: String, enabled: Bool) {
+        self.tokenId = tokenId
+        self.audience = audience
+        self.enabled = enabled
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case tokenId = "token_id"
+        case audience
+        case enabled
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.tokenId = try container.decode(String.self, forKey: .tokenId)
+        self.audience = try container.decode(String.self, forKey: .audience)
+        self.enabled = try container.decode(Bool.self, forKey: .enabled)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tokenId, forKey: .tokenId)
+        try container.encode(audience, forKey: .audience)
+        try container.encode(enabled, forKey: .enabled)
       }
     }
 

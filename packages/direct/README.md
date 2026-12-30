@@ -62,6 +62,8 @@ Append `--lan` to test the [single-hop path](../../contracts/direct/v1/README.md
 The two test STUN servers then advertise separate sinks. Pairing, reconnect and stream traffic can only succeed
 through the encrypted local endpoint. Only this test build allows loopback as the LAN interface.
 
+Append `--handoff` to rehearse a move and its return with the same local test origin. At each prompt, complete the rendezvous handoff, switch new connections to the active target and enter `resume`. The probe exchanges stream data on the existing QUIC connection and reconnects with the saved pairing after each switch. See `docs/worker-builds.md`, “Direct handoff”, for the target setup and transfer procedure.
+
 The standalone runner maps only `direct.test` to loopback. It verifies the certificate name, chain and dates, waits out the initial quarantine, pairs two ephemeral peers, reconnects and checks stream data. It exits unsuccessfully on missing arguments or a failed check. Stop the Worker after the run. The runner uses a separate Rust test target without the unit test harness. Its extra trust and loopback candidates are unavailable in the product library, including builds with all features enabled.
 
 ## iOS archives

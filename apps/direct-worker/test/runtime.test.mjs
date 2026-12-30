@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { bundle, options } from "../deployment/harness.mjs";
 import { Log, Miniflare } from "miniflare";
+import { day, hour, replayQuarantine } from "../src/budget.mjs";
 import { admission, canonical, encode, utf8 } from "../src/wire.mjs";
 
 // contracts/direct/v1/vectors.json is also exercised by the Direct contract tests and the daemon.
@@ -45,7 +46,12 @@ async function runtime(t, bindings = {}, initial = pair.now, resourcePersistence
   };
   const evict = () => mf.unsafeEvictDurableObject("direct", "Rendezvous", { name: "v1", webSockets: "hibernate" });
   await clock(initial);
-  return { worker, join, open, clock, evict, mf, logs, alarm: async () => (await worker.fetch("https://test.invalid/alarm")).json() };
+  const transfer = async (command, value) => {
+    const { reply, error } = await worker.testTransfer(command, value);
+    if (error) throw new Error(error);
+    return reply;
+  };
+  return { worker, join, open, clock, evict, mf, logs, transfer, alarm: async () => (await worker.fetch("https://test.invalid/alarm")).json() };
 }
 
 async function refused(result, status, error) {
@@ -415,15 +421,15 @@ test("daily host cap resets at midnight, matching clients retain their own budge
   const closed = event(computer, "message");
   const replacement = signed({ ...host, nonce: client.nonce }, "reconnect computer");
   const limited = await join(replacement);
-  const midnight = (Math.floor(reconnect.now / 86400000) + 1) * 86400000;
+  const midnight = (Math.floor(reconnect.now / day) + 1) * day;
   assert.ok(Number(limited.headers.get("Retry-After")) > (midnight - reconnect.now) / 1000);
   await refused(limited, 429, "limited");
   await open(client);
   await clock(midnight);
   await open(signed({ ...pair.admission[0], expires_at: midnight + 30000 }, "pair computer"));
-  await clock(reconnect.now + 86400000 - 1);
+  await clock(reconnect.now + day - 1);
   assert.equal(computer.readyState, 1);
-  await clock(reconnect.now + 86400000);
+  await clock(reconnect.now + day);
   assert.equal(JSON.parse((await closed).data).error, "expired");
 });
 
@@ -519,8 +525,7 @@ test("failed dial 501 stays offline with short advice and no additional source r
 
 test("idle registrations wake hourly even after all accounting rows expire", async (t) => {
   const { open, clock, alarm } = await runtime(t);
-  const hour = 3600000;
-  const midnight = (Math.floor(reconnect.now / (24 * hour)) + 1) * 24 * hour;
+  const midnight = (Math.floor(reconnect.now / day) + 1) * day;
   const start = midnight - 30000;
   await clock(start);
   const host = await open(signed({ ...reconnect.admission[0], expires_at: midnight }, "reconnect computer"));
@@ -529,6 +534,211 @@ test("idle registrations wake hourly even after all accounting rows expire", asy
   const notice = event(host, "message");
   await clock(midnight + 2 * hour, "off");
   assert.equal(JSON.parse((await notice).data).error, "disabled");
+});
+
+
+const transferRefused = /State transfer refused/;
+const managedBindings = (site) => ({ TRANSFER_SITE: site, TRANSFER_KEY: "b".repeat(64) });
+
+async function managed(t, site, overrides = {}, role = site === "cloud" ? "active" : "standby") {
+  const deployment = await runtime(t, { ...managedBindings(site), ...overrides }, pair.now - replayQuarantine);
+  await deployment.transfer("provision", role);
+  await deployment.clock(pair.now);
+  return deployment;
+}
+
+function registration(label, at = pair.now, exchange = pair) {
+  return signed({
+    ...exchange.admission[0], nonce: encode(sha256(utf8("transfer " + label))), expires_at: at + 30000,
+  }, exchange.admission[0].mode + " computer");
+}
+
+async function drain(source, destination) {
+  const { id, packet } = await destination.transfer("prepare");
+  await source.transfer("drain", packet);
+  return id;
+}
+
+async function finishTransfer(source, destination, id) {
+  const snapshot = await source.transfer("freeze", id);
+  await destination.transfer("stage", snapshot);
+  await refused(destination.join(registration("still staged")), 429, "limited");
+  const receipt = await destination.transfer("activate", id);
+  await source.transfer("finish", receipt);
+}
+
+test("Direct closes live registrations and preserves replay protection and quota across a round trip", { timeout: 20000 }, async (t) => {
+  const setup = { DIRECT_DAILY: "18", TEST_OBJECT_WINDOW: true };
+  const cloud = await managed(t, "cloud", setup);
+  const vps = await managed(t, "vps", setup);
+  const original = pair.admission[0];
+  for (const proof of [original, registration(1), registration(2)]) {
+    const prior = await cloud.open(proof);
+    const ended = event(prior, "close");
+    prior.close();
+    await ended;
+  }
+  const host = await cloud.open(registration(3));
+  await cloud.evict();
+  const closed = event(host, "close");
+  const notice = event(host, "message");
+  const outbound = await drain(cloud, vps);
+  assert.deepEqual(JSON.parse((await notice).data), { v: 1, error: "limited" });
+  await cloud.evict();
+  assert.equal((await closed).code, 1008);
+  await refused(cloud.join(registration("old active")), 429, "limited");
+  await finishTransfer(cloud, vps, outbound);
+  await refused(vps.join(original), 409, "replay");
+  await refused(vps.join(pair.admission[1], target, { "CF-Connecting-IP": "192.0.2.22" }), 409, "offline");
+  const newHost = registration("vps");
+  await vps.open(newHost);
+  await refused(vps.join(registration("same source burst")), 429, "limited");
+
+  // Driving an alarm on the retired instance past row expiry must leave its frozen data alone.
+  const storage = await cloud.mf.unsafeGetDurableObjectStorage("direct", "Rendezvous", { name: "v1" });
+  const rows = await storage.exec("SELECT * FROM windows ORDER BY id");
+  assert.ok(rows.length > 0);
+  await cloud.evict();
+  await cloud.clock(pair.now + day + hour);
+  assert.deepEqual(await storage.exec("SELECT * FROM windows ORDER BY id"), rows);
+  await cloud.clock(pair.now);
+  await refused(cloud.join(registration("late after eviction")), 429, "limited");
+
+  const returned = await drain(vps, cloud);
+  await finishTransfer(vps, cloud, returned);
+  await refused(cloud.join(original), 409, "replay");
+  await refused(cloud.join(newHost), 409, "replay");
+  await refused(cloud.join(registration("same source after return")), 429, "limited");
+  await cloud.open(registration("final allowance"), target, { "CF-Connecting-IP": "192.0.2.20" });
+  await refused(cloud.join(registration("daily exhausted", pair.now, reconnect), target, { "CF-Connecting-IP": "192.0.2.21" }), 429, "limited");
+  await cloud.open(pair.admission[1], target, { "CF-Connecting-IP": "192.0.2.20" });
+  await refused(vps.join(registration("old owner after return")), 429, "limited");
+});
+
+test("Direct checks accounting records and keeps unexpired nonce guards across midnight", async (t) => {
+  const cloud = await managed(t, "cloud");
+  const vps = await managed(t, "vps");
+  const midnight = (Math.floor(pair.now / day) + 1) * day;
+  const before = registration("before UTC midnight", midnight - 1000);
+  const early = registration("after UTC midnight", midnight + 1000);
+  const late = registration("same UTC day later", midnight + 2000);
+  for (const [time, proof] of [[midnight - 1000, before], [midnight + 1000, early], [midnight + 2000, late]]) {
+    await cloud.clock(time);
+    const socket = await cloud.open(proof);
+    const closed = event(socket, "close");
+    socket.close();
+    await closed;
+  }
+  await vps.clock(midnight + 2000);
+  const id = await drain(cloud, vps);
+
+  const storage = await cloud.mf.unsafeGetDurableObjectStorage("direct", "Rendezvous", { name: "v1" });
+  const [room] = await storage.exec("SELECT * FROM windows WHERE id LIKE 'room/%'");
+  const [source] = await storage.exec("SELECT * FROM windows WHERE id LIKE 'source/%'");
+  const missing = JSON.parse(room.data);
+  assert.equal(missing.recent.length, 3);
+  missing.recent.splice(1, 1);
+
+  const variants = [
+    ["room expiry", room, room.until + 1, room.data],
+    ["source expiry", source, source.until - 1, source.data],
+    ["first-hour nonce", room, room.until, JSON.stringify(missing)],
+  ];
+  const update = (key, until, data) => storage.exec("UPDATE windows SET until=?, data=? WHERE id=?", until, data, key);
+  for (const [label, row, expiry, data] of variants) {
+    await update(row.id, expiry, data);
+    await assert.rejects(cloud.transfer("freeze", id), transferRefused, label);
+    assert.equal((await cloud.transfer("status")).phase, "draining", label);
+    assert.equal((await vps.transfer("status")).phase, "prepared", label);
+    await update(row.id, row.until, row.data);
+  }
+
+  const snapshot = await cloud.transfer("freeze", id);
+  await vps.transfer("stage", snapshot);
+  await cloud.transfer("finish", await vps.transfer("activate", id));
+  await refused(vps.join(before), 409, "replay");
+  await refused(vps.join(early), 409, "replay");
+  await vps.open(registration("fresh after midnight transfer", midnight + 2000));
+});
+
+for (const [caseName, override, phase] of [
+  ["transfer key", { TRANSFER_KEY: "c".repeat(64) }, "drain"],
+  ["rate key", { DIRECT_RATE_KEY: "c".repeat(64) }, "drain"],
+  ["signed origin", { DIRECT_ORIGIN: "wss://other.example.test" }, "drain"],
+  ["operating mode", { DIRECT_MODE: "drain" }, "stage"],
+  ["daily allowance", { DIRECT_DAILY: "21" }, "stage"],
+]) {
+  test("the handoff rejects an incompatible " + caseName, async (t) => {
+    const owner = await managed(t, "cloud");
+    const standby = await managed(t, "vps", override);
+    await owner.open(pair.admission[0]);
+    const { id, packet } = await standby.transfer("prepare");
+    if (phase === "drain") {
+      await assert.rejects(owner.transfer("drain", packet), transferRefused);
+      assert.equal((await owner.transfer("status")).phase, "active");
+    } else {
+      await owner.transfer("drain", packet);
+      const snapshot = await owner.transfer("freeze", id);
+      await assert.rejects(standby.transfer("stage", snapshot), transferRefused);
+      const cancel = await standby.transfer("cancel", id);
+      await standby.transfer("confirmCancel", await owner.transfer("finish", cancel));
+    }
+    await assert.rejects(standby.transfer("activate", id), transferRefused);
+    await refused(owner.join(pair.admission[0]), 409, "replay");
+  });
+}
+
+test("the old owner stays fenced across restart with or without the transfer bindings", async (t) => {
+  const state = mkdtempSync(joinPath(tmpdir(), "direct-fence-"));
+  try {
+    await t.test("complete a handoff from a persistent store", async (part) => {
+      const owner = await runtime(part, managedBindings("cloud"), pair.now - replayQuarantine, state);
+      const standby = await managed(part, "vps");
+      await owner.transfer("provision", "active");
+      await owner.clock(pair.now);
+      await owner.open(pair.admission[0]);
+      await finishTransfer(owner, standby, await drain(owner, standby));
+    });
+    for (const bindings of [managedBindings("cloud"), { TRANSFER_SITE: "cloud" }, {}]) {
+      await t.test("restart the retired store with " + Object.keys(bindings).length + " transfer bindings", async (part) => {
+        const previous = await runtime(part, bindings, pair.now, state);
+        await refused(previous.join(registration("old owner after restart")), 429, "limited");
+        if (bindings.TRANSFER_KEY) assert.equal((await previous.transfer("status")).phase, "standby");
+        else await assert.rejects(previous.transfer("status"), transferRefused);
+      });
+    }
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("a newly provisioned Direct store waits out the replay window", async (t) => {
+  const owner = await runtime(t, managedBindings("cloud"), pair.now - replayQuarantine);
+  await owner.transfer("provision", "active");
+  await owner.clock(pair.now - 1);
+  await refused(owner.join(pair.admission[0]), 429, "limited");
+  await owner.clock(pair.now);
+  await owner.open(pair.admission[0]);
+});
+
+test("replay storage loss with used quota waits for the UTC and rolling limits, even after a clock rollback", async (t) => {
+  const midnight = (Math.floor(pair.now / day) + 1) * day;
+  const lostAt = midnight - hour / 2;
+  const owner = await runtime(t, { DIRECT_DAILY: "6" }, lostAt);
+  await owner.open(registration("before loss", lostAt));
+  await owner.worker.fetch("https://test.invalid/loss");
+  await owner.evict();
+  await refused(owner.join(registration("loss", lostAt)), 429, "limited");
+
+  await owner.clock(lostAt - 2000);
+  await owner.clock(lostAt + replayQuarantine);
+  await refused(owner.join(registration("initial quarantine ended", lostAt + replayQuarantine)), 429, "limited");
+
+  await owner.clock(midnight);
+  await refused(owner.join(registration("UTC reset only", midnight)), 429, "limited");
+  const bothExpired = lostAt + hour;
+  await owner.clock(bothExpired);
+  await owner.open(registration("all windows expired", bothExpired));
 });
 
 test("removing the mode disables both existing registrations and new admissions", async (t) => {

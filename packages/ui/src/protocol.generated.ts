@@ -2486,7 +2486,15 @@ export type Event = {
    */
   unavailable_port?: number,
   tokens: Array<ExternalMcpToken>,
+  /**
+   * Absent on daemons without internet access support.
+   */
+  internet?: McpInternetStatus,
   secret?: string,
+  /**
+   * Only on issuance, to stop offering the configuration after revocation.
+   */
+  issued_token_id?: string,
 }
 | {
   "type": "direct_result",
@@ -4103,6 +4111,10 @@ export type ExternalMcpToken = {
   name: string,
   created_at: number,
   last_used_at: number | null,
+  /**
+   * Absent for a loopback-only grant. Otherwise identifies one trust destination.
+   */
+  audience?: string,
 };
 
 /**
@@ -5071,6 +5083,35 @@ export type MatchRange = {
   end: number,
 };
 
+export type McpInternetState = "setup_required" | "invalid_configuration" | "disabled" | "connecting" | "online" | "reconnecting" | "replaced" | "refused";
+
+/**
+ * Private to the launch connection. A profile identifier conveys no authority.
+ */
+export type McpInternetStatus = {
+  enabled: boolean,
+  state: Received<McpInternetState>,
+  /**
+   * Outcome of the latest signing attempt, independent of tunnel registration.
+   */
+  signing_failed?: boolean,
+  /**
+   * Present only while another destination of this kind is still running.
+   */
+  replacement?: McpRelayDestination,
+  /**
+   * The running profile can no longer be loaded from disk.
+   */
+  profile_unavailable?: boolean,
+  relay: string | null,
+  audience: string | null,
+  /**
+   * Available only while this tunnel is registered.
+   */
+  address: string | null,
+  tokens: Array<ExternalMcpToken>,
+};
+
 export type McpInventoryFailure = "not_signed_in" | "cli_missing" | "timed_out" | "failed";
 
 /**
@@ -5099,6 +5140,14 @@ export type McpJsonSkip = {
  * an unknown one as a server that would not be created.
  */
 export type McpJsonSkipReason = "name_taken" | "name_invalid" | "no_command_or_url" | "unsupported_transport" | "invalid_field";
+
+/**
+ * A managed replacement still awaiting explicit approval.
+ */
+export type McpRelayDestination = {
+  relay: string,
+  audience: string,
+};
 
 export type McpRuntimeState = "running" | "failed" | "unknown";
 
@@ -6479,6 +6528,9 @@ export type Request = {
   "type": "get_external_mcp"
 }
   | {
+  "type": "refresh_external_mcp_profiles"
+}
+  | {
   "type": "set_external_mcp",
   enabled: boolean,
 }
@@ -6489,6 +6541,32 @@ export type Request = {
   | {
   "type": "issue_external_mcp_token",
   name: string,
+}
+  | {
+  "type": "enable_external_mcp_internet",
+  audience: string,
+}
+  | {
+  "type": "enable_managed_external_mcp",
+  audience: string,
+}
+  | {
+  "type": "retry_external_mcp_internet",
+  audience: string,
+}
+  | {
+  "type": "disable_external_mcp_internet"
+}
+  | {
+  "type": "issue_external_mcp_internet_token",
+  name: string,
+  audience: string,
+}
+  | {
+  "type": "set_external_mcp_token_internet",
+  token_id: string,
+  audience: string,
+  enabled: boolean,
 }
   | {
   "type": "rename_external_mcp_token",
@@ -8050,6 +8128,9 @@ export type RequestBody = {
   "type": "get_external_mcp"
 }
 | {
+  "type": "refresh_external_mcp_profiles"
+}
+| {
   "type": "set_external_mcp",
   enabled: boolean,
 }
@@ -8060,6 +8141,32 @@ export type RequestBody = {
 | {
   "type": "issue_external_mcp_token",
   name: string,
+}
+| {
+  "type": "enable_external_mcp_internet",
+  audience: string,
+}
+| {
+  "type": "enable_managed_external_mcp",
+  audience: string,
+}
+| {
+  "type": "retry_external_mcp_internet",
+  audience: string,
+}
+| {
+  "type": "disable_external_mcp_internet"
+}
+| {
+  "type": "issue_external_mcp_internet_token",
+  name: string,
+  audience: string,
+}
+| {
+  "type": "set_external_mcp_token_internet",
+  token_id: string,
+  audience: string,
+  enabled: boolean,
 }
 | {
   "type": "rename_external_mcp_token",

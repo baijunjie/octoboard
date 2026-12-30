@@ -5,6 +5,7 @@ import { Buffer } from "node:buffer";
 import { registerHooks } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import { mock } from "node:test";
+import { deserialize, serialize } from "node:v8";
 import { signedBytes } from "../src/request.mjs";
 import { toBase64Url, utf8 } from "../src/encoding.mjs";
 
@@ -39,6 +40,7 @@ export async function signedRequest(signer, path, fields, { nonce = toBase64Url(
 /** The storage of one object. `fail` makes every later call throw, as a store that went away. */
 export function createStorage() {
   const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE test_kv (key TEXT PRIMARY KEY, value BLOB NOT NULL)");
   let alarm = null;
   const storage = {
     db,
@@ -52,6 +54,21 @@ export function createStorage() {
         }
         const rows = db.prepare(query).all(...values);
         return { toArray: () => rows.map((row) => ({ ...row })) };
+      },
+    },
+    kv: {
+      get(key) {
+        if (storage.fail) throw new Error("storage unavailable");
+        const row = db.prepare("SELECT value FROM test_kv WHERE key=?").get(key);
+        return row && deserialize(row.value);
+      },
+      put(key, value) {
+        if (storage.fail) throw new Error("storage unavailable");
+        db.prepare("INSERT OR REPLACE INTO test_kv VALUES (?,?)").run(key, serialize(value));
+      },
+      delete(key) {
+        if (storage.fail) throw new Error("storage unavailable");
+        return db.prepare("DELETE FROM test_kv WHERE key=?").run(key).changes !== 0;
       },
     },
     transactionSync(callback) {
@@ -81,15 +98,16 @@ export function createStorage() {
 /** What the scripted APNs answers. Written from Apple's documentation, not captured. */
 export const apnsAnswer = (status, body) => new Response(body ? JSON.stringify(body) : null, { status, headers: { "apns-id": "00000000-0000-0000-0000-000000000000" } });
 
-export async function createDeployment({ released = true, shipped = false, env: overrides = {} } = {}) {
-  mock.timers.enable({ apis: ["Date"], now: START });
-  const daemons = [await createSigner(), await createSigner()];
-  const phones = [await createSigner(), await createSigner()];
-  const apple = await createAppleKey();
+export async function createDeployment({ released = true, shipped = false, peer, env: overrides = {} } = {}) {
+  if (!peer) mock.timers.enable({ apis: ["Date"], now: START });
+  const daemons = peer?.daemons ?? [await createSigner(), await createSigner()];
+  const phones = peer?.phones ?? [await createSigner(), await createSigner()];
+  const apple = peer?.apple ?? await createAppleKey();
   const storage = createStorage();
   const alerts = [];
   const calls = { state: 0, limiter: 0 };
   let object;
+  let barrier = Promise.resolve();
   const deployment = {
     daemons, phones, apple, storage, alerts, calls,
     answers: [],
@@ -98,7 +116,7 @@ export async function createDeployment({ released = true, shipped = false, env: 
       PUSH_ORIGIN: ORIGIN,
       DAEMON_ADMISSION: "allowlist",
       DAEMON_KEYS: daemons.map(({ key }) => key).join("\n"),
-      TOKEN_KEY: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      TOKEN_KEY: peer?.env.TOKEN_KEY ?? toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
       APNS_ENVIRONMENT: "sandbox",
       APNS_TOPIC: TOPIC,
       APNS_TEAM_ID: "FAKETEAM01",
@@ -110,6 +128,8 @@ export async function createDeployment({ released = true, shipped = false, env: 
         // A call over RPC copies its arguments and its result.
         get: () => new Proxy({}, {
           get: (_, method) => async (...args) => {
+            // New events wait for the object's current concurrency block. Already running work can settle.
+            await barrier;
             calls.state += 1;
             return structuredClone(await object[method](...structuredClone(args)));
           },
@@ -118,7 +138,17 @@ export async function createDeployment({ released = true, shipped = false, env: 
       ...overrides,
     },
     /** Evicts the object, as the platform does between requests: only what is stored survives. */
-    restart() { object = new PushStateObject({ storage }, deployment.env); },
+    restart() {
+      barrier = Promise.resolve();
+      object = new PushStateObject({
+        storage,
+        blockConcurrencyWhile(callback) {
+          const result = Promise.resolve().then(callback);
+          barrier = result.then(() => undefined, () => undefined);
+          return result;
+        },
+      }, deployment.env, deployment.fetch);
+    },
     runAlarm: () => storage.runAlarm(object),
     advance: (span) => mock.timers.setTime(Date.now() + span * 1000),
     async fetch(url, init) {
@@ -142,7 +172,7 @@ export async function createDeployment({ released = true, shipped = false, env: 
     },
     send: (daemon, binding, { occurrence = crypto.randomUUID(), kind = "waiting", expires_at = seconds() + 3600 } = {}, options) => deployment.call(daemon, "/v1/send", { binding, occurrence, kind, expires_at }, options),
   };
-  const worker = shipped ? shippedWorker : createWorker({ released, fetch: deployment.fetch, now: () => Date.now() });
+  const worker = shipped ? shippedWorker : createWorker({ released, now: () => Date.now() });
   deployment.restart();
   return deployment;
 }

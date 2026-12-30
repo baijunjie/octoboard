@@ -524,9 +524,16 @@ async fn handle_inner(
         RequestBody::Direct { .. } => Err(direct::Refusal::Unavailable.error()),
 
         RequestBody::GetExternalMcp
+        | RequestBody::RefreshExternalMcpProfiles
         | RequestBody::SetExternalMcp { .. }
         | RequestBody::SetExternalMcpPort { .. }
         | RequestBody::IssueExternalMcpToken { .. }
+        | RequestBody::EnableExternalMcpInternet { .. }
+        | RequestBody::EnableManagedExternalMcp { .. }
+        | RequestBody::RetryExternalMcpInternet { .. }
+        | RequestBody::DisableExternalMcpInternet
+        | RequestBody::IssueExternalMcpInternetToken { .. }
+        | RequestBody::SetExternalMcpTokenInternet { .. }
         | RequestBody::RenameExternalMcpToken { .. }
         | RequestBody::RevokeExternalMcpToken { .. } => {
             anyhow::bail!("external MCP access is managed on the local control connection")

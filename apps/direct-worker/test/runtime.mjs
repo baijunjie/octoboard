@@ -1,8 +1,10 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { Rendezvous as Production } from "../src/index.mjs";
 
+import { day, replayQuarantine } from "../src/budget.mjs";
 import { upgrade } from "../src/edge.mjs";
 
-let now = 1800000001000 - 90000;
+let now = 1800000001000 - replayQuarantine;
 let mode;
 export class Rendezvous extends Production {
   clock() {
@@ -14,7 +16,7 @@ export class Rendezvous extends Production {
   }
 
   async schedule(at) {
-    const time = Date.now() + 86400000 + at - now;
+    const time = Date.now() + day + at - now;
     await super.schedule(time);
     this.scheduled = (await this.ctx.storage.getAlarm()) === time ? at : null;
   }
@@ -42,8 +44,17 @@ export class Rendezvous extends Production {
   }
 }
 
-export default {
-  fetch(request, env) {
+export default class RuntimeProbe extends WorkerEntrypoint {
+  async testTransfer(command, value) {
+    try {
+      return { reply: await this.env.DIRECT.getByName("v1").transfer(command, value) };
+    } catch (error) {
+      return { error: error.message };
+    }
+  }
+
+  fetch(request) {
+    const { env } = this;
     if (request.url.endsWith("/failures") || request.url.endsWith("/alarm") || request.url.endsWith("/loss")) return env.DIRECT.getByName("v1").fetch(request);
     if (request.url.endsWith("/clock")) {
       mode = request.headers.get("mode") ?? undefined;
@@ -53,5 +64,5 @@ export default {
     // when advancing the test clock across an edge window.
     const burst = env.TEST_OBJECT_WINDOW ? { limit: () => ({ success: true }) } : env.BURST;
     return upgrade(request, { ...env, BURST: burst, DIRECT_MODE: mode }, now);
-  },
-};
+  }
+}

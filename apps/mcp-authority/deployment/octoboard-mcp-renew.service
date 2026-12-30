@@ -1,0 +1,12 @@
+[Unit]
+Description=Rotate the isolated MCP signer certificate
+
+[Service]
+Type=oneshot
+User=octoboard-signer
+UMask=0077
+EnvironmentFile=/etc/octoboard-signer/renewal.conf
+ExecStart=/bin/sh /opt/octoboard-signer/renew.sh ${DIRECTORY} ${ZONE} ${ISSUER_ADAPTER} /opt/octoboard-signer/octoboard-mcp-authority
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,0 +1,41 @@
+services:
+  relay:
+    build:
+      context: ../../..
+      dockerfile: packages/worker-runtime/Dockerfile
+      args:
+        ARTIFACT: checkout
+        SERVICE: relay
+        RELAY_ORIGIN: ${RELAY_ORIGIN:?Set the relay WSS origin}
+        RELAY_ZONE: ${RELAY_ZONE:?Set the device DNS suffix}
+    command: ["-s", "https=*:8443"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 512m
+    ports:
+      - "${RELAY_PORT:?Set a dedicated TCP port}:8443"
+    volumes:
+      - relay-state:/state
+      - type: bind
+        source: ${RELAY_TLS_DIR:?Set an absolute certificate directory}
+        target: /run/credentials
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      RELAY_MODE: "${RELAY_MODE:-off}"
+      INGRESS_KEY: "${INGRESS_KEY:-}"
+      AUTHORITY_KEY: "${AUTHORITY_KEY:-}"
+      TRANSFER_SITE:
+      TRANSFER_KEY:
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  relay-state:

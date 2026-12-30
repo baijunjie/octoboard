@@ -1,0 +1,7 @@
+{
+  "name": "@octoboard/mcp-authority",
+  "private": true,
+  "scripts": {
+    "build": "node ../../scripts/verify/heavy.mjs cargo build --locked -p octoboard-mcp-authority"
+  }
+}

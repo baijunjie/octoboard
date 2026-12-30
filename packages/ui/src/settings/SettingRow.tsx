@@ -92,6 +92,7 @@ type SwitchChange = (value: boolean) => void | Promise<unknown>;
 export function SettingSwitch({
   inputRef,
   label,
+  labelledBy,
   isSelected,
   onChange,
   describedBy,
@@ -100,6 +101,8 @@ export function SettingSwitch({
   opensFocused,
 }: {
   label: string;
+  /** Table switches take their name from the column and row headers. */
+  labelledBy?: string;
   isSelected: boolean;
   onChange: SwitchChange;
   /** The switch's tooltip while it is available (see `Switch`); a reason it is unavailable replaces it. */
@@ -129,6 +132,7 @@ export function SettingSwitch({
     <Switch
       inputRef={inputRef}
       label={label}
+      labelledBy={labelledBy}
       describedBy={describedBy}
       unavailable={unavailable}
       tooltip={tooltip}

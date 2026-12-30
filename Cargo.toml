@@ -5,7 +5,13 @@
 # resolver is set here explicitly; without it cargo falls back to the 2015-era resolver and warns.
 [workspace]
 resolver = "2"
-members = ["apps/daemon", "apps/desktop/src-tauri", "packages/direct"]
+members = [
+    "apps/daemon",
+    "apps/desktop/src-tauri",
+    "apps/mcp-authority",
+    "packages/direct",
+    "packages/mcp-device",
+]
 
 # The version is the application's and must equal the one in `apps/desktop/package.json`, which
 # `tauri.conf.json` reads; the desktop crate's build script fails the build when they differ.

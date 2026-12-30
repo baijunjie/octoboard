@@ -37,12 +37,12 @@ const OPERATIONS = {
     fields: ["binding", "generation", "device_token"],
     run: async ({ config, state, signer, fields: { device_token: token, ...fields } }) => state.refresh(signer, fields, await sealToken(config.tokenKey, fields.binding, token)),
   },
-  "/v1/send": { fields: ["binding", "occurrence", "kind", "expires_at"], run: send },
+  "/v1/send": { fields: ["binding", "occurrence", "kind", "expires_at"], run: ({ state, signer, fields }) => state.deliver(signer, fields) },
   "/v1/revoke": { fields: ["binding"], whileDraining: true, ownLimit: "revoke", run: ({ state, signer, fields }) => state.revoke(signer, fields) },
   "/v1/status": { fields: ["binding"], whileDraining: true, run: ({ state, signer, fields }) => state.status(signer, fields) },
 };
 
-async function send({ config, state, signer, fields, fetch }) {
+export async function send({ config, state, signer, fields, fetch }) {
   const { submit, ...decided } = await state.claim(signer, fields);
   if (!submit) return decided;
   const { token, providerToken, ...claim } = submit;
@@ -65,7 +65,7 @@ async function send({ config, state, signer, fields, fetch }) {
  * Answers one request. `config` comes from `readConfig`, `state` has the operations of `PushState`, `now` gives
  * milliseconds. Anything that fails on the way to a decision is `unavailable`: nothing is allowed by default.
  */
-export async function handle(request, { config, state, rateLimiter, fetch, now }) {
+export async function handle(request, { config, state, rateLimiter, now }) {
   const { pathname: path } = new URL(request.url);
   const operation = Object.hasOwn(OPERATIONS, path) ? OPERATIONS[path] : undefined;
   if (config.mode === "off" || (config.mode === "drain" && !operation?.whileDraining)) return answer({ error: "disabled" });
@@ -81,7 +81,7 @@ export async function handle(request, { config, state, rateLimiter, fetch, now }
     if (operation.ownLimit === "pair" && !config.registration) return answer({ error: "rate_limited", retry_after: 3600 });
     const fields = parseFields(body, operation.fields);
     if (!fields) return answer({ error: "malformed" });
-    return answer(await operation.run({ config, state, signer, fields, fetch, address, now }));
+    return answer(await operation.run({ config, state, signer, fields, address, now }));
   } catch {
     // The failure's own text could quote what was being handled, so it goes nowhere.
     return answer({ error: "unavailable" });

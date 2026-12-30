@@ -131,6 +131,35 @@ it("press takes the control inside a band of the same name, not the band", async
   expect(pressed).toEqual(["fold"]);
 });
 
+it("press clicks a labelled select trigger by its full displayed value", async () => {
+  document.body.innerHTML = `
+    <label id="account-label" for="account">Switch to</label>
+    <button id="account" data-slot="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="account-value account-label">
+      <span id="account-value" data-slot="select-value">Work</span>
+    </button>`;
+  const pressed = vi.fn();
+  document.getElementById("account")!.addEventListener("click", pressed);
+  const ui = createUi(document, "en");
+  await settle(expect(ui.press("Wor")).rejects.toThrow(/Nothing to press matching Wor$/));
+  expect(pressed).not.toHaveBeenCalled();
+  await settle(ui.press("Work"));
+  expect(pressed).toHaveBeenCalledOnce();
+});
+
+it("press uses the whole name of an ordinary button with multiple labels", async () => {
+  document.body.innerHTML = `
+    <button aria-labelledby="edit-settings mcp-settings">
+      <span id="edit-settings">Edit</span><span id="mcp-settings" hidden>MCP settings</span>
+    </button>`;
+  const pressed = vi.fn();
+  document.querySelector("button")!.addEventListener("click", pressed);
+  const ui = createUi(document, "en");
+  await settle(expect(ui.press("Edit")).rejects.toThrow(/Nothing to press matching Edit/));
+  expect(pressed).not.toHaveBeenCalled();
+  await settle(ui.press("Edit MCP settings"));
+  expect(pressed).toHaveBeenCalledOnce();
+});
+
 it.each([
   ["update", "notice"],
   ["rail", "rail"],
@@ -314,6 +343,21 @@ it("pressInPanel presses the control of the panel it names and leaves the same n
   const done = createUi(document, "en").pressInPanel("terminal", "Close panel");
   await settle(done);
   expect(pressed).toEqual(["panel-terminal"]);
+});
+
+it("pressInPanel clicks the panel's labelled select trigger by its displayed value", async () => {
+  document.body.innerHTML = `
+    <button id="session">Serve the preview</button>
+    <section id="panel-processes">
+      <label id="filter-label" for="filter">Filter by session</label>
+      <button id="filter" data-slot="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="filter-value filter-label">
+        <span id="filter-value" data-slot="select-value">Serve the preview</span>
+      </button>
+    </section>`;
+  const pressed: string[] = [];
+  for (const button of document.querySelectorAll("button")) button.addEventListener("click", () => pressed.push(button.id));
+  await settle(createUi(document, "en").pressInPanel("processes", "Serve the preview"));
+  expect(pressed).toEqual(["filter"]);
 });
 
 it("pressInDiff presses the named control inside the diff renderer's shadow root", async () => {

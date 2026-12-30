@@ -20,19 +20,19 @@ test("affected consumers are combined without unrelated checks, light steps firs
 
 test("any Rust change runs the combined Rust checks, since the tests always cover the workspace", () => {
   const pair = [["cargo", "fmt", "--all", "--", "--check"], ["pnpm", "clippy:rust"], ["pnpm", "test:rust"]];
-  for (const file of ["apps/daemon/src/main.rs", "apps/desktop/src-tauri/src/lib.rs", "packages/direct/src/lib.rs", "Cargo.lock"]) {
+  for (const file of ["apps/daemon/src/main.rs", "apps/desktop/src-tauri/src/lib.rs", "packages/direct/src/lib.rs", "packages/mcp-device/src/lib.rs", "apps/mcp-authority/src/store.rs", "Cargo.lock"]) {
     assert.deepEqual(steps([file]).filter((step) => /rust/.test(step.label)).map((step) => step.cmd), pair, file);
   }
   assert.deepEqual(labels(["packages/ui/src/App.tsx"]).filter((label) => /rust/.test(label)), []);
 });
 
-test("a daemon change runs the node tests beside the daemon's scripts as a light step, and a change elsewhere does not", () => {
-  for (const file of ["apps/daemon/src/adapter/pi/extension.js", "apps/daemon/src/adapter/opencode/plugin.test.mjs", "apps/daemon/src/main.rs"]) {
+test("a daemon or device dependency change runs the node tests beside the daemon's scripts as a light step, and a change elsewhere does not", () => {
+  for (const file of ["apps/daemon/src/adapter/pi/extension.js", "apps/daemon/src/adapter/opencode/plugin.test.mjs", "apps/daemon/src/main.rs", "packages/mcp-device/src/key.rs"]) {
     const step = steps([file]).find((item) => item.label === "daemon node tests");
     assert.deepEqual(step?.cmd, ["node", "--test", DAEMON_NODE_TESTS_GLOB], file);
     assert.ok(!step.heavy, file);
   }
-  for (const file of ["packages/ui/src/App.tsx", "apps/desktop/src-tauri/src/lib.rs", "scripts/verify/steps.mjs", "apps/daemon/README.md"]) {
+  for (const file of ["apps/mcp-authority/src/store.rs", "packages/ui/src/App.tsx", "apps/desktop/src-tauri/src/lib.rs", "scripts/verify/steps.mjs", "apps/daemon/README.md"]) {
     assert.ok(!labels([file]).includes("daemon node tests"), file);
   }
 });
@@ -77,6 +77,34 @@ test("Direct contracts use the workspace install and run independently of unrela
   assert.ok(labels(["contracts/protocol/control-output.schema.json"]).includes("direct contract tests"));
 });
 
+test("portable packages are checked independently and share checks for the runtime", () => {
+  const folders = { direct: "direct-worker", push: "push-worker", relay: "mcp-relay" };
+  for (const [service, folder] of Object.entries(folders)) {
+    const selected = steps(["apps/" + folder + "/deployment/vps.json"]);
+    const check = selected.find((step) => step.label === service + " portable package");
+    assert.deepEqual(check?.cmd, ["node", "packages/worker-runtime/scripts/package.mjs", service, "--check"]);
+    assert.deepEqual(selected.filter((step) => step.label.endsWith("portable package")), [check]);
+    assert.ok(selected.some((step) => step.label === "worker runtime tests"));
+  }
+  const shared = labels(["packages/worker-runtime/src/entry.mjs"]);
+  for (const check of ["worker runtime lint", "worker runtime tests", "direct portable package", "push portable package", "relay portable package"]) {
+    assert.ok(shared.includes(check), check);
+  }
+  assert.ok(!shared.includes("application UI tests"));
+});
+
+test("MCP relay changes select its lint and tests and omit unrelated clients", () => {
+  for (const file of ["apps/mcp-relay/ingress/server.mjs", "apps/mcp-relay/src/index.mjs", "apps/mcp-relay/test/index.test.mjs"]) {
+    const checks = steps([file]);
+    assert.deepEqual(checks.map((step) => step.label), [
+      "identity check", "provider-neutral core", "registered writes", "worker runtime lint", "worker runtime tests",
+      "MCP relay lint", "MCP relay tests", "relay portable package",
+    ], file);
+    assert.equal(checks.find((item) => item.label === "MCP relay lint").cmd.at(-1), "apps/mcp-relay");
+    assert.deepEqual(checks.find((item) => item.label === "MCP relay tests").cmd, ["pnpm", "--filter", "@octoboard/mcp-relay", "test"]);
+  }
+});
+
 test("web builds precede output tests", () => {
   const web = labels(["apps/web/app/app.vue"]);
   assert.ok(web.indexOf("web build") < web.indexOf("web tests"));
@@ -116,7 +144,8 @@ test("--full lists every consumer's steps, light steps before heavy ones", () =>
   const full = checkSteps({ mode: "full" });
   assert.deepEqual(full.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "push lint", "push tests", "direct contract dependencies", "direct contract lint", "direct contract tests", "direct worker lint", "direct worker tests", "ui tests", "web build",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "worker runtime lint", "worker runtime tests", "MCP relay lint", "MCP relay tests", "relay portable package", "push lint", "push tests", "push portable package",
+    "direct contract dependencies", "direct contract lint", "direct contract tests", "direct portable package", "direct worker lint", "direct worker tests", "ui tests", "web build",
     "web tests", "docs build", "docs tests", "rust clippy", "rust tests", "ios tests",
   ]);
   const firstHeavy = full.findIndex((step) => step.heavy);

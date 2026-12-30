@@ -9,7 +9,7 @@ and per installation and 2,000 submission attempts globally per UTC day. `RELEAS
 configuration to select the mode. The runtime mode defaults to off. Missing or invalid required settings
 give 503 `disabled` without storage or delivery. Test physical-device delivery separately from the service probe.
 
-The Worker itself has no dependencies or package manifest. The public configuration leaves operator controls in Cloudflare.
+The Worker uses the shared state transfer library and has no npm dependencies or package manifest of its own. The public configuration leaves managed deployment controls in Cloudflare.
 The [push contract](../../contracts/push/contract.md) defines the wire protocol. The [signing vectors](../../contracts/push/v1-vectors.json)
 are shared with the daemon and the iOS app.
 
@@ -17,11 +17,12 @@ are shared with the daemon and the iOS app.
 
 | File | Holds |
 |---|---|
-| `src/index.mjs` | The Worker's entry, the `RELEASED` switch and the Durable Object with its purge alarm |
-| `src/service.mjs` | The six operations, the order of the checks and the error statuses |
+| `src/index.mjs` | The Worker's entry, the `RELEASED` switch and the Durable Object that owns provider dispatch, its purge alarm and private transfer RPC |
+| `src/service.mjs` | The six HTTP operations, their admission checks and response statuses, and the object's APNs send sequence |
 | `src/config.mjs` | The configuration: anything missing or malformed keeps the service off |
 | `src/request.mjs`, `src/fields.mjs` | Signatures, timestamps and the body size; the fields each operation takes |
 | `src/state.mjs` | Bindings, claimed occurrences, used nonces, budgets and the provider token, in SQLite |
+| `src/transfer.mjs` | Push snapshot sections and validation, plus final settlement before freezing ownership |
 | `src/apns.mjs` | Apple's provider token, the alert and what each of APNs' answers means |
 | `src/device-token.mjs` | Encryption of the stored device tokens |
 | `src/limits.mjs` | Every lifetime and budget |
@@ -75,10 +76,15 @@ and body logging off. Changing the token secret also changes the keyed token and
   the device token and submits a generic alert to Apple through APNs. Neither the request nor the alert
   contains device, project, session or task names, prompts, output or other session or task content.
 
+## State transfer
+
+[`src/transfer.mjs`](src/transfer.mjs) adapts Push storage to the [shared state transfer library](../../packages/worker-runtime/README.md#state-transfer). It checks that the sites have matching controls, validates the accounting and checks imported device tokens against the local token key and their binding and digest. `PushStateObject` exposes transfer commands through its private object binding. It tracks APNs dispatch until settlement. A freeze refuses while a submission is live and preserves the claims of interrupted submissions as unknown.
+
+The [transfer tests](test/transfer.test.mjs) exercise a move and its return with a scripted provider. See `docs/worker-builds.md`, “Push handoff”, for the operator flow.
+
 ## Production with Workers Builds
 
-After connecting the repository, reopen **Settings → Builds** and verify that **Include paths** contains only
-`apps/push-worker/*`. Setting the root directory alone leaves the default `*` filter in place.
+After connecting the repository, reopen **Settings → Builds** and verify both **Include paths** in the table below. Setting the root directory alone leaves the default `*` filter in place.
 Check the dedicated build token under **My Profile → API Tokens** before the first push. Keep Workers Scripts
 edit access on the intended account and the required read permissions only. Check the actual permission list
 even if the dashboard created the token automatically.
@@ -88,7 +94,7 @@ Start the [shared checklist and rollback procedure](../../docs/worker-builds.md)
 | Setting | Value |
 | --- | --- |
 | Root directory | `apps/push-worker` |
-| Include | `apps/push-worker/*` |
+| Include | `apps/push-worker/*`, `packages/worker-runtime/transfer/*` |
 | Build command | `node --test test/*.test.mjs` |
 
 1. **Keep the existing block list through rollout.** The previous code rejects `none` as an invalid key and disables the service. Keep an explicit empty string for an empty list until the new version is serving and verified. Missing settings disable the new service.
@@ -138,36 +144,27 @@ per hour. The per-address limiter uses separate buckets for pairing, enrollment 
 
 ### Local measurements and capacity estimate
 
-The final service ran in workerd 2026-09-21 under a macOS network sandbox with real Web Crypto,
-SQLite and RPC, scripted APNs and a fake edge limiter. Open registration and both 100-alert limits
-were active. The counters below use SQL cursors on the object, excluding initialization, inspection,
-alarms and cleanup. A write statement may change several rows and indexes.
+The single-site baseline ran in workerd 2026-10-01 under a macOS sandbox that denied network access. The check used real Web Crypto, SQLite and RPC, scripted APNs and a fake edge limiter. Open registration and both 100-alert limits were active. The counters below use SQL cursors on the object, excluding initialization, inspection, alarms and cleanup. A write statement may change several rows and indexes.
 
 | Operation | SQL statements | Statements writing rows | Cursor rows written |
 |---|---:|---:|---:|
 | Pair | 7 | 4 | 9 |
 | Enroll | 12 | 4 | 9 |
 | Status | 6 | 2 | 4 |
-| First accepted send including provider signing | 17 | 8 | 16 |
-| Next accepted send on a new binding | 16 | 7 | 15 |
+| First accepted send including provider signing | 18 | 8 | 16 |
+| Next accepted send on a new binding | 17 | 7 | 15 |
+| Following 98 accepted sends, combined | 1,666 | 686 | 1,470 |
 | Rejected 101st send | 9 | 2 | 4 |
 
-An enrollment costs three HTTPS requests, three object calls and 22 immediate row writes.
-An accepted send costs one HTTPS request, two object calls and one APNs request. Batching counter
-and daily reservation operations cut a warm send from 30 SQL statements to 16 with the same 15 rows.
-The provider fingerprint is reused within an object. The last 98 accepted sends wrote 1,470 rows.
+An enrollment costs three HTTPS requests, three object calls and 22 immediate row writes. An accepted send costs one HTTPS request, one object call and one APNs request. The object holds the claim, calls APNs and settles the outcome within that call. Include the wait for APNs in object duration measurements.
 
-Five paired runs of the offline check with `CHECK_COUNT=2` and `CHECK_COUNT=100` took
-0.07–0.11 s and 0.18–0.36 s of whole-process CPU (user plus system) respectively. Median paired
-difference was 0.22 s for 98 additional sends and one refusal, roughly 2.2 ms per additional send
-including the test client, instrumentation and fake provider. These local figures cannot predict
-hosted CPU percentiles or billing. Repeat online before client rollout.
+Five paired runs of the offline check with `CHECK_COUNT=2` and `CHECK_COUNT=100` used 0.09–0.11 s and 0.22–0.26 s of whole-process CPU (user plus system), respectively. The median paired difference was 0.14 s for 98 additional sends and one refusal, roughly 1.4 ms per additional send including the test client, instrumentation and scripted provider. Measure hosted CPU percentiles and billing separately.
 
 **Unmeasured capacity estimate.** The feasibility probes assumed daily Free budgets of 100,000 Worker requests,
 100,000 object requests, 100,000 rows written and 5 million rows read per day.
 Allow about 45 writes per
 registration and 25 per send including later cleanup and counter churn. At 250 registrations and
-2,000 sends that is roughly 61,250 writes, 2,750 Worker requests and 4,750 object requests. At full
+2,000 sends that is roughly 61,250 writes, 2,750 Worker requests and 2,750 object requests. At full
 personal usage the send ceiling supports 20 computers sending 100 alerts each, with at most five
 such daily allowances in the new-binding pool. This is a sizing example. Refresh, retries, failures,
 revocation, alarms, provider signing, indexes, scans, platform billing of replacements and other

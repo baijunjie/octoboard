@@ -570,6 +570,13 @@ pub fn is_private_to_user(path: &Path) -> bool {
     private_to_user(path, WRITE_RIGHTS).unwrap_or(false)
 }
 
+pub fn private_credentials_dir(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|entry| entry.is_dir())
+        && private_to_user(path, u32::MAX).unwrap_or(false)
+}
+
+pub use read_secret as read_managed_secret;
+
 pub fn read_secret(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
     let file = OpenOptions::new()

@@ -14,6 +14,57 @@ pub struct ExternalMcpToken {
     pub name: String,
     pub created_at: i64,
     pub last_used_at: Option<i64>,
+    /// Absent for a loopback-only grant. Otherwise identifies one trust destination.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub audience: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum McpInternetState {
+    SetupRequired,
+    InvalidConfiguration,
+    Disabled,
+    Connecting,
+    Online,
+    Reconnecting,
+    Replaced,
+    Refused,
+}
+
+/// A managed replacement still awaiting explicit approval.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize)]
+pub struct McpRelayDestination {
+    pub relay: String,
+    pub audience: String,
+}
+
+/// Private to the launch connection. A profile identifier conveys no authority.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize)]
+pub struct McpInternetStatus {
+    pub enabled: bool,
+    pub state: McpInternetState,
+    /// Outcome of the latest signing attempt, independent of tunnel registration.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub signing_failed: Option<bool>,
+    /// Present only while another destination of this kind is still running.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub replacement: Option<McpRelayDestination>,
+    /// The running profile can no longer be loaded from disk.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub profile_unavailable: Option<bool>,
+    pub relay: Option<String>,
+    pub audience: Option<String>,
+    /// Available only while this tunnel is registered.
+    pub address: Option<String>,
+    pub tokens: Vec<ExternalMcpToken>,
 }
 
 /// Where remote access and browser access to a daemon that follows the desktop application stand

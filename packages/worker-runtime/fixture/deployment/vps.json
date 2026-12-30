@@ -1,0 +1,3 @@
+{
+  "environment": ["PROBE_MODE", "PROBE_KEY"]
+}

@@ -1,0 +1,8 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!patches/*.patch
+!apps/mcp-relay/package.json
+!apps/mcp-relay/ingress/*.mjs
+!apps/mcp-relay/src/protocol.mjs

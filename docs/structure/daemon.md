@@ -92,8 +92,10 @@ generation and capability and reads correlated replies. Its `pairing.rs` keeps i
 issuing connection and takes scripted decisions over private stdin. Both `direct pair` and `connection` render
 terminal QR codes with `src/cli/connection.rs`'s `qr_lines`.
 `mcp` management subcommands (`src/cli/external_mcp.rs`) use the same launch-key control connection to manage
-the external listener and tokens through the desktop settings panel's private requests. Both `mcp` management
-and `direct` locate the running daemon through `find_for_access` in `src/cli/succession.rs`.
+the loopback endpoint and its tokens through private requests. Its off action also stops the internet endpoint.
+`mcp device prepare`, `prove` and `install` confirm local launch authority on that connection before delegating to
+`src/mcp/external/enrollment.rs` under the daemon user. Both `mcp` management and `direct` locate the running daemon
+through `find_for_access` in `src/cli/succession.rs`.
 `stop` first asks the running daemon what a stop would interrupt
 (`POST /stop-check`, answered by `coordinator/stop_check.rs`, which counts what the application's quit confirmation
 counts and mirrors the UI's `quitHolders`; the asking and the refusal's wording are `src/cli/stop_guard.rs`) and refuses
@@ -1369,14 +1371,26 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   image file bindings; its `forms` topic says a page takes no form and points to `ask_questions`), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
 - `src/mcp/` — the MCP servers for sessions and external connectors. The session server uses the catalogue in
   `src/session_tools/`.
-  - `external/` serves the independent loopback Streamable HTTP `/mcp` endpoint with user authority. `mod.rs` owns
-    the listener and token lifecycle and shares its token name and secret-format validation with the CLI.
-    `restore` runs at daemon startup and `manage` handles the private management
-    requests admitted by `src/server/control/mod.rs`, including `set_external_mcp_port`. The port setter reserves the
-    new listener before changing the stored port. The private `external_mcp_status` reply carries `configured_port`
-    once the port is assigned. `src/store/external_mcp.rs` persists the listener settings and token digests.
-    `catalogue.rs` explicitly selects the user tools. `tools.rs` uses the shared MCP reads and sends user operations
-    through `coordinator::handle_for_connector`, which can wait for an agent launch to finish.
+  - `external/` serves MCP with user authority through the loopback listener and a TLS passthrough tunnel.
+    `mod.rs` owns the shared router, local approval, endpoint lifecycle and bearer checks. It shares
+    local token name and secret-format validation with the CLI. `restore` runs at daemon startup and `manage`
+    handles the launch-only requests admitted by `src/server/control/mod.rs`. The port setter reserves the new
+    listener before saving its port. `src/protocol/remote_access.rs` defines the internet status in the private
+    `external_mcp_status` reply. The issuance reply pairs the new token ID with the
+    one-time secret. `manage` handles `enable_managed_external_mcp` for the desktop's single internet switch
+    and `set_external_mcp_token_internet` for changes to an individual token's TLS permission.
+    `src/store/external_mcp.rs` stores listener settings, profile approval and application grant digests.
+    A grant can also carry one approved TLS profile identity.
+    `enrollment.rs` handles device key preparation, proofs for the private authority and validated profile
+    installation. `internet.rs` reads the managed profile at startup, on explicit refresh and before approval.
+    It keeps the active profile with the running tunnel while a refreshed destination awaits approval.
+    The tunnel terminates TLS through [`packages/mcp-device/`](../../packages/mcp-device/README.md)
+    and reports signing failures separately from tunnel status. Both endpoints use the shared router in
+    `mod.rs`. Its `authorize` middleware checks the app grant and applies the daemon-wide `RemoteCalls`
+    admission budget to internet requests before dispatch.
+    `catalogue.rs` selects the user tools. `tools.rs` uses the shared MCP reads and sends writes through
+    `coordinator::handle_for_connector`. A cancelled connection releases its pending reads while accepted writes
+    run to completion in their own tasks.
   - `dispatch.rs` checks and runs one call through the same coordinator and reporting functions the control socket uses.
   - `tools/` has one file per tool or small group of related tools, named for it — for example `sessions.rs`,
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,

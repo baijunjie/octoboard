@@ -61,8 +61,9 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    strings, daemon failure wording, brand assets and code theme from (the catalogs, the provider modules, the daemon
    codes' module, the viewer's palette and image types, the UI's manifest) and by the modules its settings search
    parity test executes, the desktop scripts' language mapping, the desktop application's icon, the brand lockup its launch screen's logo is cut from, the website's slogans its taglines are drawn from, and the protocol schema (`contracts/protocol/`), which its wire types are
-   generated from. The workspace's `pnpm install --frozen-lockfile` installs the Direct contract package and `apps/direct-worker`. Scoped, quick and full checks include the Worker lint and local workerd tests when affected. The desktop release groups exclude this independently deployed service. Each Worker test suite checks its own public `wrangler.jsonc` against the allowed bindings and variables.
-   Its light steps check that installation without writing, lint the package and run its vectors. The management
+   generated from. A frozen workspace install includes the Direct contract and the Worker deployment packages.
+   Scoped, quick and full verification include the affected Direct, Push and MCP relay suites and portable package checks. Changes to any service's inputs also select the shared offline tests in `packages/worker-runtime/`. A shared runtime change selects all three service suites. The shared relay protocol cases select the JavaScript relay and Rust device tests. Desktop release groups exclude the deployment checks. The Direct contract's light steps check its installation,
+   lint the package and run its vectors. The management
    examples and peer vectors select daemon tests too. Changes to the generated control output select the contract
    tests because those validate the example replies. Light steps run first and heavy ones (UI tests, Rust builds and tests, the website
    and docs builds) last, and a failure stops the run. The website build runs before its SEO tests, and the docs build
@@ -113,8 +114,7 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    related`, and cargo module filters), falling back to a full suite where the reach cannot be traced. A file outside
    the UI package runs the UI tests that read it (`UI_READERS`), and Markdown a crate reads runs the reading modules'
    tests (`RUST_MARKDOWN_READERS`). A run for the daemon or shell keeps `--workspace` and selects test targets
-   (`CRATES`), so it reuses the workspace build. Direct alone selects `-p octoboard-direct` and runs the entire
-   crate because its loopback tests exercise several modules. Narrowed steps are never recorded as a pass of the whole.
+   (`CRATES`), so it reuses the workspace build. For changes confined to Direct, MCP device identity or MCP authority, the quick run selects the affected crates with `-p` and runs their entire suites. A change to device identity selects the authority too because it consumes the shared proof format. Narrowed steps are never recorded as a pass of the whole.
 
 ## Provider-neutral core search
 
@@ -298,7 +298,7 @@ does not call this workflow or wait for its results, except that its `linux-daem
 | `native` | `macos-26` | `pnpm verify --release --release-group native --fresh`: identity, provider-neutral core search, registered writes, desktop script tests, the daemon's node tests, rustfmt, clippy for the workspace and all targets, and tests of all workspace crates. |
 | `linux-check` | `ubuntu-latest` | `node scripts/cargo.mjs check --locked`: compile the Rust workspace with the Linux prerequisites installed. |
 | `linux-daemon` | `ubuntu-24.04`, `ubuntu-24.04-arm` | `.github/workflows/linux-daemon.yml`: clippy and tests for the daemon and Direct, on glibc in a privileged container with a writable cgroup v2 hierarchy, and tests on musl for x86_64 and aarch64, the targets the Linux release links statically. It also gates Linux releases. |
-| `windows-check`, `windows-bundle` | `windows-latest` | Native Windows checks and the unsigned installer build (see the [tooling overview](../../docs/structure/tooling.md)); the local release plan's windows group also cross-checks the same crates from the Mac. |
+| `windows-check`, `windows-bundle` | `windows-latest` | Native Windows checks cover the daemon, desktop shell, Direct and both MCP identity crates. The hosted installer job builds the unsigned bundle. The local release's Windows group cross-checks the workspace from the Mac. [Tooling overview](../../docs/structure/tooling.md) |
 
 The frontend group does not invoke `rustc`, including when identifying the toolchain for local pass stamps, so it
 does not download the pinned Rust toolchain. Desktop script tests stay on macOS because archive tests exercise its

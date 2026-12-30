@@ -14,8 +14,8 @@ This crate is a member of the repository's root Cargo workspace, alongside the d
 repository root:
 
 ```sh
-cargo build -p octoboardd           # Build the daemon.
-cargo run -p octoboardd             # Start it; it prints `octoboardd listening on 127.0.0.1:<port> with key <key>`.
+pnpm --filter @octoboard/daemon build:local  # Build the daemon without the browser UI.
+target/debug/octoboardd             # Start it; it prints `octoboardd listening on 127.0.0.1:<port> with key <key>`.
 pnpm test:rust                      # Run the Rust tests of both crates.
 ```
 

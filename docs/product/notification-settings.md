@@ -93,6 +93,12 @@ are off, push is unconfigured or delivery is working normally.
   Turning off notifications in iOS revokes all bindings on this installation. Unconfirmed removals are retried
   when reachable. Already submitted alerts may still arrive. After permission returns, each device enrolls on
   its next eligible connection.
+- When the same push service moves to another host at the same address, enrollment, renewal and new
+  alerts pause. Status checks and revocations remain available until the service freezes all requests
+  for the switch. The move preserves expiry dates and daily usage. Revoked or expired enrollments
+  stay inactive.
+- If the service cannot tell whether Apple accepted an alert, the alert still counts toward the daily
+  limit. To avoid duplicates, the service never resubmits it, even after a move. The alert may never arrive.
 - Outside a quota pause a subscribed device is announced by remote alerts alone, in front and in the background, under the daemon's own
   notification settings. The app raises no local notification for it. In front, an alert is left out only when it is
   about the session on screen. Other devices keep the local notifications above.

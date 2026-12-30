@@ -631,6 +631,14 @@ CREATE TABLE external_mcp_tokens (
     };
 }
 
+// Existing grants remain loopback-only. A null destination disables internet access.
+macro_rules! internet_mcp_columns {
+    () => {
+        "ALTER TABLE external_mcp ADD COLUMN internet_audience TEXT;
+         ALTER TABLE external_mcp_tokens ADD COLUMN audience TEXT;"
+    };
+}
+
 /// The steps that bring a database up to [`SCHEMA_VERSION`]: `MIGRATIONS[n - 1]` takes a database
 /// at version `n` to version `n + 1`. Each is a batch of SQL that runs in the one transaction of
 /// the whole migration, with foreign keys off, and leaves exactly the shape `SCHEMA` creates (a
@@ -889,13 +897,17 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
     ),
     // 15 to 16: user-issued credentials for the external MCP listener.
     external_mcp_tables!(),
-    // 16 to 17: the session that created a memory entry.
-    "ALTER TABLE memories ADD COLUMN creator_session_id TEXT;",
+    // 16 to 17: the creator of a memory entry and scoped internet access to MCP.
+    concat!(
+        "ALTER TABLE memories ADD COLUMN creator_session_id TEXT;",
+        internet_mcp_columns!()
+    ),
 ];
 
 /// Every table, index and trigger of the current schema.
 pub(super) const SCHEMA: &str = concat!(
     external_mcp_tables!(),
+    internet_mcp_columns!(),
     direct_tables!(),
     r#"
 CREATE TABLE hosts (

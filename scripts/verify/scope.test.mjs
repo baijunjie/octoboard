@@ -7,15 +7,15 @@ import { test } from "node:test";
 import { SOURCES } from "../../apps/ios/scripts/status-glyphs.mjs";
 import { uiImportClosure } from "./ui-imports.mjs";
 import {
-  ALL_PACKAGES, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, MENU_KEYS_FILE, matchingRules, planScope, PROTOCOL_SCHEMA, DAEMON_READS_DIRECT, WORKER_READS_DIRECT, DIRECT_BUILD_INPUTS, DIRECT_READS_PROTOCOL, PUSH_READS_CONTRACT, RULES, SWEEP_SHARED, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, DESKTOP_READS_UI, UI_READS_DAEMON, UI_READS_ELSEWHERE,
+  ALL_PACKAGES, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, MENU_KEYS_FILE, matchingRules, planScope, PROTOCOL_SCHEMA, DAEMON_READS_DIRECT, WORKER_READS_DIRECT, DIRECT_BUILD_INPUTS, DIRECT_READS_PROTOCOL, PUSH_READS_CONTRACT, RELAY_READS_DEVICE, RUNTIME_READS_BINDINGS, RUNTIME_READS_DEPLOYMENT, RULES, SWEEP_SHARED, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, DESKTOP_READS_UI, UI_READS_DAEMON, UI_READS_ELSEWHERE,
   UI_IMPORTS_NATIVE, UI_READS_NATIVE, VERIFY_READS_CRATES, VERIFY_READS_DOCS, VERIFY_READS_IOS, VERIFY_READS_UI, IOS_IMPORTS_DESKTOP, IOS_READS_DAEMON, IOS_READS_NATIVE, IOS_READS_BRANDING, IOS_READS_WEB, IOS_CONTEXT_USAGE, IOS_SESSION_MARK, IOS_ACCOUNT_USAGE, IOS_LIVE_MARKDOWN, IOS_ERROR_PORTS, IOS_MESSAGE_QUEUE, IOS_TEXT_MARKDOWN, IOS_TERMINAL_LINKS, IOS_READS_UI, IOS_SETTINGS_SEARCH, WEB_IMPORTS_FROM_UI, WEB_READS_DOCS, WEB_READS_PUSH, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, WIRE_PROTOCOL,
 } from "./scope.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const mode = (files, options) => planScope(files, options).mode;
-const JS = ["verify", "ui", "web", "docs", "desktop", "ios", "push", "direct-contracts", "direct", "direct-worker"];
-const RUST = ["daemon", "native", "direct"];
+const JS = ["verify", "ui", "web", "docs", "desktop", "ios", "push", "direct-contracts", "direct", "direct-worker", "worker-runtime", "mcp-relay"];
+const RUST = ["daemon", "native", "direct", "mcp-device", "mcp-authority"];
 
 // One case per rule (a rule with several matchers has one per matcher worth distinguishing): the file
 // and the packages and builds it selects.
@@ -43,13 +43,25 @@ const CASES = [
   ["packages/direct/include/octoboard_direct.h", ["ios", "direct"]],
   ["packages/direct/scripts/build.mjs", ["ios", "direct"]],
   ["packages/direct/package.json", ["ios", "direct"]],
-  ["packages/direct/Cargo.toml", ["verify", "daemon", "native", "ios", "direct"]],
+  ["packages/direct/Cargo.toml", ["verify", "daemon", "native", "ios", "direct", "mcp-device", "mcp-authority"]],
   ["packages/direct/README.md", []],
+  ["packages/mcp-device/src/key.rs", ["daemon", "mcp-device", "mcp-authority"]],
+  ["packages/mcp-device/testdata/relay_cases.json", ["verify", "daemon", "worker-runtime", "mcp-relay", "mcp-device", "mcp-authority"]],
+  ["apps/mcp-authority/src/store.rs", ["mcp-authority"]],
+  ["packages/mcp-device/Cargo.toml", ["verify", ...RUST]],
+  ["apps/mcp-authority/Cargo.toml", ["verify", ...RUST]],
   ["apps/ios/scripts/push-config.mjs", ["desktop", "ios"]],
-  ["apps/push-worker/wrangler.jsonc", ["push"]],
-  ["apps/direct-worker/wrangler.jsonc", ["direct-worker"]],
-  ["apps/push-worker/src/index.mjs", ["push"]],
-  ["apps/push-worker/src/limits.mjs", ["verify", "web", "push"]],
+  ["apps/push-worker/wrangler.jsonc", ["push", "worker-runtime"]],
+  ["apps/push-worker/deployment/vps.json", ["verify", "push", "worker-runtime"]],
+  ["apps/direct-worker/deployment/vps.json", ["verify", "direct-worker", "worker-runtime"]],
+  ["packages/worker-runtime/src/entry.mjs", ["push", "direct-worker", "worker-runtime", "mcp-relay"]],
+  ["apps/mcp-relay/src/protocol.mjs", ["verify", "push", "direct-worker", "worker-runtime", "mcp-relay"]],
+  ["apps/mcp-relay/src/index.mjs", ["worker-runtime", "mcp-relay"]],
+  ["apps/mcp-relay/ingress/server.mjs", ["worker-runtime", "mcp-relay"]],
+  ["apps/mcp-relay/deployment/vps.json", ["verify", "worker-runtime", "mcp-relay"]],
+  ["apps/direct-worker/wrangler.jsonc", ["direct-worker", "worker-runtime"]],
+  ["apps/push-worker/src/index.mjs", ["push", "worker-runtime"]],
+  ["apps/push-worker/src/limits.mjs", ["verify", "web", "push", "worker-runtime"]],
   ["apps/ios/scripts/generate.mjs", ["ios"]],
   ["apps/desktop/package.json", ["ui", "desktop", "native"], ["ui"]],
   ["Cargo.toml", RUST],
@@ -91,6 +103,7 @@ const CASES = [
   ["assets/branding/logo.svg", []],
   ["assets/branding/logo-brand-h.png", ["verify", "ios"]],
   [".github/workflows/quality.yml", []],
+  [".github/workflows/coolify.yml", ["verify", "push", "direct-worker", "worker-runtime", "mcp-relay"]],
   ["CLAUDE.md", []],
   ["AGENTS.md", []],
   ["packages/ui/src/i18n/matchLanguage.ts", ["verify", "ui", "web", "ios"]],
@@ -100,13 +113,13 @@ const CASES = [
   ["packages/ui/src/gallery/scenario.ts", ["ui"]],
   ["apps/daemon/PROTOCOL.md", ["verify", "daemon"]],
   ["apps/daemon/src/protocol/requests.rs", ["verify", "ui", "daemon"]],
-  ["contracts/push/v1-vectors.json", ["verify", "daemon", "ios", "push"]],
+  ["contracts/push/v1-vectors.json", ["verify", "daemon", "ios", "push", "worker-runtime"]],
   ["contracts/direct/v1/wire.schema.json", ["direct-contracts"]],
   ["contracts/direct/v1/vectors.mjs", ["direct-contracts"]],
   ["contracts/direct/v1/management.json", ["verify", "ui", "daemon", "direct-contracts"]],
   ["contracts/direct/v1/default-origin.txt", ["verify", "ui", "daemon", "direct-contracts"]],
-  ["contracts/direct/v1/vectors.json", ["verify", "daemon", "ios", "direct-contracts", "direct", "direct-worker"]],
-  ["apps/direct-worker/src/index.mjs", ["direct-worker"]],
+  ["contracts/direct/v1/vectors.json", ["verify", "daemon", "ios", "direct-contracts", "direct", "direct-worker", "worker-runtime"]],
+  ["apps/direct-worker/src/index.mjs", ["direct-worker", "worker-runtime"]],
   ["contracts/protocol/control-output.schema.json", ["verify", "daemon", "ios", "direct-contracts"]],
   ["contracts/protocol/control-input.schema.json", ["verify", "daemon", "ios"]],
   ["contracts/protocol/released/release.json", ["verify", "daemon", "ios"]],
@@ -233,7 +246,7 @@ test("the menu keys select the shell only when the caller reports a change to th
 });
 
 // Every relation list, so a new one is added in one place.
-const RELATION_LISTS = [WEB_IMPORTS_FROM_UI, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, DESKTOP_READS_UI, SWEEP_SHARED, WIRE_PROTOCOL, PROTOCOL_SCHEMA, DAEMON_READS_DIRECT, WORKER_READS_DIRECT, DIRECT_BUILD_INPUTS, DIRECT_READS_PROTOCOL, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, UI_READS_DAEMON, UI_READS_NATIVE, UI_READS_ELSEWHERE, VERIFY_READS_UI, VERIFY_READS_IOS, VERIFY_READS_DOCS, VERIFY_READS_CRATES, UI_IMPORTS_NATIVE, WEB_READS_DOCS, WEB_READS_PUSH, IOS_READS_UI, IOS_IMPORTS_DESKTOP, IOS_READS_NATIVE, IOS_READS_BRANDING, IOS_READS_WEB, IOS_READS_DAEMON, PUSH_READS_CONTRACT];
+const RELATION_LISTS = [WEB_IMPORTS_FROM_UI, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, DESKTOP_READS_UI, SWEEP_SHARED, WIRE_PROTOCOL, PROTOCOL_SCHEMA, DAEMON_READS_DIRECT, WORKER_READS_DIRECT, DIRECT_BUILD_INPUTS, DIRECT_READS_PROTOCOL, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, UI_READS_DAEMON, UI_READS_NATIVE, UI_READS_ELSEWHERE, VERIFY_READS_UI, VERIFY_READS_IOS, VERIFY_READS_DOCS, VERIFY_READS_CRATES, UI_IMPORTS_NATIVE, WEB_READS_DOCS, WEB_READS_PUSH, IOS_READS_UI, IOS_IMPORTS_DESKTOP, IOS_READS_NATIVE, IOS_READS_BRANDING, IOS_READS_WEB, IOS_READS_DAEMON, PUSH_READS_CONTRACT, RELAY_READS_DEVICE, RUNTIME_READS_BINDINGS, RUNTIME_READS_DEPLOYMENT];
 
 test("every file named in a relation list selects verify, so these tests run when it changes", () => {
   for (const file of RELATION_LISTS.flat()) assert.ok(planScope([file]).packages.includes("verify"), file);

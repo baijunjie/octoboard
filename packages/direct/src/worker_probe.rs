@@ -45,18 +45,22 @@ async fn main() {
     let mut args = std::env::args().skip(1);
     let origin = args.next().expect("expected wss://direct.test:<port>");
     let path = args.next().expect("expected the path to the test root DER");
-    let lan = match args.next().as_deref() {
-        None => false,
-        Some("--lan") => true,
-        _ => panic!("expected --lan or no further arguments"),
+    let (lan, handoffs) = match args.next().as_deref() {
+        None => (false, 0),
+        Some("--lan") => (true, 0),
+        Some("--handoff") => (false, 2),
+        _ => panic!("expected --lan, --handoff or no further arguments"),
     };
     assert!(args.next().is_none());
     if lan {
         lan::TEST_LOCAL
-            .scope(std::net::Ipv4Addr::LOCALHOST, run(origin, path, true))
+            .scope(
+                std::net::Ipv4Addr::LOCALHOST,
+                run(origin, path, true, handoffs),
+            )
             .await;
     } else {
-        run(origin, path, false).await;
+        run(origin, path, false, handoffs).await;
     }
 }
 
@@ -77,7 +81,7 @@ async fn fixture(root: rustls::pki_types::CertificateDer<'static>, lan: bool) ->
     network
 }
 
-async fn run(origin: String, path: String, lan: bool) {
+async fn run(origin: String, path: String, lan: bool, handoffs: usize) {
     let root = rustls::pki_types::CertificateDer::from(std::fs::read(path).unwrap());
     let network = fixture(root.clone(), lan).await;
     let private = Registration::generate_identity().unwrap();
@@ -137,24 +141,50 @@ async fn run(origin: String, path: String, lan: bool) {
     )
     .unwrap();
     *store.0.lock().unwrap() = Some(saved);
-    let mut mail = reg.register(&*network, &token).await.unwrap();
-    let (server, connected) = within(async {
-        tokio::join!(
-            reg.accept(&mut *mail, &*network, &store, token.child_token()),
-            client.reconnect(grant, token.child_token())
-        )
+    for step in 0..=handoffs {
+        let mut mail = reg.register(&*network, &token).await.unwrap();
+        let (server, connected) = within(async {
+            tokio::join!(
+                reg.accept(&mut *mail, &*network, &store, token.child_token()),
+                client.reconnect(grant.clone(), token.child_token())
+            )
+        })
+        .await;
+        let Incoming::Ready(server) = server.unwrap() else {
+            panic!()
+        };
+        let session = connected.unwrap();
+        exchange(&*session, &server.connection).await;
+        if step < handoffs {
+            // Keep the mailbox and the authenticated QUIC session open across the operator's cutover.
+            println!(
+                "Handoff {} ready. Switch the origin, then enter resume.",
+                step + 1
+            );
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line).unwrap();
+            assert!(line.trim() == "resume");
+            exchange(&*session, &server.connection).await;
+            println!("Existing connection survived handoff {}.", step + 1);
+        }
+        session.close();
+    }
+}
+
+async fn exchange(session: &dyn Session, server: &Connection) {
+    use tokio::io::AsyncWriteExt;
+    within(async {
+        let mut stream = session.open().await.unwrap();
+        stream.write_all(b"direct").await.unwrap();
+        let (_, mut reader) = server.accept().await.unwrap();
+        let mut data = [0; 6];
+        let mut remaining = &mut data[..];
+        while !remaining.is_empty() {
+            let read = reader.read(remaining).await.unwrap().unwrap();
+            assert_ne!(read, 0);
+            remaining = &mut remaining[read..];
+        }
+        assert_eq!(&data, b"direct");
     })
     .await;
-    let Incoming::Ready(server) = server.unwrap() else {
-        panic!()
-    };
-    drop(mail);
-    let session = connected.unwrap();
-    use tokio::io::AsyncWriteExt;
-    let mut stream = session.open().await.unwrap();
-    stream.write_all(b"direct").await.unwrap();
-    let (_, mut reader) = within(server.connection.accept()).await.unwrap();
-    let mut data = [0; 6];
-    assert_eq!(within(reader.read(&mut data)).await.unwrap(), Some(6));
-    assert_eq!(&data, b"direct");
 }

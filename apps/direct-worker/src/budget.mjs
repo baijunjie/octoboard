@@ -1,9 +1,27 @@
 import { digest, Refusal } from "./wire.mjs";
 
 export const hour = 3600000;
-const day = 24 * hour;
+export const day = 24 * hour;
+export const replayQuarantine = 90000;
+export const limits = {
+  room: { computer: 24, client: 100 }, hourly: 60,
+  source: { attempts: 500, rooms: 96 }, group: { attempts: 900, rooms: 192 },
+};
+
+export function createWindows(sql) {
+  sql.exec("CREATE TABLE IF NOT EXISTS windows (id TEXT PRIMARY KEY, until INTEGER, data TEXT) WITHOUT ROWID");
+}
 // Free writes minus the shared push reserve, failed dials and cleanup margin.
 const maxDaily = Math.floor((100000 - 61250 - 1500 - 1250) / 8);
+
+export function allowances(cap = maxDaily) {
+  const hosts = Math.ceil(cap / 3);
+  return { computer: hosts, client: cap - hosts, failed: 500 };
+}
+
+export function roomExpiry(reset, at) {
+  return Math.max(reset, at + hour);
+}
 
 export function validDaily(value) {
   return /^[1-9]\d{0,3}$/.test(value) && Number(value) <= maxDaily;
@@ -23,14 +41,20 @@ function windowLimit(times, now, window, count) {
 // Keep one row per IPv4 or IPv6 /48 and one per room. An hourly scan avoids maintaining
 // an expiry index on every update. Logical expiry is enforced on every read.
 export class Budget {
-  constructor(storage, now) {
+  constructor(storage, now, recovering = false) {
     this.sql = storage.sql;
     const restored = this.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='windows'").toArray().length;
-    this.sql.exec("CREATE TABLE IF NOT EXISTS windows (id TEXT PRIMARY KEY, until INTEGER, data TEXT) WITHOUT ROWID");
+    createWindows(this.sql);
     this.kv = storage.kv;
-    this.lost = !restored || !this.kv.get("guard");
+    const guard = this.kv.get("guard");
+    this.lost = !restored || !guard;
     if (this.lost) {
-      this.kv.put("guard", { start: now + 90000, last: now, day: -1, computer: 0, client: 0, failed: 0 });
+      // Losing a window loses per-source and per-room usage as well as nonces. Only a new store can
+      // start with an empty allowance after quarantine. Otherwise wait out every affected window.
+      const last = Math.max(now, guard?.last ?? now);
+      const reset = (Math.floor(last / day) + 1) * day;
+      const start = restored || guard || recovering ? Math.max(reset, last + hour) : last + replayQuarantine;
+      this.kv.put("guard", { day: -1, computer: 0, client: 0, failed: 0, ...guard, start, last });
     }
     this.last = this.kv.get("guard").last;
   }
@@ -38,7 +62,7 @@ export class Budget {
   time(now) {
     if (now < this.last - 1000) {
       const guard = this.kv.get("guard");
-      this.kv.put("guard", { ...guard, start: this.last + 90000 });
+      this.kv.put("guard", { ...guard, start: Math.max(guard.start, this.last + replayQuarantine) });
     }
     this.last = Math.max(now, this.last);
     return this.last;
@@ -66,7 +90,7 @@ export class Budget {
   // against their own pool, indexed by client key within the source row.
   prepare(a, source, now, cap, wide) {
     const guard = this.kv.get("guard");
-    if (!guard || ![guard.start, guard.last, guard.day, guard.computer, guard.client, guard.failed].every(Number.isSafeInteger)) limited(90000);
+    if (!guard || ![guard.start, guard.last, guard.day, guard.computer, guard.client, guard.failed].every(Number.isSafeInteger)) limited(replayQuarantine);
     if (now < guard.start) limited(guard.start - now);
     const today = Math.floor(now / day);
     const reset = (today + 1) * day;
@@ -93,31 +117,30 @@ export class Budget {
     if (recent.some((entry) => entry.nonce === nonce)) throw new Refusal("replay", 409);
     return (failed = false) => {
       const pool = failed ? "failed" : a.role;
-      const hosts = Math.ceil(cap / 3);
-      const allowance = { computer: hosts, client: cap - hosts, failed: 500 }[pool];
-      const full = guard[pool] >= allowance || stats.count >= 500 || group.count >= 900;
+      const allowance = allowances(cap)[pool];
+      const full = guard[pool] >= allowance || stats.count >= limits.source.attempts || group.count >= limits.group.attempts;
       if (failed) {
         // A saturated accounting window must not change the actual dial result.
         const attempts = stats.failures.filter((item) => item.key === key);
-        if (full || attempts.length >= 60 || attempts.filter(({ at }) => at > now - 60000).length >= 6
+        if (full || attempts.length >= limits.hourly || attempts.filter(({ at }) => at > now - 60000).length >= 6
           || stats.times.length >= 30 || stats.times.filter((at) => at > now - 10000).length >= 5) return false;
         stats.failures.push({ at: now, key });
       } else {
         const first = pool === "computer" && !usage.computer;
-        if (full || usage[pool] >= (pool === "computer" ? 24 : 100)
-          || (first && (stats.rooms >= 96 || group.rooms >= 192))) limited(reset - now);
+        if (full || usage[pool] >= limits.room[pool]
+          || (first && (stats.rooms >= limits.source.rooms || group.rooms >= limits.group.rooms))) limited(reset - now);
         windowLimit(stats.times, now, 10000, 5);
         windowLimit(stats.times, now, 60000, 30);
         const times = recent.filter(({ role }) => role === pool).map(({ at }) => at);
         windowLimit(times, now, 60000, 6);
-        windowLimit(times, now, hour, 60);
+        windowLimit(times, now, hour, limits.hourly);
         if (first) {
           stats.rooms++;
           group.rooms++;
         }
         usage[pool]++;
         usage.recent = [...recent, { at: now, nonce, role: pool }];
-        this.save(room, Math.max(reset, now + hour), usage);
+        this.save(room, roomExpiry(reset, now), usage);
       }
       group.count++;
       stats.times.push(now);

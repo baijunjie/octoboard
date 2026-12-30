@@ -5,11 +5,12 @@
 // (a rule can therefore make a Markdown file count, as `DAEMON_READS_MARKDOWN` does).
 //
 // Packages: `verify` is this command's own code, hook scripts and the tests of the scripts directory;
-// `daemon`, `native` and `direct` share the Rust steps and one workspace feature set.
+// `daemon`, `native`, `direct`, `mcp-device` and `mcp-authority` share the Rust steps and one workspace feature set.
 // `direct` lints the iOS packaging script. `daemon` runs the `node:test` files beside the JavaScript the daemon compiles in (`apps/daemon/src/**/*.test.mjs`),
 // which its own rule selects with the rest of the crate's directory. `ios` is the iOS app. `push` is the push
 // service. `direct-contracts` checks the versioned Direct schema and test vectors. `direct-worker` covers the
 // separately deployed rendezvous service and its offline workerd tests outside application release groups.
+// `mcp-relay` checks the relay and TCP ingress. `worker-runtime` packages all three services.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,6 +99,17 @@ export const PROTOCOL_SCHEMA = ["contracts/protocol/"];
 export const DIRECT_BUILD_INPUTS = ["packages/ui/scripts/generate-licenses.mjs", "apps/ios/project.yml"];
 export const DIRECT_READS_PROTOCOL = ["contracts/protocol/control-output.schema.json"];
 export const WORKER_READS_DIRECT = ["contracts/direct/v1/vectors.json"];
+// The JS relay and Rust device check the same WebSocket frame, origin and flow-control cases.
+export const RELAY_READS_DEVICE = ["packages/mcp-device/testdata/relay_cases.json"];
+export const RUNTIME_READS_DEPLOYMENT = [
+  ".github/workflows/coolify.yml",
+  "apps/mcp-relay/src/protocol.mjs",
+];
+export const RUNTIME_READS_BINDINGS = [
+  "apps/direct-worker/deployment/vps.json",
+  "apps/push-worker/deployment/vps.json",
+  "apps/mcp-relay/deployment/vps.json",
+];
 export const DAEMON_READS_DIRECT = ["contracts/direct/v1/vectors.json", "contracts/direct/v1/management.json", "contracts/direct/v1/default-origin.txt"];
 
 // The signing vectors of the push contract, which a test of the push service holds its own signatures to.
@@ -266,7 +278,7 @@ export const IOS_READS_WEB = ["apps/web/i18n/locales/"];
 export const IOS_READS_DAEMON = ["apps/daemon/testdata/session_title_cases.json", "apps/daemon/testdata/connector_field_cases.json", "apps/daemon/testdata/transfer_scope_cases.json", "apps/daemon/testdata/opening_account_cases.json", "apps/daemon/testdata/blank_prompt_cases.json"];
 // A verify test (`rerun.test.mjs`) reads the reporter that shares `REPORT_ENV` with `rerun.mjs`.
 export const VERIFY_READS_UI = ["packages/ui/src/test/failedFilesReporter.ts"];
-export const VERIFY_READS_CRATES = ["apps/daemon/Cargo.toml", "apps/desktop/src-tauri/Cargo.toml", "packages/direct/Cargo.toml"];
+export const VERIFY_READS_CRATES = ["apps/daemon/Cargo.toml", "apps/desktop/src-tauri/Cargo.toml", "packages/direct/Cargo.toml", "packages/mcp-device/Cargo.toml", "apps/mcp-authority/Cargo.toml"];
 // A verify test (`scope.test.mjs`) imports the iOS app's status glyph generator, with what it imports, to hold
 // `IOS_READS_UI` to the UI sources it names.
 export const VERIFY_READS_IOS = ["apps/ios/scripts/status-glyphs.mjs", "apps/ios/scripts/brand-assets.mjs"];
@@ -277,11 +289,11 @@ export const VERIFY_READS_IOS = ["apps/ios/scripts/status-glyphs.mjs", "apps/ios
 // check fails on a document an exception names that is not listed here.
 export const VERIFY_READS_DOCS = ["docs/product/launching-agents.md", "docs/product/files-octoboard-owns.md"];
 
-export const ALL_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "daemon", "native", "ios", "push", "direct-contracts", "direct", "direct-worker"];
+export const ALL_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "daemon", "native", "ios", "push", "direct-contracts", "direct", "direct-worker", "worker-runtime", "mcp-relay", "mcp-device", "mcp-authority"];
 // The iOS app counts as a JavaScript package too: its generator and build scripts are linted, and the generator loads the
 // UI's modules through Vite.
-const JS_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "ios", "push", "direct-contracts", "direct", "direct-worker"];
-export const RUST_PACKAGES = ["daemon", "native", "direct"];
+const JS_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "ios", "push", "direct-contracts", "direct", "direct-worker", "worker-runtime", "mcp-relay"];
+export const RUST_PACKAGES = ["daemon", "native", "direct", "mcp-device", "mcp-authority"];
 
 // `match` entries are a prefix (ending in "/"), an exact path or a RegExp. A source rule names its own
 // directory with a pattern that leaves Markdown out, since documentation is read by no check.
@@ -293,6 +305,8 @@ export const RULES = [
   // for it would run their full suites in a quick run whenever it changes.
   { match: ["scripts/verify/", "scripts/verify.mjs", "scripts/hooks/", "scripts/lib/", "scripts/format-staged.mjs", "scripts/pre-push.mjs"], consumers: ["verify"], why: "the verification command, the hook scripts, the shared script libraries and their tests (the two top-level hook paths are forwarding stubs for older installed hooks)" },
   { match: [notMarkdown("packages/ui/")], consumers: ["ui"], why: "the UI package" },
+  { match: [notMarkdown("packages/mcp-device/")], consumers: ["daemon", "mcp-device", "mcp-authority"], why: "the daemon terminates tunneled TLS and shares device proofs with the registry" },
+  { match: [notMarkdown("apps/mcp-authority/")], consumers: ["mcp-authority"], why: "the private MCP registry" },
   { match: [notMarkdown("packages/direct/")], consumers: ["ios", "direct"], why: "the shared Rust transport and its iOS packaging script" },
   { match: [notMarkdown("apps/web/")], consumers: ["web"], why: "the website" },
   // The docs' pages are Markdown the docs build reads, so its content directory is matched whole.
@@ -301,9 +315,14 @@ export const RULES = [
   { match: [notMarkdown("apps/desktop/src-tauri/")], consumers: ["native"], why: "the desktop shell crate" },
   { match: ["apps/desktop/scripts/"], consumers: ["desktop"], why: "the desktop build and release scripts and their tests" },
   { match: [notMarkdown("apps/ios/")], consumers: ["ios"], why: "the iOS app: its Swift sources, project manifest, String Catalog and scripts" },
-  { match: [notMarkdown("apps/direct-worker/")], consumers: ["direct-worker"], why: "the Direct rendezvous service" },
-  { match: WORKER_READS_DIRECT, consumers: ["verify", "direct-worker"], why: "the rendezvous service checks signed exchanges and refusals" },
-  { match: [notMarkdown("apps/push-worker/")], consumers: ["push"], why: "the push service" },
+  { match: RUNTIME_READS_BINDINGS, consumers: ["verify", "worker-runtime"], why: "the Compose parity tests read the runtime binding list of each service" },
+  { match: RUNTIME_READS_DEPLOYMENT, consumers: ["verify", "push", "direct-worker", "worker-runtime", "mcp-relay"], why: "the portable packager validates the relay settings and the deployment tests check the automatic deployment workflow" },
+  { match: [notMarkdown("packages/worker-runtime/")], consumers: ["push", "direct-worker", "worker-runtime", "mcp-relay"], why: "the portable packager and VPS boundary are shared by all independently deployed Workers" },
+  { match: [notMarkdown("apps/mcp-relay/")], consumers: ["mcp-relay", "worker-runtime"], why: "the MCP relay, its TCP ingress and portable package" },
+  { match: [notMarkdown("apps/direct-worker/")], consumers: ["direct-worker", "worker-runtime"], why: "the Direct rendezvous service and portable package checks that bundle its sources and bindings" },
+  { match: RELAY_READS_DEVICE, consumers: ["verify", "mcp-relay", "worker-runtime"], why: "the relay checks the device tunnel protocol cases" },
+  { match: WORKER_READS_DIRECT, consumers: ["verify", "direct-worker", "worker-runtime"], why: "the rendezvous service checks signed exchanges and refusals" },
+  { match: [notMarkdown("apps/push-worker/")], consumers: ["push", "worker-runtime"], why: "the push service and portable package checks that bundle its sources and bindings" },
   { match: ["apps/desktop/package.json"], consumers: ["desktop", "native", "ui"], builds: ["ui"], why: "its scripts are the desktop scripts' commands, `tauri.conf.json` runs them as the shell's build commands, and its version is the application's, which the shell's build script checks and the UI's `vite.config.ts` builds in as the page's own version" },
 
   // Cargo features unify across workspace members, so a member manifest can affect every crate.
@@ -341,7 +360,7 @@ export const RULES = [
   { match: DIRECT_READS_PROTOCOL, consumers: ["verify", "direct-contracts"], why: "the Direct protocol tests validate the management examples against the generated output schema" },
   { match: ["contracts/direct/v1/management.json"], consumers: ["verify", "ui"], why: "the Access gallery and interaction tests use the Direct management replies" },
   { match: DAEMON_READS_DIRECT, consumers: ["verify", "daemon"], why: "the daemon includes the default origin and its tests read the Direct peer vectors, render the management replies and check the authorization cases" },
-  { match: PUSH_READS_CONTRACT, consumers: ["verify", "daemon", "ios", "push"], why: "the daemon, iOS client and push service check the shared signing vectors" },
+  { match: PUSH_READS_CONTRACT, consumers: ["verify", "daemon", "ios", "push", "worker-runtime"], why: "the daemon, iOS client and push service check the shared signing vectors" },
   { match: DESKTOP_CONTRACT, consumers: ["verify", "ui", "native"], why: "the UI side of the contract with the desktop shell" },
   { match: SWEEP_SHARED, consumers: ["verify", "ui"], why: "the UI's gallery sweep, which its tests run, imports it" },
   { match: DAEMON_READS_UI, consumers: ["verify", "ui", "daemon"], why: "a daemon test parses it" },

@@ -8252,16 +8252,22 @@ extension ControlOutput {
       /// The saved port when the listener cannot serve there. Never a URL to connect to.
       public var unavailablePort: Int?
       public var tokens: [ControlOutput.ExternalMcpToken]
+      /// Absent on daemons without internet access support.
+      public var internet: ControlOutput.McpInternetStatus?
       public var secret: String?
+      /// Only on issuance, to stop offering the configuration after revocation.
+      public var issuedTokenId: String?
 
-      public init(id: String? = nil, enabled: Bool, address: String? = nil, configuredPort: Int? = nil, unavailablePort: Int? = nil, tokens: [ControlOutput.ExternalMcpToken], secret: String? = nil) {
+      public init(id: String? = nil, enabled: Bool, address: String? = nil, configuredPort: Int? = nil, unavailablePort: Int? = nil, tokens: [ControlOutput.ExternalMcpToken], internet: ControlOutput.McpInternetStatus? = nil, secret: String? = nil, issuedTokenId: String? = nil) {
         self.id = id
         self.enabled = enabled
         self.address = address
         self.configuredPort = configuredPort
         self.unavailablePort = unavailablePort
         self.tokens = tokens
+        self.internet = internet
         self.secret = secret
+        self.issuedTokenId = issuedTokenId
       }
 
       enum CodingKeys: String, CodingKey {
@@ -8271,7 +8277,9 @@ extension ControlOutput {
         case configuredPort = "configured_port"
         case unavailablePort = "unavailable_port"
         case tokens
+        case internet
         case secret
+        case issuedTokenId = "issued_token_id"
       }
 
       public init(from decoder: any Decoder) throws {
@@ -8282,7 +8290,9 @@ extension ControlOutput {
         self.configuredPort = try container.decodeIfPresent(Int.self, forKey: .configuredPort)
         self.unavailablePort = try container.decodeIfPresent(Int.self, forKey: .unavailablePort)
         self.tokens = try container.decode([ControlOutput.ExternalMcpToken].self, forKey: .tokens)
+        self.internet = try container.decodeIfPresent(ControlOutput.McpInternetStatus.self, forKey: .internet)
         self.secret = try container.decodeIfPresent(String.self, forKey: .secret)
+        self.issuedTokenId = try container.decodeIfPresent(String.self, forKey: .issuedTokenId)
       }
 
       public func encode(to encoder: any Encoder) throws {
@@ -8293,7 +8303,9 @@ extension ControlOutput {
         try container.encodeIfPresent(configuredPort, forKey: .configuredPort)
         try container.encodeIfPresent(unavailablePort, forKey: .unavailablePort)
         try container.encode(tokens, forKey: .tokens)
+        try container.encodeIfPresent(internet, forKey: .internet)
         try container.encodeIfPresent(secret, forKey: .secret)
+        try container.encodeIfPresent(issuedTokenId, forKey: .issuedTokenId)
       }
     }
 
@@ -14268,12 +14280,15 @@ extension ControlOutput {
     public var name: String
     public var createdAt: Int
     public var lastUsedAt: Int?
+    /// Absent for a loopback-only grant. Otherwise identifies one trust destination.
+    public var audience: String?
 
-    public init(id: String, name: String, createdAt: Int, lastUsedAt: Int? = nil) {
+    public init(id: String, name: String, createdAt: Int, lastUsedAt: Int? = nil, audience: String? = nil) {
       self.id = id
       self.name = name
       self.createdAt = createdAt
       self.lastUsedAt = lastUsedAt
+      self.audience = audience
     }
 
     enum CodingKeys: String, CodingKey {
@@ -14281,6 +14296,7 @@ extension ControlOutput {
       case name
       case createdAt = "created_at"
       case lastUsedAt = "last_used_at"
+      case audience
     }
 
     public init(from decoder: any Decoder) throws {
@@ -14289,6 +14305,7 @@ extension ControlOutput {
       self.name = try container.decode(String.self, forKey: .name)
       self.createdAt = try container.decode(Int.self, forKey: .createdAt)
       self.lastUsedAt = try container.decodeIfPresent(Int.self, forKey: .lastUsedAt)
+      self.audience = try container.decodeIfPresent(String.self, forKey: .audience)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -14297,6 +14314,7 @@ extension ControlOutput {
       try container.encode(name, forKey: .name)
       try container.encode(createdAt, forKey: .createdAt)
       try container.encodeNullable(lastUsedAt, forKey: .lastUsedAt)
+      try container.encodeIfPresent(audience, forKey: .audience)
     }
   }
 
@@ -17527,6 +17545,125 @@ extension ControlOutput {
   }
 
 
+  public enum McpInternetState: RawRepresentable, Codable, Hashable, Sendable {
+    case setupRequired
+    case invalidConfiguration
+    case disabled
+    case connecting
+    case online
+    case reconnecting
+    case replaced
+    case refused
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "setup_required": self = .setupRequired
+      case "invalid_configuration": self = .invalidConfiguration
+      case "disabled": self = .disabled
+      case "connecting": self = .connecting
+      case "online": self = .online
+      case "reconnecting": self = .reconnecting
+      case "replaced": self = .replaced
+      case "refused": self = .refused
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .setupRequired: "setup_required"
+      case .invalidConfiguration: "invalid_configuration"
+      case .disabled: "disabled"
+      case .connecting: "connecting"
+      case .online: "online"
+      case .reconnecting: "reconnecting"
+      case .replaced: "replaced"
+      case .refused: "refused"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// Private to the launch connection. A profile identifier conveys no authority.
+  public struct McpInternetStatus: Codable, Equatable, Sendable {
+    public var enabled: Bool
+    public var state: ControlOutput.McpInternetState
+    /// Outcome of the latest signing attempt, independent of tunnel registration.
+    public var signingFailed: Bool?
+    /// Present only while another destination of this kind is still running.
+    public var replacement: ControlOutput.McpRelayDestination?
+    /// The running profile can no longer be loaded from disk.
+    public var profileUnavailable: Bool?
+    public var relay: String?
+    public var audience: String?
+    /// Available only while this tunnel is registered.
+    public var address: String?
+    public var tokens: [ControlOutput.ExternalMcpToken]
+
+    public init(enabled: Bool, state: ControlOutput.McpInternetState, signingFailed: Bool? = nil, replacement: ControlOutput.McpRelayDestination? = nil, profileUnavailable: Bool? = nil, relay: String? = nil, audience: String? = nil, address: String? = nil, tokens: [ControlOutput.ExternalMcpToken]) {
+      self.enabled = enabled
+      self.state = state
+      self.signingFailed = signingFailed
+      self.replacement = replacement
+      self.profileUnavailable = profileUnavailable
+      self.relay = relay
+      self.audience = audience
+      self.address = address
+      self.tokens = tokens
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case enabled
+      case state
+      case signingFailed = "signing_failed"
+      case replacement
+      case profileUnavailable = "profile_unavailable"
+      case relay
+      case audience
+      case address
+      case tokens
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.enabled = try container.decode(Bool.self, forKey: .enabled)
+      self.state = try container.decode(ControlOutput.McpInternetState.self, forKey: .state)
+      self.signingFailed = try container.decodeIfPresent(Bool.self, forKey: .signingFailed)
+      self.replacement = try container.decodeIfPresent(ControlOutput.McpRelayDestination.self, forKey: .replacement)
+      self.profileUnavailable = try container.decodeIfPresent(Bool.self, forKey: .profileUnavailable)
+      self.relay = try container.decodeIfPresent(String.self, forKey: .relay)
+      self.audience = try container.decodeIfPresent(String.self, forKey: .audience)
+      self.address = try container.decodeIfPresent(String.self, forKey: .address)
+      self.tokens = try container.decode([ControlOutput.ExternalMcpToken].self, forKey: .tokens)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(enabled, forKey: .enabled)
+      try container.encode(state, forKey: .state)
+      try container.encodeIfPresent(signingFailed, forKey: .signingFailed)
+      try container.encodeIfPresent(replacement, forKey: .replacement)
+      try container.encodeIfPresent(profileUnavailable, forKey: .profileUnavailable)
+      try container.encodeNullable(relay, forKey: .relay)
+      try container.encodeNullable(audience, forKey: .audience)
+      try container.encodeNullable(address, forKey: .address)
+      try container.encode(tokens, forKey: .tokens)
+    }
+  }
+
+
   public enum McpInventoryFailure: RawRepresentable, Codable, Hashable, Sendable {
     case notSignedIn
     case cliMissing
@@ -17667,6 +17804,35 @@ extension ControlOutput {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.singleValueContainer()
       try container.encode(rawValue)
+    }
+  }
+
+
+  /// A managed replacement still awaiting explicit approval.
+  public struct McpRelayDestination: Codable, Equatable, Sendable {
+    public var relay: String
+    public var audience: String
+
+    public init(relay: String, audience: String) {
+      self.relay = relay
+      self.audience = audience
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case relay
+      case audience
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.relay = try container.decode(String.self, forKey: .relay)
+      self.audience = try container.decode(String.self, forKey: .audience)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(relay, forKey: .relay)
+      try container.encode(audience, forKey: .audience)
     }
   }
 

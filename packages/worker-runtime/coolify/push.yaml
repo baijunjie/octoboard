@@ -1,0 +1,44 @@
+services:
+  push:
+    build:
+      context: ../../..
+      dockerfile: packages/worker-runtime/Dockerfile
+      args:
+        ARTIFACT: checkout
+        SERVICE: push
+    command: ["-s", "https=*:8443"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 512m
+    ports:
+      - "${PUSH_PORT:?Set a dedicated TCP port}:8443"
+    volumes:
+      - push-state:/state
+      - type: bind
+        source: ${PUSH_TLS_DIR:?Set an absolute certificate directory}
+        target: /run/credentials
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      PUSH_MODE: "${PUSH_MODE:-off}"
+      REGISTRATION: "${REGISTRATION:-}"
+      BLOCKED_KEYS: "${BLOCKED_KEYS:-}"
+      DAEMON_KEYS: "${DAEMON_KEYS:-}"
+      APNS_TEAM_ID: "${APNS_TEAM_ID:-}"
+      APNS_KEY_ID: "${APNS_KEY_ID:-}"
+      APNS_KEY: "${APNS_KEY:-}"
+      TOKEN_KEY: "${TOKEN_KEY:-}"
+      TRANSFER_SITE:
+      TRANSFER_KEY:
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  push-state:

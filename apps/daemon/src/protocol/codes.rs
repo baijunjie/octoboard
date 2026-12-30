@@ -153,6 +153,10 @@ pub mod error_code {
 
     /// A request that is not valid JSON of a known shape.
     pub const UNREADABLE_REQUEST: Code = Code("unreadable_request");
+    /// The selected destination is missing or no longer matches the installed profile.
+    pub const EXTERNAL_MCP_PROFILE_CHANGED: Code = Code("external_mcp_profile_changed");
+    /// Internet access was requested while the main service was off.
+    pub const EXTERNAL_MCP_DISABLED: Code = Code("external_mcp_disabled");
     /// The proposed loopback port could not be reserved.
     pub const EXTERNAL_MCP_PORT_UNAVAILABLE: Code = Code("external_mcp_port_unavailable");
     /// A token was revoked before the window could save its new name.

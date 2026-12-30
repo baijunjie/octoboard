@@ -1,0 +1,3 @@
+{
+  "environment": ["RELAY_MODE", "INGRESS_KEY", "AUTHORITY_KEY", "TRANSFER_SITE", "TRANSFER_KEY"]
+}

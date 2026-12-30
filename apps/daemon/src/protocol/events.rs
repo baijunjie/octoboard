@@ -76,9 +76,17 @@ pub enum Event {
         #[cfg_attr(test, ts(optional))]
         unavailable_port: Option<u16>,
         tokens: Vec<super::ExternalMcpToken>,
+        /// Absent on daemons without internet access support.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        internet: Option<super::McpInternetStatus>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         secret: Option<String>,
+        /// Only on issuance, to stop offering the configuration after revocation.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        issued_token_id: Option<String>,
     },
     /// Private reply to `direct`. Never broadcast or included in a snapshot.
     #[allow(dead_code)]

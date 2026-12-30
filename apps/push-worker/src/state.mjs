@@ -5,7 +5,7 @@ import {
   GRANT_LIFETIME, HALT_COOLDOWN, INSTALLATION_REQUESTS, MAX_BINDINGS_PER_DAEMON, MAX_EVENT_LIFETIME, OCCURRENCE_KEPT, PROVIDER_TOKEN_LIFETIME, REVOCATIONS,
 } from "./limits.mjs";
 
-const SCHEMA = `
+export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS bindings (
     binding TEXT PRIMARY KEY, daemon TEXT NOT NULL, installation TEXT NOT NULL,
     state TEXT NOT NULL, generation INTEGER NOT NULL, expires_at INTEGER NOT NULL, ended_at INTEGER,
@@ -118,13 +118,13 @@ export class PushState {
         return { state: "revoked", at: now };
       }
       return { state: row.state, at: row.ended_at };
-    }, { budgets: [[`revoke ${signer.key}`, REVOCATIONS], ["revocations", DEPLOYMENT_REVOCATIONS]] });
+    }, { duringDrain: true, budgets: [[`revoke ${signer.key}`, REVOCATIONS], ["revocations", DEPLOYMENT_REVOCATIONS]] });
   }
 
   status(signer, { binding }) {
     return this.#byParty(signer, binding, (row) => ({
       state: row.state, generation: row.generation, needs_token: row.state === "active" && row.token === null, expires_at: row.expires_at,
-    }));
+    }), { duringDrain: true });
   }
 
   /**
@@ -199,6 +199,9 @@ export class PushState {
   settle({ reservation, binding, occurrence, generation, fingerprint, probe }, { outcome, after, reason = null, invalidSince = null, renewProviderToken = false }) {
     return this.#store.transaction(() => {
       const now = this.#seconds();
+      // A delayed answer can reach the original site after a return move. A classified claim is final.
+      const [claim] = this.#store.all("SELECT state FROM occurrences WHERE binding = ? AND occurrence = ?", binding, occurrence);
+      if (claim?.state !== "submitting") return { result: "unknown" };
       let exhausted;
       const keys = reservation.user.map(([key]) => key);
       if (outcome === "accepted" || outcome === "unknown") {
@@ -240,7 +243,7 @@ export class PushState {
       }
       record(outcome);
       return outcome === "dropped" ? { result: "dropped", reason } : { result: outcome, ...exhausted };
-    });
+    }, { duringDrain: true });
   }
 
   /** Deletes what is past its deadline. Returns whether anything with a deadline is left. */
@@ -264,7 +267,7 @@ export class PushState {
   }
 
   /** The binding as it stands now, seen by one of its two parties; anyone else learns nothing of it. */
-  #byParty(signer, binding, work, { daemonOnly = false, installationOnly = false, budgets } = {}) {
+  #byParty(signer, binding, work, { daemonOnly = false, installationOnly = false, duringDrain = false, budgets } = {}) {
     return this.#store.transaction(() => {
       const now = this.#seconds();
       const [stored] = this.#store.all("SELECT * FROM bindings WHERE binding = ?", binding);
@@ -283,7 +286,7 @@ export class PushState {
       if (refused) return refused;
       const lapsed = (stored.state === "active" || stored.state === "pending") && stored.expires_at <= now;
       return work(lapsed ? { ...stored, state: "expired", ended_at: stored.expires_at } : stored, now);
-    });
+    }, { duringDrain });
   }
 
   #changeByInstallation(signer, binding, work) {
@@ -354,7 +357,9 @@ export class PushState {
     const [stored] = this.#store.all("SELECT * FROM provider WHERE name = 'token' AND fingerprint = ? AND set_at > ?", fingerprint, now - PROVIDER_TOKEN_LIFETIME);
     if (stored) return stored.value;
     this.#signing ??= this.#provider.sign(now).then((value) => {
-      this.#store.all("INSERT OR REPLACE INTO provider (name, fingerprint, value, set_at) VALUES ('token', ?, ?, ?)", fingerprint, value, now);
+      this.#store.transaction(() => {
+        this.#store.all("INSERT OR REPLACE INTO provider (name, fingerprint, value, set_at) VALUES ('token', ?, ?, ?)", fingerprint, value, now);
+      }, { duringDrain: true });
       return value;
     }).finally(() => {
       this.#signing = undefined;

@@ -4,7 +4,8 @@
   "description": "octoboardd, the Octoboard daemon: wraps its cargo build so the workspace builds the UI it embeds first (`pnpm --filter @octoboard/daemon... build`).",
   "type": "module",
   "scripts": {
-    "build": "cargo build --release --locked -p octoboardd --features embedded-ui"
+    "build": "cargo build --release --locked -p octoboardd --features embedded-ui",
+    "build:local": "node ../../scripts/verify/heavy.mjs cargo build --locked -p octoboardd"
   },
   "dependencies": {
     "@octoboard/ui": "workspace:*"

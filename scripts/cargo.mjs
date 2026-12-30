@@ -23,8 +23,8 @@
 // Once the daemon checks clean, its executable is also linked (`cargo xwin build --bin octoboardd`), since a
 // compile check never runs the linker and a link failure (a linker argument, an embedded resource, a native
 // library) would otherwise surface only on a Windows machine; the link needs nothing the check does not. The
-// desktop and Direct crates are compile-checked only.
-// Pass `desktop`, `daemon` or `direct` to `pnpm check:windows` to check one crate. The daemon still links.
+// other crates are compile-checked only.
+// Pass `desktop`, `daemon`, `direct`, `mcp-device` or `mcp-authority` to `pnpm check:windows` to check one crate. The daemon still links.
 // Pass `x64` or `arm64` after the crate or alone to select a target, as in `pnpm check:windows direct arm64`.
 //
 // For `aarch64-pc-windows-msvc` a shim `clang` goes first on the PATH (`writeArm64ClangShim`, in `arm64-clang-shim/`
@@ -51,7 +51,7 @@ const COMMANDS = {
   check: { scope: ["--workspace", "--all-targets"], tail: [] },
 };
 
-const WINDOWS_CRATES = { desktop: "octoboard", daemon: "octoboardd", direct: "octoboard-direct" };
+const WINDOWS_CRATES = { desktop: "octoboard", daemon: "octoboardd", direct: "octoboard-direct", "mcp-device": "octoboard-mcp-device", "mcp-authority": "octoboard-mcp-authority" };
 const tauriConfig = { TAURI_CONFIG: JSON.stringify({ bundle: { externalBin: [], resources: [] } }) };
 
 const run = (args, env = { ...process.env, ...tauriConfig }) => {
@@ -68,7 +68,7 @@ if (name === "check-windows") {
   const args = archArg ? afterCrate.slice(1) : afterCrate;
   const misplaced = args.some((arg) => WINDOWS_CRATES[arg] || WINDOWS_TARGETS[arg]);
   if (misplaced || (!crateArg && !archArg && extra[0] !== undefined && !extra[0].startsWith("-"))) {
-    console.error("Usage: node scripts/cargo.mjs check-windows [desktop|daemon|direct] [x64|arm64] [cargo arguments]");
+    console.error(`Usage: node scripts/cargo.mjs check-windows [${Object.keys(WINDOWS_CRATES).join("|")}] [x64|arm64] [cargo arguments]`);
     process.exit(2);
   }
   const targets = archArg ? [WINDOWS_TARGETS[archArg]] : Object.values(WINDOWS_TARGETS);

@@ -30,7 +30,7 @@ fn help_lists_management_commands() {
         _ => panic!("help must end the command"),
     };
     assert_eq!(help.kind(), ErrorKind::DisplayHelp);
-    for name in ["on", "off", "status", "token"] {
+    for name in ["on", "off", "status", "token", "device"] {
         assert!(help.to_string().split_whitespace().any(|word| word == name));
     }
 
@@ -64,6 +64,11 @@ fn rejects_partial_bridge_arguments_and_mixed_modes() {
         &["status", "--key-file", "/k"],
         &["token", "create"],
         &["token", "revoke"],
+        &["device"],
+        &["device", "prove"],
+        &["device", "install"],
+        &["device", "install", "fallback"],
+        &["device", "prepare", "--key-file", "/k"],
     ] {
         assert!(parse(args).is_err(), "{args:?} must be refused");
     }
@@ -96,7 +101,7 @@ async fn mcp_commands_manage_the_running_daemons_listener_and_tokens() {
         .store
         .set_external_mcp(false, Some(reserved.port()))
         .unwrap();
-    let port = serve_state(state).await;
+    let port = serve_state(state.clone()).await;
     assert!(invoke(port, &["status"]).await.unwrap().contains("off"));
 
     for invalid_name in ["   ", &"名".repeat(101)] {
@@ -121,6 +126,10 @@ async fn mcp_commands_manage_the_running_daemons_listener_and_tokens() {
     assert!(listing.contains("Build assistant"));
     assert!(!listing.contains(secret));
     let id = listing.split_whitespace().next().unwrap();
+    let grants = state.store.external_mcp_tokens().unwrap();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants[0].id, id);
+    assert!(grants[0].audience.is_none());
 
     let enabled = invoke(port, &["on"]).await.unwrap();
     let address = listener_url(&enabled);
@@ -191,4 +200,68 @@ async fn the_control_key_is_required_and_is_not_exposed_when_refused() {
     .unwrap();
     assert!(error.contains("refused"));
     assert!(invoke(port, &["status"]).await.unwrap().contains("off"));
+}
+
+#[test]
+fn device_setup_accepts_only_explicit_local_provisioning_actions() {
+    use crate::mcp::external::enrollment::ProfileKind;
+
+    assert!(matches!(
+        action(&["device", "prepare"]),
+        Action::Device(Device::Prepare)
+    ));
+    assert!(matches!(
+        action(&["device", "prove", "secure.mcp.example.test"]),
+        Action::Device(Device::Prove { zone }) if zone == "secure.mcp.example.test"
+    ));
+    assert!(matches!(
+        action(&["device", "install", "secure"]),
+        Action::Device(Device::Install {
+            mode: ProfileKind::Secure
+        })
+    ));
+
+    let Err(error) = parse(&["device", "install", "compatibility"]) else {
+        panic!("the retired profile cannot be installed");
+    };
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    let detail = error.to_string();
+    assert!(detail.contains("invalid value 'compatibility'"), "{detail}");
+    assert!(detail.contains("[possible values: secure]"), "{detail}");
+}
+
+#[tokio::test]
+async fn device_setup_checks_the_running_daemons_local_launch_key_before_provisioning() {
+    let (state, dir) = app_state("cli-mcp-device");
+    let port = serve_state(state.clone()).await;
+    tokio::task::spawn_blocking(move || {
+        for args in [
+            &["device", "prepare"][..],
+            &["device", "prove", "secure.mcp.example.test"][..],
+            &["device", "install", "secure"][..],
+        ] {
+            let device = action(args);
+            let bad_key = "7".repeat(64);
+            let refused = request(port, &bad_key, &device).unwrap_err().to_string();
+            assert!(refused.contains("refused"));
+            assert!(!refused.contains(&bad_key));
+
+            let ready = request(port, TEST_KEY, &device).unwrap();
+            assert_eq!(ready["type"], "external_mcp_status");
+            assert_eq!(ready["enabled"], false);
+            assert!(ready.get("secret").is_none());
+            assert!(ready.get("issued_token_id").is_none());
+        }
+    })
+    .await
+    .unwrap();
+    assert!(state.store.internet_audience().unwrap().is_none());
+    let directory = crate::paths::secrets_path_in(&dir)
+        .parent()
+        .unwrap()
+        .join("mcp");
+    assert_eq!(
+        directory.symlink_metadata().unwrap_err().kind(),
+        io::ErrorKind::NotFound
+    );
 }

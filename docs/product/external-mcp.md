@@ -2,21 +2,38 @@
 
 An app with an access token acts as the user across all workspaces. It can read conversations,
 give instructions, answer approval requests and change settings. Every token grants the same tools.
-Only give tokens to apps you trust. Issuing a separate token for each app lets you revoke one app's
-access independently.
+Give each trusted app its own token so you can revoke its access independently.
+An app token works at the loopback address. You can also allow it at one approved
+internet address. Both addresses can be used at the same time.
 
 ## Access tokens
 
-In the desktop application's main window, open **Settings** → **Access** → **MCP**. Access starts
-off. Turning it on asks for confirmation. Turning it off stops new calls immediately and keeps
-all tokens. Before turning it back on, revoke any tokens whose holders should no longer have access.
+In the main desktop window, open **Settings** → **Access** → **MCP**. The switches,
+addresses and **Access tokens** table are on the same page.
+
+Turning on **Allow MCP access** or **Internet access** asks for confirmation. Both
+dialogs warn that anyone who connects with a token permitted at that address can read
+all sessions, give instructions and change settings as you. They remind you that tokens
+last until you revoke them, then explain what happens when you enable access.
+**Allow** turns on the selected switch. **Cancel** leaves it off.
+
+- **Allow MCP access** starts off. Turning it on enables local access. With no tokens, the
+  dialog recommends giving tokens only to trusted apps. If tokens already exist, they
+  regain local access. Revoke any you no longer use before proceeding. Turning the switch
+  off disconnects local and internet clients, clears internet approval and keeps all
+  tokens and their permissions. Turning it back on restores only local access.
+- **Local access** lets you copy the loopback address and change the port once assigned.
+- **Internet access** controls the managed tunnel. The row shows the connection status
+  and one address. When connected, you can copy the HTTPS address. Otherwise the row
+  shows the server origin when available. Older daemons without internet support omit
+  this row. See "Managing internet access" below.
 
 The operating system chooses a local port on first startup. Octoboard keeps the switch and port
 across restarts. If the saved port cannot be opened, the switch stays on and the panel shows an
-error with no address to copy. Use **Change port** to restore service or free the saved port and
+error with no local address to copy. Use **Change port** to restore service or free the saved port and
 retry. Octoboard never changes ports automatically.
 
-Once a port has been assigned, **MCP port** shows its number even while access is off. **Change
+When the local address is unavailable, the row shows the saved port if one exists. **Change
 port** accepts a whole number from 1 to 65535. Stop clients that use the old address before saving.
 If the new port is unavailable, the change fails with `external_mcp_port_unavailable`. The saved
 port and any service running there stay intact.
@@ -28,38 +45,63 @@ port and any service running there stay intact.
 - If the daemon omits `configured_port`, the panel has no port editor. To retry an unavailable
   port on an older daemon, free it and turn access off and back on.
 
-You can manage tokens even while the service is off.
+Under **Access tokens**, you can choose **Issue token** even when MCP access is off.
+Octoboard suggests the first unused numbered name, starting with **Token 1** in English.
+Names must have 1 to 100 characters after trimming. Use a name that identifies the app.
 
-- **Issue token** suggests the first unused numbered name, starting with **Token 1** in English.
-  You can edit it before issuing. Names must have 1 to 100 characters after trimming.
-- The new token is masked. Reveal or copy it before closing the dialog. Octoboard cannot show
-  it again. While an address is available, you can also copy a complete configuration containing
-  the token. The separate copy button beside the service address copies only the URL.
-- The table shows each token's name, creation time and last use, newest token first. Last use
-  starts at **Never** and updates at most once a minute.
+**Issue token** defaults to local access. When the approved tunnel is connected and
+there is no signing failure or status error, the dialog offers **Allow internet access**.
+With the switch off, the dialog explains how turning it on lets the app connect over
+the internet. With it on, the dialog confirms that the same token works at both addresses.
+For an existing token, turn on the switch in its row and give the app the HTTPS address.
+Its secret stays the same and cannot be displayed again.
+
+If the selected destination becomes unavailable, the dialog keeps the name and blocks
+issuance for that destination until the same service, profile and address are available
+again. Turn off the switch to issue a local token instead.
+
+Check the address on the settings page. The naming and result dialogs omit the URL.
+Reveal or copy the masked token before closing the result dialog. Octoboard cannot show
+it again. See "Connecting an app" below for copying the complete configuration.
+
+The table lists each token once, newest first, with its name, creation time and last use.
+Both addresses share a single last-use time, initially **Never**, updated at most once a
+minute. If no profile is installed and no token has internet permission, the **Access
+scope** column shows local access for every token.
+
+- **Other profile** marks a permission for a profile other than the one shown under
+  **Internet access**. The token still works locally. You can rename or revoke it
+  even if its profile is gone.
+- Turn off the switch in an app's row to withdraw just its TLS permission. This works
+  even if the tunnel is off or the profile has been removed. It ends pending internet
+  waits for this token and preserves local access.
 - **Rename** changes only the name. If someone has revoked the token, the rename fails with
   `external_mcp_token_revoked` and the panel reloads the list.
-- **Revoke** asks first. Confirming invalidates that token for every app using it. To replace a
-  lost token, revoke it and issue a new one.
+- **Revoke** asks for confirmation. Revoking an app token invalidates it at both addresses
+  and ends pending `get_session` waits there with HTTP 401. Other tokens remain valid.
+  **Revoke a lost or exposed token immediately** and issue a replacement if needed.
 
-A failed list read offers a retry. Reconnecting clears pending edits and confirmations and waits
-for fresh data. A new token already displayed remains available until its dialog closes.
+A failed status read offers a retry. Reconnecting to the daemon clears pending edits and
+confirmations and waits for fresh data. A late reply from the previous connection cannot
+open a token dialog.
 
 ## Managing access from the command line
 
 Run these commands on the host where the daemon is running, as the same operating system user.
-An SSH shell works. The commands read the local launch key and share the switch, port and tokens
-with Settings. Changes take effect without a confirmation prompt. The session's stdio bridge
+An SSH shell works. The commands authenticate locally using the launch key. The commands below
+share the main switch, port and app tokens with Settings. Changes take effect without a
+confirmation prompt. Use Settings to approve the tunnel and change each app's internet
+permission. The session's stdio bridge
 (`octoboardd mcp --session …`) takes separate arguments that cannot be combined with these commands.
 
 | Command | Result |
 | --- | --- |
-| `octoboardd mcp on` | Enables access for all unrevoked tokens and shows the loopback URL. |
+| `octoboardd mcp on` | Enables local access for all unrevoked app tokens and shows the loopback URL. |
 | `octoboardd mcp status` | Shows the loopback URL when listening or reports that access is off. |
-| `octoboardd mcp off` | Stops new calls and keeps the tokens. |
-| `octoboardd mcp token create <name>` | Prints the secret once, alone on one line of standard output. The warning goes to standard error. |
-| `octoboardd mcp token list` | Prints each full ID, a tab and the quoted, escaped name, or reports an empty list. Secrets are never listed. |
-| `octoboardd mcp token revoke <id>` | Revokes the token by its full ID from the list. An unknown ID fails. |
+| `octoboardd mcp off` | Stops local and internet access, clears internet approval and keeps the tokens. |
+| `octoboardd mcp token create <name>` | Creates a loopback-only app token and prints its secret once, alone on one line of standard output. The warning goes to standard error. |
+| `octoboardd mcp token list` | Lists app tokens, including those with TLS permission. Each line has the full ID, a tab and the quoted, escaped name. The list omits secrets and permissions. |
+| `octoboardd mcp token revoke <id>` | Revokes the listed app token at both addresses. An unknown ID fails. |
 
 Use a private terminal to create tokens. If a reply is lost, check the status and token list before
 retrying. Revoke any token whose secret you lost.
@@ -70,11 +112,44 @@ when the launch key is unavailable or when the daemon lacks support. If access i
 listener cannot open its port, `on` and `status` fail with the port number when known. Free the
 port and run `octoboardd mcp on` again.
 
+### Provisioning a computer
+
+Administrators use `octoboardd mcp device` on the computer with its daemon running. Installing a
+profile writes it to disk. It grants no access by itself and leaves any live tunnel in place.
+Use a trusted channel independent of the relay to exchange enrollment data and obtain
+the expected relay origin and profile fingerprint. Keep the private key on the computer.
+
+| Command | Result |
+| --- | --- |
+| `octoboardd mcp device prepare` | Prints the 32-byte public key as a JSON array. Creates an identity only in an empty private directory. Repeating the command returns the same key. If the key is damaged or missing alongside any existing files, stop and arrange recovery. |
+| `octoboardd mcp device prove <zone>` | Reads the authority's 32-byte challenge as a JSON array from standard input and prints a 64-byte proof as a JSON array. Use the exact enrollment domain and return the proof within the authority's 30-second approval window. |
+| `octoboardd mcp device install secure` | Reads the trusted profile with the approved device binding from standard input and installs it for TLS passthrough. |
+
+The install command checks the profile against the device identity, refuses to overwrite an
+inaccessible profile and prints the device label to standard output and the profile fingerprint
+to standard error. At installation, compare the profile's relay origin and the printed
+fingerprint with the expected values. Administrators can also check both through the local
+control connection. After a profile reload, check `internet.relay` and `internet.audience`,
+or the corresponding fields in `internet.replacement` if a different profile is still
+running. See "Local management requests" below.
+
 ## Connecting an app
 
-Turn access on before issuing a token to use **Copy MCP config**. Paste the JSON only
-into a trusted app that accepts `mcpServers` with HTTP headers. For example, a configuration
-with the secret replaced by a placeholder looks like this.
+Each available MCP address appears in its own box on the settings page. Its copy button
+copies the full URL alone, even when the address wraps. **Copy MCP config** is available
+only in the issuance result. It pairs the secret with the local URL by default, or with the
+selected HTTPS URL for internet access. The original address must still be usable.
+The panel checks that the issued token ID remains listed when the daemon supplies one.
+Internet configurations always require a matching token ID, relay and profile.
+A status error, disconnection, signing failure or revocation can remove the action.
+Octoboard never substitutes another endpoint.
+
+You can still copy the token itself until you close the result dialog, even if the desktop
+loses its connection to the daemon. Once a new daemon snapshot replaces the one used for
+issuance, that dialog can no longer copy the complete configuration, even at the same URL.
+
+Paste the JSON only into a trusted app that accepts `mcpServers` with HTTP headers. Here is a
+local configuration with the secret replaced by a placeholder.
 
 ```json
 {
@@ -88,14 +163,23 @@ with the secret replaced by a placeholder looks like this.
 }
 ```
 
-For manual setup, use the exact URL shown in Settings or by `octoboardd mcp status`. Send one
-`Authorization: Bearer <token>` header on each request. The service uses stateless MCP
-Streamable HTTP with JSON responses on its own IPv4 loopback port. A missing, invalid,
-duplicated or revoked credential gets HTTP 401.
-A query string or an unacceptable `Host` or `Origin` gets HTTP 403. The browser key and the tokens
-issued to Octoboard sessions do not grant access here.
+For a local connection, use the exact URL shown in Settings or by `octoboardd mcp status`.
+For internet access, give the app the exact URL and token for the approved profile. Send one
+`Authorization: Bearer <token>` header on each request. All routes use stateless MCP Streamable
+HTTP with JSON responses. Even on a reused connection, a missing, invalid, duplicated, revoked
+or wrong-destination credential at a working endpoint gets HTTP 401. The browser key and the
+tokens issued to Octoboard sessions do not grant access here.
 
-The address is local to the network namespace running Octoboard. An isolated virtual machine on
+Adding a query string to the endpoint or sending an unacceptable `Host` or `Origin` gets
+HTTP 403. **Revoke and replace any token sent to the wrong service.** A service that
+terminates HTTPS can read the token even if it rejects the request.
+
+Loopback identifies the listener. It cannot establish where the app is running. An SSH reverse
+tunnel or another independent forward can deliver requests from another computer to that
+listener. The same token, `Host` and `Origin` checks apply. Neither the managed internet switch
+nor the app's internet permission controls such a forward.
+
+The IPv4 loopback address is local to the network namespace running Octoboard. An isolated virtual machine on
 the same computer has its own loopback address. When Octoboard releases the port, another program
 in the same network namespace could take it and receive the token from a connector that retries
 automatically. If untrusted programs can run there, pause those connectors before stopping the
@@ -105,6 +189,166 @@ After initialization, `tools/list` gives the available tools and their input sch
 `tools/call` returns JSON in a text content block. A tool failure sets `isError`. Check the result
 before repeating a write. An accepted write can finish after a disconnection, revocation or shutdown
 of MCP access.
+
+## Managing internet access
+
+Internet access starts off. The administrator supplies the relay and its trust settings.
+**Internet access** opens one outbound tunnel alongside the local listener. The tunnel
+requires TLS passthrough. Every request and response crosses the relay encrypted between
+the app and this computer. The relay sees connection details but cannot read the token,
+requests or results. If the app cannot establish TLS with this computer, the connection
+closes. Octoboard never falls back to another service.
+
+1. If setup is required, ask your administrator to install a profile on this computer, then
+   choose **Reload profiles**. This action is available only while internet access is off.
+2. Turn on **Allow MCP access**, then **Internet access**. After the warnings described
+   in "Access tokens" above, the dialog explains that tokens already approved for this
+   profile regain internet access. If none have permission, it says you can grant
+   internet access to individual tokens after enabling the tunnel.
+3. Choose **Allow** to proceed. To keep a token from regaining internet access, choose
+   **Cancel** and turn off **Internet access** in its **Access tokens** row before
+   trying again. The token keeps local access.
+4. Wait for **Connected**. Copy the HTTPS address and grant access to the apps you trust
+   under **Access tokens**. Enabling the tunnel issues no tokens and leaves loopback-only
+   tokens unchanged.
+5. Turn off **Internet access** to stop the managed tunnel. This clears approval and keeps
+   all tokens and permissions. Local access stays on. Changing the local port leaves the
+   tunnel alone.
+
+### Internet request limits
+
+All apps using the managed internet address share one allowance per daemon. It accepts up to
+eight authenticated requests at once and 60 in any rolling minute, including discovery and
+`get_session` waits. Cancelling a wait frees its slot when the wait ends. The request still
+counts toward the minute limit. Reconnecting or changing the internet service keeps the
+same allowance. Requests to the loopback listener do not count, even through a separate forward.
+
+At either limit the daemon returns HTTP 429 before running the requested tool. Wait for a
+pending request to finish or an earlier request to leave the one-minute window before retrying.
+The relay also limits bandwidth, daily traffic per device and monthly traffic across the service.
+It can close the affected stream even while Settings shows **Connected**. An app may receive
+a partial response or no HTTP response.
+Check whether a change took effect before repeating an interrupted write.
+
+### Changing the relay
+
+The operator can move the service to another server while keeping the same public address,
+device registration and trust settings. The move closes active connections and interrupts
+pending calls. The computer reconnects automatically. Users keep their app configurations
+and tokens. Settings offers no relay or hosting provider selector. Only the active server
+accepts new connections. If a reply is lost, check the outcome before repeating a write.
+
+The relay records how many bytes it accepts in each direction under an
+opaque device label. It keeps counts for each device's most recent active day and the month,
+using UTC. The first traffic in a new month replaces the previous month's counts. These
+counts follow the service during a move. The transfer excludes tokens, requests and results.
+
+Installing a different trust profile leaves a running tunnel on its approved profile.
+On restart, Octoboard restores the tunnel only if the main switch is on and the installed
+profile matches the saved approval. A changed profile stays off. Once the administrator
+has verified the new profile (see "Provisioning a computer" above), turn off internet
+access if needed, reload profiles and turn internet access on again. Permissions never
+transfer automatically.
+
+To grant access to a new profile, turn off each app's old permission before allowing
+the new one. Update the address in the app. Revoke unused tokens to prevent access if
+someone approves the old profile again.
+
+Cancelling approval leaves the installed file in place. The dialog blocks confirmation if
+the main switch turns off, internet access is already enabled, or the server origin or
+fingerprint changes or becomes unavailable. If the daemon detects a different profile
+when you confirm, it rejects the request. Ask the administrator to verify the installed
+profile and reload it before trying again.
+
+### Connection status and recovery
+
+The panel checks status with the local daemon every two seconds while visible. These checks
+do not contact the relay or signer. A connected tunnel means the computer has registered.
+It does not guarantee that a new client can connect.
+
+- If setup is missing or invalid, ask the administrator to check the profile and device key,
+  then reload profiles. A failed setup does not disable local access.
+- During connection or reconnection, wait for the address. The computer retries a lost
+  connection automatically. Reconnecting never replays a call. Disconnecting ends an active
+  `get_session` wait.
+- If the relay refused registration, ask the administrator to verify this device. If another
+  connection took over, check which computer should be registered. Use **Retry** for the
+  approved profile once the problem is resolved. Retry cannot restore a withdrawn approval.
+- If the active profile is missing or invalid on disk, ask the administrator to restore it
+  before restarting. The running tunnel can still use its approved settings.
+- If TLS signing failed, established connections can continue. The address remains available
+  to copy. You cannot grant new TLS permissions or copy a complete configuration
+  for this route. Once the signer recovers, reconnect from the app. A successful signing attempt
+  clears the warning.
+
+### Local management requests
+
+Only the local control connection with launch authority can manage profiles and tokens.
+The private `get_external_mcp` reply lists all app tokens in `tokens`. An optional `audience`
+on a token identifies its TLS passthrough profile. `internet.tokens` repeats the subset
+with this permission, including old profiles. Both entries have the same ID, name and use
+history. When the daemon omits `internet`, the desktop omits the tunnel switch.
+The daemon ignores stored approvals and grants for audiences beginning with `compat:`.
+These grants appear in neither list and cannot authorize requests at either address.
+
+Only issuance returns `secret` and, on daemons that supply it, `issued_token_id`.
+An app secret begins with `obmcp_` followed by 32 random bytes in lowercase hexadecimal.
+
+The desktop switch sends `enable_managed_external_mcp` with the `audience` from when
+the confirmation dialog opened.
+The daemon rereads the installed profile and requires an exact match with
+`internet.audience`. A missing or mismatched profile or an already active tunnel fails
+with `external_mcp_profile_changed`. The request cannot replace or retry a live tunnel.
+
+- `refresh_external_mcp_profiles` rereads the installed profile. A running tunnel keeps
+  its live `relay` and `audience`. A changed destination appears in `replacement` with
+  its own `relay` and `audience`. A missing or invalid file sets `profile_unavailable`
+  while the tunnel is running.
+- Operators can use `enable_external_mcp_internet` with the installed profile's exact
+  `audience` to approve a replacement or retry the same tunnel. This request also
+  rereads the profile and returns `external_mcp_profile_changed` for a missing or
+  mismatched profile. With a matching profile and the main switch off, both approval
+  requests fail with `external_mcp_disabled`.
+- `retry_external_mcp_internet` takes the current `audience` and wakes only the matching
+  approved tunnel. It leaves the saved approval unchanged. Retrying the old profile after
+  switching profiles or turning access off fails with `external_mcp_profile_changed`.
+- `issue_external_mcp_token` takes `name` and creates a loopback-only app token.
+  `issue_external_mcp_internet_token` takes `name` and `audience` and issues a single
+  app token with both permissions. The audience must match the running tunnel or,
+  if there is none, the loaded profile. A missing or mismatched target fails with
+  `external_mcp_profile_changed`. Issuing a token leaves both switches unchanged.
+- `set_external_mcp_token_internet` takes `token_id`, `audience` and `enabled`. Setting
+  `true` requires a loopback-only token and the active, approved TLS passthrough profile.
+  Setting `false` requires the token's exact existing TLS audience, even if the profile
+  is offline or removed. A stale ID, mismatched audience or incompatible current
+  permission returns `external_mcp_profile_changed`. Success preserves
+  the secret and returns no copy of it.
+- Use `rename_external_mcp_token` or `revoke_external_mcp_token` by ID even for an old
+  profile. `disable_external_mcp_internet` stops the tunnel and clears its approval.
+
+If a profile read is already in progress or the read times out after three seconds, the
+refresh or approval request fails with `external_mcp_profile_changed`. The failed request
+leaves the cached profile unchanged. Wait for the read to finish, then reload profiles.
+
+A missing profile gives `setup_required`. A damaged profile or an inaccessible or mismatched
+key gives `invalid_configuration`. A configured tunnel starts `disabled`. During `connecting`,
+`reconnecting`, `replaced` or `refused` there is no address.
+Only `online` supplies `address` and `signing_failed`. The latter reports failure of the latest
+signing attempt separately from tunnel registration.
+
+## Secure internet access
+
+Use `internet.address`, of the form `https://<enrolled-hostname>/mcp`. The app and daemon establish
+TLS with each other. The relay sees the hostname, timing and traffic volume. A separate signer holds
+the wildcard certificate's private key. Each new TLS connection needs the signer. Revoking the
+computer's secure registration disconnects its secure tunnel.
+
+The secure route accepts up to eight simultaneous streams per computer. Use HTTP/1.1 over TLS
+1.3 with X25519, AES-128-GCM and ECDSA P-256. Send the enrolled hostname as SNI. The request
+target must be exactly `/mcp`. Send a single matching `Host` and either omit `Origin` or send
+the matching HTTPS origin. Both allow an explicit port 443. The daemon allows 15 seconds for
+request headers and 30 seconds to upload the body. A body timeout returns HTTP 408 and closes
+the connection. This deadline does not limit a tool's own wait.
 
 ## Session tools
 

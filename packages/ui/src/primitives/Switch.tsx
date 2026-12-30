@@ -5,16 +5,17 @@ import { useDisabled } from "./busy";
 import { Tooltip, useOwnTooltipGuard } from "./Tooltip";
 import { UNAVAILABLE_FADE, useInputAriaDisabled, useUnavailable } from "./unavailable";
 
-/** HeroUI's switch, without a visible label: `label` names it. It is on while `selected`, told of presses by
+/** HeroUI's switch, without a visible label: `label` names it unless `labelledBy` points to visible labels. It is on while `selected`, told of presses by
  * `onSelectedChange`. `unavailable` freezes it and says it is unavailable (`aria-disabled`) rather than merely fixed,
  * which is all react-aria's read-only state says: given the reason it is also the switch's tooltip and description,
  * given `true` it has none; it keeps focus, is faded and takes no press (see `./unavailable`). `tooltip` is its own
  * tooltip while it is available; the switch carries it itself, so the caller wraps it in no `Tooltip`. The tooltip and
  * the touch popover are placed against the track, which also takes the hover, not against the hidden input that takes
  * focus. `opensFocused` marks it as where its dialog's opening focus goes (`openingFocus`). */
-export function Switch({ inputRef, label, describedBy, selected, onSelectedChange, unavailable, tooltip, tooltipPlacement, opensFocused, size, className }: {
+export function Switch({ inputRef, label, labelledBy, describedBy, selected, onSelectedChange, unavailable, tooltip, tooltipPlacement, opensFocused, size, className }: {
   inputRef?: React.Ref<HTMLInputElement>;
   label: string;
+  labelledBy?: string;
   describedBy?: string;
   selected: boolean;
   onSelectedChange: (selected: boolean) => void;
@@ -43,7 +44,8 @@ export function Switch({ inputRef, label, describedBy, selected, onSelectedChang
       ref={root}
       inputRef={inputRef}
       size={size}
-      aria-label={label}
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
       aria-describedby={why.id ?? describedBy}
       isDisabled={useDisabled()}
       isReadOnly={frozen}

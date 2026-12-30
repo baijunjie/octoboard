@@ -263,7 +263,8 @@ const INDEX = {
   "remote-access": [
     {
       id: "remote-access.mcp", group: "settings.externalMcp.label", label: "settings.externalMcp.allow",
-      description: ["settings.externalMcp.portLabel", "settings.externalMcp.portChange", "settings.remoteAccess.port.change", "settings.externalMcp.lead", "settings.externalMcp.access", "settings.externalMcp.on", "settings.externalMcp.off", "settings.externalMcp.address", "settings.externalMcp.issue", "settings.externalMcp.copyConfig", "settings.externalMcp.tokens"],
+      description: ["settings.externalMcp.portLabel", "settings.externalMcp.portChange", "settings.remoteAccess.port.change", "settings.externalMcp.lead", "settings.externalMcp.access", "settings.externalMcp.on", "settings.externalMcp.off", "settings.externalMcp.address", "settings.externalMcp.issue", "settings.externalMcp.copyConfig", "settings.externalMcp.tokens",
+        "settings.externalMcp.local", "settings.externalMcp.internet", "settings.externalMcp.refresh", "settings.externalMcp.setup", "settings.externalMcp.first", "settings.externalMcp.secure", "settings.externalMcp.internetRisk", "settings.externalMcp.invalidTitle", "settings.externalMcp.invalid", "settings.externalMcp.refusedTitle", "settings.externalMcp.refused", "settings.externalMcp.replacedTitle", "settings.externalMcp.replaced", "settings.externalMcp.signingTitle", "settings.externalMcp.signing", "settings.externalMcp.changedTitle", "settings.externalMcp.changed", "settings.externalMcp.publicAddress", "settings.externalMcp.allowInternet", "settings.externalMcp.shareOff", "settings.externalMcp.share", "settings.externalMcp.previous"],
       shown: ({ externalMcp, platform }) => externalMcp === true && platform.kind !== "browser" && windowKind() !== "remote",
     },
     {

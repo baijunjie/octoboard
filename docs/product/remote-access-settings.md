@@ -30,6 +30,14 @@ A network address change leaves a healthy registration in place. If the connecti
 registration expires, the computer retries automatically. Each successful registration counts
 toward the default service's limit of 24 per pairing per UTC day. Heartbeats use none of this quota.
 
+When the connection service moves to another host at the same address, existing Direct connections
+stay open and devices keep their pairings. New connections through the service must wait for the
+computer to register again. The remaining daily allowance carries over to the new host.
+
+A service starting with a fresh set of usage records waits 90 seconds before accepting registrations
+or matching devices. If an existing service loses its usage records or replay protection, it can refuse
+both until the next UTC midnight or one hour after recovery, whichever comes later.
+
 The service row stays online while any registration is active. If none is active and the service
 has limited a registration, the row shows the limit even while another device is waiting to register.
 
@@ -99,8 +107,9 @@ If local connections are blocked, Direct can still use a public route through se
 ## MCP
 
 The main desktop window offers the **MCP** tab when the host reports `host.external_mcp === true`.
-Remote windows, browsers and the iOS app have no MCP controls. See "Access tokens" and
-"Connecting an app" in `docs/product/external-mcp.md`.
+Remote windows, browsers and the iOS app have no MCP controls. For the switches, addresses,
+port and per-app permissions on this tab, see "Access tokens", "Managing internet access"
+and "Connecting an app" in `docs/product/external-mcp.md`.
 
 ## Browser and SSH
 

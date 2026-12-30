@@ -58,19 +58,23 @@ const MARKER_STATUSES = SHOWN_STATUSES.filter((status) => status !== "archived")
 /** A menu item, whichever way it is checked: what a menu's rows are looked up among. */
 const MENU_ITEM = "[role=menuitem], [role=menuitemradio]";
 
-/** The name a control is found by: its `aria-label`, otherwise its text (a menu item uses its labelled span), and for a checkbox, radio or switch
- * the text of its label, or of the element its `aria-labelledby` names when the label stands beside
- * it. Deliberately not the browser's accessible-name computation, which folds in the label of a
- * `role="img"` child — such a child inside a control does not enter the name a `Matcher` is
- * handed. */
+/** The name a control is found by: its `aria-label` or its text. A button or menu item can take
+ * its name from `aria-labelledby`. Select triggers keep their displayed text as the fallback, since
+ * React Aria combines the field's label and its displayed value in `aria-labelledby`. A checkbox,
+ * radio or switch uses the text of its own label or the element it names beside it. A `Matcher`
+ * receives this name without the accessible names of nested images. */
 function nameOf(element: Element): string {
   let label: string | undefined;
-  if (element.matches(MENU_ITEM)) {
-    // The menu label excludes its trailing keyboard hint and description.
+  const menuItem = element.matches(MENU_ITEM);
+  const button = element.matches("button, [role=button]");
+  const opensListbox = element.getAttribute("aria-haspopup") === "listbox";
+  if (menuItem || (button && !opensListbox)) {
     const labelledBy = element.getAttribute("aria-labelledby");
-    label = labelledBy
-      ? labelledBy.split(/\s+/).map((id) => element.ownerDocument.getElementById(id)?.textContent ?? "").join(" ")
-      : element.querySelector(partSelector.itemLabel)?.textContent ?? undefined;
+    if (labelledBy) {
+      label = labelledBy.split(/\s+/).map((id) => element.ownerDocument.getElementById(id)?.textContent?.trim()).filter(Boolean).join(" ") || undefined;
+    }
+    // The menu label excludes its trailing keyboard hint and description.
+    if (!label && menuItem) label = element.querySelector(partSelector.itemLabel)?.textContent ?? undefined;
   }
   if (element instanceof HTMLInputElement) {
     // A switch's label may hold only its control, with the words in a sibling it is labelled by.

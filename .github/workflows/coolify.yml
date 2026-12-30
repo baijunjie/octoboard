@@ -1,0 +1,83 @@
+name: Coolify
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: github.event.deleted == false && vars.COOLIFY_TARGETS != ''
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.select.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: pnpm --filter @octoboard/worker-runtime install --frozen-lockfile --ignore-scripts
+      - name: Compare both ends of the push
+        id: select
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          COOLIFY_TARGETS: ${{ vars.COOLIFY_TARGETS }}
+        run: |
+          set -euo pipefail
+          git diff --no-renames --name-only -z "$BEFORE" "$GITHUB_SHA" -- > "$RUNNER_TEMP/changed"
+          mkdir "$RUNNER_TEMP/before"
+          git ls-tree -r --name-only "$BEFORE" -- pnpm-lock.yaml pnpm-workspace.yaml package.json \
+            packages/worker-runtime/package.json apps/direct-worker/package.json apps/mcp-relay/package.json |
+            while read -r file; do
+              mkdir -p "$RUNNER_TEMP/before/$(dirname "$file")"
+              git show "$BEFORE:$file" > "$RUNNER_TEMP/before/$file"
+            done
+          targets=$(node packages/worker-runtime/scripts/affected.mjs "$RUNNER_TEMP/changed" "$RUNNER_TEMP/before")
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "Changed Coolify targets: $targets"
+
+  deploy:
+    needs: changes
+    if: needs.changes.outputs.targets != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.changes.outputs.targets) }}
+    concurrency:
+      group: coolify-${{ matrix.target }}
+      cancel-in-progress: false
+    environment: coolify-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Build the selected Compose service with disposable settings
+        env:
+          TARGET: ${{ matrix.target }}
+          RELAY_ZONE: devices.example.test
+          RELAY_ORIGIN: wss://relay.example.test:8443
+          INGRESS_CREDENTIAL_DIR: /tmp/ingress
+          RELAY_TLS_DIR: /tmp/relay
+          PUSH_TLS_DIR: /tmp/push
+          DIRECT_TLS_DIR: /tmp/direct
+          RELAY_PORT: "8443"
+          PUSH_PORT: "8444"
+          DIRECT_PORT: "8445"
+        run: docker compose -f "packages/worker-runtime/coolify/$TARGET.yaml" build
+      - name: Queue the resource tracking main
+        env:
+          COOLIFY_ORIGIN: ${{ vars.COOLIFY_ORIGIN }}
+          COOLIFY_UUID: ${{ vars.COOLIFY_UUID }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: node packages/worker-runtime/scripts/deploy.mjs

@@ -61,6 +61,8 @@ pub struct Request {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RequestBody {
     GetExternalMcp,
+    /// Read the managed profile without moving or starting a tunnel.
+    RefreshExternalMcpProfiles,
     SetExternalMcp {
         enabled: bool,
     },
@@ -69,6 +71,29 @@ pub enum RequestBody {
     },
     IssueExternalMcpToken {
         name: String,
+    },
+    /// Bind explicit consent to the exact secure profile in the private status reply.
+    EnableExternalMcpInternet {
+        audience: String,
+    },
+    /// Approve the installed service only while offline. A competing approval wins.
+    EnableManagedExternalMcp {
+        audience: String,
+    },
+    /// Wake only the currently approved tunnel. Never restore a withdrawn approval.
+    RetryExternalMcpInternet {
+        audience: String,
+    },
+    DisableExternalMcpInternet,
+    IssueExternalMcpInternetToken {
+        name: String,
+        audience: String,
+    },
+    /// Change the secure endpoint allowed for one app without rotating its secret.
+    SetExternalMcpTokenInternet {
+        token_id: String,
+        audience: String,
+        enabled: bool,
     },
     /// Rename just the grant's display name, keeping the same key and use history.
     RenameExternalMcpToken {
@@ -2603,9 +2628,16 @@ impl RequestBody {
             // Connection details identify the SSH target without sharing a credential.
             Self::ConnectionDetails { .. } => crate::authority::Authority::DirectRead,
             Self::GetExternalMcp
+            | Self::RefreshExternalMcpProfiles
             | Self::SetExternalMcp { .. }
             | Self::SetExternalMcpPort { .. }
             | Self::IssueExternalMcpToken { .. }
+            | Self::EnableExternalMcpInternet { .. }
+            | Self::EnableManagedExternalMcp { .. }
+            | Self::RetryExternalMcpInternet { .. }
+            | Self::DisableExternalMcpInternet
+            | Self::IssueExternalMcpInternetToken { .. }
+            | Self::SetExternalMcpTokenInternet { .. }
             | Self::RenameExternalMcpToken { .. }
             | Self::RevokeExternalMcpToken { .. } => crate::authority::Authority::LaunchOnly,
             Self::SetRemoteAccess { allowed: true } | Self::SetBrowserAccess { allowed: true } => {

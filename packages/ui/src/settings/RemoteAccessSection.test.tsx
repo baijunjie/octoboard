@@ -20,6 +20,7 @@ import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnounce
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { translatorFor } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
+import { partSelector } from "../primitives";
 import type { PlatformAdapter } from "../platform";
 import type { AccessVia, DirectDevice, Event, HostInfo, RemoteAccess } from "../protocol";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
@@ -148,6 +149,9 @@ const switchIn = (container: HTMLElement, searchId: string) => container.querySe
 const switchOf = (container: HTMLElement) => switchIn(container, "remote-access.allow");
 const browserSwitch = (container: HTMLElement) => switchIn(container, "remote-access.browser-allow");
 const dialog = () => document.body.querySelector("[role=alertdialog]");
+const permissionCopy = translatorFor("en");
+const permissionParagraphs = (confirmation: Element) =>
+  [...confirmation.querySelectorAll(`:is(${partSelector.dialogBody}) p`)].map((paragraph) => paragraph.textContent);
 const buttonNamed = (root: ParentNode, name: string) =>
   Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.trim() === name);
 const rowsOf = (container: HTMLElement) =>
@@ -201,8 +205,14 @@ it("asks before turning remote access on, and sends nothing when the confirmatio
   const { container } = await mount(remoteAccessOf());
   await act(async () => switchOf(container).click());
   expect(request).not.toHaveBeenCalled();
-  expect(dialog()?.textContent).toContain("including running any command");
-  expect(dialog()?.textContent).toContain("The key lasts until you rotate it.");
+  const confirmation = dialog()!;
+  expect(permissionParagraphs(confirmation).slice(0, 2)).toEqual([
+    permissionCopy("settings.remoteAccess.confirm.access"),
+    permissionCopy("settings.remoteAccess.confirm.keyApp"),
+  ]);
+  expect(buttonNamed(confirmation, permissionCopy("settings.remoteAccess.confirm.confirm"))).toBeDefined();
+  expect(confirmation.textContent).toContain("including running any command");
+  expect(confirmation.textContent).toContain("The key lasts until you rotate it");
   expect(dialog()?.textContent).not.toMatch(/browser|bookmarks/i);
   expect(dialog()?.textContent).toContain("SSH login");
   await act(async () => buttonNamed(dialog()!, "Cancel")!.click());
@@ -558,8 +568,15 @@ it("asks before turning browser access on, naming the cost of the browser port, 
     const { container } = await mount(BROWSER_OFF, platform);
     await act(async () => browserSwitch(container).click());
     expect(request).not.toHaveBeenCalled();
-    expect(dialog()?.textContent).toContain("Allow browser access?");
-    expect(dialog()?.textContent).toContain("including running any command");
+    const confirmation = dialog()!;
+    expect(confirmation.textContent).toContain("Allow browser access?");
+    expect(permissionParagraphs(confirmation).slice(0, 2)).toEqual([
+      permissionCopy("settings.remoteAccess.confirm.access"),
+      permissionCopy("settings.remoteAccess.confirm.key"),
+    ]);
+    expect(buttonNamed(confirmation, permissionCopy("settings.remoteAccess.confirm.confirm"))).toBeDefined();
+    expect(confirmation.textContent).toContain("including running any command");
+    expect(confirmation.textContent).toContain("The key lasts until you rotate it");
     expect(dialog()?.textContent).toContain("can take the browser port");
     expect(dialog()?.textContent).toContain("sends them the key");
     expect(dialog()?.textContent).toContain("bookmarks and sync");

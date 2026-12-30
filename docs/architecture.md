@@ -28,10 +28,10 @@ Octoboard is deployed in one of two forms, and the other documents name them as 
   tunnel the application builds itself. The machine showing the window and the machine holding the daemon and the
   projects are two different ones. This is what Linux is for: there is no Linux desktop application.
 
-In both forms the daemon **never listens beyond loopback**. Reaching it from another machine — the server form, or
-another device of the owner's reaching their desktop — goes through SSH, which authenticates and encrypts; Octoboard
-builds no network surface, TLS or device credential of its own (see "Constraint: access from another machine goes
-through SSH").
+In both forms the daemon's HTTP listeners **bind only to loopback**. SSH can carry an owner connection.
+Direct uses its own authenticated peer transport. An external MCP application has a separate grant and
+can reach an approved computer through its outbound tunnel. These paths carry different authority
+(see [Who can reach the daemon](product/who-can-reach-the-daemon.md)).
 
 Both forms are **one user's**. The server form is the same user reaching their own daemon from elsewhere, not a group
 sharing one daemon: the daemon does not tell clients apart, whoever reaches it with its key is taken for its owner and
@@ -233,16 +233,13 @@ protocol, carried through SSH. What any client of that protocol must implement �
 and null fields, the key, and the protocol generation the daemon's first frame states — is PROTOCOL.md's "What every
 client implements".
 
-#### Constraint: access from another machine goes through SSH
+#### Constraint: keep the daemon’s HTTP listeners on loopback
 
-Anyone who reaches the daemon can start agents and type into their terminals, or open a shell terminal and run any
-command, as the daemon's own user. It therefore binds to loopback only, in both forms, and the access guard
-(`access.rs`) with the per-launch key keeps out web pages on other sites and pages served from `localhost`. Another
-machine reaches it only through SSH. The owner forwards the browser socket for a browser, and the application makes
-its own tunnel, so SSH handles authentication and encryption. The daemon gains no external surface, TLS or device
-credential of its own. A device is let in by its SSH key and revoked by removing that key. A connection already open
-lasts until it drops. Each key identifies a device of the owner's, and the daemon runs as that one user for every
-client. The daemon provides `octoboardd address` for its owner to obtain its address and key, including for a daemon
+An owner connection can start agents and type into their terminals, or open a shell terminal and run any
+command as the daemon's own user. Keep its HTTP listeners private and check the request origin as well as
+the credential. In an SSH connection the owner forwards the browser socket for a browser, and the application
+makes its own tunnel. SSH handles authentication and encryption. Removing the SSH key prevents new SSH logins.
+A connection already open lasts until it drops. The daemon provides `octoboardd address` for its owner to obtain its address and key, including for a daemon
 run by a service manager.
 
 #### How another machine gets in
@@ -464,7 +461,15 @@ Claude Code alike, and the agent still took input and gave output through the ho
   Streamable HTTP listener on IPv4 loopback accepts tokens issued by the local user. Keeping this listener separate
   lets the user stop access or revoke a grant without affecting running sessions. Its catalogue selects user actions
   and shares session reads with the internal tools, including waiting for progress. Only the local control connection
-  can manage grants. See `apps/daemon/PROTOCOL.md`, "`POST /mcp` on the local connector port".
+  with launch authority can manage grants. A standard internet client has no Direct peer or SSH credentials.
+  Its HTTPS connection needs a relay for the full exchange. Terminating the forwarded TLS stream locally keeps
+  tool inputs, results and credentials off the forwarding service. A separate signer holds the wildcard key so
+  that enrolling a computer requires neither a new public certificate nor a copy of that key.
+  An app token works on the loopback listener and, with permission, at one approved
+  TLS passthrough destination. The daemon checks the receiving endpoint. A port forward can deliver a
+  remote client's request to loopback. Withdrawing TLS permission preserves local access. Revocation
+  invalidates the token at both endpoints. If TLS passthrough is unavailable, internet access fails closed.
+  See [External MCP access](product/external-mcp.md).
 - **Structure in tool arguments, natural language in content** (`docs/standards/protocol-and-contracts.md`, "Wire
   types and generated files"). JSON in reply text mixes with prose and code fences, while tool arguments are validated
   against a schema by the agent runtime. Fields a program acts on (status, open items) are arguments; what an agent must

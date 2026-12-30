@@ -36,15 +36,15 @@ test("crate roots, separate targets and files outside the sources are not bound 
 
 test("Rust changes become filters per crate, or the crate's full tests", () => {
   assert.deepEqual(rustChanges(["apps/daemon/src/coordinator.rs", "apps/daemon/src/processes/ledger/tests.rs", "apps/desktop/src-tauri/src/menu.rs"]), {
-    daemon: ["coordinator::", "processes::"], native: ["menu::"], direct: null,
+    daemon: ["coordinator::", "processes::"], native: ["menu::"], direct: null, "mcp-device": null, "mcp-authority": null,
   });
-  assert.deepEqual(rustChanges(["apps/daemon/src/main.rs", "apps/daemon/src/hooks.rs"]), { daemon: "full", native: null, direct: null });
-  assert.deepEqual(rustChanges(["apps/daemon/testdata/a.bin"]), { daemon: "full", native: null, direct: null });
-  assert.deepEqual(rustChanges(["apps/daemon/Cargo.toml"]), { daemon: "full", native: "full", direct: "full" });
-  assert.deepEqual(rustChanges(["apps/daemon/README.md", "docs/a.md", "packages/ui/src/App.tsx"]), { daemon: null, native: null, direct: null });
+  assert.deepEqual(rustChanges(["apps/daemon/src/main.rs", "apps/daemon/src/hooks.rs"]), { daemon: "full", native: null, direct: null, "mcp-device": null, "mcp-authority": null });
+  assert.deepEqual(rustChanges(["apps/daemon/testdata/a.bin"]), { daemon: "full", native: null, direct: null, "mcp-device": null, "mcp-authority": null });
+  assert.deepEqual(rustChanges(["apps/daemon/Cargo.toml"]), { daemon: "full", native: "full", direct: "full", "mcp-device": "full", "mcp-authority": "full" });
+  assert.deepEqual(rustChanges(["apps/daemon/README.md", "docs/a.md", "packages/ui/src/App.tsx"]), { daemon: null, native: null, direct: null, "mcp-device": null, "mcp-authority": null });
   // A file the daemon's tests read, and one no rule knows.
-  assert.deepEqual(rustChanges(["packages/ui/src/i18n/languages.ts"]), { daemon: "full", native: null, direct: null });
-  assert.deepEqual(rustChanges(["unknown/file.txt"]), { daemon: "full", native: "full", direct: "full" });
+  assert.deepEqual(rustChanges(["packages/ui/src/i18n/languages.ts"]), { daemon: "full", native: null, direct: null, "mcp-device": null, "mcp-authority": null });
+  assert.deepEqual(rustChanges(["unknown/file.txt"]), { daemon: "full", native: "full", direct: "full", "mcp-device": "full", "mcp-authority": "full" });
 });
 
 test("the Rust test run is skipped, narrowed to filters or one crate, or kept in full", () => {
@@ -65,11 +65,40 @@ test("the Rust test run is skipped, narrowed to filters or one crate, or kept in
 
 test("Direct runs its full loopback suite even for a single transport module", () => {
   for (const file of ["packages/direct/src/path.rs", "packages/direct/src/tests/race.rs", "packages/direct/scripts/build.mjs", "apps/ios/project.yml", "packages/ui/scripts/generate-licenses.mjs"]) {
-    assert.deepEqual(rustChanges([file]), { daemon: null, native: null, direct: "full" }, file);
+    assert.deepEqual(rustChanges([file]), { daemon: null, native: null, direct: "full", "mcp-device": null, "mcp-authority": null }, file);
     assert.deepEqual(rustTests([file]), { mode: "related", args: ["-p", "octoboard-direct"] }, file);
   }
   assert.equal(rustTests(["packages/direct/src/path.rs", "apps/daemon/src/server/mod.rs"]).mode, "full");
   assert.equal(rustTests(["packages/direct/Cargo.toml"]).mode, "full");
+});
+
+test("device changes run every Rust consumer while authority-only changes stay scoped", () => {
+  const device = ["packages/mcp-device/src/key.rs"];
+  const authority = ["apps/mcp-authority/src/store.rs"];
+  assert.deepEqual(rustChanges(device), { daemon: "full", native: null, direct: null, "mcp-device": "full", "mcp-authority": "full" });
+  assert.equal(rustTests(device).mode, "full");
+  assert.deepEqual(rustTests(authority), { mode: "related", args: ["-p", "octoboard-mcp-authority"] });
+  for (const file of ["packages/mcp-device/Cargo.toml", "apps/mcp-authority/Cargo.toml", "Cargo.toml"]) {
+    assert.equal(rustTests([file]).mode, "full", file);
+  }
+
+  const { steps, notes } = quick(device);
+  assert.deepEqual(steps.find((item) => item.label === "rust tests")?.cmd, ["pnpm", "test:rust"]);
+  assert.ok(steps.some((item) => item.label === "daemon node tests"));
+  assert.ok(!steps.some((item) => /related tests|MCP relay tests|ui tests/.test(item.label)));
+  assert.match(notes[0], /^rust tests run in full:/);
+
+  const authoritySteps = quick(authority).steps;
+  assert.deepEqual(authoritySteps.find((item) => item.label === "rust related tests")?.cmd, ["node", "scripts/cargo.mjs", "test", "-p", "octoboard-mcp-authority"]);
+  assert.ok(!authoritySteps.some((item) => item.label === "daemon node tests" || item.label === "rust tests"));
+});
+
+test("the shared relay case table retains both the Rust and relay suites in quick checks", () => {
+  const checks = labels(["packages/mcp-device/testdata/relay_cases.json"]);
+  for (const label of ["verify tests", "daemon node tests", "rust tests", "worker runtime tests", "MCP relay tests"]) {
+    assert.ok(checks.includes(label), label);
+  }
+  assert.ok(!checks.includes("rust related tests"));
 });
 
 test("UI changes are traced by their source and test files", () => {
@@ -163,7 +192,8 @@ test("without known changed files both suites stay in full, minus the builds", (
   const { steps, notes } = quickSteps({ mode: "full", packages: [] }, null);
   assert.deepEqual(steps.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "push lint", "push tests", "direct contract dependencies", "direct contract lint", "direct contract tests", "direct worker lint", "direct worker tests", "rust clippy", "ui tests",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "direct lint", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "worker runtime lint", "worker runtime tests", "MCP relay lint", "MCP relay tests", "relay portable package", "push lint", "push tests", "push portable package",
+    "direct contract dependencies", "direct contract lint", "direct contract tests", "direct portable package", "direct worker lint", "direct worker tests", "rust clippy", "ui tests",
     "rust tests",
   ]);
   assert.equal(notes.length, 2);
@@ -281,7 +311,7 @@ test("every Markdown file a crate reads with include_str is mapped to the reader
 });
 
 test("a Markdown file read from a file bound to no module runs its crate in full", () => {
-  assert.deepEqual(rustChanges(["test/x.md"], { "test/x.md": { crate: "daemon", filters: [null] } }), { daemon: "full", native: null, direct: null });
+  assert.deepEqual(rustChanges(["test/x.md"], { "test/x.md": { crate: "daemon", filters: [null] } }), { daemon: "full", native: null, direct: null, "mcp-device": null, "mcp-authority": null });
 });
 
 // What `vitest related` cannot trace: a UI file reading a file outside the package from disk, or importing one. Each
