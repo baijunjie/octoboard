@@ -42,3 +42,37 @@ describe("the fixture daemon's connection details", () => {
     await expect(daemon.request({ type: "connection_details", host: "other.local" })).resolves.toMatchObject({ type: "connection_details" });
   });
 });
+
+describe("the fixture daemon's MCP listener", () => {
+  it("replies without a port until it first assigns one and keeps it while disabled", async () => {
+    const daemon = createFixtureDaemon({
+      state: snapshotState({}),
+      externalMcp: { enabled: false, configuredPort: null, tokens: [] },
+    });
+    const initial = await daemon.request({ type: "get_external_mcp" });
+    expect(initial).not.toHaveProperty("configured_port");
+    const listening = await daemon.request({ type: "set_external_mcp", enabled: true });
+    expect(listening.configured_port).toBeGreaterThan(0);
+    const stopped = await daemon.request({ type: "set_external_mcp", enabled: false });
+    expect(stopped).toMatchObject({ configured_port: listening.configured_port, address: null });
+    const changed = await daemon.request({ type: "set_external_mcp_port", port: 49238 });
+    expect(changed).toMatchObject({ enabled: false, configured_port: 49238, address: null });
+  });
+
+  it("restores the address when the port changes and keeps it when a port is unavailable", async () => {
+    const tokens = [{ id: "1", name: "Build monitor", created_at: 0, last_used_at: null }];
+    const daemon = createFixtureDaemon({
+      state: snapshotState({}),
+      externalMcp: { enabled: true, configuredPort: 49237, portUnavailable: true, tokens },
+    });
+    const initial = await daemon.request({ type: "get_external_mcp" });
+    expect(initial).toMatchObject({ configured_port: 49237, unavailable_port: 49237, address: null });
+
+    const restored = await daemon.request({ type: "set_external_mcp_port", port: 49238 });
+    expect(restored).toMatchObject({ enabled: true, configured_port: 49238, address: "http://127.0.0.1:49238/mcp", tokens });
+    expect(restored).not.toHaveProperty("unavailable_port");
+
+    await expect(daemon.request({ type: "set_external_mcp_port", port: 49237 })).rejects.toMatchObject({ code: "external_mcp_port_unavailable" });
+    await expect(daemon.request({ type: "get_external_mcp" })).resolves.toEqual(restored);
+  });
+});

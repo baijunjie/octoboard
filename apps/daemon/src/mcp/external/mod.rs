@@ -43,6 +43,14 @@ struct Listener {
     task: JoinHandle<()>,
 }
 
+async fn stop_listener(listener: Option<Listener>) {
+    if let Some(listener) = listener {
+        listener.stop.cancel();
+        listener.task.abort();
+        let _ = listener.task.await;
+    }
+}
+
 pub(crate) async fn restore(state: &Arc<AppState>) {
     match state.store.external_mcp_settings() {
         Ok((true, _)) => {
@@ -81,6 +89,7 @@ pub(crate) async fn manage(
     let mut serving = state.external_mcp.serving.lock().await;
     let (mut enabled, mut port) = state.store.external_mcp_settings()?;
     let mut secret = None;
+    let mut port_change_tokens = None;
     match request {
         RequestBody::GetExternalMcp => {}
         RequestBody::SetExternalMcp { enabled: on } => {
@@ -105,13 +114,36 @@ pub(crate) async fn manage(
                 }
             } else if !on {
                 state.store.set_external_mcp(false, port)?;
-                if let Some(listener) = serving.take() {
-                    listener.stop.cancel();
-                    listener.task.abort();
-                    let _ = listener.task.await;
-                }
+                stop_listener(serving.take()).await;
             }
             enabled = on;
+        }
+        RequestBody::SetExternalMcpPort { port: requested } => {
+            // A failed token read must not report failure after the old address is released.
+            port_change_tokens = Some(state.store.external_mcp_tokens()?);
+            let next = requested.get();
+            let live = serving
+                .as_ref()
+                .is_some_and(|listener| !listener.task.is_finished());
+            if port != Some(next) || !live {
+                // Reserve the replacement before changing either the saved URL or the live listener.
+                let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, next))
+                    .await
+                    .map_err(|err| {
+                        tracing::warn!(%err, "could not bind the requested MCP port");
+                        CodedError::raised(
+                            error_code::EXTERNAL_MCP_PORT_UNAVAILABLE,
+                            "The local MCP port is unavailable.",
+                            &[],
+                        )
+                    })?;
+                port = Some(next);
+                state.store.set_external_mcp(enabled, port)?;
+                if enabled {
+                    let old = serving.replace(serve(state.clone(), socket));
+                    stop_listener(old).await;
+                }
+            }
         }
         RequestBody::IssueExternalMcpToken { name } => {
             let name = token_name(&name)?;
@@ -151,8 +183,12 @@ pub(crate) async fn manage(
         id,
         enabled,
         address,
+        configured_port: port,
         unavailable_port,
-        tokens: state.store.external_mcp_tokens()?,
+        tokens: match port_change_tokens {
+            Some(tokens) => tokens,
+            None => state.store.external_mcp_tokens()?,
+        },
         secret,
     })
 }

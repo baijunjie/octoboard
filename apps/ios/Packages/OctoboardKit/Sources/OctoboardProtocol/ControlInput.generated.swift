@@ -3443,6 +3443,7 @@ extension ControlInput {
   public indirect enum RequestBody: Codable, Equatable, Sendable {
     case getExternalMcp
     case setExternalMcp(SetExternalMcp)
+    case setExternalMcpPort(SetExternalMcpPort)
     case issueExternalMcpToken(IssueExternalMcpToken)
     /// Rename just the grant's display name, keeping the same key and use history.
     case renameExternalMcpToken(RenameExternalMcpToken)
@@ -4577,6 +4578,7 @@ extension ControlInput {
       switch self {
       case .getExternalMcp: "get_external_mcp"
       case .setExternalMcp: "set_external_mcp"
+      case .setExternalMcpPort: "set_external_mcp_port"
       case .issueExternalMcpToken: "issue_external_mcp_token"
       case .renameExternalMcpToken: "rename_external_mcp_token"
       case .revokeExternalMcpToken: "revoke_external_mcp_token"
@@ -4765,6 +4767,7 @@ extension ControlInput {
       switch tag {
       case "get_external_mcp": self = .getExternalMcp
       case "set_external_mcp": self = .setExternalMcp(try SetExternalMcp(from: decoder))
+      case "set_external_mcp_port": self = .setExternalMcpPort(try SetExternalMcpPort(from: decoder))
       case "issue_external_mcp_token": self = .issueExternalMcpToken(try IssueExternalMcpToken(from: decoder))
       case "rename_external_mcp_token": self = .renameExternalMcpToken(try RenameExternalMcpToken(from: decoder))
       case "revoke_external_mcp_token": self = .revokeExternalMcpToken(try RevokeExternalMcpToken(from: decoder))
@@ -4951,6 +4954,7 @@ extension ControlInput {
     public func encode(to encoder: any Encoder) throws {
       switch self {
       case .setExternalMcp(let value): try value.encode(to: encoder)
+      case .setExternalMcpPort(let value): try value.encode(to: encoder)
       case .issueExternalMcpToken(let value): try value.encode(to: encoder)
       case .renameExternalMcpToken(let value): try value.encode(to: encoder)
       case .revokeExternalMcpToken(let value): try value.encode(to: encoder)
@@ -5142,6 +5146,28 @@ extension ControlInput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(enabled, forKey: .enabled)
+      }
+    }
+
+    public struct SetExternalMcpPort: Codable, Equatable, Sendable {
+      public var port: Int
+
+      public init(port: Int) {
+        self.port = port
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case port
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.port = try container.decode(Int.self, forKey: .port)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(port, forKey: .port)
       }
     }
 

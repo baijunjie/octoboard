@@ -2478,6 +2478,10 @@ export type Event = {
   enabled: boolean,
   address: string | null,
   /**
+   * The selected MCP port, also while disabled. Absent until first assigned.
+   */
+  configured_port?: number,
+  /**
    * The saved port when the listener cannot serve there. Never a URL to connect to.
    */
   unavailable_port?: number,
@@ -6479,6 +6483,10 @@ export type Request = {
   enabled: boolean,
 }
   | {
+  "type": "set_external_mcp_port",
+  port: number,
+}
+  | {
   "type": "issue_external_mcp_token",
   name: string,
 }
@@ -8044,6 +8052,10 @@ export type RequestBody = {
 | {
   "type": "set_external_mcp",
   enabled: boolean,
+}
+| {
+  "type": "set_external_mcp_port",
+  port: number,
 }
 | {
   "type": "issue_external_mcp_token",

@@ -120,13 +120,65 @@ pub fn text_of(value: OsString) -> Option<String> {
     value.into_string().ok().filter(|value| !value.is_empty())
 }
 
+/// A hint for sharing a connection. The effective listener can differ under socket
+/// activation, included files or port forwarding, so never guess between multiple ports.
+fn configured_port(config: &str) -> Option<u16> {
+    let mut port = None;
+    for line in config.lines() {
+        let line = line.split('#').next()?.trim();
+        let Some((key, value)) = line.split_once([' ', '\t', '=']) else {
+            continue;
+        };
+        if key.eq_ignore_ascii_case("Match") {
+            break;
+        }
+        if key.eq_ignore_ascii_case("Port") {
+            let value = value.trim_start();
+            let number = value.strip_prefix('=').unwrap_or(value).trim();
+            let next = number.parse::<std::num::NonZeroU16>().ok()?.get();
+            if port.is_some_and(|previous| previous != next) {
+                return None;
+            }
+            port = Some(next);
+        }
+    }
+    port
+}
+
+fn suggested_ssh_port() -> u16 {
+    use crate::platform::proc::Reach;
+    use crate::processes::subprocess::{run_bounded, Bounds};
+    use std::time::Duration;
+
+    let listener = crate::platform::net::ssh_listener_port(|command| {
+        let bounds = Bounds {
+            timeout: Duration::from_millis(500),
+            stdout_limit: 64 * 1024,
+            stderr_limit: 1024,
+            reach: Reach::Group,
+            term_grace: Duration::ZERO,
+        };
+        let output =
+            run_bounded(command, &bounds, &std::sync::atomic::AtomicBool::new(false)).ok()?;
+        output.status.success().then_some(output.stdout)
+    });
+    if let Some(port) = listener {
+        return port;
+    }
+    let path = fs::ssh_host_key_dir().join("sshd_config");
+    crate::hostfs::read_regular_text(&path, 64 * 1024)
+        .ok()
+        .and_then(|config| configured_port(&config))
+        .unwrap_or(DEFAULT_SSH_PORT)
+}
+
 /// The details of this machine as the desktop application's daemon gives them: the name the machine announces on its
 /// network (`platform::net::host_name`, the one the SSH forward's default address is too) as the host, which other
-/// devices may know by another name and the owner corrects there, at the default SSH port, as
+/// devices may know by another name and the owner corrects there, at the suggested SSH port, as
 /// [`of_this_machine_at`] gives them otherwise. `None` when the user's or the machine's name cannot be read.
 pub fn of_this_machine(octoboardd: Option<&Path>) -> Option<Details> {
     let host = crate::platform::net::host_name()?;
-    of_this_machine_at(host, DEFAULT_SSH_PORT, None, octoboardd)
+    of_this_machine_at(host, suggested_ssh_port(), None, octoboardd)
 }
 
 /// The details of this machine reached at `host` and `port`: the user this process runs as, the
@@ -246,11 +298,35 @@ mod tests {
     }
 
     #[test]
-    fn this_machines_details_name_the_executable_and_the_default_port() {
+    fn uses_the_unique_explicit_global_port_in_the_server_configuration() {
+        assert_eq!(configured_port("#Port 22\nPort 2222\n"), Some(2222));
+        assert_eq!(
+            configured_port("  pOrT = 65535 # overridden default\nPort 65535\n"),
+            Some(65535)
+        );
+        assert_eq!(configured_port("Port=1\n"), Some(1));
+    }
+
+    #[test]
+    fn leaves_the_port_unspecified_when_no_single_global_port_can_be_read() {
+        for config in [
+            "",
+            "# Port 2222\nListenAddress 0.0.0.0\n",
+            "Match User guest\n  Port 2222\n",
+            "Port 22\nPort 2222\n",
+            "Port 0\n",
+            "Port 65536\n",
+            "Port other\n",
+        ] {
+            assert_eq!(configured_port(config), None, "{config:?}");
+        }
+    }
+
+    #[test]
+    fn this_machines_details_name_the_executable() {
         let Some(details) = of_this_machine(Some(Path::new("/opt/octoboard/octoboardd"))) else {
             return;
         };
-        assert_eq!(details.port, DEFAULT_SSH_PORT);
         assert_eq!(
             details.octoboardd.as_deref(),
             Some("/opt/octoboard/octoboardd")

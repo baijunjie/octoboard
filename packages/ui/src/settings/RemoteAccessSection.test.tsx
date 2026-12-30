@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { appConfig } from "../appConfig";
 import { MODAL_CLOSE_SETTLE_MS } from "../components/focus/modalFocus";
 import { press, tap } from "../components/hint/tooltipTestSupport";
 import { CodedError } from "../errors/codedError";
@@ -132,6 +133,7 @@ async function mount(
       ...directHost,
     } },
     direct: { enabled: !!remoteAccess.direct, devices: [], client: { ...examples.pending.result.client, code: "000123" } },
+    ...(directHost?.external_mcp && { externalMcp: { enabled: false, configuredPort: null, tokens: [] } }),
   }) : testDaemon({ request, state: { connectionState: "open", remoteAccess, ...(directHost && { host: directHost }) } });
   let container!: HTMLElement;
   await act(async () => {
@@ -153,6 +155,11 @@ const rowsOf = (container: HTMLElement) =>
 const textField = () => document.body.querySelector<HTMLInputElement>("[role=dialog] input")!;
 const chipsOf = (root: ParentNode) => [...root.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent);
 const tabLabels = (container: HTMLElement) => [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+const sectionIntro = (container: HTMLElement) => {
+  const tabs = container.querySelector('[role="tablist"]')!;
+  return [...container.querySelectorAll("p")].filter((paragraph) =>
+    tabs.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_PRECEDING).map((paragraph) => paragraph.textContent);
+};
 const groupsOf = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>("[data-settings-search-group]")].map((group) => [group.dataset.settingsSearchGroup, [...group.querySelectorAll("[data-settings-search-id]")].map((row) => row.getAttribute("data-settings-search-id"))]);
 
@@ -667,6 +674,34 @@ it("rules the top-level tabs with a hairline when both panels are available", as
   expect(container.querySelector('[role="tablist"]')?.parentElement?.closest("[class*='h-10']")?.classList.contains("hairline-b")).toBe(true);
 });
 
+it("keeps the access introduction above the tabs and their individual introductions inside the selected panel", async () => {
+  const { container } = await mount(
+    { ...BROWSER_SERVING, direct: true }, DESKTOP, undefined, undefined,
+    { ...MACOS_MACHINE.host, access_via: "local", external_mcp: true },
+  );
+  expect(tabLabels(container)).toEqual(["Direct connection", "Browser and SSH", "MCP"]);
+  const header = [`Choose how other devices and apps can access this computer. Quitting ${appConfig.name} on this computer disconnects all clients.`];
+  const panelIntros = new Set<string>();
+  for (const label of ["Direct connection", "Browser and SSH", "MCP", "Direct connection"]) {
+    const tab = tabNamed(container, label);
+    await click(tab);
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(sectionIntro(container)).toEqual(header);
+    const panel = container.querySelector('[role="tabpanel"]');
+    const intro = panel?.querySelector("p")?.textContent;
+    expect(intro).toBeTruthy();
+    expect(panel?.textContent).not.toMatch(/quit/i);
+    expect(container.textContent?.match(/disconnects all clients\./g)).toHaveLength(1);
+    panelIntros.add(intro!);
+    if (label === "MCP") {
+      expect(intro).toContain("Streamable HTTP");
+    } else {
+      expect(container.textContent).not.toContain("Streamable HTTP");
+    }
+  }
+  expect(panelIntros.size).toBe(3);
+});
+
 it("words a key failure for a browser", async () => {
   const { container } = await mount(remoteAccessOf({ browser_port: 3369, browser_allowed: true, browser_state: "failed", browser_failure: { reason: "owner_key_failed", detail: "d" } }));
   expect(container.textContent).toContain("The key that signs a browser in could not be created or read.");
@@ -915,6 +950,9 @@ const BOTH_SERVING = remoteAccessOf({
 
 /** The host in the connection details, a token that opens the menu of hosts. */
 const hostSelect = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-settings-search-id='remote-access.connection'] button[aria-label^='Host: ']");
+
+const sshPortToken = (container: HTMLElement, port: number) =>
+  container.querySelector<HTMLButtonElement>(`[data-settings-search-id='remote-access.connection'] pre button[aria-label="SSH port ${port}"]`);
 
 it("shows states and connection details for an older daemon in a remote window without switches, an SSH server control or Rotate key", async () => {
   const { container } = await mount(BOTH_SERVING, REMOTE);
@@ -1220,15 +1258,97 @@ it("asks for the host picked in the local window without a port, and shows the s
   expect(container.textContent).toContain(DETAILS);
 });
 
-it("words the connection details row for pressing the host where the daemon offers hosts, and plainly where it does not", async () => {
+it("refreshes the copied details and QR code when changing the SSH port and keeps the port when choosing another address", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  const { container } = await mount(BOTH_SERVING, withClipboard(writeText));
+  const text = DETAILS.replace(":22?", ":2222?");
+  request.mockResolvedValueOnce({ type: "connection_details", id: null, connection: { text, qr: ["11", "01"] } });
+  expect(sshPortToken(container, 22)?.textContent).toBe("22");
+  await click(sshPortToken(container, 22));
+  expect(textField().value).toBe("22");
+  await typeInto(textField(), "2222");
+  await saveDialog();
+  expect(askedFor()).toMatchObject({ host: "my-mac.local", ssh_port: 2222 });
+  expect(sshPortToken(container, 2222)?.textContent).toBe("2222");
+  expect(container.textContent).toContain(text);
+  expect(container.querySelector("svg[role=img]")?.getAttribute("viewBox")).toBe("0 0 10 10");
+  await click(copyButton(container, "Copy connection details"));
+  expect(writeText).toHaveBeenLastCalledWith(text);
+
+  const next = text.replace("my-mac.local", "192.168.1.5");
+  request.mockResolvedValueOnce({ type: "connection_details", id: null, connection: { text: next, qr: ["1"] } });
+  await click(hostSelect(container));
+  await click(menuItems().find((item) => item.textContent === "192.168.1.5"));
+  expect(askedFor(1)).toMatchObject({ host: "192.168.1.5", ssh_port: 2222 });
+  expect(container.textContent).toContain(next);
+});
+
+it("requires a whole SSH port from 1 to 65535 before requesting new details", async () => {
+  const { container } = await mount(BOTH_SERVING);
+  await click(sshPortToken(container, 22));
+  for (const invalid of ["0", "65536", "1.5", ""]) {
+    await typeInto(textField(), invalid);
+    await saveDialog();
+    expect(document.body.textContent, invalid).toContain("Enter a whole number from 1 to 65535.");
+  }
+  expect(request).not.toHaveBeenCalled();
+  const text = DETAILS.replace(":22?", ":65535?");
+  request.mockResolvedValueOnce({ type: "connection_details", id: null, connection: { text, qr: ["1"] } });
+  await typeInto(textField(), "65535");
+  await saveDialog();
+  expect(askedFor()).toMatchObject({ host: "my-mac.local", ssh_port: 65535 });
+  expect(container.textContent).toContain(text);
+});
+
+it("keeps the previous SSH port and details when the daemon cannot generate the new ones", async () => {
+  const { container } = await mount(BOTH_SERVING);
+  await click(sshPortToken(container, 22));
+  request.mockRejectedValueOnce(daemonError("internal_error", {}));
+  await typeInto(textField(), "2200");
+  await saveDialog();
+  expect(container.textContent).toContain("Could not get the connection details for my-mac.local");
+  expect(container.textContent).toContain(DETAILS);
+  expect(copyButton(container, "Copy connection details").getAttribute("aria-disabled")).not.toBe("true");
+
+  await click(sshPortToken(container, 22));
+  expect(textField().value).toBe("22");
+  const text = DETAILS.replace(":22?", ":2200?");
+  request.mockResolvedValueOnce({ type: "connection_details", id: null, connection: { text, qr: ["1"] } });
+  await typeInto(textField(), "2200");
+  await saveDialog();
+  expect(askedFor(1)).toMatchObject({ host: "my-mac.local", ssh_port: 2200 });
+  expect(container.textContent).toContain(text);
+});
+
+it("uses the port advertised by the daemon in a local window", async () => {
+  const details = { text: DETAILS.replace(":22?", ":2222?"), qr: ["1"] };
+  const { container } = await mount({ ...BOTH_SERVING, connection: details });
+  await click(sshPortToken(container, 2222));
+  expect(textField().value).toBe("2222");
+  await click(buttonNamed(document.body, "Cancel"));
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toContain(details.text);
+});
+
+it("uses the remote window's SSH port ahead of the daemon's advertised port", async () => {
+  const advertised = { text: DETAILS.replace(":22?", ":2222?"), qr: ["1"] };
+  target.mockResolvedValue({ host: "10.1.2.3", port: 2200 });
+  request.mockResolvedValueOnce({ type: "connection_details", id: null, connection: PHONE_DETAILS });
+  const { container } = await mount({ ...BOTH_SERVING, connection: advertised }, REMOTE);
+  expect(askedFor()).toMatchObject({ host: "10.1.2.3", ssh_port: 2200 });
+  await click(sshPortToken(container, 2200));
+  expect(textField().value).toBe("2200");
+});
+
+it("explains the editable host and port when the daemon can refresh connection details", async () => {
   const text = (mounted: { container: HTMLElement }) => mounted.container.querySelector("[data-settings-search-id='remote-access.connection']")?.textContent;
-  expect(text(await mount(BOTH_SERVING))).toContain("Press the host to use another address.");
-  expect(text(await mount(BOTH_SERVING, REMOTE))).toContain("Press the host to use another address.");
+  expect(text(await mount(BOTH_SERVING))).toContain("Press the host or port to change it.");
+  expect(text(await mount(BOTH_SERVING, REMOTE))).toContain("Press the host or port to change it.");
   const { remote_setting: _omitted, ...older } = BOTH_SERVING;
   const legacy = text(await mount(older as RemoteAccess));
   expect(legacy).toContain("SSH");
   expect(legacy).toContain("paste these details.");
-  expect(legacy).not.toContain("Press the host");
+  expect(legacy).not.toContain("Press the host or port");
 });
 
 it("asks for the connection details at a host typed in the dialog, and keeps the details shown when it is cancelled", async () => {
@@ -1440,7 +1560,12 @@ it.each([
   expect(buttonNamed(container, "Revoke")).toBeUndefined();
   expect(container.textContent).not.toContain("Rotate key");
   if (hasTabs) {
+    const header = sectionIntro(container);
+    expect(header.join(" ")).toMatch(/read-only/i);
+    expect(container.textContent).not.toContain("Pair a device to open sessions on this computer directly.");
     await click(tabNamed(container, "Browser and SSH"));
+    expect(sectionIntro(container)).toEqual(header);
+    expect(container.textContent).not.toContain("Use a browser on this computer");
     expect(rowsOf(container)).toContain("remote-access.browser-state");
     expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
   }

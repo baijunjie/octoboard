@@ -6,28 +6,31 @@ import type { FixtureError } from "./sampleFiles";
 export interface ExternalMcpFixture {
   enabled: boolean;
   tokens: ExternalMcpToken[];
-  /** The chosen port could not be bound. The daemon keeps the setting on and reports no address. */
+  /** The saved port, or null before the daemon assigns one. */
+  configuredPort: number | null;
+  /** Another program holds the initially configured port. */
   portUnavailable?: boolean;
   /** The read failure that keeps the inline alert visible through remounts and retries. */
   readError?: FixtureError;
 }
 
-const PORT = 49237;
-const ADDRESS = `http://127.0.0.1:${PORT}/mcp`;
+const ASSIGNED_PORT = 49237;
 
 export function createExternalMcpReplies({ scenario, fail }: FixtureContext): Handlers {
   const fixture = scenario.externalMcp;
   if (!fixture) return {};
-  let { enabled, tokens } = fixture;
+  let { enabled, tokens, configuredPort } = fixture;
+  const occupiedPort = fixture.portUnavailable ? fixture.configuredPort : null;
   let sequence = 0;
   const status = (): ReplyOf<"get_external_mcp"> => {
-    const unavailable = enabled && fixture.portUnavailable;
+    const available = enabled && configuredPort !== null && configuredPort !== occupiedPort;
     return {
       type: "external_mcp_status",
       id: null,
       enabled,
-      address: enabled && !unavailable ? ADDRESS : null,
-      ...(unavailable ? { unavailable_port: PORT } : {}),
+      address: available ? `http://127.0.0.1:${configuredPort}/mcp` : null,
+      ...(configuredPort !== null ? { configured_port: configuredPort } : {}),
+      ...(enabled && configuredPort !== null && !available ? { unavailable_port: configuredPort } : {}),
       tokens,
     };
   };
@@ -48,6 +51,14 @@ export function createExternalMcpReplies({ scenario, fail }: FixtureContext): Ha
     },
     set_external_mcp: (request) => {
       enabled = request.enabled;
+      if (enabled && configuredPort === null) configuredPort = ASSIGNED_PORT;
+      return status();
+    },
+    set_external_mcp_port: ({ port }) => {
+      if (port === occupiedPort) {
+        fail({ code: "external_mcp_port_unavailable", params: {}, message: "The local MCP port is unavailable." });
+      }
+      configuredPort = port;
       return status();
     },
     issue_external_mcp_token: ({ name: input }) => {

@@ -32,6 +32,37 @@ fn bonjour_name() -> Option<String> {
     (!name.is_empty()).then(|| format!("{name}.local"))
 }
 
+/// Remote Login uses launchd socket activation, so sshd may have no process and
+/// its Port directive need not be the port accepting connections.
+#[cfg(target_os = "macos")]
+pub(crate) fn ssh_listener_port(
+    run: impl FnOnce(&mut std::process::Command) -> Option<Vec<u8>>,
+) -> Option<u16> {
+    let output = run(
+        std::process::Command::new("/bin/launchctl").args(["print", "system/com.openssh.sshd"])
+    )?;
+    launchd_ssh_port(std::str::from_utf8(&output).ok()?)
+}
+
+#[cfg(target_os = "macos")]
+fn launchd_ssh_port(listing: &str) -> Option<u16> {
+    let mut port = None;
+    for name in listing
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("service name = "))
+    {
+        let next = match name.trim_matches('"') {
+            "ssh" => 22,
+            value => value.parse::<std::num::NonZeroU16>().ok()?.get(),
+        };
+        if port.is_some_and(|previous| previous != next) {
+            return None;
+        }
+        port = Some(next);
+    }
+    port
+}
+
 /// The addresses of the interfaces that are up and running, loopback ones included (the caller
 /// filters them), in the order `getifaddrs` lists them.
 pub(crate) fn interface_addresses() -> Vec<IpAddr> {
@@ -112,6 +143,40 @@ fn unwanted_ipv6(table: &str) -> HashSet<Ipv6Addr> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    const SSH_LISTENERS: &str = include_str!("../../../testdata/launchctl-ssh-listeners.txt");
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn launchd_ssh_uses_a_service_name_or_numeric_port() {
+        assert_eq!(launchd_ssh_port(SSH_LISTENERS), Some(22));
+        let custom = SSH_LISTENERS.replace("service name = ssh", "service name = \"2222\"");
+        assert_eq!(launchd_ssh_port(&custom), Some(2222));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn launchd_ssh_accepts_repeated_ports_but_leaves_distinct_ports_unspecified() {
+        let repeated = format!("{SSH_LISTENERS}\n{SSH_LISTENERS}");
+        assert_eq!(launchd_ssh_port(&repeated), Some(22));
+        let custom = SSH_LISTENERS.replace("service name = ssh", "service name = 2222");
+        let ambiguous = format!("{SSH_LISTENERS}\n{custom}");
+        assert_eq!(launchd_ssh_port(&ambiguous), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn launchd_ssh_ignores_mach_ports_and_rejects_invalid_tcp_ports() {
+        let channels = SSH_LISTENERS.split("\n\tsockets = {").next().unwrap();
+        assert!(channels.contains("port = 0x"));
+        assert_eq!(launchd_ssh_port(channels), None);
+        for value in ["0", "65536", "unknown"] {
+            let listing =
+                SSH_LISTENERS.replace("service name = ssh", &format!("service name = {value}"));
+            assert_eq!(launchd_ssh_port(&listing), None, "{value}");
+        }
+    }
 
     #[test]
     fn temporary_deprecated_and_tentative_ipv6_addresses_are_named_unwanted() {

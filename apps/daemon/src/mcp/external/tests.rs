@@ -3,7 +3,8 @@ use crate::mcp::test_support::peer_state;
 use crate::protocol::{Event, RequestBody};
 use crate::state::AppState;
 use crate::test_support::{
-    app_state, app_state_again, output_containing, running, test_question_set, PATIENCE, TEST_KEY,
+    app_state, app_state_again, output_containing, running, test_question_set, ClosedPort,
+    PATIENCE, TEST_KEY,
 };
 use serde_json::{json, Value};
 use std::io;
@@ -16,6 +17,7 @@ const MCP_VERSION: &str = "2025-06-18";
 struct Status {
     enabled: bool,
     address: Option<String>,
+    configured_port: Option<u16>,
     unavailable_port: Option<u16>,
     tokens: Vec<crate::protocol::ExternalMcpToken>,
     secret: Option<String>,
@@ -38,6 +40,7 @@ async fn settings(state: &Arc<AppState>, request: RequestBody) -> Status {
     let Event::ExternalMcpStatus {
         enabled,
         address,
+        configured_port,
         unavailable_port,
         tokens,
         secret,
@@ -49,6 +52,7 @@ async fn settings(state: &Arc<AppState>, request: RequestBody) -> Status {
     Status {
         enabled,
         address,
+        configured_port,
         unavailable_port,
         tokens,
         secret,
@@ -57,6 +61,12 @@ async fn settings(state: &Arc<AppState>, request: RequestBody) -> Status {
 
 async fn set_enabled(state: &Arc<AppState>, enabled: bool) -> Status {
     settings(state, RequestBody::SetExternalMcp { enabled }).await
+}
+
+fn change_port(port: u16) -> RequestBody {
+    RequestBody::SetExternalMcpPort {
+        port: port.try_into().unwrap(),
+    }
 }
 
 async fn issue(state: &Arc<AppState>, name: &str) -> (String, String) {
@@ -486,6 +496,94 @@ async fn an_occupied_saved_port_is_reported_without_a_connectable_address() {
     assert_eq!(recovered.port(), port);
     assert!(recovered.unavailable_port.is_none());
     set_enabled(&state, false).await;
+}
+
+#[tokio::test]
+async fn changing_the_mcp_port_while_off_saves_it_without_starting_the_service() {
+    let (state, _dir) = app_state("external-mcp-port-off");
+    let destination = ClosedPort::new();
+    assert!(settings(&state, RequestBody::GetExternalMcp)
+        .await
+        .configured_port
+        .is_none());
+
+    let saved = settings(&state, change_port(destination.port())).await;
+    assert!(!saved.enabled);
+    assert!(saved.address.is_none());
+    assert_eq!(saved.configured_port, Some(destination.port()));
+    assert!(crate::test_support::closed_port::let_go(destination.port()));
+    assert!(TcpStream::connect(("127.0.0.1", destination.port()))
+        .await
+        .is_err());
+
+    let enabled = set_enabled(&state, true).await;
+    assert_eq!(enabled.port(), destination.port());
+    let disabled = set_enabled(&state, false).await;
+    assert_eq!(disabled.configured_port, Some(destination.port()));
+}
+
+#[tokio::test]
+async fn changing_the_mcp_port_preserves_access_and_keeps_the_old_listener_on_conflict() {
+    let (state, _dir) = app_state("external-mcp-port-change");
+    let original = ClosedPort::new();
+    settings(&state, change_port(original.port())).await;
+    let (token_id, token) = issue(&state, "Connector").await;
+    assert_eq!(set_enabled(&state, true).await.port(), original.port());
+
+    let other_listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let occupied = other_listener.local_addr().unwrap().port();
+    let err = manage(&state, None, change_port(occupied))
+        .await
+        .unwrap_err();
+    let refused = serde_json::to_value(Event::from_error(None, &err)).unwrap();
+    assert_eq!(
+        refused["code"], "external_mcp_port_unavailable",
+        "{refused}"
+    );
+    assert_eq!(refused["message"], "The local MCP port is unavailable.");
+
+    let after_refusal = settings(&state, RequestBody::GetExternalMcp).await;
+    assert!(after_refusal.enabled);
+    assert_eq!(after_refusal.configured_port, Some(original.port()));
+    assert_eq!(after_refusal.port(), original.port());
+    let ping = || request("ping", json!({}));
+    assert_eq!(rpc(original.port(), &token, ping()).await.status, 200);
+
+    let destination = ClosedPort::new();
+    let changed = settings(&state, change_port(destination.port())).await;
+    assert!(changed.enabled);
+    assert_eq!(changed.configured_port, Some(destination.port()));
+    assert_eq!(changed.port(), destination.port());
+    assert_eq!(changed.tokens[0].id, token_id);
+    assert!(changed.secret.is_none());
+    assert_eq!(rpc(destination.port(), &token, ping()).await.status, 200);
+    assert!(crate::test_support::closed_port::let_go(original.port()));
+    assert!(TcpStream::connect(("127.0.0.1", original.port()))
+        .await
+        .is_err());
+    set_enabled(&state, false).await;
+}
+
+#[tokio::test]
+async fn changing_the_mcp_port_recovers_from_an_unavailable_saved_port() {
+    let (state, _dir) = app_state("external-mcp-port-recovery");
+    let original = ClosedPort::new();
+    settings(&state, change_port(original.port())).await;
+    let other_listener = std::net::TcpListener::bind(("127.0.0.1", original.port())).unwrap();
+
+    let failed = set_enabled(&state, true).await;
+    assert!(failed.enabled);
+    assert!(failed.address.is_none());
+    assert_eq!(failed.configured_port, Some(original.port()));
+    assert_eq!(failed.unavailable_port, Some(original.port()));
+
+    let destination = ClosedPort::new();
+    let recovered = settings(&state, change_port(destination.port())).await;
+    assert!(recovered.enabled);
+    assert_eq!(recovered.port(), destination.port());
+    assert!(recovered.unavailable_port.is_none());
+    set_enabled(&state, false).await;
+    drop(other_listener);
 }
 
 #[tokio::test]

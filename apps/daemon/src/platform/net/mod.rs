@@ -21,6 +21,15 @@ mod unix;
 
 #[cfg(unix)]
 pub(crate) use unix::host_name;
+#[cfg(target_os = "macos")]
+pub(crate) use unix::ssh_listener_port;
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn ssh_listener_port(
+    _run: impl FnOnce(&mut std::process::Command) -> Option<Vec<u8>>,
+) -> Option<u16> {
+    None
+}
 #[cfg(unix)]
 use unix::interface_addresses;
 

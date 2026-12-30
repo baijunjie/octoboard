@@ -49,18 +49,20 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
   const host = useDirectHost();
   const browserPort = hasBrowserPort(remoteAccess);
 
-  const directLead = !host.local && controls.direct ? (
+  const remoteLead = !host.local && controls.direct ? (
     <SettingsLead>{host.name
       ? <Message id="settings.remoteAccess.connected" params={{ host: <InlineReference wrap dir="auto">{host.name}</InlineReference> }} />
       : t("settings.remoteAccess.connectedUnnamed")}</SettingsLead>
-  ) : direct ? (
-    <SettingsLead>{host.local ? t("settings.direct.lead") : host.name
+  ) : direct && !host.local ? (
+    <SettingsLead>{host.name
       ? <Message id="settings.direct.remote" params={{ host: <InlineReference wrap dir="auto">{host.name}</InlineReference> }} />
       : t("settings.direct.unnamed")}</SettingsLead>
   ) : null;
   const directRows = direct && <DirectAccessGroup target={host} readOnly={!controls.direct} protectDirect={!controls.directSwitch} />;
   const mcpRows = mcp && <ExternalMcpPanel />;
-  if (!controls.network || !remoteAccess) return <>{directLead}{directRows}{mcpRows}</>;
+  const directLead = <SettingsLead>{t("settings.direct.lead")}</SettingsLead>;
+  const mcpLead = <SettingsLead>{t("settings.externalMcp.lead")}</SettingsLead>;
+  if (!controls.network || !remoteAccess) return <>{remoteLead ?? (direct ? directLead : mcp && mcpLead)}{directRows}{mcpRows}</>;
   const directShown = shows("remote-access.direct");
   const sshShown = showsGroup("settings.remoteAccess.group.browsers") || showsGroup("settings.remoteAccess.group.login") || showsGroup("settings.remoteAccess.group.app") || showsGroup("settings.remoteAccess.group.key") || showsGroup("settings.remoteAccess.group.sshKey");
   const tabs = [
@@ -70,22 +72,22 @@ export function RemoteAccessSection({ initialTab = "direct" }: { initialTab?: "d
   ];
   const selected = tabs.find((item) => item.id === tab && item.shown)?.id ?? tabs.find((item) => item.shown)?.id ?? tabs[0].id;
   const accessRows = <BrowserAndSshPanel remoteAccess={remoteAccess} loginOn={loginOn} announce={hasPainted} controls={controls} />;
+  const sshLead = <SettingsLead><Message id={browserPort ? "settings.remoteAccess.lead" : "settings.remoteAccess.leadApp"} /></SettingsLead>;
+  const overview = controls.local
+    ? <SettingsLead>{t("settings.remoteAccess.overview")}</SettingsLead>
+    : remoteLead ?? <SettingsLead>{remoteIsAlwaysOn(remoteAccess)
+      ? <Message id="settings.remoteAccess.leadRemoteServer" params={{ on: <InlineReference monospace>octoboardd browser on</InlineReference>, off: <InlineReference monospace>octoboardd browser off</InlineReference> }} />
+      : <Message id="settings.remoteAccess.leadRemoteApp" />}</SettingsLead>;
   return (
     <>
-      {selected === "mcp" ? <SettingsLead>{t("settings.externalMcp.lead")}</SettingsLead> : directLead ?? <SettingsLead>
-        {!controls.local
-          ? remoteIsAlwaysOn(remoteAccess)
-            ? <Message id="settings.remoteAccess.leadRemoteServer" params={{ on: <InlineReference monospace>octoboardd browser on</InlineReference>, off: <InlineReference monospace>octoboardd browser off</InlineReference> }} />
-            : <Message id="settings.remoteAccess.leadRemoteApp" />
-          : <Message id={browserPort ? "settings.remoteAccess.lead" : "settings.remoteAccess.leadApp"} />}
-      </SettingsLead>}
+      {direct || mcp || !controls.local ? overview : sshLead}
       {direct || mcp ? (
         <Tabs variant="underline" selectedKey={selected} disabledKeys={tabs.filter((item) => !item.shown).map((item) => item.id)}
           onSelectionChange={(key) => setTab(key === "mcp" ? "mcp" : key === "ssh" ? "ssh" : "direct")} className="gap-0">
           <TextTabStrip label={t("settings.section.access")} underline="hairline" tabs={tabs} />
-          {direct && <SettingsTabPanel id="direct">{directRows}</SettingsTabPanel>}
-          <SettingsTabPanel id="ssh">{accessRows}</SettingsTabPanel>
-          {mcp && <SettingsTabPanel id="mcp">{mcpRows}</SettingsTabPanel>}
+          {direct && <SettingsTabPanel id="direct">{controls.local && <div className="pt-4">{directLead}</div>}{directRows}</SettingsTabPanel>}
+          <SettingsTabPanel id="ssh">{controls.local && <div className="pt-4">{sshLead}</div>}{accessRows}</SettingsTabPanel>
+          {mcp && <SettingsTabPanel id="mcp"><div className="pt-4">{mcpLead}</div>{mcpRows}</SettingsTabPanel>}
         </Tabs>
       ) : accessRows}
       {/* Announce changes made in System Settings when the user returns to the window. */}

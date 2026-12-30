@@ -23,19 +23,20 @@ import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import { Button } from "../primitives";
 import type { ReplyOf } from "../requests";
 import { useDaemon } from "../store";
+import { PortDialog } from "./PortDialog";
 import { SettingRow, SettingSwitch } from "./SettingRow";
 import { SettingsSearchBlock } from "./settingsSearchFilter";
 import { ACTIONS_CELL, CELL, HEADER, SettingsTable } from "./SettingsTable";
 
 type Reply = ReplyOf<"get_external_mcp">;
 type Token = Reply["tokens"][number];
-type Action = "enable" | { issue: string } | { rename: Token } | { revoke: Token };
+type Action = "port" | "enable" | { issue: string } | { rename: Token } | { revoke: Token };
 type Issued = { secret: string; address: string | null };
 const NAME_LIMIT = 100;
 
 // The one-time credential belongs only to the result dialog, never to a refreshed list.
-function overview({ enabled, address, unavailable_port, tokens }: Reply) {
-  return { enabled, address, unavailable_port, tokens };
+function overview({ enabled, address, configured_port, unavailable_port, tokens }: Reply) {
+  return { enabled, address, configured_port, unavailable_port, tokens };
 }
 
 export function ExternalMcpPanel(): React.ReactElement {
@@ -87,13 +88,22 @@ function McpControls({ epoch, onIssued }: { epoch: number | undefined; onIssued:
         {value && <>
           <SettingRow compact label={t("settings.externalMcp.allow")} description={value.enabled && !value.address ? undefined : t(value.enabled ? "settings.externalMcp.on" : "settings.externalMcp.off")}
             below={value.enabled && !value.address && (
-              <ErrorAlert announce title={t("settings.externalMcp.unavailable")} remedy={t("settings.externalMcp.port")}>
-                {value.unavailable_port !== undefined && <Message id="settings.remoteAccess.port.current" params={{ port: String(value.unavailable_port) }} />}
+              <ErrorAlert announce title={t("settings.externalMcp.unavailable")} remedy={t(value.configured_port === undefined ? "settings.externalMcp.port" : "daemon.external_mcp_port_unavailable")}>
+                {value.configured_port === undefined && value.unavailable_port !== undefined && <Message id="settings.remoteAccess.port.current" params={{ port: String(value.unavailable_port) }} />}
               </ErrorAlert>
             )}>
             <SettingSwitch inputRef={toggle} label={t("settings.externalMcp.allow")} isSelected={value.enabled}
               onChange={(on) => on ? setAction("enable") : change(false).catch(alertAppDataFailure(failed))} />
           </SettingRow>
+          {value.configured_port !== undefined && <SettingRow compact label={t("settings.externalMcp.portLabel")}
+            description={<>
+              {t("settings.externalMcp.portChange")}
+              <span className="block"><Message id="settings.remoteAccess.port.current" params={{ port: String(value.configured_port) }} /></span>
+            </>}>
+            <Button size="sm" variant="secondary" focusOnPress={false} onPress={() => setAction("port")}>
+              {t("settings.remoteAccess.port.change")}
+            </Button>
+          </SettingRow>}
           {value.address && <SettingRow compact label={t("settings.externalMcp.address")}
             status={<bdi dir="ltr" className="font-mono [overflow-wrap:anywhere]">{value.address}</bdi>}>
             <CopyButton variant="secondary" size="sm" text={value.address} beforeCopyText={t("settings.remoteAccess.address.copy")} failedText={t("settings.remoteAccess.address.copyFailed")} />
@@ -129,6 +139,9 @@ function McpControls({ epoch, onIssued }: { epoch: number | undefined; onIssued:
           </SettingsTable>}
         </>}
       </SettingsSearchBlock>
+      {action === "port" && value?.configured_port !== undefined && <PortDialog initialPort={value.configured_port}
+        title={t("settings.remoteAccess.port.change")} description={t("settings.externalMcp.portHelp")} failure={failed}
+        save={async (port) => update(await request({ type: "set_external_mcp_port", port }))} onClose={close} />}
       {action === "enable" && <ConfirmDialog destructive title={t("settings.externalMcp.enableTitle")} errorTitle={failed} errorRecovery={appDataRecovery}
         subject={t("settings.externalMcp.access")}
         message={t(value?.tokens.length ? "settings.externalMcp.restore" : "settings.externalMcp.warning")}

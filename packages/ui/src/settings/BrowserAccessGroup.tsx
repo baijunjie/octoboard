@@ -1,18 +1,15 @@
 import React, { useState } from "react";
 
 import { CopyCommand } from "../components/controls/CopyBox";
-import { Dialog } from "../components/dialog/Dialog";
-import { useDialogAction, useSubmitValidation } from "../components/dialog/dialogHooks";
-import { TextInput } from "../components/form/TextInput";
 import { useExternalLinkAction } from "../components/text/ExternalLink";
 import { ExternalLinkIcon } from "../components/text/ExternalLinkIcon";
 import { Message, useT } from "../i18n/react";
 import { Button } from "../primitives";
-import { parsePort } from "../remoteDaemons/sshDestination";
 import { useDaemon } from "../store";
 import { AccessFailureAlert } from "./AccessFailureAlert";
 import { AccessSwitchRow } from "./AccessSwitchRow";
 import { servedBrowserAddress, type BrowserPortAccess } from "./accessState";
+import { PortDialog } from "./PortDialog";
 import { SettingRow } from "./SettingRow";
 import { SettingsGroup } from "./SettingsGroup";
 
@@ -27,6 +24,7 @@ import { SettingsGroup } from "./SettingsGroup";
  */
 export function BrowserAccessGroup({ remoteAccess, announce, remote, children }: { remoteAccess: BrowserPortAccess; remote: boolean; announce: boolean; children?: React.ReactNode }): React.ReactElement {
   const t = useT();
+  const { request } = useDaemon();
   const [changingPort, setChangingPort] = useState(false);
   const { browser_allowed: browserAllowed, browser_failure: browserFailure, browser_port: browserPort } = remoteAccess;
   const localAddress = servedBrowserAddress(remoteAccess);
@@ -84,7 +82,9 @@ export function BrowserAccessGroup({ remoteAccess, announce, remote, children }:
         />
       )}
       {children}
-      {changingPort && <PortDialog initialPort={browserPort} onClose={() => setChangingPort(false)} />}
+      {changingPort && <PortDialog initialPort={browserPort}
+        title={t("settings.remoteAccess.port.dialogTitle")} description={t("settings.remoteAccess.port.fieldDescription")}
+        failure={t("settings.remoteAccess.port.failedTitle")} save={async (port) => { await request({ type: "set_remote_access_port", port }); }} onClose={() => setChangingPort(false)} />}
     </SettingsGroup>
   );
 }
@@ -98,41 +98,5 @@ function OpenLocalAddress({ address }: { address: string }): React.ReactElement 
     <Button size="xs" variant="ghost" iconOnly label={t("settings.remoteAccess.local.open")} tooltip={t("settings.remoteAccess.local.open")} pending={action.busy} focusOnPress={false} onPress={action.activate}>
       <ExternalLinkIcon className="size-3.5" />
     </Button>
-  );
-}
-
-/** The dialog that changes the browser port (Windows, macOS): one field, a whole number from 1 to 65535, sent on Save; the
- * dialog closes once the daemon has taken it, and shows the failure otherwise. A port already in use is no failure of
- * the request: the section says so once the daemon has tried it. */
-function PortDialog({ initialPort, onClose }: { initialPort: number; onClose: () => void }): React.ReactElement {
-  const t = useT();
-  const { request } = useDaemon();
-  const [value, setValue] = useState(String(initialPort));
-  const { busy, run } = useDialogAction(undefined, t("settings.remoteAccess.port.failedTitle"));
-  const { shown, attempt } = useSubmitValidation();
-  const port = parsePort(value);
-  const valueError = port === undefined ? t("settings.remoteAccess.port.invalid") : undefined;
-
-  const submit = () => {
-    if (!attempt(valueError) || port === undefined) return;
-    void run(async () => {
-      await request({ type: "set_remote_access_port", port });
-      onClose();
-    });
-  };
-
-  return (
-    <Dialog title={t("settings.remoteAccess.port.dialogTitle")} onClose={onClose} submitLabel={t("common.save")} busy={busy} onSubmit={submit} size="sm">
-      <TextInput
-        label={t("settings.remoteAccess.port.field")}
-        description={t("settings.remoteAccess.port.fieldDescription")}
-        value={value}
-        onChange={setValue}
-        placeholder={t("common.example", { example: String(initialPort) })}
-        errorMessage={shown(valueError)}
-        ltrValue
-        autoFocus
-      />
-    </Dialog>
   );
 }

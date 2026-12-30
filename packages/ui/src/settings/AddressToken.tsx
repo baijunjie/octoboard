@@ -5,7 +5,7 @@ import { FadeOverflow } from "../components/text/FadeOverflow";
 import { MenuItems } from "../components/menus/MenuItems";
 import type { ActionMenuEntry } from "../components/menus/menuEntries";
 import { useT } from "../i18n/react";
-import { Menu, MenuPopover, MenuTrigger } from "../primitives";
+import { BareButton, Menu, MenuPopover, MenuTrigger } from "../primitives";
 import { AddressDialog } from "./AddressDialog";
 
 /** How the address in a command or in details looks: a token in the monospace text that reads as pressable (dotted
@@ -18,6 +18,15 @@ import { AddressDialog } from "./AddressDialog";
  * taller. Its pointer target is stretched to 24px tall by an `::after`, which draws nothing. */
 const TOKEN_CLASS =
   "relative -mx-0.5 inline cursor-pointer rounded-sm px-0.5 bg-default/60 font-[inherit] text-[length:inherit] underline decoration-dotted underline-offset-4 outline-none hover:bg-default aria-expanded:bg-default ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-inset ui-keyboard-focus:ring-offset-0 ui-keyboard-focus:ring-focus ui-keyboard-focus:no-underline after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-['']";
+
+export function PortToken({ port, onPress }: { port: number; onPress: () => void }): React.ReactElement {
+  const t = useT();
+  return (
+    <BareButton className={TOKEN_CLASS} label={t("settings.remoteAccess.connection.portName", { port: String(port) })} onPress={onPress}>
+      {port}
+    </BareButton>
+  );
+}
 
 /** The choice of an address among a list, with a typed one beside it: what `AddressToken` and its dialog read and set. */
 export interface AddressChoice {

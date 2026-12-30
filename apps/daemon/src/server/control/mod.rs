@@ -133,7 +133,7 @@ async fn handle_control(
     if outbound.send(hello).await.is_err() {
         return;
     }
-    match snapshot(&state) {
+    match build_snapshot(&state).await {
         Ok(snapshot) => {
             if outbound.send(snapshot).await.is_err() {
                 return;
@@ -546,7 +546,7 @@ async fn forward_broadcasts(
     loop {
         let event = match events.recv().await {
             Ok(event) => event,
-            Err(broadcast::error::RecvError::Lagged(_)) => match snapshot(&state) {
+            Err(broadcast::error::RecvError::Lagged(_)) => match build_snapshot(&state).await {
                 Ok(snapshot) => {
                     if outbound.send(snapshot).await.is_err() {
                         return;
@@ -614,6 +614,7 @@ async fn handle_request(
         request.body,
         RequestBody::GetExternalMcp
             | RequestBody::SetExternalMcp { .. }
+            | RequestBody::SetExternalMcpPort { .. }
             | RequestBody::IssueExternalMcpToken { .. }
             | RequestBody::RenameExternalMcpToken { .. }
             | RequestBody::RevokeExternalMcpToken { .. }
@@ -668,6 +669,12 @@ async fn answered(
             (Event::from_error(id, &failure), None)
         }
     }
+}
+
+// Gathering the local connection details can wait on the system's SSH service manager.
+async fn build_snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
+    let state = Arc::clone(state);
+    tokio::task::spawn_blocking(move || snapshot(&state)).await?
 }
 
 fn snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
@@ -1338,6 +1345,7 @@ mod tests {
             for request in [
                 json!({"type":"get_external_mcp"}),
                 json!({"type":"set_external_mcp","enabled":true}),
+                json!({"type":"set_external_mcp_port","port":2222}),
                 json!({"type":"issue_external_mcp_token","name":"Refused"}),
                 json!({"type":"rename_external_mcp_token","token_id":"test","name":"Refused"}),
                 json!({"type":"revoke_external_mcp_token","token_id":"test"}),
@@ -1391,6 +1399,24 @@ mod tests {
         let listed = asked(&state, json!({"type":"get_external_mcp"})).await;
         assert!(listed.get("secret").is_none());
         assert_eq!(listed["tokens"], issued["tokens"]);
+    }
+
+    #[tokio::test]
+    async fn a_local_launch_connection_can_set_the_mcp_port() {
+        use serde_json::json;
+
+        let (state, _dir) = crate::test_support::app_state("control-external-mcp-port");
+        let port = crate::test_support::ClosedPort::new();
+        let changed = asked(
+            &state,
+            json!({"type":"set_external_mcp_port","id":"port","port":port.port()}),
+        )
+        .await;
+        assert_eq!(changed["type"], "external_mcp_status", "{changed}");
+        assert_eq!(changed["id"], "port");
+        assert_eq!(changed["configured_port"], port.port());
+        assert_eq!(changed["enabled"], false);
+        assert!(changed["address"].is_null());
     }
 
     #[tokio::test]

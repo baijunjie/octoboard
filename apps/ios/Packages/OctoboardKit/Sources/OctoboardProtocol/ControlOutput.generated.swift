@@ -8247,15 +8247,18 @@ extension ControlOutput {
       public var id: String?
       public var enabled: Bool
       public var address: String?
+      /// The selected MCP port, also while disabled. Absent until first assigned.
+      public var configuredPort: Int?
       /// The saved port when the listener cannot serve there. Never a URL to connect to.
       public var unavailablePort: Int?
       public var tokens: [ControlOutput.ExternalMcpToken]
       public var secret: String?
 
-      public init(id: String? = nil, enabled: Bool, address: String? = nil, unavailablePort: Int? = nil, tokens: [ControlOutput.ExternalMcpToken], secret: String? = nil) {
+      public init(id: String? = nil, enabled: Bool, address: String? = nil, configuredPort: Int? = nil, unavailablePort: Int? = nil, tokens: [ControlOutput.ExternalMcpToken], secret: String? = nil) {
         self.id = id
         self.enabled = enabled
         self.address = address
+        self.configuredPort = configuredPort
         self.unavailablePort = unavailablePort
         self.tokens = tokens
         self.secret = secret
@@ -8265,6 +8268,7 @@ extension ControlOutput {
         case id
         case enabled
         case address
+        case configuredPort = "configured_port"
         case unavailablePort = "unavailable_port"
         case tokens
         case secret
@@ -8275,6 +8279,7 @@ extension ControlOutput {
         self.id = try container.decodeIfPresent(String.self, forKey: .id)
         self.enabled = try container.decode(Bool.self, forKey: .enabled)
         self.address = try container.decodeIfPresent(String.self, forKey: .address)
+        self.configuredPort = try container.decodeIfPresent(Int.self, forKey: .configuredPort)
         self.unavailablePort = try container.decodeIfPresent(Int.self, forKey: .unavailablePort)
         self.tokens = try container.decode([ControlOutput.ExternalMcpToken].self, forKey: .tokens)
         self.secret = try container.decodeIfPresent(String.self, forKey: .secret)
@@ -8285,6 +8290,7 @@ extension ControlOutput {
         try container.encodeNullable(id, forKey: .id)
         try container.encode(enabled, forKey: .enabled)
         try container.encodeNullable(address, forKey: .address)
+        try container.encodeIfPresent(configuredPort, forKey: .configuredPort)
         try container.encodeIfPresent(unavailablePort, forKey: .unavailablePort)
         try container.encode(tokens, forKey: .tokens)
         try container.encodeIfPresent(secret, forKey: .secret)

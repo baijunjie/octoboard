@@ -64,6 +64,9 @@ pub enum RequestBody {
     SetExternalMcp {
         enabled: bool,
     },
+    SetExternalMcpPort {
+        port: std::num::NonZeroU16,
+    },
     IssueExternalMcpToken {
         name: String,
     },
@@ -2601,6 +2604,7 @@ impl RequestBody {
             Self::ConnectionDetails { .. } => crate::authority::Authority::DirectRead,
             Self::GetExternalMcp
             | Self::SetExternalMcp { .. }
+            | Self::SetExternalMcpPort { .. }
             | Self::IssueExternalMcpToken { .. }
             | Self::RenameExternalMcpToken { .. }
             | Self::RevokeExternalMcpToken { .. } => crate::authority::Authority::LaunchOnly,

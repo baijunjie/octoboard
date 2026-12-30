@@ -302,7 +302,7 @@ impl RemoteAccess {
             Vec::new()
         };
         let inner = self.inner.lock().unwrap();
-        Some(self.info_of(state, data, &inner, addresses))
+        Some(self.info_of(state, data, inner, addresses))
     }
 
     /// The state as `inner` stands, with `server_addresses` as read for it (given only while a way
@@ -311,7 +311,7 @@ impl RemoteAccess {
         &self,
         state: &AppState,
         data: &Path,
-        inner: &Inner,
+        inner: std::sync::MutexGuard<'_, Inner>,
         server_addresses: Vec<String>,
     ) -> RemoteAccessInfo {
         let allowed = self.remote_allowed(state);
@@ -326,6 +326,7 @@ impl RemoteAccess {
         // The browser port's address and forward while it is open; where only the socket serves,
         // the socket's forward stands. Windows has no socket, so remote access alone gives a
         // browser nothing there.
+        drop(inner);
         let served_port = browser_port.filter(|_| browser_state == RemoteAccessState::Serving);
         let socket_served =
             remote_serving && self.way_in.get().is_some_and(|way_in| way_in.has_socket());
@@ -602,6 +603,10 @@ impl RemoteAccess {
 
     /// Broadcasts where the settings stand; nothing where they are not offered.
     pub(crate) fn broadcast(&self, state: &AppState) {
+        // Startup has no clients yet. The first subscriber gets fresh details in its snapshot.
+        if state.subscriber_count() == 0 {
+            return;
+        }
         if let Some(remote_access) = self.info(state) {
             state.broadcast(Event::RemoteAccessUpdated { remote_access });
         }

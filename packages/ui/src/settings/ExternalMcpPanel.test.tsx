@@ -404,8 +404,87 @@ it("shows the unavailable port and leaves out the server address and its copy bu
   expect(panel.textContent).toContain(t("settings.externalMcp.unavailable"));
   expect(panel.textContent).toContain(t("settings.remoteAccess.port.current", { port: String(port) }));
   expect(panel.textContent).toContain(t("settings.externalMcp.port"));
+  expect(findButton(panel, t("settings.remoteAccess.port.change"))).toBeUndefined();
   expect(panel.textContent).not.toContain(t("settings.externalMcp.on"));
   expect(panel.textContent).not.toContain(t("settings.externalMcp.address"));
+  expect(findButton(panel, t("settings.remoteAccess.address.copy"))).toBeUndefined();
+});
+
+it("validates a replacement for an unavailable port and shows the recovered address", async () => {
+  const unavailablePort = 49237;
+  const nextPort = 53649;
+  const nextAddress = `http://127.0.0.1:${nextPort}/mcp`;
+  let current = status({ enabled: true, configured_port: unavailablePort, unavailable_port: unavailablePort, tokens: [DASHBOARD] });
+  const { panel, request, writeText } = await mount(async (body) => {
+    if (body.type === "set_external_mcp_port") {
+      current = status({ enabled: true, configured_port: nextPort, address: nextAddress, tokens: [DASHBOARD] });
+    }
+    return current;
+  });
+  expect(panel.textContent).toContain(t("settings.externalMcp.unavailable"));
+  expect(findButton(panel, t("settings.remoteAccess.address.copy"))).toBeUndefined();
+
+  await click(button(panel, t("settings.remoteAccess.port.change")));
+  const field = modal("dialog").querySelector("input");
+  expect(field).toHaveProperty("value", String(unavailablePort));
+  const save = () => click(button(modal("dialog"), t("common.save")));
+  type(field!, "0");
+  await save();
+  expect(modal("dialog").textContent).toContain(t("settings.remoteAccess.port.invalid"));
+  expect(request.mock.calls.map(([body]) => body.type)).not.toContain("set_external_mcp_port");
+
+  type(field!, String(nextPort));
+  await save();
+
+  expect(request).toHaveBeenCalledWith({ type: "set_external_mcp_port", port: nextPort });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(accessSwitch(panel).checked).toBe(true);
+  expect(panel.textContent).toContain(nextAddress);
+  expect(panel.textContent).toContain(DASHBOARD.name);
+  expect(panel.textContent).not.toContain(t("settings.externalMcp.unavailable"));
+  await click(button(panel, t("settings.remoteAccess.address.copy")));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(nextAddress);
+});
+
+it("retains the active address and offers another attempt when the replacement port is unavailable", async () => {
+  acknowledgeAllAlerts();
+  onTestFinished(acknowledgeAllAlerts);
+  const refused = daemonError("external_mcp_port_unavailable", {});
+  const current = status({ enabled: true, configured_port: 32799, address: ADDRESS });
+  const { panel } = await mount(async (body) => {
+    if (body.type === "set_external_mcp_port") throw refused;
+    return current;
+  });
+
+  await click(button(panel, t("settings.remoteAccess.port.change")));
+  const field = modal("dialog").querySelector("input");
+  type(field!, "53649");
+  await click(button(modal("dialog"), t("common.save")));
+
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({
+    error: expect.objectContaining({ message: refused.message }),
+  });
+  expect(modal("dialog").querySelector("input")).toHaveProperty("value", "53649");
+  expect(accessSwitch(panel).checked).toBe(true);
+  expect(panel.textContent).toContain(ADDRESS);
+});
+
+it("keeps MCP off when its saved port is edited while disabled", async () => {
+  const port = 53649;
+  let current = status({ configured_port: 32799 });
+  const { panel, request } = await mount(async (body) => {
+    if (body.type === "set_external_mcp_port") current = status({ configured_port: body.port });
+    return current;
+  });
+  expect(accessSwitch(panel).checked).toBe(false);
+
+  await click(button(panel, t("settings.remoteAccess.port.change")));
+  type(modal("dialog").querySelector("input")!, String(port));
+  await click(button(modal("dialog"), t("common.save")));
+
+  expect(request).toHaveBeenCalledWith({ type: "set_external_mcp_port", port });
+  expect(panel.textContent).toContain(String(port));
+  expect(accessSwitch(panel).checked).toBe(false);
   expect(findButton(panel, t("settings.remoteAccess.address.copy"))).toBeUndefined();
 });
 

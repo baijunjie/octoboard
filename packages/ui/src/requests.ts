@@ -169,6 +169,7 @@ export const REPLY_TYPES = {
   set_account_disabled: "ack",
   set_account_sharing: "ack",
   get_external_mcp: "external_mcp_status",
+  set_external_mcp_port: "external_mcp_status",
   set_external_mcp: "external_mcp_status",
   issue_external_mcp_token: "external_mcp_status",
   rename_external_mcp_token: "external_mcp_status",

@@ -323,17 +323,20 @@ their cascade order does not depend on which screen opened first.
   `SessionComposerSetting.tsx` its Message composer switch, `ComposerSendKeySetting.tsx` its Send key choice, `KeepAwakeSetting.tsx` its daemon-backed Prevent sleep row, with its choices of when, and what each says, in `configuration/keepAwakeWhen.ts`;
   `RemoteAccessSection.tsx` the Access section. `accessControls` in `remoteAccessOffered.ts` derives editable
   controls from the daemon's per-connection `host.access_via` for the panels and Settings search.
-  `SettingsTabPanel.tsx` switches among the available panels. `directHost.ts` identifies the target and whether the
-  surface is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for status and uses `DirectDevice.current`
+  `RemoteAccessSection.tsx` holds the shared overview above the tabs and puts each local introduction in its
+  `SettingsTabPanel.tsx`. `directHost.ts` identifies the target and whether the surface is local. `DirectAccessGroup.tsx` uses `ReadOnlyAccessRow.tsx` for status and uses `DirectDevice.current`
   for the current device's row. `directManager.ts` handles invitations, polling, confirmation and roster changes.
   `RemoteAccessSection.tsx` offers `ExternalMcpPanel.tsx` in local desktop windows whose connection
   advertises `host.external_mcp`. The panel reads the private listener and token status on a current connection snapshot
-  and keeps the issuance secret in its result dialog.
+  and keeps the issuance secret in its result dialog. It sends `set_external_mcp_port` when editing the
+  `configured_port` from the private status reply.
   `DirectPairingNotice.tsx` shows public events in the window and uses the same `DeviceDetails.tsx` as the roster.
   `SshLoginGroup.tsx` shows the SSH server state from `useRemoteLogin.ts` in `sshServerWords.ts` terms and the password
   guidance. `AccessSwitchRow.tsx` confirms app and browser access. `ConnectionDetailsRow.tsx` obtains app details from
-  `useConnectionDetails.ts`. `BrowserAccessGroup.tsx` holds browser access, port and local address. `ForwardCommand.tsx`
-  and the connection details share `AddressToken.tsx`, `useAddressChoice` and `AddressDialog.tsx`. `connectionTarget.ts`
+  `useConnectionDetails.ts`. The row uses `PortToken` in `AddressToken.tsx` to edit the SSH port in the shared address
+  and QR code. `BrowserAccessGroup.tsx` holds browser access, port and local address. `PortDialog.tsx` shares port
+  input and validation across `ConnectionDetailsRow.tsx`, `BrowserAccessGroup.tsx` and `ExternalMcpPanel.tsx`. `ForwardCommand.tsx` and the connection
+  details share `AddressToken`, `useAddressChoice` and `AddressDialog.tsx`. `connectionTarget.ts`
   supplies a remote window's SSH destination. `ReadOnlyAccessRows.tsx` shows status for controls the current
   connection cannot edit. `RotateKeyRow.tsx` rotates the shared browser and SSH key. `accessState.ts` supplies both
   the panel and the search index. `AccessFailureAlert.tsx` presents failures worded through `remoteAccessFailure.ts`;

@@ -67,6 +67,10 @@ pub enum Event {
         id: Option<String>,
         enabled: bool,
         address: Option<String>,
+        /// The selected MCP port, also while disabled. Absent until first assigned.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        configured_port: Option<u16>,
         /// The saved port when the listener cannot serve there. Never a URL to connect to.
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]

@@ -1509,6 +1509,31 @@ fn a_remote_access_request_without_a_usable_value_is_no_request() {
     assert!(read(r#"{"type":"set_remote_access_port"}"#).is_err());
 }
 
+#[test]
+fn an_mcp_port_request_requires_an_integer_from_one_through_65535() {
+    let read = |json: &str| serde_json::from_str::<Request>(json);
+    for expected in [1, 65535] {
+        assert!(matches!(
+            read(&format!(
+                r#"{{"type":"set_external_mcp_port","port":{expected}}}"#
+            ))
+            .unwrap()
+            .body,
+            RequestBody::SetExternalMcpPort { port } if port.get() == expected
+        ));
+    }
+    for port in ["0", "65536", "-1", r#""2222""#, "null", "22.5"] {
+        assert!(
+            read(&format!(
+                r#"{{"type":"set_external_mcp_port","port":{port}}}"#
+            ))
+            .is_err(),
+            "{port}"
+        );
+    }
+    assert!(read(r#"{"type":"set_external_mcp_port"}"#).is_err());
+}
+
 /// The refusal of a type the daemon predates carries no request id, so its text opens by naming the
 /// type: clients tell by it which of their waiting requests was refused.
 #[test]

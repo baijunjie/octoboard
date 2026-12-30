@@ -556,8 +556,8 @@ describe("the Access section in a remote device's window", () => {
     expect(idsOf("always connect there over ssh")).toEqual(["remote-access.remote-state"]);
   });
 
-  it("finds the connection details row by the sentence about pressing the host, and the step for the address as it is said in a remote window", () => {
-    expect(idsOf("press the host to use another address")).toEqual(["remote-access.connection"]);
+  it("finds the connection details row by the sentence about pressing the host or port, and the step for the address as it is said in a remote window", () => {
+    expect(idsOf("press the host or port to change it")).toEqual(["remote-access.connection"]);
     expect(idsOf("key signs you in")).toContain("remote-access.browser-forward");
     const off = remoteAccessOf({ browser_port: 3369 });
     expect(idsOf("until browser access is enabled on that computer", off)).toEqual(["remote-access.browser-state"]);

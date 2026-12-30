@@ -525,6 +525,7 @@ async fn handle_inner(
 
         RequestBody::GetExternalMcp
         | RequestBody::SetExternalMcp { .. }
+        | RequestBody::SetExternalMcpPort { .. }
         | RequestBody::IssueExternalMcpToken { .. }
         | RequestBody::RenameExternalMcpToken { .. }
         | RequestBody::RevokeExternalMcpToken { .. } => {

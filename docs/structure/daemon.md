@@ -208,7 +208,8 @@ browser at instead, macOS and the server form beside the socket, `USED`, `bind`,
 forwards either with, the login being the daemon's account, and `shell_quoted`), `connection_details.rs` (the connection
 details another device reaches the daemon with over SSH: the SSH host, port and user, the host key's fingerprint and the
 path of `octoboardd`, as an `octoboard+ssh://` line and a QR code of it, which `octoboardd connection` prints and the
-desktop application's daemon gives its Access section while serving), `git_workflow.rs` (the one place the
+desktop application's daemon gives its Access section while serving. `suggested_ssh_port` uses the platform's SSH
+listener probe, then a port from the main `sshd_config`, then the default), `git_workflow.rs` (the one place the
 application-wide git workflow values and a project's overrides are combined: `effective`; the settings types are in
 `protocol/`), `host_tools.rs` (`HostTools`, the seam tests substitute stand-ins behind, `git` among them: the one place
 a project's git gets the user's `git`, handed out by pace with `Tools::git_for`, which `isolated_git` and
@@ -286,8 +287,9 @@ sets `host.access_via` per connection and filters owner-key addresses from acces
   key alone, and no UI on a host with browser sockets) and `browser_router` for the browser's way in (the browser
   socket, the browser port where one is served, and on Windows the owner pipe: the launch key or the owner key, and the
   embedded UI);
-  `control/` the control socket (`mod.rs` the connection; it serves what belongs to one connection itself, in frame
-  order, not through the coordinator: `uploads.rs` the upload requests of both families, a pasted image's and an
+  `control/` the control socket (`mod.rs` the connection. `build_snapshot` puts the initial and lag recovery snapshots
+  on a blocking thread for system reads such as the SSH listener probe. The control socket handles its own requests
+  in frame order. `uploads.rs` serves the upload requests of both families, a pasted image's and an
   attached file's, each with the connection's own `session::upload::Uploads` of its family,
   the browse reads with `browse::lane::Lane`, `read_reply_part` and a request's `part_bytes` included, and the three
   conversation requests, handed to the connection's own worker in `coordinator/conversation_feed.rs`; all are picked
@@ -478,7 +480,7 @@ sets `host.access_via` per connection and filters owner-key addresses from acces
   (`begin_server`: its socket and owner key are its own, so applying the setting opens or closes the port and leaves them); applying them opens or closes each way in apart, remote access's owner socket (macOS, Linux) or owner pipe (Windows) and browser access's browser port, each a `Way` whose connections are told when it closes (`browser::WayClosed`), holds the owner key while either is open (the server form's, whose owner socket serves a remote window, sends its connection details and server addresses while it holds it) and refuses it, closing what it admitted, once neither is, writes the owner
   record's `owner-key` and `browser-port=` tokens again and broadcasts `remote_access_updated`, all under one `changing`
   lock that a rotation of the owner key, `rotate_key`, takes too. Control writes use `begin_change` to revalidate the
-  caller after taking that lock. `connection_for` answers the `connection_details` request, the connection details at a host the client chose, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share); `push.rs` the
+  caller after taking that lock. `connection_for` answers `connection_details` with details for the host and SSH port chosen by the client, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share); `push.rs` the
   push service the snapshot names and the requests on push bindings, handed to the `AppState::remote_push` that
   `remote_push/` starts, and answered as by a daemon with no push service while that is empty. `remote_push/config.rs` selects a private override or desktop build settings after startup reconciliation and supplies the bounded HTTPS transport. `remote_push/key.rs` loads or atomically creates the identity used by the daemon and `push-public-key`.
 - `src/session_request/` — a session asking the user to approve something (`request_session`, `request_resume_session`,
@@ -1062,8 +1064,9 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   paste being written rather than landing inside it, and a failed wait in a transfer is reported as an error; `random/`
   bytes from the host's random source; `net/` the names and addresses another computer reaches this one by (the Bonjour
   `.local` name on macOS, the host or computer name elsewhere, and the addresses of the active interfaces through
-  `getifaddrs` or `GetAdaptersAddresses`, filtered and ordered in `net/mod.rs`); `policy/` what an administrator sets for a product: the directory they keep its
-  managed files in (`managed_dir`), a Unix program's system configuration directory under `/etc`, none on Windows
+  `getifaddrs` or `GetAdaptersAddresses`, filtered and ordered in `net/mod.rs`) and `ssh_listener_port`, which reads the
+  macOS Remote Login socket from launchd through a runner supplied by the caller. `policy/` reads an administrator's
+  settings for a product, including the directory they keep its managed files in (`managed_dir`), a Unix program's system configuration directory under `/etc`, none on Windows
   (`system_config_dir`), and its registry policy (the Windows registry's `Policies` key; elsewhere none), read through
   `registry.rs`, the Windows-only reader of registry string values; `test_helper.rs` the test binary re-run as the
   helper process both contract suites start; `ipc/` the private channel a child of the daemon listens on for the
@@ -1369,9 +1372,11 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   - `external/` serves the independent loopback Streamable HTTP `/mcp` endpoint with user authority. `mod.rs` owns
     the listener and token lifecycle and shares its token name and secret-format validation with the CLI.
     `restore` runs at daemon startup and `manage` handles the private management
-    requests admitted by `src/server/control/mod.rs`. `src/store/external_mcp.rs` persists the listener settings
-    and token digests. `catalogue.rs` explicitly selects the user tools, and `tools.rs` uses the shared MCP reads
-    and sends user operations through `coordinator::handle_for_connector`, which can wait for an agent launch to finish.
+    requests admitted by `src/server/control/mod.rs`, including `set_external_mcp_port`. The port setter reserves the
+    new listener before changing the stored port. The private `external_mcp_status` reply carries `configured_port`
+    once the port is assigned. `src/store/external_mcp.rs` persists the listener settings and token digests.
+    `catalogue.rs` explicitly selects the user tools. `tools.rs` uses the shared MCP reads and sends user operations
+    through `coordinator::handle_for_connector`, which can wait for an agent launch to finish.
   - `dispatch.rs` checks and runs one call through the same coordinator and reporting functions the control socket uses.
   - `tools/` has one file per tool or small group of related tools, named for it — for example `sessions.rs`,
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,

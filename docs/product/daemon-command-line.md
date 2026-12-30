@@ -846,10 +846,10 @@ terminal each of its lines is set to black on bright white, so it reads the same
 ends with a note that, when adding a remote device in the application, **Fill in from connection details…** is chosen
 and the line pasted, and that the QR code holds the same line. No client scans the QR code yet: it is for a mobile client.
 
-The desktop application's Access section uses the same format while remote access is served, with the machine's
-network name and the default SSH port to begin with, and at another host the owner chooses there (see "Connection
-details" in `docs/product/remote-access-settings.md`). For how the
-application fills the form from a pasted line, see "Saved remote devices" in `docs/product/remote-daemons.md`.
+The desktop application's Access section uses the same format. See "Connection details" in
+`docs/product/remote-access-settings.md` for how the desktop chooses and edits the shared host
+and port. For how the application fills the form from a pasted line, see "Saved remote devices"
+in `docs/product/remote-daemons.md`.
 
 ## One-letter options
 

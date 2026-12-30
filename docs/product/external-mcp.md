@@ -11,10 +11,22 @@ In the desktop application's main window, open **Settings** → **Access** → *
 off. Turning it on asks for confirmation. Turning it off stops new calls immediately and keeps
 all tokens. Before turning it back on, revoke any tokens whose holders should no longer have access.
 
-The first time the service starts, the operating system chooses a port. Octoboard keeps the switch
-and port across restarts. If the port cannot be opened, the switch stays on and the panel shows an
-error and the port number when known. There is no address to copy. Free the port and turn the
-service off and back on to retry.
+The operating system chooses a local port on first startup. Octoboard keeps the switch and port
+across restarts. If the saved port cannot be opened, the switch stays on and the panel shows an
+error with no address to copy. Use **Change port** to restore service or free the saved port and
+retry. Octoboard never changes ports automatically.
+
+Once a port has been assigned, **MCP port** shows its number even while access is off. **Change
+port** accepts a whole number from 1 to 65535. Stop clients that use the old address before saving.
+If the new port is unavailable, the change fails with `external_mcp_port_unavailable`. The saved
+port and any service running there stay intact.
+
+- With access on, a successful change disconnects clients at the old address and immediately
+  serves the new one. Update the URL in each client before reconnecting. Existing tokens stay valid.
+- With access off, Octoboard checks that the port is available and saves it without enabling access
+  or reserving the port for later.
+- If the daemon omits `configured_port`, the panel has no port editor. To retry an unavailable
+  port on an older daemon, free it and turn access off and back on.
 
 You can manage tokens even while the service is off.
 

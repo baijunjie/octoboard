@@ -4518,6 +4518,13 @@
                 "null"
               ]
             },
+            "configured_port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0,
+              "maximum": 65535,
+              "description": "The selected MCP port, also while disabled. Absent until first assigned."
+            },
             "unavailable_port": {
               "type": "integer",
               "format": "uint16",

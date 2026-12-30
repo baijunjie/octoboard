@@ -1,0 +1,30 @@
+# launchctl print system/com.openssh.sshd on macOS 26.2 (25C56).
+# Excerpt from event channels through sockets.
+	event channels = {
+		"com.apple.bonjour.registration" = {
+			port = 0xbfca3
+			active = 0
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 1
+		}
+	}
+
+	sockets = {
+		"Listeners" = {
+			type = stream
+			service name = ssh
+
+			sockets = {
+				48 (no bytes to read)
+				53 (no bytes to read)
+			}
+
+			active = 0
+			passive = 1
+			bonjour = 1
+			ipv4v6 = 0
+			receive_packet_info = 0
+		}
+	}

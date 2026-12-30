@@ -247,6 +247,8 @@
     {"code":"extension_rules_changed","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"extension_too_large","params":{"session":"s1"},"message":"m","expected":{"kind":"actionable","recovery":"none"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"extension_too_large","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
+    {"code":"external_mcp_port_unavailable","params":{"session":"s1"},"message":"m","expected":{"kind":"actionable","recovery":"none"},"additional":null,"systemCause":null,"acknowledged":false},
+    {"code":"external_mcp_port_unavailable","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"external_mcp_token_revoked","params":{"session":"s1"},"message":"m","expected":{"kind":"actionable","recovery":"none"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"external_mcp_token_revoked","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"field_required","params":{"session":"s1"},"message":"m","expected":{"kind":"unexpected"},"additional":null,"systemCause":null,"acknowledged":false},

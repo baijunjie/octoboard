@@ -6,6 +6,11 @@ stays open. See "In a remote window" below for the controls available through ea
 The owner can also use commands on the target computer (see "Direct connection" and "Browser
 access" in `docs/product/daemon-command-line.md`).
 
+When the main desktop window shows tabs, the overview above them stays the same as you switch
+tabs. It explains that quitting Octoboard on the computer providing access disconnects all its
+clients. Each tab introduces its own connection method below the tab strip. Remote windows and
+browsers keep the target computer and any restrictions on the current connection in view instead.
+
 ## Direct connection
 
 The current authenticated snapshot must report `host.direct_access === true` to show this view.
@@ -235,34 +240,38 @@ access is served meanwhile; the rest of the daemon, browser access included, run
 
 ### Connection details
 
-One row, while remote access serves: the line another device's application is set up from, as `octoboardd connection`
-prints it (see "Printing the connection details" in `docs/product/daemon-command-line.md`), with a copy action, and its
-QR code below it. The daemon gives the line and draws its QR code. The host is, to begin with, the name this computer
-announces on its network (on macOS its Bonjour name, `<LocalHostName>.local`; on Linux its host name and on Windows its
-computer name, as the system reports them), the port the default SSH port, the fingerprint that of this computer's SSH
-host key where it can be read, and the path of `octoboardd` the application's own. Its description says that on the
-other device **Add remote device** is chosen and then **Fill in from connection details…**, and the details pasted (see
-"Saved remote devices" in `docs/product/remote-daemons.md`). Under the QR code is a link, **Connecting from another
-network**, to the documentation site's guide on it (see "Links from the application" in
-`docs/product/documentation-site.md`).
+While the host serves SSH app access, **Connection details** shows a copyable line and a QR code
+for the same line. The format is described in "Printing the connection details" in
+`docs/product/daemon-command-line.md`. On the other device, choose **Add remote device**,
+open **SSH**, choose **Fill in from connection details…** and paste the line. The link below
+the QR code opens the guide to connecting from another network.
 
-**The host in the line is an address token** (see "The address token" below), and the description adds that the host is
-pressed to use another address. Its menu lists the machine's names and addresses as the daemon lists them (this
-computer's name first, then its IPv4 and then its IPv6 addresses, with the same exclusions as the forward command's, see
-"Browser forwarding"), the first chosen to begin with; with none listed it holds **Enter the address yourself** alone. The
-line and the QR code shown are always those of the host the token shows:
+The host starts as the computer's network name, such as its Bonjour name on macOS. The line also
+includes the login name, the path of the application's `octoboardd` and the SSH host key fingerprint
+when available. The SSH port starts with the one used by the current SSH window, if any.
+Otherwise, Octoboard suggests a port on the host in this order.
 
-- **Choosing another host asks the daemon** for the details at that host (the `connection_details` request: a blank host
-  is refused, as is one longer than 253 characters); a host whose details are already shown asks nothing. The name of
-  the machine is carried in the line only where it is not the host itself.
-- **While the answer is awaited**, the token already shows the host chosen, the rest of the line and the QR code are
-  faded, and Copy is unavailable, so that what is copied is always the details of the host the token shows.
-- **A request that fails** puts the choice back on the host (and SSH port) of the details shown before, and an error
-  alert under the line, titled that the connection details for the host chosen (named) could not be got, stays until
-  the next choice. Choosing the same host again tries again.
+1. On macOS, the Remote Login listening port when the system reports a single port.
+2. A single distinct global `Port` in the main OpenSSH server configuration, before the first
+   `Match` block. Octoboard reads `/etc/ssh/sshd_config` or `%ProgramData%\ssh\sshd_config`
+   on Windows. It does not follow `Include` directives.
+3. Port 22 if neither source gives a usable answer.
 
-A daemon from before the host could be chosen gives the line with no token, and the description says nothing of
-pressing the host.
+**Press the host** to choose a different address or enter one yourself (see "The address token"
+below). The menu lists the computer's name, then its IPv4 and IPv6 addresses, with the same
+exclusions as the forwarding command. See "In a remote window" below for the order in an SSH
+window. The line includes the computer's name separately only when it differs from the host.
+
+**Press the port number** in the line to enter an SSH port from 1 to 65535. Check a working SSH
+connection or ask the server administrator if the suggested port is uncertain. For port forwarding,
+enter the external port the other device will use. Saving updates the shared line and QR code only.
+The chosen port stays in effect when choosing another host in this view. The system SSH server,
+saved remote devices, current connection and browser forwarding command are unchanged.
+
+While new details are pending, the host and port show the selection, the rest of the line and the
+previous QR code are dimmed, and Copy is unavailable. If the request fails, the previous host and
+port return together. An alert names the host until the next choice. Choosing the same values again
+retries the request. Older daemons without address selection show a plain line with neither editor.
 
 ### SSH password sign-in
 
@@ -352,8 +361,8 @@ An unrecognized connection type enables no connection management controls.
 
 SSH connection details remain available when the host supplies them. In an SSH window the address
 menu puts the resolved SSH host first, followed by the daemon's addresses without duplicates. The
-details use the window's SSH port for every address. The host selector becomes available once the
-window knows the host.
+window's SSH port applies to every address until changed in the line. The host and port controls
+become available once the window has checked its connection target.
 
 In an SSH window, the forward command uses the same host order, adding `-p <port>` when the SSH
 port differs from 22. Remote windows and browsers that receive a browser address show it with Copy

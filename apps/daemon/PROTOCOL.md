@@ -387,6 +387,7 @@ The terminal socket has no heartbeat of its own.
 | `update_daemon` | `version?` | Downloads the update the last check found, checks it and replaces the daemon's own executable with it, in the background; as the download starts, the daemon reads that update's channel manifest once more, and a newer release it names takes the update's place (announced in `available` while `phase` is `downloading`), while any other answer leaves the update as it was; the daemon keeps running the build it started as until `restart_daemon`. Answered with `daemon_update_started` once it has started; its progress and outcome follow as `daemon_update_status_updated`, whose `install.started_at` is the reply's `started_at`. The daemon never does this on its own. Refused: `daemon_update_unavailable`, `daemon_update_running` (a download of this daemon's, or an `octoboardd update`, runs), `daemon_update_installed` (an update has replaced the executable already and awaits the restart), `daemon_update_nothing_to_install` (the last check found none), `daemon_update_not_writable` (the user the daemon runs as may not replace its executable: nothing is downloaded), `daemon_shutting_down`. With `version` it installs exactly that release instead, as `octoboardd update --to` does, whatever the last check found and with no look at a newer one (`daemon_update_nothing_to_install` does not apply; for as long as it runs `available` names that version, so every client sees what is downloaded, and the offer the last check found comes back if the install fails); it is refused, before anything is downloaded, with `daemon_update_not_newer` (the version is not newer than the running build, by semantic-version precedence), `daemon_update_no_release` (not a version, or no archive for this machine) or `daemon_update_lookup_failed` (the release host could not be asked). A daemon older than the `installs_version` field of `DaemonUpdateStatus` ignores `version` and installs the newest release, so a client sends it only where the status says `installs_version` true |
 | `restart_daemon` | — | Restarts the daemon in place, the planned restart `octoboardd restart` makes: every session keeps running, with its screen, under the daemon that starts from the file now at the daemon's launch path, on the same address and key; the connection closes and the client reconnects. Answered with `ack`. A client that restarts to run an update asks `handover_check` first, with the status's `installed.holder_floor` and `installed.version`, to tell the user which sessions the restart interrupts. Refused with `daemon_update_unavailable` where `snapshot.daemon_update` is null, with `daemon_update_running` while this daemon downloads an update (a restart would end the download), with `daemon_shutting_down` while a stop, restart or handover is under way (the stop asked for first stays the one made), with `holders_in_service` where the daemon leaves its next start to a service manager and a process holder it started runs inside its own systemd service (as for `planned_stop`), and with `agent_update_running` while an update of an agent's CLI runs (a restart would cut it off mid-install) |
 | `get_external_mcp` | none | Read the local connector state and grants. See "Connecting and calling tools" |
+| `set_external_mcp_port` | `port` (1–65535) | Change the loopback port without changing the switch or grants |
 | `set_external_mcp` | `enabled` | Start or stop the local connector listener |
 | `issue_external_mcp_token` | `name` | Issue a credential with user authority |
 | `rename_external_mcp_token` | `token_id`, `name` | Change the display name without replacing the grant |
@@ -579,7 +580,7 @@ The terminal socket has no heartbeat of its own.
 | `account_login_updated` | `login` — an `AccountLogin`, the account's whole login state, sent when it starts, moves on or ends; see "Account login" below |
 | `agent_cli_status_updated` | `status` — an `AgentCliStatus`, the agent's whole status, sent when a check of its CLI ends and when an update of it starts or ends; see "Agent CLI versions" below |
 | `daemon_update_status_updated` | `status` — a `DaemonUpdateStatus`, the daemon's whole update status, sent when a check starts or ends, when the download makes progress (at most every 256 KiB and about four times a second), ends or fails, and when the executable has been replaced; see "Daemon updates" below. Never sent by a daemon that does not update itself |
-| `external_mcp_status` | `id`, `enabled`, `address`, optional `unavailable_port`, `tokens` and, only on issuance, `secret`. Private reply to the local management connection |
+| `external_mcp_status` | `id`, `enabled`, `address`, optional `configured_port`, optional `unavailable_port`, `tokens` and, only on issuance, `secret`. Private reply to the local management connection |
 | `direct_result` | `id`, `result` — one private success of `direct`, including any invitation |
 | `direct_device_paired` | `device` — a completed grant, broadcast to all application clients |
 | `direct_access_changed` | `revision` — refresh status and roster on connections allowed to read Direct status |
@@ -3150,7 +3151,7 @@ of a daemon that follows the application serves no UI, on any system.
 While `state` is `serving`, and in the server form while it holds the owner key (its owner socket then serves, which
 another computer's application reaches through `octoboardd proxy`), `connection` holds the connection details another device's application sets itself up from
 (`text`, as `octoboardd connection` prints them, with the name this computer announces as the host (the same name
-`server_addresses` starts with, on macOS `<LocalHostName>.local`), the default SSH port, the SSH server's host key
+`server_addresses` starts with, on macOS `<LocalHostName>.local`), the SSH port (macOS Remote Login socket when known, then a unique global port in the main OpenSSH server configuration, then 22), the SSH server's host key
 fingerprint where it can be read and the path of the daemon's own executable; `qr`, the QR code of `text` as rows of `1`
 (dark) and `0` (light) modules, without a quiet zone); it is null otherwise, browser access alone included. The desktop
 application's daemon runs only while the application does, so another device reaches it only then. `connection_details`
@@ -6674,20 +6675,21 @@ continue to work. If binding fails, the setting remains on with no address. The 
 switches to another port on its own.
 
 Only the local control connection with launch authority sees `snapshot.host.external_mcp: true`.
-All five management requests below require that authority. They return a private
+All six management requests below require that authority. They return a private
 `external_mcp_status` reply and never publish credentials or the token list in a snapshot or
 broadcast. An older daemon omits the host field, so a client with no such field offers no controls.
 
 | Request | Effect |
 | --- | --- |
 | `get_external_mcp` | Read the current state and token list. |
+| `set_external_mcp_port` | Bind the proposed port before saving. If enabled, replace the listener immediately. If disabled, release the test socket. A bind failure returns `external_mcp_port_unavailable` and leaves the previous port and listener intact. |
 | `set_external_mcp` | Set `enabled`. Turning access off stops serving and preserves the tokens. |
 | `issue_external_mcp_token` | Trim `name` and require 1 to 100 characters. Return the new secret once, even if the listener is off. |
 | `rename_external_mcp_token` | Apply the issuance name rules to `name` and change only the grant identified by `token_id`. A revoked grant returns `external_mcp_token_revoked`. |
 | `revoke_external_mcp_token` | Delete the grant by `token_id`. Revocation also takes effect while the listener is off. |
 
 The reply has `enabled`, `address` (the complete URL or null if unavailable), and `tokens`, newest
-first. When the saved port is unavailable, `unavailable_port` gives its number for troubleshooting.
+first. Once assigned, `configured_port` gives the saved port even while disabled. Clients offer port editing only when this field is present. When the saved port is unavailable, `unavailable_port` gives its number for troubleshooting.
 Each token has an opaque `id`, `name`, `created_at` and `last_used_at`. Times are Unix
 milliseconds. Last use is null until first use and is refreshed at most once a minute. Only the
 issue reply also has `secret`, an `obmcp_` prefix and 32 random bytes in lower-case hexadecimal.

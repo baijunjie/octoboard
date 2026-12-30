@@ -28,7 +28,7 @@ const unused: ExternalMcpToken = {
   created_at: Date.parse("2026-12-24T10:20:00+09:00"),
   last_used_at: null,
 };
-export const activeExternalMcp: ExternalMcpFixture = { enabled: true, tokens: [recent, unused] };
+export const activeExternalMcp: ExternalMcpFixture = { enabled: true, configuredPort: 49237, tokens: [recent, unused] };
 const issue: Step = (ui) => ui.press(ui.t("settings.externalMcp.issue"));
 const openActions: Step = (ui) => ui.press(ui.t("settings.externalMcp.actions", { name: recent.name }));
 
@@ -57,7 +57,7 @@ function preview(
 }
 
 export const externalMcpScenarios: Scenario[] = [
-  preview("tokens", "MCP access and tokens", "The token table shows creation and last use beside the row actions. At phone width, scroll the table horizontally to see its dates."),
+  preview("tokens", "MCP access and tokens", "Change port updates the local address and keeps the tokens. At phone width, scroll the token table horizontally to see its dates."),
   preview("enable", "Allow MCP access", "Anyone with a token can view sessions, give instructions and change settings as you. Revoke an app’s token before enabling access to keep it from reconnecting.", { ...activeExternalMcp, enabled: false }, [
     (ui) => ui.press(ui.t("settings.externalMcp.allow")),
   ]),
@@ -79,7 +79,7 @@ export const externalMcpScenarios: Scenario[] = [
     openActions,
     (ui) => ui.pressMenuItem(ui.t("settings.externalMcp.revokeName", { name: recent.name })),
   ]),
-  preview("unavailable", "MCP port unavailable", "The switch remains enabled and the error gives a remedy. Tokens remain visible.", { ...activeExternalMcp, portUnavailable: true }, [
+  preview("unavailable", "MCP port unavailable", "The switch remains on while the port is unavailable. Choose Change port and enter an available port to restore the address.", { ...activeExternalMcp, portUnavailable: true }, [
     (ui) => ui.waitForText(ui.t("settings.externalMcp.unavailable")),
   ]),
   preview("read-error", "Could not load MCP settings", "The controls are replaced by an alert with Try again.", {

@@ -1938,6 +1938,25 @@
         {
           "type": "object",
           "properties": {
+            "port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "type": {
+              "type": "string",
+              "const": "set_external_mcp_port"
+            }
+          },
+          "required": [
+            "type",
+            "port"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
             "name": {
               "type": "string"
             },

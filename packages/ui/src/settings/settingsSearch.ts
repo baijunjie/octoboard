@@ -263,7 +263,7 @@ const INDEX = {
   "remote-access": [
     {
       id: "remote-access.mcp", group: "settings.externalMcp.label", label: "settings.externalMcp.allow",
-      description: ["settings.externalMcp.lead", "settings.externalMcp.access", "settings.externalMcp.on", "settings.externalMcp.off", "settings.externalMcp.address", "settings.externalMcp.issue", "settings.externalMcp.copyConfig", "settings.externalMcp.tokens"],
+      description: ["settings.externalMcp.portLabel", "settings.externalMcp.portChange", "settings.remoteAccess.port.change", "settings.externalMcp.lead", "settings.externalMcp.access", "settings.externalMcp.on", "settings.externalMcp.off", "settings.externalMcp.address", "settings.externalMcp.issue", "settings.externalMcp.copyConfig", "settings.externalMcp.tokens"],
       shown: ({ externalMcp, platform }) => externalMcp === true && platform.kind !== "browser" && windowKind() !== "remote",
     },
     {
@@ -327,7 +327,7 @@ const INDEX = {
         id: "remote-access.connection",
         label: "settings.remoteAccess.connection.label",
         // Said with the host as a token to press, and without it for a daemon that cannot give the details at another host.
-        description: (["description", "descriptionPick"] as const).map((wording) => (t: Translate) => t(`settings.remoteAccess.connection.${wording}`, { addRemoteDaemon: t("remoteDaemons.add"), ssh: t("remoteDaemons.direct.ssh"), fillIn: t("remoteDaemons.form.details.fill") })),
+        description: ["remoteDaemons.form.port", ...(["description", "descriptionPick"] as const).map((wording) => (t: Translate) => t(`settings.remoteAccess.connection.${wording}`, { addRemoteDaemon: t("remoteDaemons.add"), ssh: t("remoteDaemons.direct.ssh"), fillIn: t("remoteDaemons.form.details.fill") }))],
         group: appGroup,
         shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
       },

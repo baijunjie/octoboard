@@ -207,7 +207,7 @@ export const remoteAccessScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Access on macOS, both serving",
-    description: "SSH sign-in, app connection details, local browser address, SSH forwarding and key rotation.",
+    description: "Press the port number in the connection details to change the port shared in the address and QR code.",
     state: macServing,
     host: MAC_HOST,
     desktopApp: true,

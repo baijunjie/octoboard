@@ -832,7 +832,6 @@ impl AppState {
 
     /// How many listeners the broadcasts have: one per connected control client, besides any a
     /// test holds itself.
-    #[cfg(test)]
     pub fn subscriber_count(&self) -> usize {
         self.events.receiver_count()
     }
