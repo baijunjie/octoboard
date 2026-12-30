@@ -13,7 +13,7 @@ import UIKit
     let tabs = HomeTabHost()
     let icon = SessionsTabIconSource()
     icon.icon = SessionsTabIcon(
-      tab: columns ? nil : .sessions, scheme: .light, accent: .blue, waiting: false, locked: false)
+      tab: columns ? nil : .sessions, scheme: .light, accent: .blue, waiting: false, locked: false, inline: false)
     let host = HostedView(
       TabView(selection: .constant(HomeTab.sessions)) {
         Tab("Sessions", systemImage: "bubble.left", value: HomeTab.sessions) {
