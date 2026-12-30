@@ -115,7 +115,7 @@ private struct ReportHeader: View {
       Button {
         model.position.go(to: index - 1, in: pages)
       } label: {
-        LucideIcon.chevronLeft.actionIcon().flipsForRightToLeftLayoutDirection(true).frame(width: 32, height: 32)
+        LucideIcon.chevronLeft.view().flipsForRightToLeftLayoutDirection(true).frame(width: 32, height: 32)
           .touchTarget()
       }
       .disabled(index == 0)
@@ -126,7 +126,7 @@ private struct ReportHeader: View {
       Button {
         model.position.go(to: index + 1, in: pages)
       } label: {
-        LucideIcon.chevronRight.actionIcon().flipsForRightToLeftLayoutDirection(true).frame(width: 32, height: 32)
+        LucideIcon.chevronRight.view().flipsForRightToLeftLayoutDirection(true).frame(width: 32, height: 32)
           .touchTarget()
       }
       .disabled(index == pages.count - 1)

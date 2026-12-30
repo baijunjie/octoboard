@@ -20,6 +20,42 @@ private let session = "s"
 /// action `turn(to:)` calls here. A panel that never comes to look as expected is ended by the suite's time limit.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ReportPanelTests {
+  @Test func arrowsAtTheEndsOfHistoryLookDisabled() async throws {
+    let ids = ["a", "b", "c"]
+    let stage = try await ReportStage(ids.map { page($0) }, tint: .red)
+    defer { stage.close() }
+
+    try stage.live.turn(to: "b")
+    try await stage.expect("b", of: ids)
+    let middle = try await stage.rendered()
+    // Locate both arrows by their tint while both are available.
+    let arrows = middle.bounds(where: Picture.isRed)
+    let split = arrows.midX.rounded(.down)
+    let previous = CGRect(x: arrows.minX, y: arrows.minY, width: split - arrows.minX, height: arrows.height)
+    let next = CGRect(x: split, y: arrows.minY, width: arrows.maxX - split, height: arrows.height)
+    let enabledPrevious = middle.count(in: previous, where: Picture.isRed)
+    let enabledNext = middle.count(in: next, where: Picture.isRed)
+    try #require(enabledPrevious > 0 && enabledNext > 0)
+
+    try stage.live.turn(to: "a")
+    try await stage.expect("a", of: ids)
+    let first = try await stage.rendered()
+    #expect(first.count(in: previous, where: Picture.isRed) < enabledPrevious)
+    #expect(first.count(in: next, where: Picture.isRed) == enabledNext)
+
+    try stage.live.turn(to: "c")
+    try await stage.expect("c", of: ids)
+    let last = try await stage.rendered()
+    #expect(last.count(in: previous, where: Picture.isRed) == enabledPrevious)
+    #expect(last.count(in: next, where: Picture.isRed) < enabledNext)
+
+    stage.live.daemon.withdraw(["a", "b"])
+    try await stage.expect("c", of: ["c"])
+    let only = try await stage.rendered()
+    #expect(only.count(in: previous, where: Picture.isRed) < enabledPrevious)
+    #expect(only.count(in: next, where: Picture.isRed) < enabledNext)
+  }
+
   @Test func aNewPageLeavesTheReaderOnTheNewestOrAnOlderPage() async throws {
     let stage = try await ReportStage(["a", "b", "c"].map { page($0) })
     defer { stage.close() }
@@ -234,10 +270,12 @@ private final class PanelWindow {
   let root: UIView
   private let window: UIWindow
 
-  init(_ pages: [F.Fields]) async throws {
+  init(_ pages: [F.Fields], tint: Color?) async throws {
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     let report = try await ShownReport(pages)
-    let host = UIHostingController(rootView: report.panel.environment(\.localizer, Localizer(language: "en")))
+    let host = UIHostingController(
+      rootView: report.panel.environment(\.localizer, Localizer(language: "en"))
+        .environment(\.layoutDirection, .leftToRight).tint(tint))
     let window = UIWindow(windowScene: scene)
     self.report = report
     self.window = window
@@ -259,10 +297,16 @@ private final class PanelWindow {
 @MainActor
 private final class ReportStage {
   private let shown: PanelWindow
+  private let tint: Color?
   /// What the panel looked like when last compared.
   private var last: Data?
 
-  init(_ pages: [F.Fields]) async throws { shown = try await PanelWindow(pages) }
+  init(_ pages: [F.Fields], tint: Color? = nil) async throws {
+    self.tint = tint
+    shown = try await PanelWindow(pages, tint: tint)
+  }
+
+  func rendered() async throws -> Picture { try #require(Picture(await drawn(shown.root))) }
 
   func close() { shown.close() }
 
@@ -279,7 +323,7 @@ private final class ReportStage {
   /// Waits until the panel looks as one that listed the pages `ids` and was paged to `id`, or as one with no page. Each
   /// comparison of a test expects another look than the one before it.
   func expect(_ id: String?, of ids: [String], sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    let reference = try await PanelWindow(ids.map { page($0) })
+    let reference = try await PanelWindow(ids.map { page($0) }, tint: tint)
     defer { reference.close() }
     if let id { try reference.report.turn(to: id) }
     var picture = try await shown.picture()
