@@ -583,7 +583,12 @@ pub fn start(state: &Arc<AppState>) {
         }
     };
     let state = state.clone();
-    tokio::task::spawn_blocking(move || state.git_watch.track(&state, &projects));
+    tokio::task::spawn_blocking(move || {
+        state.git_watch.track(&state, &projects);
+        for project in projects {
+            crate::branch_origin::target_moves::observe_project(&state, &project);
+        }
+    });
 }
 
 /// Starts watching a project's repository, if it is one and is not watched yet. Called when a
@@ -628,7 +633,7 @@ async fn rereads(state: Arc<AppState>, mut receiver: UnboundedReceiver<Report>) 
 }
 
 /// Reads the project `id` names, if the store still has it, and re-reads it.
-fn reread_project(state: &AppState, id: &str) {
+fn reread_project(state: &Arc<AppState>, id: &str) {
     match state.store.get_project(id) {
         Ok(Some(project)) => reread(state, &project),
         Ok(None) => {}
@@ -641,11 +646,12 @@ fn reread_project(state: &AppState, id: &str) {
 /// One watcher-driven re-read. A project whose `.git` is gone is left alone: `git status` would
 /// walk up to an enclosing repository and publish its branch as the project's, and the next check
 /// says `repository: false` as it does for any directory that is not one.
-fn reread(state: &AppState, project: &Project) {
+fn reread(state: &Arc<AppState>, project: &Project) {
     if is_git_repo(Path::new(&project.path)) {
         // A conversion to reftable rewrites the refs it was watched for, so the read it starts is
         // the first to see the new layout.
         watch_now(state, project);
+        crate::branch_origin::target_moves::observe_project(state, project);
         header::publish_reread(state, project);
     }
 }

@@ -53,6 +53,7 @@ impl Default for RefMoves {
 /// Takes a report that a session's git moved refs of `repository`, its canonical common directory,
 /// and has its projects re-read once the reports settle. Must be called inside the runtime.
 pub fn moved(state: &Arc<AppState>, repository: PathBuf) {
+    crate::branch_origin::target_moves::schedule(state, repository.clone());
     state.ref_moves.scheduler.report(repository.clone(), || {
         let state = state.clone();
         move || reread(&state, &repository)

@@ -505,7 +505,11 @@ sets `host.access_via` per connection and filters owner-key addresses from acces
 - `src/branch_origin/` — which session is responsible for a git branch: the record (`record.rs`, `target.rs`), the
   reconcile against the repository's branches (`reconcile.rs`), forks (`forks.rs`), transfer (`transfer.rs`), claiming
   branches nobody is responsible for (`claim.rs`: the claimability check and the record write under the repository
-  gate), the listing, and `gate.rs` with `KeyedGates`, the keyed mutex branch cleanup shares.
+  gate), and `session_branches.rs` for the listing and shared local tip reads (`local_tips`). `target_moves.rs` owns
+  target tip snapshots and the checks that turn a change into a notice to the responsible session. It shares one
+  debounced read across a repository's worktrees and sends the notice through `messaging::delivery::write_message`
+  with wording from `messaging::texts::target_moved`. `gate.rs` holds this state and `KeyedGates`, the keyed mutex
+  branch cleanup shares.
 - `src/branch_cleanup/` — cleaning up branches and worktrees bound to archived or deleted sessions.
 - `src/removal_safety/` — which folder may be moved to the Trash or which linked worktree removed without taking away
   what belongs to something else; `project.rs` is the part for removing a project's folder, including the move itself, `folder_to_trash`.
@@ -647,7 +651,8 @@ and deadline in `adapter/copilot/models.rs`.
   (`pull_project_branch`: its plan, the fast-forward, the confirmed merge, and the refusals), which `status.rs` calls
   into, `other_branches.rs` the automatic pull of the repository's other local branches (`fast_forward_other_branches`,
   which `status.rs` calls after a check and when the setting is turned on), and `mod.rs` holds the helpers pull, push
-  and switch share (`not_a_repository`, `no_git_or`).
+  and switch share (`not_a_repository`, `no_git_or`). The ref watch, session ref reports and completed checks also
+  schedule reads for `branch_origin::target_moves`.
 - `src/browse/` — project-browsing reads for the control socket and the MCP read tools; `mod.rs`'s `serve` is the entry,
   with `budget.rs` (including `ChangeBudget`, the one cut of a change listing, and the sizes of a reply's parts) and
   `lane.rs` the limits every read is held to, which also holds a reply too large for one frame for the client to read in
@@ -1718,6 +1723,7 @@ helpers' doc comments.
 | Drop a live session | `coordinator::exit_watch::unregister_live`, which runs `AppState::remove_live` and `after_live_removed` around withdrawing the session's request |
 | Keep a missing `git`'s `binary_not_found` through to a reply or a `GitStatus` | `project_git::no_git_or` for an action that words its other failures itself; `StepFailure::no_git` for a step recorded on a `GitStatus` (`src/project_git/mod.rs`) |
 | Re-read projects when a session's git moves refs | `project_git::ref_moves::moved` |
+| Check whether local target branches of session-owned branches moved | `branch_origin::target_moves::schedule` for the common Git directory, or `observe_project` when starting from a project |
 | Cap a pass of blocking per-entity work | `blocking_pass::each_blocking` from async code; from a thread with no runtime, a pass waited for only until a deadline, with a stuck key skipped while it is stuck: `blocking_pass::within_deadline` (the async sibling for paths is `hostfs::place::looked_within`) |
 | Read the system's process table | `src/platform/proc_table/` (`ledger/table.rs` and `terminal/shell/busy.rs` read through it) |
 | Resolve a project path for a host action, or judge what a terminal link may reach | `browse::scope::resolve_project_path` / `resolve_project_directory`; `path_links::resolve::reach`, which holds the refusal rules |

@@ -61,6 +61,7 @@ mod reconcile;
 mod record;
 pub mod session_branches;
 mod target;
+pub(crate) mod target_moves;
 #[cfg(test)]
 mod tests;
 pub mod transfer;

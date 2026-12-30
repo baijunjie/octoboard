@@ -208,7 +208,14 @@ pub async fn claim_branches(
     claim: &BranchClaim,
     session: &Session,
 ) -> Result<BranchesClaimed> {
-    let state = state.clone();
-    let (claim, session) = (claim.clone(), session.clone());
-    tokio::task::spawn_blocking(move || claim_records(&state, &claim, &session)).await?
+    let result = tokio::task::spawn_blocking({
+        let state = state.clone();
+        let (claim, session) = (claim.clone(), session.clone());
+        move || claim_records(&state, &claim, &session)
+    })
+    .await??;
+    if !result.claimed.is_empty() {
+        super::target_moves::schedule(state, claim.repository.clone());
+    }
+    Ok(result)
 }

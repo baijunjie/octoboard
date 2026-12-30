@@ -68,6 +68,7 @@ impl<K: Eq + Hash> KeyedGates<K> {
 
 #[derive(Default)]
 pub struct Gates {
+    pub(super) targets: super::target_moves::Targets,
     /// Serializes each repository's writes; see [`Gates::serialized`].
     gates: KeyedGates<PathBuf>,
     /// When the last write that added rows ran, by repository; see [`Gates::wrote_at`].
@@ -105,6 +106,7 @@ impl Gates {
 
     pub(super) fn forget(&self, repo: &Path) {
         self.wrote_ats().remove(repo);
+        self.targets.forget(repo);
     }
 
     #[cfg(test)]

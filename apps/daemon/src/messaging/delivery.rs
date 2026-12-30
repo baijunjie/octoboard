@@ -131,6 +131,26 @@ pub enum WhenBlocked {
     Queue,
 }
 
+impl AppState {
+    /// Skip a time-sensitive update when delivery would put it behind other work.
+    pub(crate) fn notify_target_moves(
+        self: &Arc<Self>,
+        id: &str,
+        changes: &[(String, String, String, String)],
+    ) {
+        if self.write_hold(id).is_some()
+            || self.outbox.held_for(id).is_some()
+            || self.queued_count(id) != 0
+        {
+            return;
+        }
+        let text = crate::messaging::texts::target_moved(changes);
+        if let Err(err) = write_message(self, id, &text, WhenBlocked::Refuse) {
+            tracing::warn!(session = %id, %err, "could not deliver a target branch update");
+        }
+    }
+}
+
 /// Writes a message into a running session, or queues it until the session can take one.
 ///
 /// **The gate is the session's hook-reported state, never the terminal's modes.** No agent signals

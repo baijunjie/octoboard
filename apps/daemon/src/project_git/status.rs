@@ -230,6 +230,7 @@ pub(crate) fn run_checks(
         // A repository made, or reachable, after the daemon started is not watched yet, and one
         // whose layout changed is watched by its old one.
         crate::project_git::watch::watch_now(state, &project);
+        crate::branch_origin::target_moves::observe_project(state, &project);
         claim.answer(&status);
         if let Some(pull) = &pull {
             claim.answer_pull(pull);

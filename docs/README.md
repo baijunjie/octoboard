@@ -128,6 +128,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   them, `extensions_guide`, the reads and writes, approval and auto-approval, and the refusals.
 - [Which session is working on a branch](product/branch-responsible-session.md) — the responsible-session record for a
   branch and its transfer.
+- [Target branch notices](product/target-branch-notices.md) — when a working session hears that a local branch it
+  will merge into has moved.
 
 ### Agents, accounts and quotas
 

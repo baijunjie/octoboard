@@ -29,6 +29,19 @@ macro_rules! notice_prefix {
 /// [`notice_prefix!`] as a value.
 pub(crate) const NOTICE_PREFIX: &str = notice_prefix!();
 
+pub(crate) fn target_moved(changes: &[(String, String, String, String)]) -> String {
+    let mut text = format!("{NOTICE_PREFIX}: local target branches changed. Each line names your branch, its target and the previous and current target commits.");
+    for (branch, target, old, new) in changes {
+        text.push_str(&format!(
+            "\n- {branch:?} → {target:?} ({} → {})",
+            &old[..12],
+            &new[..12]
+        ));
+    }
+    text.push_str("\nAt the last check your branches did not contain the new target commits. Check the current refs before merging. If verification is running, consider whether it still applies before waiting for it to finish. This notice grants no permission to change branches or stop processes.");
+    text
+}
+
 /// A notice can be echoed as a truncated conversation name or prompt after a restart.
 pub(crate) fn is_notice_title(text: &str) -> bool {
     text.trim_start()

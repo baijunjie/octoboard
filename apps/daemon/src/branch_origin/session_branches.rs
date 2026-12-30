@@ -213,16 +213,31 @@ pub fn tips_of(
     repo: &Path,
     branches: &[String],
 ) -> Result<HashMap<String, String>> {
-    let git = branch_git(state)?;
+    local_tips(&branch_git(state)?, repo, None, |name| {
+        branches.iter().any(|branch| branch == name)
+    })
+}
+
+/// Read local tips, optionally limiting the listing to branches missing a known commit.
+pub(super) fn local_tips(
+    git: &Runner,
+    repo: &Path,
+    missing: Option<&str>,
+    include: impl Fn(&str) -> bool,
+) -> Result<HashMap<String, String>> {
+    let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)"];
+    if let Some(commit) = missing {
+        args.extend(["--no-contains", commit]);
+    }
+    args.push("refs/heads/");
+    let mut command = git.command(
+        crate::git::run::Access::Read,
+        crate::git::run::WorkDir::At(repo),
+        args,
+    );
+    command.env("GIT_NO_LAZY_FETCH", "1");
     let stdout = git
-        .read(
-            repo,
-            [
-                OsStr::new("for-each-ref"),
-                OsStr::new("--format=%(refname) %(objectname)"),
-                OsStr::new("refs/heads/"),
-            ],
-        )
+        .run(&mut command)
         .map_err(|err| anyhow::Error::new(err).context("listing the local branches"))?;
     let mut tips = HashMap::new();
     // A reference name holds no space or newline, so each line is a name and an object id.
@@ -234,7 +249,7 @@ pub fn tips_of(
             continue;
         };
         let wire = wire_path::encode(name);
-        if branches.contains(&wire) {
+        if include(&wire) {
             tips.insert(wire, String::from_utf8_lossy(&line[at + 1..]).into_owned());
         }
     }
