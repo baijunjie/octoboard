@@ -169,7 +169,7 @@ private struct ResultRow: View {
         Text(verbatim: "\(FilePaths.baseName(path)):\(match.line)").font(.caption.weight(.medium))
         let folder = FilePaths.parent(path)
         if !folder.isEmpty {
-          Text(verbatim: folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+          PathText(folder).font(.caption).foregroundStyle(.secondary)
         }
       }
     }

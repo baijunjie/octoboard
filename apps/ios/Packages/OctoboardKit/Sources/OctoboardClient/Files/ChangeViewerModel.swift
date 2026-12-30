@@ -246,12 +246,20 @@ public final class ChangeViewerModel {
     await expand(run: nil) { $0.revealAll() }
   }
 
-  private func expand(run: Int?, _ reveal: (inout DiffExpansion) -> Void) async {
-    guard canExpand, case .loaded(let loaded) = state, var current = diff else { return }
+  private func expand(run: Int?, _ reveal: @escaping @Sendable (inout DiffExpansion) -> Void) async {
+    guard canExpand, case .loaded(let loaded) = state, let current = diff else { return }
     if expansion == .loading { return }
     if expansion == .expanded {
-      reveal(&current)
-      diff = current
+      expansion = .loading
+      askedRun = run
+      let updated = await Task.detached(priority: .userInitiated) {
+        var updated = current
+        reveal(&updated)
+        return updated
+      }.value
+      guard case .loaded(let now) = state, now == loaded, expansion == .loading else { return }
+      diff = updated
+      expansion = .expanded
       return
     }
     guard
@@ -270,18 +278,18 @@ public final class ChangeViewerModel {
         expansion = .unavailable
         return
       }
-      let snapshot = current
-      let provided = await Task.detached { () -> DiffExpansion? in
-        var provided = snapshot
-        return provided.provide(old: bodies.0, new: bodies.1) ? provided : nil
+      let provided = await Task.detached(priority: .userInitiated) { () -> DiffExpansion? in
+        var provided = current
+        guard provided.provide(old: bodies.0, new: bodies.1) else { return nil }
+        reveal(&provided)
+        return provided
       }
       .value
       guard case .loaded(let later) = state, later == loaded else { return }
-      guard var provided else {
+      guard let provided else {
         expansion = .unavailable
         return
       }
-      reveal(&provided)
       diff = provided
       expansion = .expanded
     case .failure(let failure):

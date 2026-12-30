@@ -1,6 +1,26 @@
 #if os(iOS)
   import SwiftUI
 
+  /// Configure only the enclosing code viewport. Long lines still scroll to both ends.
+  struct CodeScrollBoundary: UIViewRepresentable {
+    final class Marker: UIView {
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        var parent = superview
+        while let view = parent {
+          if let scroll = view as? UIScrollView {
+            scroll.bouncesHorizontally = false
+            return
+          }
+          parent = view.superview
+        }
+      }
+    }
+
+    func makeUIView(context: Context) -> Marker { Marker() }
+    func updateUIView(_ view: Marker, context: Context) {}
+  }
+
   /// One native selection spans the source, including page boundaries. Line numbers are drawn outside the text
   /// storage so neither Copy nor Quote includes them. Only visible pages ask for syntax colours.
   struct ViewerSource: UIViewRepresentable {
@@ -13,6 +33,8 @@
     func makeUIView(context: Context) -> SourceScroller {
       let scroller = SourceScroller()
       let view = scroller.source
+      scroller.bouncesHorizontally = false
+      view.bouncesHorizontally = false
       NativeScrollEdgeFade.replaceNativeEffects(in: scroller)
       NativeScrollEdgeFade.replaceNativeEffects(in: view)
       scroller.addSubview(view)

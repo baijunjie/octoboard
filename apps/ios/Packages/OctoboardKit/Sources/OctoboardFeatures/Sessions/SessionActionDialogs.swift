@@ -407,8 +407,7 @@ struct ProcessLabel: View {
     VStack(alignment: .leading, spacing: 2) {
       Text(verbatim: tree.command.isEmpty ? tree.id : tree.command).font(.processCommand).lineLimit(2)
       if let cwd = tree.cwd {
-        Text(verbatim: WirePath.displayed(cwd)).font(.processDetail).foregroundStyle(.secondary).lineLimit(1)
-          .truncationMode(.head)
+        PathText(WirePath.displayed(cwd)).font(.processDetail).foregroundStyle(.secondary)
       }
     }
   }

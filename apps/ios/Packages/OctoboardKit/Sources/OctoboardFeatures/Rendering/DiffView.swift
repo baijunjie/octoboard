@@ -2,8 +2,8 @@ import OctoboardClient
 import SwiftUI
 
 /// A `git diff` patch as rows: a header per file (its path, the added and removed counts, git's own header lines such
-/// as a mode change or `Binary files … differ`), a row per hunk header, and a row per line with its old and new line
-/// numbers, a tint for an added or a removed line, and the code coloured for the file's language (`CodeLanguage`). It
+/// as a mode change or `Binary files … differ`), and a row per line with its unified line
+/// number, a tint for an added or a removed line, and the code coloured for the file's language (`CodeLanguage`). It
 /// is drawn after GitHub's diff, as the desktop window's is (`DiffTints`): a changed line's number cell and its changed
 /// words (`WordDiff`) take a deeper fill of the line's hue, no rule parts the numbers from the code, and the runs of
 /// unchanged lines left out are blue bars.
@@ -30,6 +30,10 @@ public struct DiffView: View {
   /// The patch of a text source once read.
   @State private var parsed: UnifiedPatch?
   @State private var widestRow: CGFloat = 0
+  @State private var widestColumn: CGFloat = 0
+
+  private let prefersSplit: Bool
+  @State private var scroll = DiffScroll()
 
   private var patch: UnifiedPatch? {
     if case .parsed(let patch) = source { patch } else { parsed }
@@ -37,19 +41,22 @@ public struct DiffView: View {
 
   /// A patch already read, with the controls of its separators where it can be expanded.
   public init(
-    _ patch: UnifiedPatch, wrap: Bool = false, separators: DiffSeparators? = nil, hasFileSummary: Bool = false
+    _ patch: UnifiedPatch, wrap: Bool = false, separators: DiffSeparators? = nil, hasFileSummary: Bool = false,
+    split: Bool = false
   ) {
     source = .parsed(patch)
     self.wrap = wrap
     self.hasFileSummary = hasFileSummary
+    prefersSplit = split
     self.separators = separators
   }
 
   /// The text of a patch, read off the main actor.
-  public init(patch text: String, wrap: Bool = false, hasFileSummary: Bool = false) {
+  public init(patch text: String, wrap: Bool = false, hasFileSummary: Bool = false, split: Bool = false) {
     source = .text(text)
     self.wrap = wrap
     self.hasFileSummary = hasFileSummary
+    prefersSplit = split
     separators = nil
     _parsed = State(initialValue: text.utf8.count < 100_000 ? UnifiedPatch(parsing: text) : nil)
   }
@@ -57,14 +64,19 @@ public struct DiffView: View {
   public var body: some View {
     Group {
       if let patch {
-        content(patch)
+        let offersLayout = hasFileSummary && patch.hasBothSides
+        let split = offersLayout && prefersSplit
+        content(patch, split: split)
+          .id(split)
+          .preference(key: ChangeViewActions.self, value: offersLayout ? .twoSides : .text)
       } else {
         LoadingIndicator().frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
     .task(id: textKey) {
       guard case .text(let text) = source else { return }
-      parsed = await Task.detached { UnifiedPatch(parsing: text) }.value
+      let result = await Task.detached { UnifiedPatch(parsing: text) }.value
+      if !Task.isCancelled { parsed = result }
     }
   }
 
@@ -79,47 +91,65 @@ public struct DiffView: View {
     }
   }
 
-  private func content(_ patch: UnifiedPatch) -> some View {
+  private func content(_ patch: UnifiedPatch, split: Bool) -> some View {
     let colour = patchSize <= CodeHighlighter.sizeLimit
     let axes: Axis.Set = wrap ? .vertical : [.horizontal, .vertical]
-    return ScrollView(axes) {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        ForEach(Array(patch.sections.enumerated()), id: \.offset) { _, section in
-          let showSummary = !hasFileSummary || patch.sections.count > 1
-          let metadata =
-            showSummary
-            ? section.header
-            : section.header.filter {
-              !$0.hasPrefix("rename from ") && !$0.hasPrefix("rename to ")
+    return GeometryReader { geometry in
+      let half = geometry.size.width / 2
+      let column =
+        split
+        ? DiffColumn(width: half, contentWidth: wrap ? half : max(half, widestColumn), scroll: wrap ? nil : scroll)
+        : nil
+      ScrollView(axes) {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(patch.sections.enumerated()), id: \.offset) { _, section in
+            let gutter = DiffGutter(section)
+            let showSummary = !hasFileSummary || patch.sections.count > 1
+            let metadata = section.header.filter { line in
+              if line.hasPrefix("index ") { return false }
+              return showSummary || !(line.hasPrefix("rename from ") || line.hasPrefix("rename to "))
             }
-          if showSummary || !metadata.isEmpty {
-            DiffSectionHeader(section: section, wrap: wrap, showSummary: showSummary, metadata: metadata)
-          }
-          ForEach(rows(of: section, in: patch)) { row in
-            switch row.kind {
-            case .separator(let separator):
-              DiffSeparatorRow(separator: separator, controls: separators, wrap: wrap)
-            case .hunk(let hunk):
-              DiffHunkView(hunk: hunk, language: colour ? CodeLanguage.forFileName(section.path) : nil, wrap: wrap)
+            if showSummary || !metadata.isEmpty {
+              DiffSectionHeader(section: section, wrap: wrap, showSummary: showSummary, metadata: metadata)
+            }
+            ForEach(rows(of: section, in: patch)) { row in
+              switch row.kind {
+              case .separator(let separator):
+                DiffSeparatorRow(separator: separator, controls: separators, wrap: wrap || split, gutter: gutter)
+                  .frame(width: split ? geometry.size.width : nil, alignment: .leading)
+                  .modifier(DiffOffset(scroll: column?.scroll))
+              case .hunk(let hunk):
+                DiffHunkView(
+                  hunk: hunk, language: colour ? CodeLanguage.forFileName(section.path) : nil, wrap: wrap,
+                  column: column, gutter: gutter)
+              }
             }
           }
         }
+        // A lazy stack's first child cannot predict how wide the lines in later hunks will be.
+        // Keep the widest measured row even after it scrolls out of the lazy stack.
+        .containerRelativeFrame(.horizontal, alignment: .leading) { viewport, _ in
+          wrap ? viewport : max(viewport, split ? widestColumn + half : widestRow)
+        }
+        .onPreferenceChange(DiffRowWidth.self) { [widest = split ? $widestColumn : $widestRow] width in
+          if width > widest.wrappedValue { widest.wrappedValue = width }
+        }
+        .textSelection(.enabled)
+        #if os(iOS)
+          .background { CodeScrollBoundary() }
+        #endif
       }
-      // A lazy stack's first child cannot predict how wide the lines in later hunks will be.
-      // Keep the widest measured row even after it scrolls out of the lazy stack.
-      .containerRelativeFrame(.horizontal, alignment: .leading) { viewport, _ in
-        wrap ? viewport : max(viewport, widestRow)
+      .onScrollGeometryChange(for: CGFloat.self) { scroll in
+        split && !wrap ? max(0, scroll.contentOffset.x) : 0
+      } action: { _, value in
+        scroll.offset = value
       }
-      .onPreferenceChange(DiffRowWidth.self) { [widest = $widestRow] width in
-        if width > widest.wrappedValue { widest.wrappedValue = width }
-      }
-      .textSelection(.enabled)
+      .scrollEdgeFade(axes)
+      // A patch shorter or narrower than the view starts at its top leading corner, not in the middle.
+      .defaultScrollAnchor(.topLeading)
+      // Code keeps its own order under a right-to-left interface: lines start at the left, numbers before code.
+      .environment(\.layoutDirection, .leftToRight)
     }
-    .scrollEdgeFade(axes)
-    // A patch shorter or narrower than the view starts at its top leading corner, not in the middle.
-    .defaultScrollAnchor(.topLeading)
-    // Code keeps its own order under a right-to-left interface: lines start at the left, numbers before code.
-    .environment(\.layoutDirection, .leftToRight)
   }
 }
 
@@ -210,12 +240,37 @@ extension DiffView {
   }
 }
 
+/// One number column per file. Its widest line number and the minimum touch target both set its width.
+private struct DiffGutter {
+  private let sample: String
+
+  init(_ section: UnifiedPatch.Section) {
+    let last = section.hunks.reduce(1) { highest, hunk in
+      max(highest, hunk.oldStart + hunk.oldCount - 1, hunk.newStart + hunk.newCount - 1)
+    }
+    sample = String(repeating: "8", count: String(last).count)
+  }
+
+  func cell<Content: View>(alignment: Alignment, @ViewBuilder content: () -> Content) -> some View {
+    ZStack(alignment: alignment) {
+      Text(verbatim: sample)
+        .font(.system(.footnote, design: .monospaced))
+        .padding(.horizontal, 10)
+        .hidden()
+      content()
+    }
+    .frame(minWidth: touchTargetSide, alignment: alignment)
+    .fixedSize(horizontal: true, vertical: false)
+  }
+}
+
 /// A run of unchanged lines the diff leaves out: how many lines it holds, and where it can be expanded the controls
 /// that show 20 more lines above or below the separator, and its text, which shows the whole run.
 private struct DiffSeparatorRow: View {
   var separator: DiffExpansion.Separator
   var controls: DiffSeparators?
   var wrap: Bool
+  var gutter: DiffGutter
   @Environment(\.localizer) private var l
   @Environment(\.colorScheme) private var scheme
 
@@ -224,15 +279,20 @@ private struct DiffSeparatorRow: View {
     if separator.hidden != 0 {
       HStack(spacing: 0) {
         if let reveal = controls?.reveal {
-          // The controls stand side by side with no gap, told from the bar by a deeper blue.
-          ForEach(separator.controls, id: \.self) { control in
-            Button {
-              reveal(separator.run, control)
-            } label: {
-              symbol(control).view(size: 16).frame(width: 36, height: 32).touchTarget()
+          VStack(spacing: 0) {
+            ForEach(separator.controls, id: \.self) { control in
+              Button {
+                reveal(separator.run, control)
+              } label: {
+                gutter.cell(alignment: .center) {
+                  symbol(control).view(size: 18)
+                }
+                .frame(minHeight: touchTargetSide)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(DiffSeparatorControlStyle(tints: tints))
+              .accessibilityLabel(Text(verbatim: name(control)))
             }
-            .buttonStyle(DiffSeparatorControlStyle(tints: tints))
-            .accessibilityLabel(Text(verbatim: name(control)))
           }
           Button {
             reveal(separator.run, .run)
@@ -275,18 +335,18 @@ private struct DiffSeparatorRow: View {
   private func symbol(_ control: DiffExpansion.Control) -> LucideIcon {
     switch control {
     case .top:
-      separator.controls.count == 1 && separator.run != 0 && !separator.isLast ? .unfoldVertical : .arrowUp
-    case .bottom: .arrowDown
-    case .run: .unfoldVertical
+      separator.controls.count == 1 && separator.run != 0 && !separator.isLast ? .chevronsUpDown : .chevronDown
+    case .bottom: .chevronUp
+    case .run: .chevronsUpDown
     }
   }
 
   private func name(_ control: DiffExpansion.Control) -> String {
     switch control {
     case .top:
-      l.shared(separator.isLast || separator.controls.count > 1 ? "viewer.expand.above" : "viewer.expand.between")
+      l.shared(separator.isLast || separator.controls.count > 1 ? "viewer.expand.below" : "viewer.expand.between")
     case .bottom:
-      l.shared(separator.run == 0 || separator.controls.count > 1 ? "viewer.expand.below" : "viewer.expand.between")
+      l.shared(separator.run == 0 || separator.controls.count > 1 ? "viewer.expand.above" : "viewer.expand.between")
     case .run: wholeRunName
     }
   }
@@ -313,7 +373,7 @@ private struct DiffSectionHeader: View {
     VStack(alignment: .leading, spacing: 2) {
       if showSummary {
         HStack(alignment: .firstTextBaseline) {
-          Text(verbatim: section.path).font(.subheadline.weight(.semibold)).groupHeading()
+          PathText(section.path).font(.subheadline.weight(.semibold)).groupHeading()
           Spacer(minLength: 8)
           if !section.hunks.isEmpty {
             Text(verbatim: "+\(section.additions)").foregroundStyle(SemanticForeground.successText.color)
@@ -333,10 +393,79 @@ private struct DiffSectionHeader: View {
   }
 }
 
+extension UnifiedPatch {
+  var hasBothSides: Bool {
+    sections.contains { $0.hunks.contains { $0.oldCount > 0 } }
+      && sections.contains { $0.hunks.contains { $0.newCount > 0 } }
+  }
+}
+
+/// Pair replacements within a run. Context starts a new run, and a missing newline belongs to its side.
+struct DiffPair: Identifiable, Equatable {
+  var old: Int?
+  var new: Int?
+  var id: Int { old ?? new ?? 0 }
+
+  static func rows(_ lines: [UnifiedPatch.Line]) -> [Self] {
+    var result: [Self] = []
+    var nextRemoval = 0
+    var nextAddition = 0
+    var previous = UnifiedPatch.LineKind.context
+    for (index, line) in lines.enumerated() {
+      if line.kind != .noNewlineMarker { previous = line.kind }
+      switch previous {
+      case .removed:
+        if nextRemoval < result.count {
+          result[nextRemoval].old = index
+        } else {
+          result.append(Self(old: index))
+        }
+        nextRemoval += 1
+      case .added:
+        if nextAddition < result.count {
+          result[nextAddition].new = index
+        } else {
+          result.append(Self(new: index))
+        }
+        nextAddition += 1
+      case .context, .noNewlineMarker:
+        result.append(Self(old: index, new: index))
+        nextRemoval = result.count
+        nextAddition = result.count
+      }
+    }
+    return result
+  }
+}
+
+/// Both columns share the outer scroll view. Clip each half before moving the pair back into the viewport.
+private struct DiffColumn {
+  let width: CGFloat
+  let contentWidth: CGFloat
+  let scroll: DiffScroll?
+}
+
+/// Only offset modifiers track horizontal movement, so scrolling does not pair the whole hunk again.
+@Observable private final class DiffScroll {
+  var offset: CGFloat = 0
+}
+
+private struct DiffOffset: ViewModifier {
+  let scroll: DiffScroll?
+  var direction: CGFloat = 1
+
+  func body(content: Content) -> some View {
+    content.offset(x: direction * (scroll?.offset ?? 0))
+  }
+}
+
 private struct DiffHunkView: View {
   var hunk: UnifiedPatch.Hunk
   var language: CodeLanguage?
   var wrap: Bool
+
+  var column: DiffColumn?
+  var gutter: DiffGutter
 
   /// The coloured text of each line of the hunk, in the order of `hunk.lines`, once the highlighter has run.
   @State private var colored: [Int: AttributedString] = [:]
@@ -344,49 +473,67 @@ private struct DiffHunkView: View {
   @State private var changedWords: [Int: [Range<Int>]] = [:]
   @Environment(\.colorScheme) private var scheme
 
-  private var digits: Int {
-    let last = max(hunk.oldStart + hunk.oldCount, hunk.newStart + hunk.newCount, 1)
-    return String(last).count
-  }
-
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text(verbatim: hunk.header)
-        .font(.system(.caption, design: .monospaced))
-        .lineLimit(wrap ? nil : 1)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .diffRow(wrap: wrap)
-        .foregroundStyle(DiffTints.of(scheme).separator.text)
-        .background(DiffTints.of(scheme).separator.bar)
-      LazyVStack(alignment: .leading, spacing: 0) {
-        ForEach(Array(hunk.lines.enumerated()), id: \.offset) { index, line in
-          DiffRow(
-            line: line, digits: digits, text: colored[index] ?? AttributedString(line.text),
-            changedWords: changedWords[index] ?? [], wrap: wrap)
+    LazyVStack(alignment: .leading, spacing: 0) {
+      if let column {
+        ForEach(DiffPair.rows(hunk.lines)) { pair in
+          HStack(alignment: .top, spacing: 0) {
+            cell(pair.old, old: true, column: column)
+            cell(pair.new, old: false, column: column)
+          }
+          .overlay { Rectangle().fill(.quaternary).frame(width: 1) }
+          .modifier(DiffOffset(scroll: column.scroll))
+        }
+      } else {
+        ForEach(hunk.lines.indices, id: \.self) { index in
+          row(index, old: false)
         }
       }
     }
-    .task(id: ColorKey(language: language, dark: scheme == .dark, header: hunk.header, count: hunk.lines.count)) {
+    .task(id: ColorKey(language: language, dark: scheme == .dark, lines: hunk.lines)) {
       let lines = hunk.lines
-      let small = lines.reduce(0, { $0 + $1.text.utf8.count }) <= 256 << 10
-      changedWords = small ? await Task.detached(priority: .userInitiated) { WordDiff.changes(in: lines) }.value : [:]
-      guard let language, small else {
-        colored = [:]
-        return
-      }
+      colored = [:]
+      changedWords = [:]
+      let words = await Task.detached(priority: .userInitiated) { () -> [Int: [Range<Int>]]? in
+        guard lines.reduce(0, { $0 + $1.text.utf8.count }) <= 256 << 10 else { return nil }
+        return WordDiff.changes(in: lines)
+      }.value
+      guard let words, !Task.isCancelled else { return }
+      changedWords = words
+      guard let language else { return }
       let dark = scheme == .dark
-      colored = await Task.detached(priority: .userInitiated) {
+      let result = await Task.detached(priority: .userInitiated) {
         Self.colour(lines, language: language, dark: dark)
       }.value
+      if !Task.isCancelled { colored = result }
     }
   }
 
-  private struct ColorKey: Hashable {
+  private func cell(_ index: Int?, old: Bool, column: DiffColumn) -> some View {
+    Group {
+      if let index {
+        row(index, old: old)
+          .frame(width: column.contentWidth, alignment: .leading)
+          .modifier(DiffOffset(scroll: column.scroll, direction: -1))
+      } else {
+        Color.clear.frame(height: 0)
+      }
+    }
+    .frame(width: column.width, alignment: .leading)
+    .clipped()
+  }
+
+  private func row(_ index: Int, old: Bool) -> some View {
+    let line = hunk.lines[index]
+    return DiffRow(
+      line: line, gutter: gutter, text: colored[index] ?? AttributedString(line.text),
+      changedWords: changedWords[index] ?? [], wrap: wrap, old: old)
+  }
+
+  private struct ColorKey: Equatable {
     var language: CodeLanguage?
     var dark: Bool
-    var header: String
-    var count: Int
+    var lines: [UnifiedPatch.Line]
   }
 
   /// Each code line coloured by its side: removed lines from the old text, the others from the new text.
@@ -430,14 +577,15 @@ private struct DiffHunkView: View {
   }
 }
 
-/// A line of a hunk: the old and the new number, the `+`, `-` or blank marker, and the text.
+/// Use the old number in the left column and for removals in a unified diff.
 private struct DiffRow: View {
   var line: UnifiedPatch.Line
-  var digits: Int
+  var gutter: DiffGutter
   var text: AttributedString
   /// The changed words of the line, as character offsets into its text.
   var changedWords: [Range<Int>]
   var wrap: Bool
+  var old: Bool
   @Environment(\.localizer) private var l
   @Environment(\.colorScheme) private var scheme
 
@@ -456,13 +604,8 @@ private struct DiffRow: View {
         Text(verbatim: line.text).font(.system(.caption, design: .monospaced).italic()).foregroundStyle(.secondary)
           .padding(.leading, 10)
       } else {
-        // The numbers sit in cells of their own, a changed line's in a deeper fill, with no rule before the code.
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-          number(line.oldNumber)
-          number(line.newNumber)
-        }
-        .background(tints?.number ?? .clear)
-        // The marker stands a character clear of the numbers.
+        number(old ? line.oldNumber : line.newNumber ?? line.oldNumber)
+          .background(tints?.number ?? .clear)
         Text(verbatim: marker).foregroundStyle(.secondary).frame(width: 14).padding(.leading, 8)
         code
       }
@@ -482,14 +625,11 @@ private struct DiffRow: View {
   }
 
   private func number(_ value: Int?) -> some View {
-    ZStack(alignment: .trailing) {
-      Text(verbatim: String(repeating: "8", count: digits)).hidden()
-      // A changed line's number is in the code's own colour on its deeper fill.
-      Text(verbatim: value.map(String.init) ?? "").foregroundStyle(
-        tints == nil ? HierarchicalShapeStyle.tertiary : .primary)
+    gutter.cell(alignment: .trailing) {
+      Text(verbatim: value.map(String.init) ?? "")
+        .foregroundStyle(tints == nil ? HierarchicalShapeStyle.tertiary : .primary)
+        .padding(.trailing, 10)
     }
-    .padding(.horizontal, 5)
-    .fixedSize(horizontal: true, vertical: false)
     .accessibilityHidden(true)
   }
 

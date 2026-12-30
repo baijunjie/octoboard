@@ -1168,6 +1168,10 @@ answered by its own `Demo/Demo<Panel>.swift`.
   need more. `TextMarkdownParagraph` sets each embedded image on a line of its own as a button
   that opens the image viewer. Formulas show their source, and footnotes stay as written, as in the app's Markdown
   documents.
+- **Change layout and viewer controls**: `Files/ChangeScreen.swift` owns the choice of unified or split layout and
+  passes it to `Rendering/DiffView.swift`. The renderer reports available text actions through `ChangeViewActions`.
+  Both viewers share `ViewerWrapButton` in `Viewer/ViewerSupport.swift` and draw paths through `PathText` in
+  `SidebarText.swift`.
 - **Diffs follow GitHub's, as the desktop's do** (`OctoboardFeatures/Rendering/DiffView.swift`): the changed words of a
   changed line take a deeper fill of its hue (`WordDiff` in `OctoboardClient/Browse/`, the desktop's `lineDiffType:
   "word"` rule: each removed run is paired line by line with the added run after it and compared word by word), and

@@ -73,7 +73,7 @@ struct FileViewerScreen: View {
   /// one that goes without saying so leaves it to `FileCopies.removeLeftovers`.
   @State private var exportedCopy: URL?
   @State private var sharedCopy: ViewerSharedCopy?
-  @AppStorage("viewer.wrap") private var wrap = false
+  @AppStorage("viewer.wrap") private var wrap = ViewerWrapButton.initialValue
   @AppStorage("viewer.markdownSource") private var markdownSource = false
   @AppStorage("viewer.svgSource") private var svgSource = false
   @Environment(\.localizer) private var l
@@ -449,8 +449,7 @@ struct FileViewerScreen: View {
       if let body = model.body {
         Menu {
           if case .text = body, !showsDocument(body), !showsSVGImage(body) {
-            Toggle(isOn: $wrap) { Label(l.shared("viewer.wrap"), lucide: wrap ? .wrapText : .textAlignStart) }
-              .toggleStyle(.automatic)
+            ViewerWrapButton(wrap: $wrap)
           }
           exportButtons
           Button {
@@ -459,7 +458,7 @@ struct FileViewerScreen: View {
             Label(l.shared("common.copyPath"), lucide: .copy)
           }
         } label: {
-          Label(l.app("common.more"), lucide: .ellipsis)
+          Label(l.app("common.more"), lucide: .ellipsisVertical)
         }
       }
     }

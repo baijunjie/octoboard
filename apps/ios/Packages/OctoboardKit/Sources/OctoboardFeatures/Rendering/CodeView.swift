@@ -123,6 +123,9 @@ public struct CodeView: View {
         }
         .padding(.vertical, 8)
         .textSelection(.enabled)
+        #if os(iOS)
+          .background { CodeScrollBoundary() }
+        #endif
       }
       .scrollEdgeFade(axes)
       // A file shorter or narrower than the view starts at its top leading corner, not in the middle.

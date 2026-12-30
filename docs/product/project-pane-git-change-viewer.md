@@ -175,6 +175,16 @@ button under it that opens the file elsewhere, as for a file read for itself (se
 How a diff is coloured in each appearance is in "What follows the choice" in `docs/product/appearance.md`. A diff's
 code is focused, selected and copied as a file's is (see "Selecting and copying" in `docs/product/file-viewer.md`).
 
+## Reading a diff in the iOS app
+
+The diff omits Git's index and hunk headers. In the unified layout one column shows the new line number for context
+and additions and the old number for deletions. In the split layout the old version is on the left and the new one on
+the right. The two sides scroll together. Opposite a line with no counterpart the other side stays blank.
+
+Across the file the line numbers and expansion arrows share one column width. The arrow before the first hunk points
+up and the one after the last points down. Between hunks, two controls stack vertically when both ends can expand.
+The upper arrow reveals lines from the top of the hidden run, the lower one from the bottom.
+
 ## Expanding the collapsed lines
 
 Each run of unchanged lines a diff leaves out stands in it as a **separator** saying how many lines it holds — "6
@@ -186,9 +196,10 @@ the separator reveals them, in every section of the change list and in both diff
   lines at the run's top, which appear above the separator, the other the 20 at its bottom, which appear below it. A
   shorter run, and the run before the first hunk or after the last, offers one. The **third expansion of the same run**
   reveals whatever is left of it, whichever of its controls is used.
-- **Show whole file**, at the end of a separator, reveals the file's every line at once, leaving no separator behind.
-  Each run offers it once — in the split layout on one side only. With wrapping off it stays at the visible end of the
-  bar as the diff is scrolled sideways, as the separator's text and controls do.
+- **Show whole file** reveals every line at once, leaving no separator behind. In the iOS app a single button below
+  the diff appears once the diff is ready and only while there are hidden lines to reveal. On desktop and in a
+  browser each separator offers it once, on one side only in the split layout. With wrapping off it stays at the
+  visible end of the bar as the diff is scrolled sideways, as the separator's text and controls do.
 - **A separator's text is a control of its own**, which **reveals the whole of its run at once**, however long the run
   is and however many of its lines the other controls have revealed already. It is named for that, with the count it
   shows — "Show all 53 unmodified lines" — so what it offers, and not only how many lines are hidden, is announced;

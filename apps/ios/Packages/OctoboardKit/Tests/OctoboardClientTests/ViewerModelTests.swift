@@ -285,6 +285,89 @@ private final class Versions: Sendable {
     #expect(change.state == .conflict(.text("m.md", size: 4)))
   }
 
+  @Test(arguments: [true, false])
+  func showingTheWholeFileReadsTheBodiesOnlyOnce(_ expandOneRunFirst: Bool) async throws {
+    typealias X = FilesFixture
+    let path = "f.txt"
+    let old = X.present(path, source: X.commit("c1", blob: "8a34ce14a"))
+    let new = X.present(path, source: X.index("c3f4e5588"))
+    let oldText = (1...100).map { "line \($0)" }.joined(separator: "\n") + "\n"
+    let newText = (1...100).map { $0 == 30 || $0 == 70 ? "LINE \($0)" : "line \($0)" }.joined(separator: "\n") + "\n"
+    let patch = """
+      diff --git a/f.txt b/f.txt
+      index 8a34ce14a..c3f4e5588 100644
+      --- a/f.txt
+      +++ b/f.txt
+      @@ -27,7 +27,7 @@ line 26
+       line 27
+       line 28
+       line 29
+      -line 30
+      +LINE 30
+       line 31
+       line 32
+       line 33
+      @@ -67,7 +67,7 @@ line 66
+       line 67
+       line 68
+       line 69
+      -line 70
+      +LINE 70
+       line 71
+       line 72
+       line 73
+
+      """
+    let (client, link) = await connectedClient { request, connection in
+      guard let id = request.id else { return }
+      let common: F.Fields = ["id": id, "project": "p", "worktree": NSNull(), "group": "staged"]
+      switch request.body {
+      case .readProjectChange:
+        connection.deliver(
+          F.frame(
+            F.merged(
+              common,
+              [
+                "type": "project_change", "head": "c1", "old": old, "new": new, "patch": X.textFile(patch),
+              ])))
+      case .readProjectChangeBodies:
+        connection.deliver(
+          F.frame(
+            F.merged(
+              common,
+              [
+                "type": "project_change_bodies",
+                "old": F.merged(old, ["file": X.textFile(oldText)]),
+                "new": F.merged(new, ["file": X.textFile(newText)]),
+              ])))
+      default: break
+      }
+    }
+    defer { client.stop() }
+    let connection = try #require(link.current)
+    func bodyReads() -> Int {
+      connection.browsed.filter { if case .readProjectChangeBodies = $0.body { true } else { false } }.count
+    }
+
+    let change = ChangeViewerModel(
+      client: client, project: "p", item: X.item(try X.change("staged", old: old, new: new)), origin: .worktree(nil))
+    await change.load()
+    try #require(change.diff?.hasHidden == true)
+    #expect(bodyReads() == 0)
+
+    if expandOneRunFirst {
+      await change.reveal(0, .bottom)
+      #expect(change.diff?.separators.first?.hidden == 6)
+      #expect(bodyReads() == 1)
+    }
+
+    await change.expand()
+    #expect(change.expansion == .expanded)
+    #expect(change.diff?.hasHidden == false)
+    #expect(change.diff?.display.sections.first?.hunks.first?.header == "@@ -1,100 +1,100 @@ line 26")
+    #expect(bodyReads() == 1)
+  }
+
   @Test func aChangeViewersNewerReadSupersedesItsOlderOne() async throws {
     let client = await supersedingClient(answeringAfter: 2)
     let change = ChangeViewerModel(

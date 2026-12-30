@@ -16,7 +16,9 @@ struct ChangeScreen: View {
   @State private var viewer: ChangeViewerModel?
   /// The change as last listed, kept when a listing no longer has it.
   @State private var item: ChangeItem?
-  @AppStorage("files.diffWrap") private var wrap = false
+  @State private var actions = ChangeViewActions.none
+  @AppStorage("files.diffSplit") private var split = false
+  @AppStorage("viewer.wrap") private var wrap = ViewerWrapButton.initialValue
   @AppStorage("viewer.svgSource") private var svgSource = false
   @AppStorage("viewer.markdownSource") private var markdownSource = false
   /// Set when the SVG shown could not be drawn as its image, so its text is shown instead, with no choice.
@@ -29,12 +31,14 @@ struct ChangeScreen: View {
     Group {
       if let viewer {
         ChangeBody(
-          client: client, git: git, viewer: viewer, wrap: wrap, rendered: rendered(viewer), imageFailed: svgFailed,
+          client: client, git: git, viewer: viewer, wrap: wrap, split: split, rendered: rendered(viewer),
+          imageFailed: svgFailed,
           open: open)
       } else {
         Color.clear.loadingToast(l.shared("viewer.loading"))
       }
     }
+    .onPreferenceChange(ChangeViewActions.self) { [actions = $actions] in actions.wrappedValue = $0 }
     .navigationTitle(item?.name ?? "")
     .navigationBarTitleDisplayModeInline()
     .toolbar {
@@ -61,22 +65,32 @@ struct ChangeScreen: View {
         }
         .disabled(next == nil)
         .accessibilityLabel(l.shared("viewer.next"))
-        Menu {
-          if viewer.flatMap(rendered)?.showsRendered != true {
-            Toggle(isOn: $wrap) { Label(l.shared("viewer.wrap"), lucide: wrap ? .wrapText : .textAlignStart) }
-              .toggleStyle(.automatic)
-          }
-          if let target = fileTarget {
-            Button {
-              open(target)
-            } label: {
-              Label(l.app("files.change.openFile"), lucide: .fileText)
+        if actions != .none || fileTarget != nil {
+          Menu {
+            if actions != .none {
+              ViewerWrapButton(wrap: $wrap)
             }
+            if actions == .twoSides {
+              Button {
+                split.toggle()
+              } label: {
+                Label(
+                  l.shared(split ? "viewer.layout.unified" : "viewer.layout.split"), lucide: split ? .columns2 : .rows2)
+              }
+            }
+            if let target = fileTarget {
+              Button {
+                open(target)
+              } label: {
+                Label(l.app("files.change.openFile"), lucide: .fileText)
+              }
+            }
+          } label: {
+            LucideIcon.ellipsisVertical.actionIcon()
           }
-        } label: {
-          LucideIcon.ellipsis.actionIcon()
+          .accessibilityLabel(l.app("common.more"))
+          .accessibilityIdentifier("change-more")
         }
-        .accessibilityLabel(l.app("common.more"))
       }
     }
     .task(id: key) {
@@ -158,12 +172,25 @@ struct ChangeScreen: View {
   }
 }
 
+/// The content on screen tells the change menu which text controls apply.
+enum ChangeViewActions: PreferenceKey {
+  case none, text, twoSides
+
+  static let defaultValue = Self.none
+
+  static func reduce(value: inout Self, nextValue: () -> Self) {
+    let next = nextValue()
+    if next != .none { value = next }
+  }
+}
+
 /// The header and what the change shows.
 struct ChangeBody: View {
   let client: DeviceClient
   let git: GitModel
   @Bindable var viewer: ChangeViewerModel
   var wrap: Bool
+  var split = false
   /// How a Markdown file or an SVG shown whole is drawn; nil where the change shows none.
   var rendered: RenderedShown?
   /// Whether the SVG shown whole could not be drawn as its image, so it shows as its text under a note saying so.
@@ -277,9 +304,9 @@ struct ChangeBody: View {
           before: expansion.separators, trailing: offered ? expansion.trailing : nil,
           reveal: offered ? { run, control in Task { await viewer.reveal(run, control) } } : nil,
           loadingRun: viewer.expansion == .loading ? viewer.askedRun : nil, failedRun: failed,
-          isBusy: viewer.expansion == .loading), hasFileSummary: true)
+          isBusy: viewer.expansion == .loading), hasFileSummary: true, split: split)
     } else {
-      DiffView(patch: patch, wrap: wrap, hasFileSummary: true)
+      DiffView(patch: patch, wrap: wrap, hasFileSummary: true, split: split)
     }
   }
 
@@ -370,7 +397,7 @@ struct ChangeBody: View {
   /// Show whole file, which reads both sides whole where that has not been done and fills in every unchanged line.
   @ViewBuilder
   private var expansionBar: some View {
-    if viewer.canExpand, viewer.diff?.hasHidden ?? true {
+    if viewer.canExpand, viewer.diff?.hasHidden == true {
       Divider()
       // Pending while it reads, its label held under a spinner, rather than disabled, which would drop its focus.
       let loading = viewer.expansion == .loading
@@ -434,7 +461,6 @@ private struct ChangeHeader: View {
     let item = viewer.item
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 6) {
-        Text(verbatim: item.name).font(.headline).lineLimit(1).truncationMode(.middle)
         if item.section == .staged || item.section == .unstaged {
           SoftBadge(l.shared(item.section.headingKey))
         }
@@ -450,7 +476,8 @@ private struct ChangeHeader: View {
           .environment(\.layoutDirection, .leftToRight)
       }
       HStack(spacing: 8) {
-        Text(verbatim: FilePaths.displayed(item.path)).font(.caption).foregroundStyle(.secondary)
+        PathText(FilePaths.displayed(item.path), scrollable: true).font(.caption).foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
         if let stats = item.stats, stats.added > 0 || stats.removed > 0 {
           HStack(spacing: 4) {
             if stats.added > 0 {
@@ -466,10 +493,11 @@ private struct ChangeHeader: View {
       }
       .textSelection(.enabled)
       if case .from(let path)? = item.renameDetail {
-        Text(verbatim: l.shared("viewer.change.renamedFrom", l.isolated(path))).font(.caption).foregroundStyle(
-          .secondary
-        )
-        .textSelection(.enabled)
+        PathText(l.shared("viewer.change.renamedFrom", l.isolated(path)), scrollable: true).font(.caption)
+          .foregroundStyle(
+            .secondary
+          )
+          .textSelection(.enabled)
       }
     }
     .padding(.horizontal, 12)
@@ -560,6 +588,7 @@ private struct FileBodyView: View {
         }
       } else {
         CodeView(text: text, language: CodeLanguage.forFileName(name), wrap: wrap)
+          .preference(key: ChangeViewActions.self, value: .text)
       }
     case .image(_, let data, _):
       if let image = PlatformImage(data: data) {

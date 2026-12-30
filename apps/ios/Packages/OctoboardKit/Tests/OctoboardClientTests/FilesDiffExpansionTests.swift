@@ -137,6 +137,51 @@ import Testing
     #expect(list.trailing == nil)
   }
 
+  @Test func showingTheWholeFileAfterPartialExpansionKeepsEveryLineAcrossManyHunks() throws {
+    let fileLength = 9_600
+    let changed = Set(stride(from: 40, to: fileLength, by: 40))
+    let old = (1...fileLength).map { "line \($0)" }
+    let new = (1...fileLength).map { changed.contains($0) ? "LINE \($0)" : "line \($0)" }
+    var section = Self.patch.sections[0]
+    let template = try #require(section.hunks.first)
+    section.hunks = changed.sorted().map { number in
+      var hunk = template
+      hunk.oldStart = number - 3
+      hunk.newStart = number - 3
+      hunk.header = "@@ -\(hunk.oldStart),7 +\(hunk.newStart),7 @@"
+      hunk.lines = ((number - 3)...(number + 3)).flatMap { line -> [UnifiedPatch.Line] in
+        if line == number {
+          return [
+            .init(kind: .removed, text: old[line - 1], oldNumber: line, newNumber: nil),
+            .init(kind: .added, text: new[line - 1], oldNumber: nil, newNumber: line),
+          ]
+        }
+        return [.init(kind: .context, text: old[line - 1], oldNumber: line, newNumber: line)]
+      }
+      return hunk
+    }
+    var list = try #require(DiffExpansion(patch: UnifiedPatch(sections: [section]), fileLines: fileLength))
+    let fits = list.provide(old: old.joined(separator: "\n") + "\n", new: new.joined(separator: "\n") + "\n")
+    try #require(fits)
+    list.reveal(0, .bottom)
+    list.reveal(1, .top)
+    list.reveal(2, .bottom)
+    list.reveal(3, .run)
+    list.reveal(section.hunks.count, .top)
+    try #require(list.hasHidden)
+
+    list.revealAll()
+    let hunks = list.display.sections[0].hunks
+    try #require(hunks.count == 1)
+    let whole = hunks[0]
+    #expect(!list.hasHidden)
+    #expect(whole.header == "@@ -1,\(fileLength) +1,\(fileLength) @@")
+    #expect(whole.lines.compactMap(\.oldNumber) == Array(1...fileLength))
+    #expect(whole.lines.compactMap(\.newNumber) == Array(1...fileLength))
+    #expect(whole.lines.filter { $0.oldNumber != nil }.map(\.text) == old)
+    #expect(whole.lines.filter { $0.newNumber != nil }.map(\.text) == new)
+  }
+
   @Test func nothingIsRevealedBeforeTheBodiesAreRead() throws {
     var list = try expansion(provided: false)
     list.reveal(1, .run)

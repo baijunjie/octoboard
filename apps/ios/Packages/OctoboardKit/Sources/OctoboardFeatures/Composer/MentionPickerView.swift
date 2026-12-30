@@ -177,7 +177,7 @@ struct MentionPickerView: View {
   @ViewBuilder private func label(_ option: MentionPicker.Option) -> some View {
     let text = Text(verbatim: option.label).lineLimit(1)
     switch option.kind {
-    case .file, .directory: text.truncationMode(.head).environment(\.layoutDirection, .leftToRight)
+    case .file, .directory: PathText(option.label)
     case .skill: text.truncationMode(.tail).environment(\.layoutDirection, .leftToRight)
     case .session: text.truncationMode(.tail)
     }

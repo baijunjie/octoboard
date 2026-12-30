@@ -104,6 +104,16 @@ too long for their space" in `docs/product/labels-and-tooltips.md`).
 **Moving from file to file can move the code below the header**, when the details of one file need a row that the next
 one's do not, or when one subject has the subtitle row and the next has none.
 
+## The viewer in the iOS app
+
+The navigation bar carries the file name once, with a change's tags below it. Each path fits on one line beside
+any size or line counts. A long path opens at the file name with its start faded. Drag it sideways to read the rest.
+After three seconds at rest it returns to the file name. Code and diffs scroll sideways only as far as their content.
+
+The navigation bar's **More** menu offers wrapping while source text is visible and a layout choice for a two-sided
+diff. Each icon shows the current state and the label names the action. A change also offers to open its file when
+available. The menu disappears when it has no actions.
+
 ## What it shows
 
 - **Text** is shown as code, highlighted for its language as told from the file's name, in colours that follow the

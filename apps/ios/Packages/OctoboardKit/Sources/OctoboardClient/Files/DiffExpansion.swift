@@ -175,35 +175,39 @@ public struct DiffExpansion: Equatable, Sendable {
     let hunks = section.hunks
     var shown: [UnifiedPatch.Hunk] = []
     var runs: [Separator] = []
-    var current: UnifiedPatch.Hunk?
+    // Append in place and count each completed hunk once. A whole-file expansion can join thousands of hunks.
+    var needsCount = false
+    func finish(_ tail: [UnifiedPatch.Line]) {
+      guard !shown.isEmpty else { return }
+      let last = shown.count - 1
+      if !tail.isEmpty { shown[last].lines += tail }
+      if needsCount || !tail.isEmpty { shown[last] = Self.counted(shown[last]) }
+    }
     for (index, hunk) in hunks.enumerated() {
       let (oldFirst, newFirst) = Self.first(hunk)
       let above = hasBodies ? top[index] ?? 0 : 0
       let below = hasBodies ? bottom[index] ?? 0 : 0
       let left = (size(of: index) ?? 0) - above - below
       let lines = revealed(top: above, bottom: below, run: index, endsAt: oldFirst, newEnd: newFirst)
-      if hasBodies, left == 0, var merged = current {
-        // Nothing of the run is hidden any more: the hunks above and below it become one.
-        merged.lines += lines.top + lines.bottom + hunk.lines
-        current = Self.counted(merged)
+      if hasBodies, left == 0, !shown.isEmpty {
+        let last = shown.count - 1
+        shown[last].lines += lines.top
+        shown[last].lines += lines.bottom
+        shown[last].lines += hunk.lines
+        needsCount = true
       } else {
-        if var finished = current {
-          finished.lines += lines.top
-          shown.append(lines.top.isEmpty ? finished : Self.counted(finished))
-        }
+        finish(lines.top)
         var next = hunk
-        next.lines = lines.bottom + hunk.lines
-        current = lines.bottom.isEmpty ? next : Self.counted(next)
+        needsCount = !lines.bottom.isEmpty
+        if needsCount { next.lines = lines.bottom + hunk.lines }
+        shown.append(next)
         runs.append(Separator(run: index, hidden: left))
       }
     }
     // The run after the last hunk.
     let last = hunks.count
     let tail = revealed(top: hasBodies ? top[last] ?? 0 : 0, bottom: 0, run: last, endsAt: 0, newEnd: 0)
-    if var finished = current {
-      finished.lines += tail.top
-      shown.append(tail.top.isEmpty ? finished : Self.counted(finished))
-    }
+    finish(tail.top)
     let remaining = hidden(last)
     trailing = remaining == 0 ? nil : Separator(run: last, hidden: remaining, isLast: true)
     separators = runs

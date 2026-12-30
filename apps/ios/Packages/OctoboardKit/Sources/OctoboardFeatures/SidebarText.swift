@@ -65,3 +65,33 @@ struct SidebarText: View {
     }
   }
 }
+
+/// Keep the file name visible. A path inside a button leaves the whole row to the button.
+struct PathText: View {
+  let path: String
+  let scrollable: Bool
+
+  init(_ path: String, scrollable: Bool = false) {
+    self.path = path
+    self.scrollable = scrollable
+  }
+
+  var body: some View {
+    Group {
+      if scrollable {
+        SidebarText(path, showsEnd: true)
+      } else {
+        let label = Text(verbatim: path.components(separatedBy: .newlines).joined(separator: " ")).lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+          label.fixedSize()
+          label.hidden()
+            .overlay(alignment: .trailing) { label.fixedSize() }
+            .mask { ScrollEdgeFadeMask(edges: .leading) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: path))
+        }
+      }
+    }
+    .environment(\.layoutDirection, .leftToRight)
+  }
+}

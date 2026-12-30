@@ -12,6 +12,23 @@ extension Image {
   }
 }
 
+/// Match the desktop viewer: the icon shows the current layout and the label names the action.
+struct ViewerWrapButton: View {
+  /// Use the former diff preference only until a shared viewer preference is available.
+  static let initialValue = UserDefaults.standard.bool(forKey: "files.diffWrap")
+
+  @Binding var wrap: Bool
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    Button {
+      wrap.toggle()
+    } label: {
+      Label(l.shared(wrap ? "viewer.wrap.off" : "viewer.wrap"), lucide: wrap ? .wrapText : .textAlignStart)
+    }
+  }
+}
+
 /// The file's name, path and size above its content, and the notes about how the content is drawn.
 struct ViewerHeader: View {
   var path: String
@@ -23,16 +40,14 @@ struct ViewerHeader: View {
   var body: some View {
     HStack(spacing: 8) {
       Label {
-        Text(verbatim: WirePath.displayed(path))
-          .lineLimit(1)
-          .truncationMode(.head)
+        PathText(WirePath.displayed(path), scrollable: true)
       } icon: {
         FileIcon.symbol(forFile: ViewerPaths.displayedName(path)).view(size: 16)
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
       }
       .labelStyle(.compactInline)
-      Spacer(minLength: 8)
+      .frame(maxWidth: .infinity, alignment: .leading)
       if let size {
         Text(verbatim: l.size(size))
           .foregroundStyle(.secondary)

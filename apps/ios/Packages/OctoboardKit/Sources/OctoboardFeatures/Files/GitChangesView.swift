@@ -690,7 +690,7 @@ private struct ChangeRow: View {
         VStack(alignment: .leading, spacing: 0) {
           Text(verbatim: item.name).lineLimit(1).truncationMode(.middle)
           if let detail {
-            Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            PathText(detail).font(.caption).foregroundStyle(.secondary)
           }
         }
         Spacer(minLength: 4)

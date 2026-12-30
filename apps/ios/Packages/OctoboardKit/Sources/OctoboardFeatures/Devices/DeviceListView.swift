@@ -795,7 +795,7 @@ struct DeviceListView<Empty: View>: View {
         .tint(.red)
       }
     } label: {
-      if place == .detail { Image(systemName: "ellipsis") } else { ListActionIcon.more }
+      if place == .detail { LucideIcon.ellipsisVertical.actionIcon() } else { ListActionIcon.more }
     }
     .buttonStyle(.borderless)
     .accessibilityLabel(l.shared("common.moreActions") + ", " + l.isolated(row.name))
