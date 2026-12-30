@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
 
+import type { PanelKind } from "../layout/panelKind";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 import { usePaneWidths } from "./usePaneWidths";
 
@@ -17,7 +18,7 @@ function mount(overlay = true, share = 0.5, initialKinds = ["files", "processes"
   viewport(1800);
   let widths!: ReturnType<typeof usePaneWidths>;
   const peek = { active: false, reveal: () => {}, keep: () => {}, leave: () => {}, hide: () => {} };
-  function Probe({ kinds, maximized, owner, mobile = false }: { kinds: string[]; maximized: boolean; owner: string; mobile?: boolean }) {
+  function Probe({ kinds, maximized, owner, mobile = false, floatingKind }: { kinds: string[]; maximized: boolean; owner: string; mobile?: boolean; floatingKind?: PanelKind }) {
     widths = usePaneWidths({
       noSidebar: false,
       isNarrow: overlay || mobile,
@@ -33,7 +34,7 @@ function mount(overlay = true, share = 0.5, initialKinds = ["files", "processes"
       columnShown: true,
       asideFloats: mobile,
       asidePeek: peek,
-      floatingKind: mobile ? "report" : undefined,
+      floatingKind: mobile ? floatingKind : undefined,
     });
     return null;
   }
@@ -47,8 +48,8 @@ function mount(overlay = true, share = 0.5, initialKinds = ["files", "processes"
   const render = (kinds: string[], maximized = false, owner = "a") => act(() => root.render(<Probe kinds={kinds} maximized={maximized} owner={owner} />));
   render(initialKinds);
   act(() => { widths.asideWidth.reset(); widths.sidebarWidth.reset(); });
-  const floatReport = () => act(() => root.render(<Probe kinds={["report"]} maximized={false} owner="a" mobile />));
-  return { render, viewport, floatReport, widths: () => widths };
+  const floatPanel = (kind: PanelKind) => act(() => root.render(<Probe kinds={[kind]} maximized={false} owner="a" mobile floatingKind={kind} />));
+  return { render, viewport, floatPanel, widths: () => widths };
 }
 
 it.each([
@@ -67,18 +68,22 @@ it.each([
   expect(localStorage.getItem(PREFERENCE_KEYS.asideWidth)).toBe(String(single));
 });
 
-it("keeps the total width when a third card needs no extra column", () => {
-  const test = mount();
-  act(() => test.widths().asideWidth.setWidth(320));
-  test.render(["report", "files", "processes"]);
-  test.render(["files", "processes"]);
-  act(() => test.widths().asideWidth.setWidth(720));
+it.each([
+  { overlay: false, share: 0.5, kind: "report", expanded: 720, retained: 363 },
+  { overlay: true, share: 0.4, kind: "terminal", expanded: 1026, retained: 616 },
+])("keeps the trailing pair together after closing $kind even when the pair was side by side", ({ overlay, share, kind, expanded, retained }) => {
+  const test = mount(overlay, share);
+  act(() => test.widths().asideWidth.setWidth(expanded));
   for (let cycle = 0; cycle < 2; cycle++) {
-    test.render(["terminal", "files", "processes"]);
-    expect(test.widths().asideWidth.width).toBe(720);
+    test.render([kind, "files", "processes"]);
+    expect(test.widths().asideLayout).toMatchObject({ width: expanded, keepStacked: false });
     test.render(["files", "processes"]);
-    expect(test.widths().asideWidth.width).toBe(720);
+    expect(test.widths().asideLayout).toMatchObject({ width: retained, keepStacked: true });
   }
+  expect(localStorage.getItem(PREFERENCE_KEYS.asideWidth)).toBe(String(expanded));
+
+  act(() => test.widths().asideWidth.setWidth(expanded));
+  expect(test.widths().asideLayout).toMatchObject({ width: expanded, keepStacked: false });
 });
 
 it("preserves the surviving column after expansion reaches the docked maximum", () => {
@@ -129,6 +134,62 @@ it("holds even a wide trailing pair at its unequal split through maximizing and 
   expect(localStorage.getItem(PREFERENCE_KEYS.asideWidth)).toBe("1026");
 });
 
+it("keeps the trailing pair stacked when closing a maximized report", () => {
+  const all = ["report", "files", "processes"];
+  const trailing = ["files", "processes"];
+  const test = mount(false, 0.4, all);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(trailing, true);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+  test.render(trailing);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+  test.render(all);
+  expect(test.widths().asideLayout).toMatchObject({ width: 1026, keepStacked: false });
+});
+
+it("reopens a card in its former stack even when the retained column is wide enough to split", () => {
+  const trailing = ["files", "processes"];
+  const test = mount(false, 0.4, ["report", ...trailing]);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(trailing);
+  test.render(["files"]);
+  expect(test.widths().asideLayout.width).toBe(616);
+  test.render(trailing);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+});
+
+it("keeps the retained pair together when opening Report maximized again", () => {
+  const trailing = ["files", "processes"];
+  const all = ["report", ...trailing];
+  const test = mount(false, 0.4, all);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(trailing);
+  test.render(trailing, true);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+  test.render(trailing);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+  test.render(trailing, true);
+  test.render(all);
+  expect(test.widths().asideLayout).toMatchObject({ width: 1026, keepStacked: false });
+});
+
+it("keeps the retained column when returning from the mobile floating panel", () => {
+  const trailing = ["files", "processes"];
+  const test = mount(false, 0.4, ["report", ...trailing]);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(trailing);
+  act(() => {
+    test.viewport(768);
+    test.floatPanel("files");
+  });
+  expect(test.widths().asideLayout).toMatchObject({ overlay: true, floatingKind: "files", keepStacked: false });
+  act(() => {
+    test.viewport(1800);
+    test.render(trailing);
+  });
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+});
+
 it("preserves the column when closing and reopening Processes beside a maximized report", () => {
   const test = mount(false, 0.4, ["report", "files", "processes"]);
   act(() => test.widths().asideWidth.setWidth(1026));
@@ -145,7 +206,7 @@ it("resumes the retained pair after jumping directly to the mobile floating pane
   test.render(["files", "processes"], true);
   act(() => {
     test.viewport(768);
-    test.floatReport();
+    test.floatPanel("report");
   });
   expect(test.widths().asideLayout).toMatchObject({ overlay: true, floatingKind: "report", keepStacked: false });
   act(() => {

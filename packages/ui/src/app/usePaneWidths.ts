@@ -75,6 +75,7 @@ export function usePaneWidths({
     maximized: boolean;
     retainedColumn?: RetainedColumn;
     keepPairColumns: boolean;
+    stackedPair?: readonly string[];
     pair: { width: number; kinds: string } | undefined;
   }>();
   const asideWidth = usePaneWidth("aside", {
@@ -83,9 +84,22 @@ export function usePaneWidths({
   }, asideMin, allocation?.adjustment ?? 0);
   const kinds = stackedPanelKinds ?? Array.from({ length: stackedPanelCount }, (_, index) => String(index));
   const contentWidth = asideWidth.width - PANEL_ASIDE_INSET;
-  const columns = panelColumns(kinds, contentWidth, PANEL_COLUMN_GAP);
   const preferredChanged = allocation !== undefined && allocation.preferredWidth !== asideWidth.preferredWidth;
   const changed = allocation !== undefined && allocation.kinds.join("\0") !== kinds.join("\0");
+  // A complete surviving column takes precedence over how its cards were arranged before
+  // the third card opened. Even a wide column stays stacked until the user resizes it.
+  const survivingPair = kinds.length === 2 && allocation?.kinds.length === 3
+    && allocation.columns[1]?.join("\0") === kinds.join("\0");
+  const closedMaximized = allocation?.maximized && !maximized && !changed && !asideFloats && !asideOverlay
+    && allocation.key === panelWidthKey && allocation.retainedColumn !== undefined;
+  let stackedPair = allocation?.stackedPair;
+  if (preferredChanged) stackedPair = undefined;
+  else if (!asideFloats) {
+    if (!maximized && kinds.length === 2 && (survivingPair || closedMaximized)) stackedPair = kinds;
+    else if (allocation?.key !== panelWidthKey || kinds.length === 0 || !kinds.every((kind) => stackedPair?.includes(kind))) stackedPair = undefined;
+  }
+  const keepStacked = !asideFloats && stackedPair !== undefined && kinds.length === 2;
+  const columns = keepStacked ? [[...kinds]] : panelColumns(kinds, contentWidth, PANEL_COLUMN_GAP);
   const keepPairColumns = allocation?.key !== panelWidthKey ? false : allocation && changed && !maximized && !allocation.maximized && allocation.key === panelWidthKey && !asideFloats && !allocation.mobile && allocation.kinds.length === 2 && kinds.length !== 2
     ? allocation.columns.length === 2
     : allocation?.keepPairColumns ?? false;
@@ -96,12 +110,16 @@ export function usePaneWidths({
       ? kinds.length === 1 && allocation.columns.length === 2 ? { width: allocation.width, kinds: allocation.kinds.join("\0") } : undefined
       : allocation?.pair;
   let adjustment = preferredChanged ? 0 : allocation?.adjustment ?? 0;
+  if (!preferredChanged && closedMaximized && allocation.retainedColumn) {
+    adjustment = allocation.retainedColumn.width - asideWidth.preferredWidth;
+  }
   // Changing the visible cards adds or removes width, including when a new owner has no report.
   // A viewport clamp, a hover preview and maximizing a card leave the chosen allocation
   // available when the full group returns.
-  if (allocation && changed && !preferredChanged && !asideFloats && !allocation.mobile && !maximized && !allocation.maximized && kinds.length > 0 && allocation.kinds.length > 0) {
+  const restoringStack = allocation?.maximized && allocation.stackedPair && kinds.length === 3;
+  if (allocation && changed && !preferredChanged && !asideFloats && !allocation.mobile && !maximized && (!allocation.maximized || restoringStack) && kinds.length > 0 && allocation.kinds.length > 0) {
     const oldCount = allocation.columns.length;
-    const nextCount = kinds.length > 2 || (kinds.length === 2 && keepPairColumns) ? 2 : kinds.length === 1 || allocation.kinds.length > 2 ? 1 : columns.length;
+    const nextCount = kinds.length > 2 || (kinds.length === 2 && keepPairColumns && !keepStacked) ? 2 : kinds.length === 1 || allocation.kinds.length > 2 ? 1 : columns.length;
     if (oldCount !== nextCount) {
       const retained = kinds.find((kind) => allocation.kinds.includes(kind));
       if (retained !== undefined) {
@@ -137,15 +155,21 @@ export function usePaneWidths({
   const width = !maximized || retainedColumn === undefined ? asideWidth.width : Math.min(retainedColumn.width, asideWidth.max);
   // Closing an ordinary single column leaves no width or column history to update. Avoid a
   // render just to record its absence; a saved pair still needs clearing when every card closes.
-  const canSkipEmpty = kinds.length === 0 && allocation && allocation.pair === undefined && !allocation.keepPairColumns && allocation.columns.length <= 1
+  const canSkipEmpty = kinds.length === 0 && allocation && allocation.pair === undefined && !allocation.stackedPair && !allocation.keepPairColumns && allocation.columns.length <= 1
     && allocation.key === panelWidthKey && allocation.mobile === asideFloats && allocation.maximized === maximized && allocation.share === columnShare
     && allocation.preferredWidth === asideWidth.preferredWidth && allocation.width === asideWidth.width && allocation.adjustment === adjustment;
-  if (!canSkipEmpty && (!allocation || changed || preferredChanged || allocation.width !== asideWidth.width || allocation.share !== columnShare || allocation.mobile !== asideFloats || allocation.key !== panelWidthKey || allocation.maximized !== maximized || allocation.adjustment !== adjustment)) {
-    setAllocation({ kinds, columns, width: asideWidth.width, preferredWidth: asideWidth.preferredWidth, adjustment, share: columnShare, mobile: asideFloats, key: panelWidthKey, maximized, retainedColumn, keepPairColumns, pair });
+  if (!canSkipEmpty && (!allocation || changed || preferredChanged || allocation.stackedPair !== stackedPair || allocation.columns.length !== columns.length || allocation.width !== asideWidth.width || allocation.share !== columnShare || allocation.mobile !== asideFloats || allocation.key !== panelWidthKey || allocation.maximized !== maximized || allocation.adjustment !== adjustment)) {
+    setAllocation({ kinds, columns, width: asideWidth.width, preferredWidth: asideWidth.preferredWidth, adjustment, share: columnShare, mobile: asideFloats, key: panelWidthKey, maximized, retainedColumn, keepPairColumns, stackedPair, pair });
+  }
+  function clearColumnHistory() {
+    setAllocation((current) => {
+      if (!current || (!current.adjustment && !current.pair && !current.retainedColumn && !current.stackedPair)) return current;
+      return { ...current, adjustment: 0, pair: undefined, retainedColumn: undefined, stackedPair: undefined };
+    });
   }
   const asideLayout: AsideLayout = {
     width,
-    keepStacked: maximized && retainedColumn !== undefined && kinds.length === 2,
+    keepStacked: keepStacked || (maximized && retainedColumn !== undefined && kinds.length === 2),
     minWidth: asideWidth.min,
     keepMounted: asideOverlay && paneShown,
     peek: paneShown && !asideOverlay ? undefined : asidePeek,
@@ -161,11 +185,11 @@ export function usePaneWidths({
       ...asideWidth,
       width,
       setWidth: (width: number, options?: { persist?: boolean }) => {
-        setAllocation((current) => current && (current.adjustment !== 0 || current.pair !== undefined || current.retainedColumn !== undefined) ? { ...current, adjustment: 0, pair: undefined, retainedColumn: undefined } : current);
+        clearColumnHistory();
         asideWidth.setWidth(width, options);
       },
       reset: () => {
-        setAllocation((current) => current && (current.adjustment !== 0 || current.pair !== undefined || current.retainedColumn !== undefined) ? { ...current, adjustment: 0, pair: undefined, retainedColumn: undefined } : current);
+        clearColumnHistory();
         asideWidth.reset();
       },
     },

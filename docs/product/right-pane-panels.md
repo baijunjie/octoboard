@@ -111,9 +111,9 @@ one panel floats over the conversation view" below.
 The group layout depends on how many panels remain and the width available for their cards:
 
 - **One panel** fills the pane's height.
-- **Two panels** sit side by side, each full height, when the pane's card area has room for two **260 px** columns and
+- **Two panels** normally sit side by side, each full height, when the pane's card area has room for two **260 px** columns and
   their **10 px** gap: **530 px** in total. Below that width they stack top to bottom in one column. This is the card
-  area's width after the pane's outer gaps, not the window's width.
+  area's width after the pane's outer gaps. A pair left together in its own column stays stacked as described below.
 - **Three panels** use two columns: the first panel fills the leading column's height, and the other two stack top to
   bottom in the trailing column.
 - **Four panels** use two columns of two: Report above Terminal in the leading column, Files above Processes in the
@@ -122,12 +122,19 @@ The group layout depends on how many panels remain and the width available for t
 With three or four cards the pane is at least **546 px** wide, including two 260 px columns, the 10 px column gap
 and two 8 px outer gaps. When opening or closing panels adds or removes a column, the pane adjusts its total width
 to keep the surviving cards at their displayed column width, within the pane's current minimum and maximum (see
-"Resizing the sidebar and the right pane" in `docs/product/pane-docking.md`). In particular, opening a third panel
-beside two stacked cards adds width for the new column; closing it removes that width. If two cards were already
-side by side, opening and closing the third keeps their two-column layout and the pane's total width. If cards from
-unequal-width columns combine into one column, the first surviving kind in the fixed order determines the width to
-keep. The same adjustment applies when switching sessions or projects adds or removes a column and at least one
-panel kind remains on screen.
+"Resizing the sidebar and the right pane" in `docs/product/pane-docking.md`). Opening a third panel beside two stacked
+cards adds width for the new column. Opening it beside two side-by-side cards keeps the pane's total width.
+
+**With three panels, closing the leading panel leaves the trailing column in place.** Its two cards keep their
+displayed width and relative heights, even if they were side by side before the third panel opened or could fit
+side by side in the surviving column. When docked, the conversation view takes back the space the closed column
+occupied. For example, closing Report leaves Files above Processes. The pair stays stacked when Report reopens
+maximized and when the window returns from the single floating panel at 768 px and below. Manually resizing or
+resetting the pane's total width lets the available width determine the layout again.
+
+If cards from unequal-width columns combine into one column, the first surviving kind in the fixed order determines
+the width to keep. The same adjustment applies when switching sessions or projects adds or removes a column and at
+least one panel kind remains on screen.
 
 Closing one of two side-by-side cards keeps the surviving card's width; reopening the same card restores the pair's
 previous total width and column widths, within the current limits. Two stacked cards return stacked instead. The
