@@ -351,7 +351,7 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
       } else {
         // Keep the live terminal attached and preserve its scrollback while the panel is open.
         ZStack {
-          if !navigation.panelDetail { session(hasPanel: hasPanel) }
+          if !navigation.panelDetail { session(hasPanel: hasPanel).withholdsPageBackground(inDetail) }
           if inDetail { auxiliary.transition(.move(edge: .trailing)) }
         }
       }

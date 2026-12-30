@@ -55,8 +55,8 @@ extension View {
   }
 
   /// Keeps what the view declares from a column around it that carries on another page's background.
-  func withholdsPageBackground() -> some View {
-    transformPreference(PageBackground.self) { $0 = nil }
+  func withholdsPageBackground(_ hidden: Bool = true) -> some View {
+    transformPreference(PageBackground.self) { if hidden { $0 = nil } }
   }
 
   /// Draws the background the page inside declares behind it, on through the safe area, without moving the page.

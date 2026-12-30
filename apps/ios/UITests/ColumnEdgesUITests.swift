@@ -56,15 +56,51 @@ final class ColumnEdgesUITests: UITestCase {
   func testPortraitFilesKeepsItsShadowBesideTheSidebar() throws {
     try launchColumns(["-demoPanel", "files"], orientation: .portrait)
     let modes = app.segmentedControls.containing(.button, identifier: "Changes").firstMatch.waitOrFail()
-    let edge = 2 * modes.restingFrame().midX - app.frame.maxX
+    let approximateEdge = 2 * modes.restingFrame().midX - app.frame.maxX
+    let sidebar = app.navigationBars["Sessions"].waitOrFail().restingFrame()
+    let files = app.navigationBars["Files"].waitOrFail().restingFrame()
     let bottom = button("README.md").waitOrFail().restingFrame().maxY
     let tabs = homeTabsFrame().minY
     XCTAssertLessThan(bottom, tabs)
     let y = (bottom + tabs) / 2
-    let screen = shot()
-    let shaded = screen.color(at: CGPoint(x: edge + 3, y: y)).reduce(0, +)
-    let unshaded = screen.color(at: CGPoint(x: edge + 38, y: y)).reduce(0, +)
-    XCTAssertGreaterThan(unshaded - shaded, 12, "Files should be darker beside the sidebar's edge")
+
+    let screenshot = XCUIScreen.main.screenshot()
+    let attachment = XCTAttachment(screenshot: screenshot)
+    attachment.name = "Portrait Files beside the sidebar"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    let screen = ScreenPixels(screenshot.image, of: app.frame.size)
+
+    // Read the actual junction by the sidebar's tint. The system can inset its surface independently of the column.
+    func tint(at x: CGFloat, y: CGFloat) -> Int {
+      let color = screen.color(at: CGPoint(x: x, y: y))
+      return color[2] - color[0]
+    }
+    let sidebarX = (app.frame.minX + approximateEdge) / 2
+    let sidebarTint = tint(at: sidebarX, y: sidebar.midY)
+    let panelTint = tint(at: approximateEdge + 48, y: y)
+    XCTAssertGreaterThan(abs(sidebarTint - panelTint), 2, "The two page backgrounds should be distinct")
+    let edge = try XCTUnwrap(
+      stride(from: approximateEdge + 24, through: approximateEdge - 24, by: -0.5).first { x in
+        abs(tint(at: x, y: y) - sidebarTint) <= 1
+      },
+      "The sidebar should meet Files near the split")
+    func light(at offset: CGFloat) -> Int {
+      screen.color(at: CGPoint(x: edge + offset, y: y)).reduce(0, +)
+    }
+    XCTAssertGreaterThan(light(at: 38) - light(at: 2), 12, "The shadow should start immediately beside the sidebar")
+    XCTAssertLessThanOrEqual(light(at: 2), light(at: 10) + 3, "The shadow should fade into Files from its leading edge")
+
+    // Sample clear stretches beside the navigation bar headings and directly above them in the status strip.
+    for (name, x, barY) in [
+      ("Sessions", sidebarX, sidebar.midY),
+      ("Files", edge + (app.frame.maxX - edge) / 4, files.midY),
+    ] {
+      let bar = screen.color(at: CGPoint(x: x, y: barY))
+      let status = screen.color(at: CGPoint(x: x, y: app.frame.minY + 4))
+      XCTAssertTrue(
+        zip(bar, status).allSatisfy { abs($0 - $1) <= 2 }, "\(name) background: bar \(bar), status \(status)")
+    }
   }
 
   @MainActor

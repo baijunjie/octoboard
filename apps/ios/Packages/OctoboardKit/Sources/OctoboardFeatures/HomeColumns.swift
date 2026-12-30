@@ -303,7 +303,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
   private let scrollingPanel: Bool
   private let panelInDetail: Bool
   /// The sidebar's width as laid out, which the system lets people drag past the one asked for.
-  @State private var sidebarWidth: CGFloat?
+  @State private var sidebarFrame: CGRect?
+  @Environment(\.layoutDirection) private var direction
+  private var sidebarWidth: CGFloat? { sidebarFrame?.width }
   @State private var detailWidth: CGFloat?
   @State private var appearance = SplitAppearance()
   @Environment(\.homeSidebar) private var homeSidebar
@@ -373,6 +375,13 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
   var body: some View {
     GeometryReader { geometry in
       let width = geometry.size.width
+      let splitFrame = geometry.frame(in: .global)
+      // The native sidebar's outer inset varies. Its inner edge already includes it.
+      let panelEdge =
+        sidebarFrame.map { frame in
+          direction == .rightToLeft ? splitFrame.maxX - frame.minX : frame.maxX - splitFrame.minX
+        } ?? 0
+      let besideSidebar = panelInDetail && visibility.wrappedValue != .detailOnly && panelEdge > 0 && panelEdge < width
       let reserved: CGFloat = panel != nil && layout == .wide ? 680 : 440
       let primary = max(260, min(370, width - reserved))
       // The inset iPad sidebar occupies ten points beyond its requested column width.
@@ -403,7 +412,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         NavigationSplitView(columnVisibility: columns) {
           sidebar
             .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+              if frame.width > 0 { sidebarFrame = frame }
+            }
             .toolbar(removing: showsRevealButton ? .sidebarToggle : nil)
             .modifier(TabClearance(height: cover == nil && underSidebar ? bottomInset : 0, scrolling: true))
             .withholdsPageBackground()
@@ -440,16 +451,23 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             #endif
         }
         .navigationSplitViewStyle(.balanced)
-        // The split starts below the status bar, so nothing inside it draws there.
-        .continuesPageBackground()
         #if os(iOS)
-          .overlay(alignment: .trailing) {
-            if #available(iOS 26, *), panelInDetail, sidebarSpace > 0 {
-              SessionShadow()
-              .frame(width: max(0, width - sidebarSpace), alignment: .leading)
+          // The split starts below the status bar. Continue each column's own surface up to the window edge.
+          .background(alignment: .leading) {
+            if besideSidebar {
+              Color.sidebarPage
+              .frame(width: panelEdge)
+              .ignoresSafeArea(.container, edges: .top)
+            }
+          }
+          .overlay(alignment: .leading) {
+            if #available(iOS 26, *), besideSidebar {
+              SessionShadow().padding(.leading, panelEdge)
             }
           }
         #endif
+        .continuesPageBackground()
+        .background { if panelInDetail { Rectangle().fill(.background).ignoresSafeArea() } }
         .padding(.trailing, trailingSpace)
 
         if let panel {

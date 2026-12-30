@@ -1042,7 +1042,9 @@ touches and accessibility when the keyboard covers it. The detail uses `HomeTabH
 uncovered part of the tab row. `TabClearance` applies that reservation as a bottom scroll margin for the
 sidebar and the overlapping scrolling panels, with the same gap as the composer. It reserves layout space
 for the session and shell terminals. The split and the panel start below the status bar. `continuesPageBackground()`
-(`GroupedSections.swift`) extends the relevant page background behind them. The split uses the detail's background.
+(`GroupedSections.swift`) extends the visible detail's page background behind the split. `TabletDetail` withholds the
+covered session's background preference so the panel supplies the detail's background. With a covering panel and a
+visible sidebar, `HomeSplitView` also extends the sidebar's surface into the top safe area up to its measured inner edge.
 The shared picker tracks a fractional tab position while a touch is held. Release inside the bar and native button
 activation commit through the same action.
 
@@ -1059,7 +1061,8 @@ side-by-side panel and draw its held edge. `HomeSplitView` stores separate prefe
 paired layouts. UIKit resizes the sidebar beside either the session or a covering panel. `SidebarEdge` gates
 that native pan against quick drags and draws the same line through `EdgeHold`. `SidebarResize` identifies the
 native pan for the guard and for workspace swipe arbitration. `PanelEdge` and `HomeSplitView` share
-`SessionShadow` at the panel's leading edge in the trailing stack and native detail, respectively.
+`SessionShadow` at the panel's leading edge in the trailing stack and native detail, respectively. For the native
+detail, `HomeSplitView` aligns the shadow to the sidebar's measured inner edge in either layout direction.
 
 In compact layouts, the Report toggle and `PanelMenu` open one full-width `PanelPage` on the session's stack.
 Only the current panel supplies navigation bar actions. More lists the other offered panels, including Terminal
