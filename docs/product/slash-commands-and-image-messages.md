@@ -73,19 +73,22 @@ images, the text may be empty; each text is reshaped as a message's is, and only
 that keeps a leading `/` from running as a command. Delivery hands the texts and images in their order to the session's
 provider, which decides how they reach its agent:
 
-- **Through Codex's private app server.** On a Codex session whose messages go through its private app server (see
-  "Messages through Codex's private app server" in `docs/product/message-delivery.md`), the message is steered into the
-  running turn or goes into Codex's own queue as a text-only message would, as Codex's input items in the message's
-  order, its images as local images Codex reads when it takes the message, and that section's rules apply.
-- **Through the terminal**, for every other session. Where the agent keeps an image pasted between pieces of text where
-  it was pasted — Claude Code, GitHub Copilot CLI and Grok Build — the texts and the images' paths are pasted in their
-  order. Every other agent, Codex on its terminal included, is given the images first, then the text in one piece. Each
-  image's path is pasted on its own, and the next paste waits until the agent's input box shows that image; then the
-  last text, if there is any, and the Enter, as for any message. An image shows:
-  - by default, once the box shows one more image placeholder (`[Image #n]`) than it held before;
-  - on Pi, whose box shows a pasted image as its path and, once its rows are full, scrolls to keep the cursor's row in
-    sight, once the box shows the path just pasted, however many images went before it out of sight. A copy of that
-    image already in the box, from a draft or the same image twice in one message, counts as shown.
+- **Through Codex's private app server.** Codex takes the text and local images in the order the user placed them,
+  whether the message goes into its queue or into a running turn (see "Messages through Codex's private app server"
+  in `docs/product/message-delivery.md`). When the message includes nonblank text, Codex shows a numbered reference
+  such as `[Image #1]` at each image's position. A message of images alone carries no extra text.
+- **Terminals with inline images.** Claude Code, GitHub Copilot CLI, Grok Build, OpenCode and Codex without its
+  private app server receive the text and image paths in order. Each agent puts its own image placeholder
+  in the text where the user placed the image.
+- **Terminals with separate attachments.** Pi, Qwen Code and Antigravity CLI receive the image paths first, in order,
+  then the text in one paste. If any image comes after nonblank text, Octoboard includes a reference to every image
+  at its original position in the text. `[Image #1]` refers to the first attachment, `[Image #2]` to the second, and
+  so on. If all images precede the text or the message contains only images, Octoboard adds no references.
+- **Waiting for each image in the terminal.** Each path is pasted on its own. Octoboard waits for the input box to
+  show that image before the next paste or Enter. By default the box must show one more image placeholder or
+  attachment than it held before. Pi shows a pasted image as its path and scrolls to keep the cursor's row in
+  sight. There, the path just pasted counts as shown even if earlier images have scrolled out of view. A copy of
+  that path already in the box, from a draft or the same image twice in one message, also counts.
 
   An image that does not show within 15 seconds stops the message there: nothing more of it is pasted, and it is left
   in the input box unsent — only in part where a piece of it was still to come (`message_left_in_part`, below), and
@@ -98,6 +101,10 @@ provider, which decides how they reach its agent:
   message there, left in the input box only in part (`message_left_in_part`, below), and so does a box that scrolls its
   start out of view, or draws again what it held before the paste, while the message is written, since the text is then
   not seen put into what it held.
+- **Final text after an inline image.** When text comes both before and after the last image, Octoboard waits
+  for the final paste to appear before pressing Enter. If the final text repeats earlier text, the box must show
+  the new occurrence. If the agent folds the paste, a newly added placeholder counts. Text or a placeholder
+  already visible when the last image appeared cannot by itself confirm the final paste.
 - **The input box recognised before the message.** Image placeholders are counted on from what the box held before the
   message's first paste, and a text an image follows is told apart from it, so a box not recognised says nothing to go
   by and is not taken for an empty one. A message with images is not written while no box is recognised,

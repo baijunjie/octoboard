@@ -873,10 +873,9 @@ fn an_image_placed_after_a_text_waits_for_the_text_to_show() {
     );
 }
 
-/// A text the box held already earlier in the message is not taken for the one just pasted: the
-/// image after it waits for the box to grow by it.
+/// An image paste or Enter following repeated text waits until that occurrence appears.
 #[test]
-fn a_text_the_box_holds_already_is_still_waited_for() {
+fn repeated_text_among_images_is_seen_before_the_next_image_or_enter() {
     let _in_place = crate::test_support::test_provider::declaring_images_in_place();
     let agent = agent_with(
         "composer-images-repeated-text",
@@ -891,10 +890,11 @@ fn a_text_the_box_holds_already_is_still_waited_for() {
         term::Piece::Image(files[0].clone()),
         term::Piece::Text("look".to_string()),
         term::Piece::Image(files[1].clone()),
+        term::Piece::Text("look".to_string()),
     ];
     term::send_shaped_with_id(
         &agent.live,
-        "looklook",
+        "looklooklook",
         &Shape::Images(pieces),
         "m",
         term::Writing::default(),
@@ -905,7 +905,7 @@ fn a_text_the_box_holds_already_is_still_waited_for() {
     assert!(!logged.iter().any(|line| line == "EARLY"), "{logged:?}");
     assert_eq!(
         logged.last().map(String::as_str),
-        Some("SENT look[Image #1]look[Image #2]")
+        Some("SENT look[Image #1]look[Image #2]look")
     );
 }
 
@@ -999,10 +999,25 @@ fn a_second_folded_text_is_seen_by_its_own_placeholder() {
     );
 }
 
-/// Where the provider does not, the same message goes as one with its images first, then its
-/// text joined.
 #[test]
-fn a_provider_that_does_not_keep_images_in_place_takes_them_first_then_the_text() {
+fn a_folded_final_paste_submits_after_inline_text_and_an_image() {
+    let logged = send_collapsed("composer-image-before-final-fold", |files| {
+        vec![
+            term::Piece::Text("compare ".to_string()),
+            term::Piece::Image(files[0].clone()),
+            term::Piece::Text("one\ntwo\nthree".to_string()),
+        ]
+    });
+    assert!(logged.iter().any(|line| line == r"PASTE one\ntwo\nthree"));
+    assert_eq!(
+        logged.last().map(String::as_str),
+        Some("SENT compare [Image #1][Pasted text #1 +3 lines]")
+    );
+}
+
+/// A separate attachment list leaves the text with a reference to each displaced image.
+#[test]
+fn images_sent_as_separate_attachments_keep_their_references_in_text() {
     let agent = agent("composer-images-first", "yes", "0", "");
     let files = image_files(&agent, &["a", "b"]);
     term::send_shaped_with_id(
@@ -1019,8 +1034,8 @@ fn a_provider_that_does_not_keep_images_in_place_takes_them_first_then_the_text(
         [
             format!("PASTE {}", files[0]),
             format!("PASTE {}", files[1]),
-            "PASTE look at  and  done".to_string(),
-            "SENT [Image #1][Image #2]look at  and  done".to_string(),
+            "PASTE look at [Image #1] and [Image #2] done".to_string(),
+            "SENT [Image #1][Image #2]look at [Image #1] and [Image #2] done".to_string(),
         ]
     );
 }

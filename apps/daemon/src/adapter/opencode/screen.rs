@@ -75,6 +75,11 @@ impl ScreenReader for OpenCodeScreen {
         typed.trim_end() == without_placeholders(reported).trim_end()
     }
 
+    /// OpenCode 1.19.6 keeps each pasted image's number in the text sent to the model.
+    fn keeps_pasted_images_in_place(&self) -> bool {
+        true
+    }
+
     /// `[Image <n>]`, which OpenCode draws in its box for each image path pasted on its own
     /// (1.19.6). A path pasted with other text stays text.
     fn image_placeholders(&self, text: &str) -> usize {
@@ -1444,6 +1449,20 @@ while (sysread(STDIN, my $c, 1)) {
   }
 }
 "#;
+
+    #[test]
+    fn terminal_images_are_written_at_their_positions_in_the_text() {
+        use crate::protocol::AgentId;
+        use crate::session::term::{terminal_pieces, Piece};
+
+        let pieces = [
+            Piece::Text("compare ".to_string()),
+            Piece::Image("/pasted/a.png".to_string()),
+            Piece::Text(" with ".to_string()),
+            Piece::Image("/pasted/b.png".to_string()),
+        ];
+        assert_eq!(terminal_pieces(AgentId::OPENCODE, &pieces), pieces);
+    }
 
     /// Each image pasted as a path is one `[Image <n>]` in the box, and the text beside them is
     /// read without them.

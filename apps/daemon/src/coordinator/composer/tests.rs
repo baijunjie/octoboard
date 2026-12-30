@@ -2489,8 +2489,7 @@ async fn an_edit_replaces_the_segments() {
     assert_eq!(message(&state, &id).segments, placed);
 }
 
-/// A message with an image placed in its text is handed to delivery in its order; the stand-in
-/// agent's provider keeps no image in place, so the terminal takes the image first, then the text.
+/// The stand-in takes the image as a separate attachment and keeps its position in the text.
 #[tokio::test]
 async fn a_message_with_an_image_in_its_text_is_delivered_by_its_provider() {
     let (state, agent, _dir) = running("composer-segments-send", SessionStatus::Idle);
@@ -2505,8 +2504,11 @@ async fn a_message_with_an_image_in_its_text_is_delivered_by_its_provider() {
         logged[0].starts_with("PASTE ") && logged[0].ends_with(".png"),
         "{logged:?}"
     );
-    assert_eq!(logged[1], "PASTE see 'docs/a b.md' now  and notes.md");
-    assert!(sent(&agent)[0].ends_with("]see 'docs/a b.md' now  and notes.md"));
+    assert_eq!(
+        logged[1],
+        "PASTE see 'docs/a b.md' now [Image #1] and notes.md"
+    );
+    assert!(sent(&agent)[0].ends_with("]see 'docs/a b.md' now [Image #1] and notes.md"));
 }
 
 /// A transferred message keeps its segments in their order, its image copied where it stood.

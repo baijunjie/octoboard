@@ -1319,23 +1319,27 @@ fn shaped_pieces(pieces: &[Piece], guard: impl Fn(&str) -> String) -> Vec<Piece>
     shaped
 }
 
-/// `pieces` with the images first, then the texts joined into one, blank once trimmed left out:
-/// how a provider that cannot keep an image in place in its agent's input receives them.
+/// For terminals with a separate attachment list, keep a numbered reference wherever
+/// moving the images ahead of the text would otherwise lose their positions.
 pub fn images_first(pieces: &[Piece]) -> Vec<Piece> {
-    let images: Vec<String> = pieces
+    let inline = pieces
         .iter()
-        .filter_map(|piece| match piece {
-            Piece::Image(path) => Some(path.clone()),
-            Piece::Text(_) => None,
-        })
-        .collect();
-    let text: String = pieces
-        .iter()
-        .filter_map(|piece| match piece {
-            Piece::Text(text) => Some(text.as_str()),
-            Piece::Image(_) => None,
-        })
-        .collect();
+        .skip_while(|piece| !matches!(piece, Piece::Text(text) if !text.trim().is_empty()))
+        .any(|piece| matches!(piece, Piece::Image(_)));
+    let mut images = Vec::new();
+    let mut text = String::new();
+    for piece in pieces {
+        match piece {
+            Piece::Text(part) => text.push_str(part),
+            Piece::Image(path) => {
+                images.push(path.clone());
+                if inline {
+                    use std::fmt::Write;
+                    write!(text, "[Image #{}]", images.len()).expect("writing to a string");
+                }
+            }
+        }
+    }
     Piece::images_then_text(&images, if text.trim().is_empty() { "" } else { &text })
 }
 
@@ -1586,16 +1590,28 @@ mod tests {
     }
 
     #[test]
-    fn images_come_first_and_the_texts_are_joined_after_them() {
+    fn images_moved_to_the_front_keep_references_in_display_order() {
         assert_eq!(
             images_first(&[
-                text("look at "),
                 image("/a.png"),
-                text(" and "),
+                text(" compared to "),
                 image("/b.png"),
-                text(" done"),
+                image("/c.png"),
             ]),
-            [image("/a.png"), image("/b.png"), text("look at  and  done")]
+            [
+                image("/a.png"),
+                image("/b.png"),
+                image("/c.png"),
+                text("[Image #1] compared to [Image #2][Image #3]"),
+            ]
+        );
+    }
+
+    #[test]
+    fn images_already_first_need_no_inline_references() {
+        assert_eq!(
+            images_first(&[image("/a.png"), image("/b.png"), text("compare")]),
+            [image("/a.png"), image("/b.png"), text("compare")]
         );
     }
 
@@ -1671,7 +1687,7 @@ mod tests {
     }
 
     #[test]
-    fn a_provider_that_does_not_has_its_images_pasted_first_then_the_text_guarded_once() {
+    fn a_provider_with_separate_attachments_gets_image_references_and_the_slash_guard() {
         let pieces = terminal_pieces(
             AgentId::TEST,
             &[
@@ -1683,7 +1699,11 @@ mod tests {
         );
         assert_eq!(
             pieces,
-            [image("/a.png"), image("/b.png"), text(" /status /other")]
+            [
+                image("/a.png"),
+                image("/b.png"),
+                text(" /status [Image #1]/other[Image #2]"),
+            ]
         );
     }
 
@@ -2052,21 +2072,6 @@ mod tests {
             "",
         ] {
             assert_eq!(pasted(AgentId::CODEX, text), text, "{text:?}");
-        }
-    }
-
-    /// The images of a Codex message go in first, so its text is what the Enter follows, wherever
-    /// the images stood.
-    #[test]
-    fn the_text_of_a_codex_message_with_images_ends_in_the_space_too() {
-        for pieces in [
-            [image("/a.png"), text("use $name")],
-            [text("use $name"), image("/a.png")],
-        ] {
-            assert_eq!(
-                terminal_pieces(AgentId::CODEX, &pieces),
-                [image("/a.png"), text("use $name ")]
-            );
         }
     }
 

@@ -6413,7 +6413,7 @@ inference API that logged each request and never answered. The message was writt
 stand among its text: `look at `, a PNG's path, ` and then `, a second PNG's path and ` end`, each a bracketed paste of
 its own, 0.6 s apart, then Enter. Where an agent keeps the images in place, its provider declares
 `ScreenReader::keeps_pasted_images_in_place`, and Octoboard pastes a message's text and image paths in turn; every other
-agent is given the images first, then the text.
+agent is given the images first, then the text with numbered references if an image followed nonblank text.
 
 - **Claude Code 2.1.336: in place.** The box read `look at [Image #1] and then [Image #2] end`; the request's user
   message held that text as one block, then the two `image` blocks, then a `[Image: source: <path>]` text block for each.
@@ -6423,14 +6423,29 @@ agent is given the images first, then the text.
   each image, in that order.
 - **Grok Build 1.0.100: in place.** The box read `look at [Image #1]  and then [Image #2]  end` (Grok draws a space
   after each placeholder); the request's `<user_query>` held that text, the two `image` blocks following it.
-- **Codex 0.167.1: not measured on the terminal.** Octoboard gives a Codex session's message to its own app server where
-  it runs one, as input items in the message's order (`localImage` and `text`); the terminal route, taken where it does
-  not, pastes the images first. In the probe the TUI exited at its idle prompt before anything was pasted.
-- **OpenCode 1.19.6: not measured.** The box read `look at [Image 1] and then [Image 2] end`, but in the probe's PTY
-  Enter submitted nothing, so no request was seen; the images go first.
+  On 2026-12-30 the same local check with Claude Code 2.1.358, GitHub Copilot CLI 1.0.114 and Grok Build 1.0.116
+  again found each agent's references in the submitted text and the two distinct images in the same order.
+- **Codex 0.180.0: in place.** Rechecked on macOS on 2026-12-30 with a scratch home, two distinct PNGs and a local
+  Responses API stand-in. Pasting text and paths in turn put `[Image #1]` and `[Image #2]` inline in both the box and
+  the submitted message. The model received the images followed by the text with those references. Through the private
+  app server, alternating `text` and `localImage` items alone kept the order in the request but drew both images
+  above the submitted text. Plain markers duplicated the references. A separate text item immediately after each
+  image, containing its marker with a `text_elements` entry whose `placeholder` is the marker and whose `byteRange`
+  covers the item, drew only the inline references. Both `thread/queue/add` and `turn/steer` kept the two images
+  among the Chinese text in the request, including one at the end. In the terminal, a final paste of 3500 characters
+  after two images and preceding text appeared beside them as `[Pasted Content 3500 chars]`.
+- **OpenCode 1.19.6: in place.** Rechecked on macOS on 2026-12-30 in separate scratch directories with a local
+  OpenAI-compatible stand-in. Pasting each piece separately once the box was ready, 0.7 s apart, then Enter, put
+  `before [Image 1]  between [Image 2]  after` in the box and the request, followed by two image parts. Starting or
+  ending with an image worked too. Some probes stopped five seconds after Enter saw no
+  request. Waiting for the box before pasting and observing for eleven seconds after Enter showed both images in
+  order in all three cases.
 - **Pi 1.5.2, Qwen Code 0.28.3 and Antigravity CLI 1.5.22: images first, by how they take images.** Pi's extension is
   handed the message's text and its images apart (see "Prompts, the cross-project guard, images and slash commands"),
   and Qwen Code and Antigravity CLI list pasted images in an attachments row above the box rather than in its text.
+  Rechecked on macOS on 2026-12-30 with Pi 1.5.2 and the launch extension, Qwen Code 0.28.0 and Antigravity CLI
+  1.5.25. Pasting two paths then `before [Image #1] between [Image #2] after` kept the references in the submitted
+  text, and the local stand-ins received the two images in that order (Qwen Code re-encoded them as JPEG).
 
 ## Plugin marketplaces
 

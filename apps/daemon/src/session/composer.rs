@@ -70,7 +70,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use super::input_box_clear::{clear_allowance, clear_input_box_in, press_timeout, Cleared};
-use super::paste_apart::{self, left_in_part, not_submitted, Target, Timing};
+use super::paste_apart::{self, left_in_part, not_submitted, BeforePaste, Target, Timing};
 use super::term::Piece;
 use super::{wait, LiveSession, Tail, Written};
 use crate::platform::term::{self, Input, PartialWrite};
@@ -265,6 +265,7 @@ impl LiveSession {
             .count();
         let gated = Gated::after(self, written.writes, None);
         let mut shown = 0;
+        let mut last_paste = BeforePaste::Unchecked;
         // What the box showed before the paste of a text an image follows, for the text to be told
         // from it; `None` where no box was recognised, which says nothing of what it held. The
         // first piece's is read with its write, which a tail that needs it refuses without one
@@ -310,7 +311,9 @@ impl LiveSession {
                     continue;
                 }
             };
-            if !self.wait_for_image(path, baseline + shown + 1, timing.paste_taken) {
+            let Some(box_text) =
+                self.wait_for_image(path, baseline + shown + 1, timing.paste_taken)
+            else {
                 tracing::warn!(
                     session = %self.id,
                     agent = %self.agent.label(),
@@ -324,6 +327,11 @@ impl LiveSession {
                 } else {
                     not_submitted(sent)
                 });
+            };
+            // A folded final paste beside earlier text cannot be recognised by removing
+            // just the image placeholders. Keep the box that precedes that paste.
+            if at > shown && matches!(&pieces[at + 1..], [Piece::Text(_)]) {
+                last_paste = BeforePaste::AfterImage(box_text);
             }
             shown += 1;
         }
@@ -337,7 +345,7 @@ impl LiveSession {
             timing,
             &now,
             &[Input::Enter],
-            false,
+            last_paste,
             !written.stashed,
             |_| Ok(0),
         )
@@ -345,16 +353,16 @@ impl LiveSession {
 
     /// Waits, for `within` at most, until the box shows the image whose path `path` was just
     /// pasted, the `placeholders`th with every image before it in sight
-    /// ([`super::screen::ScreenReader::shows_pasted_image`]); says whether it did. A box that
+    /// ([`super::screen::ScreenReader::shows_pasted_image`]); returns the box that showed it. A box that
     /// cannot be read shows none yet. Ends early, as not shown, for a session that is gone.
-    fn wait_for_image(&self, path: &str, placeholders: usize, within: Duration) -> bool {
+    fn wait_for_image(&self, path: &str, placeholders: usize, within: Duration) -> Option<String> {
         let screen = crate::adapter::provider(self.agent).screen();
-        let mut shown = false;
+        let mut shown = None;
         wait::wait_for(within, || {
             shown = self
                 .input_box(&self.box_screen())
-                .is_some_and(|text| screen.shows_pasted_image(&text, path, placeholders));
-            shown || Target::gone(self)
+                .filter(|text| screen.shows_pasted_image(text, path, placeholders));
+            shown.is_some() || Target::gone(self)
         });
         shown
     }
@@ -418,7 +426,7 @@ impl LiveSession {
             timing,
             paste,
             &[Input::Enter],
-            alone,
+            BeforePaste::from_empty_check(alone),
             !written.stashed,
             |_| match self.other_completion(name) {
                 Some(offered) => Err(self.refuse_command(command, pasted, Some(offered), &gated)),

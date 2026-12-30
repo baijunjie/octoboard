@@ -59,6 +59,11 @@ impl ScreenReader for CodexScreen {
         true
     }
 
+    /// Codex 0.180.0 keeps each pasted image's number in the text sent to the model.
+    fn keeps_pasted_images_in_place(&self) -> bool {
+        true
+    }
+
     /// `[Image #<n>]`, which Codex 0.167.1 draws in the composer for each image path pasted on
     /// its own (`testdata/codex-interaction-captures.md`).
     fn image_placeholders(&self, text: &str) -> usize {
@@ -771,6 +776,20 @@ mod tests {
                 assert!(composer(&screen, style).is_none(), "{screen:?}");
             }
         }
+    }
+
+    #[test]
+    fn terminal_images_keep_their_positions_and_only_trailing_text_needs_the_completion_guard() {
+        use crate::protocol::AgentId;
+        use crate::session::term::{terminal_pieces, Piece};
+
+        let first = Piece::Text("use @first".to_string());
+        let image = Piece::Image("/pasted/a.png".to_string());
+        let last = Piece::Text(" with @second".to_string());
+        assert_eq!(
+            terminal_pieces(AgentId::CODEX, &[first.clone(), image.clone(), last]),
+            [first, image, Piece::Text(" with @second ".to_string())]
+        );
     }
 
     /// The Codex 0.167.1 rows with `[Image #n]` in the composer, and the slash popup

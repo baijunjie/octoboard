@@ -840,18 +840,36 @@ fn text_item(text: &str) -> Value {
     json!({"type":"text","text":text,"text_elements":[]})
 }
 
-/// The items of a queued message of `pieces` in their order: each image a `localImage` (the path
-/// of a local file), each text a `text` item.
+/// Codex 0.180.0 displays unmarked images above the message even when the model receives
+/// them in place. Keep each image at its original position and give its placeholder a text
+/// item of its own so the byte range is local to the marker, independent of preceding UTF-8.
 fn input_of_pieces(pieces: &[Piece]) -> Value {
-    Value::Array(
-        pieces
-            .iter()
-            .map(|piece| match piece {
-                Piece::Image(path) => json!({"type":"localImage","path":path}),
-                Piece::Text(text) => text_item(text),
-            })
-            .collect(),
-    )
+    let mixed = pieces
+        .iter()
+        .any(|piece| matches!(piece, Piece::Text(text) if !text.trim().is_empty()));
+    let mut input = Vec::with_capacity(pieces.len());
+    let mut number = 0;
+    for piece in pieces {
+        match piece {
+            Piece::Text(text) => input.push(text_item(text)),
+            Piece::Image(path) => {
+                input.push(json!({"type":"localImage","path":path}));
+                if mixed {
+                    number += 1;
+                    let marker = format!("[Image #{number}]");
+                    input.push(json!({
+                        "type": "text",
+                        "text": marker,
+                        "text_elements": [{
+                            "byteRange": {"start": 0, "end": marker.len()},
+                            "placeholder": marker
+                        }]
+                    }));
+                }
+            }
+        }
+    }
+    Value::Array(input)
 }
 
 impl CodexTransport {

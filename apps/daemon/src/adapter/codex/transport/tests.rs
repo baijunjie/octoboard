@@ -282,27 +282,32 @@ fn queues_text_for_the_user_thread_and_ignores_the_ephemeral_title_thread() {
     assert_eq!(transport.shared.thread().as_deref(), Some("main"));
 }
 
-/// A message with images is queued as `localImage` and `text` items in the order of its pieces;
-/// a message of images alone has no text item. Codex reads the files when the message is queued
-/// (0.167.1).
+/// Codex displays annotated markers in the text while the actual images reach the model in
+/// place. A message with only images needs no inline markers.
 #[test]
-fn a_message_with_images_is_queued_as_items_in_the_order_of_its_pieces() {
+fn queued_images_keep_their_order_and_link_to_markers_in_the_text() {
     let (a, b) = ("/s/pasted/a.png".to_string(), "/s/pasted/b.jpg".to_string());
     for (pieces, items) in [
         (
             vec![
-                Piece::Text("before ".to_string()),
+                Piece::Text("实际效果是".to_string()),
                 Piece::Image(a.clone()),
-                Piece::Text(" between ".to_string()),
+                Piece::Text("，而我期望的是".to_string()),
                 Piece::Image(b.clone()),
-                Piece::Text(" after".to_string()),
+                Piece::Image(a.clone()),
             ],
             json!([
-                {"type":"text","text":"before ","text_elements":[]},
+                {"type":"text","text":"实际效果是","text_elements":[]},
                 {"type":"localImage","path":"/s/pasted/a.png"},
-                {"type":"text","text":" between ","text_elements":[]},
+                {"type":"text","text":"[Image #1]","text_elements":[
+                    {"byteRange":{"start":0,"end":10},"placeholder":"[Image #1]"}]},
+                {"type":"text","text":"，而我期望的是","text_elements":[]},
                 {"type":"localImage","path":"/s/pasted/b.jpg"},
-                {"type":"text","text":" after","text_elements":[]},
+                {"type":"text","text":"[Image #2]","text_elements":[
+                    {"byteRange":{"start":0,"end":10},"placeholder":"[Image #2]"}]},
+                {"type":"localImage","path":"/s/pasted/a.png"},
+                {"type":"text","text":"[Image #3]","text_elements":[
+                    {"byteRange":{"start":0,"end":10},"placeholder":"[Image #3]"}]},
             ]),
         ),
         (
@@ -1484,17 +1489,15 @@ fn a_message_written_during_a_turn_is_steered_into_it() {
     assert!(!methods(&requests).contains(&"thread/queue/add"));
 }
 
-/// A message with images is steered as the same items it would be queued as: Codex 0.167.1 takes
-/// `localImage` items into a running turn and hands the image to the model.
 #[test]
-fn a_message_with_images_is_steered_as_its_items() {
+fn steering_images_keeps_their_numbered_markers_in_place() {
     let (transport, listener, token) = loopback();
     transport.shared.identify("main");
     let server = serve(listener, token, running_main);
-    let pieces = [
-        Piece::Image("/s/pasted/a.png".to_string()),
-        Piece::Text(" about it".to_string()),
-    ];
+    let path = "/s/pasted/a.png";
+    let mut pieces = vec![Piece::Image(path.to_string()); 9];
+    pieces.push(Piece::Text("compared to ".to_string()));
+    pieces.push(Piece::Image("/s/pasted/b.png".to_string()));
     assert_eq!(
         transport
             .send_with_images(&pieces, "launch:4", true)
@@ -1507,10 +1510,25 @@ fn a_message_with_images_is_steered_as_its_items() {
         .iter()
         .find(|(method, _)| method == "turn/steer")
         .unwrap();
+    let items = steer.1["input"].as_array().unwrap();
+    assert_eq!(items.len(), 21);
+    for (index, pair) in items[..18].as_chunks::<2>().0.iter().enumerate() {
+        let marker = format!("[Image #{}]", index + 1);
+        assert_eq!(pair[0], json!({"type":"localImage","path":path}));
+        assert_eq!(
+            pair[1],
+            json!({"type":"text","text":marker,"text_elements":[
+                {"byteRange":{"start":0,"end":10},"placeholder":marker}]})
+        );
+    }
     assert_eq!(
-        steer.1["input"],
-        json!([{"type":"localImage","path":"/s/pasted/a.png"},
-            {"type":"text","text":" about it","text_elements":[]}])
+        items[18..],
+        [
+            json!({"type":"text","text":"compared to ","text_elements":[]}),
+            json!({"type":"localImage","path":"/s/pasted/b.png"}),
+            json!({"type":"text","text":"[Image #10]","text_elements":[
+                {"byteRange":{"start":0,"end":11},"placeholder":"[Image #10]"}]}),
+        ]
     );
 }
 

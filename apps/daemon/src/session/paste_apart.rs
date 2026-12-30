@@ -139,6 +139,23 @@ enum Shown {
     No,
 }
 
+/// What was visible before the paste that the submit key follows.
+pub(super) enum BeforePaste {
+    Empty,
+    Unchecked,
+    AfterImage(String),
+}
+
+impl BeforePaste {
+    pub(super) fn from_empty_check(alone: bool) -> Self {
+        if alone {
+            Self::Empty
+        } else {
+            Self::Unchecked
+        }
+    }
+}
+
 /// A pasted message as its input box is compared with.
 struct Pasted {
     /// Its text with every whitespace character taken out, so that where the box wraps it, the
@@ -150,6 +167,8 @@ struct Pasted {
     /// Written into a box found empty, which then has to show the message alone: text the user
     /// typed meanwhile would be sent along with it.
     alone: bool,
+    /// A final paste must add its own text or folded placeholder beside the earlier pieces.
+    after_image: Option<String>,
     /// The agent whose own placeholder for a long paste, the whole message or what follows the
     /// images in the box, counts as the message shown ([`ScreenReader::collapsed_paste`]).
     agent: Option<crate::protocol::AgentId>,
@@ -171,6 +190,7 @@ impl Pasted {
             squeezed: bare(text),
             lengths: [text.chars().count(), text.trim().chars().count()],
             alone,
+            after_image: None,
             agent,
         }
     }
@@ -187,6 +207,22 @@ impl Pasted {
     /// composer" in `docs/agent-cli-reference.md`).
     fn shown_in(&self, rows: &[String]) -> Shown {
         let shown = bare(&rows.concat());
+        if let Some(before) = &self.after_image {
+            if shown == *before {
+                return Shown::No;
+            }
+            // A scrolled box can lose its start. A new copy of the text is
+            // unambiguous unless the earlier box already held it.
+            if shown.contains(&self.squeezed) && !before.contains(&self.squeezed) {
+                return Shown::Whole;
+            }
+            if shown.chars().count() >= TAIL_SHOWN && self.squeezed.ends_with(&shown) {
+                return Shown::Tail;
+            }
+            let before: Vec<char> = before.chars().collect();
+            let now: Vec<char> = shown.chars().collect();
+            return inserted_paste(&before, &now, rows, &self.squeezed, self.agent);
+        }
         if shown == self.squeezed || (!self.alone && shown.contains(&self.squeezed)) {
             Shown::Whole
         } else if shown.chars().count() >= TAIL_SHOWN && self.squeezed.ends_with(&shown) {
@@ -239,7 +275,15 @@ pub(super) fn submit(
     keys: &[Input],
     alone: bool,
 ) -> Result<(), PartialWrite> {
-    submit_checked(target, timing, now, keys, alone, true, |_| Ok(0))
+    submit_checked(
+        target,
+        timing,
+        now,
+        keys,
+        BeforePaste::from_empty_check(alone),
+        true,
+        |_| Ok(0),
+    )
 }
 
 /// [`submit`] with `before_press` looking at the box's rows, once the paste is shown whole and
@@ -255,12 +299,15 @@ pub(super) fn submit_checked(
     timing: Timing,
     now: &[Input],
     keys: &[Input],
-    alone: bool,
+    before: BeforePaste,
     confirm_sent: bool,
     before_press: impl FnOnce(&[String]) -> Result<usize, PartialWrite>,
 ) -> Result<(), PartialWrite> {
     let written = term::encode(now).len();
-    let pasted = Pasted::new(now, alone, target.agent());
+    let mut pasted = Pasted::new(now, matches!(before, BeforePaste::Empty), target.agent());
+    if let BeforePaste::AfterImage(text) = before {
+        pasted.after_image = Some(bare(&text));
+    }
     let Some(rows) = caught_up(target, &pasted, timing) else {
         return Err(not_submitted(written));
     };
@@ -305,18 +352,10 @@ pub(super) fn paste_shown(
         return box_settled(target, timing.settle, deadline).0;
     }
     let before: Vec<char> = bare(&before.concat()).chars().collect();
-    let squeezed: Vec<char> = squeezed.chars().collect();
     let agent = target.agent();
     let grown = |rows: &[String]| {
         let now: Vec<char> = bare(&rows.concat()).chars().collect();
-        inserted(&before, &now).into_iter().any(|(at, count)| {
-            now[at..at + count] == squeezed[..]
-                || agent.is_some_and(|agent| {
-                    crate::adapter::provider(agent)
-                        .screen()
-                        .collapsed_paste(&span_of(rows, at, count))
-                })
-        })
+        inserted_paste(&before, &now, rows, &squeezed, agent) != Shown::No
     };
     loop {
         if target.box_rows().is_some_and(|rows| grown(&rows)) {
@@ -352,6 +391,29 @@ pub(super) fn box_read(target: &impl Target, wait: Duration) -> Option<Vec<Strin
         }
         std::thread::sleep(wait::POLL);
     }
+}
+
+/// Only a newly inserted span can confirm a repeated piece of text or another fold.
+fn inserted_paste(
+    before: &[char],
+    now: &[char],
+    rows: &[String],
+    squeezed: &str,
+    agent: Option<crate::protocol::AgentId>,
+) -> Shown {
+    for (at, count) in inserted(before, now) {
+        if now[at..at + count].iter().copied().eq(squeezed.chars()) {
+            return Shown::Whole;
+        }
+        if agent.is_some_and(|agent| {
+            crate::adapter::provider(agent)
+                .screen()
+                .collapsed_paste(&span_of(rows, at, count))
+        }) {
+            return Shown::Placeholder;
+        }
+    }
+    Shown::No
 }
 
 /// Each place characters can have been put into `before` to make `now`, as the place and how
