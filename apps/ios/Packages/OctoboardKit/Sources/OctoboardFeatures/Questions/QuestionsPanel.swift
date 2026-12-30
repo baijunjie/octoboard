@@ -237,11 +237,10 @@ struct QuestionsPanel: View {
           .buttonStyle(.primary)
       } else {
         Button(action: submit) {
-          HStack {
-            if questions.sending { LoadingIndicator.inlineOnFill() }
-            Text(verbatim: l.shared(questions.sending ? "questions.submitting" : "questions.submit"))
-          }
+          Text(verbatim: l.shared("questions.submit"))
+            .pendingLabel(questions.sending)
         }
+        .accessibilityLabel(Text(verbatim: l.shared(questions.sending ? "questions.submitting" : "questions.submit")))
         .buttonStyle(.primary)
       }
     }

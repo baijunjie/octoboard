@@ -383,10 +383,10 @@ from then on each field's error follows it as it changes. The daemon checks the 
 answers in the daemon" in `docs/product/question-fields.md`).
 
 **While the answers are being sent**, every field of the card is shown disabled, uniformly translucent, the written
-fields' attachments and Attach files included; Submit shows that it is under way, Back and Next are unavailable, and
-assistive technology is told the answers are being submitted. The fields stay disabled once the daemon has taken the
-answers, until the session's record arrives without the set and the card goes. Collapsing and expanding the card
-meanwhile shows it still disabled.
+fields' attachments and Attach files included. Submit keeps its size and shows only a centred spinner in place of its
+label. Back and Next are unavailable, and assistive technology is told the answers are being submitted. The fields
+stay disabled once the daemon has taken the answers, until the session's record arrives without the set and the card
+goes. Collapsing and expanding the card meanwhile shows it still disabled.
 
 **A set takes one submission.** Of several windows submitting at once exactly one is delivered; the others are refused
 as already being answered from another window (`question_set_already_submitted`), and a set answered, replaced or

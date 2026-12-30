@@ -359,11 +359,9 @@ struct ReportSubmitButton: View {
       Button {
         form.press(key, submitter)
       } label: {
-        HStack(spacing: 8) {
-          if pending { LoadingIndicator.inlineOnFill() }
-          InlineMarkdownText(button.label ?? l.shared("report.submit"))
-        }
-        .frame(maxWidth: .infinity)
+        InlineMarkdownText(button.label ?? l.shared("report.submit"))
+          .frame(maxWidth: .infinity)
+          .pendingLabel(pending)
       }
       .buttonStyle(.primary(fill: form.locked && !sent && !pending ? .gray : .accentColor))
       .disabled(form.locked && !pending)
@@ -389,10 +387,8 @@ struct ReportChoices: View {
             Button {
               form.press(key, ReportSubmitter(name: choices.name, value: option.value))
             } label: {
-              HStack(spacing: 6) {
-                if pending { LoadingIndicator.inlineOnFill() }
-                InlineMarkdownText(option.label ?? option.value)
-              }
+              InlineMarkdownText(option.label ?? option.value)
+                .pendingLabel(pending)
             }
             .buttonStyle(.primary(fill: sent || !form.locked || pending ? .accentColor : .gray))
             .disabled(form.locked && !pending)
